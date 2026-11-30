@@ -1,0 +1,55 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: erp_mirasa_app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    networks:
+      - mirasa_network
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: erp_mirasa
+      DB_USERNAME: postgres
+      DB_PASSWORD: mirasa_secret_password
+
+  web:
+    image: nginx:alpine
+    container_name: erp_mirasa_web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - mirasa_network
+
+  db:
+    image: postgres:16-alpine
+    container_name: erp_mirasa_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: erp_mirasa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mirasa_secret_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_mirasa:/var/lib/postgresql/data
+    networks:
+      - mirasa_network
+
+networks:
+  mirasa_network:
+    driver: bridge
+
+volumes:
+  pgdata_mirasa:
+    driver: local

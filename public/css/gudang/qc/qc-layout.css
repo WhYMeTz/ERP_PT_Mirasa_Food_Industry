@@ -1,22 +1,24 @@
 /* ==========================================================================
    QC MOBILE LAYOUT & APP-SHELL STYLES - ERP PT MIRASA FOOD INDUSTRY
    Khusus Operasional Smartphone Tim Quality Control (HACCP Lapangan)
+   Tema: Obsidian Slate & Refined Neutral Enterprise
    ========================================================================== */
 
 :root {
-    --qc-primary: #0284c7;
-    --qc-primary-dark: #0369a1;
-    --qc-primary-light: #e0f2fe;
+    --qc-primary: #0f172a;
+    --qc-primary-dark: #020617;
+    --qc-primary-light: #f1f5f9;
     --qc-accent: #0f172a;
     --qc-bg: #f8fafc;
     --qc-card-bg: #ffffff;
     --qc-border: #e2e8f0;
-    --qc-text: #1e293b;
+    --qc-border-subtle: #f1f5f9;
+    --qc-text: #0f172a;
     --qc-muted: #64748b;
     --qc-success: #10b981;
     --qc-warning: #f59e0b;
     --qc-danger: #ef4444;
-    --qc-bottom-nav-height: 64px;
+    --qc-bottom-nav-height: 66px;
 }
 
 * {
@@ -25,6 +27,13 @@
     padding: 0;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
+}
+
+html, body.qc-mobile-body {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
 }
 
 body.qc-mobile-body {
@@ -38,17 +47,15 @@ body.qc-mobile-body {
 }
 
 /* ==========================================================================
-   TOP APP BAR (HEADER)
+   TOP APP BAR (HEADER) - MODERN OBSIDIAN SLATE MINIMALIST
    ========================================================================== */
 .qc-top-appbar {
     position: sticky;
     top: 0;
     z-index: 1000;
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(24px) saturate(190%);
-    -webkit-backdrop-filter: blur(24px) saturate(190%);
-    border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     padding: 0.65rem 1rem;
     padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
 }
@@ -66,22 +73,24 @@ body.qc-mobile-body {
 .qc-brand-section {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.75rem;
     text-decoration: none;
     color: inherit;
 }
 
 .qc-brand-logo {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     object-fit: contain;
     border-radius: 8px;
     background: #ffffff;
+    border: 1px solid #f1f5f9;
 }
 
 .qc-brand-text {
     display: flex;
     flex-direction: column;
+    gap: 0.1rem;
 }
 
 .qc-brand-title {
@@ -91,24 +100,29 @@ body.qc-mobile-body {
     line-height: 1.2;
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
+    letter-spacing: -0.01em;
 }
 
 .qc-brand-badge {
-    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    background: #0f172a;
     color: #ffffff;
+    border: 1px solid #0f172a;
     font-size: 0.65rem;
     font-weight: 800;
-    padding: 0.15rem 0.45rem;
+    padding: 2px 7px;
     border-radius: 6px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    line-height: 1.2;
+    display: inline-block;
 }
 
 .qc-brand-sub {
     font-size: 0.72rem;
-    color: var(--qc-muted);
+    color: #64748b;
     font-weight: 600;
+    line-height: 1.2;
 }
 
 .qc-top-actions {
@@ -134,7 +148,7 @@ body.qc-mobile-body {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: var(--qc-primary);
+    background: #0f172a;
     color: #ffffff;
     display: flex;
     align-items: center;
@@ -149,9 +163,9 @@ body.qc-mobile-body {
     gap: 0.35rem;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #0284c7;
-    background: #e0f2fe;
-    border: 1px solid #bae6fd;
+    color: #0f172a;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     padding: 0.4rem 0.65rem;
     border-radius: 8px;
     text-decoration: none;
@@ -159,27 +173,29 @@ body.qc-mobile-body {
 }
 
 .qc-btn-desktop-switch:hover {
-    background: #0284c7;
+    background: #0f172a;
     color: #ffffff;
+    border-color: #0f172a;
 }
 
 .qc-btn-logout-mini {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 8px;
-    border: 1px solid #fee2e2;
-    background: #fef2f2;
-    color: #dc2626;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #64748b;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .qc-btn-logout-mini:hover {
-    background: #dc2626;
-    color: #ffffff;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
 }
 
 /* ==========================================================================
@@ -190,11 +206,13 @@ body.qc-mobile-body {
     width: 100%;
     max-width: 1024px;
     margin: 0 auto;
-    padding: 1rem 0.85rem;
+    padding: 0.75rem 0.65rem;
+    box-sizing: border-box;
+    overflow-x: hidden;
 }
 
 /* ==========================================================================
-   FIXED BOTTOM NAVIGATION BAR (RAMAH JEMPOL SMARTPHONE)
+   FIXED BOTTOM NAVIGATION BAR - REFINED OBSIDIAN SLATE MINIMALIST
    ========================================================================== */
 .qc-bottom-nav {
     position: fixed;
@@ -203,11 +221,9 @@ body.qc-mobile-body {
     right: 0;
     z-index: 1000;
     height: var(--qc-bottom-nav-height);
-    background: rgba(255, 255, 255, 0.78);
-    backdrop-filter: blur(24px) saturate(190%);
-    -webkit-backdrop-filter: blur(24px) saturate(190%);
-    border-top: 1px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
     display: flex;
     align-items: center;
     justify-content: space-around;
@@ -222,7 +238,8 @@ body.qc-mobile-body {
     align-items: stretch;
     justify-content: space-around;
     height: 100%;
-    padding: 0 0.5rem;
+    padding: 0.35rem 0.75rem;
+    gap: 0.5rem;
 }
 
 .qc-nav-item {
@@ -234,64 +251,75 @@ body.qc-mobile-body {
     text-decoration: none;
     color: #64748b;
     font-size: 0.725rem;
-    font-weight: 700;
-    padding: 0.35rem 0.25rem;
-    margin: 0.25rem 0.2rem;
+    font-weight: 600;
+    padding: 0.35rem 0.5rem;
     border-radius: 12px;
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
     cursor: pointer;
+    line-height: 1.2;
 }
 
 .qc-nav-icon {
-    width: 22px;
-    height: 22px;
-    margin-bottom: 2px;
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    width: 20px;
+    height: 20px;
+    margin-bottom: 3px;
+    color: #64748b;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
 }
 
+/* Hover state non-active */
+.qc-nav-item:hover {
+    color: #0f172a;
+}
+.qc-nav-item:hover .qc-nav-icon {
+    color: #0f172a;
+}
+
+/* Active tab state */
 .qc-nav-item.active {
-    color: #0284c7;
-    background: rgba(2, 132, 199, 0.09);
+    color: #0f172a;
+    font-weight: 800;
+    background: #f1f5f9;
+    border-color: #e2e8f0;
 }
 
 .qc-nav-item.active .qc-nav-icon {
-    transform: translateY(-1px) scale(1.08);
-    color: #0284c7;
+    color: #0f172a;
+    transform: translateY(-1px) scale(1.05);
 }
 
 .qc-nav-item.active::after {
     content: '';
     position: absolute;
-    top: 4px;
-    width: 16px;
+    top: 3px;
+    width: 18px;
     height: 3px;
-    background: #0284c7;
+    background: #0f172a;
     border-radius: 999px;
-    box-shadow: 0 1px 6px rgba(2, 132, 199, 0.45);
 }
 
 .qc-nav-item:active {
-    transform: scale(0.94);
-    background: rgba(15, 23, 42, 0.05);
+    transform: scale(0.96);
+    background: #e2e8f0;
 }
 
-/* Floating Action Style for Input QC button */
+/* Floating Action Style for Input QC button (if used) */
 .qc-nav-item-highlight {
     color: #ffffff !important;
 }
 
 .qc-nav-highlight-bubble {
-    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    background: #0f172a;
     width: 44px;
     height: 44px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.4);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
     margin-top: -14px;
     border: 3px solid #ffffff;
     transition: all 0.15s ease;

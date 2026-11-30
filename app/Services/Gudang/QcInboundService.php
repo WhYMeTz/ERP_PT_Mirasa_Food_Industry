@@ -1298,7 +1298,7 @@ class QcInboundService
             $firstBarang = $firstBarangId ? \App\Models\MasterData\MstBarang::find($firstBarangId) : null;
             $namaRm = !empty($data['nama_jenis']) ? trim($data['nama_jenis']) : ($firstBarang?->barang_nm ?? $qc->nama_jenis);
 
-            // 1. Update Header
+            // 1. Periksa perubahan Header
             $qc->fill([
                 'po_id'                       => !empty($data['po_id']) ? (int)$data['po_id'] : $qc->po_id,
                 'supplier_id'                 => !empty($data['supplier_id']) ? (int)$data['supplier_id'] : $qc->supplier_id,
@@ -1337,11 +1337,7 @@ class QcInboundService
                 'qc_supervisor_nama'          => !empty($data['qc_supervisor_nama']) ? trim($data['qc_supervisor_nama']) : $qc->qc_supervisor_nama,
                 'catatan_umum'                => !empty($data['catatan_umum']) ? trim($data['catatan_umum']) : $qc->catatan_umum,
             ]);
-
-            if (($isSuperAdmin || $user->isGudang()) && $terimaLinked) {
-                $qc->catatan_umum .= " [REVISI oleh {$user->name} pada " . now()->format('d/m/Y H:i') . "]";
-            }
-            $qc->save();
+            $isHeaderDirty = $qc->isDirty();
 
             // 2. Update Details
             $items = $data['items'] ?? [];
@@ -1349,6 +1345,7 @@ class QcInboundService
                 $allRejected = true;
                 $deltaQtyPerBarang = [];
                 $processedDetailIds = [];
+                $anyDetailDirty = false;
 
                 foreach ($items as $idx => $row) {
                     $barangId = (int)$row['barang_id'];
@@ -1512,29 +1509,52 @@ class QcInboundService
                     ];
 
                     if ($existingDtl) {
-                        $existingDtl->update($payloadDtl);
+                        $existingDtl->fill($payloadDtl);
+                        if ($existingDtl->isDirty()) {
+                            $anyDetailDirty = true;
+                            $existingDtl->save();
+                        }
                         $processedDetailIds[] = $existingDtl->qcdtl_id;
                     } else {
                         $payloadDtl['qc_id'] = $qc->qc_id;
                         $newDtl = DatQcInboundDtl::create($payloadDtl);
                         $processedDetailIds[] = $newDtl->qcdtl_id;
+                        $anyDetailDirty = true;
                     }
                 }
 
                 // Bersihkan detail lama / duplikat yang tidak lagi ada di formulir (misal duplikasi hasil edit terdahulu)
                 if (!empty($processedDetailIds)) {
-                    DatQcInboundDtl::where('qc_id', $qc->qc_id)
+                    $deletedCount = DatQcInboundDtl::where('qc_id', $qc->qc_id)
                         ->whereNotIn('qcdtl_id', $processedDetailIds)
-                        ->delete();
+                        ->count();
+                    if ($deletedCount > 0) {
+                        $anyDetailDirty = true;
+                        DatQcInboundDtl::where('qc_id', $qc->qc_id)
+                            ->whereNotIn('qcdtl_id', $processedDetailIds)
+                            ->delete();
+                    }
+                }
+
+                // Cek apakah ada perubahan data aktual sama sekali
+                $hasActualChanges = $isHeaderDirty || $anyDetailDirty;
+                if (!$hasActualChanges) {
+                    $qc->hasActualChanges = false;
+                    return $qc;
                 }
 
                 if ($allRejected) {
                     $qc->status_qc = 'DITOLAK_TOTAL';
-                    $qc->save();
                 } elseif ($qc->status_qc === 'DITOLAK_TOTAL') {
                     $qc->status_qc = $terimaLinked ? 'DITERIMA_GUDANG' : 'SIAP_GUDANG';
-                    $qc->save();
                 }
+
+                if (($isSuperAdmin || $user->isGudang()) && $terimaLinked) {
+                    $qc->catatan_umum .= " [REVISI oleh {$user->name} pada " . now()->format('d/m/Y H:i') . "]";
+                }
+                $qc->save();
+
+                $qc->hasActualChanges = true;
 
                 // 3. AUTO-CASCADE SINKRONISASI KE PENERIMAAN GUDANG (GRN) & STOK BATCH
                 if (($isSuperAdmin || $user->isGudang()) && $terimaLinked) {

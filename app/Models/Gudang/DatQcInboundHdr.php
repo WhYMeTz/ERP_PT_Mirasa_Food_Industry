@@ -18,6 +18,12 @@ class DatQcInboundHdr extends Model
     protected $table = 'dat_qc_inbound_hdr';
     protected $primaryKey = 'qc_id';
 
+    /**
+     * Flag runtime untuk mendeteksi perubahan aktual saat proses update
+     * (Properti PHP murni, tidak disimpan ke kolom database)
+     */
+    public ?bool $hasActualChanges = null;
+
     protected $fillable = [
         'qc_no',
         'po_id',

@@ -231,24 +231,18 @@ class QcInboundController extends Controller
         $stokSingkongA = (float) DatStokBatch::where('deleted_st', false)
             ->where('sisa_qty', '>', 0)
             ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
-            ->whereHas('barang', fn($b) => $b->where('barang_nm', 'like', '%SINGKONG%')->orWhere('barang_cd', 'like', '%SK%'))
-            ->where(function($q) {
-                $q->whereIn('batch_no', function($sub) {
-                    $sub->select('batch_no')->from('dat_terima_dtl')->where('deleted_st', false)->where('grade_cd', 'A');
-                })->orWhereNotIn('batch_no', function($sub) {
-                    $sub->select('batch_no')->from('dat_terima_dtl')->where('deleted_st', false)->where('grade_cd', 'B');
-                });
-            })
+            ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
+            ->where('grade_cd', 'A')
             ->sum('sisa_qty');
 
         $stokSingkongB = (float) DatStokBatch::where('deleted_st', false)
             ->where('sisa_qty', '>', 0)
             ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
-            ->whereHas('barang', fn($b) => $b->where('barang_nm', 'like', '%SINGKONG%')->orWhere('barang_cd', 'like', '%SK%'))
-            ->whereIn('batch_no', function($sub) {
-                $sub->select('batch_no')->from('dat_terima_dtl')->where('deleted_st', false)->where('grade_cd', 'B');
-            })
+            ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
+            ->where('grade_cd', 'B')
             ->sum('sisa_qty');
+
+        $stokSingkongTotal = $stokSingkongA + $stokSingkongB;
 
         // Hitung stok riil Minyak Goreng di gudang (Minyak Sawit, Kelapa & Total)
         $stokMinyakSawit = (float) DatStokBatch::where('deleted_st', false)
@@ -293,7 +287,10 @@ class QcInboundController extends Controller
             $targetView = 'gudang.qc.mobile.create';
         }
 
+        $qc = null;
+
         return view($targetView, compact(
+            'qc',
             'suppliers',
             'gudangs',
             'barangs',
@@ -305,6 +302,7 @@ class QcInboundController extends Controller
             'initialKomoditas',
             'stokSingkongA',
             'stokSingkongB',
+            'stokSingkongTotal',
             'stokMinyakSawit',
             'stokMinyakKelapa',
             'stokMinyakTotal',
@@ -557,6 +555,27 @@ class QcInboundController extends Controller
             }
         }
 
+        // Hitung stok riil Singkong di gudang untuk Grade A dan Grade B jika komoditas Singkong
+        $stokSingkongA = (float) DatStokBatch::where('deleted_st', false)
+            ->where('sisa_qty', '>', 0)
+            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+            ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
+            ->where('grade_cd', 'A')
+            ->sum('sisa_qty');
+
+        $stokSingkongB = (float) DatStokBatch::where('deleted_st', false)
+            ->where('sisa_qty', '>', 0)
+            ->when(!empty($allowedGudangIds), fn($q) => $q->whereIn('gudang_id', $allowedGudangIds))
+            ->whereHas('barang', fn($b) => $b->where('barang_cd', 'like', 'BB-SK%'))
+            ->where('grade_cd', 'B')
+            ->sum('sisa_qty');
+
+        $stokSingkongTotal = $stokSingkongA + $stokSingkongB;
+        $selectedPo = $qc->po;
+        $defaultTahap = $qc->tahap_uji ?? 'PENGUJIAN_1';
+        $parentQc = $qc->parentQc;
+        $initialKomoditas = $qc->kategori_barang ?: 'SINGKONG';
+
         $isMobileReq = $request->input('view') === 'mobile' || ($user?->isQc() && !$user?->isSuperAdmin() && !$user?->isGudang() && $request->input('view') !== 'desktop');
 
         if ($isMobileReq && !$user->canEditQcMobile()) {
@@ -578,14 +597,34 @@ class QcInboundController extends Controller
                 $katView = 'bahan-penolong';
             }
 
-            if ($katView && view()->exists("gudang.qc.mobile.{$katView}.edit")) {
-                return view("gudang.qc.mobile.{$katView}.edit", compact('qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1'));
+            if ($katView === 'singkong' && view()->exists("gudang.qc.mobile.singkong.create")) {
+                return view("gudang.qc.mobile.singkong.create", compact(
+                    'qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1',
+                    'selectedPo', 'defaultTahap', 'parentQc', 'initialKomoditas',
+                    'stokSingkongA', 'stokSingkongB', 'stokSingkongTotal'
+                ));
             }
-            return view('gudang.qc.mobile.edit', compact('qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1'));
+
+            if ($katView && view()->exists("gudang.qc.mobile.{$katView}.edit")) {
+                return view("gudang.qc.mobile.{$katView}.edit", compact(
+                    'qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1',
+                    'selectedPo', 'defaultTahap', 'parentQc', 'initialKomoditas',
+                    'stokSingkongA', 'stokSingkongB', 'stokSingkongTotal'
+                ));
+            }
+            return view('gudang.qc.mobile.edit', compact(
+                'qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1',
+                'selectedPo', 'defaultTahap', 'parentQc', 'initialKomoditas',
+                'stokSingkongA', 'stokSingkongB', 'stokSingkongTotal'
+            ));
         }
 
         // Web Admin Desktop: Formulir Dokumen HACCP Interaktif (Semua Kolom Bisa Diedit)
-        return view('gudang.qc.web.edit', compact('qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1'));
+        return view('gudang.qc.web.edit', compact(
+            'qc', 'suppliers', 'gudangs', 'barangs', 'pos', 'pendingPengujian1',
+            'selectedPo', 'defaultTahap', 'parentQc', 'initialKomoditas',
+            'stokSingkongA', 'stokSingkongB', 'stokSingkongTotal'
+        ));
     }
 
     /**
@@ -622,6 +661,25 @@ class QcInboundController extends Controller
             }
 
             $updatedQc = $this->qcService->update($qc, $request->all(), $user);
+
+            // Jika tidak ada perubahan data aktual sama sekali, jangan ubah data dan beri notifikasi informatif
+            if (isset($updatedQc->hasActualChanges) && $updatedQc->hasActualChanges === false) {
+                $noChangeMsg = "Tidak ada perubahan data pada tiket QC #{$updatedQc->qc_no}. Data tidak disimpan ulang.";
+                if ($request->input('view') === 'mobile' || ($user?->isQc() && !$user?->isSuperAdmin() && !$user?->isGudang())) {
+                    if ($request->input('ref') === 'index') {
+                        return redirect()->route('qc.inbound.index', ['view' => 'mobile', 'kategori_barang' => $updatedQc->kategori_barang])
+                            ->with('info', $noChangeMsg);
+                    }
+                    return redirect()->route('qc.inbound.show', ['inbound' => $updatedQc->qc_id, 'view' => 'mobile'])
+                        ->with('info', $noChangeMsg);
+                }
+                if ($request->input('ref') === 'detail') {
+                    return redirect()->route('qc.inbound.show', $updatedQc->qc_id)
+                        ->with('info', $noChangeMsg);
+                }
+                return redirect()->route('qc.inbound.index')
+                    ->with('info', $noChangeMsg);
+            }
 
             $msg = "Tiket QC {$updatedQc->qc_no} berhasil diperbarui.";
             if (($user->isSuperAdmin() || $user->isGudang()) && $updatedQc->terima) {

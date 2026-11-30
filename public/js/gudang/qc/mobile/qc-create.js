@@ -111,8 +111,8 @@
             const btn = document.getElementById(`btnKomoditas_${k}`);
             if (btn) {
                 if (k === type) {
-                    btn.style.background = '#0284c7';
-                    btn.style.borderColor = '#0284c7';
+                    btn.style.background = '#0f172a';
+                    btn.style.borderColor = '#0f172a';
                     btn.style.color = '#ffffff';
                 } else {
                     btn.style.background = '#ffffff';
@@ -240,7 +240,7 @@
             if (btnTopSimpanCepat) btnTopSimpanCepat.style.display = 'none';
             if (sec2Title) sec2Title.innerText = 'Tahap 2: Pengujian I \u2022 Sampling Fisik & Diameter';
             if (sec2Sub) sec2Sub.innerText = 'Standar diameter, kebersihan tanah & kondisi visual singkong';
-            if (tabBtn2) tabBtn2.innerText = '📏 2. Fisik & Diameter';
+            if (tabBtn2) tabBtn2.innerText = '2. Fisik & Diameter';
         } else {
             if (tabBtn3) tabBtn3.style.display = 'none';
             if (qcTabNav) qcTabNav.style.gridTemplateColumns = 'repeat(2, 1fr)';
@@ -249,7 +249,7 @@
             if (btnAddItemRow) btnAddItemRow.style.display = 'none';
             if (btnSimpanCepat) {
                 btnSimpanCepat.style.display = 'inline-block';
-                btnSimpanCepat.innerText = '💾 Simpan & Teruskan ke Gudang';
+                btnSimpanCepat.innerText = 'Simpan & Teruskan ke Gudang';
             }
             if (btnTopSimpanCepat) btnTopSimpanCepat.style.display = 'inline-block';
             if (sec2Title) {
@@ -263,7 +263,7 @@
                     : 'Formulir Cheklist HACCP PT Mirasa Food Industry';
             }
             if (tabBtn2) {
-                tabBtn2.innerText = (type === 'MINYAK') ? '🛢️ 2. Mutu Minyak & FFA' : '🔬 2. Mutu & Parameter';
+                tabBtn2.innerText = (type === 'MINYAK') ? '2. Mutu Minyak & FFA' : '2. Mutu & Parameter';
             }
         }
 
@@ -450,29 +450,29 @@
         if (currentSupplierCategory === 'AUTO') {
             if (currentKomoditas === 'SINGKONG') {
                 targetJenis = 'RAW';
-                filterLabel = 'Filter: 🥔 Petani Singkong';
+                filterLabel = 'Filter: Petani Singkong';
             } else if (currentKomoditas === 'MINYAK') {
                 targetJenis = 'BP';
-                filterLabel = 'Filter: 🛢️ Vendor Minyak';
+                filterLabel = 'Filter: Vendor Minyak';
             } else if (currentKomoditas === 'PLASTIK') {
                 targetJenis = 'KEMASAN';
-                filterLabel = 'Filter: 🛍️ Vendor Plastik';
+                filterLabel = 'Filter: Vendor Plastik';
             } else if (currentKomoditas === 'KARTON') {
                 targetJenis = 'KEMASAN';
-                filterLabel = 'Filter: 📦 Vendor Karton';
+                filterLabel = 'Filter: Vendor Karton';
             } else if (['MSG', 'GARAM', 'PERENYAH', 'BUMBU'].includes(currentKomoditas)) {
                 targetJenis = 'BUMBU_BP';
-                filterLabel = `Filter: 🧂 Bumbu & ${currentKomoditas}`;
+                filterLabel = `Filter: Bumbu & ${currentKomoditas}`;
             }
         } else if (currentSupplierCategory === 'RAW') {
             targetJenis = 'RAW';
-            filterLabel = 'Filter: 🌾 Petani Singkong';
+            filterLabel = 'Filter: Petani Singkong';
         } else if (currentSupplierCategory === 'VENDOR') {
             targetJenis = 'VENDOR';
-            filterLabel = 'Filter: 🏭 Vendor Industri';
+            filterLabel = 'Filter: Vendor Industri';
         } else {
             targetJenis = 'ALL';
-            filterLabel = 'Filter: 🌐 Semua Supplier';
+            filterLabel = 'Filter: Semua Supplier';
         }
 
         const q = currentSupplierSearch;
@@ -589,35 +589,35 @@
         if (currentPoCategory === 'AUTO') {
             if (currentKomoditas === 'SINGKONG') {
                 targetKomoditas = ['SINGKONG'];
-                filterLabel = 'Filter: 🥔 Singkong & Bahan Baku';
+                filterLabel = 'Filter: Singkong & Bahan Baku';
             } else if (currentKomoditas === 'MINYAK') {
                 targetKomoditas = ['MINYAK'];
-                filterLabel = 'Filter: 🛢️ Minyak Goreng';
+                filterLabel = 'Filter: Minyak Goreng';
             } else if (currentKomoditas === 'PLASTIK') {
                 targetKomoditas = ['PLASTIK'];
-                filterLabel = 'Filter: 🛍️ Plastik Kemasan';
+                filterLabel = 'Filter: Plastik Kemasan';
             } else if (currentKomoditas === 'KARTON') {
                 targetKomoditas = ['KARTON'];
-                filterLabel = 'Filter: 📦 Karton Box';
+                filterLabel = 'Filter: Karton Box';
             } else if (['MSG', 'GARAM', 'PERENYAH', 'BUMBU'].includes(currentKomoditas)) {
                 targetKomoditas = [currentKomoditas];
-                filterLabel = `Filter: 🧂 Bahan Penolong (${currentKomoditas})`;
+                filterLabel = `Filter: Bahan Penolong (${currentKomoditas})`;
             }
         } else if (currentPoCategory === 'SINGKONG') {
             targetKomoditas = ['SINGKONG'];
-            filterLabel = 'Filter: 🥔 Singkong & Bahan Baku';
+            filterLabel = 'Filter: Singkong & Bahan Baku';
         } else if (currentPoCategory === 'MINYAK') {
             targetKomoditas = ['MINYAK'];
-            filterLabel = 'Filter: 🛢️ Minyak Goreng';
+            filterLabel = 'Filter: Minyak Goreng';
         } else if (currentPoCategory === 'KEMASAN') {
             targetKomoditas = ['PLASTIK', 'KARTON'];
-            filterLabel = 'Filter: 📦 Kemasan (Plastik/Dus)';
+            filterLabel = 'Filter: Kemasan (Plastik/Dus)';
         } else if (currentPoCategory === 'BP') {
             targetKomoditas = ['MSG', 'GARAM', 'PERENYAH', 'BUMBU'];
-            filterLabel = 'Filter: 🧂 Bahan Penolong & Bumbu';
+            filterLabel = 'Filter: Bahan Penolong & Bumbu';
         } else {
             targetKomoditas = null; // ALL
-            filterLabel = 'Filter: 🌐 Semua PO';
+            filterLabel = 'Filter: Semua PO';
         }
 
         const q = currentPoSearch;
@@ -706,6 +706,9 @@
                 gross0.value = pabrik > 0 ? pabrik : '';
                 window.calculateCard(0);
             }
+            if (typeof window.calculateRendemen === 'function') {
+                window.calculateRendemen(0);
+            }
         } else if (currentKomoditas === 'MINYAK') {
             const el = document.getElementById('minyakQtyGross');
             if (el && (!el.value || el.value == 0)) {
@@ -751,12 +754,12 @@
         if (tahap === 'PENGUJIAN_2') {
             if (badgeTab1) {
                 badgeTab1.innerText = 'PENGUJIAN 2 • LANJUTAN';
-                badgeTab1.style.background = '#f3e8ff';
-                badgeTab1.style.color = '#7e22ce';
+                badgeTab1.style.background = '#f1f5f9';
+                badgeTab1.style.color = '#0f172a';
             }
-            if (labelSJ) labelSJ.innerHTML = '📄 Jumlah di Surat Jalan (KG) <span style="font-size:0.75rem; color:#7e22ce; font-weight:normal;">(Auto Uji 1)</span>';
+            if (labelSJ) labelSJ.innerHTML = 'Jumlah di Surat Jalan (KG) <span style="font-size:0.75rem; color:#64748b; font-weight:normal;">(Auto Uji 1)</span>';
             if (hintSJ) hintSJ.innerHTML = 'Total muatan Surat Jalan truk terisi dari Pengujian 1.';
-            if (labelPabrik) labelPabrik.innerHTML = '⚖️ Muatan Uji 2 / Sisa Bak (KG) <span style="color:#ef4444;">*</span>';
+            if (labelPabrik) labelPabrik.innerHTML = 'Muatan Uji 2 / Sisa Bak (KG) <span style="color:#ef4444;">*</span>';
             if (hintPabrik) {
                 hintPabrik.innerHTML = 'Pengujian 2: Sisa muatan setengah bak yang dibongkar tuntas (contoh: <strong>3.500 KG</strong>).';
             }
@@ -769,18 +772,17 @@
             }
             if (btn2) {
                 btn2.classList.add('active', 'purple');
-                btn2.style.background = '#9333ea';
-                btn2.style.borderColor = '#9333ea';
+                btn2.style.background = '#0f172a';
+                btn2.style.borderColor = '#0f172a';
                 btn2.style.color = '#ffffff';
             }
             if (badge) {
-                badge.innerText = '🍟 Pengujian 2 (Lanjutan)';
-                badge.style.color = '#7e22ce';
-                badge.style.background = '#f3e8ff';
+                badge.innerText = 'Pengujian 2 (Lanjutan)';
+                badge.className = 'qc-tahap-status-badge tahap-2';
             }
             if (desc) {
-                desc.innerHTML = '🍟 <strong>Pengujian 2:</strong> Pengujian lanjutan saat pembongkaran sisa setengah bak kedua. Sampel cuplikan ~7 kg dari lapisan bawah/dalam bak untuk verifikasi sebelum bongkar tuntas.';
-                desc.style.borderLeftColor = '#9333ea';
+                desc.innerHTML = '<strong>Pengujian 2:</strong> Pengujian lanjutan saat pembongkaran sisa setengah bak kedua. Sampel cuplikan ~7 kg dari lapisan bawah/dalam bak untuk verifikasi sebelum bongkar tuntas.';
+                desc.style.borderLeftColor = '#0f172a';
             }
             if (wrapPending) wrapPending.style.display = 'block';
             if (currentKomoditas === 'SINGKONG') {
@@ -789,29 +791,29 @@
                 if (sec2Title) sec2Title.innerText = 'Tahap 2: Pengujian 2 • Sampling Fisik Lapisan Dalam Bak';
                 if (sec2Sub) sec2Sub.innerText = 'Verifikasi kondisi visual, diameter, dan tanah dari setengah bak yang tersisa';
                 if (btnSubmit) {
-                    btnSubmit.innerHTML = '💾 Simpan Pengujian 2 (Lolos &amp; Bongkar Tuntas ke Gudang)';
+                    btnSubmit.innerHTML = 'Simpan Pengujian 2 (Lolos &amp; Bongkar Tuntas ke Gudang)';
                 }
                 if (dockNext && currentTabNumber === 3) {
-                    dockNext.innerText = '💾 Simpan Pengujian 2 (Tuntas)';
+                    dockNext.innerText = 'Simpan Pengujian 2 (Tuntas)';
                 }
             }
         } else {
             if (badgeTab1) {
                 badgeTab1.innerText = 'PENGUJIAN 1 • AWAL';
-                badgeTab1.style.background = '#e0f2fe';
-                badgeTab1.style.color = '#0284c7';
+                badgeTab1.style.background = '#f1f5f9';
+                badgeTab1.style.color = '#0f172a';
             }
-            if (labelSJ) labelSJ.innerHTML = '📄 Jumlah di Surat Jalan (KG) <span style="color:#ef4444;">*</span>';
+            if (labelSJ) labelSJ.innerHTML = 'Jumlah di Surat Jalan (KG) <span style="color:#ef4444;">*</span>';
             if (hintSJ) hintSJ.innerHTML = 'Total muatan seluruh armada pada Surat Jalan (contoh: <strong>7.000 KG</strong>).';
-            if (labelPabrik) labelPabrik.innerHTML = '⚖️ Muatan Uji 1 / Setengah Bak 1 (KG) <span style="color:#ef4444;">*</span>';
+            if (labelPabrik) labelPabrik.innerHTML = 'Muatan Uji 1 / Setengah Bak 1 (KG) <span style="color:#ef4444;">*</span>';
             if (hintPabrik) {
                 hintPabrik.innerHTML = 'Pengujian 1: Muatan setengah bak pertama yang turun ditimbang (contoh: <strong>3.500 KG</strong>). Sisa muatan akan diuji pada Pengujian 2.';
             }
             if (hintSample) hintSample.innerHTML = 'Format standar <strong>7.0 KG</strong> (sampel gabungan cuplikan bak depan, tengah, belakang).';
             if (btn1) {
                 btn1.classList.add('active', 'blue');
-                btn1.style.background = '#0284c7';
-                btn1.style.borderColor = '#0284c7';
+                btn1.style.background = '#0f172a';
+                btn1.style.borderColor = '#0f172a';
                 btn1.style.color = '#ffffff';
             }
             if (btn2) {
@@ -821,13 +823,12 @@
                 btn2.style.color = '#334155';
             }
             if (badge) {
-                badge.innerText = '🚛 Pengujian 1 (Awal)';
-                badge.style.color = '#0284c7';
-                badge.style.background = '#e0f2fe';
+                badge.innerText = 'Pengujian 1 (Awal)';
+                badge.className = 'qc-tahap-status-badge tahap-1';
             }
             if (desc) {
-                desc.innerHTML = '🚛 <strong>Pengujian 1:</strong> Pengujian awal saat truk singkong tiba di pos penerimaan. Sampel cuplikan ~7 kg dari lapisan awal/atas bak sebelum mulai pembongkaran.';
-                desc.style.borderLeftColor = '#0284c7';
+                desc.innerHTML = '<strong>Pengujian 1:</strong> Pengujian awal saat truk singkong tiba di pos penerimaan. Sampel cuplikan ~7 kg dari lapisan awal/atas bak sebelum mulai pembongkaran.';
+                desc.style.borderLeftColor = '#0f172a';
             }
             if (wrapPending) wrapPending.style.display = 'none';
             if (currentKomoditas === 'SINGKONG') {
@@ -836,10 +837,10 @@
                 if (sec2Title) sec2Title.innerText = 'Tahap 2: Pengujian 1 • Sampling Fisik & Diameter';
                 if (sec2Sub) sec2Sub.innerText = 'Standar diameter, kebersihan tanah & kondisi visual singkong';
                 if (btnSubmit) {
-                    btnSubmit.innerHTML = '💾 Simpan Pengujian 1 (Selesai Inspeksi &amp; Siap Bongkar Setengah Bak)';
+                    btnSubmit.innerHTML = 'Simpan Pengujian 1 (Selesai Inspeksi &amp; Siap Bongkar Setengah Bak)';
                 }
                 if (dockNext && currentTabNumber === 3) {
-                    dockNext.innerText = '💾 Simpan Pengujian 1 (Selesai)';
+                    dockNext.innerText = 'Simpan Pengujian 1 (Selesai)';
                 }
             }
         }
@@ -1009,11 +1010,11 @@
         const descBanner = document.getElementById('labelSelectedP1Desc');
         if (banner) banner.style.display = 'flex';
         if (descBanner) {
-            const p1GradeLabel = d.grade_cd === 'B' ? '🟡 Grade B' : '🟢 Grade A';
+            const p1GradeLabel = d.grade_cd === 'B' ? 'Grade B' : 'Grade A';
             if (isFullUnloaded) {
-                descBanner.innerHTML = `<strong>#${d.qc_no}</strong> &bull; 🚛 ${d.plat || 'Plat -'} &bull; Hasil Uji 1: <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-weight:800;">${p1GradeLabel} (${p1Gross.toLocaleString('id-ID')} KG)</span> &bull; Muatan Uji 2: <span style="background:#dcfce7; color:#15803d; padding:1px 6px; border-radius:4px; font-weight:800;">✅ Muatan Sudah Turun Penuh (Sisa 0 KG)</span>`;
+                descBanner.innerHTML = `<strong>#${d.qc_no}</strong> &bull; ${d.plat || 'Plat -'} &bull; Hasil Uji 1: <span style="background:#f1f5f9; color:#0f172a; padding:1px 6px; border-radius:4px; font-weight:800;">${p1GradeLabel} (${p1Gross.toLocaleString('id-ID')} KG)</span> &bull; Muatan Uji 2: <span style="background:#dcfce7; color:#15803d; padding:1px 6px; border-radius:4px; font-weight:800;">Muatan Sudah Turun Penuh (Sisa 0 KG)</span>`;
             } else {
-                descBanner.innerHTML = `<strong>#${d.qc_no}</strong> &bull; 🚛 ${d.plat || 'Plat -'} &bull; Hasil Uji 1: <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-weight:800;">${p1GradeLabel} (${p1Gross.toLocaleString('id-ID')} KG)</span> &bull; Muatan Uji 2: <span style="background:#f3e8ff; color:#7e22ce; padding:1px 6px; border-radius:4px; font-weight:800;">Sisa Setengah Bak (${estimasiGrossUji2.toLocaleString('id-ID')} KG)</span>`;
+                descBanner.innerHTML = `<strong>#${d.qc_no}</strong> &bull; ${d.plat || 'Plat -'} &bull; Hasil Uji 1: <span style="background:#f1f5f9; color:#0f172a; padding:1px 6px; border-radius:4px; font-weight:800;">${p1GradeLabel} (${p1Gross.toLocaleString('id-ID')} KG)</span> &bull; Muatan Uji 2: <span style="background:#f1f5f9; color:#334155; padding:1px 6px; border-radius:4px; font-weight:800;">Sisa Setengah Bak (${estimasiGrossUji2.toLocaleString('id-ID')} KG)</span>`;
             }
         }
 
@@ -1055,12 +1056,16 @@
             btnBack.style.display = 'none';
             btnNext.style.display = 'inline-flex';
             btnNext.className = 'btn-dock-next btn-primary-state';
-            btnNext.style.background = '';
-            btnNext.style.borderColor = '';
+            btnNext.style.background = '#0f172a';
+            btnNext.style.borderColor = '#0f172a';
+            btnNext.style.color = '#ffffff';
             if (nextText) {
                 nextText.innerText = (currentKomoditas === 'MINYAK') ? 'Lanjut ke Tahap 2' : 'Lanjut ke 2. Parameter';
             }
-            if (nextIcon) nextIcon.style.display = 'inline-block';
+            if (nextIcon) {
+                nextIcon.style.display = 'inline-block';
+                nextIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>';
+            }
             btnNext.onclick = function () { window.switchQcTab(2); };
         } else if (tabNumber === 2) {
             btnBack.style.display = 'inline-flex';
@@ -1070,20 +1075,28 @@
             if (currentKomoditas === 'SINGKONG') {
                 btnNext.style.display = 'inline-flex';
                 btnNext.className = 'btn-dock-next btn-primary-state';
-                btnNext.style.background = '';
-                btnNext.style.borderColor = '';
+                btnNext.style.background = '#0f172a';
+                btnNext.style.borderColor = '#0f172a';
+                btnNext.style.color = '#ffffff';
                 if (nextText) nextText.innerText = 'Lanjut ke 3. Uji Fryer';
-                if (nextIcon) nextIcon.style.display = 'inline-block';
+                if (nextIcon) {
+                    nextIcon.style.display = 'inline-block';
+                    nextIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>';
+                }
                 btnNext.onclick = function () { window.switchQcTab(3); };
             } else {
                 btnNext.style.display = 'inline-flex';
-                btnNext.className = 'btn-dock-next btn-success-state';
-                btnNext.style.background = '';
-                btnNext.style.borderColor = '';
+                btnNext.className = 'btn-dock-next btn-finish-state';
+                btnNext.style.background = '#0f172a';
+                btnNext.style.borderColor = '#0f172a';
+                btnNext.style.color = '#ffffff';
                 if (nextText) {
-                    nextText.innerText = (currentKomoditas === 'MINYAK') ? '💾 Simpan QC Minyak' : '💾 Simpan & Teruskan ke Gudang';
+                    nextText.innerText = (currentKomoditas === 'MINYAK') ? 'Simpan QC Minyak' : 'Simpan & Teruskan ke Gudang';
                 }
-                if (nextIcon) nextIcon.style.display = 'none';
+                if (nextIcon) {
+                    nextIcon.style.display = 'inline-block';
+                    nextIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 7H5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>';
+                }
                 btnNext.onclick = function () { window.submitNonSingkong(); };
             }
         } else if (tabNumber === 3) {
@@ -1092,11 +1105,15 @@
             btnBack.onclick = function () { window.switchQcTab(2); };
 
             btnNext.style.display = 'inline-flex';
-            btnNext.className = 'btn-dock-next btn-success-state';
-            btnNext.style.background = '';
-            btnNext.style.borderColor = '';
-            if (nextText) nextText.innerText = '💾 Simpan Pengujian (Selesai)';
-            if (nextIcon) nextIcon.style.display = 'none';
+            btnNext.className = 'btn-dock-next btn-finish-state';
+            btnNext.style.background = '#0f172a';
+            btnNext.style.borderColor = '#0f172a';
+            btnNext.style.color = '#ffffff';
+            if (nextText) nextText.innerText = (window.qcConfig?.isEdit) ? 'Simpan Koreksi Hasil QC' : 'Simpan Pengujian (Selesai)';
+            if (nextIcon) {
+                nextIcon.style.display = 'inline-block';
+                nextIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 7H5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>';
+            }
             btnNext.onclick = function () {
                 const subBtn = document.getElementById('btnSubmitPengujian1');
                 if (subBtn) subBtn.click();
@@ -1104,7 +1121,7 @@
         }
     };
 
-    window.switchQcTab = function (tabNumber) {
+    window.switchQcTab = function (tabNumber, shouldScroll = false) {
         const sec1 = document.getElementById('qcSection1');
         const sec2 = document.getElementById('qcSection2');
         const sec3 = document.getElementById('qcSection3');
@@ -1126,13 +1143,15 @@
             const btn = document.getElementById(`tabBtn${i}`);
             if (!btn) continue;
             if (i === tabNumber) {
-                btn.style.background = '#0284c7';
-                btn.style.borderColor = '#0284c7';
+                btn.style.background = '#0f172a';
+                btn.style.borderColor = '#0f172a';
                 btn.style.color = '#ffffff';
+                btn.classList.add('active-tab-btn');
             } else {
                 btn.style.background = '#ffffff';
                 btn.style.borderColor = '#cbd5e1';
                 btn.style.color = '#475569';
+                btn.classList.remove('active-tab-btn');
             }
         }
 
@@ -1149,7 +1168,9 @@
             window.history.replaceState({}, '', url.toString());
         } catch (e) {}
 
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (shouldScroll) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     };
 
     // 10. Toast Notifikasi Interaktif
@@ -1166,14 +1187,17 @@
 
         const toast = document.createElement('div');
         toast.className = `qc-toast ${isWarning ? 'qc-toast-warning' : ''}`;
+        const iconSvg = isWarning 
+            ? '<svg width="20" height="20" fill="none" stroke="#d97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>'
+            : '<svg width="20" height="20" fill="none" stroke="#dc2626" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
         toast.innerHTML = `
             <div style="display: flex; gap: 0.6rem; align-items: flex-start;">
-                <div style="font-size: 1.25rem;">${isWarning ? '⚠️' : '🚫'}</div>
+                <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">${iconSvg}</div>
                 <div style="flex: 1;">
                     <div class="qc-toast-title">${title}</div>
                     <div class="qc-toast-body">${message}</div>
                 </div>
-                <button type="button" class="qc-toast-close" onclick="this.closest('.qc-toast').remove()" style="background: none; border: none; font-size: 1rem; color: #94a3b8; cursor: pointer;">✕</button>
+                <button type="button" class="qc-toast-close" onclick="this.closest('.qc-toast').remove()" style="background: none; border: none; font-size: 1.1rem; color: #94a3b8; cursor: pointer; line-height: 1;">&times;</button>
             </div>
         `;
         container.appendChild(toast);
@@ -1581,13 +1605,13 @@
             const btnTidak = document.getElementById('btnHaramTidak');
             const btnYa = document.getElementById('btnHaramYa');
             if (value == 0) {
-                btnTidak?.classList.add('active', 'ok');
-                btnTidak?.classList.remove('danger');
-                btnYa?.classList.remove('active', 'ok', 'danger');
+                btnTidak?.classList.add('active');
+                btnTidak?.classList.remove('danger', 'ok');
+                btnYa?.classList.remove('active', 'danger', 'ok');
             } else {
                 btnYa?.classList.add('active', 'danger');
                 btnYa?.classList.remove('ok');
-                btnTidak?.classList.remove('active', 'ok', 'danger');
+                btnTidak?.classList.remove('active', 'danger', 'ok');
             }
         }
     };
@@ -1620,10 +1644,10 @@
             cardTolak?.classList.remove('active', 'tolak');
             if (boxDiskusi) boxDiskusi.style.display = 'none';
             if (btnSubmit) {
-                btnSubmit.style.background = '#059669';
+                btnSubmit.style.background = '#0f172a';
                 btnSubmit.innerHTML = (curTahap === 'PENGUJIAN_2')
-                    ? '💾 Simpan Pengujian 2 (Lolos &amp; Bongkar Tuntas ke Gudang)'
-                    : '💾 Simpan Pengujian 1 (Selesai Inspeksi &amp; Siap Bongkar Setengah Bak)';
+                    ? 'Simpan Pengujian 2 (Lolos &amp; Bongkar Tuntas ke Gudang)'
+                    : 'Simpan Pengujian 1 (Selesai Inspeksi &amp; Siap Bongkar Setengah Bak)';
             }
         } else {
             cardTolak?.classList.add('active', 'tolak');
@@ -1631,8 +1655,8 @@
             if (btnSubmit) {
                 btnSubmit.style.background = '#dc2626';
                 btnSubmit.innerHTML = (curTahap === 'PENGUJIAN_2')
-                    ? '❌ Simpan Penolakan Pengujian 2 (Diskusi Atasan)'
-                    : '❌ Simpan Keputusan Penolakan (Ditolak Total)';
+                    ? 'Simpan Penolakan Pengujian 2 (Diskusi Atasan)'
+                    : 'Simpan Keputusan Penolakan (Ditolak Total)';
             }
             if (boxDiskusi && curTahap === 'PENGUJIAN_2') {
                 boxDiskusi.style.display = 'block';
@@ -1679,7 +1703,7 @@
         const card = document.createElement('div');
         card.className = 'qc-item-card';
         card.id = `item_card_${idx}`;
-        card.style.cssText = 'background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 1.15rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); position: relative;';
+        card.style.cssText = 'background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); position: relative; width: 100%; box-sizing: border-box;';
 
         const selectedBarangId = data.barang_id || '';
         const grossVal = data.gross || '';
@@ -1721,22 +1745,45 @@
             barangOptions += `<option value="${b.barang_id}" data-nama="${b.barang_nm}" ${isSel}>${b.barang_cd} - ${b.barang_nm} (${b.satuan})</option>`;
         });
 
+        const qcdtlId = data.qcdtl_id || '';
+        const statusRawMat = data.status_raw_material || 'OK';
+        const isSegar = data.kondisi_segar !== undefined ? !!data.kondisi_segar : true;
+        const isBusuk = !!data.kondisi_busuk;
+        const isLayu = !!data.kondisi_layu;
+        const isBerjamur = !!data.kondisi_berjamur;
+        const isBasah = !!data.kondisi_basah;
+        const isLembek = !!data.kondisi_lembek;
+        const isTerkelupas = data.kondisi_terkelupas !== undefined ? !!data.kondisi_terkelupas : true;
+        const diameterKecil = data.diameter_kurang_4cm_persen !== undefined ? data.diameter_kurang_4cm_persen : '2.8';
+        const diameterBesar = data.diameter_lebih_4cm_persen !== undefined ? data.diameter_lebih_4cm_persen : '97.2';
+        const gradeCd = data.grade_cd || 'A';
+
         card.innerHTML = `
+            <input type="hidden" name="items[${idx}][qcdtl_id]" value="${qcdtlId}">
             <input type="hidden" name="items[${idx}][podtl_id]" value="${podtlId}">
 
             <!-- 1. KONDISI FISIK RAW MATERIAL & PARAMETER DIAMETER SINGKONG -->
             <div class="qc-kondisi-card" style="margin-bottom: 1.15rem;">
-                <input type="hidden" name="items[${idx}][status_raw_material]" id="status_raw_material_${idx}" value="OK">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; padding-bottom: 0.65rem; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 0.35rem;">
+                    <div style="font-size: 0.775rem; font-weight: 800; color: #0f172a; letter-spacing: 0.04em; text-transform: uppercase;">
+                        SAMPEL UJI STANDAR: 7.00 KG
+                    </div>
+                    <span style="font-size: 0.7rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 2px 7px; border-radius: 4px; border: 1px solid #cbd5e1;">
+                        Sampling Batang
+                    </span>
+                </div>
+
+                <input type="hidden" name="items[${idx}][status_raw_material]" id="status_raw_material_${idx}" value="${statusRawMat}">
                 <div class="qc-kondisi-header">
                     <div class="qc-kondisi-title-wrap">
-                        <span class="qc-kondisi-badge-num">1</span>
+                        <span class="qc-kondisi-badge-num" style="width: 26px; height: 26px; border-radius: 50%; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center; font-size: 0.825rem; font-weight: 800; flex-shrink: 0;">1</span>
                         <span class="qc-kondisi-title-main">KONDISI FISIK RAW MATERIAL</span>
                     </div>
                     <div class="qc-kondisi-toggle">
-                        <button type="button" class="qc-kondisi-toggle-btn active ok" id="btn_kondisi_ok_${idx}" onclick="setKondisiRawMaterial(${idx}, 'OK')">
+                        <button type="button" class="qc-kondisi-toggle-btn ${statusRawMat === 'OK' ? 'active ok' : ''}" id="btn_kondisi_ok_${idx}" onclick="setKondisiRawMaterial(${idx}, 'OK')">
                             OK
                         </button>
-                        <button type="button" class="qc-kondisi-toggle-btn" id="btn_kondisi_tdk_${idx}" onclick="setKondisiRawMaterial(${idx}, 'TDK_STD')">
+                        <button type="button" class="qc-kondisi-toggle-btn ${statusRawMat === 'TDK_STD' ? 'active' : ''}" id="btn_kondisi_tdk_${idx}" onclick="setKondisiRawMaterial(${idx}, 'TDK_STD')">
                             TDK STD
                         </button>
                     </div>
@@ -1746,48 +1793,66 @@
 
                 <div class="qc-check-grid">
                     <!-- Kiri: Segar -->
-                    <label class="qc-check-pill" id="pill_segar_${idx}">
-                        <input type="checkbox" name="items[${idx}][kondisi_segar]" value="1" checked onchange="onSingkongCheckChanged(${idx}, this, 'pill_segar_${idx}')">
-                        <span>🍃 SEGAR</span>
+                    <label class="qc-check-pill ${isSegar ? 'active' : ''}" id="pill_segar_${idx}">
+                        <input type="checkbox" name="items[${idx}][kondisi_segar]" value="1" ${isSegar ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_segar_${idx}')">
+                        <span class="qc-check-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </span>
+                        <span>SEGAR</span>
                     </label>
 
                     <!-- Kanan: Busuk -->
-                    <label class="qc-check-pill is-danger" id="pill_busuk_${idx}">
-                        <input type="checkbox" name="items[${idx}][kondisi_busuk]" value="1" onchange="onSingkongCheckChanged(${idx}, this, 'pill_busuk_${idx}', true)">
-                        <span>☠️ BUSUK</span>
+                    <label class="qc-check-pill is-danger ${isBusuk ? 'active' : ''}" id="pill_busuk_${idx}">
+                        <input type="checkbox" name="items[${idx}][kondisi_busuk]" value="1" ${isBusuk ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_busuk_${idx}', true)">
+                        <span class="qc-check-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </span>
+                        <span>BUSUK</span>
                     </label>
 
                     <!-- Kiri: Layu -->
-                    <label class="qc-check-pill" id="pill_layu_${idx}">
-                        <input type="checkbox" name="items[${idx}][kondisi_layu]" value="1" onchange="onSingkongCheckChanged(${idx}, this, 'pill_layu_${idx}')">
-                        <span>💨 LAYU</span>
+                    <label class="qc-check-pill ${isLayu ? 'active' : ''}" id="pill_layu_${idx}">
+                        <input type="checkbox" name="items[${idx}][kondisi_layu]" value="1" ${isLayu ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_layu_${idx}')">
+                        <span class="qc-check-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </span>
+                        <span>LAYU</span>
                     </label>
 
                     <!-- Kanan: Berjamur -->
-                    <label class="qc-check-pill is-danger" id="pill_berjamur_${idx}">
-                        <input type="checkbox" name="items[${idx}][kondisi_berjamur]" value="1" onchange="onSingkongCheckChanged(${idx}, this, 'pill_berjamur_${idx}', true)">
-                        <span>🧫 BERJAMUR</span>
+                    <label class="qc-check-pill is-danger ${isBerjamur ? 'active' : ''}" id="pill_berjamur_${idx}">
+                        <input type="checkbox" name="items[${idx}][kondisi_berjamur]" value="1" ${isBerjamur ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_berjamur_${idx}', true)">
+                        <span class="qc-check-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        </span>
+                        <span>BERJAMUR</span>
                     </label>
 
                     <!-- Kiri: Basah -->
-                    <label class="qc-check-pill" id="pill_basah_${idx}">
-                        <input type="checkbox" name="items[${idx}][kondisi_basah]" value="1" onchange="onSingkongCheckChanged(${idx}, this, 'pill_basah_${idx}')">
-                        <span>💧 BASAH</span>
+                    <label class="qc-check-pill ${isBasah ? 'active' : ''}" id="pill_basah_${idx}">
+                        <input type="checkbox" name="items[${idx}][kondisi_basah]" value="1" ${isBasah ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_basah_${idx}')">
+                        <span class="qc-check-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                        </span>
+                        <span>BASAH</span>
                     </label>
 
                     <!-- Kanan: Lembek -->
-                    <label class="qc-check-pill is-danger" id="pill_lembek_${idx}">
-                        <input type="checkbox" name="items[${idx}][kondisi_lembek]" value="1" onchange="onSingkongCheckChanged(${idx}, this, 'pill_lembek_${idx}', true)">
-                        <span>✋ LEMBEK</span>
+                    <label class="qc-check-pill is-danger ${isLembek ? 'active' : ''}" id="pill_lembek_${idx}">
+                        <input type="checkbox" name="items[${idx}][kondisi_lembek]" value="1" ${isLembek ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_lembek_${idx}', true)">
+                        <span class="qc-check-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                        </span>
+                        <span>LEMBEK</span>
                     </label>
 
                     <!-- Full Width: Kulit Terkelupas (Ringan) -->
-                    <label class="qc-check-pill full-width" id="pill_terkelupas_${idx}">
+                    <label class="qc-check-pill full-width ${isTerkelupas ? 'active' : ''}" id="pill_terkelupas_${idx}">
                         <div style="display: flex; align-items: center; gap: 0.55rem;">
-                            <input type="checkbox" name="items[${idx}][kondisi_terkelupas]" value="1" checked onchange="onSingkongCheckChanged(${idx}, this, 'pill_terkelupas_${idx}')">
+                            <input type="checkbox" name="items[${idx}][kondisi_terkelupas]" value="1" ${isTerkelupas ? 'checked' : ''} onchange="onSingkongCheckChanged(${idx}, this, 'pill_terkelupas_${idx}')">
                             <span>KULIT TERKELUPAS (Ringan)</span>
                         </div>
-                        <span class="qc-check-subtext">Normal bongkar</span>
+                        <span class="qc-check-subtext">Normal bongkar muatan</span>
                     </label>
                 </div>
 
@@ -1816,7 +1881,7 @@
                                 </td>
                                 <td class="col-right">
                                     <div class="qc-diameter-input-wrap">
-                                        <input type="number" step="0.1" min="0" max="100" name="items[${idx}][diameter_kurang_4cm_persen]" id="diameter_kecil_${idx}" value="2.8" class="qc-diameter-input" oninput="onDiameterChanged(${idx})">
+                                        <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][diameter_kurang_4cm_persen]" id="diameter_kecil_${idx}" value="${diameterKecil}" class="qc-diameter-input font-mono" oninput="onDiameterChanged(${idx})">
                                         <span class="qc-diameter-unit">%</span>
                                     </div>
                                 </td>
@@ -1831,7 +1896,7 @@
                                 </td>
                                 <td class="col-right">
                                     <div class="qc-diameter-input-wrap">
-                                        <input type="number" step="0.1" min="0" max="100" name="items[${idx}][diameter_lebih_4cm_persen]" id="diameter_standar_${idx}" value="97.2" class="qc-diameter-input" oninput="onDiameterChanged(${idx})" style="font-weight: 800; color: #15803d;">
+                                        <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][diameter_lebih_4cm_persen]" id="diameter_standar_${idx}" value="${diameterBesar}" class="qc-diameter-input font-mono" oninput="onDiameterChanged(${idx})" style="font-weight: 800; color: #15803d;">
                                         <span class="qc-diameter-unit">%</span>
                                     </div>
                                 </td>
@@ -1839,7 +1904,7 @@
                         </tbody>
                     </table>
                     <div class="qc-diameter-footer" id="diameter_status_footer_${idx}">
-                        <span id="diameter_status_text_${idx}">✓ Lolos Uji Diameter</span>
+                        <span id="diameter_status_text_${idx}">Lolos Uji Diameter</span>
                         <span id="diameter_total_text_${idx}">Total: 100% Valid</span>
                     </div>
                 </div>
@@ -1849,56 +1914,57 @@
             <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 1rem; margin-bottom: 1.15rem;">
                 <div class="qc-kondisi-header" style="margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.35rem;">
                     <div class="qc-kondisi-title-wrap" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                        <span class="qc-kondisi-badge-num" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">2</span>
+                        <span class="qc-kondisi-badge-num" style="width: 26px; height: 26px; border-radius: 50%; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center; font-size: 0.825rem; font-weight: 800; flex-shrink: 0;">2</span>
                         <span class="qc-kondisi-title-main" style="white-space: normal;">PENENTUAN GRADE MUTU SINGKONG</span>
                     </div>
                     <span style="font-size: 0.72rem; color: #64748b; font-weight: 700;">Berdasarkan Hasil Uji Fisik &amp; Diameter</span>
                 </div>
 
-                <!-- Hidden input ID Bahan Baku (Tersinkron penuh dengan Nama Bahan Baku di Card 1) -->
+                <!-- Hidden input ID Bahan Baku -->
                 <input type="hidden" name="items[${idx}][barang_id]" id="barang_select_${idx}" value="${effectiveBarangId}" data-nama="${selectedBarangNm}">
 
                 <div style="margin-bottom: 0.5rem;">
                     <label class="form-label" style="font-size: 0.825rem; font-weight: 800; color: #0f172a; margin-bottom: 0.45rem; display: block;">
-                        Grade Mutu Singkong <span style="color:red;">*</span>
+                        Grade Mutu Singkong <span style="color:#ef4444;">*</span>
                     </label>
-                    <input type="hidden" name="items[${idx}][grade_cd]" id="grade_input_${idx}" value="A">
+                    <input type="hidden" name="items[${idx}][grade_cd]" id="grade_input_${idx}" value="${gradeCd}">
                     <div class="qc-grade-pills">
-                        <button type="button" class="qc-grade-btn grade-a active" id="btn_grade_a_${idx}" onclick="selectItemGrade(${idx}, 'A')">
+                        <button type="button" class="qc-grade-btn grade-a ${gradeCd === 'A' ? 'active' : ''}" id="btn_grade_a_${idx}" onclick="selectItemGrade(${idx}, 'A')">
                             <span class="qc-grade-dot green"></span>
                             <div class="qc-grade-text">
-                                <div class="qc-grade-title">Grade A</div>
-                                <div class="qc-grade-sub">Super / Renyah</div>
+                                <div class="qc-grade-title">Grade A (Prima)</div>
+                                <div class="qc-grade-sub">Kualitas Super / Siap Olah</div>
                             </div>
                         </button>
-                        <button type="button" class="qc-grade-btn grade-b" id="btn_grade_b_${idx}" onclick="selectItemGrade(${idx}, 'B')">
+                        <button type="button" class="qc-grade-btn grade-b ${gradeCd === 'B' ? 'active' : ''}" id="btn_grade_b_${idx}" onclick="selectItemGrade(${idx}, 'B')">
                             <span class="qc-grade-dot yellow"></span>
                             <div class="qc-grade-text">
-                                <div class="qc-grade-title">Grade B</div>
-                                <div class="qc-grade-sub">Standar / Campur</div>
+                                <div class="qc-grade-title">Grade B (Standar)</div>
+                                <div class="qc-grade-sub">Kualitas Campur / Pantau Stok</div>
                             </div>
                         </button>
                     </div>
                 </div>
 
-                <div id="gradeB_warning_${idx}" style="display: none; background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 8px; padding: 0.75rem 0.85rem; margin-top: 0.75rem; color: #92400e; font-size: 0.8rem;">
-                    <div style="font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
-                        <span style="display: flex; align-items: center; gap: 0.35rem;">
-                            <span>⚠️</span> <span>PERINGATAN OPERASIONAL: SINGKONG GRADE B TERPILIH</span>
+                <div id="gradeB_warning_${idx}" style="display: ${gradeCd === 'B' ? 'block' : 'none'}; background: #ffffff; border: 1.5px solid #cbd5e1; border-left: 4px solid #d97706; border-radius: 8px; padding: 0.85rem 1rem; margin-top: 0.75rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; flex-wrap: wrap;">
+                        <span style="display: flex; align-items: center; gap: 0.45rem; font-weight: 800; font-size: 0.825rem; color: #0f172a;">
+                            <svg width="16" height="16" fill="none" stroke="#d97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            <span>Peringatan: Singkong Grade B Terpilih</span>
                         </span>
-                        <span style="font-size: 0.7rem; font-weight: 700; background: #fef3c7; color: #b45309; padding: 2px 7px; border-radius: 4px;">
+                        <span style="font-size: 0.72rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 2px 8px; border-radius: 4px;">
                             Stok Gudang: ${STOK_GRADE_B.toLocaleString('id-ID')} KG
                         </span>
                     </div>
-                    <div style="line-height: 1.4;">
+                    <div style="font-size: 0.8rem; color: #475569; line-height: 1.45;">
                         Stok Grade B di gudang saat ini tercatat <strong>${STOK_GRADE_B.toLocaleString('id-ID')} KG</strong>. 
-                        Jika stok Grade B di gudang sudah banyak/menumpuk, instruksi atasan adalah <strong>MENOLAK KEDATANGAN INI</strong> atau meminta konfirmasi QC Supervisor terlebih dahulu sebelum dibongkar.
+                        Jika kapasitas gudang untuk Grade B terbatas atau instruksi atasan mengharuskan pembatasan stok campur, segera konfirmasikan ke QC Supervisor atau lakukan penolakan kedatangan.
                     </div>
-                    <div style="margin-top: 0.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <button type="button" onclick="quickRejectGradeB(${idx})" style="background: #dc2626; color: #ffffff; border: none; font-size: 0.75rem; font-weight: 800; padding: 0.35rem 0.65rem; border-radius: 6px; cursor: pointer;">
-                            🚨 Tolak Truk Ini (Stok Grade B Penuh)
+                    <div style="margin-top: 0.65rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <button type="button" onclick="quickRejectGradeB(${idx})" style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.75rem; font-weight: 700; padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;" onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='#ffffff'">
+                            Tolak Truk Ini (Stok Grade B Penuh)
                         </button>
-                        <button type="button" onclick="selectItemGrade(${idx}, 'A')" style="background: #ffffff; color: #15803d; border: 1px solid #86efac; font-size: 0.75rem; font-weight: 700; padding: 0.35rem 0.65rem; border-radius: 6px; cursor: pointer;">
+                        <button type="button" onclick="selectItemGrade(${idx}, 'A')" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; font-size: 0.75rem; font-weight: 700; padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#ffffff'">
                             Kembalikan ke Grade A
                         </button>
                     </div>
@@ -1909,25 +1975,19 @@
             <div class="qc-timbangan-card">
                 <div class="qc-kondisi-header">
                     <div class="qc-kondisi-title-wrap">
-                        <span class="qc-kondisi-badge-num" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd;">3</span>
+                        <span class="qc-kondisi-badge-num" style="width: 26px; height: 26px; border-radius: 50%; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center; font-size: 0.825rem; font-weight: 800; flex-shrink: 0;">3</span>
                         <span class="qc-kondisi-title-main">HASIL TIMBANGAN &amp; REFRAKSI</span>
                     </div>
-                    <div class="satuan-toggle-pills" style="margin: 0;">
-                        <div class="btn-satuan-pill active" style="padding: 0.25rem 0.75rem; font-size: 0.725rem; cursor: default;">
-                            <span class="pill-icon">⚖️</span>
-                            <span class="pill-text">Satuan KG</span>
-                        </div>
-                    </div>
+                    <span class="qc-badge-neutral">Satuan: KG</span>
                 </div>
 
                 <!-- BOX PANEL UTAMA TIMBANGAN & REFRAKSI -->
                 <div class="qc-diameter-box" style="margin-top: 0; border: 1.5px solid #cbd5e1; border-radius: 10px;">
                     <div class="qc-diameter-header" style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; padding: 0.75rem 1rem;">
                         <div style="display: flex; align-items: center; gap: 0.45rem;">
-                            <span style="font-size: 0.95rem;">⚖️</span>
                             <span class="qc-diameter-title" style="font-size: 0.825rem; font-weight: 800; color: #0f172a;">Input Timbangan &amp; Analisa Sortir Lapangan</span>
                         </div>
-                        <span class="qc-diameter-sample" style="color: #0284c7; background: #e0f2fe; padding: 2px 8px; border-radius: 6px; font-weight: 800; font-size: 0.7rem;">
+                        <span class="qc-diameter-sample" style="color: #475569; background: #e2e8f0; padding: 2px 8px; border-radius: 6px; font-weight: 800; font-size: 0.7rem;">
                             Formula Otomatis
                         </span>
                     </div>
@@ -1935,30 +1995,30 @@
                     <div style="padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
                         <!-- BARIS 1: Timbangan Kotor (Gross) & Kadar Air -->
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                            <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.75rem; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.85rem; display: flex; flex-direction: column; justify-content: space-between;">
                                 <div>
                                     <label class="form-label" style="font-size: 0.775rem; font-weight: 800; color: #0f172a; margin-bottom: 0.35rem; display: block;">
                                         Timbangan Kotor (Gross) <span style="color:#ef4444;">*</span>
                                     </label>
                                     <div style="position: relative;">
-                                        <input type="number" step="0.01" min="0.01" name="items[${idx}][qty_timbang_gross]" id="gross_${idx}" value="${grossVal}" class="form-control" placeholder="0.00" required oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.15rem; padding-right: 38px; color: #0f172a; background: #ffffff;">
-                                        <span style="position: absolute; right: 10px; top: 9px; font-size: 0.75rem; color: #64748b; font-weight: 800;">KG</span>
+                                        <input type="number" step="0.01" min="0.01" inputmode="decimal" name="items[${idx}][qty_timbang_gross]" id="gross_${idx}" value="${grossVal}" class="form-control font-mono" placeholder="0.00" required oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.25rem; padding-right: 38px; color: #0f172a; background: #ffffff;">
+                                        <span style="position: absolute; right: 10px; top: 10px; font-size: 0.75rem; color: #64748b; font-weight: 800;">KG</span>
                                     </div>
                                 </div>
                                 <div style="font-size: 0.68rem; color: #64748b; margin-top: 0.35rem;">Muatan truk saat timbang pabrik</div>
                             </div>
 
-                            <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.75rem; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.85rem; display: flex; flex-direction: column; justify-content: space-between;">
                                 <div>
                                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
                                         <label class="form-label" style="font-size: 0.775rem; font-weight: 800; color: #0f172a; margin: 0;">
                                             Kadar Air (%)
                                         </label>
-                                        <span style="font-size: 0.68rem; color: #0284c7; background: #e0f2fe; padding: 1px 6px; border-radius: 4px; font-weight: 700;">Std &le;14%</span>
+                                        <span style="font-size: 0.68rem; color: #475569; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-weight: 700; border: 1px solid #e2e8f0;">Std &le;14%</span>
                                     </div>
                                     <div style="position: relative;">
-                                        <input type="number" step="0.1" min="0" max="100" name="items[${idx}][kadar_air_persen]" id="kadar_air_${idx}" value="${kadarAirVal}" class="form-control" placeholder="12.0" oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.15rem; padding-right: 30px; color: #0284c7; background: #ffffff;">
-                                        <span style="position: absolute; right: 10px; top: 9px; font-size: 0.75rem; color: #64748b; font-weight: 800;">%</span>
+                                        <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][kadar_air_persen]" id="kadar_air_${idx}" value="${kadarAirVal}" class="form-control font-mono" placeholder="12.0" oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.25rem; padding-right: 30px; color: #0f172a; background: #ffffff;">
+                                        <span style="position: absolute; right: 10px; top: 10px; font-size: 0.75rem; color: #64748b; font-weight: 800;">%</span>
                                     </div>
                                 </div>
                                 <div style="font-size: 0.68rem; color: #64748b; margin-top: 0.35rem;">Hasil analisa oven / moisture lab</div>
@@ -1967,50 +2027,50 @@
 
                         <!-- BARIS 2: Refraksi Tanah & Afkir Reject -->
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                            <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.75rem; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.85rem; display: flex; flex-direction: column; justify-content: space-between;">
                                 <div>
                                     <label class="form-label" style="font-size: 0.775rem; font-weight: 800; color: #0f172a; margin-bottom: 0.35rem; display: block;">
                                         Refraksi Tanah / Kotoran
                                     </label>
                                     <div style="position: relative;">
-                                        <input type="number" step="0.05" min="0" max="100" name="items[${idx}][refraksi_persen]" id="refraksi_${idx}" value="${refraksiPersenVal}" class="form-control" placeholder="0.0" oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.15rem; padding-right: 30px; color: #b45309; background: #ffffff;">
-                                        <span style="position: absolute; right: 10px; top: 9px; font-size: 0.75rem; color: #64748b; font-weight: 800;">%</span>
+                                        <input type="number" step="0.05" min="0" max="100" inputmode="decimal" name="items[${idx}][refraksi_persen]" id="refraksi_${idx}" value="${refraksiPersenVal}" class="form-control font-mono" placeholder="0.0" oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.25rem; padding-right: 30px; color: #0f172a; background: #ffffff;">
+                                        <span style="position: absolute; right: 10px; top: 10px; font-size: 0.75rem; color: #64748b; font-weight: 800;">%</span>
                                     </div>
                                 </div>
                                 <div style="display: flex; justify-content: space-between; font-size: 0.68rem; color: #64748b; margin-top: 0.35rem;">
                                     <span>Potongan:</span>
-                                    <strong id="label_qty_refraksi_${idx}" style="color: #b45309; font-weight: 800;">0.00 KG</strong>
+                                    <strong id="label_qty_refraksi_${idx}" class="font-mono" style="color: #b45309; font-weight: 800;">0.00 KG</strong>
                                 </div>
                             </div>
 
-                            <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.65rem 0.75rem; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.85rem; display: flex; flex-direction: column; justify-content: space-between;">
                                 <div>
                                     <label class="form-label" style="font-size: 0.775rem; font-weight: 800; color: #dc2626; margin-bottom: 0.35rem; display: block;">
                                         Afkir / Busuk (Reject)
                                     </label>
                                     <div style="position: relative;">
-                                        <input type="number" step="0.01" min="0" name="items[${idx}][qty_reject]" id="reject_${idx}" value="${rejectVal}" class="form-control" placeholder="0.00" oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.15rem; padding-right: 38px; color: #dc2626; border-color: #fca5a5; background: #ffffff;">
-                                        <span style="position: absolute; right: 10px; top: 9px; font-size: 0.75rem; color: #dc2626; font-weight: 800;">KG</span>
+                                        <input type="number" step="0.01" min="0" inputmode="decimal" name="items[${idx}][qty_reject]" id="reject_${idx}" value="${rejectVal}" class="form-control font-mono" placeholder="0.00" oninput="calculateCard(${idx})" style="font-weight: 900; font-size: 1.25rem; padding-right: 38px; color: #dc2626; border-color: #cbd5e1; background: #ffffff;">
+                                        <span style="position: absolute; right: 10px; top: 10px; font-size: 0.75rem; color: #64748b; font-weight: 800;">KG</span>
                                     </div>
                                 </div>
-                                <div style="font-size: 0.68rem; color: #ef4444; margin-top: 0.35rem;">Singkong afkir dibuang / tolak</div>
+                                <div style="font-size: 0.68rem; color: #dc2626; margin-top: 0.35rem; font-weight: 600;">Singkong afkir dibuang / tolak</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- FOOTER STATUS BANNER: RINGKASAN NETTO GUDANG -->
-                    <div class="qc-diameter-footer" style="padding: 0.75rem 1rem; border-top: 1.5px solid #bbf7d0; background: #f0fdf4; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                    <!-- FOOTER STATUS BANNER: RINGKASAN NETTO GUDANG (CLEAN ENTERPRISE CONTAINER) -->
+                    <div class="qc-diameter-footer" style="padding: 0.85rem 1rem; border-top: 1.5px solid #cbd5e1; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-radius: 0 0 8px 8px;">
                         <div style="display: flex; flex-direction: column; gap: 2px;">
-                            <div style="font-size: 0.75rem; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 0.35rem;">
-                                <span>✓</span> <span>Netto Lolos Diterima Pabrik</span>
+                            <div style="font-size: 0.75rem; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.04em;">
+                                Netto Lolos Diterima Pabrik
                             </div>
-                            <div style="font-size: 0.68rem; color: #475569;">
+                            <div style="font-size: 0.68rem; color: #64748b;">
                                 Formula: Gross - Refraksi Tanah - Afkir
                             </div>
                         </div>
                         <div style="text-align: right;">
-                            <strong id="label_netto_${idx}" style="color: #15803d; font-size: 1.35rem; font-weight: 900; letter-spacing: -0.02em; display: block; line-height: 1.1;">0.00 KG</strong>
-                            <span style="font-size: 0.68rem; color: #166534; font-weight: 700;">Masuk Stok Gudang</span>
+                            <strong id="label_netto_${idx}" class="font-mono" style="color: #0f172a; font-size: 1.45rem; font-weight: 900; letter-spacing: -0.02em; display: block; line-height: 1.1;">0.00 KG</strong>
+                            <span style="font-size: 0.68rem; color: #64748b; font-weight: 700;">Masuk Stok Gudang</span>
                         </div>
                     </div>
                 </div>
@@ -2019,7 +2079,11 @@
 
         const container = document.getElementById('singkongContainer');
         if (container) container.appendChild(card);
-        renderFryerParamsForCard(idx);
+        try {
+            renderFryerParamsForCard(idx);
+        } catch (e) {
+            console.error('Error renderFryerParamsForCard in createItemCard:', e);
+        }
         window.calculateCard(idx);
 
         if (effectiveBarangId && currentKomoditas === 'SINGKONG') {
@@ -2104,14 +2168,14 @@
         if (footerEl) {
             if (isStandardOk && isTotalValid) {
                 footerEl.className = 'qc-diameter-footer';
-                if (statusTextEl) statusTextEl.textContent = '✓ Lolos Uji Diameter';
+                if (statusTextEl) statusTextEl.textContent = 'Lolos Standar Diameter';
                 if (totalTextEl) totalTextEl.textContent = `Total: ${total.toFixed(1).replace('.0', '')}% Valid`;
             } else {
                 footerEl.className = 'qc-diameter-footer is-warning';
-                let reason = '⚠️ Menyimpang dari Standar';
-                if (valKecil > 5.0) reason = `⚠️ Diameter < 4cm Tinggi (${valKecil}%)`;
-                else if (valStandar < 95.0) reason = `⚠️ Diameter ≥ 4cm Rendah (${valStandar}%)`;
-                else if (!isTotalValid) reason = `⚠️ Total Persentase (${total.toFixed(1)}%) ≠ 100%`;
+                let reason = 'Menyimpang dari Standar';
+                if (valKecil > 5.0) reason = `Diameter < 4cm Tinggi (${valKecil}%)`;
+                else if (valStandar < 95.0) reason = `Diameter ≥ 4cm Rendah (${valStandar}%)`;
+                else if (!isTotalValid) reason = `Total Persentase (${total.toFixed(1)}%) ≠ 100%`;
 
                 if (statusTextEl) statusTextEl.textContent = reason;
                 if (totalTextEl) totalTextEl.textContent = `Total: ${total.toFixed(1)}%`;
@@ -2146,68 +2210,89 @@
         window.switchQcTab(3);
     };
 
-    function renderFryerParamsForCard(idx) {
-        let container = document.getElementById('fryerParamsContainer');
-        if (!container) return;
-        let block = document.getElementById(`fryer_block_${idx}`);
-        if (!block) {
-            block = document.createElement('div');
-            block.id = `fryer_block_${idx}`;
-            block.className = 'fryer-param-card';
-            block.style.cssText = 'display: flex; flex-direction: column; gap: 0.85rem;';
-            container.appendChild(block);
-        }
+    window.renderFryerParamsForCard = function (idx) {
+        try {
+            let container = document.getElementById('fryerParamsContainer');
+            if (!container) return;
+            let block = document.getElementById(`fryer_block_${idx}`);
+            if (!block) {
+                block = document.createElement('div');
+                block.id = `fryer_block_${idx}`;
+                block.className = 'fryer-param-card';
+                block.style.cssText = 'display: flex; flex-direction: column; gap: 0.85rem;';
+                container.appendChild(block);
+            }
 
-        const sel = document.getElementById(`barang_select_${idx}`);
-        const barangNm = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].text : `Item Singkong`;
+            const sel = document.getElementById(`barang_select_${idx}`);
+            let barangNm = 'Item Singkong';
+            if (sel) {
+                if (sel.selectedOptions && sel.selectedOptions.length > 0) {
+                    barangNm = sel.selectedOptions[0].text;
+                } else if (sel.getAttribute('data-nama')) {
+                    barangNm = sel.getAttribute('data-nama');
+                } else if (sel.value) {
+                    const found = RAW_MATERIALS.find(b => b.barang_id == sel.value);
+                    if (found) barangNm = found.barang_nm;
+                }
+            }
+
+            const editData = (idx === 0 && window.qcConfig?.editQcItem) ? window.qcConfig.editQcItem : {};
+            const rasaVal = editData.fryer_rasa || 'TIDAK_PAHIT';
+            const teksturVal = editData.fryer_tekstur || 'RENYAH';
+            const penampakanVal = editData.fryer_penampakan || 'TIDAK_OILSOAKED';
+            const breakageVal = editData.defect_breakage_persen !== undefined ? editData.defect_breakage_persen : '1.2';
+            const clusterVal = editData.defect_cluster_persen !== undefined ? editData.defect_cluster_persen : '0.8';
+            const foldoverVal = editData.defect_foldover_persen !== undefined ? editData.defect_foldover_persen : '1.5';
+            const oilsoakedVal = editData.defect_oilsoaked_persen !== undefined ? editData.defect_oilsoaked_persen : '0.9';
+            const gambosVal = editData.defect_gambos_persen !== undefined ? editData.defect_gambos_persen : '0.4';
 
         block.innerHTML = `
             <!-- 1. PARAMETER RASA (Standar: Tidak Pahit) -->
             <div class="qc-fryer-group">
-                <input type="hidden" name="items[${idx}][fryer_rasa]" id="fryer_rasa_${idx}" value="TIDAK_PAHIT">
+                <input type="hidden" name="items[${idx}][fryer_rasa]" id="fryer_rasa_${idx}" value="${rasaVal}">
                 <div class="qc-fryer-group-header">
                     <div class="qc-fryer-label-wrap">
-                        <span class="qc-fryer-dot"></span>
-                        <span>RASA</span>
+                        <span class="qc-fryer-accent-bar"></span>
+                        <span class="qc-fryer-heading">RASA</span>
                     </div>
                     <span class="qc-fryer-std-badge">Standar: Tidak Pahit</span>
                 </div>
                 <div class="qc-fryer-pills">
-                    <button type="button" class="qc-fryer-btn active pass" id="btn_rasa_tidak_${idx}" onclick="setFryerRasa(${idx}, 'TIDAK_PAHIT')">
+                    <button type="button" class="qc-fryer-btn ${rasaVal === 'TIDAK_PAHIT' ? 'active pass' : ''}" id="btn_rasa_tidak_${idx}" onclick="setFryerRasa(${idx}, 'TIDAK_PAHIT')">
                         <span class="qc-fryer-btn-title">Tidak Pahit</span>
-                        <span class="qc-fryer-btn-sub">PASS</span>
+                        <span class="qc-fryer-btn-sub">Lolos</span>
                     </button>
-                    <button type="button" class="qc-fryer-btn" id="btn_rasa_agak_${idx}" onclick="setFryerRasa(${idx}, 'AGAK_PAHIT')">
+                    <button type="button" class="qc-fryer-btn ${rasaVal === 'AGAK_PAHIT' ? 'active warning' : ''}" id="btn_rasa_agak_${idx}" onclick="setFryerRasa(${idx}, 'AGAK_PAHIT')">
                         <span class="qc-fryer-btn-title">Agak Pahit</span>
-                        <span class="qc-fryer-btn-sub">Warning</span>
+                        <span class="qc-fryer-btn-sub">Peringatan</span>
                     </button>
-                    <button type="button" class="qc-fryer-btn" id="btn_rasa_pahit_${idx}" onclick="setFryerRasa(${idx}, 'PAHIT')">
+                    <button type="button" class="qc-fryer-btn ${rasaVal === 'PAHIT' ? 'active danger' : ''}" id="btn_rasa_pahit_${idx}" onclick="setFryerRasa(${idx}, 'PAHIT')">
                         <span class="qc-fryer-btn-title">Pahit</span>
-                        <span class="qc-fryer-btn-sub" style="color: #dc2626;">Fail</span>
+                        <span class="qc-fryer-btn-sub">Gagal</span>
                     </button>
                 </div>
             </div>
 
             <!-- 2. PARAMETER TEKSTUR (Standar: Renyah) -->
             <div class="qc-fryer-group">
-                <input type="hidden" name="items[${idx}][fryer_tekstur]" id="fryer_tekstur_${idx}" value="RENYAH">
+                <input type="hidden" name="items[${idx}][fryer_tekstur]" id="fryer_tekstur_${idx}" value="${teksturVal}">
                 <div class="qc-fryer-group-header">
                     <div class="qc-fryer-label-wrap">
-                        <span class="qc-fryer-dot"></span>
-                        <span>TEKSTUR</span>
+                        <span class="qc-fryer-accent-bar"></span>
+                        <span class="qc-fryer-heading">TEKSTUR</span>
                     </div>
                     <span class="qc-fryer-std-badge">Standar: Renyah</span>
                 </div>
                 <div class="qc-fryer-pills">
-                    <button type="button" class="qc-fryer-btn active pass" id="btn_tekstur_renyah_${idx}" onclick="setFryerTekstur(${idx}, 'RENYAH')">
+                    <button type="button" class="qc-fryer-btn ${teksturVal === 'RENYAH' ? 'active pass' : ''}" id="btn_tekstur_renyah_${idx}" onclick="setFryerTekstur(${idx}, 'RENYAH')">
                         <span class="qc-fryer-btn-title">Renyah</span>
-                        <span class="qc-fryer-btn-sub">PASS</span>
+                        <span class="qc-fryer-btn-sub">Lolos</span>
                     </button>
-                    <button type="button" class="qc-fryer-btn" id="btn_tekstur_keras_${idx}" onclick="setFryerTekstur(${idx}, 'KERAS')">
+                    <button type="button" class="qc-fryer-btn ${teksturVal === 'KERAS' ? 'active warning' : ''}" id="btn_tekstur_keras_${idx}" onclick="setFryerTekstur(${idx}, 'KERAS')">
                         <span class="qc-fryer-btn-title">Keras</span>
                         <span class="qc-fryer-btn-sub">Keras/Ulet</span>
                     </button>
-                    <button type="button" class="qc-fryer-btn" id="btn_tekstur_lembek_${idx}" onclick="setFryerTekstur(${idx}, 'LEMBEK')">
+                    <button type="button" class="qc-fryer-btn ${teksturVal === 'LEMBEK' ? 'active danger' : ''}" id="btn_tekstur_lembek_${idx}" onclick="setFryerTekstur(${idx}, 'LEMBEK')">
                         <span class="qc-fryer-btn-title">Lembek</span>
                         <span class="qc-fryer-btn-sub">Bantat</span>
                     </button>
@@ -2216,66 +2301,69 @@
 
             <!-- 3. PARAMETER PENAMPAKAN (Standar: Tidak Oilsoaked) -->
             <div class="qc-fryer-group">
-                <input type="hidden" name="items[${idx}][fryer_penampakan]" id="fryer_penampakan_${idx}" value="TIDAK_OILSOAKED">
+                <input type="hidden" name="items[${idx}][fryer_penampakan]" id="fryer_penampakan_${idx}" value="${penampakanVal}">
                 <div class="qc-fryer-group-header">
                     <div class="qc-fryer-label-wrap">
-                        <span class="qc-fryer-dot"></span>
-                        <span>PENAMPAKAN</span>
+                        <span class="qc-fryer-accent-bar"></span>
+                        <span class="qc-fryer-heading">PENAMPAKAN</span>
                     </div>
                     <span class="qc-fryer-std-badge">Standar: Tidak Oilsoaked</span>
                 </div>
                 <div class="qc-fryer-pills">
-                    <button type="button" class="qc-fryer-btn active pass" id="btn_penampakan_bersih_${idx}" onclick="setFryerPenampakan(${idx}, 'TIDAK_OILSOAKED')">
+                    <button type="button" class="qc-fryer-btn ${penampakanVal === 'TIDAK_OILSOAKED' ? 'active pass' : ''}" id="btn_penampakan_bersih_${idx}" onclick="setFryerPenampakan(${idx}, 'TIDAK_OILSOAKED')">
                         <span class="qc-fryer-btn-title">Tidak Oilsoaked</span>
-                        <span class="qc-fryer-btn-sub">Cerah/Kering</span>
+                        <span class="qc-fryer-btn-sub">Lolos</span>
                     </button>
-                    <button type="button" class="qc-fryer-btn" id="btn_penampakan_gelap_${idx}" onclick="setFryerPenampakan(${idx}, 'AGAK_GELAP')">
+                    <button type="button" class="qc-fryer-btn ${penampakanVal === 'AGAK_GELAP' ? 'active warning' : ''}" id="btn_penampakan_gelap_${idx}" onclick="setFryerPenampakan(${idx}, 'AGAK_GELAP')">
                         <span class="qc-fryer-btn-title">Agak Gelap</span>
                         <span class="qc-fryer-btn-sub">Kecokelatan</span>
                     </button>
-                    <button type="button" class="qc-fryer-btn" id="btn_penampakan_oil_${idx}" onclick="setFryerPenampakan(${idx}, 'OILSOAKED')">
+                    <button type="button" class="qc-fryer-btn ${penampakanVal === 'OILSOAKED' ? 'active danger' : ''}" id="btn_penampakan_oil_${idx}" onclick="setFryerPenampakan(${idx}, 'OILSOAKED')">
                         <span class="qc-fryer-btn-title">Oilsoaked</span>
-                        <span class="qc-fryer-btn-sub" style="color: #dc2626;">Menyerap Minyak</span>
+                        <span class="qc-fryer-btn-sub">Berminyak</span>
                     </button>
                 </div>
             </div>
+
+            <!-- Hidden input berat keripik jika dibutuhkan backend -->
+            <input type="hidden" name="items[${idx}][berat_keripik_kg]" id="berat_keripik_${idx}" value="0">
 
             <!-- 4. DEFECT FRYING ANALYSIS (%) -->
             <div class="qc-defect-box">
                 <div class="qc-defect-header">
                     <div>
                         <div class="qc-defect-title">DEFECT FRYING ANALYSIS (%)</div>
-                        <div class="qc-defect-sub">Persentase cacat penggorengan per sampel</div>
+                        <div class="qc-defect-sub">Persentase cacat penggorengan per sampel uji</div>
                     </div>
-                    <span class="qc-defect-total-badge" id="defect_total_badge_${idx}">Total: 4.8%</span>
+                    <span class="qc-defect-total-badge font-mono" id="defect_total_badge_${idx}">Total: 4.8%</span>
                 </div>
 
                 <div class="qc-defect-grid">
                     <div class="qc-defect-item">
                         <label class="qc-defect-label">Breakage (Remuk)</label>
                         <div class="input-suffix-wrap">
-                            <input type="number" step="0.1" min="0" max="100" name="items[${idx}][defect_breakage_persen]" id="defect_breakage_${idx}" value="1.2" class="form-control" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
+                            <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][defect_breakage_persen]" id="defect_breakage_${idx}" value="${breakageVal}" class="form-control font-mono" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
                             <span class="input-suffix-text">%</span>
                         </div>
                     </div>
                     <div class="qc-defect-item">
                         <label class="qc-defect-label">Cluster (Nempel)</label>
                         <div class="input-suffix-wrap">
-                            <input type="number" step="0.1" min="0" max="100" name="items[${idx}][defect_cluster_persen]" id="defect_cluster_${idx}" value="0.8" class="form-control" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
+                            <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][defect_cluster_persen]" id="defect_cluster_${idx}" value="${clusterVal}" class="form-control font-mono" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
                             <span class="input-suffix-text">%</span>
                         </div>
                     </div>
                     <div class="qc-defect-item">
                         <label class="qc-defect-label">Foldover (Terlipat)</label>
                         <div class="input-suffix-wrap">
-                            <input type="number" step="0.1" min="0" max="100" name="items[${idx}][defect_foldover_persen]" id="defect_foldover_${idx}" value="1.5" class="form-control" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
+                            <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][defect_foldover_persen]" id="defect_foldover_${idx}" value="${foldoverVal}" class="form-control font-mono" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
                             <span class="input-suffix-text">%</span>
                         </div>
                     </div>
                     <div class="qc-defect-item">
-                        <label class="qc-defect-label">Oilsoaked - Polos</label>
+                        <label class="qc-defect-label">Oilsoaked</label>
                         <div class="input-suffix-wrap">
-                            <input type="number" step="0.1" min="0" max="100" name="items[${idx}][defect_oilsoaked_persen]" id="defect_oilsoaked_${idx}" value="0.9" class="form-control" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
+                            <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][defect_oilsoaked_persen]" id="defect_oilsoaked_${idx}" value="${oilsoakedVal}" class="form-control font-mono" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
                             <span class="input-suffix-text">%</span>
                         </div>
                     </div>
@@ -2283,19 +2371,41 @@
 
                 <div class="qc-defect-full">
                     <div>
-                        <div class="qc-defect-label">Gambos / Gabus (%)</div>
-                        <div class="qc-defect-sub">Tekstur spon tidak padat</div>
+                        <div class="qc-defect-label">Gambos / Overcooked (%)</div>
+                        <div class="qc-defect-sub">Tekstur spon tidak padat / terlalu matang</div>
                     </div>
                     <div class="input-suffix-wrap" style="max-width: 140px;">
-                        <input type="number" step="0.1" min="0" max="100" name="items[${idx}][defect_gambos_persen]" id="defect_gambos_${idx}" value="0.4" class="form-control" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
+                        <input type="number" step="0.1" min="0" max="100" inputmode="decimal" name="items[${idx}][defect_gambos_persen]" id="defect_gambos_${idx}" value="${gambosVal}" class="form-control font-mono" oninput="onDefectFryingChanged(${idx})" style="font-weight: 800; text-align: right;">
                         <span class="input-suffix-text">%</span>
                     </div>
                 </div>
             </div>
         `;
 
+        window.calculateRendemen(idx);
         window.onDefectFryingChanged(idx);
-    }
+        } catch (err) {
+            console.error('Error render fryer:', err);
+        }
+    };
+
+    window.calculateRendemen = function (idx) {
+        // Blok rendemen telah dihapus sesuai permintaan pengguna
+        const inputSample = document.getElementById('inputJumlahSampleKg');
+        const sampleKg = parseFloat(inputSample ? inputSample.value : 7.0) || 7.0;
+        const keripikInput = document.getElementById(`berat_keripik_${idx}`);
+        const keripikKg = parseFloat(keripikInput ? keripikInput.value : 0) || 0;
+
+        let rendemen = 0;
+        if (sampleKg > 0) {
+            rendemen = (keripikKg / sampleKg) * 100;
+        }
+
+        const valEl = document.getElementById(`rendemen_val_${idx}`);
+        if (valEl) {
+            valEl.innerText = `${rendemen.toFixed(2)}%`;
+        }
+    };
 
     window.onItemBarangChanged = function (idx) {
         renderFryerParamsForCard(idx);
@@ -2688,7 +2798,8 @@
             } catch (e) {}
 
             const isTolak = document.querySelector('input[name="kesimpulan_qc"]:checked')?.value === 'TOLAK';
-            showSubmitLoading(isTolak ? 'Menyimpan Keputusan Penolakan...' : 'Menyimpan Pengujian I & Menyiapkan Gudang...');
+            const isEditMode = !!window.qcConfig?.isEdit;
+            showSubmitLoading(isEditMode ? 'Menyimpan Koreksi Hasil QC...' : (isTolak ? 'Menyimpan Keputusan Penolakan...' : 'Menyimpan Pengujian I & Menyiapkan Gudang...'));
         });
     }
 
@@ -2720,11 +2831,38 @@
         }
         window.switchQcTab(activeTab || 1);
 
+        const sampleKgEl = document.getElementById('inputJumlahSampleKg');
+        if (sampleKgEl) {
+            sampleKgEl.addEventListener('input', function () {
+                if (typeof window.calculateRendemen === 'function') {
+                    window.calculateRendemen(0);
+                }
+            });
+        }
+
         if (initKomoditas === 'SINGKONG') {
             const sContainer = document.getElementById('singkongContainer');
             const hasCard = sContainer && sContainer.querySelectorAll('.qc-item-card').length > 0;
 
-            if (config.hasParentQc) {
+            if (config.isEdit && config.editQcItem) {
+                if (!hasCard) {
+                    window.createItemCard(config.editQcItem);
+                }
+                const poSelect = document.getElementById('poSelect');
+                if (poSelect && poSelect.value) {
+                    const poList = window.qcConfig?.poList || window.appConfig?.poListData || {};
+                    const poData = poList[poSelect.value];
+                    if (poData) {
+                        window.togglePoLockFields(true, poData);
+                        if (typeof window.renderSingkongPoItemsCards === 'function') {
+                            window.renderSingkongPoItemsCards(poData.items, config.editQcItem.podtl_id);
+                        }
+                    }
+                }
+                if (config.editQcItem.kesimpulan_qc && typeof window.selectDisposisi === 'function') {
+                    window.selectDisposisi(config.editQcItem.kesimpulan_qc);
+                }
+            } else if (config.hasParentQc) {
                 if (config.parentQcItem && config.parentQcItem.netto) {
                     window.currentP1Netto = parseFloat(config.parentQcItem.netto) || 0;
                 }
@@ -2747,6 +2885,12 @@
                 } else if (!hasCard) {
                     window.createItemCard();
                 }
+            }
+
+            // Jaminan operasional: Jika setelah inisialisasi singkongContainer masih kosong, buat kartu default sekarang juga
+            const finalCheckCard = sContainer && sContainer.querySelectorAll('.qc-item-card').length > 0;
+            if (!finalCheckCard && typeof window.createItemCard === 'function') {
+                window.createItemCard();
             }
         } else {
             const poSelect = document.getElementById('poSelect');

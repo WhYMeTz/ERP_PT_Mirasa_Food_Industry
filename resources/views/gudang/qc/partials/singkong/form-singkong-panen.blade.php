@@ -2,35 +2,38 @@
 {{-- PARTIAL: FIELD KHUSUS PANEN SINGKONG (LOKASI, UMUR, TANGGAL PANEN)       --}}
 {{-- HANYA DITAMPILKAN KETIKA KOMODITAS SINGKONG DIPILIH                      --}}
 {{-- ========================================================================= --}}
-<div id="singkongHarvestContainer" style="display: {{ old('kategori_barang', $initialKomoditas ?? 'SINGKONG') === 'SINGKONG' ? 'block' : 'none' }}; margin-top: 0.85rem;">
-    <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 10px; padding: 0.95rem 1rem;">
-        <div style="font-size: 0.775rem; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.65rem; display: flex; align-items: center; justify-content: space-between;">
-            <span style="display: flex; align-items: center; gap: 0.35rem;">
-                <span>🌾</span> <span>Data Panen Kebun Singkong</span>
+@php $qc = $qc ?? null; @endphp
+<div id="singkongHarvestContainer" class="qc-harvest-card" style="display: {{ old('kategori_barang', $initialKomoditas ?? 'SINGKONG') === 'SINGKONG' ? 'block' : 'none' }}; width: 100%; box-sizing: border-box;">
+    <div class="qc-harvest-inner" style="width: 100%; box-sizing: border-box;">
+        <div class="qc-harvest-header">
+            <span class="qc-harvest-title">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                <span>DATA ASAL PANEN SINGKONG</span>
             </span>
-            <span style="font-size: 0.675rem; font-weight: 800; color: #15803d; background: #dcfce7; padding: 1px 6px; border-radius: 4px;">
-                Asal Bibit &amp; Panen
+            <span class="qc-harvest-tag">
+                HACCP MFI
             </span>
         </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
-            <div class="form-group" id="groupLokasiPanen" style="margin-bottom: 0;">
-                <label class="form-label" style="font-weight: 700; font-size: 0.825rem; color: #14532d;">📍 Lokasi / Daerah Panen <span style="color:#ef4444;">*</span></label>
-                <input type="text" name="lokasi_panen" class="form-control" placeholder="Contoh: Wonosobo / Kebumen / Banjarnegara" value="{{ old('lokasi_panen') }}" style="background: #ffffff;">
+        <div class="qc-harvest-grid">
+            <div class="form-group" id="groupLokasiPanen" style="margin-bottom: 0; min-width: 0; width: 100%;">
+                <label class="form-label">Daerah / Lokasi Panen <span style="color:#ef4444;">*</span></label>
+                <input type="text" name="lokasi_panen" class="form-control" placeholder="Contoh: Wonosobo / Kebumen / Banjarnegara" value="{{ old('lokasi_panen', $qc->lokasi_panen ?? '') }}" style="width: 100%; box-sizing: border-box;">
             </div>
 
-            <div class="form-group" id="groupUmurSingkong" style="margin-bottom: 0;">
-                <label class="form-label" style="font-weight: 700; font-size: 0.825rem; color: #14532d;">🌱 Umur Panen Singkong</label>
-                <div style="display: flex; align-items: center; position: relative;">
-                    <input type="number" step="0.5" min="1" name="umur_singkong_bln" class="form-control" placeholder="9.0" value="{{ old('umur_singkong_bln', 9.0) }}" style="background: #ffffff; padding-right: 3.5rem;">
-                    <span style="position: absolute; right: 0.85rem; font-size: 0.75rem; font-weight: 700; color: #64748b; pointer-events: none;">Bulan</span>
+            <div class="form-group" id="groupUmurSingkong" style="margin-bottom: 0; min-width: 0; width: 100%;">
+                <label class="form-label">Umur Panen Singkong</label>
+                <div class="input-suffix-wrap" style="width: 100%; box-sizing: border-box;">
+                    <input type="number" step="0.5" min="1" inputmode="decimal" name="umur_singkong_bln" class="form-control font-mono" placeholder="9.0" value="{{ old('umur_singkong_bln', $qc->umur_singkong_bln ?? 9.0) }}" style="width: 100%; box-sizing: border-box;">
+                    <span class="input-suffix-text">Bulan</span>
                 </div>
             </div>
 
-            <div class="form-group" id="groupTglPanen" style="margin-bottom: 0;">
-                <label class="form-label" style="font-weight: 700; font-size: 0.825rem; color: #14532d;">📅 Tanggal Panen</label>
-                <input type="date" name="tgl_panen" class="form-control" value="{{ old('tgl_panen', date('Y-m-d', strtotime('-1 day'))) }}" style="background: #ffffff;">
+            <div class="form-group" id="groupTglPanen" style="margin-bottom: 0; min-width: 0; width: 100%; box-sizing: border-box;">
+                <label class="form-label">Tanggal Panen</label>
+                <div style="width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden;">
+                    <input type="date" name="tgl_panen" class="form-control font-mono" value="{{ old('tgl_panen', $qc?->tgl_panen ? $qc->tgl_panen->format('Y-m-d') : date('Y-m-d', strtotime('-1 day'))) }}" style="width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; margin: 0 !important; display: block !important; -webkit-appearance: none; appearance: none;">
+                </div>
             </div>
         </div>
     </div>
 </div>
-

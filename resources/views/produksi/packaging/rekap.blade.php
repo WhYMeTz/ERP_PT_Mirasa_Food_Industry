@@ -40,15 +40,6 @@
             <span>Export Excel</span>
         </a>
 
-        <a href="{{ route('produksi.packaging.index') }}" 
-           class="btn btn-secondary" 
-           style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #475569; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; text-decoration: none;" 
-           onmouseover="this.style.background='#f8fafc'" 
-           onmouseout="this.style.background='#ffffff'" 
-           title="Beralih ke daftar riwayat lembar kerja pengemasan">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-            <span>Riwayat Pengemasan</span>
-        </a>
 
         @if(Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging())
             <a href="{{ route('produksi.packaging.hpp.create') }}" 

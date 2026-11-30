@@ -155,8 +155,12 @@
                                         <div style="font-weight: 700; color: #0f172a;">{{ $out->barang?->barang_nm ?? $out->kategori_output }}</div>
                                         <div style="font-size: 0.725rem; color: #64748b; font-family: ui-monospace, monospace;">{{ $out->barang?->barang_cd ?? 'WIP' }} &bull; {{ $out->kategori_output }}</div>
                                     </td>
-                                    <td style="text-align: center; font-family: ui-monospace, monospace; font-weight: 700; color: #0284c7;">
-                                        {{ $out->batch_no ?: '-' }}
+                                    <td style="text-align: center; font-family: ui-monospace, monospace; font-weight: 700;">
+                                        @if(in_array($out->batch_no, ['BELUM TERBIT', 'PENDING']))
+                                            <span style="display: inline-block; padding: 0.15rem 0.5rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 4px; font-size: 0.725rem; font-weight: 700;">BELUM TERBIT</span>
+                                        @else
+                                            <span style="color: #0284c7;">{{ $out->batch_no ?: '-' }}</span>
+                                        @endif
                                     </td>
                                     <td style="text-align: right; font-weight: 600; color: #64748b; font-family: ui-monospace, monospace;">
                                         {{ number_format((float) $out->qty_kg, 2, ',', '.') }} Kg

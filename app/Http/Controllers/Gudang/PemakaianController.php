@@ -319,7 +319,7 @@ class PemakaianController extends Controller
             'items.*.barang_id'=> 'required|exists:mst_barang,barang_id',
             'items.*.batch_no' => 'required|string|max:100',
             'items.*.qty_keluar' => 'required|numeric|min:0.01',
-            'items.*.grade_cd' => 'nullable|string|max:5',
+            'items.*.grade_cd' => 'nullable|string|max:20',
             'items.*.harga_satuan' => 'nullable|numeric|min:0',
             'items.*.keterangan_txt' => 'nullable|string|max:255',
         ]);

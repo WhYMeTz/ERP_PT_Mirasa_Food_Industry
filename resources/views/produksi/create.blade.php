@@ -77,8 +77,11 @@
 
                         {{-- 2. Dropdown Tarik Data Dokumen BPPB --}}
                         <div style="flex: 1; min-width: 280px;">
-                            <select name="pakai_id" id="pakai_id" class="form-control" style="width: 100%; height: 38px; font-size: 0.85rem;" onchange="loadPakaiData(this.value)">
-                                <option value="">-- Pilih Dokumen Pengeluaran Bahan (BPPB) --</option>
+                            @php
+                                $hasOldLokasi = !empty(old('lokasi_pabrik'));
+                            @endphp
+                            <select name="pakai_id" id="pakai_id" class="form-control" style="width: 100%; height: 38px; font-size: 0.85rem;" onchange="loadPakaiData(this.value)" {{ $hasOldLokasi ? '' : 'disabled' }}>
+                                <option value="">{{ $hasOldLokasi ? '-- Pilih Dokumen Pengeluaran Bahan (BPPB) --' : '-- Pilih Lokasi Produksi Terlebih Dahulu --' }}</option>
                                 @forelse ($pakaiList as $pk)
                                     @php
                                         $tujuanGdgCd = strtoupper($pk->gudangTujuan?->gudang_cd ?? '');
@@ -121,7 +124,7 @@
                         </div>
 
                         {{-- 3. Tombol Tarik Ulang --}}
-                        <button type="button" id="btnTarikPakai" class="btn btn-secondary btn-sm" onclick="loadPakaiData(document.getElementById('pakai_id').value)" style="height: 38px; padding: 0 0.95rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap;">
+                        <button type="button" id="btnTarikPakai" class="btn btn-secondary btn-sm" onclick="loadPakaiData(document.getElementById('pakai_id').value)" style="height: 38px; padding: 0 0.95rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap;" {{ $hasOldLokasi ? '' : 'disabled' }}>
                             <svg id="iconTarikPakai" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                             <span id="btnTarikPakaiText">Tarik Ulang</span>
                         </button>
@@ -271,6 +274,9 @@
                         <span id="liveRendemenStatusDisplay" style="font-size: 0.725rem; font-weight: 700; color: #15803d; display: block; margin-top: 0.25rem;">
                             Menunggu timbangan
                         </span>
+                        <small id="liveRendemenSubKonversi" style="color: #64748b; font-size: 0.675rem; display: none; margin-top: 0.35rem; font-weight: 600; line-height: 1.25;">
+                            {{-- Diisi dinamis via JS jika olah singkong kupas: ⓘ Setara Rendemen Kulit: 29,09% (Target: ≥ 33%) --}}
+                        </small>
                     </div>
                 </div>
 

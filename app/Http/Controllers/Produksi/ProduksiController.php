@@ -846,17 +846,25 @@ class ProduksiController extends Controller
     public function assignBatch(Request $request, int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'tgl_keberangkatan' => ['required', 'date'],
-            'shift_cd'          => ['required', 'string', 'in:A,B'],
-            'no_karton_awal'    => ['required', 'integer', 'min:1'],
+            'output_id'         => ['nullable', 'integer'],
+            'batch_type'        => ['nullable', 'string', 'in:tanggal,custom,ifm'],
+            'tgl_batch'         => ['nullable', 'date'],
+            'custom_batch_no'   => ['nullable', 'string', 'max:100'],
+            'exp_date_curah'    => ['nullable', 'date'],
+            'tgl_keberangkatan' => ['nullable', 'date'],
+            'shift_cd'          => ['nullable', 'string', 'in:A,B'],
+            'no_karton_awal'    => ['nullable', 'integer', 'min:1'],
             'qty_karton'        => ['nullable', 'integer', 'min:0'],
         ]);
 
         try {
-            $produksi = $this->produksiService->assignBatch($id, $validated);
+            $result = $this->produksiService->assignBatch($id, $validated);
 
-            return redirect()->route('produksi.show', $produksi->produksi_id)
-                ->with('success', "Nomor Batch resmi ({$produksi->batch_wip_no}) berhasil diterbitkan untuk keberangkatan tgl " . Carbon::parse($validated['tgl_keberangkatan'])->format('d/m/Y') . ".");
+            $barangNm = $result['barang_nm'] ?? 'Produk';
+            $batchNo = $result['batch_no'] ?? '-';
+
+            return redirect()->route('produksi.show', $id)
+                ->with('success', "Nomor batch untuk {$barangNm} berhasil diterbitkan: {$batchNo}.");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()

@@ -102,12 +102,13 @@
             text-decoration: underline;
         }
         .date-magelang {
-            font-size: 9pt;
+            font-size: 10pt;
+            font-weight: normal;
             vertical-align: bottom;
             padding-left: 2px;
         }
         .date-val {
-            font-size: 9.5pt;
+            font-size: 10pt;
             font-weight: bold;
             text-align: right;
             vertical-align: bottom;
@@ -150,31 +151,32 @@
             border-left: 1px solid #000;
             border-right: 1px solid #000;
             font-weight: bold;
-            font-size: 9pt;
+            font-size: 10pt;
             padding: 2px 6px 1px 6px;
         }
         .cust-box-name {
             border-left: 1px solid #000;
             border-right: 1px solid #000;
             font-weight: bold;
-            color: #0000cc;
-            font-size: 9.5pt;
+            color: #0000ff;
+            font-size: 11pt;
             padding: 1px 6px;
             text-transform: uppercase;
         }
         .cust-box-addr {
             border-left: 1px solid #000;
             border-right: 1px solid #000;
-            font-weight: bold;
-            font-size: 7.5pt;
+            font-weight: normal;
+            font-size: 8pt;
             line-height: 1.25;
-            padding: 1px 6px 2px 6px;
+            padding: 2px 4px;
+            text-align: center;
             text-transform: uppercase;
         }
         .sopir-lbl {
             border: 1px solid #000;
             font-weight: bold;
-            font-size: 9pt;
+            font-size: 9.5pt;
             padding: 2px 6px;
             text-transform: uppercase;
             text-align: center;
@@ -188,9 +190,9 @@
             text-transform: uppercase;
         }
 
-        /* 5. TABLE HEADER */
+        /* 5. TABLE HEADER (BIRU CYAN SESUAI FAKTUR LAIN) */
         .th-cyan {
-            background-color: #ffffff;
+            background-color: #d9f2f7;
             border: 1px solid #000;
             font-weight: bold;
             text-align: center;
@@ -232,10 +234,11 @@
             border-top: 1px solid #000;
             border-bottom: 1px solid #000;
             border-right: 1px solid #000;
-            font-size: 8pt;
+            font-size: 8.5pt;
             line-height: 1.35;
             padding: 3px 6px;
             vertical-align: middle;
+            text-align: center;
         }
     </style>
 </head>
@@ -259,6 +262,13 @@
     $cust = $faktur?->customer ?? ($order->customer ?? null);
     $customerNm = $cust?->customer_nm ?: 'PT. SUMBER ALFARIA TRIJAYA';
     $customerAlamat = $cust?->alamat_txt ?: ($cust?->wilayah ?: '-');
+    $customerAlamatFormatted = $customerAlamat;
+    if (!str_contains($customerAlamatFormatted, "\n")) {
+        $customerAlamatFormatted = preg_replace('/\s+(KAB\.|KOTA\b)/i', "\n$1", $customerAlamatFormatted);
+        if (preg_match('/^([^,]+,\s*)(.*)$/s', $customerAlamatFormatted, $m)) {
+            $customerAlamatFormatted = trim($m[1]) . "\n" . trim($m[2]);
+        }
+    }
     $sopir = ($order->supir_nm ?? null) ?: (($order->pengeluaran ?? null)?->first()?->supir_nm ?? (($faktur->pengeluaran ?? null)?->supir_nm ?? ''));
 
     // Rekapitulasi Komersial & Pajak
@@ -291,8 +301,8 @@
         <col style="width: 20.0%;">  <!-- Col 2: No Faktur Label / Nama Barang / NB text pt 1 (20.0%) -->
         <col style="width: 18.5%;">  <!-- Col 3: No Faktur Box / Karton / NB text pt 2 (18.5%) -->
         <col style="width: 14.0%;">  <!-- Col 4: Bungkus / Spacer (14.0%) -->
-        <col style="width: 11.0%;">  <!-- Col 5: No Dok / Magelang / SOPIR / Harga / Calc Titles (11.0%) -->
-        <col style="width: 27.1%;">  <!-- Col 6: Doc Values / Date / Driver / Jumlah Rp / Calc Amounts (27.1%) -->
+        <col style="width: 16.5%;">  <!-- Col 5: No Dok / Magelang / SOPIR / Harga / Calc Titles (16.5%) -->
+        <col style="width: 21.6%;">  <!-- Col 6: Doc Values / Date / Driver / Jumlah Rp / Calc Amounts (21.6%) -->
     </colgroup>
 
     {{-- KUNCI ZERO HEIGHT UNTUK MENGUNCI PROPORSI KOLOM DOMPDF PERSIS GAMBAR 1 --}}
@@ -301,8 +311,8 @@
         <th style="width: 20.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
         <th style="width: 18.5%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
         <th style="width: 14.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
-        <th style="width: 11.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
-        <th style="width: 27.1%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 16.5%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 21.6%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
     </tr>
 
     <!-- KOP SURAT BARIS 1 (No. Dok.) -->
@@ -380,7 +390,7 @@
         <td class="faktur-po-label">NOMOR PO</td>
         <td class="faktur-box-bot">{{ $poNo }}</td>
         <td style="border: none;">&nbsp;</td>
-        <td colspan="2" class="cust-box-addr">{{ $customerAlamat }}</td>
+        <td colspan="2" class="cust-box-addr">{!! nl2br(e($customerAlamatFormatted)) !!}</td>
     </tr>
 
     <!-- ROW 4 METADATA: SOPIR & NAMA SOPIR -->

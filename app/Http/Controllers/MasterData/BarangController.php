@@ -89,8 +89,9 @@ class BarangController extends Controller
     {
         $perPage = (int) $request->input('per_page', 15);
         $search = $request->input('search');
+        $jenisBarangId = $request->filled('jenis_barang_id') ? (int) $request->input('jenis_barang_id') : null;
 
-        $barangs = $this->barangService->getAllPaginated($perPage, $search);
+        $barangs = $this->barangService->getAllPaginated($perPage, $search, $jenisBarangId);
         $jenisBarangList = MstJenisBarang::active()->orderBy('jenis_barang_nm')->get();
         $satuanList = MstSatuan::active()->orderBy('satuan_nm')->get();
         $nextBarangCode = $this->codeGeneratorService->generateBarangCode();
@@ -104,7 +105,7 @@ class BarangController extends Controller
             ]);
         }
 
-        return view('master_data.barang.index', compact('barangs', 'search', 'jenisBarangList', 'satuanList', 'nextBarangCode'));
+        return view('master_data.barang.index', compact('barangs', 'search', 'jenisBarangId', 'jenisBarangList', 'satuanList', 'nextBarangCode'));
     }
 
     /**

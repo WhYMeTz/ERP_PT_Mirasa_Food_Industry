@@ -310,7 +310,9 @@
         }
 
         if (batchFgInput) {
-            batchFgInput.value = (batchForItem === 'BELUM TERBIT' || batchForItem === '-') ? '' : batchForItem;
+            batchFgInput.value = (batchForItem === 'BELUM TERBIT' || batchForItem === 'PENDING') 
+                ? 'BELUM TERBIT' 
+                : (batchForItem === '-' ? '' : batchForItem);
         }
     }
 
@@ -1033,34 +1035,66 @@
 
         const sel = document.getElementById('lokasi_pabrik');
         const opt = sel ? sel.options[sel.selectedIndex] : null;
-        if (!opt) return;
 
-        // Auto-sync Gudang Penyimpanan
-        const targetGudangId = opt.getAttribute('data-gudang-id');
-        const gudangSelect = document.getElementById('gudang_id');
-        if (gudangSelect && targetGudangId) {
-            gudangSelect.value = targetGudangId;
+        // Auto-sync Gudang Penyimpanan jika opsi valid dipilih
+        if (opt && opt.value) {
+            const targetGudangId = opt.getAttribute('data-gudang-id');
+            const gudangSelect = document.getElementById('gudang_id');
+            if (gudangSelect && targetGudangId) {
+                gudangSelect.value = targetGudangId;
+            }
         }
 
-        // Smart Filter Dropdown BPPB: hanya tampilkan BPPB yang sesuai dengan pabrik yang dipilih
+        // Smart Filter Dropdown BPPB: Kunci jika lokasi belum dipilih, dan filter sesuai pabrik
         const pakaiSelect = document.getElementById('pakai_id');
+        const btnTarik = document.getElementById('btnTarikPakai');
         if (pakaiSelect) {
-            Array.from(pakaiSelect.options).forEach((pkOpt, idx) => {
-                if (idx === 0) return; // Placeholder "-- Pilih Dokumen --"
-                const pkPabrik = (pkOpt.getAttribute('data-pabrik') || '').toUpperCase();
-                const pabrikList = pkPabrik.split(',').map(s => s.trim());
-                if (!pabrikVal || pabrikList.includes(pabrikVal.toUpperCase())) {
-                    pkOpt.style.display = '';
-                } else {
-                    pkOpt.style.display = 'none';
-                    if (pkOpt.selected) {
-                        pakaiSelect.value = '';
-                        if (typeof window.loadPakaiData === 'function') {
-                            window.loadPakaiData('');
+            if (!pabrikVal) {
+                // Kunci dropdown jika belum memilih lokasi produksi
+                pakaiSelect.disabled = true;
+                if (pakaiSelect.options.length > 0) {
+                    pakaiSelect.options[0].textContent = '-- Pilih Lokasi Produksi Terlebih Dahulu --';
+                }
+                pakaiSelect.value = '';
+                if (btnTarik) btnTarik.disabled = true;
+                if (typeof window.loadPakaiData === 'function') {
+                    window.loadPakaiData('');
+                }
+                Array.from(pakaiSelect.options).forEach((pkOpt, idx) => {
+                    if (idx > 0) pkOpt.style.display = 'none';
+                });
+            } else {
+                // Buka kunci dropdown jika lokasi sudah dipilih
+                pakaiSelect.disabled = false;
+                if (btnTarik) btnTarik.disabled = false;
+                
+                let matchCount = 0;
+                Array.from(pakaiSelect.options).forEach((pkOpt, idx) => {
+                    if (idx === 0) return; // Placeholder
+                    const pkPabrik = (pkOpt.getAttribute('data-pabrik') || '').toUpperCase();
+                    const pabrikList = pkPabrik.split(',').map(s => s.trim());
+                    if (pabrikList.includes(pabrikVal.toUpperCase())) {
+                        pkOpt.style.display = '';
+                        matchCount++;
+                    } else {
+                        pkOpt.style.display = 'none';
+                        if (pkOpt.selected) {
+                            pakaiSelect.value = '';
+                            if (typeof window.loadPakaiData === 'function') {
+                                window.loadPakaiData('');
+                            }
                         }
                     }
+                });
+
+                if (pakaiSelect.options.length > 0) {
+                    if (matchCount > 0) {
+                        pakaiSelect.options[0].textContent = `-- Pilih Dokumen Pengeluaran Bahan (${pabrikVal}) --`;
+                    } else {
+                        pakaiSelect.options[0].textContent = `-- Tidak ada dokumen BPPB siap untuk pabrik ${pabrikVal} --`;
+                    }
                 }
-            });
+            }
         }
     };
 
@@ -1760,7 +1794,7 @@
             if (singkongTipe === 'KUPAS' || kupasanQty > 0) {
                 elSingkongKonv.textContent = `Setara Kulitan: ${formatNumber(effectiveKulitan, 2)} kg (÷ 71,1%)`;
             } else if (singkongQty > 0) {
-                elSingkongKonv.textContent = `Setara Kupas: ${formatNumber(effectiveKupasan, 2)} kg (× 71,1%)`;
+                elSingkongKonv.textContent = 'Bahan Baku Singkong Kulit';
             } else {
                 elSingkongKonv.textContent = 'Otomatis ditarik dari dokumen BPPB';
             }
@@ -1827,6 +1861,17 @@
                     liveRendemenStatusDisp.textContent = 'Rendemen Rendah (< 30%)';
                     liveRendemenStatusDisp.style.color = '#b91c1c';
                 }
+            }
+        }
+
+        // Sub-keterangan informatif: tampilkan konversi rendemen setara kulitan jika mengolah singkong kupas
+        const elRendemenSubKonv = document.getElementById('liveRendemenSubKonversi');
+        if (elRendemenSubKonv) {
+            if (totalOutputKg > 0 && activeRendemen > 0 && isKupas) {
+                elRendemenSubKonv.innerHTML = `ⓘ Setara Rendemen Kulit: <strong>${formatNumber(rendemenKulit, 2)}%</strong> (Target &ge; 33%)`;
+                elRendemenSubKonv.style.display = 'block';
+            } else {
+                elRendemenSubKonv.style.display = 'none';
             }
         }
 
@@ -2684,41 +2729,33 @@
             const rowBg = (idx % 2 === 1) ? '#f8fafc' : '#ffffff';
             const itemNmUpper = (it.barang_nm || '').toUpperCase();
             const itemCdUpper = (it.barang_cd || '').toUpperCase();
-            let konvBadge = '';
+            let konvSubtext = '';
             if (itemNmUpper.includes('KUPAS') || itemCdUpper === 'BB-SK001') {
                 const setaraKulit = Math.round((itemQty / 0.711) * 100) / 100;
-                konvBadge = `
-                    <div style="margin-top: 0.35rem; display: flex; justify-content: center;">
-                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 0.725rem; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #3b82f6;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                            <span>Setara Kulitan: <strong style="color: #0369a1;">${formatNumber(setaraKulit, 2)} KG</strong></span>
-                            <span style="color: #64748b; font-size: 0.675rem; font-weight: 500;">(&divide; 71,1%)</span>
-                        </span>
-                    </div>
-                `;
-            } else if (itemNmUpper.includes('KULIT') || itemCdUpper === 'BB-SK002') {
-                const setaraKupas = Math.round((itemQty * 0.711) * 100) / 100;
-                konvBadge = `
-                    <div style="margin-top: 0.35rem; display: flex; justify-content: center;">
-                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; background: #f8fafc; color: #334155; border: 1px solid #e2e8f0; padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 0.725rem; font-weight: 600;">
-                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #64748b;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                            <span>Setara Kupas: <strong>${formatNumber(setaraKupas, 2)} KG</strong></span>
-                            <span style="color: #64748b; font-size: 0.675rem; font-weight: 500;">(&times; 71,1%)</span>
+                konvSubtext = `
+                    <div style="margin-top: 0.25rem; display: flex; justify-content: center;">
+                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; background: #eff6ff; color: #0369a1; border: 1px solid #bfdbfe; padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 0.7rem; font-weight: 700; white-space: nowrap;" title="Konversi Setara Kulitan (Faktor 71,1%) untuk Rendemen">
+                            <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                            <span>&asymp; ${formatNumber(setaraKulit, 2)} KG</span>
+                            <span style="font-weight: 500; font-size: 0.65rem; color: #64748b;">(Setara Kulitan)</span>
                         </span>
                     </div>
                 `;
             }
-
+            
             html += `
                 <tr style="background: ${rowBg}; border-bottom: 1px solid #e2e8f0; transition: background 0.12s;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='${rowBg}'">
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; color: #64748b; font-weight: 600; font-size: 0.875rem;">${idx + 1}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; color: #334155; font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${kat}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${it.barang_cd || '-'}</td>
-                    <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-weight: 600; color: #0f172a; font-size: 0.9rem; line-height: 1.35;">${it.barang_nm || '-'}${konvBadge}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-weight: 600; color: #0f172a; font-size: 0.9rem; line-height: 1.35;">${it.barang_nm || '-'}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle;">${gradeHtml}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${it.batch_no || '-'}</td>
-                    <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-weight: 700; color: #0284c7; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
-                        ${formatNumber(itemQty, 2)} <span style="font-weight: 500; font-size: 0.775rem; color: #64748b;">${it.satuan_cd || 'KG'}</span>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle;">
+                        <div style="font-weight: 700; color: #0284c7; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
+                            ${formatNumber(itemQty, 2)} <span style="font-weight: 500; font-size: 0.775rem; color: #64748b;">${it.satuan_cd || 'KG'}</span>
+                        </div>
+                        ${konvSubtext}
                     </td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-weight: 700; color: ${sisaStok > 0 ? '#059669' : '#dc2626'}; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
                         ${formatNumber(sisaStok, 2)} <span style="font-weight: 500; font-size: 0.775rem; color: #64748b;">${it.satuan_cd || 'KG'}</span>
@@ -3446,8 +3483,8 @@
 
         // Inisialisasi filter opsi BPPB berdasarkan Lokasi Pabrik terpilih saat pertama load
         const elLokasiInit = document.getElementById('lokasi_pabrik');
-        if (elLokasiInit && elLokasiInit.value && typeof window.onLokasiProduksiChange === 'function') {
-            window.onLokasiProduksiChange(elLokasiInit.value);
+        if (typeof window.onLokasiProduksiChange === 'function') {
+            window.onLokasiProduksiChange(elLokasiInit ? elLokasiInit.value : '');
         }
 
         // Cek apakah ada dokumen BPPB yang sudah terpilih (dari old input atau query param)
@@ -3638,7 +3675,7 @@
         if (elSingkongKonv) {
             elSingkongKonv.textContent = singkongTipe === 'KUPAS' || kupasanQty > 0
                 ? `Setara Kulitan: ${formatNumber(effectiveKulitan, 2)} kg (÷ 71,1%)`
-                : `Setara Kupas: ${formatNumber(effectiveKupasan, 2)} kg (× 71,1%)`;
+                : 'Bahan Baku Singkong Kulit';
         }
 
         const elOutput = document.getElementById('modalSummaryOutput');

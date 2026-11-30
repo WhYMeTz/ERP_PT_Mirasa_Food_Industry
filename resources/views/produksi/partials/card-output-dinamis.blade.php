@@ -221,7 +221,7 @@
                                 @endif
 
                                 @if($afkirItems->isNotEmpty())
-                                    <optgroup label="6. HASIL LANGSUNG AFKIR / LIMBAH DAPUR">
+                                    <optgroup label="6. PRODUK SAMPINGAN (BERKO / LENGKET)">
                                         @foreach($afkirItems as $b)
                                             @php $satuan = $b->satuanDasar?->satuan_cd ?? 'KG'; @endphp
                                             <option value="{{ $b->barang_id }}" data-cd="{{ $b->barang_cd }}" data-nm="{{ $b->barang_nm }}" data-jenis="WIP" data-satuan="{{ $satuan }}" data-grade="AFKIR" {{ $oldBarangId == $b->barang_id ? 'selected' : '' }}>

@@ -23,14 +23,14 @@
             <table class="table-bppb-item" style="width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: center; table-layout: fixed;" id="tableBppbItems">
                 <thead>
                     <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1; color: #334155; font-weight: 700; font-size: 0.825rem; text-transform: uppercase; letter-spacing: 0.03em;">
-                        <th style="padding: 0.75rem 0.5rem; width: 5%; text-align: center; vertical-align: middle;">No</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 13%; text-align: center; vertical-align: middle;">Kategori</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Kode Barang</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 4%; text-align: center; vertical-align: middle;">No</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Kategori</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Kode Barang</th>
                         <th style="padding: 0.75rem 0.5rem; width: 22%; text-align: center; vertical-align: middle;">Nama Bahan Baku</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Grade</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 13%; text-align: center; vertical-align: middle;">Batch Gudang</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Jumlah Pakai</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Sisa Stok Gudang</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 10%; text-align: center; vertical-align: middle;">Grade</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Batch Gudang</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Jumlah Pakai</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Sisa Stok Gudang</th>
                     </tr>
                 </thead>
                 <tbody id="tbodyTabelPemakaian">

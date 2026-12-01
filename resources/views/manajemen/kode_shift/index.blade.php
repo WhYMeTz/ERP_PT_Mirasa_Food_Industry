@@ -16,6 +16,7 @@
     </div>
     <div style="display:flex; gap:10px; flex-wrap:wrap">
         <a href="{{ route('manajemen.jadwal.index') }}" class="fp-btn fp-btn-soft">&larr; Kembali ke Jadwal</a>
+        <a href="{{ route('manajemen.kode-shift.export') }}" class="fp-btn fp-btn-soft">Export Excel</a>
         <button type="button" class="fp-btn fp-btn-primary" onclick="ksNew()">+ Tambah Kode Shift</button>
     </div>
 </div>

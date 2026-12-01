@@ -238,7 +238,10 @@ Route::middleware('auth')->group(function () {
             Route::post('/jadwal/bulk-update', [JadwalController::class, 'bulkUpdate'])->name('jadwal.bulk-update');
             Route::post('/jadwal/bulk-delete', [JadwalController::class, 'bulkDelete'])->name('jadwal.bulk-delete');
             Route::post('/jadwal/tambah', [JadwalController::class, 'store'])->name('jadwal.store');
+            Route::post('/jadwal/dari-fingerprint', [JadwalController::class, 'dariFingerprint'])->name('jadwal.dari-fingerprint');
+            Route::get('/jadwal/export', [JadwalController::class, 'export'])->name('jadwal.export');
             Route::get('/kode-shift',     [KodeShiftController::class, 'index'])->name('kode-shift.index');
+            Route::get('/kode-shift/export', [KodeShiftController::class, 'export'])->name('kode-shift.export');
             Route::post('/kode-shift',                [KodeShiftController::class, 'store'])->name('kode-shift.store');
             Route::put('/kode-shift/{kodeShift}',     [KodeShiftController::class, 'update'])->name('kode-shift.update');
             Route::delete('/kode-shift/{kodeShift}',  [KodeShiftController::class, 'destroy'])->name('kode-shift.destroy');

@@ -68,10 +68,19 @@ class AbsensiService
         $karyawan = MstKaryawan::whereNotNull('id_absensi')->get()
             ->keyBy(fn ($k) => str_pad(trim($k->id_absensi), 9, '0', STR_PAD_LEFT));
 
+        // Akses atribut tanggal pada model Eloquent membuat objek Carbon BARU setiap kali dibaca.
+        // Karena tiap baris jadwal menyaring semua scan karyawannya, scan_at diubah sekali saja di sini
+        // (plus timestamp-nya) supaya penyaringan di bawah cukup membandingkan angka.
         $logs = TrxFingerprintLog::whereBetween('scan_at', [
                 Carbon::parse($dari)->subDay()->startOfDay(),
                 Carbon::parse($sampai)->addDays(2)->endOfDay(),
-            ])->orderBy('scan_at')->get()->groupBy('id_absen');
+            ])->orderBy('scan_at')->get()
+            ->map(function ($l) {
+                $at = $l->scan_at;
+
+                return (object) ['id' => $l->id, 'id_absen' => $l->id_absen, 'nama' => $l->nama, 'scan_at' => $at, 'ts' => $at->getTimestamp()];
+            })
+            ->groupBy('id_absen');
 
         $manual = TrxAbsensiKaryawan::where('is_manual', true)->whereBetween('tanggal', [$dari, $sampai])
             ->get()->mapWithKeys(fn ($m) => [$m->tanggal->toDateString() . '|' . $m->id_absen => true]);
@@ -117,7 +126,9 @@ class AbsensiService
                 $akhir = Carbon::parse($tgl)->endOfDay();
             }
 
-            $scans = collect($logs->get($j->id_absen, []))->filter(fn ($l) => $l->scan_at->between($awal, $akhir))->values();
+            $awalTs = $awal->getTimestamp();
+            $akhirTs = $akhir->getTimestamp();
+            $scans = collect($logs->get($j->id_absen, []))->filter(fn ($l) => $l->ts >= $awalTs && $l->ts <= $akhirTs)->values();
             foreach ($scans as $s) {
                 $dipakai[$s->id] = true;
             }

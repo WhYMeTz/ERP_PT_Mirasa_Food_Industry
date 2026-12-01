@@ -2,7 +2,7 @@
  * QC INBOUND - MODUL KOMODITAS: SINGKONG
  * PT Mirasa Food Industry
  * Logika Kartu Inspeksi, Kalkulasi Timbangan, Pengujian Fryer & PO Multi-Item Selector
- * Tema Visual: Clean Sky Blue (#0284c7)
+ * Tema Visual: Obsidian Slate & Refined Neutral Enterprise Palette
  */
 
 (function () {
@@ -87,6 +87,15 @@
         const nama = (opt ? opt.getAttribute('data-nama') : null) || sel.getAttribute('data-nama') || sel.dataset?.nama || '';
         const hiddenNama = document.getElementById(`nama_jenis_${idx}`);
         if (hiddenNama && nama) hiddenNama.value = nama;
+
+        // Pastikan render fryer params dan sinkronisasi nama barang jenis berjalan
+        if (typeof window.renderFryerParamsForCard === 'function') {
+            window.renderFryerParamsForCard(idx);
+        }
+        const namaEl = document.getElementById('namaJenisInput');
+        if (namaEl && nama && (!namaEl.value || namaEl.value === 'Singkong Basah Curah')) {
+            namaEl.value = nama.trim();
+        }
     };
 
     // =========================================================================
@@ -156,56 +165,55 @@
                 const card = document.createElement('div');
                 card.className = `po-item-card ${isActive ? 'is-active' : ''} ${isCompleted ? 'is-completed' : (isPartial ? 'is-partial' : 'is-pending')}`;
                 card.id = `poItemCard_${it.podtl_id}`;
+                card.setAttribute('role', 'button');
+                card.setAttribute('tabindex', '0');
+                card.setAttribute('data-podtl-id', it.podtl_id);
                 card.onclick = function () {
                     window.selectSingkongPoItem(it.podtl_id);
                 };
+                card.onkeydown = function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        window.selectSingkongPoItem(it.podtl_id);
+                    }
+                };
 
                 let radioCircleHtml = '<span class="po-item-radio-circle"></span>';
-                let badgeHtml = '';
-                let subHtml = `Pesan: ${it.pesan_qty.toLocaleString('id-ID')} ${it.satuan || 'KG'}`;
+                let badgeClass = 'badge-pending';
+                let badgeText = 'Belum Diuji';
+                const satuan = it.satuan || 'KG';
 
                 if (isCompleted) {
-                    radioCircleHtml = '<span class="po-item-check-icon" style="color: #16a34a; font-weight: 900; font-size: 1.1rem; width: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">✓</span>';
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-completed" style="background: #dcfce7; border-color: #86efac; color: #166534; font-weight: 800;">
-                                ✅ Selesai Diuji
-                            </span>
-                            <span style="font-size: 0.68rem; color: #16a34a; font-weight: 700;">Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${it.satuan || 'KG'}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <strong style="color: #16a34a;">Sudah Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${it.satuan || 'KG'}</strong>`;
+                    radioCircleHtml = '<span class="po-item-check-icon"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></span>';
+                    badgeClass = 'badge-completed';
+                    badgeText = 'Selesai Diuji';
                 } else if (isPartial) {
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-partial" style="background: #fef3c7; border-color: #fde68a; color: #b45309; font-weight: 800;">
-                                ⚠️ Uji Sebagian
-                            </span>
-                            <span style="font-size: 0.68rem; color: #b45309; font-weight: 700;">Sisa Belum QC: ${sisa.toLocaleString('id-ID')} ${it.satuan || 'KG'}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <span style="color: #b45309; font-weight: 700;">Sudah Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${it.satuan || 'KG'}</span>`;
-                } else {
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-pending" style="background: #e0f2fe; border-color: #bae6fd; color: #0284c7; font-weight: 800;">
-                                ⏳ Belum Diuji
-                            </span>
-                            <span style="font-size: 0.68rem; color: #0284c7; font-weight: 700;">Sisa: ${sisa.toLocaleString('id-ID')} ${it.satuan || 'KG'}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <span style="color: #64748b;">Belum Ada Uji</span>`;
+                    badgeClass = 'badge-partial';
+                    badgeText = 'Uji Sebagian';
                 }
 
                 card.innerHTML = `
-                    <div class="po-item-card-left">
-                        ${radioCircleHtml}
-                        <div class="po-item-info">
-                            <span class="po-item-nama">${it.barang_nm}</span>
-                            <span class="po-item-sub">${subHtml}</span>
+                    <div class="po-item-header">
+                        <div class="po-item-title-group">
+                            ${radioCircleHtml}
+                            <span class="po-item-title">${it.barang_nm}</span>
+                        </div>
+                        <span class="po-item-badge ${badgeClass}">${badgeText}</span>
+                    </div>
+                    <div class="po-item-metrics-strip">
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">PO Pesan</span>
+                            <span class="po-item-metric-val">${it.pesan_qty.toLocaleString('id-ID')} ${satuan}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sudah Diuji</span>
+                            <span class="po-item-metric-val ${it.qc_tested_qty > 0 ? 'text-tested' : ''}">${it.qc_tested_qty.toLocaleString('id-ID')} ${satuan}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sisa Belum QC</span>
+                            <span class="po-item-metric-val ${sisa > 0 ? 'text-sisa' : 'text-done'}">${sisa.toLocaleString('id-ID')} ${satuan}</span>
                         </div>
                     </div>
-                    ${badgeHtml}
                 `;
                 list.appendChild(card);
             });
@@ -233,8 +241,17 @@
         // Update select barang di header
         const bSel = document.getElementById('singkongBarangSelect');
         if (bSel) {
-            bSel.value = targetItem.barang_id;
-            window.onSingkongBarangChanged(bSel);
+            let matchedOpt = bSel.querySelector(`option[data-podtl-id="${podtlId}"]`);
+            if (!matchedOpt) {
+                matchedOpt = bSel.querySelector(`option[value="${targetItem.barang_id}"]`);
+            }
+            if (matchedOpt) {
+                bSel.value = matchedOpt.value;
+                matchedOpt.selected = true;
+            }
+            if (typeof window.onSingkongBarangChanged === 'function') {
+                window.onSingkongBarangChanged(bSel);
+            }
         }
 
         // Update kuantitas (Hanya auto-fill dari sisa PO jika bukan Pengujian 2)
@@ -246,11 +263,11 @@
         const isUji2Active = (window.currentTahapUji === 2 || !!document.getElementById('parentQcIdInput')?.value);
 
         if (!isUji2Active) {
-            if (inSJ && (!inSJ.value || inSJ.dataset.autoFilled === 'true' || inSJ.value == 0)) {
+            if (inSJ) {
                 inSJ.value = sisaQty;
                 inSJ.dataset.autoFilled = 'true';
             }
-            if (inPabrik && (!inPabrik.value || inPabrik.dataset.autoFilled === 'true' || inPabrik.value == 0)) {
+            if (inPabrik) {
                 inPabrik.value = sisaQty;
                 inPabrik.dataset.autoFilled = 'true';
             }
@@ -278,14 +295,29 @@
         if (bSel0) {
             bSel0.value = targetItem.barang_id;
             bSel0.setAttribute('data-nama', targetItem.barang_nm);
-            window.onItemBarangChanged(0);
+            if (typeof window.onItemBarangChanged === 'function') {
+                window.onItemBarangChanged(0);
+            }
+        }
+
+        // Sinkronisasi otomatis Grade Mutu (A/B) jika nama barang spesifik grade
+        if (targetItem.barang_nm && /grade\s*b/i.test(targetItem.barang_nm)) {
+            if (typeof window.selectItemGrade === 'function') {
+                window.selectItemGrade(0, 'B');
+            }
+        } else if (targetItem.barang_nm && /grade\s*a/i.test(targetItem.barang_nm)) {
+            if (typeof window.selectItemGrade === 'function') {
+                window.selectItemGrade(0, 'A');
+            }
         }
 
         // Update gross_0
         const gross0 = document.getElementById('gross_0');
         if (gross0) {
             gross0.value = sisaQty;
-            window.calculateCard(0);
+            if (typeof window.calculateCard === 'function') {
+                window.calculateCard(0);
+            }
         }
 
         if (typeof window.syncQuantityFields === 'function') {
@@ -330,7 +362,7 @@
             }
             if (badgeSupplier) {
                 badgeSupplier.style.display = 'inline-flex';
-                badgeSupplier.innerText = (po && po.supplier_nm) ? `🔒 Terkunci (${po.supplier_nm})` : '🔒 Terkunci dari PO';
+                badgeSupplier.innerText = (po && po.supplier_nm) ? `Terkunci (${po.supplier_nm})` : 'Terkunci dari PO';
             }
             if (chipsSupplier) chipsSupplier.style.display = 'none';
             if (searchSupplier) searchSupplier.closest('.supplier-search-wrap')?.setAttribute('style', 'display: none;');
@@ -452,7 +484,14 @@
         const activePodtlId = unTested ? unTested.podtl_id : (poData.items?.[0]?.podtl_id ?? null);
         window.renderSingkongPoItemsCards(poData.items || [], activePodtlId);
 
-        // 6. Pilih item pertama / belum selesai secara otomatis
+        // 6. Pastikan kartu item pemeriksaan fisik dan fryer ter-render jika belum ada
+        const sContainer = document.getElementById('singkongContainer');
+        const hasCard = sContainer && sContainer.querySelectorAll('.qc-item-card').length > 0;
+        if (!hasCard && typeof window.createItemCard === 'function') {
+            window.createItemCard();
+        }
+
+        // 7. Pilih item pertama / belum selesai secara otomatis
         if (activePodtlId) {
             window.selectSingkongPoItem(activePodtlId);
         }

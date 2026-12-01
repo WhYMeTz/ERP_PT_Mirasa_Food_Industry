@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/gudang/qc/qc-layout.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/qc/qc-layout.css') }}?v={{ filemtime(public_path('css/gudang/qc/qc-layout.css')) }}">
     @stack('styles')
 </head>
 <body class="qc-mobile-body">
@@ -43,7 +43,7 @@
                 <form action="{{ route('mobile.logout') }}" method="POST" style="margin: 0;" onsubmit="return confirm('Keluar dari sesi akun?');">
                     @csrf
                     <button type="submit" class="qc-btn-logout-mini" title="Logout dari Sistem">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                     </button>
                 </form>
             </div>
@@ -54,14 +54,14 @@
     <main class="qc-main-content">
         @if (session('success'))
             <div class="alert-qc alert-qc-success">
-                <span>✅</span>
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <div>{{ session('success') }}</div>
             </div>
         @endif
 
         @if (session('error'))
             <div class="alert-qc alert-qc-error">
-                <span>⚠️</span>
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                 <div>{{ session('error') }}</div>
             </div>
         @endif

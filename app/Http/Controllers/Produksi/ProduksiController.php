@@ -193,12 +193,21 @@ class ProduksiController extends Controller
             ->orderBy('lini_id', 'asc')
             ->get();
 
-        // Ambil daftar barang hasil produksi aktif (Khusus Olahan Setengah Jadi / WIP, Ekspor & Produk Jadi)
+        // Ambil daftar barang hasil produksi aktif (Khusus Olahan Setengah Jadi / WIP & Produk Ekspor Langsung)
         $barangHasilList = MstBarang::active()
+            ->whereHas('jenisBarang', fn($j) => $j->whereIn('jenis_barang_cd', ['WIP', 'FG']))
             ->where(function ($q) {
-                $q->whereHas('jenisBarang', fn($j) => $j->whereIn('jenis_barang_cd', ['WIP', 'FG']))
-                  ->orWhere('barang_cd', 'LIKE', 'WIP%')
-                  ->orWhere('barang_cd', 'LIKE', 'FG%');
+                // Hasil penggorengan: Seluruh WIP, atau produk Ekspor langsung (FG-E%)
+                $q->where('barang_cd', 'LIKE', 'WIP%')
+                  ->orWhere('kategori_output_cd', 'EKSPOR')
+                  ->orWhere('barang_cd', 'LIKE', 'FG-E%');
+            })
+            ->where(function ($q) {
+                // Kecualikan Finish Good kemasan karton ritel lokal yang merupakan output modul Packaging
+                $q->where('barang_cd', 'NOT LIKE', 'FG-JB%')
+                  ->where('barang_cd', 'NOT LIKE', 'FG-MX%')
+                  ->where('barang_cd', 'NOT LIKE', 'FG-XX%')
+                  ->where('barang_cd', 'NOT LIKE', 'FG-NA%');
             })
             ->with(['satuanDasar', 'satuanBesar', 'jenisBarang'])
             ->orderBy('barang_nm')
@@ -606,6 +615,9 @@ class ProduksiController extends Controller
             // Bahan
             'singkong_qty'                => 'nullable|numeric|min:0',
             'singkong_nilai'              => 'nullable|numeric|min:0',
+            'kulitan_qty'                 => 'nullable|numeric|min:0',
+            'kupasan_qty'                 => 'nullable|numeric|min:0',
+            'singkong_tipe'               => 'nullable|string|max:20',
             'minyak_sawit_qty'            => 'nullable|numeric|min:0',
             'minyak_kelapa_qty'           => 'nullable|numeric|min:0',
             'minyak_nilai'                => 'nullable|numeric|min:0',
@@ -793,15 +805,7 @@ class ProduksiController extends Controller
     {
         $produksi = $this->produksiService->getById($id);
 
-        // Ambil seluruh dokumen produksi pada tanggal yang sama untuk Tab Switcher Split View per Lini
-        $sameDateProductions = DatProduksiHdr::whereDate('produksi_tgl', $produksi->produksi_tgl)
-            ->where('deleted_st', false)
-            ->where('status_cd', '!=', 'VOID')
-            ->orderBy('shift_cd', 'asc')
-            ->orderBy('produksi_id', 'asc')
-            ->get();
-
-        return view('produksi.show', compact('produksi', 'sameDateProductions'));
+        return view('produksi.show', compact('produksi'));
     }
 
     /**
@@ -842,17 +846,25 @@ class ProduksiController extends Controller
     public function assignBatch(Request $request, int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'tgl_keberangkatan' => ['required', 'date'],
-            'shift_cd'          => ['required', 'string', 'in:A,B'],
-            'no_karton_awal'    => ['required', 'integer', 'min:1'],
+            'output_id'         => ['nullable', 'integer'],
+            'batch_type'        => ['nullable', 'string', 'in:tanggal,custom,ifm'],
+            'tgl_batch'         => ['nullable', 'date'],
+            'custom_batch_no'   => ['nullable', 'string', 'max:100'],
+            'exp_date_curah'    => ['nullable', 'date'],
+            'tgl_keberangkatan' => ['nullable', 'date'],
+            'shift_cd'          => ['nullable', 'string', 'in:A,B'],
+            'no_karton_awal'    => ['nullable', 'integer', 'min:1'],
             'qty_karton'        => ['nullable', 'integer', 'min:0'],
         ]);
 
         try {
-            $produksi = $this->produksiService->assignBatch($id, $validated);
+            $result = $this->produksiService->assignBatch($id, $validated);
 
-            return redirect()->route('produksi.show', $produksi->produksi_id)
-                ->with('success', "Nomor Batch resmi ({$produksi->batch_wip_no}) berhasil diterbitkan untuk keberangkatan tgl " . Carbon::parse($validated['tgl_keberangkatan'])->format('d/m/Y') . ".");
+            $barangNm = $result['barang_nm'] ?? 'Produk';
+            $batchNo = $result['batch_no'] ?? '-';
+
+            return redirect()->route('produksi.show', $id)
+                ->with('success', "Nomor batch untuk {$barangNm} berhasil diterbitkan: {$batchNo}.");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()
@@ -967,6 +979,9 @@ class ProduksiController extends Controller
             // Bahan Baku Langsung (BBL) - Kuantitas & Nilai
             'singkong_qty'                => 'nullable|numeric|min:0',
             'singkong_nilai'              => 'nullable|numeric|min:0',
+            'kulitan_qty'                 => 'nullable|numeric|min:0',
+            'kupasan_qty'                 => 'nullable|numeric|min:0',
+            'singkong_tipe'               => 'nullable|string|max:20',
             'singkong_stok_action'        => 'nullable|string|in:none,deduct_batch',
             'additional_batch_no'         => 'nullable|string|max:100',
             'additional_batch_qty'        => 'nullable|numeric|min:0',

@@ -11,10 +11,22 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $satuanLembar = \App\Models\MasterData\MstSatuan::where('satuan_cd', 'LEMBAR')->orWhere('satuan_cd', 'lembar')->first()?->satuan_id ?? 14;
-        $satuanGram = \App\Models\MasterData\MstSatuan::where('satuan_cd', 'GRAM')->first()?->satuan_id ?? 7;
-        $satuanPcs = \App\Models\MasterData\MstSatuan::where('satuan_cd', 'PCS')->first()?->satuan_id ?? 8;
-        $jenisBp = \App\Models\MasterData\MstJenisBarang::where('jenis_barang_cd', 'BP')->orWhere('jenis_barang_cd', 'PACK')->first()?->jenis_barang_id ?? 3;
+        $satuanLembar = \App\Models\MasterData\MstSatuan::firstOrCreate(
+            ['satuan_cd' => 'LEMBAR'],
+            ['satuan_nm' => 'Lembar', 'created_by' => 'SYSTEM', 'updated_by' => 'SYSTEM']
+        )->satuan_id;
+        $satuanGram = \App\Models\MasterData\MstSatuan::firstOrCreate(
+            ['satuan_cd' => 'GRAM'],
+            ['satuan_nm' => 'Gram', 'created_by' => 'SYSTEM', 'updated_by' => 'SYSTEM']
+        )->satuan_id;
+        $satuanPcs = \App\Models\MasterData\MstSatuan::firstOrCreate(
+            ['satuan_cd' => 'PCS'],
+            ['satuan_nm' => 'Pcs', 'created_by' => 'SYSTEM', 'updated_by' => 'SYSTEM']
+        )->satuan_id;
+        $jenisBp = \App\Models\MasterData\MstJenisBarang::firstOrCreate(
+            ['jenis_barang_cd' => 'BP'],
+            ['jenis_barang_nm' => 'Bahan Penolong', 'created_by' => 'SYSTEM', 'updated_by' => 'SYSTEM']
+        )->jenis_barang_id;
 
         $items = [
             [

@@ -94,31 +94,31 @@
     {{-- HERO CARD (IDENTITAS TRUK & DOKUMEN) --}}
     <div class="sk-hero">
         <div class="sk-hero-badges">
-            <span class="sk-pill sk-pill-commodity">🥔 SINGKONG</span>
+            <span class="sk-pill sk-pill-commodity">SINGKONG</span>
 
             @if ($hasP2)
                 <span class="sk-pill sk-pill-tahap2">
-                    🍟 UJI I &amp; II LENGKAP
+                    UJI I &amp; II LENGKAP
                 </span>
             @else
                 <span class="sk-pill sk-pill-tahap1">
-                    🚛 UJI I KEDATANGAN
+                    UJI I KEDATANGAN
                 </span>
             @endif
 
             @if ($gradeGabungan === 'B')
-                <span class="sk-pill sk-pill-grade-b">🟡 GRADE B</span>
+                <span class="sk-pill sk-pill-grade-b">GRADE B</span>
             @elseif ($gradeGabungan === 'REJECT')
-                <span class="sk-pill sk-pill-grade-reject">❌ REJECT / AFKIR</span>
+                <span class="sk-pill sk-pill-grade-reject">REJECT / AFKIR</span>
             @else
-                <span class="sk-pill sk-pill-grade-a">🟢 GRADE A</span>
+                <span class="sk-pill sk-pill-grade-a">GRADE A</span>
             @endif
         </div>
 
         <div class="sk-hero-title-row">
             <div>
                 <h1 class="sk-hero-ticket-no">
-                    <span>🚛 {{ $p1->plat_nomor_truk ?: 'Truk Singkong' }}</span>
+                    <span>{{ $p1->plat_nomor_truk ?: 'Truk Singkong' }}</span>
                 </h1>
                 <div style="font-size: 0.8rem; color: #bae6fd; font-weight: 700; margin-top: 2px;">
                     Tiket Uji 1: <strong>#{{ $p1->qc_no }}</strong>
@@ -129,13 +129,13 @@
             </div>
 
             @if ($p1->status_qc === 'SIAP_GUDANG' || ($hasP2 && $p2->status_qc === 'SIAP_GUDANG'))
-                <span class="sk-hero-status siap">⏳ Siap Gudang</span>
+                <span class="sk-hero-status siap">Siap Gudang</span>
             @elseif ($p1->status_qc === 'DITERIMA_PARSIAL' || $totalRejectTruk > 0)
-                <span class="sk-hero-status parsial">⚠️ Masuk Parsial</span>
+                <span class="sk-hero-status parsial">Masuk Parsial</span>
             @elseif ($p1->status_qc === 'DITERIMA_GUDANG')
-                <span class="sk-hero-status diterima">✅ Masuk Penuh</span>
+                <span class="sk-hero-status diterima">Masuk Penuh</span>
             @elseif ($p1->status_qc === 'DITOLAK_TOTAL' || ($hasP2 && $p2->status_qc === 'DITOLAK_TOTAL'))
-                <span class="sk-hero-status tolak">❌ Ditolak</span>
+                <span class="sk-hero-status tolak">Ditolak</span>
             @else
                 <span class="sk-hero-status siap">{{ $p1->status_qc }}</span>
             @endif
@@ -143,19 +143,19 @@
 
         <div class="sk-hero-meta-grid">
             <div class="sk-hero-meta-item">
-                <span>🏭</span>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 <span>Supplier: <strong>{{ $p1->supplier?->supplier_nm ?? '-' }}</strong></span>
             </div>
             <div class="sk-hero-meta-item">
-                <span>📅</span>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span>Uji 1: <strong>{{ $p1->tgl_periksa ? $p1->tgl_periksa->format('d/m/Y H:i') : '-' }} WIB</strong></span>
             </div>
             <div class="sk-hero-meta-item">
-                <span>👤</span>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                 <span>QC Kedatangan: <strong>{{ $p1->petugas_qc_nama ?: '-' }}</strong></span>
             </div>
             <div class="sk-hero-meta-item">
-                <span>🏢</span>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                 <span>Gudang: <strong>{{ $p1->gudang?->gudang_nm ?: '-' }}</strong></span>
             </div>
         </div>
@@ -164,7 +164,7 @@
         @if ($p1->terima || ($hasP2 && $p2->terima))
             @php $grn = $p1->terima ?: $p2->terima; @endphp
             <div class="sk-hero-relation-box" style="background: rgba(22, 163, 74, 0.25); border-color: rgba(134, 239, 172, 0.4);">
-                <span>📦 Ditarik ke Gudang &bull; GRN: <strong>#{{ $grn->terima_no }}</strong></span>
+                <span>Ditarik ke Gudang &bull; GRN: <strong>#{{ $grn->terima_no }}</strong></span>
                 <span style="font-size: 0.72rem; color: #dcfce7;">{{ $grn->terima_tgl ? \Carbon\Carbon::parse($grn->terima_tgl)->format('d/m/Y') : '' }}</span>
             </div>
         @endif
@@ -174,7 +174,8 @@
     <div class="sk-card sk-card-rekap">
         <div class="sk-card-header">
             <h2 class="sk-card-title">
-                <span>⚖️</span> <span>Rekapitulasi Akumulasi 1 Truk</span>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                <span>Rekapitulasi Akumulasi 1 Truk</span>
             </h2>
             <span class="sk-card-badge-right" style="background: #dcfce7; color: #166534; font-weight: 800;">
                 {{ $hasP2 ? 'Uji I + II Selesai' : 'Uji I Selesai' }}
@@ -249,7 +250,8 @@
         <div class="sk-card sk-stage-card-p1">
             <div class="sk-stage-header-p1">
                 <div class="sk-stage-title-p1">
-                    <span>🚛</span> <span>Pengujian I &bull; Kedatangan Gerbang</span>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+                    <span>Pengujian I &bull; Kedatangan Gerbang</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                     <span class="sk-pill sk-pill-tahap1">#{{ $p1->qc_no }}</span>
@@ -300,7 +302,7 @@
             <div class="sk-sub-detail-box">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
                     <span style="font-size: 0.78rem; font-weight: 800; color: #0284c7; text-transform: uppercase;">
-                        📏 Parameter Fisik &amp; Sortir Kedatangan
+                        Parameter Fisik &amp; Sortir Kedatangan
                     </span>
                     <span style="font-size: 0.75rem; font-weight: 700; color: #475569;">
                         Kadar Air: <strong style="color: #0f172a;">{{ $u1KadarAir !== null ? number_format((float)$u1KadarAir, 1) . '%' : '-' }}</strong> (Std &le;14%)
@@ -314,7 +316,7 @@
                             {{ $u1RawMat === 'OK' ? '✔ OK (STANDAR PABRIK)' : '✖ TIDAK STANDAR' }}
                         </div>
                     </div>
-                    <span style="font-size: 1.15rem;">{{ $u1RawMat === 'OK' ? '🌿' : '⚠️' }}</span>
+                    <span style="font-size: 0.8rem; font-weight: 800; color: {{ $u1RawMat === 'OK' ? '#15803d' : '#dc2626' }};">{{ $u1RawMat === 'OK' ? 'Lolos' : 'Perhatian' }}</span>
                 </div>
 
                 {{-- DIAMETER --}}
@@ -322,7 +324,7 @@
                     <div class="sk-diameter-header">
                         <span style="color: #334155;">Diameter &lt; 4 cm (Max 5%)</span>
                         <span class="{{ $u1DiamKurangPass ? 'highlight-green' : 'highlight-red' }}" style="font-size: 0.825rem; font-weight: 800;">
-                            {{ number_format($u1DiamKurang, 1) }}% {{ $u1DiamKurangPass ? '✔ Lolos' : '⚠️ Melebihi' }}
+                            {{ number_format($u1DiamKurang, 1) }}% {{ $u1DiamKurangPass ? '✔ Lolos' : 'Melebihi' }}
                         </span>
                     </div>
                     <div class="sk-progress-bar-wrap">
@@ -334,7 +336,7 @@
                     <div class="sk-diameter-header">
                         <span style="color: #334155;">Diameter &ge; 4 cm (Min 95%)</span>
                         <span class="{{ $u1DiamLebihPass ? 'highlight-green' : 'highlight-red' }}" style="font-size: 0.825rem; font-weight: 800;">
-                            {{ number_format($u1DiamLebih, 1) }}% {{ $u1DiamLebihPass ? '✔ Lolos' : '⚠️ Kurang' }}
+                            {{ number_format($u1DiamLebih, 1) }}% {{ $u1DiamLebihPass ? '✔ Lolos' : 'Kurang' }}
                         </span>
                     </div>
                     <div class="sk-progress-bar-wrap">
@@ -350,7 +352,7 @@
                         @if ($p1Detail?->kondisi_busuk) <span class="sk-chip sk-chip-danger">✖ Busuk</span> @endif
                         @if ($p1Detail?->kondisi_layu) <span class="sk-chip sk-chip-danger">✖ Layu</span> @endif
                         @if ($p1Detail?->kondisi_berjamur) <span class="sk-chip sk-chip-danger">✖ Berjamur</span> @endif
-                        @if ($p1Detail?->kondisi_basah) <span class="sk-chip sk-chip-warning">⚠️ Basah</span> @endif
+                        @if ($p1Detail?->kondisi_basah) <span class="sk-chip sk-chip-warning">Basah</span> @endif
                         @if ($p1Detail?->kondisi_lembek) <span class="sk-chip sk-chip-danger">✖ Lembek</span> @endif
                         @if ($p1Detail?->kondisi_terkelupas) <span class="sk-chip sk-chip-warning">Terkelupas</span> @endif
                         @if (!$p1Detail?->kondisi_segar && !$p1Detail?->kondisi_busuk && !$p1Detail?->kondisi_layu && !$p1Detail?->kondisi_berjamur && !$p1Detail?->kondisi_basah && !$p1Detail?->kondisi_lembek && !$p1Detail?->kondisi_terkelupas)
@@ -364,10 +366,10 @@
             <div class="sk-sub-detail-box" style="border-color: #fed7aa; background: #fffcf8;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
                     <span style="font-size: 0.78rem; font-weight: 800; color: #b45309; text-transform: uppercase;">
-                        🍟 Lab Uji Goreng (Fryer Kedatangan)
+                        Lab Uji Goreng (Fryer Kedatangan)
                     </span>
                     @if ($p1->status_uji_goreng === 'MENUNGGU_LAB')
-                        <span class="sk-pill" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">⏳ Menunggu Lab</span>
+                        <span class="sk-pill" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">Menunggu Lab</span>
                     @else
                         <span class="sk-pill" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">✔ Selesai Fryer</span>
                     @endif
@@ -378,14 +380,15 @@
                         <div style="font-size: 0.825rem; font-weight: 700; color: #92400e; margin-bottom: 0.5rem;">
                             Uji rasa &amp; goreng fryer lab belum diisi
                         </div>
-                        <button type="button" onclick="openModalUjiFryer('{{ $p1->qc_id }}', '{{ $p1->qc_no }}', '{{ $p1Detail?->qcdtl_id }}')" style="padding: 0.55rem 0.95rem; border: none; border-radius: 8px; background: #d97706; color: #ffffff; font-weight: 800; font-size: 0.8rem; cursor: pointer;">
-                            🍟 Lanjutkan Uji Fryer Sekarang
+                        <button type="button" onclick="openModalUjiFryer('{{ $p1->qc_id }}', '{{ $p1->qc_no }}', '{{ $p1Detail?->qcdtl_id }}')" style="padding: 0.55rem 0.95rem; border: none; border-radius: 8px; background: #d97706; color: #ffffff; font-weight: 800; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>
+                            <span>Lanjutkan Uji Fryer Sekarang</span>
                         </button>
                     </div>
                 @else
                     @if ($p1Detail?->fryer_rasa === 'PAHIT')
                         <div class="sk-fryer-alert-pahit">
-                            <span>⚠️</span>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                             <div><strong>PERINGATAN: RASA PAHIT!</strong> Batch terdeteksi pahit (mengandung racun sianida).</div>
                         </div>
                     @endif
@@ -443,7 +446,8 @@
         <div class="sk-card sk-stage-card-p2">
             <div class="sk-stage-header-p2">
                 <div class="sk-stage-title-p2">
-                    <span>🍟</span> <span>Pengujian II &bull; Lantai Produksi (Wafel)</span>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                    <span>Pengujian II &bull; Lantai Produksi (Wafel)</span>
                 </div>
                 @if ($hasP2)
                     <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
@@ -501,7 +505,7 @@
                 <div class="sk-sub-detail-box" style="border-color: #d8b4fe; background: #fdfaff;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
                         <span style="font-size: 0.78rem; font-weight: 800; color: #7e22ce; text-transform: uppercase;">
-                            🍳 Hasil Uji Goreng Wajan Produksi
+                            Hasil Uji Goreng Wajan Produksi
                         </span>
                         <span class="sk-pill" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">
                             ✔ Terverifikasi
@@ -510,7 +514,7 @@
 
                     @if ($p2Detail?->fryer_rasa === 'PAHIT')
                         <div class="sk-fryer-alert-pahit">
-                            <span>⚠️</span>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                             <div><strong>PERINGATAN UJI 2: RASA PAHIT!</strong> Hentikan penggorengan wafel pada batch ini!</div>
                         </div>
                     @endif
@@ -561,7 +565,7 @@
             @else
                 {{-- BELUM ADA PENGUJIAN 2 --}}
                 <div class="sk-p2-empty-state">
-                    <div style="font-size: 1.85rem; margin-bottom: 0.25rem;">🍟⏳</div>
+                    <div style="font-size: 0.85rem; font-weight: 800; color: #7e22ce; margin-bottom: 0.25rem;">PENGUJIAN II</div>
                     <div style="font-weight: 900; font-size: 0.95rem; color: #581c87;">
                         Pengujian II (Lantai Produksi) Belum Dicatat
                     </div>
@@ -571,7 +575,7 @@
 
                     @if (Auth::user()?->canCreateQc())
                         <a href="{{ route('qc.inbound.create', ['parent_qc_id' => $p1->qc_id, 'tahap' => 2, 'view' => 'mobile']) }}" class="sk-p2-empty-btn">
-                            <span>🍟 Lakukan Pengujian II Sekarang &rarr;</span>
+                            <span>Lakukan Pengujian II Sekarang &rarr;</span>
                         </a>
                     @endif
                 </div>
@@ -585,7 +589,8 @@
     <div class="sk-card">
         <div class="sk-card-header">
             <h2 class="sk-card-title">
-                <span>🚚</span> <span>Panen, Supplier &amp; Armada</span>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+                <span>Panen, Supplier &amp; Armada</span>
             </h2>
             <span class="sk-card-badge-right">HACCP Inbound</span>
         </div>
@@ -686,7 +691,8 @@
     <div class="sk-card">
         <div class="sk-card-header">
             <h2 class="sk-card-title">
-                <span>💬</span> <span>Keputusan &amp; Catatan QC</span>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Keputusan &amp; Catatan QC</span>
             </h2>
             <span class="sk-card-badge-right">ACC Valid</span>
         </div>
@@ -729,23 +735,23 @@
     <div class="sk-bottom-dock-inner">
         @if ($p1->status_qc === 'SIAP_GUDANG' || ($hasP2 && $p2->status_qc === 'SIAP_GUDANG'))
             <div class="sk-dock-status" style="background: #e0f2fe; color: #0369a1; border: 1.5px solid #7dd3fc;">
-                <span>⏳</span> <span>Siap Ditarik Gudang (GRN)</span>
+                <span>Siap Ditarik Gudang (GRN)</span>
             </div>
         @elseif ($p1->status_qc === 'DITERIMA_PARSIAL' || $totalRejectTruk > 0)
             <div class="sk-dock-status" style="background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74;">
-                <span>⚠️</span> <span>Masuk Parsial (Ada Reject)</span>
+                <span>Masuk Parsial (Ada Reject)</span>
             </div>
         @elseif ($p1->status_qc === 'DITERIMA_GUDANG')
             <div class="sk-dock-status" style="background: #dcfce7; color: #15803d; border: 1.5px solid #86efac;">
-                <span>✅</span> <span>Selesai (Masuk Penuh)</span>
+                <span>Selesai (Masuk Penuh)</span>
             </div>
         @elseif ($p1->status_qc === 'DITOLAK_TOTAL')
             <div class="sk-dock-status" style="background: #fee2e2; color: #b91c1c; border: 1.5px solid #fca5a5;">
-                <span>❌</span> <span>Ditolak di Gerbang</span>
+                <span>Ditolak di Gerbang</span>
             </div>
         @else
             <div class="sk-dock-status" style="background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1;">
-                <span>📋</span> <span>{{ $p1->status_qc }}</span>
+                <span>{{ $p1->status_qc }}</span>
             </div>
         @endif
 
@@ -754,11 +760,11 @@
                 <div style="display: flex; gap: 0.45rem; align-items: center;">
                     <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn-edit" style="background: #0284c7; padding: 0.45rem 0.65rem; font-size: 0.78rem;" title="Edit Pengujian 1">
                         <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        <span>✏️ Uji 1</span>
+                        <span>Uji 1</span>
                     </a>
                     <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn-edit" style="background: #7e22ce; border-color: #6b21a8; padding: 0.45rem 0.65rem; font-size: 0.78rem;" title="Edit Pengujian 2">
                         <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        <span>🍟 Uji 2</span>
+                        <span>Uji 2</span>
                     </a>
                 </div>
             @else
@@ -769,7 +775,8 @@
             @endif
         @else
             <button type="button" class="sk-dock-btn-locked" disabled>
-                <span>🔒 Terkunci</span>
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span>Terkunci</span>
             </button>
         @endif
     </div>

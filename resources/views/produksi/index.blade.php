@@ -323,7 +323,7 @@
                                     </div>
                                     <div style="margin-top: 0.35rem;">
                                         @if($isPendingBatch)
-                                            <span class="badge-batch-pending" style="font-size: 0.7rem; padding: 0.1rem 0.4rem;" title="Batch Buffer Stock IFM ditangguhkan">
+                                            <span class="badge-batch-pending" style="font-size: 0.7rem; padding: 0.1rem 0.4rem;" title="Nomor batch persediaan belum diterbitkan">
                                                 BATCH BELUM TERBIT
                                             </span>
                                         @else
@@ -420,13 +420,11 @@
                                         </a>
 
                                         @if(Auth::user()->canCreateProduksi() && (in_array($prod->batch_wip_no, ['BELUM TERBIT', 'PENDING']) || empty($prod->batch_wip_no)))
-                                            <div class="action-dropdown-divider"></div>
                                             <button type="button" 
                                                     class="action-dropdown-item" 
-                                                    style="color: #d97706; font-weight: 700;" 
                                                     onclick="openAssignBatchModal({{ $prod->produksi_id }}, '{{ $prod->produksi_no }}', {{ (int) $prod->qty_karton }})">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                                <span>Beri Nomor Batch</span>
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                                <span>Terbitkan Nomor Batch</span>
                                             </button>
                                         @endif
 

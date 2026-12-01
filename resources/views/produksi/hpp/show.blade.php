@@ -68,22 +68,10 @@
         </div>
     </div>
 
-    {{-- BANNER KHUSUS BUFFER STOCK IFM (BATCH BELUM TERBIT) --}}
+    {{-- BANNER KHUSUS BUFFER STOCK (BATCH BELUM TERBIT) --}}
     @if(in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']) || empty($produksi->batch_wip_no))
-        <div class="no-print" style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 0.85rem 1.25rem; color: #92400e; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 0.6rem;">
-                <span style="font-size: 1.35rem;">📦</span>
-                <div>
-                    <strong style="display: block; font-size: 0.875rem;">Status Batch: Belum Diterbitkan (Buffer Stock IFM)</strong>
-                    <span style="font-size: 0.775rem; color: #b45309;">Produksi ini tersimpan di gudang sebagai persediaan buffer tanpa nomor batch pengiriman. Terbitkan nomor batch resmi saat jadwal keberangkatan truk Indofood tiba.</span>
-                </div>
-            </div>
-            @if(Auth::user()?->canCreateProduksi())
-                <button type="button" onclick="openModalAssignBatch()" style="background: #d97706; color: #ffffff; border: none; padding: 0.45rem 1rem; border-radius: 6px; font-weight: 700; font-size: 0.825rem; cursor: pointer; display: flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                    <span>Beri Nomor Batch Sekarang</span>
-                </button>
-            @endif
+        <div class="alert no-print" style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 0.75rem 1.25rem; border-radius: 8px; margin-bottom: 1.25rem; font-size: 0.875rem;">
+            <span><strong>Perhatian:</strong> Nomor batch persediaan belum diterbitkan (Buffer Stock).</span>
         </div>
     @endif
 
@@ -231,19 +219,43 @@
             </div>
         </div>
 
-        {{-- METRIK 3: RENDEMEN SINGKONG --}}
+        {{-- METRIK 3: RENDEMEN PENGGORENGAN (SESUAI JENIS BAHAN MASUK) --}}
+        @php
+            $isKupas = (strtoupper($produksi->singkong_tipe ?? '') === 'KUPAS') 
+                || ((float)$produksi->kupasan_qty > 0 && abs((float)$produksi->singkong_qty - (float)$produksi->kupasan_qty) < 0.1);
+
+            $rKulit = $produksi->rendemen_kulit_persen;
+            $rKupas = $produksi->rendemen_kupas_persen;
+            $rKulitLolos = $rKulit >= 33.0;
+            $rKulitWarning = $rKulit >= 30.0;
+            $rKulitColor = $rKulitLolos ? '#059669' : ($rKulitWarning ? '#d97706' : '#dc2626');
+            $rKulitBg = $rKulitLolos ? '#ecfdf5' : ($rKulitWarning ? '#fef3c7' : '#fee2e2');
+
+            $rKupasLolos = $rKupas >= 44.0;
+            $rKupasWarning = $rKupas >= 40.0;
+            $rKupasColor = $rKupasLolos ? '#059669' : ($rKupasWarning ? '#d97706' : '#dc2626');
+            $rKupasBg = $rKupasLolos ? '#ecfdf5' : ($rKupasWarning ? '#fef3c7' : '#fee2e2');
+
+            $activeRendemen = $isKupas ? $rKupas : $rKulit;
+            $activeRendemenColor = $isKupas ? $rKupasColor : $rKulitColor;
+            $activeRendemenBg = $isKupas ? $rKupasBg : $rKulitBg;
+            $activeRendemenLolos = $isKupas ? $rKupasLolos : $rKulitLolos;
+            $activeRendemenWarning = $isKupas ? $rKupasWarning : $rKulitWarning;
+        @endphp
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: {{ $rendemenColor }};">Rendemen Singkong</span>
-                    <div class="executive-stat-value" style="color: {{ $rendemenColor }};">
-                        {{ number_format($produksi->rendemen_persen, 2, ',', '.') }}%
+                    <span class="executive-stat-label" style="color: {{ $activeRendemenColor }};">
+                        {{ $isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit' }}
+                    </span>
+                    <div class="executive-stat-value" style="color: {{ $activeRendemenColor }};">
+                        {{ number_format($activeRendemen, 2, ',', '.') }}%
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: {{ $rendemenBg }}; color: {{ $rendemenColor }};">
-                    @if($rendemenLolos)
+                <div class="executive-stat-icon-box" style="background: {{ $activeRendemenBg }}; color: {{ $activeRendemenColor }};">
+                    @if($activeRendemenLolos)
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    @elseif($rendemenWarning)
+                    @elseif($activeRendemenWarning)
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                     @else
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
@@ -251,8 +263,11 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: {{ $rendemenColor }};"></span>
-                Target Standar Pabrik: &ge; 33.00%
+                @if($isKupas)
+                    <span>Target: 44–45% &bull; Setara Rendemen Kulit: <strong>{{ number_format($rKulit, 2, ',', '.') }}%</strong> (Std: &ge;33%)</span>
+                @else
+                    <span>Target Standar: <strong>&ge; 33%</strong></span>
+                @endif
             </div>
         </div>
 
@@ -331,8 +346,19 @@
                         $isCampuran = count($gradeGroups) > 1;
                     @endphp
                     <tr>
-                        <td class="label-col">Input Singkong Mentah</td>
-                        <td class="value-col" style="font-weight: 700;">{{ number_format($produksi->singkong_qty, 0, ',', '.') }} kg</td>
+                        <td class="label-col">Input Singkong Masuk</td>
+                        <td class="value-col">
+                            <span style="font-weight: 700;">{{ number_format($produksi->singkong_qty, 0, ',', '.') }} kg</span>
+                            @if($produksi->singkong_tipe === 'KUPAS' || (float)$produksi->kupasan_qty > 0)
+                                <span style="font-size: 0.75rem; font-weight: 600; color: #0369a1; margin-left: 0.35rem;">
+                                    (Singkong Kupas &rarr; Setara Kulitan: {{ number_format($produksi->kulitan_qty ?: ($produksi->singkong_qty / 0.711), 0, ',', '.') }} kg / faktor 71,1%)
+                                </span>
+                            @else
+                                <span style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-left: 0.35rem;">
+                                    (Singkong Kulit)
+                                </span>
+                            @endif
+                        </td>
                     </tr>
                     @if($produksi->pemakaianBahan)
                     <tr>
@@ -350,23 +376,21 @@
                         </td>
                     </tr>
                     @endif
+                    @php
+                        $hppBerkoQty = (float) ($produksi->total_berko_qty ?: ($produksi->berko_ifl_qty + $produksi->berko_non_ifl_qty));
+                        $hppLengketQty = (float) ($produksi->waste_lengket_qty ?? 0);
+                    @endphp
+                    @if($hppBerkoQty > 0 || $hppLengketQty > 0)
                     <tr>
-                        <td class="label-col">Jumlah Tenaga Kerja</td>
+                        <td class="label-col">Hasil Berko</td>
                         <td class="value-col">
-                            {{ $tkTotal > 0 ? $tkTotal . ' Orang Hadir' : 'Standar Alokasi Shift' }}
-                        </td>
-                    </tr>
-                    @if(($produksi->waste_total_qty > 0) || ($produksi->waste_lengket_qty > 0) || ($produksi->total_berko_qty > 0) || ($produksi->berko_ifl_qty > 0) || ($produksi->berko_non_ifl_qty > 0))
-                    <tr>
-                        <td class="label-col">Limbah &amp; Waste (HACCP)</td>
-                        <td class="value-col">
-                            <span style="font-weight: 700; color: #dc2626;">{{ number_format($produksi->waste_total_qty ?: ($produksi->waste_lengket_qty + $produksi->total_berko_qty), 2, ',', '.') }} kg</span>
-                            @if($produksi->waste_lengket_qty > 0)
-                                <span style="font-size: 0.75rem; color: #b91c1c; margin-left: 0.25rem; font-weight: 600;">(Lengket: {{ number_format($produksi->waste_lengket_qty, 2, ',', '.') }} kg / {{ number_format($produksi->waste_lengket_persen, 2) }}%)</span>
+                            <span style="font-weight: 700; color: #b45309;">{{ number_format($hppBerkoQty, 2, ',', '.') }} kg</span>
+                            @if($produksi->berko_persen > 0)
+                                <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.25rem;">({{ number_format($produksi->berko_persen, 1, ',', '.') }}%)</span>
                             @endif
-                            @if($produksi->total_berko_qty > 0 || $produksi->berko_ifl_qty > 0 || $produksi->berko_non_ifl_qty > 0)
+                            @if($hppLengketQty > 0)
                                 <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
-                                    Total Berko: {{ number_format($produksi->total_berko_qty ?: ($produksi->berko_ifl_qty + $produksi->berko_non_ifl_qty), 2, ',', '.') }} kg ({{ number_format($produksi->berko_persen, 2) }}%)
+                                    Lengket: {{ number_format($hppLengketQty, 2, ',', '.') }} kg
                                 </div>
                             @endif
                         </td>
@@ -396,22 +420,29 @@
                         <td class="label-col">No. Batch Persediaan</td>
                         <td class="value-col" style="font-family: monospace; font-weight: 700;">
                             @if(in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']))
-                                <span style="background: #fffbeb; color: #b45309; border: 1.5px solid #f59e0b; padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.825rem; font-weight: 700;">BELUM TERBIT (Buffer Stock IFM)</span>
+                                <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.825rem; font-weight: 700;">
+                                    BELUM TERBIT {{ $isIfm ? '(Buffer Stock IFM)' : '' }}
+                                </span>
                             @else
                                 <span style="color: #0284c7;">{{ $produksi->batch_wip_no ?: '-' }}</span>
                             @endif
                         </td>
                     </tr>
+                    @if ($isIfm && (int)$produksi->qty_karton > 0 && $produksi->no_karton_awal && $produksi->no_karton_akhir)
                     <tr>
                         <td class="label-col">Rentang Seri Karton Box</td>
                         <td class="value-col">
-                            @if ($produksi->no_karton_awal && $produksi->no_karton_akhir)
-                                <span style="font-family: monospace; font-weight: 700;">No. {{ str_pad($produksi->no_karton_awal, 4, '0', STR_PAD_LEFT) }} s/d {{ str_pad($produksi->no_karton_akhir, 4, '0', STR_PAD_LEFT) }} ({{ $produksi->qty_karton }} Box)</span>
-                            @else
-                                <span style="color: #64748b;">WIP Curah (Timbangan Fisik)</span>
-                            @endif
+                            <span style="font-family: monospace; font-weight: 700;">No. {{ str_pad($produksi->no_karton_awal, 4, '0', STR_PAD_LEFT) }} s/d {{ str_pad($produksi->no_karton_akhir, 4, '0', STR_PAD_LEFT) }} ({{ $produksi->qty_karton }} Box)</span>
                         </td>
                     </tr>
+                    @else
+                    <tr>
+                        <td class="label-col">Bentuk Kemasan</td>
+                        <td class="value-col">
+                            <span style="color: #475569; font-weight: 600;">WIP Curah (Timbangan Fisik / KG)</span>
+                        </td>
+                    </tr>
+                    @endif
                     <tr>
                         <td class="label-col">Estimasi Exp Date</td>
                         <td class="value-col" style="color: #059669; font-weight: 700;">
@@ -524,7 +555,10 @@
                                 $isUtama = !$isLengket && !$isBerko && !$isAfval;
 
                                 $totalWip = (float) $produksi->total_wip_qty > 0 ? (float) $produksi->total_wip_qty : 1;
-                                $porsiPersen = round(((float)$out->qty_kg / $totalWip) * 100, 1);
+                                $rawPersen = ((float)$out->qty_kg / $totalWip) * 100;
+                                $porsiPersenTampil = $rawPersen > 0 && $rawPersen < 0.05 
+                                    ? number_format($rawPersen, 2, ',', '.') 
+                                    : number_format($rawPersen, 1, ',', '.');
                             @endphp
                             <tr>
                                 <td style="text-align: center; color: #94a3b8; font-weight: 700;">{{ $idx + 1 }}</td>
@@ -551,14 +585,18 @@
                                     <strong style="color: #0f172a; font-family: monospace;">{{ $out->barang?->barang_cd ?? '-' }}</strong> &ndash; 
                                     <span style="font-weight: 600; color: #1e293b;">{{ $out->barang?->barang_nm ?? '-' }}</span>
                                 </td>
-                                <td style="font-family: monospace; font-weight: 600; color: #475569; text-align: center;">
-                                    {{ $out->batch_no }}
+                                <td style="font-family: monospace; font-weight: 600; text-align: center;">
+                                    @if(in_array($out->batch_no, ['BELUM TERBIT', 'PENDING']))
+                                        <span style="display: inline-block; padding: 0.15rem 0.5rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 4px; font-size: 0.725rem; font-weight: 700;">BELUM TERBIT</span>
+                                    @else
+                                        <span style="color: #475569;">{{ $out->batch_no ?: '-' }}</span>
+                                    @endif
                                 </td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                     {{ number_format($out->qty_kg, 2, ',', '.') }} kg
                                 </td>
                                 <td style="text-align: center; font-weight: 600; color: #475569; font-variant-numeric: tabular-nums;">
-                                    {{ number_format($porsiPersen, 1, ',', '.') }}%
+                                    {{ $porsiPersenTampil }}%
                                 </td>
                                 <td style="text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                     Rp {{ number_format($out->hpp_satuan, 2, ',', '.') }}

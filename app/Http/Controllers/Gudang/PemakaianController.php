@@ -319,7 +319,7 @@ class PemakaianController extends Controller
             'items.*.barang_id'=> 'required|exists:mst_barang,barang_id',
             'items.*.batch_no' => 'required|string|max:100',
             'items.*.qty_keluar' => 'required|numeric|min:0.01',
-            'items.*.grade_cd' => 'nullable|string|max:5',
+            'items.*.grade_cd' => 'nullable|string|max:20',
             'items.*.harga_satuan' => 'nullable|numeric|min:0',
             'items.*.keterangan_txt' => 'nullable|string|max:255',
         ]);
@@ -353,8 +353,8 @@ class PemakaianController extends Controller
     }
 
     /**
-     * Verifikasi & Posting Dokumen Pemakaian Bahan.
-     * Memotong stok fisik gudang dan menerbitkan Jurnal Umum otomatis.
+     * Posting Dokumen Pemakaian Bahan.
+     * Memperbarui status dokumen menjadi POSTED.
      */
     public function postPemakaian(Request $request, int $id): RedirectResponse|JsonResponse
     {
@@ -362,7 +362,7 @@ class PemakaianController extends Controller
             $user = Auth::user();
             $header = $this->pemakaianService->postPemakaian($id, $user);
 
-            $msg = "Dokumen pemakaian {$header->pakai_no} BERHASIL DIVERIFIKASI! Stok fisik telah dipotong dan Jurnal Umum otomatis telah diterbitkan.";
+            $msg = "Dokumen pemakaian {$header->pakai_no} BERHASIL DIPOSTING! Status dokumen telah diperbarui.";
 
             if ($request->wantsJson()) {
                 return response()->json([

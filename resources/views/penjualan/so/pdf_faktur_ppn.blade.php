@@ -224,10 +224,11 @@
             border-top: 1.5px solid #000;
             border-bottom: 1.5px solid #000;
             border-right: 1.5px solid #000;
-            font-size: 7.5pt;
+            font-size: 8.5pt;
             line-height: 1.35;
             padding: 4px 6px;
             vertical-align: middle;
+            text-align: center;
         }
 
         /* 7. BAGIAN KEUANGAN */
@@ -256,7 +257,7 @@
         ? $faktur->details 
         : ($order->details ?? collect());
 
-    $fakturNo = $faktur?->faktur_no ?? ($order->faktur_no ?: '-');
+    $fakturNo = preg_replace('/-\d+$/', '', $faktur?->faktur_no ?? ($order->faktur_no ?: '-'));
     $poNo = $order->customer_po_no ?: ($order->so_no ?: '-');
     
     $fakturTgl = $faktur?->faktur_tgl 

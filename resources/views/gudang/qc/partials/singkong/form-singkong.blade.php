@@ -3,44 +3,56 @@
 {{-- NO DOKUMEN: MFI/HACCP-04/FRM-03/048/VIII/2021                             --}}
 {{-- ========================================================================= --}}
 
-{{-- WIDGET INFORMASI STOK GUDANG SINGKONG GRADE A & GRADE B (REAL-TIME) --}}
-<div id="singkongStockWidget" style="display: {{ old('kategori_barang', $initialKomoditas ?? 'SINGKONG') === 'SINGKONG' ? 'block' : 'none' }}; margin: 1rem 1.25rem 0 1.25rem; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 0.85rem 1.15rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.4rem;">
-        <div style="font-size: 0.8rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 0.4rem;">
-            <span>🏢</span> <span>STATUS STOK GUDANG SINGKONG SAAT INI (REAL-TIME):</span>
+{{-- MONITORING STOK GUDANG SINGKONG GRADE A & GRADE B (REAL-TIME) --}}
+<div id="singkongStockWidget" class="singkong-stock-card" style="display: {{ old('kategori_barang', $initialKomoditas ?? 'SINGKONG') === 'SINGKONG' ? 'block' : 'none' }};">
+    <div class="singkong-stock-header">
+        <div class="singkong-stock-title">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            <span>STATUS STOK GUDANG SINGKONG (REAL-TIME)</span>
         </div>
-        <span style="font-size: 0.7rem; color: #0284c7; font-weight: 700; background: #e0f2fe; padding: 2px 7px; border-radius: 4px;">
-            Data Riil Gudang
-        </span>
+        <span class="qc-panen-badge">Total: {{ number_format($stokSingkongTotal ?? (($stokSingkongA ?? 0) + ($stokSingkongB ?? 0)), 0, ',', '.') }} KG &bull; Data Riil Gudang</span>
     </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
-        <div style="background: #ffffff; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.65rem 0.85rem; display: flex; align-items: center; justify-content: space-between;">
+
+    <div class="singkong-stock-grid">
+        <div class="singkong-metric-box grade-a">
             <div>
-                <span style="font-size: 0.725rem; font-weight: 800; color: #166534; text-transform: uppercase;">🟢 Singkong Grade A</span>
-                <div style="font-size: 1.2rem; font-weight: 900; color: #15803d;">
-                    {{ number_format($stokSingkongA ?? 0, 0, ',', '.') }} <span style="font-size: 0.75rem; font-weight: 700; color: #166534;">KG</span>
+                <span class="singkong-metric-label">Singkong Grade A</span>
+                <div class="singkong-metric-value">
+                    {{ number_format($stokSingkongA ?? 0, 0, ',', '.') }} <span class="singkong-metric-unit">KG</span>
                 </div>
             </div>
-            <span style="font-size: 0.7rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 3px 8px; border-radius: 6px;">Prioritas Produksi</span>
+            <span class="singkong-metric-badge badge-neutral-ok">
+                <span class="badge-dot-green"></span>
+                <span>Stok Aman</span>
+            </span>
         </div>
-        <div style="background: #ffffff; border: 1.5px solid #fde047; border-radius: 8px; padding: 0.65rem 0.85rem; display: flex; align-items: center; justify-content: space-between;">
+
+        <div class="singkong-metric-box grade-b {{ ($stokSingkongB ?? 0) > 1000 ? 'is-full' : '' }}">
             <div>
-                <span style="font-size: 0.725rem; font-weight: 800; color: #854d0e; text-transform: uppercase;">🟡 Singkong Grade B</span>
-                <div style="font-size: 1.2rem; font-weight: 900; color: #b45309;" id="widgetStokGradeB">
-                    {{ number_format($stokSingkongB ?? 0, 0, ',', '.') }} <span style="font-size: 0.75rem; font-weight: 700; color: #854d0e;">KG</span>
+                <span class="singkong-metric-label">Singkong Grade B</span>
+                <div class="singkong-metric-value" id="widgetStokGradeB">
+                    {{ number_format($stokSingkongB ?? 0, 0, ',', '.') }} <span class="singkong-metric-unit">KG</span>
                 </div>
             </div>
-            <span style="font-size: 0.7rem; font-weight: 700; color: {{ ($stokSingkongB ?? 0) > 1000 ? '#b91c1c' : '#854d0e' }}; background: {{ ($stokSingkongB ?? 0) > 1000 ? '#fee2e2' : '#fef3c7' }}; padding: 3px 8px; border-radius: 6px;">
-                {{ ($stokSingkongB ?? 0) > 1000 ? '⚠️ Stok Tinggi' : 'Stok Aman' }}
+            <span class="singkong-metric-badge {{ ($stokSingkongB ?? 0) > 1000 ? 'badge-warning-amber' : 'badge-neutral-ok' }}">
+                @if (($stokSingkongB ?? 0) > 1000)
+                    <span class="badge-dot-amber"></span>
+                    <span>Kapasitas Penuh</span>
+                @else
+                    <span class="badge-dot-green"></span>
+                    <span>Stok Normal</span>
+                @endif
             </span>
         </div>
     </div>
-    <div style="font-size: 0.725rem; color: #64748b; margin-top: 0.45rem; line-height: 1.35;">
-        💡 <em>Pedoman QC: Jika hasil fisik kedatangan tergolong <strong>Grade B</strong>, periksa stok Grade B di atas. Jika stok Grade B sudah menumpuk / kapasitas penuh, atasan menyarankan kedatangan ditolak.</em>
+
+    <div class="singkong-stock-note">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Pedoman QC: Jika hasil fisik kedatangan tergolong <strong>Grade B</strong> dan kapasitas Grade B gudang menumpuk, pertimbangkan penolakan kedatangan atau konfirmasi QC Supervisor sebelum pembongkaran.</span>
     </div>
 </div>
 
-{{-- 1. FORM KHUSUS SINGKONG (MULTIPLE ITEMS / DYNAMIC CARDS DARI JS) --}}
-<div id="singkongContainer" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1.25rem;">
-    {{-- Item Cards rendered by JS (createItemCard) --}}
+{{-- CONTAINER INSPEKSI FISIK SINGKONG (DYNAMIC CARDS DARI JS) --}}
+<div id="singkongContainer" style="display: flex; flex-direction: column; gap: 1.25rem;">
+    {{-- Di-render secara dinamis oleh JS via createItemCard() --}}
 </div>

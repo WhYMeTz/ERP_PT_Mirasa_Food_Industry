@@ -13,7 +13,7 @@ class BarangService
      * Mengambil daftar master barang dengan pagination dan Eager Loading
      * untuk mencegah masalah N+1 Query.
      */
-    public function getAllPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    public function getAllPaginated(int $perPage = 15, ?string $search = null, ?int $jenisBarangId = null): LengthAwarePaginator
     {
         $query = MstBarang::with(['jenisBarang', 'satuanDasar', 'satuanBesar'])
             ->active();
@@ -25,7 +25,11 @@ class BarangService
             });
         }
 
-        return $query->orderBy('barang_id', 'desc')->paginate($perPage);
+        if (!empty($jenisBarangId)) {
+            $query->where('jenis_barang_id', $jenisBarangId);
+        }
+
+        return $query->orderBy('barang_id', 'desc')->paginate($perPage)->withQueryString();
     }
 
     /**

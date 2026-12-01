@@ -159,6 +159,26 @@ class ProduksiService
             ? ($totals['total_wip_qty'] / $totals['singkong_qty']) * 100
             : 0;
 
+        // Hitung terpisah Rendemen Singkong Kulit vs Kupas
+        $kulitRecords = $hasFinalized ? $finalizedRecords->filter(function($r) {
+            return strtoupper($r->singkong_tipe ?? '') !== 'KUPAS' && (float)($r->kupasan_qty ?? 0) <= 0;
+        }) : collect();
+        $kupasRecords = $hasFinalized ? $finalizedRecords->filter(function($r) {
+            return strtoupper($r->singkong_tipe ?? '') === 'KUPAS' || (float)($r->kupasan_qty ?? 0) > 0;
+        }) : collect();
+
+        $totals['kulit_singkong_qty'] = (float) $kulitRecords->sum('singkong_qty');
+        $totals['kulit_wip_qty'] = (float) $kulitRecords->sum('total_wip_qty');
+        $totals['rendemen_kulit_persen'] = $totals['kulit_singkong_qty'] > 0
+            ? ($totals['kulit_wip_qty'] / $totals['kulit_singkong_qty']) * 100
+            : 0;
+
+        $totals['kupas_singkong_qty'] = (float) $kupasRecords->sum('singkong_qty');
+        $totals['kupas_wip_qty'] = (float) $kupasRecords->sum('total_wip_qty');
+        $totals['rendemen_kupas_persen'] = $totals['kupas_singkong_qty'] > 0
+            ? ($totals['kupas_wip_qty'] / $totals['kupas_singkong_qty']) * 100
+            : 0;
+
         // HPP per kg dihitung riil hanya dari dokumen yang sudah difinalisasi HPP oleh Finance
         $totals['hpp_per_kg'] = ($hasFinalized && $finalizedWipSum > 0)
             ? ($totals['total_biaya_produksi'] / $finalizedWipSum)
@@ -762,6 +782,27 @@ class ProduksiService
             $totals['rendemen_persen'] = $totals['singkong_qty'] > 0
                 ? ($totals['total_wip_qty'] / $totals['singkong_qty']) * 100
                 : 0;
+
+            // Hitung terpisah Rendemen Singkong Kulit vs Kupas
+            $kulitRecords = $finalizedRecords->filter(function($r) {
+                return strtoupper($r->singkong_tipe ?? '') !== 'KUPAS' && (float)($r->kupasan_qty ?? 0) <= 0;
+            });
+            $kupasRecords = $finalizedRecords->filter(function($r) {
+                return strtoupper($r->singkong_tipe ?? '') === 'KUPAS' || (float)($r->kupasan_qty ?? 0) > 0;
+            });
+
+            $totals['kulit_singkong_qty'] = (float) $kulitRecords->sum('singkong_qty');
+            $totals['kulit_wip_qty'] = (float) $kulitRecords->sum('total_wip_qty');
+            $totals['rendemen_kulit_persen'] = $totals['kulit_singkong_qty'] > 0
+                ? ($totals['kulit_wip_qty'] / $totals['kulit_singkong_qty']) * 100
+                : 0;
+
+            $totals['kupas_singkong_qty'] = (float) $kupasRecords->sum('singkong_qty');
+            $totals['kupas_wip_qty'] = (float) $kupasRecords->sum('total_wip_qty');
+            $totals['rendemen_kupas_persen'] = $totals['kupas_singkong_qty'] > 0
+                ? ($totals['kupas_wip_qty'] / $totals['kupas_singkong_qty']) * 100
+                : 0;
+
             $totals['hpp_per_kg'] = $totals['total_biaya_produksi'] / $finalizedWipSum;
         } else {
             // Ketika belum difinalisasi HPP, seluruh metrik fisik dan finansial belum ditarik
@@ -782,6 +823,12 @@ class ProduksiService
             $totals['berko_biasa_persen'] = 0;
             $totals['berko_me_persen'] = 0;
             $totals['rendemen_persen'] = 0;
+            $totals['kulit_singkong_qty'] = 0;
+            $totals['kulit_wip_qty'] = 0;
+            $totals['rendemen_kulit_persen'] = 0;
+            $totals['kupas_singkong_qty'] = 0;
+            $totals['kupas_wip_qty'] = 0;
+            $totals['rendemen_kupas_persen'] = 0;
             $totals['total_biaya_produksi'] = 0;
             $totals['hpp_per_kg'] = 0;
         }
@@ -1211,6 +1258,10 @@ class ProduksiService
             'total_bahan_nilai'  => 0,
             'singkong_qty'       => 0,
             'singkong_nilai'     => 0,
+            'kulitan_qty'        => 0,
+            'kupasan_qty'        => 0,
+            'singkong_tipe'      => 'KULIT',
+            'konversi_faktor'    => 0.711,
             'minyak_sawit_qty'   => 0,
             'minyak_kelapa_qty'  => 0,
             'minyak_nilai'       => 0,
@@ -1295,7 +1346,7 @@ class ProduksiService
             if (str_contains($nm, 'BERKO') || str_contains($nm, 'LENGKET') || str_starts_with($cd, 'WIP-BRK') || str_starts_with($cd, 'WIP-LGT') || str_starts_with($cd, 'WIP-B')) {
                 $summary['berko_bahan_qty'] += $qty;
                 $summary['berko_bahan_nilai'] += $subtotal;
-            } elseif (str_contains($nm, 'SINGKONG') || str_starts_with($cd, 'BB-SK')) {
+            } elseif (str_contains($nm, 'SINGKONG') || str_starts_with($cd, 'BB-SK') || str_starts_with($cd, 'BRG-RAW')) {
                 $summary['singkong_qty'] += $qty;
                 $summary['singkong_nilai'] += $subtotal;
                 $singkongGrades[$dtlGrade] = ($singkongGrades[$dtlGrade] ?? 0) + $qty;
@@ -1303,6 +1354,13 @@ class ProduksiService
                     $varietasList[] = 'STP';
                 } elseif (str_contains($nm, 'MANGGU') || str_contains($cd, 'MGU')) {
                     $varietasList[] = 'MGU';
+                }
+
+                // Klasifikasi Fisik: Singkong Kupas vs Singkong Kulit
+                if (str_contains($nm, 'KUPAS') || $cd === 'BB-SK001') {
+                    $summary['kupasan_qty'] += $qty;
+                } else {
+                    $summary['kulitan_qty'] += $qty;
                 }
             } elseif (str_contains($nm, 'MINYAK')) {
                 if (str_contains($nm, 'KELAPA')) {
@@ -1373,6 +1431,24 @@ class ProduksiService
             $summary['singkong_grades'] = [];
         }
 
+        // Konversi dan Sinkronisasi Singkong Kupas vs Singkong Kulit (Standar Pabrik: Faktor 71,1% / 0,711)
+        if ($summary['kupasan_qty'] > 0 && $summary['kulitan_qty'] <= 0) {
+            $summary['singkong_tipe'] = 'KUPAS';
+            // Singkong Kulit Setara = Singkong Kupas / 0.711 (contoh: 16.543 kg / 0.711 = 23.267,23 kg)
+            $summary['kulitan_qty'] = round($summary['kupasan_qty'] / 0.711, 4);
+        } elseif ($summary['kulitan_qty'] > 0 && $summary['kupasan_qty'] <= 0) {
+            $summary['singkong_tipe'] = 'KULIT';
+            // Singkong Kupas Setara = Singkong Kulit * 0.711
+            $summary['kupasan_qty'] = round($summary['kulitan_qty'] * 0.711, 4);
+        } elseif ($summary['kupasan_qty'] > 0 && $summary['kulitan_qty'] > 0) {
+            $summary['singkong_tipe'] = 'CAMPUR';
+            $summary['kulitan_qty'] += round($summary['kupasan_qty'] / 0.711, 4);
+        } elseif ($summary['singkong_qty'] > 0) {
+            $summary['singkong_tipe'] = 'KULIT';
+            $summary['kulitan_qty'] = $summary['singkong_qty'];
+            $summary['kupasan_qty'] = round($summary['singkong_qty'] * 0.711, 4);
+        }
+
         $summary['karton_estimasi'] = $kartonCount;
         $summary['items'] = $items;
         $summary['total_item_count'] = count($items);
@@ -1387,6 +1463,23 @@ class ProduksiService
     {
         $singkongQty = (float) ($data['singkong_qty'] ?? 0);
         $singkongNilai = (float) ($data['singkong_nilai'] ?? 0);
+        $kulitanQty = (float) ($data['kulitan_qty'] ?? 0);
+        $kupasanQty = (float) ($data['kupasan_qty'] ?? 0);
+
+        // Konversi dan Sinkronisasi Singkong Kupas vs Singkong Kulit (Standar Pabrik: Faktor 71,1% / 0,711)
+        if ($kupasanQty > 0 && $kulitanQty <= 0) {
+            $kulitanQty = round($kupasanQty / 0.711, 4);
+        } elseif ($kulitanQty > 0 && $kupasanQty <= 0) {
+            $kupasanQty = round($kulitanQty * 0.711, 4);
+        } elseif ($kulitanQty <= 0 && $kupasanQty <= 0 && $singkongQty > 0) {
+            $kulitanQty = $singkongQty;
+            $kupasanQty = round($singkongQty * 0.711, 4);
+        }
+        if ($singkongQty <= 0 && $kupasanQty > 0) {
+            $singkongQty = $kupasanQty;
+        } elseif ($singkongQty <= 0 && $kulitanQty > 0) {
+            $singkongQty = $kulitanQty;
+        }
 
         $minyakSawitQty = (float) ($data['minyak_sawit_qty'] ?? 0);
         $minyakKelapaQty = (float) ($data['minyak_kelapa_qty'] ?? 0);
@@ -1526,6 +1619,9 @@ class ProduksiService
 
         $totalWipQty = $iflQty + $totalManualQty + $totalBerkoQty + $uncategorizedQty;
         $effectiveOutputKg = $totalOutputKg > 0 ? $totalOutputKg : $totalWipQty;
+        if ($effectiveOutputKg <= 0 && !empty($data['total_wip_qty']) && (float)$data['total_wip_qty'] > 0) {
+            $effectiveOutputKg = (float) $data['total_wip_qty'];
+        }
         if ($totalWipQty <= 0 && $effectiveOutputKg > 0) {
             $totalWipQty = $effectiveOutputKg;
         }
@@ -1538,7 +1634,19 @@ class ProduksiService
         $berkoPersen = $totalWipQty > 0 ? ($totalBerkoQty / $totalWipQty) * 100 : 0;
         $berkoBiasaPersen = $totalWipQty > 0 ? ($berkoQty / $totalWipQty) * 100 : 0;
         $berkoMePersen = $totalWipQty > 0 ? ($berkoMeQty / $totalWipQty) * 100 : 0;
-        $rendemenPersen = $singkongQty > 0 ? ($effectiveOutputKg / $singkongQty) * 100 : 0;
+
+        // Rendemen Singkong Kulit (Standar Acuan Pabrik >= 33.0%)
+        // Formula: Output WIP / Berat Singkong Kulit Setara
+        $effectiveKulitan = $kulitanQty > 0 ? $kulitanQty : $singkongQty;
+        $rendemenKulitPersen = $effectiveKulitan > 0 ? ($effectiveOutputKg / $effectiveKulitan) * 100 : 0;
+
+        // Rendemen Singkong Kupas (Standar Acuan Pabrik 44.0% - 45.0%)
+        // Formula: Output WIP / Berat Singkong Kupas Bersih
+        $effectiveKupasan = $kupasanQty > 0 ? $kupasanQty : ($effectiveKulitan > 0 ? round($effectiveKulitan * 0.711, 4) : 0);
+        $rendemenKupasPersen = $effectiveKupasan > 0 ? ($effectiveOutputKg / $effectiveKupasan) * 100 : 0;
+
+        // Tolok ukur utama rendemen_persen sistem adalah Rendemen Singkong Kulit (Standar Pabrik 33%)
+        $rendemenPersen = $rendemenKulitPersen;
         $hppPerKg = $effectiveOutputKg > 0 ? ($totalBiayaProduksi / $effectiveOutputKg) : 0;
 
         // Metrik Limbah Fisik HACCP (Formulir MFI/HACCP-04/FRM-03/045/VIII/2021)
@@ -1570,6 +1678,8 @@ class ProduksiService
 
         return array_merge($data, [
             'singkong_qty'                => $singkongQty,
+            'kulitan_qty'                 => round($kulitanQty, 4),
+            'kupasan_qty'                 => round($kupasanQty, 4),
             'singkong_nilai'              => $singkongNilai,
             'minyak_sawit_qty'            => $minyakSawitQty,
             'minyak_kelapa_qty'           => $minyakKelapaQty,
@@ -1638,6 +1748,8 @@ class ProduksiService
             'po_ifl_realisasi_qty'        => $poIflRealisasiQty,
             'po_ifl_terpenuhi_st'         => $poIflTerpenuhiSt,
             'rendemen_persen'             => round($rendemenPersen, 2),
+            'rendemen_kulit_persen'       => round($rendemenKulitPersen, 2),
+            'rendemen_kupas_persen'       => round($rendemenKupasPersen, 2),
             'hpp_per_kg'                  => round($hppPerKg, 2),
         ]);
     }
@@ -1676,6 +1788,14 @@ class ProduksiService
                 if (!$pakaiHdr || !in_array($pakaiHdr->status_st, ['POSTED', 'DRAFT'])) {
                     throw new Exception("Dokumen BPPB [{$pakaiHdr?->pakai_no}] tidak ditemukan atau status tidak valid untuk diproses.");
                 }
+                if ((!isset($data['kulitan_qty']) || (float)$data['kulitan_qty'] <= 0) && (!isset($data['kupasan_qty']) || (float)$data['kupasan_qty'] <= 0)) {
+                    $bppbSummary = $this->extractPakaiSummary($pakaiHdr->pakai_id);
+                    $data['kulitan_qty'] = $bppbSummary['kulitan_qty'] ?? 0;
+                    $data['kupasan_qty'] = $bppbSummary['kupasan_qty'] ?? 0;
+                    if (empty($data['singkong_tipe'])) {
+                        $data['singkong_tipe'] = $bppbSummary['singkong_tipe'] ?? 'KULIT';
+                    }
+                }
             }
 
             // Cek apakah produk utama yang dihasilkan adalah standar Indofood IFM / WIP-FCC
@@ -1709,8 +1829,8 @@ class ProduksiService
                 $noAwal = 1;
                 $noAkhir = $qtyKarton;
             } else {
-                $noAwal = $hasKartonInput ? (int) $data['no_karton_awal'] : null;
-                $noAkhir = (!empty($data['no_karton_akhir']) && (int) $data['no_karton_akhir'] > 0) ? (int) $data['no_karton_akhir'] : null;
+                $noAwal = ($isIfm && $qtyKarton > 0 && $hasKartonInput) ? (int) $data['no_karton_awal'] : null;
+                $noAkhir = ($isIfm && $qtyKarton > 0 && !empty($data['no_karton_akhir']) && (int) $data['no_karton_akhir'] > 0) ? (int) $data['no_karton_akhir'] : null;
             }
 
             $data['shift_cd'] = $shift;
@@ -1884,17 +2004,22 @@ class ProduksiService
                         || str_contains($barangCdUpper, 'BLQ') || str_contains($barangNmUpper, 'BALO')
                         || ($barangCdUpper !== 'WIP-FCC' && str_starts_with($barangCdUpper, 'WIP-') && !str_contains($barangCdUpper, 'IFL') && !str_contains($barangCdUpper, 'IFM'));
 
+                    $isRowBatchExcluded = !empty($item['batch_no']) && in_array(strtoupper(trim($item['batch_no'])), ['BELUM TERBIT', 'PENDING', 'BUFFER', 'EXCLUDE']);
                     $baseDate = Carbon::parse($tgl)->format('d m Y');
                     if ($isCurahItem) {
-                        // Bersihkan suffix -01/-02 jika terbawa dari form lama
-                        $cleanBatch = !empty($item['batch_no']) ? preg_replace('/-\d+$/', '', trim($item['batch_no'])) : '';
-                        if (empty($cleanBatch) || $cleanBatch === '-') {
-                            $batchItem = $baseDate;
+                        if ($isRowBatchExcluded || $isBatchExcluded) {
+                            $batchItem = 'BELUM TERBIT';
                         } else {
-                            $batchItem = $cleanBatch;
+                            // Bersihkan suffix -01/-02 jika terbawa dari form lama
+                            $cleanBatch = !empty($item['batch_no']) ? preg_replace('/-\d+$/', '', trim($item['batch_no'])) : '';
+                            if (empty($cleanBatch) || $cleanBatch === '-') {
+                                $batchItem = $baseDate;
+                            } else {
+                                $batchItem = $cleanBatch;
+                            }
                         }
                     } else {
-                        if ($isBatchExcluded) {
+                        if ($isBatchExcluded || $isRowBatchExcluded) {
                             $batchItem = 'BELUM TERBIT';
                         } else {
                             $batchItem = (!empty($item['batch_no']) && $item['batch_no'] !== '-') ? $item['batch_no'] : $produksi->batch_wip_no;
@@ -1957,6 +2082,17 @@ class ProduksiService
                 }
             }
 
+            // Jika output utama (non-afkir) berstatus BELUM TERBIT, sinkronkan header batch_wip_no
+            $firstNonAfkirOut = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+                ->where('grade_cd', '!=', 'AFKIR')
+                ->first();
+            if ($firstNonAfkirOut && in_array($firstNonAfkirOut->batch_no, ['BELUM TERBIT', 'PENDING'])) {
+                if ($produksi->batch_wip_no !== 'BELUM TERBIT') {
+                    $produksi->batch_wip_no = 'BELUM TERBIT';
+                    $produksi->save();
+                }
+            }
+
             // Sinkronisasi integritas dokumen BPPB
             if (!empty($produksi->pakai_id)) {
                 $pakaiHdr = DatPakaiHdr::find($produksi->pakai_id);
@@ -1991,86 +2127,165 @@ class ProduksiService
     }
 
     /**
-     * Menerbitkan nomor batch resmi untuk produksi IFM yang sebelumnya berstatus Buffer Stock (PENDING).
+     * Menerbitkan nomor batch resmi untuk produksi (per-item atau seluruh item Buffer Stock).
      *
      * @param int $produksiId
-     * @param array $data ['tgl_keberangkatan' => 'Y-m-d', 'shift_cd' => 'A'|'B', 'no_karton_awal' => int]
-     * @return DatProduksiHdr
+     * @param array $data
+     * @return array
      * @throws Exception
      */
-    public function assignBatch(int $produksiId, array $data): DatProduksiHdr
+    public function assignBatch(int $produksiId, array $data): array
     {
         return DB::transaction(function () use ($produksiId, $data) {
             $produksi = DatProduksiHdr::with(['outputs.barang', 'gudang'])->findOrFail($produksiId);
 
-            $tglBerangkat = $data['tgl_keberangkatan'] ?? date('Y-m-d');
-            $shift = strtoupper($data['shift_cd'] ?? ($produksi->shift_cd ?: 'A'));
-            $noAwal = (int) ($data['no_karton_awal'] ?? 1);
-            $qtyKarton = (int) ($produksi->qty_karton > 0 ? $produksi->qty_karton : ($data['qty_karton'] ?? 0));
-            $noAkhir = $qtyKarton > 0 ? ($noAwal + $qtyKarton - 1) : $noAwal;
+            $outputId = !empty($data['output_id']) ? (int) $data['output_id'] : null;
 
-            $padAwal = str_pad((string) $noAwal, 4, '0', STR_PAD_LEFT);
-            $padAkhir = str_pad((string) $noAkhir, 4, '0', STR_PAD_LEFT);
-            $newBatchNo = "{$shift}{$padAwal} - {$shift}{$padAkhir}";
-            $newExpDate = Carbon::parse($tglBerangkat)->addMonths(6)->toDateString();
-
-            // 1. Update Header Produksi
-            $produksi->shift_cd = $shift;
-            $produksi->no_karton_awal = $noAwal;
-            $produksi->no_karton_akhir = $noAkhir;
-            $produksi->batch_wip_no = $newBatchNo;
-            $produksi->exp_date = $newExpDate;
-            $produksi->updated_by = Auth::id() ?? 1;
-            $produksi->updated_dt = now();
-            $produksi->save();
-
-            // 2. Update Detail Produksi
-            $affectedBarangIds = [];
-            foreach ($produksi->outputs as $dtl) {
-                if (in_array($dtl->batch_no, ['BELUM TERBIT', 'PENDING']) || empty($dtl->batch_no) || str_contains(strtoupper($dtl->barang?->barang_cd ?? ''), 'FCC')) {
-                    $dtl->batch_no = $newBatchNo;
-                    $dtl->updated_by = Auth::id() ?? 1;
-                    $dtl->updated_dt = now();
-                    $dtl->save();
-                    $affectedBarangIds[] = $dtl->barang_id;
+            if ($outputId) {
+                $targetOutputs = $produksi->outputs->where('output_id', $outputId);
+                if ($targetOutputs->isEmpty()) {
+                    throw new Exception("Detail output ID {$outputId} tidak ditemukan pada dokumen ini.");
+                }
+            } else {
+                $targetOutputs = $produksi->outputs->filter(fn($o) => in_array($o->batch_no, ['BELUM TERBIT', 'PENDING']) || empty($o->batch_no));
+                if ($targetOutputs->isEmpty()) {
+                    $targetOutputs = $produksi->outputs->take(1);
                 }
             }
 
-            // 3. Update DatStokBatch dan DatStokLedger di Gudang jika sudah POSTED
             $gudangId = (int) $produksi->gudang_id;
-            
-            // Cari stok batch BELUM TERBIT / PENDING untuk barang yang diproduksi di dokumen ini
-            $pendingBatches = DatStokBatch::where('gudang_id', $gudangId)
-                ->whereIn('batch_no', ['BELUM TERBIT', 'PENDING'])
-                ->whereIn('barang_id', $affectedBarangIds)
-                ->get();
+            $batchType = $data['batch_type'] ?? 'tanggal';
+            $firstUpdatedBarangNm = '';
+            $firstUpdatedBatchNo = '';
+            $newExpDate = null;
 
-            foreach ($pendingBatches as $stk) {
-                $existingNewBatch = DatStokBatch::where('gudang_id', $gudangId)
-                    ->where('barang_id', $stk->barang_id)
-                    ->where('batch_no', $newBatchNo)
-                    ->where('grade_cd', $stk->grade_cd)
+            foreach ($targetOutputs as $dtl) {
+                $bCd = strtoupper($dtl->barang?->barang_cd ?? '');
+                $bNm = strtoupper($dtl->barang?->barang_nm ?? '');
+                $isIfmItem = (str_contains($bCd, 'FCC') || str_contains($bCd, 'IFM') || str_contains($bNm, 'IFM')) && (float)$dtl->qty_hasil > 0;
+
+                // Tentukan nomor batch & exp date baru
+                if ($batchType === 'custom' && !empty($data['custom_batch_no'])) {
+                    $newBatchNo = trim($data['custom_batch_no']);
+                    $expDateSource = $data['exp_date_curah'] ?? ($data['exp_date'] ?? null);
+                    $newExpDate = !empty($expDateSource) 
+                        ? Carbon::parse($expDateSource)->toDateString() 
+                        : Carbon::parse($produksi->produksi_tgl)->addMonths(12)->toDateString();
+                } elseif ($batchType === 'ifm' || ($isIfmItem && !empty($data['shift_cd']))) {
+                    $tglBerangkat = $data['tgl_keberangkatan'] ?? date('Y-m-d');
+                    $shift = strtoupper($data['shift_cd'] ?? ($produksi->shift_cd ?: 'A'));
+                    $noAwal = (int) ($data['no_karton_awal'] ?? 1);
+                    $qtyKarton = (int) ($dtl->qty_hasil > 0 ? $dtl->qty_hasil : ($produksi->qty_karton > 0 ? $produksi->qty_karton : ($data['qty_karton'] ?? 0)));
+                    $noAkhir = $qtyKarton > 0 ? ($noAwal + $qtyKarton - 1) : $noAwal;
+
+                    $padAwal = str_pad((string) $noAwal, 4, '0', STR_PAD_LEFT);
+                    $padAkhir = str_pad((string) $noAkhir, 4, '0', STR_PAD_LEFT);
+                    $newBatchNo = "{$shift}{$padAwal} - {$shift}{$padAkhir}";
+
+                    $expDateSource = $data['exp_date'] ?? null;
+                    $newExpDate = !empty($expDateSource) 
+                        ? Carbon::parse($expDateSource)->toDateString() 
+                        : Carbon::parse($tglBerangkat)->addMonths(6)->toDateString();
+
+                    // Update header shift & karton jika item utama
+                    $produksi->shift_cd = $shift;
+                    $produksi->no_karton_awal = $noAwal;
+                    $produksi->no_karton_akhir = $noAkhir;
+                } else {
+                    // Default: Format Tanggal PT Mirasa (d m Y)
+                    $tglBatch = !empty($data['tgl_batch']) ? $data['tgl_batch'] : ($data['tgl_keberangkatan'] ?? $produksi->produksi_tgl);
+                    $newBatchNo = Carbon::parse($tglBatch)->format('d m Y');
+
+                    if ((int)$produksi->qty_karton <= 0) {
+                        $produksi->no_karton_awal = null;
+                        $produksi->no_karton_akhir = null;
+                    }
+
+                    $expDateSource = $data['exp_date_curah'] ?? ($data['exp_date'] ?? null);
+                    $newExpDate = !empty($expDateSource) 
+                        ? Carbon::parse($expDateSource)->toDateString() 
+                        : Carbon::parse($tglBatch)->addMonths(12)->toDateString();
+                }
+
+                if (empty($firstUpdatedBarangNm)) {
+                    $firstUpdatedBarangNm = $dtl->barang?->barang_nm ?? $dtl->kategori_output;
+                    $firstUpdatedBatchNo = $newBatchNo;
+                }
+
+                $oldBatch = $dtl->batch_no;
+
+                // 1. Update Detail Produksi
+                $dtl->batch_no = $newBatchNo;
+                $dtl->updated_by = Auth::id() ?? 1;
+                $dtl->save();
+
+                // 2. Update DatStokBatch di Gudang
+                $stk = DatStokBatch::where('gudang_id', $gudangId)
+                    ->where('barang_id', $dtl->barang_id)
+                    ->where('batch_no', $oldBatch)
                     ->first();
 
-                if ($existingNewBatch) {
-                    $existingNewBatch->qty_awal += $stk->qty_awal;
-                    $existingNewBatch->sisa_qty += $stk->sisa_qty;
-                    $existingNewBatch->expired_tgl = $newExpDate;
-                    $existingNewBatch->save();
-                    $stk->delete();
-                } else {
-                    $stk->batch_no = $newBatchNo;
-                    $stk->expired_tgl = $newExpDate;
-                    $stk->save();
+                if (!$stk && in_array($oldBatch, ['BELUM TERBIT', 'PENDING'])) {
+                    $stk = DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $dtl->barang_id)
+                        ->whereIn('batch_no', ['BELUM TERBIT', 'PENDING'])
+                        ->first();
                 }
+
+                if ($stk) {
+                    $existingNewBatch = DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $dtl->barang_id)
+                        ->where('batch_no', $newBatchNo)
+                        ->where('grade_cd', $stk->grade_cd)
+                        ->where('stok_id', '!=', $stk->stok_id)
+                        ->first();
+
+                    if ($existingNewBatch) {
+                        $existingNewBatch->qty_awal += $stk->qty_awal;
+                        $existingNewBatch->sisa_qty += $stk->sisa_qty;
+                        $existingNewBatch->expired_tgl = $newExpDate;
+                        $existingNewBatch->save();
+                        $stk->delete();
+                    } else {
+                        $stk->batch_no = $newBatchNo;
+                        $stk->expired_tgl = $newExpDate;
+                        $stk->save();
+                    }
+                }
+
+                // 3. Update DatStokLedger
+                DatStokLedger::where('dokumen_no', $produksi->produksi_no)
+                    ->where('barang_id', $dtl->barang_id)
+                    ->whereIn('batch_no', [$oldBatch, 'BELUM TERBIT', 'PENDING'])
+                    ->update(['batch_no' => $newBatchNo]);
             }
 
-            // Update catatan ledger kartu stok terkait nomor dokumen produksi ini
-            DatStokLedger::where('dokumen_no', $produksi->produksi_no)
-                ->whereIn('batch_no', ['BELUM TERBIT', 'PENDING'])
-                ->update(['batch_no' => $newBatchNo]);
+            // 4. Periksa apakah seluruh detail non-afkir sekarang sudah memiliki nomor batch
+            $produksi->load('outputs.barang');
+            $hasRemainingPending = $produksi->outputs
+                ->where('grade_cd', '!=', 'AFKIR')
+                ->contains(fn($o) => in_array($o->batch_no, ['BELUM TERBIT', 'PENDING']) || empty($o->batch_no));
 
-            return $produksi;
+            if (!$hasRemainingPending) {
+                // Seluruh produk sudah terbit batch-nya: update header
+                $primaryOut = $produksi->outputs->where('grade_cd', '!=', 'AFKIR')->first();
+                $produksi->batch_wip_no = $primaryOut?->batch_no ?? $firstUpdatedBatchNo;
+                if (!empty($newExpDate)) {
+                    $produksi->exp_date = $newExpDate;
+                }
+            } else {
+                // Masih ada produk lain yang belum terbit
+                $produksi->batch_wip_no = 'BELUM TERBIT';
+            }
+
+            $produksi->updated_by = Auth::id() ?? 1;
+            $produksi->save();
+
+            return [
+                'barang_nm' => $firstUpdatedBarangNm,
+                'batch_no'  => $firstUpdatedBatchNo,
+                'produksi'  => $produksi,
+            ];
         });
     }
 
@@ -3951,7 +4166,18 @@ class ProduksiService
         $tglCarbon = Carbon::parse($primaryProd->produksi_tgl)->timezone(config('app.timezone', 'Asia/Jakarta'));
         $hariIndo = $dayNamesIndo[$tglCarbon->dayOfWeek] ?? 'Senin';
 
-        $rendemenPersen = $totalSingkongAll > 0 ? round(($totalWipAll / $totalSingkongAll) * 100, 2) : 0;
+        $totalKulitanAll = (float) $allDocs->sum('kulitan_qty');
+        $totalKupasanAll = (float) $allDocs->sum('kupasan_qty');
+        if ($totalKulitanAll <= 0) {
+            $totalKulitanAll = $totalSingkongAll;
+        }
+        if ($totalKupasanAll <= 0 && $totalKulitanAll > 0) {
+            $totalKupasanAll = round($totalKulitanAll * 0.711, 4);
+        }
+
+        // Rendemen Kulit (Standar Pabrik >= 33.0%) & Rendemen Kupas (44.0% - 45.0%)
+        $rendemenPersen = $totalKulitanAll > 0 ? round(($totalWipAll / $totalKulitanAll) * 100, 2) : 0;
+        $rendemenKupasPersen = $totalKupasanAll > 0 ? round(($totalWipAll / $totalKupasanAll) * 100, 2) : 0;
 
         return [
             'produksi_id'          => $primaryProd->produksi_id,
@@ -3988,15 +4214,18 @@ class ProduksiService
             'batch_wip_no'         => $primaryProd->batch_wip_no,
 
             // Kuantitas Fisik Bahan (Gabungan Harian)
-            'singkong_qty'         => $totalSingkongAll,
-            'singkong_nilai'       => $singkongNilai,
-            'minyak_sawit_qty'     => $totalMinyakSawitAll,
-            'minyak_kelapa_qty'    => $totalMinyakKelapaAll,
-            'minyak_nilai'         => $minyakNilai,
-            'bumbu_qty'            => $totalBumbuQtyAll,
-            'bumbu_nilai'          => $bumbuNilai,
-            'total_wip_qty'        => $totalWipAll,
-            'rendemen_persen'      => $rendemenPersen,
+            'singkong_qty'          => $totalSingkongAll,
+            'kulitan_qty'           => $totalKulitanAll,
+            'kupasan_qty'           => $totalKupasanAll,
+            'singkong_nilai'        => $singkongNilai,
+            'minyak_sawit_qty'      => $totalMinyakSawitAll,
+            'minyak_kelapa_qty'     => $totalMinyakKelapaAll,
+            'minyak_nilai'          => $minyakNilai,
+            'bumbu_qty'             => $totalBumbuQtyAll,
+            'bumbu_nilai'           => $bumbuNilai,
+            'total_wip_qty'         => $totalWipAll,
+            'rendemen_persen'       => $rendemenPersen,
+            'rendemen_kupas_persen' => $rendemenKupasPersen,
 
             // Kemasan
             'karton_baru_qty'      => $totalKartonBaruQtyAll,
@@ -4624,6 +4853,9 @@ class ProduksiService
             'total_dapur_nilai'           => $totalDapurNilai,
             'total_wip_kg_produced'       => $totalWipKgProduced,
             'rendemen_persen'             => (float) $produksi->rendemen_persen,
+            'rendemen_kulit_persen'       => (float) $produksi->rendemen_kulit_persen,
+            'rendemen_kupas_persen'       => (float) $produksi->rendemen_kupas_persen,
+            'singkong_tipe'               => $produksi->singkong_tipe,
             'outputs_list'                => $outputsList,
             'packaging_branches'          => $packagingBranches,
             'packagingBranches'           => $packagingBranches,

@@ -17,25 +17,20 @@
             </div>
         </div>
 
-        {{-- NOTIFIKASI KOMPOSISI MULTI-GRADE SINGKONG --}}
-        <div id="singkongGradeNotice" style="display: none; padding: 0.45rem 1rem; background: #f0fdf4; border-bottom: 1px solid #bbf7d0; font-size: 0.75rem; color: #166534; font-weight: 600; display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0; color: #059669;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span id="singkongGradeNoticeText"></span>
-        </div>
 
         {{-- TABEL RINCIAN BAHAN DENGAN FIXED LAYOUT & ENTERPRISE GRID --}}
         <div style="overflow-x: auto;">
             <table class="table-bppb-item" style="width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: center; table-layout: fixed;" id="tableBppbItems">
                 <thead>
                     <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1; color: #334155; font-weight: 700; font-size: 0.825rem; text-transform: uppercase; letter-spacing: 0.03em;">
-                        <th style="padding: 0.75rem 0.5rem; width: 5%; text-align: center; vertical-align: middle;">No</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 13%; text-align: center; vertical-align: middle;">Kategori</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Kode Barang</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 4%; text-align: center; vertical-align: middle;">No</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Kategori</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Kode Barang</th>
                         <th style="padding: 0.75rem 0.5rem; width: 22%; text-align: center; vertical-align: middle;">Nama Bahan Baku</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Grade</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 13%; text-align: center; vertical-align: middle;">Batch Gudang</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Jumlah Pakai</th>
-                        <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Sisa Stok Gudang</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 10%; text-align: center; vertical-align: middle;">Grade</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Batch Gudang</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Jumlah Pakai</th>
+                        <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Sisa Stok Gudang</th>
                     </tr>
                 </thead>
                 <tbody id="tbodyTabelPemakaian">

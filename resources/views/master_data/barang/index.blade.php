@@ -44,15 +44,28 @@
 @endif
 
 <div class="card">
-    <div class="card-header">
-        <form action="{{ route('master.barang.index') }}" method="GET" style="display: flex; gap: 0.5rem; max-width: 400px; width: 100%;">
-            <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kode atau nama barang..." class="form-control" style="padding: 0.5rem 0.75rem;">
-            <button type="submit" class="btn btn-secondary">Cari</button>
-            @if(!empty($search))
-                <a href="{{ route('master.barang.index') }}" class="btn btn-secondary" title="Reset Pencarian">&times;</a>
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.85rem 1.25rem;">
+        <form action="{{ route('master.barang.index') }}" method="GET" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; flex: 1; max-width: 650px;">
+            <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kode atau nama barang..." class="form-control" style="padding: 0.45rem 0.75rem; min-width: 200px; flex: 1; height: 38px;">
+            
+            <select name="jenis_barang_id" class="form-control" style="padding: 0.45rem 0.75rem; width: 230px; height: 38px; font-weight: 600; color: #0f172a;" onchange="this.form.submit()">
+                <option value="">-- Semua Jenis Barang --</option>
+                @foreach($jenisBarangList as $j)
+                    <option value="{{ $j->jenis_barang_id }}" {{ (string)request('jenis_barang_id') === (string)$j->jenis_barang_id ? 'selected' : '' }}>
+                        {{ $j->jenis_barang_nm }} ({{ $j->jenis_barang_cd }})
+                    </option>
+                @endforeach
+            </select>
+
+            <button type="submit" class="btn btn-secondary" style="height: 38px; padding: 0 0.95rem; font-weight: 600;">Cari</button>
+
+            @if(!empty($search) || !empty(request('jenis_barang_id')))
+                <a href="{{ route('master.barang.index') }}" class="btn btn-secondary" style="height: 38px; display: inline-flex; align-items: center; padding: 0 0.75rem; color: #ef4444; border-color: #fecaca; background: #fef2f2; font-weight: 600;" title="Reset Filter">
+                    &times; Reset
+                </a>
             @endif
         </form>
-        <span style="color: #64748b; font-size: 0.875rem;">Total Data: <strong>{{ $barangs->total() }}</strong></span>
+        <span style="color: #64748b; font-size: 0.875rem; white-space: nowrap;">Total Data: <strong style="color: #0f172a;">{{ $barangs->total() }}</strong></span>
     </div>
 
     <div style="overflow-x: auto;">

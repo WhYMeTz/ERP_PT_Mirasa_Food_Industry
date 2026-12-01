@@ -1,0 +1,10 @@
+vendor
+node_modules
+.git
+storage/*.key
+.env
+.phpunit.result.cache
+npm-debug.log
+.idea
+.vscode
+.agents

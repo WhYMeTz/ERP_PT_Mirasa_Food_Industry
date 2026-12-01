@@ -39,7 +39,7 @@
             <span>Export Excel</span>
         </a>
 
-        @if(Auth::user()->canCreateProduksi())
+        @if(Auth::user()?->canCreateProduksi())
             <button type="button" 
                     onclick="openModalImportRekap()" 
                     class="btn btn-secondary" 
@@ -51,23 +51,13 @@
                 <span>Import Excel</span>
             </button>
 
-            <a href="{{ route('produksi.adjust-utilitas', ['tahun' => $year, 'bulan' => $month]) }}" 
-               class="btn btn-secondary" 
-               style="background: #ffffff; border: 1.5px solid #0284c7; color: #0284c7; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; text-decoration: none;" 
-               onmouseover="this.style.background='#f0f9ff'" 
-               onmouseout="this.style.background='#ffffff'" 
-               title="Buka Halaman Rekonsiliasi Alokasi Tagihan Listrik PLN &amp; Gas CNG Bulanan ke HPP">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                <span>Rekonsiliasi Utilitas</span>
-            </a>
-
             <a href="{{ route('produksi.cng-monitoring', ['tahun' => $year, 'bulan' => $month]) }}" 
                class="btn btn-secondary" 
-               style="background: #ffffff; border: 1.5px solid #d97706; color: #d97706; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; text-decoration: none;" 
-               onmouseover="this.style.background='#fffbeb'" 
-               onmouseout="this.style.background='#ffffff'" 
+               style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #334155; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; text-decoration: none;" 
+               onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#94a3b8';" 
+               onmouseout="this.style.background='#ffffff'; this.style.borderColor='#cbd5e1';" 
                title="Pusat Monitoring Penggunaan Gas CNG Harian, Balancing MMBTU &amp; Rekonsiliasi Faktur Vendor">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 <span>Monitoring Gas CNG</span>
             </a>
 
@@ -164,13 +154,23 @@
     {{-- 4 KARTU METRIK OPERASIONAL & HPP (SERAGAM DENGAN MODUL LAIN) --}}
     @php
         $tot = $report['totals'];
-        $rendemenLolos = $tot['rendemen_persen'] >= 33.0;
-        $rendemenWarning = $tot['rendemen_persen'] >= 30.0;
-        $rendemenColor = $rendemenLolos ? '#059669' : ($rendemenWarning ? '#d97706' : '#dc2626');
-        $rendemenBg = $rendemenLolos ? '#d1fae5' : ($rendemenWarning ? '#fef3c7' : '#fee2e2');
         $finalizedCount = $report['finalized_count'] ?? 0;
         $pendingCount = $report['pending_count'] ?? 0;
         $totalWorkDays = $report['count'] ?? 0;
+
+        $hasKulit = ($tot['kulit_singkong_qty'] ?? 0) > 0;
+        $rKulit = (float) ($tot['rendemen_kulit_persen'] ?? 0);
+        $rKulitLolos = $rKulit >= 33.0;
+        $rKulitWarning = $rKulit >= 30.0;
+        $rKulitColor = $rKulitLolos ? '#059669' : ($rKulitWarning ? '#d97706' : '#dc2626');
+        $rKulitBg = $rKulitLolos ? '#d1fae5' : ($rKulitWarning ? '#fef3c7' : '#fee2e2');
+
+        $hasKupas = ($tot['kupas_singkong_qty'] ?? 0) > 0;
+        $rKupas = (float) ($tot['rendemen_kupas_persen'] ?? 0);
+        $rKupasLolos = $rKupas >= 44.0;
+        $rKupasWarning = $rKupas >= 40.0;
+        $rKupasColor = $rKupasLolos ? '#059669' : ($rKupasWarning ? '#d97706' : '#dc2626');
+        $rKupasBg = $rKupasLolos ? '#d1fae5' : ($rKupasWarning ? '#fef3c7' : '#fee2e2');
     @endphp
 
     <div class="executive-stat-grid">
@@ -234,72 +234,91 @@
             </div>
         </div>
 
-        {{-- METRIK 3: RENDEMEN RATA-RATA --}}
+        {{-- METRIK 3: RENDEMEN SINGKONG KULIT --}}
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: {{ $finalizedCount > 0 ? $rendemenColor : '#64748b' }};">
-                        Rasio Rendemen Efektif
+                    <span class="executive-stat-label" style="color: {{ $hasKulit ? $rKulitColor : '#64748b' }};">
+                        Rendemen Singkong Kulit
                     </span>
-                    <div class="executive-stat-value" style="color: {{ $finalizedCount > 0 ? $rendemenColor : '#64748b' }};">
-                        @if($finalizedCount > 0)
-                            {{ number_format($tot['rendemen_persen'], 2, ',', '.') }}%
+                    <div class="executive-stat-value" style="color: {{ $hasKulit ? $rKulitColor : '#64748b' }};">
+                        @if($finalizedCount > 0 && $hasKulit)
+                            {{ number_format($rKulit, 2, ',', '.') }}%
+                        @elseif($finalizedCount > 0)
+                            <span style="color: #94a3b8; font-size: 1.25rem;">-</span>
                         @else
                             <span style="color: #64748b; font-size: 1.25rem;">0,00%</span>
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: {{ $finalizedCount > 0 ? $rendemenBg : '#f1f5f9' }}; color: {{ $finalizedCount > 0 ? $rendemenColor : '#64748b' }};">
-                    @if($finalizedCount > 0)
-                        @if($rendemenLolos)
+                <div class="executive-stat-icon-box" style="background: {{ $hasKulit ? $rKulitBg : '#f1f5f9' }}; color: {{ $hasKulit ? $rKulitColor : '#64748b' }};">
+                    @if($hasKulit)
+                        @if($rKulitLolos)
                             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        @elseif($rendemenWarning)
+                        @elseif($rKulitWarning)
                             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         @else
                             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
                         @endif
                     @else
-                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
                     @endif
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                @if($finalizedCount > 0)
-                    <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: {{ $rendemenColor }};"></span>
-                    Standar Toleransi Pabrik: Min. 33.00%
+                @if($finalizedCount > 0 && $hasKulit)
+                    Standar Pabrik: <strong>&ge; 33,00%</strong>
+                @elseif($finalizedCount > 0)
+                    <span style="color: #94a3b8;">Tidak ada olahan singkong kulit</span>
                 @else
                     <span style="color: #b45309; font-weight: 600;">Belum dihitung (menunggu HPP)</span>
                 @endif
             </div>
         </div>
 
-        {{-- METRIK 4: HPP RATA-RATA PER KG --}}
+        {{-- METRIK 4: RENDEMEN SINGKONG KUPAS --}}
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #059669;">
-                        Harga Pokok Produksi (HPP)
+                    <span class="executive-stat-label" style="color: {{ $hasKupas ? $rKupasColor : '#64748b' }};">
+                        Rendemen Singkong Kupas
                     </span>
-                    <div class="executive-stat-value" style="font-family: monospace;">
-                        @if($finalizedCount > 0)
-                            Rp {{ number_format($tot['hpp_per_kg'], 0, ',', '.') }}
+                    <div class="executive-stat-value" style="color: {{ $hasKupas ? $rKupasColor : '#64748b' }};">
+                        @if($finalizedCount > 0 && $hasKupas)
+                            {{ number_format($rKupas, 2, ',', '.') }}%
+                        @elseif($finalizedCount > 0)
+                            <span style="color: #94a3b8; font-size: 1.25rem;">-</span>
                         @else
-                            <span style="color: #64748b; font-size: 1.15rem; font-weight: 700;">Belum Ditetapkan</span>
+                            <span style="color: #64748b; font-size: 1.25rem;">0,00%</span>
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #d1fae5; color: #059669;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                <div class="executive-stat-icon-box" style="background: {{ $hasKupas ? $rKupasBg : '#f1f5f9' }}; color: {{ $hasKupas ? $rKupasColor : '#64748b' }};">
+                    @if($hasKupas)
+                        @if($rKupasLolos)
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        @elseif($rKupasWarning)
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        @else
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
+                        @endif
+                    @else
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
+                    @endif
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                @if($finalizedCount > 0)
-                    <span style="color: #059669; font-weight: 700;">Rata-rata Riil per Kg ({{ $finalizedCount }} Hari Final)</span>
+                @if($finalizedCount > 0 && $hasKupas)
+                    Standar Pabrik: <strong>44–45%</strong>
+                @elseif($finalizedCount > 0)
+                    <span style="color: #94a3b8;">Tidak ada olahan singkong kupas</span>
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu penarikan &amp; penetapan HPP</span>
+                    <span style="color: #b45309; font-weight: 600;">Belum dihitung (menunggu HPP)</span>
                 @endif
             </div>
         </div>
+
+
     </div>
 
     {{-- DUAL-VIEW CONTAINER: RINGKASAN EKSEKUTIF (DEFAULT) ATAU SPREADSHEET LENGKAP --}}

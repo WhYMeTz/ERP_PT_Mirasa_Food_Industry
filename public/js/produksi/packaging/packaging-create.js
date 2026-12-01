@@ -16,21 +16,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const packTglInput = document.getElementById('pack_tgl');
     packTglInput?.addEventListener('change', function () {
-        const prodSelect = document.getElementById('produksi_id');
-        // Jika belum sinkron dengan tiket curah WIP, sesuaikan nomor batch default & expired
-        if (!prodSelect || !prodSelect.value) {
-            updateBatchNumber();
-            const expInput = document.getElementById('expired_tgl');
-            if (expInput && packTglInput.value) {
-                const parts = packTglInput.value.split('-');
-                if (parts.length === 3) {
-                    const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-                    d.setMonth(d.getMonth() + 6);
-                    const yyyy = d.getFullYear();
-                    const mm = String(d.getMonth() + 1).padStart(2, '0');
-                    const dd = String(d.getDate()).padStart(2, '0');
-                    expInput.value = `${yyyy}-${mm}-${dd}`;
-                }
+        updateBatchNumber();
+        const expInput = document.getElementById('expired_tgl');
+        if (expInput && packTglInput.value) {
+            const parts = packTglInput.value.split('-');
+            if (parts.length === 3) {
+                const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+                d.setMonth(d.getMonth() + 6);
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                expInput.value = `${yyyy}-${mm}-${dd}`;
             }
         }
     });
@@ -38,11 +34,16 @@ document.addEventListener('DOMContentLoaded', function () {
     // Event listener pemilihan produk jadi
     barangSelect?.addEventListener('change', function () {
         updateBatchNumber();
+        checkBufferStatus(this.value);
         const isOperatorLinked = !!document.getElementById('laporan_operator_id')?.value;
         if (!isOperatorLinked && hasilKartonInput && parseFloat(hasilKartonInput.value) > 0) {
             fetchBomPreview();
         }
     });
+
+    if (barangSelect && barangSelect.value) {
+        checkBufferStatus(barangSelect.value);
+    }
 
     hasilKartonInput?.addEventListener('input', function () {
         recalculateTotals();
@@ -99,27 +100,43 @@ function debounce(func, delay) {
 }
 
 /**
- * Generate nomor lot batch default: format tanggal murni (contoh: 15 10 2026)
+ * Generate nomor lot batch FG: format DDMMYY tanggal pengemasan (contoh: 261126)
  */
 function updateBatchNumber() {
     const batchInput = document.getElementById('batch_no');
-    if (!batchInput || batchInput.getAttribute('data-customized')) return;
+    const textBatchFg = document.getElementById('text_batch_fg');
+    const displayBatchFg = document.getElementById('display_batch_fg');
 
     const packTgl = document.getElementById('pack_tgl')?.value;
+    let dmyStr = '';
     if (packTgl) {
         const parts = packTgl.split('-');
         if (parts.length === 3) {
             // parts[0] = YYYY, parts[1] = MM, parts[2] = DD
-            batchInput.value = `${parts[2]} ${parts[1]} ${parts[0]}`;
-            return;
+            // Format 6 digit: DDMMYY (misal: 261126)
+            dmyStr = `${parts[2]}${parts[1]}${parts[0].slice(-2)}`;
         }
     }
 
-    const now = new Date();
-    const dd = String(now.getDate()).padStart(2, '0');
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yyyy = now.getFullYear();
-    batchInput.value = `${dd} ${mm} ${yyyy}`;
+    if (!dmyStr) {
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yy = String(now.getFullYear()).slice(-2);
+        dmyStr = `${dd}${mm}${yy}`;
+    }
+
+    if (batchInput) {
+        batchInput.value = dmyStr;
+    }
+    if (textBatchFg) {
+        textBatchFg.textContent = dmyStr;
+        textBatchFg.style.color = '#0f172a';
+    }
+    if (displayBatchFg) {
+        displayBatchFg.style.border = '1.5px solid #cbd5e1';
+        displayBatchFg.style.background = '#f1f5f9';
+    }
 }
 
 /**
@@ -1049,6 +1066,11 @@ function applyOperatorLaporan(itemOrIdx) {
         document.getElementById('hasil_pack_qty').value = item.hasil_pack_qty;
     }
 
+    if (item.tarik_pack_lalu_qty !== undefined && document.getElementById('tarik_pack_lalu_qty')) {
+        document.getElementById('tarik_pack_lalu_qty').value = item.tarik_pack_lalu_qty;
+        updateBadgeTarik(parseFloat(item.tarik_pack_lalu_qty) || 0);
+    }
+
     // Set isi per karton jika ada
     const isiPerKartonInput = document.getElementById('isi_per_karton_pcs');
     if (isiPerKartonInput && item.hasil_pack_qty && item.hasil_karton_qty) {
@@ -1515,6 +1537,9 @@ function buildMaterialRowsFromOperator(item) {
  * Kalkulasi Otomatis Pemakaian Lakban Desktop (Standar cm/Meter & Roll - Poin 41)
  */
 function recalculateDesktopLakban() {
+    if (document.getElementById('input_lakban_atas_gr')) {
+        return; // Form utama menggunakan onSegelAtasBawahChange()
+    }
     const hasilKarton = parseFloat(document.getElementById('hasil_karton_qty')?.value) || 0;
     const standarCm = parseFloat(document.getElementById('lakban_standar_cm')?.value) || 120;
     const rusakM = parseFloat(document.getElementById('lakban_rusak_m')?.value) || 0;
@@ -1601,6 +1626,9 @@ function recalculateDesktopLakban() {
  * Handler jika Admin / User mengetik langsung jumlah Roll
  */
 function onDesktopManualRollInput() {
+    if (document.getElementById('input_lakban_atas_gr')) {
+        return; // Form utama menggunakan onSegelAtasBawahChange()
+    }
     if (typeof onManualRollInput === 'function') {
         onManualRollInput();
     }
@@ -2132,3 +2160,117 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+
+/**
+ * =========================================================================
+ * BUFFER SISA ECERAN RUANG KEMAS (ROLLOVER ANTAR-SHIFT)
+ * =========================================================================
+ */
+let currentBufferData = null;
+
+function checkBufferStatus(barangJadiId) {
+    if (!barangJadiId) {
+        hideBufferAlert();
+        return;
+    }
+
+    fetch(`/produksi/packaging/ajax-buffer-status?barang_jadi_id=${barangJadiId}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.saldo_pack > 0) {
+                showBufferAlert(data);
+            } else {
+                hideBufferAlert();
+            }
+        })
+        .catch(err => {
+            console.error('Gagal cek buffer status:', err);
+            hideBufferAlert();
+        });
+}
+
+function showBufferAlert(data) {
+    currentBufferData = data;
+    const alertBox = document.getElementById('alertBufferPack');
+    const lblQty = document.getElementById('lblBufferQty');
+    const lblSource = document.getElementById('lblBufferSource');
+    const btnGabung = document.getElementById('btnGabungBuffer');
+    const btnBatal = document.getElementById('btnBatalGabungBuffer');
+
+    if (lblQty) lblQty.textContent = Number(data.saldo_pack).toLocaleString('id-ID');
+    if (lblSource) {
+        let srcText = 'Sisa dari shift sebelumnya di meja kemas.';
+        if (data.last_pack_no) {
+            srcText = `Sumber: Dokumen No. ${data.last_pack_no} (Shift ${data.last_shift || 'A'}${data.last_pack_tgl ? ' - ' + data.last_pack_tgl : ''})`;
+        }
+        lblSource.textContent = srcText;
+    }
+
+    // Cek apakah sudah ditarik
+    const tarikInput = document.getElementById('tarik_pack_lalu_qty');
+    const valTarik = parseFloat(tarikInput?.value || 0);
+
+    if (valTarik > 0) {
+        if (btnGabung) btnGabung.style.display = 'none';
+        if (btnBatal) btnBatal.style.display = 'inline-block';
+        updateBadgeTarik(valTarik);
+    } else {
+        if (btnGabung) btnGabung.style.display = 'inline-block';
+        if (btnBatal) btnBatal.style.display = 'none';
+        updateBadgeTarik(0);
+    }
+
+    if (alertBox) alertBox.style.display = 'block';
+}
+
+function hideBufferAlert() {
+    currentBufferData = null;
+    const alertBox = document.getElementById('alertBufferPack');
+    if (alertBox) alertBox.style.display = 'none';
+    const tarikInput = document.getElementById('tarik_pack_lalu_qty');
+    if (tarikInput) tarikInput.value = '0';
+    updateBadgeTarik(0);
+}
+
+function gabungkanSisaBuffer() {
+    if (!currentBufferData || currentBufferData.saldo_pack <= 0) return;
+    const tarikInput = document.getElementById('tarik_pack_lalu_qty');
+    if (tarikInput) {
+        tarikInput.value = currentBufferData.saldo_pack;
+        updateBadgeTarik(currentBufferData.saldo_pack);
+    }
+    const btnGabung = document.getElementById('btnGabungBuffer');
+    const btnBatal = document.getElementById('btnBatalGabungBuffer');
+    if (btnGabung) btnGabung.style.display = 'none';
+    if (btnBatal) btnBatal.style.display = 'inline-block';
+}
+
+function batalkanGabungBuffer() {
+    const tarikInput = document.getElementById('tarik_pack_lalu_qty');
+    if (tarikInput) {
+        tarikInput.value = '0';
+        updateBadgeTarik(0);
+    }
+    const btnGabung = document.getElementById('btnGabungBuffer');
+    const btnBatal = document.getElementById('btnBatalGabungBuffer');
+    if (btnGabung) btnGabung.style.display = 'inline-block';
+    if (btnBatal) btnBatal.style.display = 'none';
+}
+
+function updateBadgeTarik(qty) {
+    const badge = document.getElementById('badgeTarikBuffer');
+    const text = document.getElementById('valTarikBufferText');
+    if (badge && text) {
+        if (qty > 0) {
+            text.textContent = Number(qty).toLocaleString('id-ID');
+            badge.style.display = 'inline-block';
+        } else {
+            badge.style.display = 'none';
+        }
+    }
+}
+
+window.checkBufferStatus = checkBufferStatus;
+window.gabungkanSisaBuffer = gabungkanSisaBuffer;
+window.batalkanGabungBuffer = batalkanGabungBuffer;
+window.updateBadgeTarik = updateBadgeTarik;

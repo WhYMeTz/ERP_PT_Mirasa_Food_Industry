@@ -789,6 +789,7 @@
             poList: {!! json_encode($poListData) !!},
             stokGradeA: {{ (float) ($stokSingkongA ?? 0) }},
             stokGradeB: {{ (float) ($stokSingkongB ?? 0) }},
+            stokTotal: {{ (float) ($stokSingkongTotal ?? (($stokSingkongA ?? 0) + ($stokSingkongB ?? 0))) }},
             initialKomoditas: '{{ old("kategori_barang", $initialKomoditas ?? "SINGKONG") }}',
             defaultTahap: '{{ old("tahap_uji", $defaultTahap ?? "PENGUJIAN_1") }}',
             hasParentQc: {{ !empty($parentQc) ? 'true' : 'false' }},

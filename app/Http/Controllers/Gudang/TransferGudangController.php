@@ -81,7 +81,7 @@ class TransferGudangController extends Controller
             'items'            => ['required', 'array', 'min:1'],
             'items.*.barang_id'=> ['required', 'integer', 'exists:mst_barang,barang_id'],
             'items.*.batch_no' => ['required', 'string', 'max:100'],
-            'items.*.grade_cd' => ['nullable', 'string', 'max:10'],
+            'items.*.grade_cd' => ['nullable', 'string', 'max:20'],
             'items.*.qty_transfer' => ['required', 'numeric', 'min:0.0001'],
             'items.*.catatan_txt'  => ['nullable', 'string', 'max:255'],
         ], [

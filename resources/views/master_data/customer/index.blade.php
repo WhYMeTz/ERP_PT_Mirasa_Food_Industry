@@ -67,6 +67,12 @@
                                 <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">Midi / Alfa</span>
                             @elseif($item->klasifikasi === 'IDM')
                                 <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">IDM</span>
+                            @elseif($item->klasifikasi === 'SALES')
+                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">SALES</span>
+                            @elseif($item->klasifikasi === 'UMUM')
+                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #fefce8; color: #a16207; border: 1px solid #fde047;">UMUM</span>
+                            @elseif($item->klasifikasi === 'TOKO_MITRA')
+                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">TOKO / MITRA</span>
                             @else
                                 <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">MANUAL</span>
                             @endif
@@ -100,8 +106,12 @@
                         </td>
                         <td>
                             @if(!empty($item->kontak_no))
-                                <span>{{ $item->kontak_no }}</span>
-                            @else
+                                <div>{{ $item->kontak_no }}</div>
+                            @endif
+                            @if(!empty($item->fax_no))
+                                <div style="font-size: 0.82rem; color: #64748b;">Fax. {{ $item->fax_no }}</div>
+                            @endif
+                            @if(empty($item->kontak_no) && empty($item->fax_no))
                                 <span style="color: #94a3b8; font-size: 0.85rem;">-</span>
                             @endif
                         </td>
@@ -118,7 +128,7 @@
                                     @if (Auth::user()?->canEditMasterCustomer())
                                         <button type="button" 
                                             class="action-dropdown-item" 
-                                            onclick="closeAllActionDropdowns(); editCustomer({{ $item->customer_id }}, '{{ addslashes($item->customer_cd) }}', '{{ addslashes($item->customer_nm) }}', '{{ addslashes($item->kontak_no ?? '') }}', '{{ addslashes(str_replace(["\r\n", "\r", "\n"], "\\n", $item->alamat_txt ?? '')) }}', '{{ addslashes($item->klasifikasi ?? 'MANUAL') }}', '{{ addslashes($item->wilayah ?? '') }}', '{{ addslashes($item->kode_pelanggan ?? '') }}', '{{ addslashes($item->top_txt ?? '') }}', '{{ addslashes($item->default_ppn ?? 'NON_PPN') }}')">
+                                            onclick="closeAllActionDropdowns(); editCustomer({{ $item->customer_id }}, {{ json_encode($item->customer_cd) }}, {{ json_encode($item->customer_nm) }}, {{ json_encode($item->kontak_no ?? '') }}, {{ json_encode($item->alamat_txt ?? '') }}, {{ json_encode($item->klasifikasi ?? 'MANUAL') }}, {{ json_encode($item->wilayah ?? '') }}, {{ json_encode($item->kode_pelanggan ?? '') }}, {{ json_encode($item->top_txt ?? '') }}, {{ json_encode($item->default_ppn ?? 'NON_PPN') }}, {{ json_encode($item->fax_no ?? '') }})">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                             <span>Edit Data Customer</span>
                                         </button>

@@ -28,7 +28,7 @@ class StoreCustomerRequest extends FormRequest
             'klasifikasi' => [
                 'required',
                 'string',
-                'in:IFM,MANUAL,IDM_ALFA,IDM,MIDI_ALFA',
+                'in:IFM,TOKO_MITRA,SALES,UMUM,MANUAL,IDM_ALFA,IDM,MIDI_ALFA',
             ],
             'wilayah' => [
                 'nullable',
@@ -51,6 +51,11 @@ class StoreCustomerRequest extends FormRequest
                 'in:PPN_11,NON_PPN',
             ],
             'kontak_no' => [
+                'nullable',
+                'string',
+                'max:50',
+            ],
+            'fax_no' => [
                 'nullable',
                 'string',
                 'max:50',

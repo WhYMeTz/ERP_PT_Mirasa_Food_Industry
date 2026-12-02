@@ -6,17 +6,17 @@
 <div id="modalUpdateArmada" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px); z-index: 99999; align-items: center; justify-content: center; padding: 1rem;">
     <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 460px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); overflow: hidden; border: 1px solid #e2e8f0;">
         
-        <div style="background: #f0fdf4; border-bottom: 1.5px solid #bbf7d0; padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
+        <div style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center; gap: 0.65rem;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: #dcfce7; color: #15803d; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: #0f172a; color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
                 </div>
                 <div>
-                    <h3 style="font-size: 1.05rem; font-weight: 800; color: #166534; margin: 0;">
+                    <h3 style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0;">
                         Atur Armada &amp; Pengemudi
                     </h3>
-                    <span style="font-size: 0.75rem; color: #15803d;">
-                        PO: <strong>{{ $order->so_no }}</strong>
+                    <span style="font-size: 0.75rem; color: #64748b;">
+                        PO: <strong style="color: #0f172a;">{{ $order->so_no }}</strong>
                     </span>
                 </div>
             </div>
@@ -61,7 +61,7 @@
                 <button type="button" class="btn btn-secondary" onclick="closeModalArmada()" style="font-size: 0.825rem; padding: 0.45rem 1rem;">
                     Batal
                 </button>
-                <button type="submit" class="btn btn-primary" style="background: #059669; border-color: #059669; font-size: 0.825rem; padding: 0.45rem 1.15rem; font-weight: 700;">
+                <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; color: #ffffff; font-size: 0.825rem; padding: 0.45rem 1.15rem; font-weight: 700; border-radius: 8px;">
                     Simpan Perubahan Armada
                 </button>
             </div>

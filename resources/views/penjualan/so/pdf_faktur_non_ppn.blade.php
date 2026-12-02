@@ -1,3 +1,14 @@
+@php
+    $targetCust = ($faktur ?? null)?->customer ?? (($order ?? null)?->customer ?? null);
+    $custNmUpper = strtoupper($targetCust?->customer_nm ?? '');
+    $custKlasifikasi = strtoupper($targetCust?->klasifikasi ?? '');
+    $isSalesMarket = ($isSales ?? false)
+        || $custKlasifikasi === 'SALES'
+        || str_contains($custNmUpper, '(SALES)');
+@endphp
+@if($isSalesMarket)
+    @include('penjualan.so.pdf_faktur_ppn_sales')
+@else
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -403,3 +414,4 @@
     </div>
 </body>
 </html>
+@endif

@@ -16,9 +16,23 @@
         || str_contains($custCdUpper, 'ALFA')
         || str_contains($custCdUpper, 'MIDI')
         || str_contains($custCdUpper, 'IDM');
+    $isIfmMarket = ($isIfm ?? false)
+        || $custKlasifikasi === 'IFM'
+        || str_contains($custNmUpper, 'INDOFOOD')
+        || str_contains($custNmUpper, 'IFM')
+        || str_contains($custNmUpper, 'FORTUNA')
+        || str_contains($custCdUpper, 'IFM')
+        || str_contains($custCdUpper, 'INDOFOOD');
+    $isSalesMarket = ($isSales ?? false)
+        || $custKlasifikasi === 'SALES'
+        || str_contains($custNmUpper, '(SALES)');
 @endphp
 @if($isModernMarket)
     @include('penjualan.so.pdf_faktur_ppn_modern')
+@elseif($isIfmMarket)
+    @include('penjualan.so.pdf_faktur_ppn_ifm')
+@elseif($isSalesMarket)
+    @include('penjualan.so.pdf_faktur_ppn_sales')
 @else
 <!DOCTYPE html>
 <html lang="id">

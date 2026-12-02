@@ -1663,21 +1663,6 @@
                                                         curah</span>
                                                 </div>
                                             </a>
-                                            @if (Auth::user()->canCreateProduksi())
-                                                <a href="{{ route('produksi.create') }}"
-                                                    class="mega-item {{ request()->routeIs('produksi.create') ? 'active' : '' }}">
-                                                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                                        style="color: #6366f1;">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                            d="M12 4v16m8-8H4" />
-                                                    </svg>
-                                                    <div style="display: flex; flex-direction: column;">
-                                                        <span style="font-weight: 600;">Input Olahan Masak Baru</span>
-                                                        <span style="font-size: 0.6875rem; color: #64748b;">Catat batch masak curah
-                                                            baru</span>
-                                                    </div>
-                                                </a>
-                                            @endif
                                         @endif
                                     </div>
                                     <div class="mega-col">
@@ -1696,21 +1681,6 @@
                                                         barang jadi</span>
                                                 </div>
                                             </a>
-                                            @if (Auth::user()->canCreateProduksi())
-                                                <a href="{{ route('produksi.packaging.create') }}"
-                                                    class="mega-item {{ request()->routeIs('produksi.packaging.create') ? 'active' : '' }}">
-                                                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                                        style="color: #059669;">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                            d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                    </svg>
-                                                    <div style="display: flex; flex-direction: column;">
-                                                        <span style="font-weight: 600;">Catat Pengemasan (FG)</span>
-                                                        <span style="font-size: 0.6875rem; color: #64748b;">Entri fisik kemas curah ke
-                                                            karton</span>
-                                                    </div>
-                                                </a>
-                                            @endif
                                         @endif
                                     </div>
                                     <div class="mega-col">

@@ -337,6 +337,30 @@
         </div>
     @endif
 
+    @php
+        $allOutputs = $produksi->outputs ?? collect();
+        $totalOutputItems = $allOutputs->count();
+        $verifiedOutputItems = $allOutputs->where('verif_status', 'VERIFIED')->count();
+        $unverifiedOutputItems = $totalOutputItems - $verifiedOutputItems;
+    @endphp
+    @if($totalOutputItems > 0 && ($unverifiedOutputItems > 0 || $produksi->status_cd !== 'POSTED'))
+        <div class="no-print" style="background: {{ $produksi->status_cd === 'PARTIAL_VERIF' ? '#eff6ff' : '#fffbeb' }}; border: 1.5px solid {{ $produksi->status_cd === 'PARTIAL_VERIF' ? '#93c5fd' : '#fcd34d' }}; border-radius: 10px; padding: 0.9rem 1.25rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div style="font-size: 0.85rem; color: {{ $produksi->status_cd === 'PARTIAL_VERIF' ? '#1e40af' : '#92400e' }};">
+                <strong>{{ $produksi->status_cd === 'PARTIAL_VERIF' ? 'Verifikasi Gudang Sebagian' : 'Menunggu Verifikasi Gudang' }}</strong>
+                ({{ $verifiedOutputItems }} / {{ $totalOutputItems }} item telah masuk stok gudang).
+                Item yang belum diverifikasi belum menambah saldo stok WIP.
+            </div>
+            @if(Auth::user()?->canVerifyProduksi() && $unverifiedOutputItems > 0)
+                <form action="{{ route('produksi.verifikasi-semua', $produksi->produksi_id) }}" method="POST" onsubmit="return confirm('Verifikasi semua item yang tersisa sesuai qty setoran produksi dan masukkan ke stok gudang?');" style="margin: 0;">
+                    @csrf
+                    <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700; padding: 0.45rem 0.9rem;">
+                        ✓ Verifikasi Semua Item ({{ $unverifiedOutputItems }})
+                    </button>
+                </form>
+            @endif
+        </div>
+    @endif
+
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     {{-- BARIS 1: 4 KARTU METRIK OPERASIONAL FISIK (EXECUTIVE STAT GRID)    --}}
     {{-- ═════════════════════════════════════════════════════════════════ --}}
@@ -656,6 +680,7 @@
                         <th style="width: 130px; text-align: right;">Qty Kemasan</th>
                         <th style="width: 140px; text-align: right;">Berat Bersih (Kg)</th>
                         <th style="width: 90px; text-align: center;">Porsi (%)</th>
+                        <th class="no-print" style="width: 210px; text-align: center;">Verifikasi Gudang</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -767,10 +792,59 @@
                             <td style="text-align: center; font-weight: 600; color: #475569; font-variant-numeric: tabular-nums;">
                                 {{ $porsiPersenTampil }}%
                             </td>
+                            <td class="no-print" style="text-align: center; vertical-align: middle;">
+                                @php
+                                    $vStatus = $out->verif_status ?? 'VERIFIED';
+                                    $qtySetorItem = $out->qty_hasil > 0 ? (float) $out->qty_hasil : (float) $out->qty_kg;
+                                    $qtyTerimaItem = $out->qty_terima_gudang !== null ? (float) $out->qty_terima_gudang : $qtySetorItem;
+                                    $selisihItem = (float) ($out->selisih_qty ?? 0);
+                                @endphp
+                                @if($vStatus === 'VERIFIED')
+                                    <span style="display: inline-block; padding: 0.15rem 0.5rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 4px; font-size: 0.7rem; font-weight: 700;">
+                                        ✓ Terverifikasi
+                                    </span>
+                                    <div style="font-size: 0.7rem; color: #475569; margin-top: 0.2rem;">
+                                        Terima: <strong>{{ number_format($qtyTerimaItem, 2, ',', '.') }}</strong>
+                                        @if(abs($selisihItem) > 0.0001)
+                                            <span style="color: {{ $selisihItem < 0 ? '#dc2626' : '#0284c7' }}; font-weight: 700;">
+                                                ({{ $selisihItem > 0 ? '+' : '' }}{{ number_format($selisihItem, 2, ',', '.') }})
+                                            </span>
+                                        @endif
+                                    </div>
+                                    @if($out->verif_by)
+                                        <div style="font-size: 0.65rem; color: #64748b;">{{ $out->verif_by }}</div>
+                                    @endif
+                                    @if($out->verif_catatan)
+                                        <div style="font-size: 0.65rem; color: #64748b; font-style: italic;">"{{ $out->verif_catatan }}"</div>
+                                    @endif
+                                @else
+                                    @if($vStatus === 'REVISI')
+                                        <span style="display: inline-block; padding: 0.15rem 0.5rem; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 4px; font-size: 0.7rem; font-weight: 700;">
+                                            Perlu Cek Ulang
+                                        </span>
+                                    @else
+                                        <span style="display: inline-block; padding: 0.15rem 0.5rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; font-size: 0.7rem; font-weight: 700;">
+                                            Menunggu Gudang
+                                        </span>
+                                    @endif
+                                    @if($out->verif_catatan)
+                                        <div style="font-size: 0.65rem; color: #b91c1c; margin-top: 0.15rem;">"{{ $out->verif_catatan }}"</div>
+                                    @endif
+                                    @if(Auth::user()?->canVerifyProduksi())
+                                        <div style="margin-top: 0.3rem;">
+                                            <button type="button"
+                                                onclick="openModalVerifWipItem({{ $out->output_id }}, {{ json_encode($out->barang?->barang_nm ?? '-') }}, {{ $qtySetorItem }}, '{{ $satuanTampil }}')"
+                                                style="padding: 0.25rem 0.55rem; font-size: 0.7rem; font-weight: 700; background: #0f172a; color: #fff; border: none; border-radius: 4px; cursor: pointer;">
+                                                Verifikasi / Koreksi
+                                            </button>
+                                        </div>
+                                    @endif
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="text-align: center; padding: 2rem; color: #94a3b8;">
+                            <td colspan="8" style="text-align: center; padding: 2rem; color: #94a3b8;">
                                 Belum ada rincian output timbangan tersimpan.
                             </td>
                         </tr>
@@ -787,6 +861,7 @@
                         <td style="padding: 0.75rem 1rem; text-align: center; color: #475569; font-size: 0.85rem; font-variant-numeric: tabular-nums;">
                             100.0%
                         </td>
+                        <td class="no-print"></td>
                     </tr>
                 </tfoot>
             </table>
@@ -813,9 +888,70 @@
 </div> {{-- /show-container --}}
 
 @include('produksi.partials.modal-assign-batch')
+
+{{-- MODAL VERIFIKASI ITEM WIP OLEH GUDANG --}}
+<div id="modalVerifWipItem" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 10px; width: 100%; max-width: 440px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden;">
+        <div style="padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a;">Verifikasi Penerimaan Gudang</h3>
+            <button type="button" onclick="closeModalVerifWipItem()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: #64748b;">&times;</button>
+        </div>
+        <form id="formVerifWipItem" method="POST">
+            @csrf
+            <input type="hidden" name="aksi" id="verifItemAksi" value="VERIFIED">
+            <div style="padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                <div>
+                    <div style="font-size: 0.75rem; color: #64748b;">Nama Barang / Output WIP</div>
+                    <div id="verifItemNama" style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">-</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Qty Setor Produksi</label>
+                        <input type="text" id="verifItemSetor" class="form-control" readonly style="background: #f8fafc; font-weight: 700;">
+                    </div>
+                    <div>
+                        <label for="verifItemTerima" style="display: block; font-size: 0.75rem; font-weight: 600; color: #0f172a; margin-bottom: 0.25rem;">Qty Terima Aktual Gudang</label>
+                        <input type="number" step="0.01" min="0" name="qty_terima" id="verifItemTerima" class="form-control" required style="font-weight: 700;">
+                    </div>
+                </div>
+                <div>
+                    <label for="verifItemCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Timbangan (Opsional)</label>
+                    <textarea name="catatan" id="verifItemCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan aktual berko kurang 2 kg"></textarea>
+                </div>
+            </div>
+            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="submit" onclick="document.getElementById('verifItemAksi').value='REVISI';" class="btn btn-secondary" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.8rem; font-weight: 700;">
+                    Minta Cek Ulang
+                </button>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" onclick="closeModalVerifWipItem()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
+                    <button type="submit" onclick="document.getElementById('verifItemAksi').value='VERIFIED';" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">
+                        ✓ Terima ke Stok
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
+    <script>
+        function openModalVerifWipItem(outputId, nama, qtySetor, satuan) {
+            const modal = document.getElementById('modalVerifWipItem');
+            const form = document.getElementById('formVerifWipItem');
+            form.action = "{{ url('produksi/' . $produksi->produksi_id . '/verifikasi-item') }}/" + outputId;
+            document.getElementById('verifItemNama').textContent = nama;
+            document.getElementById('verifItemSetor').value = qtySetor + ' ' + satuan;
+            document.getElementById('verifItemTerima').value = qtySetor;
+            document.getElementById('verifItemCatatan').value = '';
+            document.getElementById('verifItemAksi').value = 'VERIFIED';
+            modal.style.display = 'flex';
+        }
+        function closeModalVerifWipItem() {
+            document.getElementById('modalVerifWipItem').style.display = 'none';
+        }
+    </script>
     <script>
         window.produksiData = {
             id: {{ $produksi->produksi_id }},

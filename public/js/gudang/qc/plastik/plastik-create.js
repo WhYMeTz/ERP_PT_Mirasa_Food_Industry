@@ -19,13 +19,56 @@
     let draftSaveTimer = null;
 
     function triggerSaveDraftDebounced() {
-        if (isSubmitting) return;
+        if (isSubmitting || window.qcConfig?.isEdit) return;
         clearTimeout(draftSaveTimer);
         draftSaveTimer = setTimeout(savePlastikDraft, 250);
     }
 
+    function showPlastikValidationToast(title, message, targetEl, targetTab) {
+        if (targetTab) {
+            window.switchPlastikTab(targetTab, true, false);
+        }
+
+        if (typeof window.showQcToast === 'function') {
+            window.showQcToast(title, message, targetEl, targetTab, false);
+        } else {
+            let container = document.querySelector('.qc-toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.className = 'qc-toast-container';
+                document.body.appendChild(container);
+            }
+            const toast = document.createElement('div');
+            toast.className = 'qc-toast';
+            toast.innerHTML = `
+                <div class="qc-toast-header">
+                    <span class="qc-toast-title">${title}</span>
+                </div>
+                <div class="qc-toast-body">${message}</div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'toastSlideOut 0.25s ease forwards';
+                setTimeout(() => toast.remove(), 260);
+            }, 4200);
+        }
+
+        if (targetEl) {
+            setTimeout(() => {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetEl.classList.remove('field-error-pulse');
+                void targetEl.offsetWidth;
+                targetEl.classList.add('field-error-pulse');
+                if (typeof targetEl.focus === 'function') {
+                    targetEl.focus({ preventScroll: true });
+                }
+                setTimeout(() => targetEl.classList.remove('field-error-pulse'), 2500);
+            }, 80);
+        }
+    }
+
     // 1. Tab Navigation (Tahap 1: Dokumen & Armada, Tahap 2: Mutu Plastik)
-    window.switchPlastikTab = function (tabNumber, skipValidation = false) {
+    window.switchPlastikTab = function (tabNumber, skipValidation = false, shouldScroll = false) {
         const sec1 = document.getElementById('qcSection1');
         const sec2 = document.getElementById('qcSection2');
         const btn1 = document.getElementById('tabBtn1');
@@ -38,35 +81,16 @@
             sec2.style.display = 'none';
             currentTab = 1;
 
-            if (btn1) {
-                btn1.classList.add('active-tab-btn');
-                btn1.style.background = '#0d9488';
-                btn1.style.borderColor = '#0d9488';
-                btn1.style.color = '#ffffff';
-            }
-            if (btn2) {
-                btn2.classList.remove('active-tab-btn');
-                btn2.style.background = '#ffffff';
-                btn2.style.borderColor = '#cbd5e1';
-                btn2.style.color = '#475569';
-            }
+            if (btn1) btn1.classList.add('active-tab-btn');
+            if (btn2) btn2.classList.remove('active-tab-btn');
             updateDockingButtons(1);
-            if (!skipValidation) {
+            if (shouldScroll === true) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         } else {
-            // Validasi awal tahap 1 jika dipicu user secara manual
+            // Validasi tahap 1 jika dipicu user secara manual
             if (!skipValidation) {
-                const sup = document.getElementById('supplierSelect')?.value;
-                const gud = document.getElementById('gudangSelect')?.value;
-                if (!sup) {
-                    alert('Silakan pilih Mitra Supplier Plastik terlebih dahulu!');
-                    document.getElementById('supplierSelect')?.focus();
-                    return;
-                }
-                if (!gud) {
-                    alert('Silakan pilih Gudang Tujuan Bongkar terlebih dahulu!');
-                    document.getElementById('gudangSelect')?.focus();
+                if (!window.validatePlastikTab(1)) {
                     return;
                 }
             }
@@ -80,21 +104,11 @@
             window.syncPlastikQuantity();
 
             sec1.style.display = 'none';
-            sec2.style.display = 'block';
+            sec2.style.display = 'flex';
             currentTab = 2;
 
-            if (btn1) {
-                btn1.classList.remove('active-tab-btn');
-                btn1.style.background = '#ffffff';
-                btn1.style.borderColor = '#cbd5e1';
-                btn1.style.color = '#475569';
-            }
-            if (btn2) {
-                btn2.classList.add('active-tab-btn');
-                btn2.style.background = '#0d9488';
-                btn2.style.borderColor = '#0d9488';
-                btn2.style.color = '#ffffff';
-            }
+            if (btn1) btn1.classList.remove('active-tab-btn');
+            if (btn2) btn2.classList.add('active-tab-btn');
             updateDockingButtons(2);
 
             // Sinkronkan Nama Barang & Nama Jenis ke Info Strip Tab 2
@@ -107,7 +121,7 @@
             if (tab2Barang) tab2Barang.innerText = barangNm;
             if (tab2Jenis) tab2Jenis.innerText = jenisNm;
 
-            if (!skipValidation) {
+            if (shouldScroll === true) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
@@ -138,21 +152,21 @@
             btnNext.className = 'btn-dock-next btn-primary-state';
             btnNext.style.background = '';
             btnNext.style.borderColor = '';
-            if (nextText) nextText.innerText = 'Lanjut ke Tahap 2';
+            if (nextText) nextText.innerText = 'Lanjut ke 2. Mutu Plastik Kemasan';
             if (nextIcon) nextIcon.style.display = 'inline-block';
-            btnNext.onclick = function () { window.switchPlastikTab(2); };
+            btnNext.onclick = function () { window.switchPlastikTab(2, false, true); };
         } else {
             if (btnBack) {
                 btnBack.style.display = 'inline-flex';
                 if (backText) backText.innerText = 'Kembali';
-                btnBack.onclick = function () { window.switchPlastikTab(1); };
+                btnBack.onclick = function () { window.switchPlastikTab(1, true, true); };
             }
 
             btnNext.style.display = 'inline-flex';
             btnNext.className = 'btn-dock-next btn-success-state';
             btnNext.style.background = '';
             btnNext.style.borderColor = '';
-            if (nextText) nextText.innerText = '💾 Simpan QC Plastik';
+            if (nextText) nextText.innerText = window.qcConfig?.isEdit ? 'Simpan Perubahan' : 'Simpan Pengujian';
             if (nextIcon) nextIcon.style.display = 'none';
             btnNext.onclick = function () { window.submitPlastikForm(); };
         }
@@ -563,7 +577,7 @@
             });
         }
 
-        // Render Kartu Interaktif
+        // Render Kartu Interaktif (Header + 3-Col Metrics Strip tanpa emoji)
         if (list) {
             list.innerHTML = '';
             items.forEach((it) => {
@@ -571,6 +585,7 @@
                 const sisa = (typeof it.sisa_belum_qc !== 'undefined') ? it.sisa_belum_qc : (it.sisa_qty > 0 ? it.sisa_qty : it.pesan_qty);
                 const isCompleted = !!it.is_selesai_qc || sisa <= 0;
                 const isPartial = !isCompleted && (it.qc_tested_qty > 0);
+                const unit = it.satuan_cd || it.satuan || 'PCS';
 
                 const card = document.createElement('div');
                 card.className = `po-item-card ${isActive ? 'is-active' : ''} ${isCompleted ? 'is-completed' : (isPartial ? 'is-partial' : 'is-pending')}`;
@@ -579,52 +594,37 @@
                     window.selectPoItem(it.podtl_id);
                 };
 
-                let radioCircleHtml = '<span class="po-item-radio-circle"></span>';
-                let badgeHtml = '';
-                let subHtml = `Pesan: ${it.pesan_qty.toLocaleString('id-ID')} ${it.satuan_cd}`;
-
+                let iconHtml = '<span class="po-item-radio-circle"></span>';
+                let badgeHtml = '<span class="po-item-badge badge-pending">Belum Diuji</span>';
                 if (isCompleted) {
-                    radioCircleHtml = '<span class="po-item-check-icon" style="color: #16a34a; font-weight: 900; font-size: 1.1rem; width: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">✓</span>';
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-completed" style="background: #dcfce7; border-color: #86efac; color: #166534; font-weight: 800;">
-                                ✅ Selesai Diuji
-                            </span>
-                            <span style="font-size: 0.68rem; color: #16a34a; font-weight: 700;">Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${it.satuan_cd}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <strong style="color: #16a34a;">Sudah Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${it.satuan_cd}</strong>`;
+                    iconHtml = '<span class="po-item-check-icon"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></span>';
+                    badgeHtml = '<span class="po-item-badge badge-completed">Selesai Diuji</span>';
                 } else if (isPartial) {
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-partial" style="background: #fef3c7; border-color: #fde68a; color: #b45309; font-weight: 800;">
-                                ⚠️ Uji Sebagian
-                            </span>
-                            <span style="font-size: 0.68rem; color: #b45309; font-weight: 700;">Sisa Belum QC: ${sisa.toLocaleString('id-ID')}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <span style="color: #b45309; font-weight: 700;">Sudah Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')}</span>`;
-                } else {
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-pending" style="background: #e0f2fe; border-color: #bae6fd; color: #0284c7; font-weight: 800;">
-                                ⏳ Belum Diuji
-                            </span>
-                            <span style="font-size: 0.68rem; color: #0284c7; font-weight: 700;">Sisa: ${sisa.toLocaleString('id-ID')} ${it.satuan_cd}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <span style="color: #64748b;">Belum Ada Uji</span>`;
+                    badgeHtml = '<span class="po-item-badge badge-partial">Uji Sebagian</span>';
                 }
 
                 card.innerHTML = `
-                    <div class="po-item-card-left">
-                        ${radioCircleHtml}
-                        <div class="po-item-info">
-                            <span class="po-item-nama">${it.barang_nm}</span>
-                            <span class="po-item-sub">${subHtml}</span>
+                    <div class="po-item-header">
+                        <div class="po-item-header-left">
+                            ${iconHtml}
+                            <span class="po-item-title">${it.barang_nm}</span>
+                        </div>
+                        ${badgeHtml}
+                    </div>
+                    <div class="po-item-metrics-strip">
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">PO Pesan</span>
+                            <span class="po-item-metric-val">${it.pesan_qty.toLocaleString('id-ID')} ${unit}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sudah Diuji</span>
+                            <span class="po-item-metric-val text-tested">${it.qc_tested_qty.toLocaleString('id-ID')} ${unit}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sisa Belum QC</span>
+                            <span class="po-item-metric-val ${isCompleted ? 'text-done' : 'text-sisa'}">${sisa.toLocaleString('id-ID')} ${unit}</span>
                         </div>
                     </div>
-                    ${badgeHtml}
                 `;
                 list.appendChild(card);
             });
@@ -712,7 +712,7 @@
             }
             if (badgeSupplier) {
                 badgeSupplier.style.display = 'inline-flex';
-                if (po?.supplier_nm) badgeSupplier.innerText = `🔒 Terkunci (${po.supplier_nm})`;
+                if (po?.supplier_nm) badgeSupplier.innerText = `Terkunci (${po.supplier_nm})`;
             }
 
             // Lock Gudang
@@ -1164,56 +1164,162 @@
         });
     }
 
+    function extractFirstNumber(raw) {
+        if (raw === null || raw === undefined) return null;
+        const match = String(raw).replace(',', '.').match(/-?\d+(?:\.\d+)?/);
+        if (!match) return null;
+        const num = parseFloat(match[0]);
+        return isNaN(num) ? null : num;
+    }
+
+    window.validatePlastikTab = function (tabNumber) {
+        if (tabNumber === 1) {
+            const supplierSelect = document.getElementById('supplierSelect');
+            if (!supplierSelect || !supplierSelect.value) {
+                showPlastikValidationToast('Supplier Belum Dipilih', 'Silakan pilih Mitra Supplier Plastik terlebih dahulu.', supplierSelect, 1);
+                return false;
+            }
+
+            const gudangSelect = document.getElementById('gudangSelect');
+            if (!gudangSelect || !gudangSelect.value) {
+                showPlastikValidationToast('Gudang Belum Dipilih', 'Silakan pilih Gudang Tujuan Bongkar terlebih dahulu.', gudangSelect, 1);
+                return false;
+            }
+
+            const tglPeriksa = document.getElementById('inputTglDatang');
+            if (!tglPeriksa || !tglPeriksa.value) {
+                showPlastikValidationToast('Tanggal Datang Kosong', 'Tanggal dan waktu kedatangan armada plastik wajib diisi.', tglPeriksa, 1);
+                return false;
+            }
+
+            const plastikSelect = document.getElementById('plastikBarangSelect');
+            if (!plastikSelect || !plastikSelect.value) {
+                showPlastikValidationToast('Item Plastik Belum Dipilih', 'Pilih item komoditas plastik kemasan yang diuji.', plastikSelect, 1);
+                return false;
+            }
+
+            const platInput = document.querySelector('input[name="plat_nomor_truk"]');
+            const platVal = (platInput?.value || '').trim();
+            if (platVal.length < 3) {
+                showPlastikValidationToast('Plat Nomor Truk Tidak Valid', 'Plat nomor truk / mobil box wajib diisi minimal 3 karakter.', platInput, 1);
+                return false;
+            }
+
+            const sopirInput = document.querySelector('input[name="sopir_nama"]');
+            const sopirVal = (sopirInput?.value || '').trim();
+            if (!sopirVal) {
+                showPlastikValidationToast('Nama Sopir Kosong', 'Nama sopir pengantar plastik kemasan wajib diisi.', sopirInput, 1);
+                return false;
+            }
+
+            const inputJumlahSJ = document.getElementById('inputJumlahSJ');
+            const sjVal = parseFloat(inputJumlahSJ?.value || '');
+            if (isNaN(sjVal) || sjVal <= 0) {
+                showPlastikValidationToast('Kuantitas Surat Jalan Kosong', `Jumlah kuantitas pada Surat Jalan wajib diisi lebih dari 0 ${currentPlastikSatuan}.`, inputJumlahSJ, 1);
+                return false;
+            }
+
+            const pabrikInput = document.getElementById('inputJumlahPabrik');
+            const pabrikVal = parseFloat(pabrikInput?.value || '');
+            if (isNaN(pabrikVal) || pabrikVal <= 0) {
+                showPlastikValidationToast('Kuantitas Pabrik Kosong', `Jumlah kuantitas tiba di pabrik wajib diisi lebih dari 0 ${currentPlastikSatuan}.`, pabrikInput, 1);
+                return false;
+            }
+
+            const samplePcsInput = document.getElementById('inputJumlahSamplePcs');
+            if (samplePcsInput && samplePcsInput.value !== '') {
+                const sampleVal = parseFloat(samplePcsInput.value);
+                if (isNaN(sampleVal) || sampleVal < 1 || sampleVal > 10000) {
+                    showPlastikValidationToast('Jumlah Sampel Tidak Wajar', 'Jumlah sampel QC plastik harus bernilai antara 1 sampai 10.000 PCS.', samplePcsInput, 1);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        if (tabNumber === 2) {
+            const grossInput = document.getElementById('plastikQtyGross');
+            const grossVal = parseFloat(grossInput?.value || '');
+            if (isNaN(grossVal) || grossVal <= 0) {
+                showPlastikValidationToast('Kuantitas Gross Kosong', `Kuantitas jumlah lolos (gross) plastik kemasan wajib diisi lebih dari 0 ${currentPlastikSatuan}.`, grossInput, 2);
+                return false;
+            }
+
+            const rejectInput = document.getElementById('plastikQtyReject');
+            const rejectRaw = rejectInput?.value ?? '0';
+            const rejectVal = rejectRaw === '' ? 0 : parseFloat(rejectRaw);
+            if (isNaN(rejectVal) || rejectVal < 0) {
+                showPlastikValidationToast('Qty Reject Tidak Valid', 'Kuantitas reject / cacat tidak boleh bernilai negatif.', rejectInput, 2);
+                return false;
+            }
+            if (rejectVal > grossVal) {
+                showPlastikValidationToast('Qty Reject Melebihi Gross', `Kuantitas reject (${rejectVal} ${currentPlastikSatuan}) tidak boleh melebihi kuantitas gross (${grossVal} ${currentPlastikSatuan}).`, rejectInput, 2);
+                return false;
+            }
+
+            const ketebalanAnalisaInput = document.getElementById('inputKetebalanAnalisa');
+            if (ketebalanAnalisaInput && ketebalanAnalisaInput.value.trim() !== '') {
+                const tebalNum = extractFirstNumber(ketebalanAnalisaInput.value);
+                if (tebalNum !== null && (tebalNum < 0 || tebalNum > 10)) {
+                    showPlastikValidationToast('Ketebalan Tidak Wajar', 'Nilai ketebalan mikrometer plastik tidak boleh negatif atau melebihi 10 mm.', ketebalanAnalisaInput, 2);
+                    return false;
+                }
+            }
+
+            const ketebalanStandarInput = document.getElementById('inputKetebalanStandar');
+            if (ketebalanStandarInput && ketebalanStandarInput.value.trim() !== '') {
+                const stdNum = extractFirstNumber(ketebalanStandarInput.value);
+                if (stdNum !== null && (stdNum < 0 || stdNum > 10)) {
+                    showPlastikValidationToast('Standar Ketebalan Tidak Wajar', 'Standar ketebalan mikrometer plastik tidak boleh negatif atau melebihi 10 mm.', ketebalanStandarInput, 2);
+                    return false;
+                }
+            }
+
+            const adaCemaran = document.querySelector('input[name="bebas_cemaran_st"]:checked')?.value === '0';
+            const kesimpulan = (document.getElementById('inputKesimpulanQc')?.value || document.getElementById('inputPlastikKesimpulan')?.value || 'TERIMA').toUpperCase();
+            if (adaCemaran && kesimpulan === 'TERIMA') {
+                const cardTolak = document.getElementById('cardDisposisiTolak') || document.getElementById('cardKesimpulanTolak');
+                showPlastikValidationToast('Armada Tercemar Najis/Kotoran', 'Armada pengangkut terindikasi ada cemaran. Keputusan QC dilarang TERIMA dan wajib TOLAK.', cardTolak, 2);
+                return false;
+            }
+
+            const komentarInput = document.getElementById('inputPlastikKomentar') || document.querySelector('textarea[name="plastik_komentar"]');
+            const komentarVal = (komentarInput?.value || '').trim();
+            if ((kesimpulan === 'TOLAK' || rejectVal > 0) && komentarVal.length < 5) {
+                showPlastikValidationToast('Catatan Alasan Wajib Diisi', 'Keputusan TOLAK atau adanya qty reject wajib menyertakan catatan alasan minimal 5 karakter.', komentarInput, 2);
+                return false;
+            }
+
+            const petugasInput = document.querySelector('input[name="petugas_qc_nama"]');
+            const petugasVal = (petugasInput?.value || '').trim();
+            if (!petugasVal) {
+                showPlastikValidationToast('Nama Petugas QC Kosong', 'Nama petugas QC pemeriksa wajib diisi.', petugasInput, 2);
+                return false;
+            }
+
+            return true;
+        }
+
+        return true;
+    };
+
     window.submitPlastikForm = function () {
         if (isSubmitting) return;
 
-        const supplierSelect = document.getElementById('supplierSelect');
-        if (!supplierSelect || !supplierSelect.value) {
-            alert('Silakan pilih Mitra Supplier Plastik terlebih dahulu!');
-            window.switchPlastikTab(1);
-            supplierSelect?.focus();
-            return;
-        }
-
-        const gudangSelect = document.getElementById('gudangSelect');
-        if (!gudangSelect || !gudangSelect.value) {
-            alert('Silakan pilih Gudang Tujuan Bongkar!');
-            window.switchPlastikTab(1);
-            gudangSelect?.focus();
-            return;
-        }
+        if (!window.validatePlastikTab(1)) return;
+        if (!window.validatePlastikTab(2)) return;
 
         const inputJumlahSJ = document.getElementById('inputJumlahSJ');
         const sjVal = parseFloat(inputJumlahSJ?.value || 0);
-        if (isNaN(sjVal) || sjVal <= 0) {
-            alert(`Jumlah kuantitas pada Surat Jalan wajib diisi dan lebih dari 0 ${currentPlastikSatuan}!`);
-            window.switchPlastikTab(1);
-            inputJumlahSJ?.focus();
-            return;
-        }
-
         const plastikSelect = document.getElementById('plastikBarangSelect');
-        if (!plastikSelect || !plastikSelect.value) {
-            alert('Pilih item komoditas plastik kemasan yang diuji!');
-            window.switchPlastikTab(2);
-            plastikSelect?.focus();
-            return;
-        }
-
         const pabrikInput = document.getElementById('inputJumlahPabrik');
         const pabrikVal = parseFloat(pabrikInput?.value || 0);
         const grossInput = document.getElementById('plastikQtyGross');
         const grossVal = parseFloat(grossInput?.value || 0);
-        if ((isNaN(grossVal) || grossVal <= 0) && (isNaN(pabrikVal) || pabrikVal <= 0)) {
-            alert(`Kuantitas jumlah lolos kedatangan plastik kemasan wajib diisi lebih dari 0 ${currentPlastikSatuan}!`);
-            window.switchPlastikTab(2);
-            grossInput?.focus();
-            return;
-        }
 
-        // Kuantitas kedatangan pabrik: prioritas input pabrik jika diisi > 0 oleh pengguna
-        const finalPabrik = (pabrikVal > 0) ? pabrikVal : (grossVal > 0 ? grossVal : sjVal);
-        const finalGross = (grossVal > 0 && pabrikVal <= 0) ? grossVal : finalPabrik;
+        const finalPabrik = pabrikVal > 0 ? pabrikVal : grossVal;
+        const finalGross = grossVal > 0 ? grossVal : finalPabrik;
 
         if (pabrikInput) pabrikInput.value = finalPabrik;
         if (grossInput) grossInput.value = finalGross;
@@ -1230,6 +1336,9 @@
         const kemasanKondisi = document.getElementById('inputKemasanKondisi')?.value || 'OK';
 
         injectHiddenInput('nama_jenis', curNamaJenis);
+        if (window.qcConfig?.isEdit && window.qcConfig?.editQcItem?.qcdtl_id) {
+            injectHiddenInput('items[0][qcdtl_id]', window.qcConfig.editQcItem.qcdtl_id);
+        }
         injectHiddenInput('items[0][barang_id]', bId);
         injectHiddenInput('items[0][qty_timbang_gross]', finalGross);
         injectHiddenInput('items[0][qty_reject]', reject);
@@ -1297,18 +1406,28 @@
             window.setPlastikSatuan(initSatuanInput.value);
         }
 
-        // 2. Pulihkan draft data isian jika ada
-        const hasDraft = restorePlastikDraft();
+        // 2. Pulihkan draft data isian jika mode Create
+        const hasDraft = window.qcConfig?.isEdit ? false : restorePlastikDraft();
 
         // 3. Jika tidak ada draft tapi ada PO terpilih di form, inisialisasi PO
         const poSelect = document.getElementById('poSelect');
         if (!hasDraft) {
             if (poSelect && poSelect.value) {
-                window.onPoSelected(poSelect);
+                if (window.qcConfig?.isEdit && window.qcConfig?.editQcItem) {
+                    const poData = window.qcConfig?.poList?.[poSelect.value] || window.appConfig?.poListData?.[poSelect.value];
+                    if (poData) {
+                        if (poData.items && poData.items.length > 0) {
+                            renderPoItemsCards(poData.items, window.qcConfig.editQcItem.podtl_id || poData.items[0].podtl_id);
+                        }
+                        window.togglePlastikPoLockFields(true, poData);
+                    }
+                } else {
+                    window.onPoSelected(poSelect);
+                }
             } else {
                 window.togglePlastikPoLockFields(false);
                 const bSel = document.getElementById('plastikBarangSelect');
-                if (bSel) window.onPlastikBarangChanged(bSel);
+                if (bSel && !window.qcConfig?.isEdit) window.onPlastikBarangChanged(bSel);
             }
         } else {
             if (poSelect && poSelect.value) {
@@ -1331,9 +1450,9 @@
         }
 
         if (targetTab === 2) {
-            window.switchPlastikTab(2, true); // true = lewati validasi saat restore
+            window.switchPlastikTab(2, true, false);
         } else {
-            window.switchPlastikTab(1, true);
+            window.switchPlastikTab(1, true, false);
         }
 
         // 4. Pasang Event Listeners Form Autosave

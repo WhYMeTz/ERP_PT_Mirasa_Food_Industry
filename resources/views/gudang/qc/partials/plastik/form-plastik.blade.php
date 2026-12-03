@@ -42,9 +42,9 @@
 
     <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 1rem;">
         <div style="font-weight: 800; font-size: 0.825rem; color: #0f172a; margin-bottom: 0.5rem;">
-            ⚠️ KONDISI KEMASAN (Centang jika ditemukan cacat):
+            KONDISI KEMASAN (Centang jika ditemukan cacat):
         </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.75rem; font-size: 0.85rem;">
+        <div class="qc-check-grid" style="font-size: 0.85rem;">
             <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
                 <input type="checkbox" name="plastik_kemasan_kotor" value="1"> KOTOR
             </label>
@@ -62,7 +62,7 @@
 
     <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 1rem;">
         <div style="font-weight: 800; font-size: 0.85rem; color: #0f172a; margin-bottom: 0.75rem;">
-            🔬 ANALISA PARAMETER KETEBALAN &amp; KEUTUHAN
+            ANALISA PARAMETER KETEBALAN &amp; KEUTUHAN
         </div>
         <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
             <thead>
@@ -97,7 +97,7 @@
 
     <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 1rem;">
         <div style="font-weight: 800; font-size: 0.85rem; color: #0f172a; margin-bottom: 0.5rem;">
-            ⚖️ KUANTITAS DITERIMA DI PABRIK
+            KUANTITAS DITERIMA DI PABRIK
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem;">
             <div>
@@ -120,10 +120,10 @@
             <span style="font-weight: 900; font-size: 0.95rem; color: #0f172a;">KESIMPULAN QC :</span>
             <div style="display: flex; gap: 1.5rem;">
                 <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 800; color: #15803d; cursor: pointer;">
-                    <input type="radio" name="plastik_kesimpulan" value="TERIMA" checked> ✅ TERIMA
+                    <input type="radio" name="plastik_kesimpulan" value="TERIMA" checked> TERIMA
                 </label>
                 <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 800; color: #dc2626; cursor: pointer;">
-                    <input type="radio" name="plastik_kesimpulan" value="TOLAK"> ❌ TOLAK
+                    <input type="radio" name="plastik_kesimpulan" value="TOLAK"> TOLAK
                 </label>
             </div>
         </div>

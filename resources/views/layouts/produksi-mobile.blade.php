@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="{{ asset('css/gudang/qc/qc-layout.css') }}?v={{ filemtime(public_path('css/gudang/qc/qc-layout.css')) }}">
     <style>
         .qc-appbar-inner { max-width: 580px; margin: 0 auto; gap: 0.5rem; }
@@ -56,7 +56,7 @@
 
     {{-- KONTEN UTAMA --}}
     <main class="qc-main-content">
-        @if (session('success'))
+        @if (session('success') && !request()->routeIs('produksi.mobile'))
             <div class="alert-qc alert-qc-success">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <div>{{ session('success') }}</div>

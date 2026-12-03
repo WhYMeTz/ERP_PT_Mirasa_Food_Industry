@@ -40,16 +40,6 @@
 
                 {{-- ==================== MODE 1: WIP CURAH / NON-IFM ==================== --}}
                 <div id="sectionAssignCurah" style="display: block;">
-                    {{-- Switcher Tipe Penomoran Curah: Format Tanggal PT Mirasa vs Manual Lot --}}
-                    <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-                        <button type="button" id="btnTabCurahTanggal" onclick="setCurahBatchType('tanggal')" style="flex: 1; padding: 0.45rem 0.75rem; font-size: 0.8rem; font-weight: 700; border-radius: 6px; border: 1.5px solid #0284c7; background: #e0f2fe; color: #0369a1; cursor: pointer; transition: all 0.15s ease;">
-                            Format Tanggal Standar
-                        </button>
-                        <button type="button" id="btnTabCurahCustom" onclick="setCurahBatchType('custom')" style="flex: 1; padding: 0.45rem 0.75rem; font-size: 0.8rem; font-weight: 600; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #64748b; cursor: pointer; transition: all 0.15s ease;">
-                            Kode Lot Manual
-                        </button>
-                    </div>
-
                     {{-- Field Opsi Tanggal --}}
                     <div id="fieldCurahTanggalWrap" style="margin-bottom: 1rem;">
                         <label for="assign_tgl_batch" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
@@ -57,14 +47,6 @@
                         </label>
                         <input type="date" name="tgl_batch" id="assign_tgl_batch" class="form-control" value="{{ date('Y-m-d') }}" onchange="calculateAssignBatchPreview()" style="font-weight: 600;">
                         <small style="color: #64748b; font-size: 0.725rem; margin-top: 0.25rem; display: block;">Format standar PT Mirasa: <code>DD MM YYYY</code> (Contoh: 30 11 2026).</small>
-                    </div>
-
-                    {{-- Field Opsi Manual --}}
-                    <div id="fieldCurahCustomWrap" style="display: none; margin-bottom: 1rem;">
-                        <label for="assign_custom_batch_no" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
-                            Kode Batch / Lot Manual <span style="color: #ef4444;">*</span>
-                        </label>
-                        <input type="text" name="custom_batch_no" id="assign_custom_batch_no" class="form-control" placeholder="Contoh: LOT-ASB-01 atau ASB-261130" oninput="calculateAssignBatchPreview()" style="font-family: monospace; font-weight: 700; text-transform: uppercase;">
                     </div>
 
                     {{-- Exp Date Curah --}}

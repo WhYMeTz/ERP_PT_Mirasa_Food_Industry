@@ -2369,6 +2369,12 @@ class ProduksiService
                 $detail->verif_at = now();
                 $detail->verif_catatan = $catatan ?: 'Diminta cek ulang timbangan oleh gudang.';
                 $detail->save();
+            } elseif ($aksi === 'PENDING') {
+                $detail->verif_status = 'PENDING';
+                $detail->verif_by = null;
+                $detail->verif_at = null;
+                $detail->verif_catatan = null;
+                $detail->save();
             } else {
                 $qtySetor = $detail->qty_hasil > 0 ? (float) $detail->qty_hasil : (float) $detail->qty_kg;
                 $qtyTerima = array_key_exists('qty_terima', $payload) && $payload['qty_terima'] !== '' && $payload['qty_terima'] !== null
@@ -2531,6 +2537,15 @@ class ProduksiService
 
         if ($totalCount > 0 && $verifiedCount === $totalCount) {
             $produksi->status_cd = 'POSTED';
+
+            // Sinkronkan total_wip_qty ke angka penerimaan aktual gudang agar HPP mengacu pada stok riil masuk gudang
+            $totalTerimaKg = (float) $details->sum(function ($d) {
+                $qtySetor = $d->qty_hasil > 0 ? (float) $d->qty_hasil : (float) $d->qty_kg;
+                $qtyTerima = $d->qty_terima_gudang !== null ? (float) $d->qty_terima_gudang : $qtySetor;
+                $ratio = ($qtySetor > 0 && (float) $d->qty_kg > 0) ? ((float) $d->qty_kg / $qtySetor) : 1;
+                return round($qtyTerima * $ratio, 2);
+            });
+            $produksi->total_wip_qty = round($totalTerimaKg, 2);
         } elseif ($verifiedCount > 0) {
             $produksi->status_cd = 'PARTIAL_VERIF';
         } else {
@@ -2648,6 +2663,17 @@ class ProduksiService
 
         if (!empty($filters['tgl_sampai'])) {
             $query->whereDate('produksi_tgl', '<=', $filters['tgl_sampai']);
+        }
+
+        if (!empty($filters['status'])) {
+            $statusFilter = strtoupper((string) $filters['status']);
+            if ($statusFilter === 'BELUM_VERIF') {
+                $query->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF']);
+            } elseif ($statusFilter === 'REVISI') {
+                $query->whereHas('details', fn($d) => $d->where('verif_status', 'REVISI'));
+            } elseif (in_array($statusFilter, ['PENDING_VERIF', 'PARTIAL_VERIF', 'POSTED'])) {
+                $query->where('status_cd', $statusFilter);
+            }
         }
 
         if (!empty($filters['pabrik']) && in_array(strtoupper($filters['pabrik']), ['MFI', 'BMB', 'BARAT', 'TIMUR'])) {
@@ -2806,6 +2832,17 @@ class ProduksiService
 
         if (!empty($filters['tgl_sampai'])) {
             $query->whereDate('produksi_tgl', '<=', $filters['tgl_sampai']);
+        }
+
+        if (!empty($filters['status'])) {
+            $statusFilter = strtoupper((string) $filters['status']);
+            if ($statusFilter === 'BELUM_VERIF') {
+                $query->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF']);
+            } elseif ($statusFilter === 'REVISI') {
+                $query->whereHas('details', fn($d) => $d->where('verif_status', 'REVISI'));
+            } elseif (in_array($statusFilter, ['PENDING_VERIF', 'PARTIAL_VERIF', 'POSTED'])) {
+                $query->where('status_cd', $statusFilter);
+            }
         }
 
         if (!empty($filters['pabrik']) && in_array(strtoupper($filters['pabrik']), ['MFI', 'BMB', 'BARAT', 'TIMUR'])) {

@@ -19,7 +19,7 @@
 
     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
         <a href="{{ route('produksi.export-hasil', request()->all()) }}" 
-           class="btn-export-excel" 
+           class="btn-pill-outline" 
            title="Download data hasil produksi format Excel (.xlsx)">
             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Export Excel</span>
@@ -27,24 +27,16 @@
 
         <button type="button" 
                 onclick="openModalImportHasil()" 
-                class="btn-import-excel" 
+                class="btn-pill-outline" 
                 title="Import data hasil produksi dari berkas Excel">
             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
             <span>Import Excel</span>
         </button>
 
         @if(Auth::user()->canCreateProduksi())
-            <a href="{{ route('produksi.mobile') }}"
-               class="btn btn-secondary"
-               style="font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; display: inline-flex; align-items: center; gap: 0.35rem; border-color: #0f172a; color: #0f172a;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                <span>Mode Mobile (HP)</span>
-            </a>
-
             <a href="{{ route('produksi.create') }}" 
-               class="btn btn-primary" 
-               style="background: #0f172a; border-color: #0f172a; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; display: inline-flex; align-items: center; gap: 0.35rem;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+               class="btn-pill-dark">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Catat Hasil Produksi</span>
             </a>
         @endif
@@ -171,37 +163,114 @@
         </div>
     </div>
 
-    {{-- FILTER CARD ENTERPRISE (TERPUSAT & ERGONOMIS) --}}
-    <div class="filter-card">
-        <form method="GET" action="{{ route('produksi.index') }}">
-            <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'ALL' }}">
-            <div class="filter-grid" style="grid-template-columns: 2fr 1fr 1fr auto;">
-                <div>
-                    <label class="filter-label">Pencarian Pintar</label>
-                    <input type="text" name="search" class="filter-input" placeholder="Cari No. Produksi, Kode/Nama Barang, Batch, Gudang, atau Lini..." value="{{ request('search') }}">
-                </div>
-
-                <div>
-                    <label class="filter-label">Tanggal Dari</label>
-                    <input type="date" name="tgl_dari" class="filter-input" value="{{ request('tgl_dari') }}">
-                </div>
-
-                <div>
-                    <label class="filter-label">Tanggal Sampai</label>
-                    <input type="date" name="tgl_sampai" class="filter-input" value="{{ request('tgl_sampai') }}">
-                </div>
-
-                <div style="display: flex; gap: 0.4rem;">
-                    <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; padding: 0.45rem 0.95rem; font-size: 0.825rem; white-space: nowrap;">
-                        Terapkan Filter
-                    </button>
-                    <a href="{{ route('produksi.index', ['pabrik' => $pabrikFilter ?? 'ALL']) }}" class="btn btn-secondary" style="padding: 0.45rem 0.75rem; font-size: 0.825rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
-                        Reset
-                    </a>
+    {{-- CONTROL BAR & FILTER (SERAGAM DENGAN PO) --}}
+    @php
+        $todayStr = now()->format('Y-m-d');
+        $sevenDaysAgoStr = now()->subDays(6)->format('Y-m-d');
+        $monthStartStr = now()->startOfMonth()->format('Y-m-d');
+        $monthEndStr = now()->endOfMonth()->format('Y-m-d');
+        $curDari = request('tgl_dari');
+        $curSampai = request('tgl_sampai');
+        $curPeriode = 'custom';
+        if (empty($curDari) && empty($curSampai)) {
+            $curPeriode = 'all';
+        } elseif ($curDari === $todayStr && $curSampai === $todayStr) {
+            $curPeriode = 'today';
+        } elseif ($curDari === $sevenDaysAgoStr && $curSampai === $todayStr) {
+            $curPeriode = '7d';
+        } elseif ($curDari === $monthStartStr && $curSampai === $monthEndStr) {
+            $curPeriode = 'month';
+        }
+        $curStatus = strtoupper((string) request('status', ''));
+        $baseStatusQuery = request()->except('status', 'page');
+        $sc = $statusCounts ?? ['ALL' => $totalCount, 'BELUM_VERIF' => 0, 'REVISI' => 0, 'POSTED' => 0];
+        $hasAnyFilter = !empty(request('search')) || !empty($curDari) || !empty($curSampai) || !empty($curStatus);
+    @endphp
+    <div class="card" style="margin-bottom: 1.25rem; overflow: hidden;">
+        <div class="po-control-bar">
+            {{-- Tabs Status Verifikasi Row --}}
+            <div class="po-tabs-row">
+                <div class="po-status-pills">
+                    @foreach([
+                        ['key' => '',            'label' => 'Semua',            'count' => $sc['ALL'] ?? 0,         'badgeClass' => ''],
+                        ['key' => 'BELUM_VERIF', 'label' => 'Belum Verifikasi', 'count' => $sc['BELUM_VERIF'] ?? 0, 'badgeClass' => (($sc['BELUM_VERIF'] ?? 0) > 0 ? 'badge-amber-alert' : 'badge-amber')],
+                        ['key' => 'REVISI',      'label' => 'Perlu Cek Ulang',  'count' => $sc['REVISI'] ?? 0,      'badgeClass' => (($sc['REVISI'] ?? 0) > 0 ? 'badge-red-alert' : '')],
+                        ['key' => 'POSTED',      'label' => 'Terverifikasi',    'count' => $sc['POSTED'] ?? 0,      'badgeClass' => ''],
+                    ] as $stPill)
+                        @php
+                            $isStActive = $curStatus === $stPill['key'];
+                            $pillParams = $stPill['key'] === '' ? $baseStatusQuery : array_merge($baseStatusQuery, ['status' => $stPill['key']]);
+                        @endphp
+                        <a href="{{ route('produksi.index', $pillParams) }}"
+                           class="po-status-tab {{ $isStActive ? 'active' : '' }}">
+                            <span>{{ $stPill['label'] }}</span>
+                            <span class="badge-count {{ $stPill['badgeClass'] }}">{{ number_format((int) $stPill['count'], 0, ',', '.') }}</span>
+                        </a>
+                    @endforeach
                 </div>
             </div>
-        </form>
+
+            {{-- Filter Form Row --}}
+            <form method="GET" action="{{ route('produksi.index') }}" id="produksiFilterForm" class="po-filter-form">
+                <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'ALL' }}">
+                <input type="hidden" name="status" value="{{ request('status') }}">
+
+                <div class="po-search-wrapper">
+                    <span class="po-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </span>
+                    <input type="text"
+                           name="search"
+                           value="{{ request('search') }}"
+                           placeholder="Cari No. Produksi, Kode/Nama Barang, Batch, Gudang, atau Lini..."
+                           class="po-search-input">
+                </div>
+
+                <select class="po-select-control" onchange="applyQuickPeriode(this.value)" title="Periode Cepat">
+                    <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>
+                    <option value="today" {{ $curPeriode === 'today' ? 'selected' : '' }}>Hari Ini</option>
+                    <option value="7d" {{ $curPeriode === '7d' ? 'selected' : '' }}>7 Hari Terakhir</option>
+                    <option value="month" {{ $curPeriode === 'month' ? 'selected' : '' }}>Bulan Ini</option>
+                    @if($curPeriode === 'custom')
+                        <option value="custom" selected>Rentang Kustom</option>
+                    @endif
+                </select>
+
+                <input type="date" name="tgl_dari" id="filterTglDari" class="po-date-control" value="{{ request('tgl_dari') }}" title="Tanggal Dari">
+                <input type="date" name="tgl_sampai" id="filterTglSampai" class="po-date-control" value="{{ request('tgl_sampai') }}" title="Tanggal Sampai">
+
+                <button type="submit" class="btn-po-filter">Filter</button>
+                @if($hasAnyFilter)
+                    <a href="{{ route('produksi.index', ['pabrik' => $pabrikFilter ?? 'ALL']) }}" class="btn-po-reset">Reset</a>
+                @endif
+            </form>
+        </div>
     </div>
+
+    <script>
+        function applyQuickPeriode(val) {
+            const dari = document.getElementById('filterTglDari');
+            const sampai = document.getElementById('filterTglSampai');
+            const form = document.getElementById('produksiFilterForm');
+            if (!dari || !sampai || !form) return;
+            if (val === 'all') {
+                dari.value = '';
+                sampai.value = '';
+            } else if (val === 'today') {
+                dari.value = '{{ $todayStr }}';
+                sampai.value = '{{ $todayStr }}';
+            } else if (val === '7d') {
+                dari.value = '{{ $sevenDaysAgoStr }}';
+                sampai.value = '{{ $todayStr }}';
+            } else if (val === 'month') {
+                dari.value = '{{ $monthStartStr }}';
+                sampai.value = '{{ $monthEndStr }}';
+            }
+            if (val !== 'custom') form.submit();
+        }
+    </script>
 
     {{-- WADAH TABEL UTAMA (SERAGAM DENGAN MODUL LAIN: CARD ENTERPRISE) --}}
     <div class="card" style="margin-bottom: 1.5rem; overflow: hidden;">
@@ -234,10 +303,10 @@
                                 <div class="prod-item-header-grid">
                                     <span class="sub-col-title">Varian Produk (WIP)</span>
                                     <span class="sub-col-title">Output Fisik</span>
-                                    <span class="sub-col-title">Sisa Gudang</span>
+                                    <span class="sub-col-title">Masuk Gudang</span>
                                 </div>
                             </th>
-                            <th style="padding: 0.75rem 0.75rem; width: 140px; min-width: 130px; text-align: center;">Total Berat</th>
+                            <th style="padding: 0.75rem 0.75rem; width: 140px; min-width: 130px; text-align: center;">Total Output</th>
                             <th style="padding: 0.75rem 1rem; width: 105px; text-align: right;">Aksi</th>
                         </tr>
                     </thead>
@@ -290,6 +359,15 @@
                                             <span>&bull;</span>
                                             <span>{{ $liniClean }}</span>
                                         @endif
+                                    </div>
+                                    @php
+                                        $rawCreatorIdx = $prod->created_by;
+                                        $creatorNameIdx = (is_numeric($rawCreatorIdx) && isset($creatorMap[(int) $rawCreatorIdx]))
+                                            ? $creatorMap[(int) $rawCreatorIdx]
+                                            : ($rawCreatorIdx ?: 'Operator');
+                                    @endphp
+                                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.15rem;">
+                                        Input: <strong style="color: #334155; font-weight: 600;">{{ $creatorNameIdx }}</strong>
                                     </div>
                                     @if($prod->po_ifl_no)
                                         <div class="prod-doc-po">
@@ -357,14 +435,30 @@
                                                     @endif
                                                 </div>
 
-                                                {{-- KOLOM 3: SISA STOK GUDANG (RATA KIRI) --}}
+                                                {{-- KOLOM 3: MASUK GUDANG (RATA KIRI) --}}
                                                 <div class="prod-item-stock">
-                                                    @if($sisaStok > 0)
-                                                        <span class="badge-stock-pill" title="Sisa persediaan fisik di gudang">
-                                                            Sisa {{ number_format($sisaStok, $isDifferentUnit ? 0 : 1, ',', '.') }} {{ $isDifferentUnit ? $satuanNm : 'kg' }}
-                                                        </span>
+                                                    @php
+                                                        $vItemSts = $item->verif_status ?? 'VERIFIED';
+                                                        $selisihItem = (float) ($item->selisih_qty ?? 0);
+                                                        $qtySetorBase = $qtyTampil > 0 ? $qtyTampil : $qtyKg;
+                                                        $ratioKg = ($qtySetorBase > 0 && $qtyKg > 0) ? ($qtyKg / $qtySetorBase) : 1;
+                                                        $qtyMasukGdgKg = $item->qty_terima_gudang !== null
+                                                            ? round((float) $item->qty_terima_gudang * $ratioKg, 2)
+                                                            : $qtyKg;
+                                                    @endphp
+                                                    @if($vItemSts === 'REVISI')
+                                                        <span style="font-size: 0.72rem; color: #b91c1c; font-weight: 600;">Perlu cek ulang</span>
+                                                    @elseif($vItemSts === 'PENDING')
+                                                        <span style="font-size: 0.72rem; color: #92400e; font-weight: 600;">Belum masuk stok</span>
                                                     @else
-                                                        <span class="badge-stock-empty">Habis</span>
+                                                        <span class="badge-stock-pill" title="{{ abs($selisihItem) > 0.0001 ? ('Selisih gudang: ' . ($selisihItem > 0 ? '+' : '') . number_format($selisihItem, 2, ',', '.') . ($item->verif_catatan ? ' — ' . $item->verif_catatan : '')) : 'Jumlah yang diverifikasi masuk ke gudang (kg)' }}">
+                                                            {{ number_format($qtyMasukGdgKg, 1, ',', '.') }} kg
+                                                        </span>
+                                                        @if(abs($selisihItem) > 0.0001)
+                                                            <span style="font-size: 0.72rem; font-weight: 600; color: {{ $selisihItem < 0 ? '#b91c1c' : '#0369a1' }}; margin-left: 0.35rem; white-space: nowrap;" title="{{ $item->verif_catatan ?: 'Selisih penerimaan gudang' }}">
+                                                                Selisih {{ $selisihItem > 0 ? '+' : '' }}{{ number_format($selisihItem, 1, ',', '.') }} kg
+                                                            </span>
+                                                        @endif
                                                     @endif
                                                 </div>
                                             </div>
@@ -376,14 +470,32 @@
                                     </div>
                                 </td>
 
-                                {{-- 5. TOTAL BERAT DOKUMEN --}}
-                                <td style="padding: 0.65rem 0.75rem; width: 140px; text-align: center; vertical-align: top;">
+                                {{-- 5. TOTAL OUTPUT DOKUMEN --}}
+                                <td style="padding: 0.65rem 0.75rem; width: 150px; text-align: center; vertical-align: top;">
                                     <div class="prod-total-kg" style="text-align: center;">
                                         {{ number_format($totalDocKg, 2, ',', '.') }} <span class="prod-total-unit">kg</span>
                                     </div>
                                     <small class="prod-total-count" style="display: block; text-align: center;">
                                         {{ $prod->details->count() }} jenis output
                                     </small>
+                                    @php
+                                        $verifiedDetailsDoc = $prod->details->where('verif_status', 'VERIFIED');
+                                        $docSelisih = (float) $verifiedDetailsDoc->sum('selisih_qty');
+                                        $docMasukGdgKg = (float) $verifiedDetailsDoc->sum(function ($d) {
+                                            $qSetor = $d->qty_hasil > 0 ? (float) $d->qty_hasil : (float) $d->qty_kg;
+                                            $qTerima = $d->qty_terima_gudang !== null ? (float) $d->qty_terima_gudang : $qSetor;
+                                            $ratio = ($qSetor > 0 && (float) $d->qty_kg > 0) ? ((float) $d->qty_kg / $qSetor) : 1;
+                                            return round($qTerima * $ratio, 2);
+                                        });
+                                    @endphp
+                                    @if(abs($docSelisih) > 0.0001)
+                                        <div style="border-top: 1px dashed #cbd5e1; margin-top: 0.4rem; padding-top: 0.35rem; text-align: center;">
+                                            <div style="font-size: 0.68rem; color: #64748b; line-height: 1.2;">Masuk Gudang</div>
+                                            <div style="font-size: 0.85rem; font-weight: 700; color: #0f172a; line-height: 1.3; font-variant-numeric: tabular-nums;">
+                                                {{ number_format($docMasukGdgKg, 2, ',', '.') }} <span class="prod-total-unit">kg</span>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </td>
 
                                 {{-- 6. TOMBOL AKSI TERPADU (1 KALI PER DOKUMEN) --}}
@@ -430,15 +542,76 @@
                 </table>
             </div>
 
-            {{-- PAGINASI TABEL DOKUMEN --}}
-            <div style="padding: 0.875rem 1.25rem; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                <div style="font-size: 0.8rem; color: #64748b;">
-                    Menampilkan {{ $produksiList->firstItem() ?? 0 }} - {{ $produksiList->lastItem() ?? 0 }} dari total {{ $produksiList->total() }} dokumen produksi
+            {{-- PAGINASI TABEL DOKUMEN (SERAGAM DENGAN PO - MONOKROM HITAM) --}}
+            @if ($produksiList->total() > 0)
+                <div class="po-pagination-container">
+                    <div class="po-pagination-info">
+                        Menampilkan <strong>{{ $produksiList->firstItem() ?? 0 }}</strong> &ndash; <strong>{{ $produksiList->lastItem() ?? 0 }}</strong> dari total <strong>{{ number_format($produksiList->total(), 0, ',', '.') }}</strong> dokumen produksi
+                    </div>
+                    <div class="po-pagination-nav">
+                        @if ($produksiList->onFirstPage())
+                            <span class="po-page-btn disabled" aria-disabled="true">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                <span>Prev</span>
+                            </span>
+                        @else
+                            <a href="{{ $produksiList->appends(request()->query())->previousPageUrl() }}" class="po-page-btn" rel="prev">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                <span>Prev</span>
+                            </a>
+                        @endif
+
+                        <div class="po-page-numbers">
+                            @php
+                                $curPage = $produksiList->currentPage();
+                                $lastPg = $produksiList->lastPage();
+                                $pgStart = max(1, $curPage - 1);
+                                $pgEnd = min($lastPg, $curPage + 1);
+                                if ($curPage <= 2) {
+                                    $pgEnd = min($lastPg, 4);
+                                }
+                                if ($curPage >= $lastPg - 1) {
+                                    $pgStart = max(1, $lastPg - 3);
+                                }
+                            @endphp
+
+                            @if ($pgStart > 1)
+                                <a href="{{ $produksiList->appends(request()->query())->url(1) }}" class="po-page-number">1</a>
+                                @if ($pgStart > 2)
+                                    <span class="po-page-dots">&hellip;</span>
+                                @endif
+                            @endif
+
+                            @for ($pg = $pgStart; $pg <= $pgEnd; $pg++)
+                                @if ($pg == $curPage)
+                                    <span class="po-page-number active">{{ $pg }}</span>
+                                @else
+                                    <a href="{{ $produksiList->appends(request()->query())->url($pg) }}" class="po-page-number">{{ $pg }}</a>
+                                @endif
+                            @endfor
+
+                            @if ($pgEnd < $lastPg)
+                                @if ($pgEnd < $lastPg - 1)
+                                    <span class="po-page-dots">&hellip;</span>
+                                @endif
+                                <a href="{{ $produksiList->appends(request()->query())->url($lastPg) }}" class="po-page-number">{{ $lastPg }}</a>
+                            @endif
+                        </div>
+
+                        @if ($produksiList->hasMorePages())
+                            <a href="{{ $produksiList->appends(request()->query())->nextPageUrl() }}" class="po-page-btn" rel="next">
+                                <span>Next</span>
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                            </a>
+                        @else
+                            <span class="po-page-btn disabled" aria-disabled="true">
+                                <span>Next</span>
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                            </span>
+                        @endif
+                    </div>
                 </div>
-                <div>
-                    {{ $produksiList->links() }}
-                </div>
-            </div>
+            @endif
     </div>
 
 {{-- MODALS PARTIALS --}}

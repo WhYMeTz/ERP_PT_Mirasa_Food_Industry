@@ -11,7 +11,7 @@
 
         {{-- Baris Badge Ringkasan Output & Porsi (Tepat di Bawah Subjudul) --}}
         <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; width: 100%;">
-            <span id="badgeTotalOutputKg" style="font-size: 0.775rem; font-weight: 700; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap;">
+            <span id="badgeTotalOutputKg" style="font-size: 0.775rem; font-weight: 700; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap;">
                 Total Hasil: 0.00 kg
             </span>
             <span id="badgeRilisOutputKg" style="font-size: 0.775rem; font-weight: 700; color: #059669; background: #f0fdf4; border: 1px solid #a7f3d0; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;" title="Total hasil penggorengan yang lolos rilis">
@@ -23,7 +23,7 @@
             <span id="badgeAfkirOutputKg" style="font-size: 0.775rem; font-weight: 700; color: #dc2626; background: #fef2f2; border: 1px solid #fecaca; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;" title="Barang cacat masak yang langsung diafkir di hari itu">
                 Afkir Langsung: 0.00 kg
             </span>
-            <span id="badgeTotalPorsi" style="font-size: 0.775rem; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 1px solid #7dd3fc; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;">
+            <span id="badgeTotalPorsi" style="font-size: 0.775rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;">
                 Total Porsi: 0.00%
             </span>
             <span id="badgeBerkoOutput" style="font-size: 0.775rem; font-weight: 700; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;">
@@ -48,7 +48,7 @@
                     Tekan <kbd style="background:#e2e8f0; padding:1px 5px; border-radius:3px; font-weight:700;">Enter</kbd> untuk baris baru
                 </span>
             </div>
-            <button type="button" onclick="addFgRow()" class="btn btn-sm btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.775rem;">
+            <button type="button" onclick="addFgRow()" class="btn btn-sm btn-primary" style="background: #0f172a; border-color: #0f172a; color: #fff; padding: 0.35rem 0.75rem; font-size: 0.775rem; font-weight: 700;">
                 <span>+ Tambah Baris Hasil</span>
             </button>
         </div>
@@ -246,7 +246,7 @@
                             <input type="number" step="0.0001" min="0" name="output_items[0][qty_kg]" id="qtyKg_0" class="form-control input-fg-qty-kg calc-trigger" style="text-align: right; font-weight: 700; color: #0f172a; background: #ffffff;" placeholder="0" value="{{ old('output_items.0.qty_kg', '') }}" oninput="calcAll()">
                         </td>
                         <td style="padding: 0.5rem 0.75rem; text-align: right;">
-                            <span class="label-fg-porsi" id="porsiFg_0" style="font-weight: 700; font-size: 0.8rem; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
+                            <span class="label-fg-porsi" id="porsiFg_0" style="font-weight: 700; font-size: 0.8rem; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
                                 0,00%
                             </span>
                         </td>

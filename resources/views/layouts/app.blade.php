@@ -806,6 +806,11 @@
                         {{-- Accordion: Produksi --}}
                         @if (Auth::user()->canAccessPemakaian() || Auth::user()->canAccessProduksi())
                             @php
+                                $pendingProduksiVerifCount = Auth::user()->canAccessProduksi()
+                                    ? \App\Models\Produksi\DatProduksiHdr::where('deleted_st', false)
+                                        ->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF'])
+                                        ->count()
+                                    : 0;
                                 $isProduksiActive = request()->routeIs(
                                     'gudang.pemakaian.*',
                                     'produksi.index',
@@ -816,6 +821,7 @@
                                     'produksi.packaging.rekap*',
                                     'produksi.packaging.hpp.create',
                                     'produksi.packaging.mobile',
+                                    'produksi.mobile*',
                                     'produksi.rekap*',
                                     'produksi.hpp.create',
                                     'produksi.cng-monitoring*',
@@ -830,6 +836,9 @@
                                             d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
                                     </svg>
                                     <span class="sb-nav-label">Produksi</span>
+                                    @if ($pendingProduksiVerifCount > 0)
+                                        <span class="sb-badge sb-badge-warning sb-parent-badge">{{ $pendingProduksiVerifCount }}</span>
+                                    @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
                                     </svg>
@@ -854,6 +863,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Hasil Olahan Masak (WIP)</span>
+                                                        @if ($pendingProduksiVerifCount > 0)
+                                                            <span class="sb-badge sb-badge-warning">{{ $pendingProduksiVerifCount }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
@@ -892,6 +904,15 @@
                                                 </li>
                                             @endif
                                             @if (Auth::user()->canAccessProduksi())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('produksi.mobile') }}" target="_blank" class="sb-tree-item sb-tree-mobile {{ request()->routeIs('produksi.mobile*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Form Hasil Produksi HP</span>
+                                                        <span class="sb-pill-hp">HP</span>
+                                                    </a>
+                                                </li>
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.packaging.mobile') }}" target="_blank" class="sb-tree-item sb-tree-mobile {{ request()->routeIs('produksi.packaging.mobile') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">

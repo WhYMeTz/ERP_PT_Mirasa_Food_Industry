@@ -188,6 +188,34 @@
     </form>
 </div>
 
+{{-- POPUP SUKSES SIMPAN DATA --}}
+@if (session('success'))
+<div id="modalSuccessSave" style="display: flex; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 16px; width: 100%; max-width: 390px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden; text-align: center;">
+        <div style="padding: 1.35rem 1.25rem 0.75rem;">
+            <div style="width: 56px; height: 56px; margin: 0 auto 0.75rem; border-radius: 9999px; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center;">
+                <svg width="30" height="30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 style="margin: 0 0 0.4rem; font-size: 1.05rem; font-weight: 800; color: #0f172a;">Data Berhasil Disimpan!</h3>
+            <p style="margin: 0 0 0.85rem; font-size: 0.84rem; color: #334155; line-height: 1.5;">
+                {{ session('success') }}
+            </p>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.75rem; color: #475569;">
+                Status saat ini: <strong>Menunggu Verifikasi Gudang</strong>. Anda dapat memantau statusnya di tab <strong>Riwayat</strong>.
+            </div>
+        </div>
+        <div style="padding: 0.9rem 1.25rem 1.15rem; display: flex; gap: 0.6rem;">
+            <a href="{{ route('produksi.mobile.riwayat') }}" style="flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.84rem; font-weight: 700; text-decoration: none;">
+                Lihat Riwayat
+            </a>
+            <button type="button" onclick="document.getElementById('modalSuccessSave').style.display='none'" style="flex: 1; min-height: 44px; background: #0f172a; color: #fff; border: none; border-radius: 10px; font-size: 0.84rem; font-weight: 700; cursor: pointer;">
+                Input Lagi
+            </button>
+        </div>
+    </div>
+</div>
+@endif
+
 {{-- POPUP PERINGATAN DUPLIKAT INPUT HARI & LINI SAMA --}}
 <div id="modalDupWarning" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
     <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
@@ -245,6 +273,7 @@
         </div>
     </div>
 </template>
+@include('produksi.partials.pill-loader')
 @endsection
 
 @push('scripts')
@@ -487,6 +516,12 @@
     function confirmDupSubmit() {
         dupConfirmed = true;
         closeDupWarning();
+        const btn = document.getElementById('btnSubmitMobile');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+        }
+        showProdLoading('Menyimpan Setoran WIP');
         document.getElementById('formMobileProduksi').submit();
     }
 
@@ -508,6 +543,13 @@
             }
         }
 
+        const btn = document.getElementById('btnSubmitMobile');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Memeriksa & Menyimpan...';
+        }
+        showProdLoading('Menyimpan Setoran WIP');
+
         const tgl = document.getElementById('mobile_tgl').value;
         const pabrik = document.getElementById('mobile_pabrik').value;
         const lini = document.getElementById('mobile_lini').value;
@@ -518,12 +560,17 @@
             const json = await res.json();
 
             if (json.exists && Array.isArray(json.matches) && json.matches.length > 0) {
+                hideProdLoading();
                 document.getElementById('dupWarningText').innerHTML =
                     `Data hasil produksi untuk tanggal <strong>${tgl}</strong>, pabrik <strong>${pabrik}</strong>, dan lini <strong>${lini}</strong> sudah ada di riwayat:`;
                 document.getElementById('dupMatchList').innerHTML = json.matches.map(m =>
                     `<div>&bull; <strong>${m.produksi_no}</strong> (Shift ${m.shift_cd} &bull; ${m.total_wip_qty} kg)</div>`
                 ).join('');
                 document.getElementById('modalDupWarning').style.display = 'flex';
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Simpan Hasil Produksi';
+                }
                 return;
             }
         } catch (err) {

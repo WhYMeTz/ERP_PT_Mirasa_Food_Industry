@@ -3,7 +3,7 @@
 @section('title', 'Catat Hasil Produksi Harian - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-create.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-create.css') }}?v={{ filemtime(public_path('css/produksi/produksi-create.css')) }}">
 @endpush
 
 @section('content')
@@ -152,7 +152,7 @@
                             Tanggal Produksi <span style="color: #ef4444;">*</span>
                         </label>
                         <input type="date" name="produksi_tgl" id="produksi_tgl" class="form-control" value="{{ old('produksi_tgl', date('Y-m-d')) }}" required style="height: 38px;" onchange="updateHariLabel(); if(typeof window.fetchAndApplyProduksiNo === 'function') window.fetchAndApplyProduksiNo(this.value); fetchNextKarton(); syncLaborFromKaryawan(); fetchKursJisdor();">
-                        <div id="hariLabel" style="font-size: 0.75rem; color: #0284c7; font-weight: 600; margin-top: 0.25rem;"></div>
+                        <div id="hariLabel" style="font-size: 0.75rem; color: #475569; font-weight: 600; margin-top: 0.25rem;"></div>
                     </div>
 
                     {{-- 3. Shift Kerja Produksi --}}
@@ -253,14 +253,14 @@
                     </div>
 
                     {{-- Metrik 2: Total Output Jadi --}}
-                    <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 1rem; text-align: center;">
-                        <span style="font-size: 0.725rem; font-weight: 700; text-transform: uppercase; color: #0369a1; letter-spacing: 0.04em; display: block;">
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; text-align: center;">
+                        <span style="font-size: 0.725rem; font-weight: 700; text-transform: uppercase; color: #475569; letter-spacing: 0.04em; display: block;">
                             Total Output Hasil Jadi
                         </span>
-                        <div id="liveOutputFisik" style="font-size: 1.4rem; font-weight: 800; color: #0284c7; margin-top: 0.25rem;">
+                        <div id="liveOutputFisik" style="font-size: 1.4rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">
                             0.00 kg
                         </div>
-                        <small style="color: #0369a1; font-size: 0.7rem;">WIP Utama + Curah + Berko &amp; Remahan</small>
+                        <small style="color: #64748b; font-size: 0.7rem;">WIP Utama + Curah + Berko &amp; Remahan</small>
                     </div>
 
                     {{-- Metrik 3: Rendemen Penggorengan (Dinamis Sesuai Jenis Singkong) --}}
@@ -333,7 +333,7 @@
         {{-- ACTION BUTTONS --}}
         <div style="display: flex; justify-content: flex-end; gap: 0.75rem; align-items: center; margin-top: 1.25rem;">
             <a href="{{ route('produksi.index') }}" class="btn btn-secondary" style="padding: 0.65rem 1.25rem; font-weight: 600;">Batal</a>
-            <button type="button" onclick="openModalConfirmCreate()" class="btn btn-primary" style="padding: 0.65rem 1.5rem; font-size: 0.9rem; font-weight: 700;">
+            <button type="button" onclick="openModalConfirmCreate()" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; color: #fff; padding: 0.65rem 1.5rem; font-size: 0.9rem; font-weight: 700;">
                 Simpan Lembar Produksi Harian
             </button>
         </div>

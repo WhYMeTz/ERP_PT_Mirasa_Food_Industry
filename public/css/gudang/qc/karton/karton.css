@@ -1,191 +1,817 @@
 /* ==========================================================================
-   QC KARTON BOX SPECIFIC STYLES - PT MIRASA FOOD INDUSTRY
-   Tema Visual: Modern Warm Amber / Industrial Corrugated Box Quality (#d97706)
-   Desain Card-Based Modern & Touch-Friendly Sesuai Standar HACCP MFI
+   QC KARTON BOX MOBILE STYLES - PT MIRASA FOOD INDUSTRY
+   Mengacu penuh pada QC_MOBILE_DESIGN_SYSTEM.md (Obsidian Slate + Kraft Espresso)
+   Zero Emoji, Zero Gradient, Anti-Overflow Mobile-First (>= 48px Touch Target)
+   No. Dokumen: MFI/HACCP-04/FRM-03/031/VIII/2021
    ========================================================================== */
 
-/* 1. Inspection Time Bar Khusus Karton */
-.karton-inspection-bar {
+:root {
+    --qc-module-accent: #78350f;
+    --qc-module-accent-hover: #451a03;
+    --qc-module-tint: #fef6ee;
+    --qc-module-tint-border: #fed7aa;
+    --qc-module-tint-text: #7c2d12;
+}
+
+/* 1. GLOBAL VIEWPORT & ANTI-OVERFLOW LOCK */
+html,
+body.qc-mobile-body {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+    width: 100% !important;
+}
+
+.qc-mobile-wrapper {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 0.5rem 5.5rem 0.5rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+}
+
+/* Kunci lebar dan perilaku intrinsic input date pada Android/WebKit */
+input[type="date"],
+input[type="datetime-local"],
+.form-control[type="date"],
+.form-control[type="datetime-local"] {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+}
+
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+    text-align: left !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    min-height: 1.4em !important;
+    box-sizing: border-box !important;
+}
+
+/* 2. HEADER CARD (CLEAN ENTERPRISE SURFACE) */
+.qc-header-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1.25rem 1.35rem;
+    margin-bottom: 0.85rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.qc-header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.qc-header-main {
+    flex: 1;
+    min-width: 240px;
+}
+
+.qc-header-badges {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 0.45rem;
+}
+
+/* Titik Aksen 1: Kicker Badge */
+.qc-kicker-badge {
+    background-color: var(--qc-module-tint, #fef6ee);
+    border: 1px solid var(--qc-module-tint-border, #fed7aa);
+    color: var(--qc-module-tint-text, #7c2d12);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.qc-doc-badge {
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+}
+
+.qc-header-title {
+    font-size: 1.35rem;
+    font-weight: 900;
+    color: #0f172a;
+    margin: 0 0 0.2rem 0;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+.qc-header-sub {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.qc-header-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.btn-qc-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0.45rem 0.85rem;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 700;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.btn-qc-outline:hover {
+    border-color: #94a3b8;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.btn-qc-outline.primary {
+    border-color: var(--qc-module-accent, #78350f);
+    background: var(--qc-module-accent, #78350f);
+    color: #ffffff;
+}
+
+.btn-qc-outline.primary:hover {
+    background: var(--qc-module-accent-hover, #451a03);
+    border-color: var(--qc-module-accent-hover, #451a03);
+}
+
+/* 3. SELECTOR KOMODITAS */
+.qc-komoditas-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.qc-komoditas-label {
+    font-size: 0.725rem;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.5rem;
+}
+
+.qc-komoditas-pills {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 0.4rem;
+}
+
+.komoditas-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    font-size: 0.825rem;
+    font-weight: 700;
+    padding: 0.5rem 0.4rem;
+    border-radius: 8px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    text-align: center;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.komoditas-pill:hover {
+    border-color: #94a3b8;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+/* Titik Aksen 2: Komoditas Pill Aktif */
+.komoditas-pill.active {
+    background-color: var(--qc-module-accent, #78350f);
+    border-color: var(--qc-module-accent, #78350f);
+    color: #ffffff;
+    font-weight: 800;
+}
+
+/* 4. STICKY TAB NAVIGATION (KARTON 2 TAB) */
+#qcTabNav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(248, 250, 252, 0.82);
+    backdrop-filter: blur(24px) saturate(190%);
+    padding: 0.35rem 0;
+}
+
+#qcTabNav.qc-tab-2col {
+    grid-template-columns: repeat(2, 1fr) !important;
+}
+
+#qcTabNav .btn {
+    border-radius: 10px;
+    font-size: 0.825rem;
+    font-weight: 700;
+    padding: 0.75rem 0.5rem;
+    text-align: center;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    cursor: pointer;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    transition: all 0.15s ease;
+}
+
+/* Titik Aksen 3: Tab Aktif & Card Step Badge */
+#qcTabNav .btn.active-tab-btn {
+    background-color: var(--qc-module-accent, #78350f) !important;
+    border-color: var(--qc-module-accent, #78350f) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+}
+
+.card-step-badge {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background-color: var(--qc-module-accent, #78350f);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 0.825rem;
+    flex-shrink: 0;
+}
+
+.card-step-tag {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+/* Titik Aksen 4: Garis Aksen Kiri Inspection Bar */
+.qc-inspection-bar {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-left: 4px solid var(--qc-module-accent, #78350f);
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #fffbeb;
-    border: 1.5px solid #fde68a;
-    border-radius: 12px;
-    padding: 0.75rem 1rem;
-    box-shadow: 0 1px 3px rgba(217, 119, 6, 0.05);
+    gap: 0.75rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
-.karton-inspection-bar .inspection-bar-left {
+.inspection-bar-left {
     display: flex;
     align-items: center;
     gap: 0.75rem;
 }
 
-.karton-inspection-bar .inspection-bar-icon {
-    font-size: 1.35rem;
+.inspection-bar-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
-.karton-inspection-bar .inspection-bar-label {
-    font-size: 0.72rem;
+.inspection-bar-label {
+    font-size: 0.725rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.inspection-bar-val {
+    font-size: 0.85rem;
     font-weight: 800;
-    color: #92400e;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    color: #0f172a;
 }
 
-.karton-inspection-bar .inspection-bar-val {
-    font-size: 0.875rem;
-    font-weight: 800;
-    color: #451a03;
-}
-
-.karton-inspection-bar .inspection-bar-badge {
-    background: #fef3c7;
-    color: #b45309;
-    border: 1px solid #fcd34d;
+.inspection-bar-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
     font-size: 0.725rem;
     font-weight: 800;
-    padding: 0.25rem 0.65rem;
-    border-radius: 20px;
-    letter-spacing: 0.04em;
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
 }
 
-/* 2. Subcard Kelompok Field Khusus Karton */
-.karton-subcard {
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 0.95rem 1.15rem;
+/* 5. FORM GRID & INPUT CONTROLS */
+.qc-grid-2col {
     display: flex;
     flex-direction: column;
     gap: 0.85rem;
+    align-items: stretch;
+    width: 100%;
+    box-sizing: border-box;
 }
 
-.karton-subcard.amber-accent {
+@media (min-width: 769px) {
+    .qc-grid-2col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.85rem;
+    }
+}
+
+.qc-grid-2col > *,
+.qc-grid-2col > .form-group {
+    min-width: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    margin-bottom: 0 !important;
+}
+
+.qc-field-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-height: 1.85rem;
+    margin-bottom: 0.35rem;
+    gap: 0.35rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.qc-field-label {
+    font-weight: 800;
+    font-size: 0.825rem;
+    color: #0f172a;
+    line-height: 1.25;
+    margin: 0;
+}
+
+.input-suffix-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.input-suffix-wrap input {
+    padding-right: 3rem !important;
+}
+
+.input-suffix-text {
+    position: absolute;
+    right: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #64748b;
+    pointer-events: none;
+    text-transform: uppercase;
+}
+
+/* 6. CHECKLIST 2 KOLOM ANTI-COLLAPSE */
+.qc-check-grid,
+.modern-checklist-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+@media (max-width: 500px) {
+    .qc-check-grid,
+    .modern-checklist-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.45rem !important;
+    }
+}
+
+/* 7. SUBCARD & SATUAN TOGGLE PILLS */
+.karton-subcard {
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.qc-subcard-title,
+.karton-subcard-title {
+    font-size: 0.725rem;
+    font-weight: 800;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.satuan-toggle-pills {
+    display: inline-flex;
+    align-items: center;
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+}
+
+.btn-satuan-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.75rem;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #475569;
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+    line-height: 1.2;
+}
+
+.btn-satuan-pill.active {
+    background-color: var(--qc-module-accent, #78350f);
+    color: #ffffff;
+    font-weight: 800;
+}
+
+/* 8. PO MULTI-ITEM SELECTOR (HEADER + 3-COL METRICS STRIP) */
+.po-items-list-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.po-item-card {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 0.75rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.po-item-card:hover {
+    border-color: #94a3b8;
+    background: #f8fafc;
+}
+
+.po-item-card.is-active {
+    border: 2px solid var(--qc-module-accent, #78350f);
+    background: var(--qc-module-tint, #fef6ee);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.po-item-card.is-completed {
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+
+.po-item-card.is-completed.is-active {
+    border: 2px solid #16a34a;
+    background: #f0fdf4;
+}
+
+.po-item-card.is-partial {
     background: #fffbeb;
     border-color: #fde68a;
 }
 
-.karton-subcard-title {
-    font-size: 0.8rem;
-    font-weight: 800;
-    color: #b45309;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
+.po-item-card.is-partial.is-active {
+    border: 2px solid #d97706;
+    background: #fffbeb;
 }
 
-/* 3. Card Step Badge Warna Amber */
-.card-step-badge.amber {
-    background: #d97706;
-    color: #ffffff;
-}
-
-/* ==========================================================================
-   4. STANDAR TRANSPORTASI & JAMINAN HALAL CARDS
-   ========================================================================== */
-
-/* Radio Card Transportasi */
-.transport-radio-card {
+.po-item-header {
     display: flex;
     align-items: flex-start;
-    gap: 0.85rem;
+    justify-content: space-between;
+    gap: 0.65rem;
+    width: 100%;
+}
+
+.po-item-header-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.po-item-radio-circle {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #94a3b8;
     background: #ffffff;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 0.85rem 1rem;
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    box-sizing: border-box;
+}
+
+.po-item-card.is-active .po-item-radio-circle {
+    border-color: var(--qc-module-accent, #78350f);
+}
+
+.po-item-card.is-active .po-item-radio-circle::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--qc-module-accent, #78350f);
+    display: block;
+}
+
+.po-item-check-icon {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #16a34a;
+    margin-top: 1px;
+}
+
+.po-item-title {
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.po-item-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    flex-shrink: 0;
+}
+
+.po-item-badge.badge-completed {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+}
+
+.po-item-badge.badge-partial {
+    background: #fef3c7;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.po-item-badge.badge-pending {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+
+.po-item-metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.45rem 0.6rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.po-item-card.is-active .po-item-metrics-strip {
+    background: #ffffff;
+    border-color: var(--qc-module-tint-border, #fed7aa);
+}
+
+.po-item-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.po-item-metric-lbl {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.po-item-metric-val {
+    font-size: 0.775rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.po-item-metric-val.text-tested {
+    color: var(--qc-module-accent, #78350f);
+}
+
+.po-item-metric-val.text-sisa {
+    color: #b45309;
+}
+
+.po-item-metric-val.text-done {
+    color: #166534;
+}
+
+/* 9. TRANSPORTASI & JAMINAN HALAL */
+.transport-radio-card {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    padding: 0.9rem 1rem !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 0.75rem !important;
+    cursor: pointer !important;
+    user-select: none !important;
+    transition: all 0.15s ease !important;
 }
 
 .transport-radio-card:hover {
-    border-color: #cbd5e1;
-    background: #fafafa;
+    border-color: #94a3b8 !important;
+    background: #f8fafc !important;
 }
 
-.transport-radio-card.active {
-    background: #fffbeb;
-    border-color: #d97706;
-    box-shadow: 0 0 0 1px #d97706, 0 2px 4px rgba(217, 119, 6, 0.08);
+.transport-radio-card.active,
+.transport-radio-card:has(input:checked) {
+    background: var(--qc-module-tint, #fef6ee) !important;
+    border: 2px solid var(--qc-module-accent, #78350f) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
 }
 
-.transport-radio-card.active.is-danger {
-    background: #fef2f2;
-    border-color: #ef4444;
-    box-shadow: 0 0 0 1px #ef4444, 0 2px 4px rgba(239, 68, 68, 0.08);
+.transport-radio-card.is-danger.active,
+.transport-radio-card.is-danger:has(input:checked) {
+    background: #fef2f2 !important;
+    border: 2px solid #dc2626 !important;
+}
+
+.transport-radio-card input[type="radio"] {
+    width: 18px !important;
+    height: 18px !important;
+    margin-top: 2px !important;
+    accent-color: var(--qc-module-accent, #78350f) !important;
+    cursor: pointer !important;
+    flex-shrink: 0 !important;
+}
+
+.transport-radio-card.is-danger input[type="radio"] {
+    accent-color: #dc2626 !important;
 }
 
 .transport-card-text {
-    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
 }
 
 .transport-card-title {
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     font-weight: 800;
-    line-height: 1.3;
-    margin-bottom: 0.2rem;
+    color: #0f172a;
+}
+
+.transport-radio-card.is-danger .transport-card-title {
+    color: #991b1b;
 }
 
 .transport-card-desc {
-    font-size: 0.775rem;
+    font-size: 0.725rem;
     color: #64748b;
-    line-height: 1.35;
 }
 
-/* 5. HALAL Q&A ROW CARDS */
 .halal-qa-row {
     background: #ffffff;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 1.05rem 1.15rem;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 0.75rem !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-    transition: all 0.2s ease;
-}
-
-.halal-qa-row:hover {
-    border-color: #cbd5e1;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
 }
 
 .halal-qa-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 0.85rem;
+    gap: 0.65rem;
 }
 
 .halal-qa-info {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.15rem;
     flex: 1;
 }
 
 .halal-qa-title {
-    font-size: 0.875rem;
+    font-size: 0.85rem;
     font-weight: 800;
     color: #0f172a;
     line-height: 1.35;
 }
 
 .halal-qa-sub {
-    font-size: 0.75rem;
+    font-size: 0.725rem;
     color: #64748b;
     line-height: 1.3;
 }
 
-/* Segmented Toggle Pill [ Tidak ] [ Ya ] */
 .segmented-toggle {
     display: inline-flex;
     background: #f1f5f9;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
     padding: 3px;
     gap: 3px;
     flex-shrink: 0;
@@ -194,52 +820,59 @@
 .segmented-toggle-btn {
     border: none;
     background: transparent;
-    padding: 0.4rem 0.85rem;
-    border-radius: 8px;
-    font-size: 0.825rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
     font-weight: 800;
     color: #64748b;
     cursor: pointer;
     transition: all 0.15s ease;
+    min-height: 36px;
 }
 
 .segmented-toggle-btn.active.ok {
-    background: #d97706;
+    background: var(--qc-module-accent, #78350f);
     color: #ffffff;
-    box-shadow: 0 2px 4px rgba(217, 119, 6, 0.25);
 }
 
 .segmented-toggle-btn.active.danger {
     background: #dc2626;
     color: #ffffff;
-    box-shadow: 0 2px 4px rgba(220, 38, 38, 0.25);
 }
 
-/* ==========================================================================
-   6. CHECKLIST MODERN KHUSUS TAB 2 (RAW MATERIAL, KEMASAN & CACAT)
-   ========================================================================== */
+/* Override radio & checkbox global agar mengikuti tema aksen modul */
+input[type="radio"],
+input[type="checkbox"] {
+    accent-color: var(--qc-module-accent, #78350f) !important;
+}
 
-/* Modern Choice Buttons (OK vs TDK STD) */
+.is-danger input[type="radio"],
+.is-danger input[type="checkbox"] {
+    accent-color: #dc2626 !important;
+}
+
+/* 10. TAB 2: CHOICE BUTTONS (OK vs TDK STD), CHECKLIST CACAT & PARAMETER */
 .modern-choice-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
+    gap: 0.65rem;
 }
 
 .modern-choice-btn {
+    min-height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    border-radius: 12px;
+    gap: 0.45rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
     border: 1.5px solid #cbd5e1;
     background: #ffffff;
     color: #475569;
-    font-size: 0.875rem;
+    font-size: 0.825rem;
     font-weight: 800;
     cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.15s ease;
     user-select: none;
 }
 
@@ -249,71 +882,49 @@
 }
 
 .modern-choice-btn.active.ok {
-    background: #f0fdf4;
-    border-color: #059669;
-    color: #059669;
-    box-shadow: 0 0 0 1px #059669, 0 2px 4px rgba(5, 150, 105, 0.12);
+    background: var(--qc-module-tint, #fef6ee);
+    border: 2px solid var(--qc-module-accent, #78350f);
+    color: var(--qc-module-tint-text, #7c2d12);
 }
 
 .modern-choice-btn.active.danger {
     background: #fef2f2;
-    border-color: #dc2626;
-    color: #dc2626;
-    box-shadow: 0 0 0 1px #dc2626, 0 2px 4px rgba(220, 38, 38, 0.12);
-}
-
-/* Modern Checkbox Cards untuk Cacat Kemasan: KOTOR, APEK, BASAH, JAMUR, SOBEK / PENYOK */
-.modern-checklist-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-@media (min-width: 480px) {
-    .modern-checklist-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
+    border: 2px solid #dc2626;
+    color: #991b1b;
 }
 
 .modern-check-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    min-height: 48px;
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 0.65rem 0.75rem;
+    border-radius: 8px;
+    padding: 0.65rem 0.85rem;
     cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.15s ease;
     user-select: none;
-    min-width: 0;
     box-sizing: border-box;
-    overflow: hidden;
 }
 
 .modern-check-card:hover {
     border-color: #94a3b8;
-    background: #fafafa;
+    background: #f8fafc;
 }
 
 .modern-check-label {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 0.8rem;
+    gap: 0.5rem;
+    font-size: 0.825rem;
     font-weight: 800;
     color: #1e293b;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .modern-check-indicator {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 6px;
     border: 1.5px solid #94a3b8;
     background: #ffffff;
@@ -333,12 +944,11 @@
 
 .modern-check-card.is-checked {
     background: #fef2f2;
-    border-color: #ef4444;
-    box-shadow: 0 0 0 1px #ef4444, 0 2px 4px rgba(239, 68, 68, 0.1);
+    border: 2px solid #dc2626;
 }
 
 .modern-check-card.is-checked .modern-check-label {
-    color: #b91c1c;
+    color: #991b1b;
 }
 
 .modern-check-card.is-checked .modern-check-indicator {
@@ -347,48 +957,7 @@
     color: #ffffff;
 }
 
-/* Kesimpulan Card Radio Modern */
-.kesimpulan-radio-wrap {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.85rem;
-}
-
-.kesimpulan-radio-card {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.65rem;
-    padding: 0.95rem 1.25rem;
-    border-radius: 12px;
-    border: 2px solid #cbd5e1;
-    background: #ffffff;
-    cursor: pointer;
-    font-size: 1rem;
-    font-weight: 900;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    user-select: none;
-}
-
-.kesimpulan-radio-card:hover {
-    border-color: #94a3b8;
-}
-
-.kesimpulan-radio-card.active.terima {
-    background: #f0fdf4;
-    border-color: #059669;
-    color: #059669;
-    box-shadow: 0 0 0 1px #059669, 0 3px 8px rgba(5, 150, 105, 0.15);
-}
-
-.kesimpulan-radio-card.active.tolak {
-    background: #fef2f2;
-    border-color: #dc2626;
-    color: #dc2626;
-    box-shadow: 0 0 0 1px #dc2626, 0 3px 8px rgba(220, 38, 38, 0.15);
-}
-
-/* 7. Parameter Analysis Spacious Mobile Cards */
+/* Parameter Analysis Cards */
 .param-analysis-wrap {
     display: flex;
     flex-direction: column;
@@ -398,15 +967,14 @@
 .param-item-card {
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
-    border-radius: 12px;
+    border-radius: 10px;
     padding: 0.85rem 1rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-    transition: all 0.2s ease;
+    transition: all 0.15s ease;
 }
 
 .param-item-card:focus-within {
-    border-color: #d97706;
-    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12);
+    border-color: var(--qc-module-accent, #78350f);
+    box-shadow: 0 0 0 3px rgba(120, 53, 15, 0.15);
 }
 
 .param-item-header {
@@ -434,9 +1002,9 @@
     gap: 0.35rem;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #b45309;
-    background: #fef3c7;
-    border: 1px solid #fde68a;
+    color: var(--qc-module-tint-text, #7c2d12);
+    background: var(--qc-module-tint, #fef6ee);
+    border: 1px solid var(--qc-module-tint-border, #fed7aa);
     padding: 3px 8px;
     border-radius: 6px;
 }
@@ -454,25 +1022,27 @@
     color: #334155;
     font-size: 0.775rem;
     font-weight: 700;
-    padding: 4px 10px;
+    padding: 6px 12px;
     border-radius: 6px;
     cursor: pointer;
     transition: all 0.15s ease;
+    min-height: 36px;
 }
 
-.param-chip-btn:hover, .param-chip-btn:active {
-    background: #fef3c7;
-    border-color: #d97706;
-    color: #b45309;
+.param-chip-btn:hover,
+.param-chip-btn:active {
+    background: var(--qc-module-tint, #fef6ee);
+    border-color: var(--qc-module-accent, #78350f);
+    color: var(--qc-module-tint-text, #7c2d12);
 }
 
 .param-input-spacious {
     width: 100% !important;
-    height: 44px !important;
+    min-height: 48px !important;
     font-size: 0.925rem !important;
     font-weight: 700 !important;
     color: #0f172a !important;
-    padding: 8px 12px !important;
+    padding: 0.65rem 0.85rem !important;
     border: 1.5px solid #cbd5e1 !important;
     border-radius: 8px !important;
     background: #ffffff !important;
@@ -480,227 +1050,179 @@
 }
 
 .param-input-spacious:focus {
-    border-color: #d97706 !important;
+    border-color: var(--qc-module-accent, #78350f) !important;
     outline: none !important;
-    box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.15) !important;
+    box-shadow: 0 0 0 3px rgba(120, 53, 15, 0.15) !important;
 }
 
-/* 8. Satuan Toggle Pills Khusus Karton (PCS vs DUS) */
-#satuanToggleGroupKarton {
-    display: inline-flex;
-    background: #e2e8f0;
-    padding: 3px;
-    border-radius: 9999px;
-    gap: 2px;
-}
-
-#satuanToggleGroupKarton .btn-satuan-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.85rem;
-    border: none;
-    border-radius: 9999px;
-    font-size: 0.775rem;
-    font-weight: 800;
-    color: #64748b;
-    background: transparent;
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    user-select: none;
-    line-height: 1.2;
-}
-
-#satuanToggleGroupKarton .btn-satuan-pill:hover {
-    color: #0f172a;
-}
-
-#satuanToggleGroupKarton .btn-satuan-pill.active {
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
-    color: #ffffff !important;
-    font-weight: 900;
-    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35), 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-/* Compatibility aliases so .plastik- styles also match cleanly */
-.karton-dimensi-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
-}
-
-/* 9. Docking Capsule Pill Buttons Khusus Karton (Warm Amber Industrial) */
-#qcFloatingDock .btn-dock-next.btn-primary-state {
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
-    box-shadow: 0 8px 20px -3px rgba(217, 119, 6, 0.46), 0 2px 6px rgba(15, 23, 42, 0.08) !important;
-}
-
-#qcFloatingDock .btn-dock-next.btn-primary-state:hover {
-    background: linear-gradient(135deg, #b45309 0%, #92400e 100%) !important;
-    transform: translateY(-1px);
-    box-shadow: 0 10px 24px -3px rgba(217, 119, 6, 0.55) !important;
-}
-
-#qcFloatingDock .btn-dock-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-}
-
-/* 10. PO Multi-Item Selector Cards (Khusus PO > 1 Barang) */
-.po-items-list-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-}
-
-.po-item-card {
+/* Grade & Reject Box Cards (Karton) */
+.karton-grade-box {
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
     border-radius: 10px;
-    padding: 0.7rem 0.85rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    user-select: none;
+    padding: 0.75rem 0.85rem;
 }
 
-.po-item-card:hover {
-    border-color: #94a3b8;
-    background: #f8fafc;
-    transform: translateY(-1px);
-}
-
-.po-item-card.is-active {
-    border-color: #d97706;
-    background: #fffbeb;
-    box-shadow: 0 3px 10px rgba(217, 119, 6, 0.18);
-}
-
-.po-item-card-left {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    flex: 1;
-    min-width: 0;
-}
-
-.po-item-radio-circle {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 2px solid #94a3b8;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: all 0.2s ease;
-}
-
-.po-item-card.is-active .po-item-radio-circle {
-    border-color: #d97706;
-}
-
-.po-item-radio-circle::after {
-    content: '';
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: transparent;
-    transition: background 0.2s ease;
-}
-
-.po-item-card.is-active .po-item-radio-circle::after {
-    background: #d97706;
-}
-
-.po-item-info {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.po-item-nama {
-    font-size: 0.85rem;
-    font-weight: 800;
-    color: #1e293b;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.po-item-card.is-active .po-item-nama {
-    color: #92400e;
-}
-
-.po-item-sub {
-    font-size: 0.725rem;
-    color: #64748b;
-    margin-top: 2px;
-}
-
-.po-item-badge-sisa {
-    font-size: 0.75rem;
-    font-weight: 800;
-    color: #b45309;
-    background: #fef3c7;
-    border: 1px solid #fde68a;
-    padding: 0.3rem 0.7rem;
-    border-radius: 8px;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: all 0.2s ease;
-}
-
-.po-item-card.is-active .po-item-badge-sisa {
-    background: #d97706;
-    border-color: #d97706;
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.3);
-}
-
-.po-item-card.is-completed {
+.karton-grade-box.grade-a {
     background: #f0fdf4;
-    border-color: #86efac;
+    border-color: #bbf7d0;
 }
 
-.po-item-card.is-completed:hover {
-    background: #dcfce7;
-    border-color: #4ade80;
-}
-
-.po-item-card.is-completed.is-active {
-    border-color: #16a34a;
-    background: #f0fdf4;
-    box-shadow: 0 3px 10px rgba(22, 163, 74, 0.18);
-}
-
-.po-item-card.is-completed .po-item-nama {
-    color: #166534;
-}
-
-.po-item-card.is-partial {
+.karton-grade-box.grade-b {
     background: #fffbeb;
     border-color: #fde68a;
 }
 
-.po-item-card.is-partial:hover {
+.karton-grade-box.grade-reject {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.karton-grade-tag {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.karton-grade-tag.tag-a {
+    color: #15803d;
+    background: #dcfce7;
+}
+
+.karton-grade-tag.tag-b {
+    color: #b45309;
     background: #fef3c7;
-    border-color: #fcd34d;
 }
 
-.po-item-card.is-partial.is-active {
-    border-color: #d97706;
-    background: #fffbeb;
-    box-shadow: 0 3px 10px rgba(217, 119, 6, 0.18);
+.karton-grade-tag.tag-reject {
+    color: #dc2626;
+    background: #fee2e2;
 }
 
-.po-item-card.is-partial .po-item-nama {
-    color: #92400e;
+/* 11. KARTU DISPOSISI TERIMA vs TOLAK */
+.qc-disposisi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
 }
 
+.qc-disposisi-card.active.terima {
+    border-color: var(--qc-module-accent, #78350f) !important;
+    background: var(--qc-module-tint, #fef6ee) !important;
+}
 
+.qc-disposisi-card.active.terima .qc-disposisi-radio-icon {
+    border-color: var(--qc-module-accent, #78350f) !important;
+    background: var(--qc-module-accent, #78350f) !important;
+}
+
+.qc-disposisi-card.active.terima .qc-disposisi-title {
+    color: var(--qc-module-tint-text, #7c2d12) !important;
+}
+
+.qc-disposisi-card.active.terima .qc-disposisi-status-badge {
+    background: var(--qc-module-accent, #78350f) !important;
+    color: #ffffff !important;
+}
+
+.qc-disposisi-card.active.tolak {
+    border-color: #dc2626 !important;
+    background: #fef2f2 !important;
+}
+
+/* Fix Double-Border Input Kuantitas Disposisi */
+.qc-disposisi-input-box .qc-disposisi-input,
+.qc-disposisi-qty-wrap input.qc-disposisi-input {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 0.4rem !important;
+    outline: none !important;
+    border-radius: 0 !important;
+}
+
+/* 12. VALIDATION PULSE */
+@keyframes fieldErrorShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+}
+
+.field-error-pulse {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22) !important;
+    animation: fieldErrorShake 0.4s ease;
+}
+
+@keyframes qcSpin {
+    to { transform: rotate(360deg); }
+}
+
+/* 13. STICKY BOTTOM DOCK BUTTONS */
+.btn-dock-back {
+    min-height: 48px !important;
+    padding: 0 1.25rem !important;
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    color: #334155 !important;
+    font-weight: 700 !important;
+    font-size: 0.875rem !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.4rem !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    user-select: none !important;
+    flex-shrink: 0 !important;
+}
+
+.btn-dock-back:hover {
+    background: #f8fafc !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+}
+
+.btn-dock-next,
+.btn-dock-next.btn-finish-state,
+.btn-dock-next.btn-success-state,
+.btn-dock-next.btn-primary-state {
+    min-height: 48px !important;
+    padding: 0 1.5rem !important;
+    flex: 1 !important;
+    border: 1.5px solid var(--qc-module-accent, #78350f) !important;
+    background: var(--qc-module-accent, #78350f) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    font-size: 0.9rem !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5rem !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    user-select: none !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16) !important;
+}
+
+.btn-dock-next:hover,
+.btn-dock-next.btn-finish-state:hover,
+.btn-dock-next.btn-success-state:hover,
+.btn-dock-next.btn-primary-state:hover {
+    background: var(--qc-module-accent-hover, #451a03) !important;
+    border-color: var(--qc-module-accent-hover, #451a03) !important;
+    color: #ffffff !important;
+}
+
+.btn-dock-next:active,
+.btn-dock-next.btn-finish-state:active,
+.btn-dock-next.btn-success-state:active,
+.btn-dock-next.btn-primary-state:active {
+    transform: scale(0.98) !important;
+}

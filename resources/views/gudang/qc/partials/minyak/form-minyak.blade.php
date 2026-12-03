@@ -1,101 +1,128 @@
 {{-- ========================================================================= --}}
 {{-- PARTIAL: FORM INSPEKSI QC KHUSUS MINYAK GORENG (TAHAP 2)                  --}}
-{{-- SESUAI GAMBAR 3: UJI FISIK & KIMIA + KOMENTAR & KESIMPULAN AKHIR          --}}
 {{-- NO DOKUMEN: MFI/HACCP-04/FRM-03/029/VIII/2021                             --}}
 {{-- ========================================================================= --}}
+@php
+    $isEdit = $isEdit ?? (!empty($qc?->qc_id));
+    $firstDetail = $firstDetail ?? ($isEdit ? $qc->details->first() : null);
 
-{{-- CARD 3: UJI FISIK & KIMIA RAW MATERIAL (SESUAI GAMBAR 3) --}}
-<div class="card" style="border-radius: 12px; border: 1.5px solid #fed7aa; box-shadow: 0 2px 6px rgba(0,0,0,0.03); overflow: hidden; background: #ffffff;">
-    <div class="card-header" style="background: #fffbeb; padding: 1rem 1.25rem; border-bottom: 1px solid #fef3c7; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+    $tipeWadahVal = old('minyak_tipe_wadah', $firstDetail?->tipe_wadah_minyak ?? 'TANGKI');
+    $kondisiWadahVal = old('minyak_kondisi_wadah', $firstDetail?->kondisi_tangki_jerigen ?? 'OK');
+    $statusRawVal = old('minyak_status_raw_material', $firstDetail?->status_raw_material ?? ($kondisiWadahVal === 'OK' ? 'OK' : 'TDK_STD'));
+
+    $jernihChecked = old('minyak_jernih_st', $isEdit ? ($firstDetail?->minyak_jernih_st ? '1' : '0') : '1') == '1';
+    $tangkiChecked = old('minyak_tangki_bersih_st', $isEdit ? ($firstDetail?->tangki_bersih_st ? '1' : '0') : '1') == '1';
+
+    $ffaCoaVal = old('minyak_ffa_coa', ($isEdit && $firstDetail?->ffa_coa !== null) ? (float) $firstDetail->ffa_coa : '');
+    $ffaQcVal = old('minyak_ffa_qc', ($isEdit && $firstDetail?->ffa_qc !== null) ? (float) $firstDetail->ffa_qc : '');
+
+    $grossVal = old('minyak_qty_gross', $isEdit ? (float) ($firstDetail?->qty_timbang_gross ?? $qc->jumlah_di_pabrik ?? 0) : '');
+    $rejectVal = old('minyak_qty_reject', $isEdit ? (float) ($firstDetail?->qty_reject ?? 0) : 0);
+
+    $kesimpulanDefault = $isEdit ? ($qc->status_qc === 'DITOLAK_TOTAL' ? 'TOLAK' : 'TERIMA') : 'TERIMA';
+    $kesimpulanVal = old('minyak_kesimpulan', $kesimpulanDefault);
+
+    $komentarDefault = $isEdit
+        ? ($firstDetail?->catatan_dtl ?: $qc->catatan_umum)
+        : 'Kondisi segel tangki utuh dan sesuai dokumen DO. Suhu penerimaan kamar normal, minyak jernih kuning keemasan, FFA aman.';
+    $komentarVal = old('minyak_komentar', $komentarDefault);
+
+    $petugasQcVal = old('petugas_qc_nama', $isEdit ? ($qc->petugas_qc_nama ?: auth()->user()?->name) : (auth()->user()?->name ?? 'Petugas QC'));
+    $supervisorQcVal = old('qc_supervisor_nama', $isEdit ? ($qc->qc_supervisor_nama ?: '') : 'Hendrawan, S.TP (SPV QC Shift Pagi)');
+    $satuanLabel = $defaultSatuan ?? 'KG';
+    $satuanSuffix = ($satuanLabel === 'Liter') ? 'L' : 'KG';
+@endphp
+
+{{-- CARD 3: UJI FISIK & KIMIA RAW MATERIAL --}}
+<div class="card" style="border-radius: 12px; border: 1.5px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; background: #ffffff;">
+    <div class="card-header" style="background: #ffffff; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 0.65rem;">
-            <span class="card-step-badge amber">3</span>
+            <span class="card-step-badge">3</span>
             <div>
-                <h2 style="font-size: 1.05rem; font-weight: 800; color: #92400e; margin: 0; line-height: 1.25;">Uji Fisik &amp; Kimia Raw Material</h2>
-                <span style="font-size: 0.725rem; color: #b45309; font-weight: 700;">Spesifikasi Penerimaan Laboratorium</span>
+                <h2 style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.25;">Uji Fisik &amp; Kimia Raw Material</h2>
+                <span style="font-size: 0.725rem; color: #64748b; font-weight: 600;">Spesifikasi Penerimaan Laboratorium</span>
             </div>
         </div>
-        <span style="font-size: 1.25rem;">🧪</span>
+        <span class="card-step-tag">LAB &amp; WADAH</span>
     </div>
 
-    <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
+    <div style="padding: 1rem 0.85rem; display: flex; flex-direction: column; gap: 1rem; width: 100%; box-sizing: border-box;">
         {{-- KONDISI TANGKI / JERIGEN PENGANGKUT --}}
         <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.35rem;">
-                <label class="form-label" style="font-size: 0.875rem; font-weight: 800; color: #0f172a; margin: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                <label class="qc-field-label">
                     Kondisi Tangki / Jerigen Pengangkut
                 </label>
-                <div style="display: flex; gap: 0.65rem; font-size: 0.75rem; font-weight: 700;">
-                    <label style="cursor: pointer; display: flex; align-items: center; gap: 0.25rem; color: #334155;">
-                        <input type="radio" name="minyak_tipe_wadah" value="TANGKI" {{ old('minyak_tipe_wadah', 'TANGKI') === 'TANGKI' ? 'checked' : '' }} onchange="if(typeof updateWadahChoice === 'function') updateWadahChoice(this)"> 🚚 Tangki
+                <div style="display: flex; gap: 0.5rem; font-size: 0.78rem; font-weight: 700;">
+                    <label style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; color: #334155;">
+                        <input type="radio" name="minyak_tipe_wadah" value="TANGKI" {{ $tipeWadahVal === 'TANGKI' ? 'checked' : '' }} onchange="if(typeof updateWadahChoice === 'function') updateWadahChoice(this)">
+                        <span>Tangki</span>
                     </label>
-                    <label style="cursor: pointer; display: flex; align-items: center; gap: 0.25rem; color: #334155;">
-                        <input type="radio" name="minyak_tipe_wadah" value="JERIGEN" {{ old('minyak_tipe_wadah') === 'JERIGEN' ? 'checked' : '' }} onchange="if(typeof updateWadahChoice === 'function') updateWadahChoice(this)"> 🛢️ Jerigen
+                    <label style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; color: #334155;">
+                        <input type="radio" name="minyak_tipe_wadah" value="JERIGEN" {{ $tipeWadahVal === 'JERIGEN' ? 'checked' : '' }} onchange="if(typeof updateWadahChoice === 'function') updateWadahChoice(this)">
+                        <span>Jerigen</span>
                     </label>
                 </div>
             </div>
 
             <div class="big-choice-grid">
-                {{-- OK (Standar) --}}
-                <label class="big-choice-btn {{ old('minyak_kondisi_wadah', 'OK') === 'OK' ? 'active-ok' : '' }}" id="cardKondisiOk">
-                    <input type="radio" name="minyak_kondisi_wadah" value="OK" {{ old('minyak_kondisi_wadah', 'OK') === 'OK' ? 'checked' : '' }} onchange="updateKondisiWadahCard(this)" style="display: none;">
-                    <span style="font-weight: 900;">✔</span>
+                <label class="big-choice-btn {{ $kondisiWadahVal === 'OK' ? 'active-ok' : '' }}" id="cardKondisiOk">
+                    <input type="radio" name="minyak_kondisi_wadah" value="OK" {{ $kondisiWadahVal === 'OK' ? 'checked' : '' }} onchange="updateKondisiWadahCard(this)" style="display: none;">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                     <span>OK (Standar)</span>
                 </label>
-                {{-- TIDAK STANDAR --}}
-                <label class="big-choice-btn {{ old('minyak_kondisi_wadah') === 'TIDAK_STANDARD' ? 'active-danger' : '' }}" id="cardKondisiTdkStd">
-                    <input type="radio" name="minyak_kondisi_wadah" value="TIDAK_STANDARD" {{ old('minyak_kondisi_wadah') === 'TIDAK_STANDARD' ? 'checked' : '' }} onchange="updateKondisiWadahCard(this)" style="display: none;">
-                    <span style="font-weight: 900;">✖</span>
+                <label class="big-choice-btn is-danger {{ $kondisiWadahVal === 'TIDAK_STANDARD' ? 'active-danger' : '' }}" id="cardKondisiTdkStd">
+                    <input type="radio" name="minyak_kondisi_wadah" value="TIDAK_STANDARD" {{ $kondisiWadahVal === 'TIDAK_STANDARD' ? 'checked' : '' }} onchange="updateKondisiWadahCard(this)" style="display: none;">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                     <span>TIDAK STANDAR</span>
                 </label>
             </div>
-            <input type="hidden" name="minyak_status_raw_material" id="minyakStatusRawMaterialHidden" value="{{ old('minyak_status_raw_material', 'OK') }}">
+            <input type="hidden" name="minyak_status_raw_material" id="minyakStatusRawMaterialHidden" value="{{ $statusRawVal }}">
         </div>
 
         {{-- 2 CHECKBOX CARDS (MINYAK JERNIH & TANGKI BERSIH) --}}
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-            {{-- Minyak Jernih --}}
-            <label class="minyak-check-card" id="cardCheckJernih">
+            <label class="minyak-check-card {{ $jernihChecked ? 'active' : '' }}" id="cardCheckJernih">
                 <div class="minyak-check-left">
-                    <input type="checkbox" name="minyak_jernih_st" value="1" {{ old('minyak_jernih_st', '1') == '1' ? 'checked' : '' }} onchange="updateCheckCard(this)">
+                    <input type="checkbox" name="minyak_jernih_st" value="1" {{ $jernihChecked ? 'checked' : '' }} onchange="updateCheckCard(this)">
                     <span>Minyak Jernih</span>
                 </div>
                 <span class="minyak-check-badge">Bebas Endapan</span>
             </label>
 
-            {{-- Tangki Bagian Dalam Bersih --}}
-            <label class="minyak-check-card" id="cardCheckTangki">
+            <label class="minyak-check-card {{ $tangkiChecked ? 'active' : '' }}" id="cardCheckTangki">
                 <div class="minyak-check-left">
-                    <input type="checkbox" name="minyak_tangki_bersih_st" value="1" {{ old('minyak_tangki_bersih_st', '1') == '1' ? 'checked' : '' }} onchange="updateCheckCard(this)">
+                    <input type="checkbox" name="minyak_tangki_bersih_st" value="1" {{ $tangkiChecked ? 'checked' : '' }} onchange="updateCheckCard(this)">
                     <span>Tangki Bagian Dalam Bersih</span>
                 </div>
                 <span class="minyak-check-badge">Saniter</span>
             </label>
         </div>
 
-        {{-- PARAMETER FFA (FREE FATTY ACID) (SESUAI GAMBAR 3) --}}
+        {{-- PARAMETER FFA (FREE FATTY ACID) --}}
         <div class="ffa-parameter-box">
             <div class="ffa-param-header">
                 <div class="ffa-param-title">PARAMETER FFA (FREE FATTY ACID)</div>
-                <div class="ffa-param-badge">Std Max: ≤ 0.20%</div>
+                <div class="ffa-param-badge">Std Max: &le; 0.20%</div>
             </div>
 
             <div class="qc-grid-2col">
                 <div class="ffa-param-card">
-                    <div class="qc-field-header" style="min-height: 1.8rem;">
-                        <label class="qc-field-label" style="font-size: 0.75rem; color: #475569;">FFA di COA (Vendor)</label>
+                    <div class="qc-field-header" style="min-height: 1.65rem;">
+                        <label class="qc-field-label" style="font-size: 0.775rem; color: #475569;">FFA di COA (Vendor)</label>
                     </div>
                     <div class="input-suffix-wrap">
-                        <input type="number" step="0.001" min="0" max="100" name="minyak_ffa_coa" id="inputMinyakFfaCoa" class="form-control" placeholder="0.05" value="{{ old('minyak_ffa_coa') }}" style="font-weight: 800;">
+                        <input type="number" step="0.001" min="0" max="100" inputmode="decimal" name="minyak_ffa_coa" id="inputMinyakFfaCoa" class="form-control font-mono" placeholder="0.050" value="{{ $ffaCoaVal }}" style="font-weight: 800;">
                         <span class="input-suffix-text">%</span>
                     </div>
                 </div>
 
                 <div class="ffa-param-card">
-                    <div class="qc-field-header" style="min-height: 1.8rem;">
-                        <label class="qc-field-label" style="font-size: 0.75rem; color: #0284c7;">FFA Cek QC Mirasa <span style="color:#ef4444;">*</span></label>
+                    <div class="qc-field-header" style="min-height: 1.65rem;">
+                        <label class="qc-field-label" style="font-size: 0.775rem; color: #0f172a;">FFA Cek QC Mirasa <span style="color:#ef4444;">*</span></label>
                     </div>
                     <div class="input-suffix-wrap">
-                        <input type="number" step="0.001" min="0" max="100" name="minyak_ffa_qc" id="inputMinyakFfaQc" class="form-control" placeholder="0.06" value="{{ old('minyak_ffa_qc') }}" style="font-weight: 800; border-color: #0284c7;" oninput="checkMinyakAcceptance()">
+                        <input type="number" step="0.001" min="0" max="100" inputmode="decimal" name="minyak_ffa_qc" id="inputMinyakFfaQc" class="form-control font-mono" placeholder="0.060" value="{{ $ffaQcVal }}" style="font-weight: 800;" oninput="checkMinyakAcceptance()">
                         <span class="input-suffix-text">%</span>
                     </div>
                 </div>
@@ -104,96 +131,97 @@
             <div class="ffa-status-row">
                 <span style="font-size: 0.8rem; font-weight: 700; color: #475569;">Status Pengujian Kimia:</span>
                 <div class="ffa-status-badge" id="badgeFfaStatus">
-                    <span id="badgeFfaIcon">✔</span>
-                    <span id="badgeFfaText">Sesuai Standar (≤0.20%)</span>
+                    <span id="badgeFfaIcon">OK</span>
+                    <span id="badgeFfaText">Sesuai Standar (&le; 0.20%)</span>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-{{-- CARD 4: KOMENTAR & KESIMPULAN AKHIR (SESUAI GAMBAR 3) --}}
-<div class="card" style="border-radius: 12px; border: 1.5px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.03); overflow: hidden; background: #ffffff;">
-    <div class="card-header" style="background: #ffffff; padding: 1rem 1.25rem; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+{{-- CARD 4: KOMENTAR & KESIMPULAN AKHIR --}}
+<div class="card" style="border-radius: 12px; border: 1.5px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; background: #ffffff;">
+    <div class="card-header" style="background: #ffffff; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 0.65rem;">
             <span class="card-step-badge">4</span>
             <div>
                 <h2 style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.25;">Komentar &amp; Kesimpulan Akhir</h2>
+                <span style="font-size: 0.725rem; color: #64748b; font-weight: 600;">Disposisi Penerimaan &amp; Otorisasi</span>
             </div>
         </div>
-        <span style="font-size: 1.25rem;">📋</span>
+        <span class="card-step-tag">DISPOSISI</span>
     </div>
 
-    <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
-        {{-- SINKRONISASI HASIL TIMBANGAN & NETTO (SEJAJAR SEMPURNA) --}}
+    <div style="padding: 1rem 0.85rem; display: flex; flex-direction: column; gap: 1rem; width: 100%; box-sizing: border-box;">
+        {{-- SINKRONISASI HASIL TIMBANGAN & NETTO --}}
         <div class="qc-grid-2col">
-            <div class="form-group">
+            <div class="form-group" style="margin-bottom: 0;">
                 <div class="qc-field-header">
-                    <label class="qc-field-label">Timbangan Gross (<span class="label-satuan-text">KG</span>) <span style="color:#ef4444;">*</span></label>
+                    <label class="qc-field-label">Timbangan Gross (<span class="label-satuan-text">{{ $satuanLabel }}</span>) <span style="color:#ef4444;">*</span></label>
                 </div>
                 <div class="input-suffix-wrap">
-                    <input type="number" step="0.01" min="0" name="minyak_qty_gross" id="minyakQtyGross" class="form-control" placeholder="15985" value="{{ old('minyak_qty_gross') }}" oninput="syncMinyakQuantity('gross')" style="font-weight: 800; font-size: 0.95rem;">
-                    <span class="input-suffix-text suffix-satuan-text">KG</span>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" name="minyak_qty_gross" id="minyakQtyGross" class="form-control font-mono" placeholder="15985" value="{{ $grossVal }}" oninput="syncMinyakQuantity('gross')" style="font-weight: 800; font-size: 0.95rem;">
+                    <span class="input-suffix-text suffix-satuan-text">{{ $satuanSuffix }}</span>
                 </div>
             </div>
-            <div class="form-group">
+            <div class="form-group" style="margin-bottom: 0;">
                 <div class="qc-field-header">
-                    <label class="qc-field-label" style="color: #dc2626;">Qty Reject / Tolak (<span class="label-satuan-text">KG</span>)</label>
+                    <label class="qc-field-label" style="color: #dc2626;">Qty Reject / Tolak (<span class="label-satuan-text">{{ $satuanLabel }}</span>)</label>
                 </div>
                 <div class="input-suffix-wrap">
-                    <input type="number" step="0.01" min="0" name="minyak_qty_reject" id="minyakQtyReject" class="form-control" placeholder="0" value="{{ old('minyak_qty_reject', 0) }}" oninput="syncMinyakQuantity('reject')" style="font-weight: 800; font-size: 0.95rem;">
-                    <span class="input-suffix-text suffix-satuan-text">KG</span>
+                    <input type="number" step="0.01" min="0" inputmode="decimal" name="minyak_qty_reject" id="minyakQtyReject" class="form-control font-mono" placeholder="0" value="{{ $rejectVal }}" oninput="syncMinyakQuantity('reject')" style="font-weight: 800; font-size: 0.95rem;">
+                    <span class="input-suffix-text suffix-satuan-text">{{ $satuanSuffix }}</span>
                 </div>
             </div>
         </div>
 
-        <div style="background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 10px; padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 0.825rem; font-weight: 800; color: #065f46;">Netto Lolos Diterima Pabrik:</span>
-                <strong id="labelMinyakNetto" style="font-size: 1.25rem; font-weight: 900; color: #059669;">0,00 KG</strong>
+        <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 10px; padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <span style="font-size: 0.825rem; font-weight: 800; color: #166534;">Netto Lolos Diterima Pabrik:</span>
+                <strong id="labelMinyakNetto" class="font-mono" style="font-size: 1.25rem; font-weight: 900; color: #059669;">0,00 {{ $satuanLabel }}</strong>
             </div>
-            <span id="labelMinyakNettoFormula" style="font-size: 0.725rem; color: #047857; font-weight: 700;">
+            <span id="labelMinyakNettoFormula" style="font-size: 0.725rem; color: #15803d; font-weight: 700;">
                 Sesuai timbangan datang (tanpa reject)
             </span>
         </div>
 
-        {{-- 2 PILIHAN DISPOSISI: TERIMA vs TOLAK (SESUAI GAMBAR STANDAR QC) --}}
-        <input type="hidden" name="minyak_kesimpulan" id="inputMinyakKesimpulan" value="{{ old('minyak_kesimpulan', 'TERIMA') }}">
-        <input type="hidden" name="kesimpulan_qc" id="inputKesimpulanQc" value="{{ old('minyak_kesimpulan', 'TERIMA') }}">
+        {{-- 2 PILIHAN DISPOSISI: TERIMA vs TOLAK --}}
+        <input type="hidden" name="minyak_kesimpulan" id="inputMinyakKesimpulan" value="{{ $kesimpulanVal }}">
+        <input type="hidden" name="kesimpulan_qc" id="inputKesimpulanQc" value="{{ $kesimpulanVal }}">
+        <input type="radio" name="minyak_kesimpulan_radio" id="minyakRadioTerima" value="TERIMA" {{ $kesimpulanVal === 'TERIMA' ? 'checked' : '' }} style="display: none;">
+        <input type="radio" name="minyak_kesimpulan_radio" id="minyakRadioTolak" value="TOLAK" {{ $kesimpulanVal === 'TOLAK' ? 'checked' : '' }} style="display: none;">
 
         <div class="qc-disposisi-grid">
-            <!-- KARTU TERIMA -->
-            <div class="qc-disposisi-card active terima" id="cardDisposisiTerima" onclick="selectDisposisiMinyak('TERIMA')">
+            <div class="qc-disposisi-card {{ $kesimpulanVal === 'TERIMA' ? 'active terima' : '' }}" id="cardDisposisiTerima" onclick="selectDisposisiMinyak('TERIMA')">
                 <div class="qc-disposisi-head">
                     <div class="qc-disposisi-title-wrap">
                         <span class="qc-disposisi-radio-icon"></span>
                         <span class="qc-disposisi-title">TERIMA</span>
                     </div>
-                    <span class="qc-disposisi-status-badge">✓</span>
+                    <span class="qc-disposisi-status-badge">OK</span>
                 </div>
                 <div class="qc-disposisi-qty-wrap">
                     <span class="qc-disposisi-qty-label">Kuantitas Diterima:</span>
                     <div class="qc-disposisi-input-box">
-                        <input type="number" step="any" min="0" name="qty_terima" id="inputQtyTerima" class="qc-disposisi-input" value="0" readonly>
-                        <span class="qc-disposisi-unit unit-label-disposisi-minyak">kg</span>
+                        <input type="number" step="any" min="0" name="qty_terima" id="inputQtyTerima" class="qc-disposisi-input font-mono" value="0" readonly>
+                        <span class="qc-disposisi-unit unit-label-disposisi-minyak">{{ strtolower($satuanLabel) }}</span>
                     </div>
                 </div>
             </div>
 
-            <!-- KARTU TOLAK -->
-            <div class="qc-disposisi-card tolak" id="cardDisposisiTolak" onclick="selectDisposisiMinyak('TOLAK')">
+            <div class="qc-disposisi-card {{ $kesimpulanVal === 'TOLAK' ? 'active tolak' : '' }}" id="cardDisposisiTolak" onclick="selectDisposisiMinyak('TOLAK')">
                 <div class="qc-disposisi-head">
                     <div class="qc-disposisi-title-wrap">
                         <span class="qc-disposisi-radio-icon"></span>
                         <span class="qc-disposisi-title">TOLAK</span>
                     </div>
-                    <span class="qc-disposisi-status-badge">✕</span>
+                    <span class="qc-disposisi-status-badge">TOLAK</span>
                 </div>
                 <div class="qc-disposisi-qty-wrap">
                     <span class="qc-disposisi-qty-label">Kuantitas Ditolak:</span>
                     <div class="qc-disposisi-input-box">
-                        <input type="number" step="any" min="0" name="qty_tolak" id="inputQtyTolak" class="qc-disposisi-input" value="0" readonly>
-                        <span class="qc-disposisi-unit unit-label-disposisi-minyak">kg</span>
+                        <input type="number" step="any" min="0" name="qty_tolak" id="inputQtyTolak" class="qc-disposisi-input font-mono" value="0" readonly>
+                        <span class="qc-disposisi-unit unit-label-disposisi-minyak">{{ strtolower($satuanLabel) }}</span>
                     </div>
                 </div>
             </div>
@@ -201,15 +229,14 @@
 
         {{-- CATATAN / KOMENTAR PENGUJIAN --}}
         <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" style="font-weight: 800; font-size: 0.825rem; color: #0f172a; margin-bottom: 0.35rem; display: block;">
+            <label class="qc-field-label" style="margin-bottom: 0.35rem; display: block;">
                 Catatan / Komentar Pengujian:
             </label>
-            <textarea name="minyak_komentar" id="inputMinyakKomentar" rows="3" class="form-control" placeholder="Kondisi segel tangki utuh dan sesuai dokumen DO. Suhu penerimaan kamar normal, minyak jernih kuning keemasan, FFA aman." style="font-size: 0.85rem; line-height: 1.45;">{{ old('minyak_komentar', 'Kondisi segel tangki utuh dan sesuai dokumen DO. Suhu penerimaan kamar normal, minyak jernih kuning keemasan, FFA aman.') }}</textarea>
+            <textarea name="minyak_komentar" id="inputMinyakKomentar" rows="3" class="form-control" placeholder="Kondisi segel tangki utuh dan sesuai dokumen DO. Suhu penerimaan kamar normal, minyak jernih kuning keemasan, FFA aman." style="font-size: 0.85rem; line-height: 1.45;">{{ $komentarVal }}</textarea>
         </div>
 
-        {{-- OTORISASI & PEMERIKSA (BISA DITAMBAHKAN/DIEDIT LANGSUNG SESUAI PERMINTAAN USER) --}}
+        {{-- OTORISASI & PEMERIKSA --}}
         <div style="border-top: 1px dashed #cbd5e1; padding-top: 0.85rem; margin-top: 0.35rem; display: flex; flex-direction: column; gap: 0.75rem;">
-            {{-- PETUGAS QC RAW MATERIAL --}}
             <div class="qc-auth-card">
                 <div class="qc-auth-header">
                     <div>
@@ -220,13 +247,12 @@
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
                     <div class="qc-field-header">
-                        <label class="qc-field-label">Nama Petugas QC (Bisa Diedit/Ketik Langsung)</label>
+                        <label class="qc-field-label">Nama Petugas QC</label>
                     </div>
-                    <input type="text" name="petugas_qc_nama" id="inputPetugasQc" class="form-control" placeholder="Nama Petugas QC" value="{{ old('petugas_qc_nama', auth()->user()?->name ?? 'Petugas QC') }}" style="font-weight: 800; color: #0f172a;">
+                    <input type="text" name="petugas_qc_nama" id="inputPetugasQc" class="form-control" placeholder="Nama Petugas QC" value="{{ $petugasQcVal }}" style="font-weight: 800; color: #0f172a;">
                 </div>
             </div>
 
-            {{-- QC SUPERVISOR / LAB HEAD --}}
             <div class="qc-auth-card">
                 <div class="qc-auth-header">
                     <div>
@@ -237,9 +263,9 @@
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
                     <div class="qc-field-header">
-                        <label class="qc-field-label">Tugaskan Supervisor Peninjau (Bisa Diedit/Ketik Langsung)</label>
+                        <label class="qc-field-label">Supervisor Peninjau</label>
                     </div>
-                    <input type="text" name="qc_supervisor_nama" id="inputSupervisorQc" list="listSupervisorQc" class="form-control" placeholder="Pilih atau ketik nama Supervisor..." value="{{ old('qc_supervisor_nama', 'Hendrawan, S.TP (SPV QC Shift Pagi)') }}" style="font-weight: 800; color: #0f172a;">
+                    <input type="text" name="qc_supervisor_nama" id="inputSupervisorQc" list="listSupervisorQc" class="form-control" placeholder="Pilih atau ketik nama Supervisor..." value="{{ $supervisorQcVal }}" style="font-weight: 800; color: #0f172a;">
                     <datalist id="listSupervisorQc">
                         <option value="Hendrawan, S.TP (SPV QC Shift Pagi)">
                         <option value="Rina Wijaya, S.Si (Supervisor QC Lab)">
@@ -252,4 +278,3 @@
         </div>
     </div>
 </div>
-

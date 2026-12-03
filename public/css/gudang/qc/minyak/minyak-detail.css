@@ -1,657 +1,1047 @@
 /* ==========================================================================
-   QC MINYAK MODERN MOBILE DETAIL VIEW - PT MIRASA FOOD INDUSTRY
-   Golden Amber & Slate Blue Enterprise Design System
+   QC MINYAK DETAIL VIEW - ROYAL BLUE & REFINED NEUTRAL ENTERPRISE
+   PT Mirasa Food Industry | Zero Gradients, Zero Emoji, Mobile-Safe
    ========================================================================== */
 
 :root {
-    --my-primary: #d97706;
-    --my-primary-dark: #b45309;
-    --my-primary-light: #fef3c7;
-    --my-accent: #0284c7;
-    --my-accent-light: #e0f2fe;
-    --my-success: #16a34a;
-    --my-success-bg: #dcfce7;
-    --my-danger: #dc2626;
-    --my-danger-bg: #fee2e2;
-    --my-card-bg: #ffffff;
-    --my-border: #e2e8f0;
-    --my-text-main: #0f172a;
-    --my-text-muted: #64748b;
+    --qc-module-accent: #2563eb;
+    --qc-module-accent-hover: #1d4ed8;
+    --qc-module-tint: #eff6ff;
+    --qc-module-tint-border: #bfdbfe;
+    --qc-module-tint-text: #1d4ed8;
+
+    --mk-bg: #f8fafc;
+    --mk-card-bg: #ffffff;
+    --mk-subcard-bg: #f8fafc;
+    --mk-border: #cbd5e1;
+    --mk-border-subtle: #e2e8f0;
+    --mk-text-main: #0f172a;
+    --mk-text-secondary: #334155;
+    --mk-text-muted: #64748b;
+
+    --mk-success: #15803d;
+    --mk-success-accent: #059669;
+    --mk-success-bg: #f0fdf4;
+    --mk-success-border: #86efac;
+
+    --mk-warning: #b45309;
+    --mk-warning-accent: #d97706;
+    --mk-warning-bg: #fffbeb;
+    --mk-warning-border: #fcd34d;
+
+    --mk-danger: #dc2626;
+    --mk-danger-text: #991b1b;
+    --mk-danger-bg: #fef2f2;
+    --mk-danger-border: #fca5a5;
+
+    --mk-info: #0369a1;
+    --mk-info-bg: #f0f9ff;
+    --mk-info-border: #bae6fd;
 }
 
-.my-detail-wrap {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 0.5rem 0.75rem 6.5rem;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: var(--my-text-main);
+.mk-detail-wrap,
+.mk-detail-wrap *,
+.mk-detail-wrap *::before,
+.mk-detail-wrap *::after {
     box-sizing: border-box;
 }
 
-/* TOP APP BAR */
-.my-top-bar {
+.mk-detail-wrap {
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0.5rem 0.5rem 6.5rem;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--mk-text-main);
+    overflow-x: hidden;
+}
+
+.font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   TOP APP BAR
+   ========================================================================== */
+.mk-top-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    flex-wrap: wrap;
     margin-bottom: 0.85rem;
 }
 
-.my-back-btn {
+.mk-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.mk-back-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.4rem;
-    font-size: 0.825rem;
+    min-height: 40px;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.8125rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--mk-text-secondary);
     text-decoration: none;
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
-    padding: 0.45rem 0.85rem;
-    border-radius: 10px;
-    transition: all 0.15s ease;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.my-back-btn:hover {
+.mk-back-btn:hover {
     background: #f8fafc;
     color: #0f172a;
     border-color: #94a3b8;
 }
 
-.my-action-btn-edit {
+.mk-back-btn:focus-visible,
+.mk-action-btn-edit:focus-visible,
+.mk-dock-btn:focus-visible {
+    outline: 2px solid var(--qc-module-accent);
+    outline-offset: 2px;
+}
+
+.mk-action-btn-edit {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.4rem;
-    font-size: 0.825rem;
+    min-height: 40px;
+    padding: 0.45rem 0.95rem;
+    font-size: 0.8125rem;
     font-weight: 800;
     color: #ffffff;
-    background: #d97706;
-    border: 1.5px solid #d97706;
-    padding: 0.45rem 0.95rem;
-    border-radius: 10px;
+    background: var(--qc-module-accent);
+    border: 1.5px solid var(--qc-module-accent);
+    border-radius: 8px;
     text-decoration: none;
-    box-shadow: 0 3px 6px -1px rgba(217, 119, 6, 0.35);
-    transition: all 0.15s ease;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.my-action-btn-edit:hover {
-    background: #b45309;
+.mk-action-btn-edit:hover {
+    background: var(--qc-module-accent-hover);
+    border-color: var(--qc-module-accent-hover);
     color: #ffffff;
-    transform: translateY(-1px);
 }
 
-/* HERO CARD */
-.my-hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #b45309 100%);
-    border-radius: 16px;
-    padding: 1.25rem 1.35rem;
-    color: #ffffff;
-    margin-bottom: 1rem;
-    box-shadow: 0 8px 20px -4px rgba(217, 119, 6, 0.25), 0 4px 6px -2px rgba(15, 23, 42, 0.15);
-    position: relative;
-    overflow: hidden;
+/* ==========================================================================
+   HERO CARD (SOLID WHITE + ROYAL BLUE ACCENT)
+   ========================================================================== */
+.mk-hero {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-left: 4px solid var(--qc-module-accent);
+    border-radius: 14px;
+    padding: 1.15rem 1.2rem;
+    color: #0f172a;
+    margin-bottom: 0.95rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
-.my-hero::after {
-    content: "";
-    position: absolute;
-    top: -40px;
-    right: -40px;
-    width: 140px;
-    height: 140px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(245, 158, 11, 0.25) 0%, rgba(245, 158, 11, 0) 70%);
-    pointer-events: none;
+.mk-hero-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
 }
 
-.my-hero-badges {
+.mk-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 0.24rem 0.55rem;
+    border-radius: 6px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.mk-pill-commodity {
+    background: var(--qc-module-tint);
+    color: var(--qc-module-tint-text);
+    border: 1px solid var(--qc-module-tint-border);
+}
+
+.mk-pill-wadah {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+
+.mk-pill-ffa-pass {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+}
+
+.mk-pill-ffa-fail {
+    background: #fee2e2;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+}
+
+.mk-hero-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.85rem;
+}
+
+.mk-hero-title-col {
+    min-width: 0;
+    flex: 1 1 220px;
+}
+
+.mk-hero-ticket-no {
+    font-size: 1.35rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    margin: 0;
+    color: #0f172a;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+.mk-hero-sub-tickets {
+    font-size: 0.8rem;
+    color: #475569;
+    font-weight: 600;
+    margin-top: 0.25rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.mk-hero-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.mk-hero-status.siap {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fcd34d;
+}
+
+.mk-hero-status.diterima {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #86efac;
+}
+
+.mk-hero-status.parsial {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #fdba74;
+}
+
+.mk-hero-status.tolak {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+}
+
+.mk-hero-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem 0.85rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.75rem 0.85rem;
+}
+
+@media (max-width: 640px) {
+    .mk-hero-meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.mk-hero-meta-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.mk-hero-meta-icon {
+    color: #64748b;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.mk-hero-meta-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mk-hero-meta-label {
+    font-size: 0.675rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+}
+
+.mk-hero-meta-value {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.3;
+    word-break: break-word;
+    margin-top: 0.1rem;
+}
+
+.mk-grn-banner {
+    margin-top: 0.75rem;
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    font-size: 0.8rem;
+    color: #15803d;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.mk-grn-banner-left {
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.5rem;
+    font-weight: 700;
+    min-width: 0;
 }
 
-.my-pill {
+.mk-grn-date {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #166534;
+}
+
+/* ==========================================================================
+   COMMON CARDS
+   ========================================================================== */
+.mk-card {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 1.05rem 1.15rem;
+    margin-bottom: 0.95rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.mk-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.mk-card-title {
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin: 0;
+    min-width: 0;
+}
+
+.mk-card-badge-right {
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 0.24rem 0.55rem;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.mk-card-badge-right.info {
+    background: var(--qc-module-tint);
+    color: var(--qc-module-tint-text);
+    border-color: var(--qc-module-tint-border);
+}
+
+.mk-card-badge-right.success {
+    background: #f0fdf4;
+    color: #15803d;
+    border-color: #86efac;
+}
+
+.mk-card-badge-right.warning {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fcd34d;
+}
+
+/* ==========================================================================
+   REKAPITULASI & METRIK TIMBANGAN
+   ========================================================================== */
+.mk-rekap-tag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+
+.mk-rekap-tag-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.mk-rekap-tag-item {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.mk-rekap-tag-label {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.mk-rekap-tag-val {
+    color: #0f172a;
+    font-weight: 800;
+}
+
+.mk-diff-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     font-size: 0.72rem;
     font-weight: 800;
-    padding: 0.22rem 0.6rem;
-    border-radius: 20px;
-    letter-spacing: 0.02em;
-}
-
-.my-pill-commodity {
-    background: rgba(245, 158, 11, 0.35);
-    color: #fef3c7;
-    border: 1px solid rgba(253, 224, 71, 0.4);
-    backdrop-filter: blur(4px);
-}
-
-.my-pill-wadah {
-    background: rgba(2, 132, 199, 0.35);
-    color: #e0f2fe;
-    border: 1px solid rgba(125, 211, 252, 0.4);
-}
-
-.my-hero-title-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.75rem;
-}
-
-.my-hero-ticket-no {
-    font-size: 1.45rem;
-    font-weight: 900;
-    letter-spacing: -0.02em;
-    margin: 0;
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-}
-
-.my-hero-status {
-    font-size: 0.75rem;
-    font-weight: 800;
-    padding: 0.25rem 0.7rem;
-    border-radius: 20px;
-    letter-spacing: 0.02em;
-}
-
-.my-hero-status.siap {
-    background: #fef08a;
-    color: #854d0e;
-}
-
-.my-hero-status.diterima {
-    background: #bbf7d0;
-    color: #14532d;
-}
-
-.my-hero-status.parsial {
-    background: #ffedd5;
-    color: #9a3412;
-    border: 1px solid #fdba74;
-}
-
-.my-hero-status.tolak {
-    background: #fecaca;
-    color: #991b1b;
-}
-
-.my-hero-meta-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 0.45rem 0.85rem;
-    font-size: 0.775rem;
-    color: #e2e8f0;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    padding-top: 0.65rem;
-}
-
-.my-hero-meta-item {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.my-hero-meta-item strong {
-    color: #ffffff;
-}
-
-.my-hero-grn-box {
-    margin-top: 0.75rem;
-    background: rgba(22, 163, 74, 0.25);
-    border: 1px solid rgba(134, 239, 172, 0.4);
-    border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.775rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-}
-
-/* COMMON CARD */
-.my-card {
-    background: var(--my-card-bg);
-    border: 1.5px solid var(--my-border);
-    border-radius: 14px;
-    padding: 1.1rem 1.2rem;
-    margin-bottom: 0.95rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-}
-
-.my-card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.85rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1.5px solid #f1f5f9;
-}
-
-.my-card-title {
-    font-size: 0.875rem;
-    font-weight: 800;
-    color: #0f172a;
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    margin: 0;
-}
-
-.my-card-badge-right {
-    font-size: 0.7rem;
-    font-weight: 800;
     padding: 0.2rem 0.55rem;
     border-radius: 6px;
-    background: #fef3c7;
-    color: #92400e;
 }
 
-/* DATA GRIDS */
-.my-grid-2 {
+.mk-diff-pill.match {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #86efac;
+}
+
+.mk-diff-pill.plus {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+
+.mk-diff-pill.minus {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+}
+
+.mk-metrics-row {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem 0.95rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
 }
 
-.my-grid-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.65rem;
+@media (max-width: 520px) {
+    .mk-metrics-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mk-metric-card.netto-hero {
+        grid-column: 1 / -1;
+    }
 }
 
-.my-cell {
+.mk-metric-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.75rem 0.65rem;
+    text-align: center;
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    min-width: 0;
 }
 
-.my-cell-label {
+.mk-metric-card.netto-hero {
+    background: #f0fdf4;
+    border: 1.5px solid #86efac;
+}
+
+.mk-metric-title {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.25rem;
+}
+
+.mk-metric-card.netto-hero .mk-metric-title {
+    color: #166534;
+}
+
+.mk-metric-val {
+    font-size: 1.2rem;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.15;
+    word-break: break-word;
+}
+
+.mk-metric-val.is-danger {
+    color: #dc2626;
+}
+
+.mk-metric-card.netto-hero .mk-metric-val {
+    color: #15803d;
+    font-size: 1.25rem;
+}
+
+.mk-metric-sub {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #64748b;
+    margin-top: 0.2rem;
+}
+
+.mk-metric-card.netto-hero .mk-metric-sub {
+    color: #15803d;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   SUB-DETAIL BOXES, FFA LAB & CHECKLIST FISIK
+   ========================================================================== */
+.mk-sub-detail-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.85rem 0.9rem;
+}
+
+.mk-sub-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.7rem;
+}
+
+.mk-sub-detail-title {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.mk-standard-badge {
     font-size: 0.72rem;
     font-weight: 700;
+    color: #334155;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 0.2rem 0.55rem;
+}
+
+.mk-ffa-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+}
+
+.mk-ffa-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.75rem 0.8rem;
+    text-align: center;
+    min-width: 0;
+}
+
+.mk-ffa-card.is-pass {
+    border-color: #86efac;
+}
+
+.mk-ffa-card.is-fail {
+    border-color: #fca5a5;
+}
+
+.mk-ffa-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.25rem;
+}
+
+.mk-ffa-label.accent {
+    color: var(--qc-module-tint-text);
+}
+
+.mk-ffa-value {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.mk-ffa-value.pass {
+    color: #15803d;
+}
+
+.mk-ffa-value.fail {
+    color: #dc2626;
+}
+
+.mk-status-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+}
+
+.mk-status-banner.pass {
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    color: #15803d;
+}
+
+.mk-status-banner.fail {
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    color: #dc2626;
+}
+
+.mk-status-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 800;
+    min-width: 0;
+}
+
+.mk-status-banner-pill {
+    font-size: 0.72rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* KONDISI WADAH & KEBERSIHAN (2-COLUMN GRID ON MOBILE) */
+.mk-hygiene-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.mk-hygiene-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.65rem 0.75rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.mk-hygiene-card.pass {
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+
+.mk-hygiene-card.fail {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+
+.mk-hygiene-icon-wrap {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #475569;
+}
+
+.mk-hygiene-card.pass .mk-hygiene-icon-wrap {
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+.mk-hygiene-card.fail .mk-hygiene-icon-wrap {
+    color: #dc2626;
+    border-color: #fecaca;
+}
+
+.mk-hygiene-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.mk-hygiene-title {
+    font-size: 0.675rem;
+    font-weight: 800;
     color: #64748b;
     text-transform: uppercase;
     letter-spacing: 0.02em;
+    line-height: 1.25;
+}
+
+.mk-hygiene-val {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 0.2rem;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+.mk-hygiene-val.pass {
+    color: #15803d;
+}
+
+.mk-hygiene-val.fail {
+    color: #dc2626;
+}
+
+/* ==========================================================================
+   DATA GRIDS & CELLS (LOGISTIK)
+   ========================================================================== */
+.mk-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem 0.9rem;
+}
+
+@media (max-width: 480px) {
+    .mk-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.mk-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mk-cell-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
     margin-bottom: 0.15rem;
 }
 
-.my-cell-value {
-    font-size: 0.875rem;
+.mk-cell-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.85rem;
     font-weight: 700;
     color: #0f172a;
     word-break: break-word;
 }
 
-.my-cell-value.highlight-amber {
-    color: #d97706;
+.mk-cell-value.highlight-accent {
+    color: var(--qc-module-tint-text);
     font-weight: 800;
 }
 
-.my-cell-value.highlight-blue {
-    color: #0284c7;
-    font-weight: 800;
-}
-
-.my-cell-value.highlight-green {
+.mk-cell-value.highlight-green {
     color: #15803d;
     font-weight: 800;
 }
 
-.my-cell-value.highlight-red {
+.mk-cell-value.highlight-red {
     color: #dc2626;
     font-weight: 800;
 }
 
-/* TONASE METRICS (3 OR 4 BOXES) */
-.my-metrics-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.6rem;
-}
-
-@media (max-width: 520px) {
-    .my-metrics-row {
-        grid-template-columns: 1fr;
-    }
-}
-
-.my-metric-card {
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 0.85rem 0.75rem;
-    text-align: center;
+/* ==========================================================================
+   AUDIT HALAL LIST
+   ========================================================================== */
+.mk-halal-list {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    transition: all 0.15s ease;
+    gap: 0.5rem;
 }
 
-.my-metric-card.netto-hero {
-    background: linear-gradient(145deg, #f0fdf4 0%, #dcfce7 100%);
-    border-color: #86efac;
-    box-shadow: 0 3px 8px -1px rgba(22, 163, 74, 0.2);
-}
-
-.my-metric-title {
-    font-size: 0.7rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    color: #64748b;
-    letter-spacing: 0.02em;
-    margin-bottom: 0.2rem;
-}
-
-.my-metric-card.netto-hero .my-metric-title {
-    color: #166534;
-}
-
-.my-metric-val {
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: #0f172a;
-    line-height: 1.15;
-}
-
-.my-metric-card.netto-hero .my-metric-val {
-    color: #15803d;
-    font-size: 1.35rem;
-}
-
-.my-metric-sub {
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: #94a3b8;
-    margin-top: 0.2rem;
-}
-
-.my-metric-card.netto-hero .my-metric-sub {
-    color: #15803d;
-}
-
-/* FFA CHEMICAL TEST BOX */
-.my-ffa-box {
-    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-    border: 1.5px solid #fde68a;
-    border-radius: 12px;
-    padding: 1rem 1.1rem;
-    margin-bottom: 0.85rem;
-}
-
-.my-ffa-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.75rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px dashed #fcd34d;
-}
-
-.my-ffa-title {
-    font-size: 0.85rem;
-    font-weight: 900;
-    color: #92400e;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.my-ffa-standard-badge {
-    font-size: 0.7rem;
-    font-weight: 800;
-    color: #78350f;
-    background: rgba(255, 255, 255, 0.7);
-    padding: 0.2rem 0.55rem;
-    border-radius: 6px;
-    border: 1px solid #fde68a;
-}
-
-.my-ffa-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-}
-
-.my-ffa-card {
-    background: #ffffff;
-    border: 1px solid #fde68a;
-    border-radius: 10px;
-    padding: 0.75rem 0.85rem;
-    text-align: center;
-}
-
-.my-ffa-label {
-    font-size: 0.7rem;
-    font-weight: 800;
-    color: #64748b;
-    text-transform: uppercase;
-    margin-bottom: 0.2rem;
-}
-
-.my-ffa-value {
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: #0f172a;
-}
-
-.my-ffa-value.pass {
-    color: #15803d;
-}
-
-.my-ffa-value.fail {
-    color: #dc2626;
-}
-
-.my-ffa-status-badge {
-    margin-top: 0.75rem;
+.mk-halal-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.8rem;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-}
-
-.my-ffa-status-badge.pass {
-    background: #dcfce7;
-    color: #14532d;
-    border: 1px solid #86efac;
-}
-
-.my-ffa-status-badge.fail {
-    background: #fee2e2;
-    color: #991b1b;
-    border: 1px solid #fca5a5;
-}
-
-/* WADAH & KEBERSIHAN CARDS */
-.my-hygiene-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.65rem;
-}
-
-.my-hygiene-card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 0.7rem 0.8rem;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-}
-
-.my-hygiene-icon {
-    font-size: 1.35rem;
-}
-
-.my-hygiene-title {
-    font-size: 0.72rem;
-    font-weight: 800;
-    color: #64748b;
-    text-transform: uppercase;
-}
-
-.my-hygiene-val {
-    font-size: 0.825rem;
-    font-weight: 800;
-    color: #0f172a;
-    margin-top: 1px;
-}
-
-.my-hygiene-val.pass {
-    color: #15803d;
-}
-
-.my-hygiene-val.fail {
-    color: #dc2626;
-}
-
-/* AUDIT HALAL LIST */
-.my-halal-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-}
-
-.my-halal-item {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 0.65rem 0.85rem;
+    padding: 0.65rem 0.8rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    min-width: 0;
 }
 
-.my-halal-left {
+.mk-halal-left {
     display: flex;
     flex-direction: column;
     flex: 1;
+    min-width: 0;
 }
 
-.my-halal-title {
+.mk-halal-title {
     font-size: 0.78rem;
     font-weight: 800;
     color: #0f172a;
 }
 
-.my-halal-sub {
-    font-size: 0.68rem;
+.mk-halal-sub {
+    font-size: 0.7rem;
     color: #64748b;
-    margin-top: 1px;
+    margin-top: 0.1rem;
 }
 
-.my-halal-badge {
+.mk-halal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     font-size: 0.72rem;
     font-weight: 800;
-    padding: 0.2rem 0.55rem;
+    padding: 0.24rem 0.55rem;
     border-radius: 6px;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
-.my-halal-badge.pass {
-    background: #dcfce7;
+.mk-halal-badge.pass {
+    background: #f0fdf4;
     color: #15803d;
     border: 1px solid #86efac;
 }
 
-.my-halal-badge.fail {
-    background: #fee2e2;
+.mk-halal-badge.fail {
+    background: #fef2f2;
     color: #dc2626;
     border: 1px solid #fca5a5;
 }
 
-/* FIXED BOTTOM DOCK */
-.my-bottom-dock {
+/* ==========================================================================
+   NOTE BOX, KEPUTUSAN & TANDA TANGAN
+   ========================================================================== */
+.mk-note-box {
+    margin-top: 0.65rem;
+    font-size: 0.8rem;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid var(--qc-module-accent);
+    border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    line-height: 1.45;
+}
+
+.mk-decision-val {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 1rem;
+    font-weight: 900;
+    margin-top: 0.25rem;
+}
+
+.mk-decision-val.pass {
+    color: #15803d;
+}
+
+.mk-decision-val.fail {
+    color: #dc2626;
+}
+
+.mk-sign-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.75rem;
+}
+
+.mk-sign-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.7rem 0.8rem;
+    text-align: center;
+    min-width: 0;
+}
+
+.mk-sign-role {
+    font-size: 0.675rem;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-bottom: 0.2rem;
+}
+
+.mk-sign-name {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.mk-sign-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #15803d;
+    margin-top: 0.25rem;
+}
+
+/* ==========================================================================
+   STICKY BOTTOM ACTION BAR
+   ========================================================================== */
+.mk-sticky-bottom {
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(8px);
-    border-top: 1.5px solid #cbd5e1;
-    padding: 0.75rem 1rem;
-    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid #e2e8f0;
+    padding: 0.65rem 0.75rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.05);
     display: flex;
     justify-content: center;
     z-index: 99;
 }
 
-.my-bottom-dock-inner {
+.mk-sticky-bottom-inner {
     width: 100%;
-    max-width: 680px;
+    max-width: 880px;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
 }
 
-.my-dock-status {
-    flex: 1.5;
-    padding: 0.65rem 0.85rem;
+.mk-dock-btn {
+    min-height: 48px;
+    padding: 0.55rem 0.85rem;
     border-radius: 10px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 800;
-    text-align: center;
-    display: flex;
+    text-decoration: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.35rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
 }
 
-.my-dock-btn-edit {
-    flex: 1;
-    padding: 0.65rem 1rem;
-    border-radius: 10px;
-    font-size: 0.85rem;
-    font-weight: 800;
+.mk-dock-btn-primary {
+    flex: 1.2;
+    background: var(--qc-module-accent);
     color: #ffffff;
-    background: #d97706;
-    border: none;
-    text-decoration: none;
-    text-align: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35);
-    transition: all 0.15s ease;
+    border: 1.5px solid var(--qc-module-accent);
 }
 
-.my-dock-btn-edit:hover {
-    background: #b45309;
+.mk-dock-btn-primary:hover {
+    background: var(--qc-module-accent-hover);
+    border-color: var(--qc-module-accent-hover);
     color: #ffffff;
 }
 
-.my-dock-btn-locked {
+.mk-dock-btn-danger {
+    background: #ffffff;
+    color: #dc2626;
+    border: 1.5px solid #fca5a5;
+    padding: 0.55rem 0.85rem;
+}
+
+.mk-dock-btn-danger:hover {
+    background: #fef2f2;
+    border-color: #dc2626;
+    color: #dc2626;
+}
+
+.mk-dock-btn-locked {
     flex: 1;
-    padding: 0.65rem 1rem;
+    min-height: 48px;
+    padding: 0.55rem 1rem;
     border-radius: 10px;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     font-weight: 800;
     color: #64748b;
-    background: #e2e8f0;
-    border: none;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
     text-align: center;
     cursor: not-allowed;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.35rem;

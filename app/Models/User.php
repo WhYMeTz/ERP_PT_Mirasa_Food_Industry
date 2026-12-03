@@ -486,12 +486,17 @@ class User extends Authenticatable
      */
     public function canAccessProduksi(): bool
     {
-        return $this->isSuperAdmin() || $this->canDo('produksi_view') || $this->canDo('produksi_create');
+        return $this->isSuperAdmin() || $this->canDo('produksi_view') || $this->canDo('produksi_create') || $this->canDo('produksi_verify');
     }
 
     public function canCreateProduksi(): bool
     {
         return $this->isSuperAdmin() || $this->canDo('produksi_create');
+    }
+
+    public function canVerifyProduksi(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('produksi_verify') || $this->canDo('pemakaian_verify');
     }
 
     /**

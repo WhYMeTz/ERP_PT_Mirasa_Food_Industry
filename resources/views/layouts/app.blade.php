@@ -856,16 +856,6 @@
                                                         <span class="sb-tree-label">Hasil Olahan Masak (WIP)</span>
                                                     </a>
                                                 </li>
-                                                @if (Auth::user()->canCreateProduksi())
-                                                    <li class="sb-tree-node">
-                                                        <a href="{{ route('produksi.create') }}" class="sb-tree-item {{ request()->routeIs('produksi.create') ? 'active' : '' }}">
-                                                            <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                            </svg>
-                                                            <span class="sb-tree-label">Input Olahan Masak</span>
-                                                        </a>
-                                                    </li>
-                                                @endif
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.packaging.index') }}" class="sb-tree-item {{ request()->routeIs('produksi.packaging.index') || request()->routeIs('produksi.packaging.show') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -874,16 +864,6 @@
                                                         <span class="sb-tree-label">Pengemasan Barang Jadi</span>
                                                     </a>
                                                 </li>
-                                                @if (Auth::user()->canCreateProduksi())
-                                                    <li class="sb-tree-node">
-                                                        <a href="{{ route('produksi.packaging.create') }}" class="sb-tree-item {{ request()->routeIs('produksi.packaging.create') ? 'active' : '' }}">
-                                                            <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                                                            </svg>
-                                                            <span class="sb-tree-label">Catat Pengemasan (FG)</span>
-                                                        </a>
-                                                    </li>
-                                                @endif
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.rekap') }}" class="sb-tree-item {{ request()->routeIs('produksi.rekap*') || request()->routeIs('produksi.packaging.rekap*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">

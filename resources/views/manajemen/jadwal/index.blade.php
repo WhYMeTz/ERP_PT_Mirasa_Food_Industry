@@ -10,6 +10,20 @@
         .fp-btn-emerald:disabled { opacity: .6; cursor: not-allowed; }
         .fp-btn-orange { background: #ffedd5; border-color: #fdba74; color: #c2410c; }
         .fp-btn-orange:hover { background: #fed7aa; border-color: #fb923c; color: #9a3412; }
+        .fp-btn-teal { background: #ccfbf1; border-color: #5eead4; color: #0f766e; }
+        .fp-btn-teal:hover { background: #99f6e4; border-color: #2dd4bf; color: #115e59; }
+        .fp-filter select[name="shift"] { max-width: 270px; }
+        .fp-shiftpanel { display:none; margin-top:12px; grid-template-columns:repeat(auto-fill, minmax(235px, 1fr)); gap:10px; }
+        .fp-shiftpanel.open { display:grid; }
+        .fp-shift-card { text-align:left; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; cursor:pointer; font:inherit; color:inherit; transition:border-color .15s, box-shadow .15s, background .15s; }
+        .fp-shift-card:hover { border-color:#fdba74; box-shadow:0 3px 10px rgba(194,65,12,.10); }
+        .fp-shift-card.on { border-color:#ea580c; background:#fff7ed; box-shadow:0 0 0 2px rgba(234,88,12,.18); }
+        .fp-shift-card.off { opacity:.55; }
+        .fp-shift-top { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+        .fp-shift-kode { display:inline-flex; min-width:26px; height:26px; padding:0 6px; align-items:center; justify-content:center; border-radius:7px; background:#ffedd5; color:#c2410c; font-weight:800; }
+        .fp-shift-jam { font-family:ui-monospace,Consolas,monospace; font-weight:700; font-size:.9rem; color:#0f172a; }
+        .fp-shift-hari { font-size:.82rem; font-weight:600; color:#334155; }
+        .fp-shift-meta { font-size:.76rem; color:#64748b; margin-top:2px; }
     </style>
 @endpush
 
@@ -31,6 +45,10 @@
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             Input Kode Shift
         </a>
+        <button type="button" class="fp-btn fp-btn-teal" onclick="fpOpenAuto()">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Jadwal dari Finger Print
+        </button>
         <button type="button" class="fp-btn fp-btn-emerald" onclick="fpOpenAdd()">
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             Tambah Jadwal
@@ -39,6 +57,11 @@
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
         Impor Jadwal
     </button>
+        <a href="{{ route('manajemen.jadwal.export', array_merge(request()->only(['q', 'kelompok', 'shift']), ['dari' => $dari, 'sampai' => $sampai])) }}"
+           class="fp-btn fp-btn-soft" title="Export sesuai filter yang sedang tampil (semua halaman)">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4 4m0 0l4-4m-4 4V4"/></svg>
+            Export Excel
+        </a>
     </div>
 </div>
 
@@ -89,6 +112,13 @@
         <button type="button" class="fp-btn fp-btn-soft" onclick="fpClearSel()">Batal pilih</button>
     </div>
 
+@php
+    $jamShift = function ($s) {
+        if (! $s->jam_masuk) return null;
+        return substr($s->jam_masuk, 0, 5) . '–' . substr($s->jam_pulang, 0, 5) . ($s->lintas_hari ? ' (+1)' : '');
+    };
+    $angka = fn ($v) => rtrim(rtrim(number_format((float) $v, 1, ',', ''), '0'), ',');
+@endphp
 <div class="fp-card">
     <form method="GET" class="fp-filter">
         <input type="text" name="q" value="{{ request('q') }}" class="fp-input fp-input-search" placeholder="Cari nama (awalan) / ID Absen">
@@ -98,8 +128,14 @@
         </select>
         <select name="shift" class="fp-input">
             <option value="">-- Semua Shift --</option>
-            @foreach ($shiftMap as $kode => $s) <option value="{{ $kode }}" @selected(request('shift') === $kode)>{{ $kode }}</option> @endforeach
+            @foreach ($shiftMap as $kode => $s)
+                <option value="{{ $kode }}" @selected(request('shift') === $kode)>{{ $kode }} · {{ $jamShift($s) ?? ($s->keterangan ?: ucfirst((string) $s->jenis)) }}{{ $s->hari ? ' · ' . $s->hari : '' }}{{ $s->aktif ? '' : ' (nonaktif)' }}</option>
+            @endforeach
         </select>
+        <button type="button" class="fp-btn fp-btn-soft" id="fpShiftToggle" onclick="fpToggleShiftPanel()" title="Lihat jam dan hari berlaku tiap kode shift">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Keterangan Shift
+        </button>
         <input type="date" name="dari" value="{{ $dari }}" class="fp-input">
         <span class="fp-muted">s/d</span>
         <input type="date" name="sampai" value="{{ $sampai }}" class="fp-input">
@@ -109,6 +145,23 @@
         @endif
         <span class="fp-total">Total data: <b>{{ number_format($rows->total()) }}</b> baris</span>
     </form>
+
+    <div id="fpShiftPanel" class="fp-shiftpanel">
+        @foreach ($shiftMap as $kode => $s)
+            <button type="button" class="fp-shift-card {{ request('shift') === $kode ? 'on' : '' }} {{ $s->aktif ? '' : 'off' }}"
+                    onclick="fpPilihShift('{{ $kode }}')" title="Klik untuk memfilter shift {{ $kode }}">
+                <div class="fp-shift-top">
+                    <span class="fp-shift-kode">{{ $kode }}</span>
+                    <span class="fp-shift-jam">{{ $jamShift($s) ?? ucfirst((string) $s->jenis) }}</span>
+                </div>
+                <div class="fp-shift-hari">{{ $s->hari ?: 'Semua hari' }}</div>
+                <div class="fp-shift-meta">
+                    Istirahat {{ $angka($s->istirahat_default) }} jam{{ $s->standar_jam !== null ? ' · Standar ' . $angka($s->standar_jam) . ' jam' : '' }}{{ $s->aktif ? '' : ' · nonaktif' }}
+                </div>
+                @if ($s->keterangan) <div class="fp-shift-meta">{{ $s->keterangan }}</div> @endif
+            </button>
+        @endforeach
+    </div>
 </div>
 
 <div class="fp-card">
@@ -273,6 +326,47 @@
     </div>
 </div>
 
+{{-- MODAL JADWAL OTOMATIS DARI FINGER PRINT --}}
+<div id="fpAutoModal" class="fp-modal" onclick="if(event.target===this) fpCloseAuto()">
+    <div class="fp-modal-box">
+        <form id="fpAutoForm" method="POST" action="{{ route('manajemen.jadwal.dari-fingerprint') }}"
+              onsubmit="return confirm('Buat jadwal otomatis dari data Finger Print pada periode ini, lalu hitung ulang absensinya?')">
+            @csrf
+            <div class="fp-modal-head">
+                <h3>Jadwal dari Finger Print</h3>
+                <button type="button" class="fp-modal-x" onclick="fpCloseAuto()">&times;</button>
+            </div>
+            <div class="fp-modal-body">
+                <div class="fp-info">
+                    Kode shift dipilih otomatis dari <b>jam masuk (bulat)</b> di Finger Print, dicocokkan dengan jam masuk di menu
+                    <b>Kode Shift</b> dan hari berlakunya. Driver memakai kode Driver, hari Minggu memakai kode Minggu, security memakai kode Security.
+                    Yang tidak pas tinggal diedit di tabel ini.
+                </div>
+                <div style="display:flex; gap:12px">
+                    <div class="fp-field" style="flex:1">
+                        <label class="fp-label">Dari tanggal <span>*</span></label>
+                        <input type="date" name="dari" class="fp-input" style="width:100%" value="{{ $dari }}" required>
+                    </div>
+                    <div class="fp-field" style="flex:1">
+                        <label class="fp-label">Sampai tanggal <span>*</span></label>
+                        <input type="date" name="sampai" class="fp-input" style="width:100%" value="{{ $sampai }}" required>
+                    </div>
+                </div>
+                <label class="fp-check-line">
+                    <input type="checkbox" name="timpa" value="1"> Timpa jadwal yang sudah ada (hasil edit manual ikut tertimpa)
+                </label>
+                <div class="fp-muted" style="margin-top:10px; font-size:12px">
+                    Secara bawaan, tanggal yang sudah punya jadwal tidak diubah. Karyawan yang tidak finger pada suatu hari tidak dibuatkan jadwal hari itu.
+                </div>
+            </div>
+            <div class="fp-modal-foot">
+                <button type="button" class="fp-btn fp-btn-soft" onclick="fpCloseAuto()">Batal</button>
+                <button type="submit" class="fp-btn fp-btn-primary">Buat Jadwal</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 {{-- MODAL TAMBAH JADWAL MANUAL --}}
 <div id="fpAddModal" class="fp-modal" onclick="if(event.target===this) fpCloseAdd()">
     <div class="fp-modal-box fp-modal-lg">
@@ -372,7 +466,9 @@
     const fpModal = document.getElementById('fpModal'), fpFile = document.getElementById('fpFile'), fpSubmit = document.getElementById('fpSubmit');
     function fpOpenModal()  { fpModal.classList.add('open'); }
     function fpCloseModal() { fpModal.classList.remove('open'); }
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { fpCloseModal(); fpCloseEdit(); fpCloseAdd(); } });
+    function fpOpenAuto()  { document.getElementById('fpAutoModal').classList.add('open'); }
+    function fpCloseAuto() { document.getElementById('fpAutoModal').classList.remove('open'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { fpCloseModal(); fpCloseEdit(); fpCloseAdd(); fpCloseAuto(); } });
     fpFile.addEventListener('change', function () {
         const f = this.files[0], info = document.getElementById('fpFileInfo');
         if (!f) { info.style.display = 'none'; fpSubmit.disabled = true; return; }
@@ -444,6 +540,15 @@
         const b = document.getElementById('fpAddSubmit'); b.disabled = true; b.textContent = 'Memproses...';
     });
     @if (old('karyawan')) fpOpenAdd(); @endif
+
+    // ===== Keterangan shift pada filter =====
+    const fpShiftSel = document.querySelector('select[name="shift"]');
+
+    function fpToggleShiftPanel() { document.getElementById('fpShiftPanel').classList.toggle('open'); }
+    function fpPilihShift(kode) {
+        fpShiftSel.value = (fpShiftSel.value === kode) ? '' : kode;   // klik kartu yang sama = batalkan filter
+        fpShiftSel.form.submit();
+    }
 
     function fpBulkDelete() {
         const n = fpSelected().length;

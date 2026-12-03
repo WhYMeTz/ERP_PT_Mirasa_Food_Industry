@@ -248,7 +248,7 @@ class PackagingService
                 // Fallback: cek HPP produksi terakhir (untuk WIP) atau master harga beli standar
                 if ($kategori === 'WIP') {
                     $lastProd = DatProduksiDtl::where('barang_id', $b->barang_id)
-                        ->whereHas('produksi', fn($q) => $q->where('status_cd', 'POSTED')->where('deleted_st', false))
+                        ->whereHas('produksi', fn($q) => $q->whereIn('status_cd', ['POSTED', 'PARTIAL_VERIF'])->where('deleted_st', false))
                         ->latest('output_id')
                         ->first();
                     $hargaSatuan = $lastProd && (float) $lastProd->hpp_satuan > 0 

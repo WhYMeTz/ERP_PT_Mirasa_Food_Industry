@@ -22,7 +22,9 @@
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="edit_klasifikasi" class="form-label">Kategori Customer <span style="color:#ef4444;">*</span></label>
                         <select id="edit_klasifikasi" name="klasifikasi" class="form-control" onchange="handleKlasifikasiChange('edit')" required>
-                            <option value="MANUAL">MANUAL (Toko Retail / Sales Biasa)</option>
+                            <option value="TOKO_MITRA">TOKO / MITRA (Distributor / Agen / Toko Tetap)</option>
+                            <option value="SALES">SALES (Tim Sales / Kanvas)</option>
+                            <option value="UMUM">UMUM (Pelanggan Umum / Eceran)</option>
                             <option value="IFM">IFM (PT Indofood Fortuna Makmur)</option>
                             <option value="MIDI_ALFA">Midi/Alfa (Modern Trade: Alfamart &amp; Alfamidi)</option>
                             <option value="IDM">IDM (Modern Trade: Indomaret / DC Jogja)</option>
@@ -62,9 +64,15 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <label for="edit_customer_kontak" class="form-label">Kontak PIC / No Telepon</label>
-                    <input type="text" id="edit_customer_kontak" name="kontak_no" class="form-control">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="edit_customer_kontak" class="form-label">Kontak PIC / No Telepon</label>
+                        <input type="text" id="edit_customer_kontak" name="kontak_no" class="form-control">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="edit_customer_fax" class="form-label">No. Fax (Opsional)</label>
+                        <input type="text" id="edit_customer_fax" name="fax_no" class="form-control" placeholder="Contoh: 024-8662648">
+                    </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
                     <label for="edit_customer_alamat" class="form-label">Alamat Lengkap Customer (Faktur &amp; Surat Jalan)</label>

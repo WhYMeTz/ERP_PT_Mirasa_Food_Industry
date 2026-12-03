@@ -237,7 +237,10 @@ Route::middleware('auth')->group(function () {
             Route::post('/jadwal/bulk-update', [JadwalController::class, 'bulkUpdate'])->name('jadwal.bulk-update');
             Route::post('/jadwal/bulk-delete', [JadwalController::class, 'bulkDelete'])->name('jadwal.bulk-delete');
             Route::post('/jadwal/tambah', [JadwalController::class, 'store'])->name('jadwal.store');
+            Route::post('/jadwal/dari-fingerprint', [JadwalController::class, 'dariFingerprint'])->name('jadwal.dari-fingerprint');
+            Route::get('/jadwal/export', [JadwalController::class, 'export'])->name('jadwal.export');
             Route::get('/kode-shift',     [KodeShiftController::class, 'index'])->name('kode-shift.index');
+            Route::get('/kode-shift/export', [KodeShiftController::class, 'export'])->name('kode-shift.export');
             Route::post('/kode-shift',                [KodeShiftController::class, 'store'])->name('kode-shift.store');
             Route::put('/kode-shift/{kodeShift}',     [KodeShiftController::class, 'update'])->name('kode-shift.update');
             Route::delete('/kode-shift/{kodeShift}',  [KodeShiftController::class, 'destroy'])->name('kode-shift.destroy');
@@ -495,6 +498,10 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('role:produksi_create');
         Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('role:produksi_create');
+        Route::get('/mobile', [ProduksiController::class, 'mobileCreate'])->name('mobile')->middleware('role:produksi_create');
+        Route::post('/mobile', [ProduksiController::class, 'mobileStore'])->name('mobile.store')->middleware('role:produksi_create');
+        Route::get('/mobile/riwayat', [ProduksiController::class, 'mobileRiwayat'])->name('mobile.riwayat')->middleware('role:produksi_create');
+        Route::get('/mobile/check-duplicate', [ProduksiController::class, 'mobileCheckDuplicate'])->name('mobile.check-duplicate')->middleware('role:produksi_create');
         Route::get('/rework/create', [ProduksiController::class, 'createRework'])->name('rework.create')->middleware('role:produksi_create');
         Route::get('/ajax-batches-rework', [ProduksiController::class, 'ajaxBatchesRework'])->name('ajax-batches-rework');
         Route::post('/rework', [ProduksiController::class, 'storeRework'])->name('rework.store')->middleware('role:produksi_create');
@@ -504,6 +511,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/kurs-jisdor', [ProduksiController::class, 'getKursJisdor'])->name('kurs-jisdor');
         Route::get('/{id}', [ProduksiController::class, 'show'])->name('show')->whereNumber('id');
         Route::post('/{id}/assign-batch', [ProduksiController::class, 'assignBatch'])->name('assign-batch')->middleware('role:produksi_create')->whereNumber('id');
+        Route::post('/{id}/verifikasi-semua', [ProduksiController::class, 'verifikasiSemua'])->name('verifikasi-semua')->whereNumber('id');
+        Route::post('/{id}/verifikasi-item/{outputId}', [ProduksiController::class, 'verifikasiItem'])->name('verifikasi-item')->whereNumber('id')->whereNumber('outputId');
         Route::get('/{id}/adjust', [ProduksiController::class, 'adjustPage'])->name('adjust')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/{id}/adjust-hpp', [ProduksiController::class, 'adjustHpp'])->name('adjust-hpp')->middleware('role:produksi_create')->whereNumber('id');
         Route::get('/{id}/cetak-stiker', [ProduksiController::class, 'cetakStiker'])->name('cetak-stiker')->whereNumber('id');

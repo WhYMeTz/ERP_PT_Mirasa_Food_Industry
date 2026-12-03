@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Manajemen;
 
+use App\Exports\Manajemen\KodeShiftExport;
 use App\Http\Controllers\Controller;
 use App\Models\Manajemen\MstKodeShift;
 use App\Models\Manajemen\TrxJadwalKaryawan;
@@ -10,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KodeShiftController extends Controller
 {
@@ -17,9 +19,24 @@ class KodeShiftController extends Controller
     {
         return view('manajemen.kode_shift.index', [
             'shifts' => MstKodeShift::orderBy('id')->get(),
-            'pakai'  => TrxJadwalKaryawan::select('kode_shift', DB::raw('COUNT(*) as n'))
-                            ->groupBy('kode_shift')->pluck('n', 'kode_shift'),
+            'pakai'  => $this->jumlahPakai(),
         ]);
+    }
+
+    /** Export Excel seluruh kode shift (aktif dan nonaktif), urutan sama dengan halaman. */
+    public function export()
+    {
+        return Excel::download(
+            new KodeShiftExport(MstKodeShift::orderBy('id')->get(), $this->jumlahPakai()),
+            'kode_shift_' . now()->format('Ymd') . '.xlsx'
+        );
+    }
+
+    /** kode shift => jumlah baris jadwal yang memakainya */
+    private function jumlahPakai()
+    {
+        return TrxJadwalKaryawan::select('kode_shift', DB::raw('COUNT(*) as n'))
+            ->groupBy('kode_shift')->pluck('n', 'kode_shift');
     }
 
     public function store(Request $request)

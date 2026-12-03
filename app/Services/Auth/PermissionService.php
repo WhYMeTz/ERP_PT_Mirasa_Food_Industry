@@ -125,6 +125,7 @@ class PermissionService
                     'actions' => [
                         'view'   => ['key' => 'produksi_view',   'label' => 'Lihat Hasil & HPP'],
                         'create' => ['key' => 'produksi_create', 'label' => 'Input Hasil Masak'],
+                        'verify' => ['key' => 'produksi_verify', 'label' => 'Verifikasi Gudang WIP'],
                     ],
                 ],
             ],

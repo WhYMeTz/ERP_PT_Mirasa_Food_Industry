@@ -15,6 +15,9 @@ class MstCustomer extends Model
 
     public const KLASIFIKASI_IFM = 'IFM';
     public const KLASIFIKASI_MANUAL = 'MANUAL';
+    public const KLASIFIKASI_TOKO_MITRA = 'TOKO_MITRA';
+    public const KLASIFIKASI_SALES = 'SALES';
+    public const KLASIFIKASI_UMUM = 'UMUM';
     public const KLASIFIKASI_MIDI_ALFA = 'MIDI_ALFA';
     public const KLASIFIKASI_IDM = 'IDM';
     public const KLASIFIKASI_IDM_ALFA = 'IDM_ALFA';
@@ -28,6 +31,7 @@ class MstCustomer extends Model
         'top_txt',
         'default_ppn',
         'kontak_no',
+        'fax_no',
         'alamat_txt',
         'created_by',
         'updated_by',
@@ -48,7 +52,22 @@ class MstCustomer extends Model
 
     public function isManual(): bool
     {
-        return $this->klasifikasi === self::KLASIFIKASI_MANUAL;
+        return in_array($this->klasifikasi, [self::KLASIFIKASI_MANUAL, self::KLASIFIKASI_TOKO_MITRA, self::KLASIFIKASI_UMUM]);
+    }
+
+    public function isTokoMitra(): bool
+    {
+        return $this->klasifikasi === self::KLASIFIKASI_TOKO_MITRA;
+    }
+
+    public function isUmum(): bool
+    {
+        return $this->klasifikasi === self::KLASIFIKASI_UMUM;
+    }
+
+    public function isSales(): bool
+    {
+        return $this->klasifikasi === self::KLASIFIKASI_SALES;
     }
 
     public function isModernTrade(): bool

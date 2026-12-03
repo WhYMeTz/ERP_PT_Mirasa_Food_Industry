@@ -34,16 +34,16 @@
         </button>
 
         @if(Auth::user()->canCreateProduksi())
-            <a href="{{ route('produksi.rework.create') }}" 
-               class="btn-rework-amber" 
-               title="Formulir Sortir Ulang / Rework Produk">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                <span>Sortir Ulang / Rework</span>
+            <a href="{{ route('produksi.mobile') }}"
+               class="btn btn-secondary"
+               style="font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; display: inline-flex; align-items: center; gap: 0.35rem; border-color: #0f172a; color: #0f172a;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span>Mode Mobile (HP)</span>
             </a>
 
             <a href="{{ route('produksi.create') }}" 
                class="btn btn-primary" 
-               style="background: #059669; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+               style="background: #0f172a; border-color: #0f172a; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Catat Hasil Produksi</span>
             </a>
@@ -138,12 +138,12 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #0284c7;">Total Berat Hasil</span>
-                    <div class="executive-stat-value" style="color: #0284c7;">
+                    <span class="executive-stat-label">Total Berat Hasil</span>
+                    <div class="executive-stat-value">
                         {{ number_format($pageTotalBeratKg, 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                 </div>
             </div>
@@ -156,12 +156,12 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #059669;">Sisa Stok Fisik</span>
-                    <div class="executive-stat-value" style="color: #059669;">
+                    <span class="executive-stat-label">Sisa Stok Fisik</span>
+                    <div class="executive-stat-value">
                         {{ number_format($pageTotalSisaStok, 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #d1fae5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
@@ -175,32 +175,10 @@
     <div class="filter-card">
         <form method="GET" action="{{ route('produksi.index') }}">
             <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'ALL' }}">
-            <div class="filter-grid">
+            <div class="filter-grid" style="grid-template-columns: 2fr 1fr 1fr auto;">
                 <div>
-                    <label class="filter-label">Gudang Simpan</label>
-                    <select name="gudang_id" class="filter-input">
-                        <option value="">-- Semua Gudang Simpan --</option>
-                        @foreach($gudangList as $g)
-                            <option value="{{ $g->gudang_id }}" {{ request('gudang_id') == $g->gudang_id ? 'selected' : '' }}>
-                                {{ $g->gudang_nm }} ({{ $g->gudang_cd }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="filter-label">Kode Barang</label>
-                    <input type="text" name="barang_cd" class="filter-input" placeholder="Misal: BRG-001 / WIP..." value="{{ request('barang_cd') }}">
-                </div>
-
-                <div>
-                    <label class="filter-label">Nama Barang</label>
-                    <input type="text" name="barang_nm" class="filter-input" placeholder="Misal: Keripik / Berko..." value="{{ request('barang_nm') }}">
-                </div>
-
-                <div>
-                    <label class="filter-label">Kode Batch</label>
-                    <input type="text" name="batch_no" class="filter-input" placeholder="Misal: A0001 / 27 10..." value="{{ request('batch_no') }}">
+                    <label class="filter-label">Pencarian Pintar</label>
+                    <input type="text" name="search" class="filter-input" placeholder="Cari No. Produksi, Kode/Nama Barang, Batch, Gudang, atau Lini..." value="{{ request('search') }}">
                 </div>
 
                 <div>
@@ -214,10 +192,10 @@
                 </div>
 
                 <div style="display: flex; gap: 0.4rem;">
-                    <button type="submit" class="btn btn-primary" style="padding: 0.45rem 0.85rem; font-size: 0.825rem; flex: 1;">
+                    <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; padding: 0.45rem 0.95rem; font-size: 0.825rem; white-space: nowrap;">
                         Terapkan Filter
                     </button>
-                    <a href="{{ route('produksi.index') }}" class="btn btn-secondary" style="padding: 0.45rem 0.65rem; font-size: 0.825rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                    <a href="{{ route('produksi.index', ['pabrik' => $pabrikFilter ?? 'ALL']) }}" class="btn btn-secondary" style="padding: 0.45rem 0.75rem; font-size: 0.825rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
                         Reset
                     </a>
                 </div>
@@ -237,7 +215,7 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
-                <span style="background: #f0f9ff; color: #0369a1; border: 1.5px solid #bae6fd; font-size: 0.825rem; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; font-size: 0.825rem; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.4rem;">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                     <span>Total Berat Bersih Halaman:</span>
                     <strong style="font-size: 0.9rem; font-family: monospace;">{{ number_format($pageTotalBeratKg, 2, ',', '.') }} kg</strong>
@@ -294,6 +272,13 @@
                                         @else
                                             <span style="font-size: 0.65rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 800;">MFI</span>
                                         @endif
+                                        @if($prod->status_cd === 'PENDING_VERIF')
+                                            <span style="font-size: 0.65rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 700;">Menunggu Gudang</span>
+                                        @elseif($prod->status_cd === 'PARTIAL_VERIF')
+                                            <span style="font-size: 0.65rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 700;">Verif Sebagian</span>
+                                        @elseif($prod->status_cd === 'POSTED')
+                                            <span style="font-size: 0.65rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 700;">Terverifikasi</span>
+                                        @endif
                                     </div>
                                     <div class="prod-doc-meta">
                                         <span>{{ \Carbon\Carbon::parse($prod->produksi_tgl)->format('d/m/Y') }}</span>
@@ -317,9 +302,6 @@
                                 <td style="padding: 0.65rem 0.85rem; vertical-align: top;">
                                     <div class="prod-gdg-title">
                                         {{ $prod->gudang?->gudang_nm ?? '-' }}
-                                    </div>
-                                    <div class="prod-gdg-code">
-                                        {{ $prod->gudang?->gudang_cd ?? '' }}
                                     </div>
                                     <div style="margin-top: 0.35rem;">
                                         @if($isPendingBatch)

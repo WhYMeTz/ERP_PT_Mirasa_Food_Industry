@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Manajemen;
 
 use App\Http\Controllers\Controller;
+use App\Exports\Manajemen\JadwalExport;
 use App\Imports\Manajemen\JadwalImport;
 use App\Models\Manajemen\MstKodeShift;
 use App\Models\Manajemen\TrxJadwalKaryawan;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Support\CariKaryawan;
@@ -22,15 +24,9 @@ class JadwalController extends Controller
 {
     public function index(Request $request)
     {
-        // default: periode berjalan (bulan ini)
-        $dari   = $request->input('dari') ?: now()->startOfMonth()->toDateString();
-        $sampai = $request->input('sampai') ?: now()->endOfMonth()->toDateString();
+        [$dari, $sampai] = $this->rentang($request);
 
-        $query = TrxJadwalKaryawan::query()
-            ->whereBetween('tanggal', [$dari, $sampai])
-            ->when($request->q, fn ($q, $s) => CariKaryawan::terapkan($q, $s, 'nama', 'id_absen'))
-            ->when($request->kelompok, fn ($q, $k) => $q->where('kelompok_kerja', $k))
-            ->when($request->shift, fn ($q, $s) => $q->where('kode_shift', $s));
+        $query = $this->kueriFilter($request, $dari, $sampai);
 
         $periode = TrxJadwalKaryawan::whereBetween('tanggal', [$dari, $sampai]);
 
@@ -167,6 +163,102 @@ class JadwalController extends Controller
         return redirect()
             ->route('manajemen.jadwal.index', ['dari' => $hasil['dari'], 'sampai' => $hasil['sampai']])
             ->with('success', "{$hasil['baris']} baris jadwal disimpan" . ($menimpa ? " ({$menimpa} menimpa jadwal lama)" : '') . ", absensi {$hasil['dari']} s.d {$hasil['sampai']} dihitung ulang.");
+    }
+
+    /** Buat jadwal otomatis dari jam masuk (bulat) di data Finger Print, lalu hitung ulang absensi. */
+    public function dariFingerprint(Request $request, JadwalService $service, AbsensiService $absensi)
+    {
+        $data = $request->validate([
+            'dari'   => ['required', 'date'],
+            'sampai' => ['required', 'date', 'after_or_equal:dari'],
+            'timpa'  => ['nullable', 'boolean'],
+        ], ['sampai.after_or_equal' => 'Tanggal sampai tidak boleh sebelum tanggal dari.']);
+
+        $hasil = $service->dariFingerprint($data['dari'], $data['sampai'], $request->boolean('timpa'));
+        $s     = $hasil['stat'];
+
+        $catatan = array_filter([
+            $s['sudah_ada']    ? "{$s['sudah_ada']} sudah punya jadwal (dilewati)" : null,
+            $s['tanpa_master'] ? "{$s['tanpa_master']} ID absen tidak ada di Master Karyawan (dilewati)" : null,
+            $s['tanpa_masuk']  ? "{$s['tanpa_masuk']} tanpa jam masuk (dilewati)" : null,
+            $s['pulang_malam'] ? "{$s['pulang_malam']} scan pagi security dianggap pulang shift malam (dilewati)" : null,
+            $s['tanpa_shift']  ? "{$s['tanpa_shift']} tidak ada kode shift yang cocok (dilewati)" : null,
+        ]);
+
+        if (! $hasil['rows']) {
+            return back()->with('error', 'Tidak ada jadwal baru yang dibuat.' . ($catatan ? ' ' . implode('; ', $catatan) . '.' : ' Pastikan data Finger Print periode ini sudah diimpor.'));
+        }
+
+        $h = DB::transaction(function () use ($service, $absensi, $hasil) {
+            $h = $service->simpan($hasil['rows']);
+            $absensi->hitung($h['dari'], $h['sampai']);
+
+            return $h;
+        });
+
+        $pesan = "{$h['baris']} baris jadwal dibuat dari jam masuk Finger Print, absensi {$h['dari']} s.d {$h['sampai']} dihitung ulang.";
+        if ($s['selisih_jauh']) {
+            $pesan .= " {$s['selisih_jauh']} baris jam masuknya selisih lebih dari 1 jam dari shift terdekat, sebaiknya dicek.";
+        }
+        if ($catatan) {
+            $pesan .= ' Catatan: ' . implode('; ', $catatan) . '.';
+        }
+
+        return redirect()
+            ->route('manajemen.jadwal.index', ['dari' => $data['dari'], 'sampai' => $data['sampai']])
+            ->with('success', $pesan);
+    }
+
+    /** Export Excel: data sesuai filter yang sedang dipakai (cari, kelompok, shift, periode), semua halaman. */
+    public function export(Request $request)
+    {
+        $request->validate([
+            'dari'     => ['nullable', 'date'],
+            'sampai'   => ['nullable', 'date'],
+            'q'        => ['nullable', 'string', 'max:100'],
+            'kelompok' => ['nullable', 'string', 'max:50'],
+            'shift'    => ['nullable', 'string', 'max:10'],
+        ]);
+
+        [$dari, $sampai] = $this->rentang($request);
+
+        $rows = $this->kueriFilter($request, $dari, $sampai)->orderBy('tanggal')->orderBy('nama')->get();
+
+        if ($rows->isEmpty()) {
+            return back()->with('error', 'Tidak ada data jadwal untuk diekspor pada filter ini.');
+        }
+
+        $nama = 'jadwal_' . Carbon::parse($dari)->format('Ymd') . '-' . Carbon::parse($sampai)->format('Ymd') . '.xlsx';
+
+        $filter = collect([
+            $request->filled('q')        ? 'Pencarian: ' . $request->q : null,
+            $request->filled('kelompok') ? 'Kelompok: ' . $request->kelompok : null,
+            $request->filled('shift')    ? 'Shift: ' . $request->shift : null,
+        ])->filter()->implode('   |   ');
+
+        return Excel::download(
+            new JadwalExport($rows, MstKodeShift::all()->keyBy('kode'), (string) $dari, (string) $sampai, $filter),
+            $nama
+        );
+    }
+
+    /** Periode dari filter; kosong = bulan berjalan. */
+    private function rentang(Request $request): array
+    {
+        return [
+            $request->input('dari') ?: now()->startOfMonth()->toDateString(),
+            $request->input('sampai') ?: now()->endOfMonth()->toDateString(),
+        ];
+    }
+
+    /** Query jadwal dengan filter halaman (dipakai tabel dan export supaya selalu sama). */
+    private function kueriFilter(Request $request, string $dari, string $sampai)
+    {
+        return TrxJadwalKaryawan::query()
+            ->whereBetween('tanggal', [$dari, $sampai])
+            ->when($request->q, fn ($q, $s) => CariKaryawan::terapkan($q, $s, 'nama', 'id_absen'))
+            ->when($request->kelompok, fn ($q, $k) => $q->where('kelompok_kerja', $k))
+            ->when($request->shift, fn ($q, $s) => $q->where('kode_shift', $s));
     }
 
     public function template()

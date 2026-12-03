@@ -227,7 +227,7 @@
 
         nav[role="navigation"] svg,
         .pagination svg,
-        nav svg {
+        nav svg:not(.sb-tree-active-svg) {
             width: 1.15rem !important;
             height: 1.15rem !important;
             max-width: 1.15rem !important;

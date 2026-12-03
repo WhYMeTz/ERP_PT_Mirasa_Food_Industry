@@ -71,87 +71,154 @@
 
         const activeNode = activeItem.closest('.sb-tree-node');
         const treeList = activeItem.closest('.sb-tree-list');
-        const acc = activeItem.closest('.sb-acc');
         if (!activeNode || !treeList) return;
 
-        activeNode.classList.add('is-active-branch');
+        const elbowY = activeNode.offsetTop + 17;
+        const turnX = 13;
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const acc = activeItem.closest('.sb-acc');
+        const currAccKey = acc ? (acc.getAttribute('data-acc-key') || '') : '';
 
-        let rail = treeList.querySelector('.sb-tree-active-rail');
-        if (!rail) {
-            rail = document.createElement('span');
-            rail.className = 'sb-tree-active-rail';
-            rail.setAttribute('aria-hidden', 'true');
-            treeList.insertBefore(rail, treeList.firstChild);
-        }
-
-        const targetHeight = Math.max(0, activeNode.offsetTop);
-        if (targetHeight === 0) {
-            rail.style.height = '0px';
-            rail.style.opacity = '0';
-            return;
-        }
-
-        const prefersReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-        let prevAccKey = '';
-        let prevHeight = 0;
+        let prev = null;
         try {
-            prevAccKey = sessionStorage.getItem('sbPrevAccKey') || '';
-            const rawHeight = sessionStorage.getItem('sbPrevRailHeight');
-            if (rawHeight !== null) {
-                const parsedHeight = parseFloat(rawHeight);
-                if (!Number.isNaN(parsedHeight) && parsedHeight > 0) {
-                    prevHeight = parsedHeight;
-                }
+            const rawPrev = sessionStorage.getItem('sbActiveRail');
+            if (rawPrev) {
+                prev = JSON.parse(rawPrev);
             }
-            sessionStorage.removeItem('sbPrevAccKey');
-            sessionStorage.removeItem('sbPrevRailHeight');
+        } catch (e) {
+            prev = null;
+        }
+
+        try {
+            sessionStorage.setItem('sbActiveRail', JSON.stringify({
+                accKey: currAccKey,
+                elbowY: elbowY
+            }));
         } catch (e) {
             // Ignore storage errors
         }
 
-        const currentAccKey = acc ? (acc.getAttribute('data-acc-key') || '') : '';
-        const prevSameGroup = !!(prevAccKey && prevAccKey === currentAccKey);
-        const startScale = (prevSameGroup && prevHeight > 0)
-            ? Math.max(0.05, Math.min(prevHeight / targetHeight, 2.5))
-            : 0.02;
-
-        rail.style.opacity = '1';
-        rail.style.height = targetHeight + 'px';
-
-        if (prefersReducedMotion) {
-            rail.style.transform = 'scaleY(1)';
-            return;
+        let svg = treeList.querySelector('.sb-tree-active-svg');
+        let path;
+        if (!svg) {
+            svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('class', 'sb-tree-active-svg');
+            svg.setAttribute('aria-hidden', 'true');
+            path = document.createElementNS(svgNS, 'path');
+            path.setAttribute('class', 'sb-tree-active-path');
+            svg.appendChild(path);
+            treeList.insertBefore(svg, treeList.firstChild);
+        } else {
+            path = svg.querySelector('.sb-tree-active-path');
+            if (!path) {
+                path = document.createElementNS(svgNS, 'path');
+                path.setAttribute('class', 'sb-tree-active-path');
+                svg.appendChild(path);
+            }
         }
 
-        rail.style.transition = 'none';
-        rail.style.transform = 'scaleY(' + startScale + ')';
-        void rail.offsetHeight;
-        requestAnimationFrame(function () {
-            rail.style.transition = '';
-            requestAnimationFrame(function () {
-                rail.style.transform = 'scaleY(1)';
-            });
+        svg.querySelectorAll('.sb-tree-retract-line').forEach(function (el) {
+            el.remove();
         });
-    }
 
-    function savePrevTreeRailState(nav) {
-        if (!nav) return;
-        try {
-            const activeRail = nav.querySelector('.sb-tree-active-rail');
-            const activeAcc = activeRail ? activeRail.closest('.sb-acc') : null;
-            if (activeRail && activeAcc) {
-                const accKey = activeAcc.getAttribute('data-acc-key') || '';
-                const railHeight = parseFloat(activeRail.style.height || activeRail.getBoundingClientRect().height || '0');
-                sessionStorage.setItem('sbPrevAccKey', accKey);
-                sessionStorage.setItem('sbPrevRailHeight', String(Number.isNaN(railHeight) ? 0 : railHeight));
-            } else {
-                sessionStorage.removeItem('sbPrevAccKey');
-                sessionStorage.removeItem('sbPrevRailHeight');
-            }
-        } catch (e) {
-            // Ignore storage errors
+        const svgHeight = elbowY + 4;
+        svg.setAttribute('width', '14');
+        svg.setAttribute('height', String(svgHeight));
+        svg.style.setProperty('width', '14px', 'important');
+        svg.style.setProperty('height', svgHeight + 'px', 'important');
+        svg.setAttribute('viewBox', '0 0 14 ' + svgHeight);
+
+        const d = elbowY > 8
+            ? 'M 1.5 0 L 1.5 ' + (elbowY - 6) + ' Q 1.5 ' + elbowY + ' 7.5 ' + elbowY + ' L ' + turnX + ' ' + elbowY
+            : 'M 1.5 0 Q 1.5 ' + elbowY + ' 7.5 ' + elbowY + ' L ' + turnX + ' ' + elbowY;
+        path.setAttribute('d', d);
+
+        const totalLen = path.getTotalLength();
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        path.style.strokeDasharray = '';
+        path.style.strokeDashoffset = '';
+        path.style.opacity = '';
+
+        if (prefersReducedMotion || typeof path.animate !== 'function') {
+            return;
         }
+
+        const isSameAcc = !!(prev && prev.accKey === currAccKey && typeof prev.elbowY === 'number');
+
+        if (isSameAcc) {
+            if (prev.elbowY === elbowY) {
+                return;
+            }
+
+            if (elbowY > prev.elbowY) {
+                path.style.strokeDasharray = String(totalLen);
+                path.animate([
+                    { strokeDashoffset: Math.max(0, totalLen - prev.elbowY) },
+                    { strokeDashoffset: 0 }
+                ], {
+                    duration: 320,
+                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                    fill: 'forwards'
+                });
+                return;
+            }
+
+            // elbowY < prev.elbowY: pindah ke submenu lebih atas
+            path.style.strokeDasharray = String(totalLen);
+            path.animate([
+                { strokeDashoffset: Math.min(14, totalLen) },
+                { strokeDashoffset: 0 }
+            ], {
+                duration: 280,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'forwards'
+            });
+
+            const tempHeight = Math.max(svgHeight, prev.elbowY + 4);
+            svg.setAttribute('height', String(tempHeight));
+            svg.style.setProperty('height', tempHeight + 'px', 'important');
+            svg.setAttribute('viewBox', '0 0 14 ' + tempHeight);
+
+            const retractLine = document.createElementNS(svgNS, 'line');
+            retractLine.setAttribute('class', 'sb-tree-retract-line');
+            retractLine.setAttribute('x1', '1.5');
+            retractLine.setAttribute('y1', String(elbowY));
+            retractLine.setAttribute('x2', '1.5');
+            retractLine.setAttribute('y2', String(prev.elbowY));
+
+            const retractLen = Math.max(0, prev.elbowY - elbowY);
+            retractLine.style.strokeDasharray = String(retractLen);
+            svg.appendChild(retractLine);
+
+            const retractAnim = retractLine.animate([
+                { strokeDashoffset: 0 },
+                { strokeDashoffset: retractLen }
+            ], {
+                duration: 280,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'forwards'
+            });
+
+            retractAnim.onfinish = function () {
+                retractLine.remove();
+                svg.setAttribute('height', String(svgHeight));
+                svg.style.setProperty('height', svgHeight + 'px', 'important');
+                svg.setAttribute('viewBox', '0 0 14 ' + svgHeight);
+            };
+            return;
+        }
+
+        // Accordion berbeda atau kunjungan pertama
+        path.style.strokeDasharray = String(totalLen);
+        path.animate([
+            { strokeDashoffset: totalLen, opacity: 0.35 },
+            { strokeDashoffset: 0, opacity: 1 }
+        ], {
+            duration: 280,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+        });
     }
 
     window.toggleSbAccordion = function (btn) {
@@ -195,6 +262,7 @@
                 els.searchEmpty.classList.remove('is-visible');
             }
             openInitialActiveAccordion();
+            initActiveTreeRail(els.nav);
             return;
         }
 
@@ -361,9 +429,6 @@
             els.nav.addEventListener('click', function (e) {
                 if (e.target && e.target.closest('a')) {
                     saveNavScroll();
-                    if (e.target.closest('.sb-tree-item')) {
-                        savePrevTreeRailState(els.nav);
-                    }
                 }
             });
         }

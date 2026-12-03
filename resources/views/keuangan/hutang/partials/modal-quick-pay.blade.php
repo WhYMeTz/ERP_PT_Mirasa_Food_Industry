@@ -3,16 +3,18 @@
     <div class="modal-dialog-quick-pay" style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 620px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); overflow: hidden; transform: translateY(15px); transition: transform 0.25s ease;">
         
         {{-- Header Modal --}}
-        <div style="padding: 1.15rem 1.5rem; background: linear-gradient(135deg, #065f46 0%, #059669 100%); color: #ffffff; display: flex; justify-content: space-between; align-items: center;">
+        <div style="padding: 1.15rem 1.5rem; background: #0f172a; color: #ffffff; display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center; gap: 0.65rem;">
-                <div style="background: rgba(255, 255, 255, 0.2); width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
-                    ⚡
+                <div style="background: rgba(255, 255, 255, 0.14); width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
                 </div>
                 <div>
                     <h3 style="font-size: 1.05rem; font-weight: 800; margin: 0; color: #ffffff; letter-spacing: -0.01em;">
                         Bayar Cepat Tagihan Hutang
                     </h3>
-                    <p style="font-size: 0.725rem; color: #d1fae5; margin: 0.15rem 0 0 0;">
+                    <p style="font-size: 0.725rem; color: #cbd5e1; margin: 0.15rem 0 0 0;">
                         Catat Bukti Kas Keluar (BKK) instan dan potong saldo rekening
                     </p>
                 </div>
@@ -59,7 +61,7 @@
                 <div style="margin-bottom: 1.25rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                         <label style="font-size: 0.8125rem; font-weight: 800; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 0.35rem;">
-                            <span>🏦</span> <span>Pilih Rekening Sumber Pembayaran</span>
+                            <span>Pilih Rekening Sumber Pembayaran</span>
                             <span style="color: #dc2626;">*</span>
                         </label>
                         <span style="font-size: 0.7rem; color: #64748b;">Klik pada kartu untuk memilih</span>
@@ -89,14 +91,18 @@
                                  onclick="selectQuickPayBank(this)">
                                 
                                 <div class="qp-card-decor"></div>
-                                <div class="qp-card-check">✓</div>
+                                <div class="qp-card-check">
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                </div>
 
                                 <div class="qp-card-head">
                                     <span class="qp-card-brand">
                                         @if ($kb->tipe_akun === 'KAS')
-                                            💵 KAS TUNAI
+                                            KAS TUNAI
                                         @else
-                                            💳 {{ $kb->bank_nama ?: 'BANK' }}
+                                            {{ $kb->bank_nama ?: 'BANK' }}
                                         @endif
                                     </span>
                                     <span class="qp-card-code">{{ $kb->kode_akun }}</span>
@@ -166,10 +172,10 @@
                             Metode Bayar <span style="color: #dc2626;">*</span>
                         </label>
                         <select name="metode_bayar" id="qp_metode_bayar" class="form-control" style="font-size: 0.8125rem; height: 36px; font-weight: 600;" required>
-                            <option value="TRANSFER">📲 Transfer Bank</option>
-                            <option value="CASH">💵 Kas Tunai (Brankas)</option>
-                            <option value="GIRO">📜 Bilyet Giro</option>
-                            <option value="CEK">📝 Cek Bank</option>
+                            <option value="TRANSFER">Transfer Bank</option>
+                            <option value="CASH">Kas Tunai (Brankas)</option>
+                            <option value="GIRO">Bilyet Giro</option>
+                            <option value="CEK">Cek Bank</option>
                         </select>
                     </div>
                 </div>
@@ -207,7 +213,7 @@
                 </div>
 
                 <div id="qp_warning_saldo" style="display: none; margin-top: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; font-size: 0.75rem; font-weight: 700;">
-                    ⚠️ Saldo rekening sumber tidak mencukupi untuk nominal pembayaran ini.
+                    Saldo rekening sumber tidak mencukupi untuk nominal pembayaran ini.
                 </div>
             </div>
 
@@ -216,8 +222,8 @@
                 <button type="button" class="btn btn-secondary" onclick="closeModal('modalQuickPay')" style="font-weight: 700; font-size: 0.8125rem; padding: 0.55rem 1.15rem;">
                     Batal
                 </button>
-                <button type="submit" id="btnSubmitQuickPay" class="btn btn-primary" style="background: #059669; border-color: #059669; font-weight: 800; font-size: 0.85rem; padding: 0.55rem 1.35rem; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 4px rgba(5, 150, 105, 0.25);">
-                    <span>⚡</span> <span>Konfirmasi &amp; Bayar Sekarang</span>
+                <button type="submit" id="btnSubmitQuickPay" class="btn btn-primary" style="background: #059669; border-color: #059669; font-weight: 800; font-size: 0.85rem; padding: 0.55rem 1.35rem; display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <span>Konfirmasi &amp; Bayar Sekarang</span>
                 </button>
             </div>
         </form>

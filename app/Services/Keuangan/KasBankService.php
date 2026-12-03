@@ -190,6 +190,10 @@ class KasBankService
 
                 $hutang = DatHutangHdr::where('deleted_st', false)->lockForUpdate()->findOrFail($alloc['hutang_id']);
 
+                if ($hutang->status_cd !== 'POSTED') {
+                    throw new Exception("Faktur {$hutang->hutang_no} masih berstatus DRAFT dan belum diverifikasi oleh tim Akuntansi.");
+                }
+
                 $sisaSebelum = (float) $hutang->sisa_hutang;
                 $sisaSesudah = max(0, $sisaSebelum - $nominal);
                 $totalDibayarBaru = (float) $hutang->total_dibayar + $nominal;

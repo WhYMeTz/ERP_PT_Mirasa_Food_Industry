@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (topInput) topInput.value = diffDays;
                 const helpText = document.getElementById('jatuhTempoHelpText');
                 if (helpText) {
-                    helpText.innerHTML = `✏️ Disesuaikan via kalender: Selisih <strong>${diffDays} Hari</strong> dari Tgl Tagihan`;
+                    helpText.innerHTML = `Disesuaikan via kalender: Selisih <strong>${diffDays} Hari</strong> dari Tgl Tagihan`;
                     helpText.style.color = '#d97706';
                 }
             }
@@ -203,10 +203,10 @@ function updateTempoDateFromTagihan(isManual = false) {
         // Feedback teks dinamis
         if (helpText) {
             if (isManual) {
-                helpText.innerHTML = `✏️ Disesuaikan manual: Tgl Tagihan + <strong>${topDays} Hari</strong>`;
+                helpText.innerHTML = `Disesuaikan manual: Tgl Tagihan + <strong>${topDays} Hari</strong>`;
                 helpText.style.color = '#d97706';
             } else {
-                helpText.innerHTML = `⏱️ Otomatis: Tgl Tagihan + <strong>${topDays} Hari</strong> (Sesuai TOP Master Supplier)`;
+                helpText.innerHTML = `Otomatis: Tgl Tagihan + <strong>${topDays} Hari</strong> (Sesuai TOP Master Supplier)`;
                 helpText.style.color = '#0284c7';
             }
         }
@@ -297,11 +297,11 @@ window.selectSupplierFromModal = function (id, name, code, grnCnt, contact, addr
 
     if (nameEl) nameEl.textContent = name;
     if (codeEl) codeEl.textContent = code || '-';
-    if (contactEl) contactEl.textContent = '📞 ' + (contact || 'Belum ada kontak');
-    if (addressEl) addressEl.textContent = '📍 ' + (address || 'Alamat belum diatur');
+    if (contactEl) contactEl.textContent = 'Telp: ' + (contact || 'Belum ada kontak');
+    if (addressEl) addressEl.textContent = 'Alamat: ' + (address || 'Alamat belum diatur');
 
     if (badgeEl) {
-        badgeEl.textContent = `⚡ ${grnCnt} GRN Siap Tagih`;
+        badgeEl.textContent = `${grnCnt} GRN Siap Tagih`;
         badgeEl.style.display = grnCnt > 0 ? 'inline-block' : 'none';
     }
 
@@ -733,9 +733,44 @@ window.onHeaderPajakChange = function (selectEl) {
 };
 window.applyGlobalTaxToAllRows = window.onHeaderPajakChange;
 
+function syncHeaderDocumentRefs() {
+    const poInput = document.getElementById('noPoInput');
+    const sjInput = document.getElementById('noSuratJalanInput');
+
+    const poSet = new Set();
+    const sjSet = new Set();
+
+    unbilledGrnData.forEach(grn => {
+        if (!selectedGrnIds.has(grn.terima_id)) return;
+        if (grn.po_no) poSet.add(grn.po_no);
+        (grn.details || []).forEach(dtl => {
+            if (dtl.po_no) poSet.add(dtl.po_no);
+        });
+        const sjVal = grn.surat_jalan_auto || grn.suratjalan_no || grn.surat_jalan_no || '';
+        if (sjVal && sjVal !== '-') {
+            sjSet.add(sjVal);
+        }
+    });
+
+    if (poInput) {
+        poInput.value = Array.from(poSet).join(', ');
+    }
+
+    if (sjInput) {
+        const autoSj = Array.from(sjSet).join(', ');
+        const prevAuto = sjInput.dataset.autoVal || '';
+        if (sjInput.value.trim() === '' || sjInput.value === prevAuto) {
+            sjInput.value = autoSj;
+            sjInput.dataset.autoVal = autoSj;
+        }
+    }
+}
+
 function rebuildItemsTable() {
     const tbody = document.getElementById('itemsTableBody');
     if (!tbody) return;
+
+    syncHeaderDocumentRefs();
 
     if (selectedGrnIds.size === 0) {
         tbody.innerHTML = `

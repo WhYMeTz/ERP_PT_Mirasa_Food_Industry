@@ -559,7 +559,6 @@ class User extends Authenticatable
     public function canAccessAkuntansi(): bool
     {
         return $this->isSuperAdmin()
-            || $this->canAccessHutang()
             || $this->canAccessLaporanKeuangan()
             || $this->canAccessJurnal()
             || $this->canAccessCoa();

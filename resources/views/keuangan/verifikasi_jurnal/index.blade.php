@@ -1,6 +1,14 @@
 @extends('layouts.app')
 
-@section('title', ($activeTab === 'bkm' ? 'Verifikasi Jurnal Kas Masuk' : 'Verifikasi Jurnal Kas Keluar') . ' - ERP PT Mirasa')
+@php
+    $pageTitleTab = match ($activeTab) {
+        'bkm'    => 'Verifikasi Jurnal Kas Masuk',
+        'faktur' => 'Verifikasi Jurnal Faktur Pembelian',
+        default  => 'Verifikasi Jurnal Kas Keluar',
+    };
+@endphp
+
+@section('title', $pageTitleTab . ' - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/keuangan/verifikasi_jurnal/verifikasi-jurnal.css') }}?v={{ filemtime(public_path('css/keuangan/verifikasi_jurnal/verifikasi-jurnal.css')) }}">
@@ -13,9 +21,7 @@
         <div class="vj-header-left">
             <span class="vj-kicker">AKUNTANSI &amp; PEMBUKUAN</span>
             <div class="vj-title-row">
-                <h1 class="vj-title">
-                    {{ $activeTab === 'bkm' ? 'Verifikasi Jurnal Kas Masuk' : 'Verifikasi Jurnal Kas Keluar' }}
-                </h1>
+                <h1 class="vj-title">{{ $pageTitleTab }}</h1>
                 @if (($summaryMetrics['total_dokumen'] ?? 0) > 0)
                     <span class="vj-pending-pill">
                         <span class="vj-status-dot-pulse"></span>
@@ -64,6 +70,15 @@
                         <span>Buku Kas Masuk</span>
                     </a>
                 @endif
+            @elseif ($activeTab === 'faktur')
+                @if (Auth::user()->canAccessHutang())
+                    <a href="{{ route('keuangan.hutang.index') }}" class="vj-btn vj-btn-secondary" title="Daftar Faktur Pembelian">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+                        </svg>
+                        <span>Daftar Faktur Pembelian</span>
+                    </a>
+                @endif
             @else
                 @if (Auth::user()->canAccessBayarHutang())
                     <a href="{{ route('keuangan.kas_keluar.index') }}" class="vj-btn vj-btn-secondary" title="Buku Kas Keluar">
@@ -77,10 +92,10 @@
         </div>
     </div>
 
-    {{-- 2. SEGMENTED TAB SWITCHER (2 TAB SENTRAL: BKK & BKM) --}}
+    {{-- 2. SEGMENTED TAB SWITCHER (3 TAB SENTRAL: BKK, BKM & FAKTUR PEMBELIAN) --}}
     <div class="vj-segmented-container">
-        <div class="vj-segmented-tabs" role="tablist" aria-label="Pilih Jenis Transaksi Kas">
-            <a href="{{ route('keuangan.verifikasi_jurnal.index', array_merge(request()->except(['page_bkk', 'page_bkm']), ['tab' => 'bkk'])) }}"
+        <div class="vj-segmented-tabs" role="tablist" aria-label="Pilih Jenis Transaksi Verifikasi">
+            <a href="{{ route('keuangan.verifikasi_jurnal.index', array_merge(request()->except(['page_bkk', 'page_bkm', 'page_faktur']), ['tab' => 'bkk'])) }}"
                class="vj-segment-btn {{ $activeTab === 'bkk' ? 'active' : '' }}"
                role="tab"
                aria-selected="{{ $activeTab === 'bkk' ? 'true' : 'false' }}">
@@ -95,7 +110,7 @@
                 @endif
             </a>
 
-            <a href="{{ route('keuangan.verifikasi_jurnal.index', array_merge(request()->except(['page_bkk', 'page_bkm']), ['tab' => 'bkm'])) }}"
+            <a href="{{ route('keuangan.verifikasi_jurnal.index', array_merge(request()->except(['page_bkk', 'page_bkm', 'page_faktur']), ['tab' => 'bkm'])) }}"
                class="vj-segment-btn {{ $activeTab === 'bkm' ? 'active' : '' }}"
                role="tab"
                aria-selected="{{ $activeTab === 'bkm' ? 'true' : 'false' }}">
@@ -105,6 +120,21 @@
                 <span>Kas Masuk (BKM)</span>
                 @if ($summaryMetricsBkm['total_dokumen'] > 0)
                     <span class="vj-tab-badge vj-badge-bkm">{{ $summaryMetricsBkm['total_dokumen'] }}</span>
+                @else
+                    <span class="vj-tab-badge vj-badge-zero">0</span>
+                @endif
+            </a>
+
+            <a href="{{ route('keuangan.verifikasi_jurnal.index', array_merge(request()->except(['page_bkk', 'page_bkm', 'page_faktur']), ['tab' => 'faktur'])) }}"
+               class="vj-segment-btn {{ $activeTab === 'faktur' ? 'active' : '' }}"
+               role="tab"
+               aria-selected="{{ $activeTab === 'faktur' ? 'true' : 'false' }}">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+                </svg>
+                <span>Faktur Pembelian</span>
+                @if (($summaryMetricsFaktur['total_dokumen'] ?? 0) > 0)
+                    <span class="vj-tab-badge vj-badge-faktur">{{ $summaryMetricsFaktur['total_dokumen'] }}</span>
                 @else
                     <span class="vj-tab-badge vj-badge-zero">0</span>
                 @endif
@@ -126,7 +156,13 @@
                     {{ number_format($summaryMetrics['total_dokumen'], 0, ',', '.') }} Dokumen
                 </span>
                 <span class="vj-metric-desc">
-                    {{ $activeTab === 'bkm' ? 'BKM berstatus DRAFT belum dijurnal' : 'BKK berstatus DRAFT belum dijurnal' }}
+                    @if ($activeTab === 'bkm')
+                        BKM berstatus DRAFT belum dijurnal
+                    @elseif ($activeTab === 'faktur')
+                        Faktur Pembelian berstatus DRAFT belum dijurnal
+                    @else
+                        BKK berstatus DRAFT belum dijurnal
+                    @endif
                 </span>
             </div>
         </div>
@@ -136,6 +172,8 @@
                 <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     @if ($activeTab === 'bkm')
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    @elseif ($activeTab === 'faktur')
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
                     @else
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                     @endif
@@ -143,13 +181,25 @@
             </div>
             <div class="vj-metric-info">
                 <span class="vj-metric-label">
-                    {{ $activeTab === 'bkm' ? 'Total Nilai Penerimaan' : 'Total Nilai Pengeluaran' }}
+                    @if ($activeTab === 'bkm')
+                        Total Nilai Penerimaan
+                    @elseif ($activeTab === 'faktur')
+                        Total Nilai Faktur Pembelian
+                    @else
+                        Total Nilai Pengeluaran
+                    @endif
                 </span>
                 <span class="vj-metric-val {{ $activeTab === 'bkm' ? 'vj-val-emerald' : 'vj-val-highlight' }}">
                     Rp {{ number_format($summaryMetrics['total_nominal'], 0, ',', '.') }}
                 </span>
                 <span class="vj-metric-desc">
-                    {{ $activeTab === 'bkm' ? 'Total dana masuk ke kas/bank fisik' : 'Total dana keluar dari kasir operasional' }}
+                    @if ($activeTab === 'bkm')
+                        Total dana masuk ke kas/bank fisik
+                    @elseif ($activeTab === 'faktur')
+                        Akumulasi tagihan supplier menunggu verifikasi
+                    @else
+                        Total dana keluar dari kasir operasional
+                    @endif
                 </span>
             </div>
         </div>
@@ -161,12 +211,24 @@
                 </svg>
             </div>
             <div class="vj-metric-info">
-                <span class="vj-metric-label">Rekening Kas Terlibat</span>
+                <span class="vj-metric-label">
+                    {{ $activeTab === 'faktur' ? 'Supplier Terlibat' : 'Rekening Kas Terlibat' }}
+                </span>
                 <span class="vj-metric-val">
-                    {{ $summaryMetrics['total_kas_bank'] }} Rekening
+                    @if ($activeTab === 'faktur')
+                        {{ $summaryMetrics['total_supplier'] ?? 0 }} Supplier
+                    @else
+                        {{ $summaryMetrics['total_kas_bank'] ?? 0 }} Rekening
+                    @endif
                 </span>
                 <span class="vj-metric-desc">
-                    {{ $activeTab === 'bkm' ? 'Rekening penampung penerimaan kas' : 'Sumber pengeluaran kas operasional' }}
+                    @if ($activeTab === 'bkm')
+                        Rekening penampung penerimaan kas
+                    @elseif ($activeTab === 'faktur')
+                        Rekanan pemasok pada antrean faktur
+                    @else
+                        Sumber pengeluaran kas operasional
+                    @endif
                 </span>
             </div>
         </div>
@@ -180,7 +242,13 @@
                 {{-- Pencarian --}}
                 <div class="vj-filter-field vj-filter-search">
                     <label for="filterSearch" class="vj-filter-label">
-                        {{ $activeTab === 'bkm' ? 'Cari No. BKM / Penyetor / Uraian' : 'Cari No. BKK / Penerima / Uraian' }}
+                        @if ($activeTab === 'bkm')
+                            Cari No. BKM / Penyetor / Uraian
+                        @elseif ($activeTab === 'faktur')
+                            Cari No. Faktur / Supplier / No. PO / Surat Jalan
+                        @else
+                            Cari No. BKK / Penerima / Uraian
+                        @endif
                     </label>
                     <div class="vj-input-with-icon">
                         <svg class="vj-input-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -190,25 +258,27 @@
                                id="filterSearch"
                                name="search"
                                value="{{ $filters['search'] }}"
-                               placeholder="{{ $activeTab === 'bkm' ? 'Ketik nomor BKM, penyetor, uraian...' : 'Ketik nomor BKK, penerima, uraian...' }}"
+                               placeholder="{{ $activeTab === 'bkm' ? 'Ketik nomor BKM, penyetor, uraian...' : ($activeTab === 'faktur' ? 'Ketik no. dokumen, faktur supplier, PO...' : 'Ketik nomor BKK, penerima, uraian...') }}"
                                class="vj-filter-input">
                     </div>
                 </div>
 
-                {{-- Kas / Bank --}}
-                <div class="vj-filter-field">
-                    <label for="filterKasBank" class="vj-filter-label">
-                        {{ $activeTab === 'bkm' ? 'Rekening Tujuan Kas / Bank' : 'Sumber Kas / Bank' }}
-                    </label>
-                    <select id="filterKasBank" name="kas_bank_id" class="vj-filter-select">
-                        <option value="">Semua Kas &amp; Bank</option>
-                        @foreach ($kasBanks as $kb)
-                            <option value="{{ $kb->kas_bank_id }}" {{ (string) $filters['kas_bank_id'] === (string) $kb->kas_bank_id ? 'selected' : '' }}>
-                                {{ $kb->nama_akun }} ({{ $kb->nomor_rekening ?: 'Kas Fisik' }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                @if ($activeTab !== 'faktur')
+                    {{-- Kas / Bank --}}
+                    <div class="vj-filter-field">
+                        <label for="filterKasBank" class="vj-filter-label">
+                            {{ $activeTab === 'bkm' ? 'Rekening Tujuan Kas / Bank' : 'Sumber Kas / Bank' }}
+                        </label>
+                        <select id="filterKasBank" name="kas_bank_id" class="vj-filter-select">
+                            <option value="">Semua Kas &amp; Bank</option>
+                            @foreach ($kasBanks as $kb)
+                                <option value="{{ $kb->kas_bank_id }}" {{ (string) $filters['kas_bank_id'] === (string) $kb->kas_bank_id ? 'selected' : '' }}>
+                                    {{ $kb->nama_akun }} ({{ $kb->nomor_rekening ?: 'Kas Fisik' }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
 
                 {{-- Kategori (Hanya relevan di Kas Keluar) --}}
                 @if ($activeTab === 'bkk')
@@ -1043,8 +1113,164 @@
                 </div>
             @endif
         </div>
+    @elseif ($activeTab === 'faktur')
+        {{-- ====================================================================== --}}
+        {{-- KONTEN TAB 3: FAKTUR PEMBELIAN (DRAFT) --}}
+        {{-- ====================================================================== --}}
+        @if ($fakturList->count() > 0)
+            <div class="vj-batch-toolbar">
+                <div class="vj-batch-left">
+                    <label class="vj-checkbox-container" title="Pilih seluruh Faktur Pembelian pada halaman ini">
+                        <input type="checkbox" id="checkAllFaktur" class="vj-checkbox" onchange="toggleSelectAllFaktur(this)">
+                        <span class="vj-checkbox-mark"></span>
+                        <span class="vj-checkbox-text">Pilih Semua Faktur</span>
+                    </label>
+                    <div class="vj-batch-indicators">
+                        <span id="selectedCountBadgeFaktur" class="vj-batch-badge">0 Faktur Terpilih</span>
+                        <span id="selectedTotalBadgeFaktur" class="vj-batch-total" style="display: none;">(Rp 0)</span>
+                    </div>
+                </div>
+
+                <div class="vj-batch-right">
+                    @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                        <button type="button"
+                                id="btnBatchVerifyFaktur"
+                                class="vj-btn-batch"
+                                disabled
+                                onclick="openBatchConfirmModalFaktur()">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Posting Jurnal Terpilih</span>
+                        </button>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        <div class="vj-table-card">
+            @if ($fakturList->count() > 0)
+                <div class="vj-table-responsive">
+                    <table class="vj-table" id="vjFakturTable">
+                        <thead>
+                            <tr>
+                                <th class="vj-col-check">
+                                    <span class="sr-only">Pilih</span>
+                                </th>
+                                <th style="min-width: 170px;">No. Dokumen &amp; Tgl</th>
+                                <th style="min-width: 200px;">Supplier &amp; No. PO</th>
+                                <th style="min-width: 230px;">Dokumen Supplier</th>
+                                <th class="text-right" style="min-width: 150px;">Total Tagihan</th>
+                                <th class="text-center" style="min-width: 210px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($fakturList as $f)
+                                <tr data-hutang-id="{{ $f->hutang_id }}"
+                                    data-hutang-no="{{ $f->hutang_no }}"
+                                    data-nominal="{{ (float) $f->total_tagihan }}">
+                                    <td class="vj-col-check">
+                                        <label class="vj-checkbox-container">
+                                            <input type="checkbox"
+                                                   class="vj-checkbox vj-row-check-faktur"
+                                                   value="{{ $f->hutang_id }}"
+                                                   onchange="onRowCheckboxChangeFaktur()">
+                                            <span class="vj-checkbox-mark"></span>
+                                        </label>
+                                    </td>
+                                    <td>
+                                        <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="vj-doc-link">
+                                            {{ $f->hutang_no }}
+                                        </a>
+                                        <div class="vj-doc-date">
+                                            {{ \Carbon\Carbon::parse($f->tgl_tagihan)->format('d M Y') }}
+                                            &bull; Tempo: {{ \Carbon\Carbon::parse($f->tgl_jatuh_tempo)->format('d/m/Y') }}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="vj-entity-name">{{ $f->supplier?->supplier_nm ?? 'Operasional Pabrik' }}</div>
+                                        <div class="vj-doc-date">
+                                            PO: <strong>{{ $f->po_no ?: '-' }}</strong>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="vj-faktur-doc-stack">
+                                            <div class="vj-faktur-doc-item">
+                                                <span class="vj-faktur-doc-label">Faktur:</span>
+                                                <span>{{ $f->no_faktur_supplier ?: '-' }}</span>
+                                            </div>
+                                            <div class="vj-faktur-doc-item">
+                                                <span class="vj-faktur-doc-label">SJ:</span>
+                                                <span>{{ $f->no_surat_jalan_supplier ?: '-' }}</span>
+                                            </div>
+                                            <div class="vj-faktur-doc-item">
+                                                <span class="vj-faktur-doc-label">Pajak Coretax:</span>
+                                                <span>{{ $f->no_faktur_pajak ?: '-' }}</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-right">
+                                        <strong class="vj-amount-cell">Rp {{ number_format(round($f->total_tagihan), 0, ',', '.') }}</strong>
+                                    </td>
+                                    <td>
+                                        <div class="vj-col-actions">
+                                            @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                                                <button type="button"
+                                                        class="vj-btn-single-verify"
+                                                        onclick="openFakturPreviewModal({{ $f->hutang_id }})">
+                                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                    <span>Review &amp; Posting</span>
+                                                </button>
+                                            @endif
+                                            <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="vj-btn vj-btn-secondary">
+                                                <span>Detail</span>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                @if ($fakturList->hasPages())
+                    <div class="vj-pagination">
+                        <div class="vj-pagination-info">
+                            Menampilkan {{ $fakturList->firstItem() }} sampai {{ $fakturList->lastItem() }} dari total {{ $fakturList->total() }} faktur
+                        </div>
+                        <div>
+                            {{ $fakturList->links() }}
+                        </div>
+                    </div>
+                @endif
+            @else
+                <div class="vj-empty-state">
+                    <div class="vj-empty-icon-wrap" aria-hidden="true">
+                        <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </div>
+                    <h3 class="vj-empty-title">Semua Faktur Pembelian Sudah Diverifikasi</h3>
+                    <p class="vj-empty-text">
+                        Tidak ada antrean Faktur Pembelian berstatus DRAFT yang menunggu verifikasi jurnal umum.
+                    </p>
+                    <div class="vj-empty-actions">
+                        @if (Auth::user()->canAccessHutang())
+                            <a href="{{ route('keuangan.hutang.index') }}" class="vj-btn vj-btn-secondary">
+                                <span>Lihat Daftar Faktur Pembelian</span>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endif
+        </div>
     @endif
 </div>
+
+{{-- TOAST CONTAINER NON-BLOCKING --}}
+<div id="vjToastContainer" class="vj-toast-container" aria-live="polite"></div>
 
 {{-- MODALS PARTIALS BKK --}}
 @include('keuangan.verifikasi_jurnal.partials.modal-detail-bkk')
@@ -1056,21 +1282,29 @@
 @include('keuangan.verifikasi_jurnal.partials.modal-confirm-batch-bkm')
 @include('keuangan.verifikasi_jurnal.partials.modal-void-bkm')
 
+{{-- MODALS PARTIALS FAKTUR PEMBELIAN --}}
+@include('keuangan.verifikasi_jurnal.partials.modal-preview-faktur')
+@include('keuangan.verifikasi_jurnal.partials.modal-confirm-batch-faktur')
+
 @endsection
 
 @push('scripts')
     <script>
         window.vjConfig = {
-            activeTab: "{{ $activeTab }}",
-            batchUrl: "{{ route('keuangan.verifikasi_jurnal.batch_proses') }}",
-            batchBkmUrl: "{{ route('keuangan.verifikasi_jurnal.batch_proses_bkm') }}",
-            singleBaseUrl: "{{ url('keuangan/verifikasi-jurnal/bkk') }}",
-            singleBkmBaseUrl: "{{ url('keuangan/verifikasi-jurnal/bkm') }}",
-            voidBaseUrl: "{{ url('keuangan/kas-keluar') }}",
-            voidBkmBaseUrl: "{{ url('keuangan/kas-masuk') }}",
-            csrfToken: "{{ csrf_token() }}",
-            showBaseUrl: "{{ url('keuangan/kas-keluar') }}",
-            showBkmBaseUrl: "{{ url('keuangan/kas-masuk') }}"
+            activeTab: @json($activeTab),
+            batchUrl: @json(route('keuangan.verifikasi_jurnal.batch_proses')),
+            batchBkmUrl: @json(route('keuangan.verifikasi_jurnal.batch_proses_bkm')),
+            batchFakturUrl: @json(route('keuangan.verifikasi_jurnal.faktur.batch')),
+            singleBaseUrl: @json(url('keuangan/verifikasi-jurnal/bkk')),
+            singleBkmBaseUrl: @json(url('keuangan/verifikasi-jurnal/bkm')),
+            fakturPreviewBaseUrl: @json(url('keuangan/verifikasi-jurnal/faktur')),
+            fakturVerifyBaseUrl: @json(url('keuangan/verifikasi-jurnal/faktur')),
+            voidBaseUrl: @json(url('keuangan/kas-keluar')),
+            voidBkmBaseUrl: @json(url('keuangan/kas-masuk')),
+            csrfToken: @json(csrf_token()),
+            showBaseUrl: @json(url('keuangan/kas-keluar')),
+            showBkmBaseUrl: @json(url('keuangan/kas-masuk')),
+            allCoas: @json($allCoas->map(fn($c) => ['coa_id' => $c->coa_id, 'kode_akun' => $c->kode_akun, 'nama_akun' => $c->nama_akun])->values())
         };
     </script>
     <script src="{{ asset('js/keuangan/verifikasi_jurnal/verifikasi-jurnal.js') }}?v={{ filemtime(public_path('js/keuangan/verifikasi_jurnal/verifikasi-jurnal.js')) }}"></script>

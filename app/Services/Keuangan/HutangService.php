@@ -6,6 +6,7 @@ use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Keuangan\DatHutangHdr;
 use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Keuangan\DatJurnalHdr;
+use App\Models\Keuangan\MstCoa;
 use App\Models\MasterData\MstSupplier;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstPajak;
@@ -46,6 +47,10 @@ class HutangService
             }
         }
 
+        if (!empty($filters['status_cd'])) {
+            $query->where('status_cd', $filters['status_cd']);
+        }
+
         if (!empty($filters['supplier_id'])) {
             $query->where('supplier_id', $filters['supplier_id']);
         }
@@ -54,13 +59,35 @@ class HutangService
             $query->where('tipe_hutang', $filters['tipe_hutang']);
         }
 
+        if (!empty($filters['status_pajak'])) {
+            if ($filters['status_pajak'] === 'ADA') {
+                $query->whereNotNull('no_faktur_pajak')
+                      ->where('no_faktur_pajak', '!=', '');
+            } elseif ($filters['status_pajak'] === 'BELUM') {
+                $query->where(function ($q) {
+                    $q->whereNull('no_faktur_pajak')
+                      ->orWhere('no_faktur_pajak', '');
+                });
+            }
+        }
+
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
             $query->where(function ($q) use ($search) {
-                $q->where('hutang_no', 'like', "%{$search}%")
-                  ->orWhere('no_faktur_supplier', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_nm', 'like', "%{$search}%"));
+                $q->where('hutang_no', 'ilike', "%{$search}%")
+                  ->orWhere('po_no', 'ilike', "%{$search}%")
+                  ->orWhere('no_faktur_supplier', 'ilike', "%{$search}%")
+                  ->orWhere('no_surat_jalan_supplier', 'ilike', "%{$search}%")
+                  ->orWhere('no_faktur_pajak', 'ilike', "%{$search}%")
+                  ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_nm', 'ilike', "%{$search}%"));
             });
+        }
+
+        if (!empty($filters['tgl_dari'])) {
+            $query->whereDate('tgl_tagihan', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $query->whereDate('tgl_tagihan', '<=', $filters['tgl_sampai']);
         }
 
         if (!empty($filters['tgl_mulai'])) {
@@ -101,6 +128,9 @@ class HutangService
             ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
             ->count();
 
+        $countDraft = (clone $base)->where('status_cd', 'DRAFT')->count();
+        $countPosted = (clone $base)->where('status_cd', 'POSTED')->count();
+
         $totalBayarBulanIni = DB::table('dat_bayar_hutang_hdr')
             ->where('deleted_st', false)
             ->where('status_cd', 'POSTED')
@@ -112,6 +142,8 @@ class HutangService
             'total_jatuh_tempo'      => (float) $totalJatuhTempo,
             'count_jatuh_tempo'      => $countJatuhTempo,
             'count_belum_lunas'      => $countBelumLunas,
+            'count_draft'            => $countDraft,
+            'count_posted'           => $countPosted,
             'total_bayar_bulan_ini'  => (float) $totalBayarBulanIni,
         ];
     }
@@ -171,6 +203,7 @@ class HutangService
         $query = DatTerimaHdr::with([
             'supplier',
             'po.details.pajak',
+            'qcInbound',
             'details.barang.satuanDasar',
             'details.poDetail.po',
             'details.poDetail.pajak'
@@ -393,6 +426,8 @@ class HutangService
                 }
             }
 
+            $grnArr['po_no'] = $grn->po?->po_no;
+            $grnArr['surat_jalan_auto'] = $grn->suratjalan_no ?: ($grn->qcInbound?->surat_jalan_supplier ?: $grn->qcInbound?->nomor_do);
             $grnArr['has_po'] = !empty($grn->po_id);
             $grnArr['po_pajak_id'] = $firstPajakId ? (int)$firstPajakId : null;
             $grnArr['po_has_tax'] = $hasAnyPajak;
@@ -457,6 +492,9 @@ class HutangService
             $tglTagihan = $payload['tgl_tagihan'] ?? now()->toDateString();
             $tglTempo = $payload['tgl_jatuh_tempo'] ?? now()->addDays(14)->toDateString();
             $noFakturSupp = $payload['no_faktur_supplier'] ?? null;
+            $poNo = $payload['po_no'] ?? null;
+            $noSuratJalanSupp = $payload['no_surat_jalan_supplier'] ?? null;
+            $noFakturPajak = $payload['no_faktur_pajak'] ?? null;
             $catatan = $payload['catatan'] ?? null;
             $gudangId = $payload['gudang_id'] ?? null;
 
@@ -599,29 +637,34 @@ class HutangService
                 : (($totalDibayar > 0) ? 'SEBAGIAN' : 'BELUM_LUNAS');
 
             $hdr = DatHutangHdr::create([
-                'hutang_no'            => $hutangNo,
-                'no_faktur_supplier'   => $noFakturSupp,
-                'supplier_id'          => $supplierId,
-                'gudang_id'            => $gudangId,
-                'tgl_tagihan'          => $tglTagihan,
-                'tgl_jatuh_tempo'      => $tglTempo,
-                'tipe_hutang'          => 'PEMBELIAN_GRN',
-                'total_bruto'          => $totalBruto,
-                'total_diskon'         => $totalDiskon,
-                'total_potongan_item'  => $totalPotonganItem,
-                'total_potongan_retur' => $potonganRetur,
-                'total_ppn'            => $totalPpn,
-                'biaya_ongkir'         => $biayaOngkir,
-                'tonase_kg'            => $tonaseKg,
-                'ongkir_tarif_per_kg'  => $ongkirTarifPerKg,
-                'uang_muka_nominal'    => $uangMukaNominal,
-                'total_tagihan'        => $totalNettoAkhir,
-                'total_dibayar'        => $totalDibayar,
-                'sisa_hutang'          => $sisaHutang,
-                'status_pembayaran'    => $statusBayar,
-                'catatan'              => $catatan,
-                'created_by'           => $user->name ?? 'SYSTEM',
-                'updated_by'           => $user->name ?? 'SYSTEM',
+                'hutang_no'                => $hutangNo,
+                'no_faktur_supplier'       => $noFakturSupp,
+                'po_no'                    => $poNo,
+                'no_surat_jalan_supplier'  => $noSuratJalanSupp,
+                'no_faktur_pajak'          => $noFakturPajak,
+                'supplier_id'              => $supplierId,
+                'gudang_id'                => $gudangId,
+                'tgl_tagihan'              => $tglTagihan,
+                'tgl_jatuh_tempo'          => $tglTempo,
+                'tipe_hutang'              => 'PEMBELIAN_GRN',
+                'total_bruto'              => $totalBruto,
+                'total_diskon'             => $totalDiskon,
+                'total_potongan_item'      => $totalPotonganItem,
+                'total_potongan_retur'     => $potonganRetur,
+                'total_ppn'                => $totalPpn,
+                'biaya_ongkir'             => $biayaOngkir,
+                'tonase_kg'                => $tonaseKg,
+                'ongkir_tarif_per_kg'      => $ongkirTarifPerKg,
+                'uang_muka_nominal'        => $uangMukaNominal,
+                'total_tagihan'            => $totalNettoAkhir,
+                'total_dibayar'            => $totalDibayar,
+                'sisa_hutang'              => $sisaHutang,
+                'status_pembayaran'        => $statusBayar,
+                'status_cd'                => 'DRAFT',
+                'jurnal_id'                => null,
+                'catatan'                  => $catatan,
+                'created_by'               => $user->name ?? 'SYSTEM',
+                'updated_by'               => $user->name ?? 'SYSTEM',
             ]);
 
             // Tautkan dokumen retur pembelian (Credit Note) yang dikompensasikan ke tagihan ini
@@ -658,216 +701,295 @@ class HutangService
                 ]);
             }
 
-            // ============================================================
-            // OTOMASI PENCATATAN JURNAL DOUBLE-ENTRY KE COA (BAGAN AKUN)
-            // FORMAT STANDAR BUKU BESAR MIRASA:
-            // [Supplier] - [Qty] [Satuan] [Nama Barang] @[Harga Satuan]
-            // ============================================================
-            $supplierModel = MstSupplier::find($supplierId);
-            $suppName = $supplierModel?->supplier_nm ?? 'Supplier';
+            return $hdr;
+        });
+    }
 
-            $formatNum = function ($num, $maxDecimals = 2) {
-                $num = (float)$num;
-                if (floor($num) == $num) {
-                    return number_format($num, 0, ',', '.');
+    /**
+     * Hasilkan preview baris jurnal majemuk Faktur Pembelian GRN
+     * tanpa mencatat ke database jurnal terlebih dahulu.
+     */
+    public function previewJurnalFaktur(DatHutangHdr $hutang): array
+    {
+        $hutang->loadMissing(['supplier', 'details.barang.jenisBarang']);
+
+        $suppName = $hutang->supplier?->supplier_nm ?? 'Supplier';
+
+        $formatNum = function ($num, $maxDecimals = 2) {
+            $num = (float) $num;
+            if (floor($num) == $num) {
+                return number_format($num, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($num, $maxDecimals, ',', '.'), '0'), ',');
+        };
+
+        $formatSatuan = function ($satuan) {
+            $s = trim(strtolower($satuan ?? ''));
+            if ($s === 'kilogram' || $s === 'kg') return 'kg';
+            if ($s === 'gram' || $s === 'gr') return 'gr';
+            if ($s === 'pieces' || $s === 'pcs') return 'pcs';
+            if ($s === 'roll' || $s === 'rol') return 'roll';
+            return !empty($satuan) ? $satuan : 'unit';
+        };
+
+        $akunPersediaanBaku = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PERSEDIAAN', '1150');
+        $akunPersediaanPenolong = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1150');
+        $akunHutang = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_HUTANG', '2100');
+        $akunPpnMasukan = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PPN_MASUKAN', '1130');
+        $akunPph22 = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PPH_22', '2107');
+        $akunPph23 = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PPH_23', '2105');
+        $akunOngkir = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_ONGKIR', '6112');
+        $akunUangMuka = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_UANG_MUKA', '1122');
+
+        $jurnalEntries = [];
+
+        foreach ($hutang->details->where('deleted_st', false) as $item) {
+            $qty = (float) $item->qty;
+            $harga = (float) $item->harga_satuan;
+            $dppItem = (float) $item->dpp_nominal;
+            $ppn = (float) $item->ppn_nominal;
+            $totalHutangItem = (float) $item->total_netto;
+            $ppnTipe = $item->ppn_tipe ?? 'NON_PPN';
+
+            $qtyStr = $formatNum($qty, 2);
+            $satuanStr = $formatSatuan($item->satuan ?? '');
+            $hargaStr = $formatNum($harga, 2);
+
+            $namaBarang = trim((string) $item->deskripsi);
+            $namaBarang = trim(preg_replace('/\s*\(GRN:?[^)]*\)/i', '', $namaBarang));
+            if (empty($namaBarang) && $item->barang) {
+                $namaBarang = $item->barang->barang_nm ?? 'Bahan Baku';
+            }
+            if (empty($namaBarang)) {
+                $namaBarang = 'Bahan Baku';
+            }
+
+            $ppnSuffix = ($ppnTipe === 'PPN_INCLUDE') ? ' (Inc PPN)' : '';
+            $keteranganItem = $this->pengaturanJurnalService->renderTemplate(
+                'PEMBELIAN_TEMPLATE_KET',
+                '{supplier} - {qty} {satuan} {nama_barang} @{harga}',
+                [
+                    'supplier'    => $suppName,
+                    'qty'         => $qtyStr,
+                    'satuan'      => $satuanStr,
+                    'nama_barang' => $namaBarang,
+                    'harga'       => $hargaStr,
+                    'no_faktur'   => $hutang->no_faktur_supplier ?? '-',
+                ]
+            ) . $ppnSuffix;
+
+            $barangObj = $item->barang;
+            $isPenolong = false;
+            if ($barangObj && $barangObj->jenisBarang) {
+                $jenisCd = strtoupper($barangObj->jenisBarang->jenis_barang_cd ?? '');
+                $isPenolong = in_array($jenisCd, ['BP', 'PACK', 'SUPP']);
+            } else {
+                $descLower = strtolower($namaBarang);
+                $isPenolong = str_contains($descLower, 'karton') || str_contains($descLower, 'plastik') || str_contains($descLower, 'bumbu') || str_contains($descLower, 'minyak') || str_contains($descLower, 'dus') || str_contains($descLower, 'lakban');
+            }
+
+            $akunPersediaanItem = $isPenolong ? $akunPersediaanPenolong : $akunPersediaanBaku;
+
+            // 1. (Debet) Persediaan Bahan Baku atau Bahan Penolong & Kemasan
+            if ($dppItem > 0) {
+                $jurnalEntries[] = [
+                    'kode_akun'  => $akunPersediaanItem,
+                    'debet'      => $dppItem,
+                    'kredit'     => 0,
+                    'keterangan' => $keteranganItem,
+                ];
+            }
+
+            // 2. Pajak: (Debet) PPN Masukan atau (Kredit) Hutang Pajak PPh
+            if ($ppn > 0) {
+                $pajakObj = null;
+                if (is_numeric($ppnTipe)) {
+                    $pajakObj = MstPajak::with('coaPembelian')->find((int) $ppnTipe);
+                } elseif (!empty($ppnTipe) && $ppnTipe !== 'NON_PPN' && $ppnTipe !== 'PPN_11' && $ppnTipe !== 'PPN_INCLUDE') {
+                    $pajakObj = MstPajak::with('coaPembelian')->where('pajak_cd', $ppnTipe)->first();
                 }
-                return rtrim(rtrim(number_format($num, $maxDecimals, ',', '.'), '0'), ',');
-            };
 
-            $formatSatuan = function ($satuan) {
-                $s = trim(strtolower($satuan ?? ''));
-                if ($s === 'kilogram' || $s === 'kg') return 'kg';
-                if ($s === 'gram' || $s === 'gr') return 'gr';
-                if ($s === 'pieces' || $s === 'pcs') return 'pcs';
-                if ($s === 'roll' || $s === 'rol') return 'roll';
-                return !empty($satuan) ? $satuan : 'unit';
-            };
+                $itemSifat = $pajakObj ? $pajakObj->sifat_pajak : (str_contains(strtoupper((string) $ppnTipe), 'PPH') ? 'POTONG' : 'TAMBAH');
 
-            $jurnalEntries = [];
+                if ($itemSifat === 'POTONG') {
+                    $pajakCoaKode = $pajakObj?->coaPembelian?->kode_akun ?? $pajakObj?->coa?->kode_akun;
+                    if (!$pajakCoaKode) {
+                        $cdUpper = strtoupper((string) ($pajakObj?->pajak_cd ?? $ppnTipe));
+                        if (str_contains($cdUpper, '22')) {
+                            $pajakCoaKode = $akunPph22;
+                        } elseif (str_contains($cdUpper, '23')) {
+                            $pajakCoaKode = $akunPph23;
+                        } else {
+                            $pajakCoaKode = $akunPph22;
+                        }
+                    }
 
-            foreach ($processedItems as $item) {
-                $qty = $item['qty'];
-                $harga = $item['harga_satuan'];
-                $dppItem = $item['dpp_nominal'];
-                $ppn = $item['ppn_nominal'];
-                $totalHutangItem = $item['total_netto'];
-                $ppnTipe = $item['ppn_tipe'];
-
-                // Format Keterangan Persis Excel Mirasa:
-                // Nusantara Top - 600 kg Palet Taro @7.657
-                $qtyStr = $formatNum($qty, 2);
-                $satuanStr = $formatSatuan($item['satuan'] ?? '');
-                $hargaStr = $formatNum($harga, 2);
-
-                $namaBarang = trim($item['deskripsi'] ?? '');
-                // Bersihkan teks (GRN: ...) agar keterangan jurnal ringkas dan standar
-                $namaBarang = trim(preg_replace('/\s*\(GRN:?[^)]*\)/i', '', $namaBarang));
-                if (empty($namaBarang) && !empty($item['barang_id'])) {
-                    $namaBarang = MstBarang::find($item['barang_id'])?->barang_nm ?? 'Bahan Baku';
-                }
-                if (empty($namaBarang)) {
-                    $namaBarang = 'Bahan Baku';
-                }
-
-                $ppnSuffix = ($ppnTipe === 'PPN_INCLUDE') ? ' (Inc PPN)' : '';
-                $keteranganItem = $this->pengaturanJurnalService->renderTemplate(
-                    'PEMBELIAN_TEMPLATE_KET',
-                    '{supplier} - {qty} {satuan} {nama_barang} @{harga}',
-                    [
-                        'supplier'    => $suppName,
-                        'qty'         => $qtyStr,
-                        'satuan'      => $satuanStr,
-                        'nama_barang' => $namaBarang,
-                        'harga'       => $hargaStr,
-                        'no_faktur'   => $hdr->no_faktur_supplier ?? '-',
-                    ]
-                ) . $ppnSuffix;
-
-                $akunPersediaanBaku = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PERSEDIAAN', '1150');
-                $akunPersediaanPenolong = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1150');
-                $akunHutang = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_HUTANG', '2100');
-                $akunPpnMasukan = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PPN_MASUKAN', '1130');
-                $akunPph22 = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PPH_22', '2107');
-                $akunPph23 = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PPH_23', '2105');
-                $akunOngkir = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_ONGKIR', '6112');
-                $akunUangMuka = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_UANG_MUKA', '1122');
-
-                // Deteksi apakah item ini Bahan Penolong & Kemasan (1153) atau Bahan Baku Singkong (1150)
-                $barangId = $item['barang_id'] ?? null;
-                $barangObj = $barangId ? MstBarang::with('jenisBarang')->find($barangId) : null;
-                $isPenolong = false;
-                if ($barangObj && $barangObj->jenisBarang) {
-                    $jenisCd = strtoupper($barangObj->jenisBarang->jenis_barang_cd ?? '');
-                    $isPenolong = in_array($jenisCd, ['BP', 'PACK', 'SUPP']);
-                } else {
-                    $descLower = strtolower($namaBarang);
-                    $isPenolong = str_contains($descLower, 'karton') || str_contains($descLower, 'plastik') || str_contains($descLower, 'bumbu') || str_contains($descLower, 'minyak') || str_contains($descLower, 'dus') || str_contains($descLower, 'lakban');
-                }
-
-                $akunPersediaanItem = $isPenolong ? $akunPersediaanPenolong : $akunPersediaanBaku;
-
-                // 1. (Debet) Persediaan Bahan Baku (1150) atau Persediaan Bahan Penolong & Kemasan (1153)
-                if ($dppItem > 0) {
                     $jurnalEntries[] = [
-                        'kode_akun'  => $akunPersediaanItem,
-                        'debet'      => $dppItem,
+                        'kode_akun'  => $pajakCoaKode,
+                        'debet'      => 0,
+                        'kredit'     => $ppn,
+                        'keterangan' => $keteranganItem,
+                    ];
+                } else {
+                    $pajakCoaKode = $pajakObj?->coaPembelian?->kode_akun ?? $pajakObj?->coa?->kode_akun ?? $akunPpnMasukan;
+                    $jurnalEntries[] = [
+                        'kode_akun'  => $pajakCoaKode,
+                        'debet'      => $ppn,
                         'kredit'     => 0,
                         'keterangan' => $keteranganItem,
                     ];
                 }
+            }
 
-                // 2. Pajak: (Debet) PPN Masukan jika TAMBAH, atau (Kredit) Hutang Pajak PPh jika POTONG
-                if ($ppn > 0) {
-                    $itemSifat = $item['sifat_pajak'] ?? (str_contains(strtoupper((string)$ppnTipe), 'PPH') ? 'POTONG' : 'TAMBAH');
-                    $pajakObj = !empty($item['pajak_id']) 
-                        ? MstPajak::with('coaPembelian')->find($item['pajak_id']) 
-                        : (is_numeric($ppnTipe) ? MstPajak::with('coaPembelian')->find((int)$ppnTipe) : null);
+            // 3. (Kredit) Hutang Usaha per item
+            if ($totalHutangItem > 0) {
+                $jurnalEntries[] = [
+                    'kode_akun'  => $akunHutang,
+                    'debet'      => 0,
+                    'kredit'     => $totalHutangItem,
+                    'keterangan' => $keteranganItem,
+                ];
+            }
+        }
 
-                    if ($itemSifat === 'POTONG') {
-                        // Tentukan akun COA pajak secara presisi dari relasi master pajak atau konfigurasi
-                        $pajakCoaKode = $pajakObj?->coaPembelian?->kode_akun ?? $pajakObj?->coa?->kode_akun;
-                        if (!$pajakCoaKode) {
-                            $cdUpper = strtoupper((string)($pajakObj?->pajak_cd ?? $ppnTipe));
-                            if (str_contains($cdUpper, '22')) {
-                                $pajakCoaKode = $akunPph22;
-                            } elseif (str_contains($cdUpper, '23')) {
-                                $pajakCoaKode = $akunPph23;
-                            } else {
-                                $pajakCoaKode = $akunPph22;
-                            }
-                        }
+        // 4. Penyesuaian Potongan Retur Global (jika ada)
+        $potonganRetur = (float) $hutang->total_potongan_retur;
+        if ($potonganRetur > 0) {
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunHutang,
+                'debet'      => $potonganRetur,
+                'kredit'     => 0,
+                'keterangan' => "Potongan Retur Pembelian - {$suppName} - {$hutang->hutang_no}",
+            ];
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunPersediaanBaku,
+                'debet'      => 0,
+                'kredit'     => $potonganRetur,
+                'keterangan' => "Potongan Retur Pembelian - {$suppName} - {$hutang->hutang_no}",
+            ];
+        }
 
-                        $jurnalEntries[] = [
-                            'kode_akun'  => $pajakCoaKode,
-                            'debet'      => 0,
-                            'kredit'     => $ppn,
-                            'keterangan' => $keteranganItem,
-                        ];
-                    } else {
-                        $pajakCoaKode = $pajakObj?->coaPembelian?->kode_akun ?? $pajakObj?->coa?->kode_akun ?? $akunPpnMasukan;
-                        $jurnalEntries[] = [
-                            'kode_akun'  => $pajakCoaKode, // PPN Masukan
-                            'debet'      => $ppn,
-                            'kredit'     => 0,
-                            'keterangan' => $keteranganItem,
-                        ];
+        // 5. Penyesuaian Ongkos Angkut / Ekspedisi Pembelian (jika ada)
+        $biayaOngkir = (float) $hutang->biaya_ongkir;
+        if ($biayaOngkir > 0) {
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunOngkir,
+                'debet'      => $biayaOngkir,
+                'kredit'     => 0,
+                'keterangan' => "Ongkos Angkut Pembelian - {$suppName} - {$hutang->hutang_no}",
+            ];
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunHutang,
+                'debet'      => 0,
+                'kredit'     => $biayaOngkir,
+                'keterangan' => "Ongkos Angkut Pembelian - {$suppName} - {$hutang->hutang_no}",
+            ];
+        }
+
+        // 6. Penyesuaian Uang Muka / Down Payment (DP) yang telah dibayarkan
+        $uangMukaNominal = (float) $hutang->uang_muka_nominal;
+        $dpTerpakai = min((float) $hutang->total_tagihan, $uangMukaNominal);
+        if ($uangMukaNominal > 0 && $dpTerpakai > 0) {
+            $ketDp = "Penyelesaian Uang Muka (Downpayment) - {$suppName} - {$hutang->hutang_no}";
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunHutang,
+                'debet'      => $dpTerpakai,
+                'kredit'     => 0,
+                'keterangan' => $ketDp,
+            ];
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunUangMuka,
+                'debet'      => 0,
+                'kredit'     => $dpTerpakai,
+                'keterangan' => $ketDp,
+            ];
+        }
+
+        $kodeAkunList = collect($jurnalEntries)->pluck('kode_akun')->filter()->unique()->values()->all();
+        $coaMap = !empty($kodeAkunList)
+            ? MstCoa::whereIn('kode_akun', $kodeAkunList)->get()->keyBy('kode_akun')
+            : collect();
+
+        return array_map(function ($entry) use ($coaMap) {
+            $coa = $coaMap->get($entry['kode_akun']);
+            return [
+                'coa_id'     => $coa?->coa_id,
+                'kode_akun'  => $entry['kode_akun'],
+                'nama_akun'  => $coa?->nama_akun ?? '-',
+                'debet'      => (float) $entry['debet'],
+                'kredit'     => (float) $entry['kredit'],
+                'keterangan' => $entry['keterangan'],
+            ];
+        }, $jurnalEntries);
+    }
+
+    /**
+     * Verifikasi Faktur Pembelian (DRAFT -> POSTED) oleh Akuntansi dan Terbitkan Jurnal Umum.
+     */
+    public function verifikasiDanPostingJurnal(
+        int $hutangId,
+        ?string $tglJurnal = null,
+        array $customLines = [],
+        ?User $user = null
+    ): DatHutangHdr {
+        return DB::transaction(function () use ($hutangId, $tglJurnal, $customLines, $user) {
+            $actor = $user ?? auth()->user();
+
+            $hutang = DatHutangHdr::with(['supplier', 'details.barang.jenisBarang'])
+                ->where('deleted_st', false)
+                ->lockForUpdate()
+                ->findOrFail($hutangId);
+
+            if ($hutang->status_cd !== 'DRAFT') {
+                throw new Exception("Faktur {$hutang->hutang_no} tidak berstatus DRAFT (Status saat ini: {$hutang->status_cd}).");
+            }
+
+            if (!empty($customLines)) {
+                $entries = [];
+                foreach ($customLines as $line) {
+                    $debet = (float) ($line['debet'] ?? 0);
+                    $kredit = (float) ($line['kredit'] ?? 0);
+                    if (abs($debet) < 0.0001 && abs($kredit) < 0.0001) {
+                        continue;
                     }
-                }
-
-                // 3. (Kredit) Hutang Usaha (Konfigurasi: PEMBELIAN_AKUN_HUTANG) per item
-                if ($totalHutangItem > 0) {
-                    $jurnalEntries[] = [
-                        'kode_akun'  => $akunHutang,
-                        'debet'      => 0,
-                        'kredit'     => $totalHutangItem,
-                        'keterangan' => $keteranganItem,
+                    $entries[] = [
+                        'coa_id'     => !empty($line['coa_id']) ? (int) $line['coa_id'] : null,
+                        'kode_akun'  => $line['kode_akun'] ?? null,
+                        'debet'      => $debet,
+                        'kredit'     => $kredit,
+                        'keterangan' => $line['keterangan'] ?? "Faktur Pembelian {$hutang->hutang_no}",
                     ];
                 }
+            } else {
+                $entries = $this->previewJurnalFaktur($hutang);
             }
 
-            // 4. Penyesuaian Potongan Retur Global (jika ada)
-            if ($potonganRetur > 0) {
-                $jurnalEntries[] = [
-                    'kode_akun'  => $akunHutang,
-                    'debet'      => $potonganRetur,
-                    'kredit'     => 0,
-                    'keterangan' => "Potongan Retur Pembelian - {$suppName} - {$hdr->hutang_no}",
-                ];
-                $jurnalEntries[] = [
-                    'kode_akun'  => $akunPersediaan,
-                    'debet'      => 0,
-                    'kredit'     => $potonganRetur,
-                    'keterangan' => "Potongan Retur Pembelian - {$suppName} - {$hdr->hutang_no}",
-                ];
+            if (empty($entries)) {
+                throw new Exception("Tidak ada baris jurnal yang dapat diterbitkan untuk Faktur {$hutang->hutang_no}.");
             }
 
-            // 5. Penyesuaian Ongkos Angkut / Ekspedisi Pembelian (jika ada)
-            if ($biayaOngkir > 0) {
-                $jurnalEntries[] = [
-                    'kode_akun'  => $akunOngkir,
-                    'debet'      => $biayaOngkir,
-                    'kredit'     => 0,
-                    'keterangan' => "Ongkos Angkut Pembelian - {$suppName} - {$hdr->hutang_no}",
-                ];
-                $jurnalEntries[] = [
-                    'kode_akun'  => $akunHutang,
-                    'debet'      => 0,
-                    'kredit'     => $biayaOngkir,
-                    'keterangan' => "Ongkos Angkut Pembelian - {$suppName} - {$hdr->hutang_no}",
-                ];
-            }
+            $suppName = $hutang->supplier?->supplier_nm ?? 'Supplier';
+            $tglPosting = $tglJurnal ?: ($hutang->tgl_tagihan ? $hutang->tgl_tagihan->toDateString() : now()->toDateString());
 
-            // 6. Penyesuaian Uang Muka / Down Payment (DP) yang telah dibayarkan
-            // Memindahkan saldo kewajiban dari Hutang Usaha (2100) ke akun Uang Muka Pembelian (1122)
-            if ($uangMukaNominal > 0 && $totalDibayar > 0) {
-                $ketDp = "Penyelesaian Uang Muka (Downpayment) - {$suppName} - {$hdr->hutang_no}";
-                $jurnalEntries[] = [
-                    'kode_akun'  => $akunHutang, // Hutang Usaha didebet (berkurang)
-                    'debet'      => $totalDibayar,
-                    'kredit'     => 0,
-                    'keterangan' => $ketDp,
-                ];
-                $jurnalEntries[] = [
-                    'kode_akun'  => $akunUangMuka, // Uang Muka Pembelian (1122) dikredit (realisasi pengurang DP)
-                    'debet'      => 0,
-                    'kredit'     => $totalDibayar,
-                    'keterangan' => $ketDp,
-                ];
-            }
+            $jurnal = $this->jurnalService->catatJurnal(
+                tipeTransaksi: 'HUTANG_PEMBELIAN',
+                tglJurnal: $tglPosting,
+                refNo: $hutang->hutang_no,
+                refId: $hutang->hutang_id,
+                keterangan: "Pencatatan Faktur Pembelian {$hutang->hutang_no} - {$suppName}",
+                entries: $entries,
+                user: $actor
+            );
 
-            if (!empty($jurnalEntries)) {
-                $this->jurnalService->catatJurnal(
-                    tipeTransaksi: 'HUTANG_PEMBELIAN',
-                    tglJurnal: $hdr->tgl_tagihan,
-                    refNo: $hdr->hutang_no,
-                    refId: $hdr->hutang_id,
-                    keterangan: "Pencatatan Tagihan Hutang Pembelian {$hdr->hutang_no} - {$suppName}",
-                    entries: $jurnalEntries,
-                    user: $user
-                );
-            }
+            $hutang->update([
+                'status_cd'   => 'POSTED',
+                'jurnal_id'   => $jurnal->jurnal_id,
+                'verified_by' => $actor?->name ?? 'SYSTEM',
+                'verified_at' => now(),
+                'updated_by'  => $actor?->name ?? 'SYSTEM',
+            ]);
 
-            return $hdr;
+            return $hutang->fresh(['supplier', 'jurnalHeader']);
         });
     }
 
@@ -1409,11 +1531,23 @@ class HutangService
      */
     public function destroy(DatHutangHdr $hutang, User $user): void
     {
+        if ($hutang->status_cd === 'POSTED' && !$user->canCreateJurnal()) {
+            throw new Exception("Faktur {$hutang->hutang_no} sudah diverifikasi dan diposting ke Jurnal Umum (POSTED). Hanya tim Akuntansi atau Super Admin yang dapat membatalkannya.");
+        }
+
         if ($hutang->total_dibayar > 0) {
             throw new Exception("Tagihan {$hutang->hutang_no} tidak dapat dihapus karena sudah memiliki riwayat pembayaran (Total terbayar: Rp " . number_format($hutang->total_dibayar, 0, ',', '.') . "). Silakan batalkan transaksi pembayaran terlebih dahulu.");
         }
 
         DB::transaction(function () use ($hutang, $user) {
+            // Lepaskan tautan Credit Note Retur agar tidak terkunci dan bisa dipakai lagi
+            \App\Models\Gudang\DatReturHdr::where('hutang_id', $hutang->hutang_id)
+                ->update([
+                    'hutang_id'  => null,
+                    'updated_by' => $user->name ?? 'SYSTEM',
+                    'updated_at' => now(),
+                ]);
+
             $hutang->details()->update([
                 'deleted_st' => true,
                 'active_st'  => false,
@@ -1422,13 +1556,19 @@ class HutangService
 
             $hutang->update([
                 'status_pembayaran' => 'DIBATALKAN',
+                'status_cd'         => 'DIBATALKAN',
                 'deleted_st'        => true,
                 'active_st'         => false,
                 'deleted_by'        => $user->name ?? 'SYSTEM',
             ]);
 
-            // Batalkan / Nonaktifkan Jurnal Terkait jika ada
-            DatJurnalHdr::where('ref_no', $hutang->hutang_no)
+            // Batalkan / Nonaktifkan Jurnal Terkait jika sudah POSTED atau ada
+            DatJurnalHdr::where(function ($q) use ($hutang) {
+                $q->where('ref_no', $hutang->hutang_no);
+                if (!empty($hutang->jurnal_id)) {
+                    $q->orWhere('jurnal_id', $hutang->jurnal_id);
+                }
+            })
                 ->where('deleted_st', false)
                 ->update([
                     'deleted_st' => true,

@@ -621,9 +621,24 @@ function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
-function showEnterpriseAlert(title, message) {
-    // Standard Enterprise clean prompt fallback
-    alert(`${title}\n\n${message}`);
+function showEnterpriseAlert(title, message, isSuccess = false) {
+    const container = document.getElementById('vjToastContainer');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = 'vj-toast';
+    if (isSuccess) {
+        toast.style.borderLeftColor = '#059669';
+    }
+    toast.innerHTML = `
+        <div class="vj-toast-title">${escapeHtml(title)}</div>
+        <div class="vj-toast-msg">${escapeHtml(message)}</div>
+    `;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 5000);
 }
 
 // Global Keyboard Handler (Escape key)
@@ -848,7 +863,7 @@ window.verifySingleBkm = function (bkmId) {
     const originalContent = btn ? btn.innerHTML : '';
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<span style="display: inline-block; animation: spin 1s linear infinite;">⏳</span> Memproses...`;
+        btn.innerHTML = `<span>Memproses...</span>`;
     }
 
     fetch(`${window.vjConfig.singleBkmBaseUrl}/${bkmId}`, {
@@ -1235,3 +1250,313 @@ window.closeVoidModalBkm = function () {
     const modal = document.getElementById('modalVoidBkm');
     if (modal) modal.style.display = 'none';
 };
+
+/* ==========================================================================
+   TAB 3: FAKTUR PEMBELIAN (PREVIEW JURNAL, VERIFIKASI & BATCH POSTING)
+   ========================================================================== */
+
+let currentPreviewFakturId = null;
+
+window.openFakturPreviewModal = async function (hutangId) {
+    const modal = document.getElementById('modalPreviewFaktur');
+    const loadingEl = document.getElementById('previewFakturLoading');
+    const errorEl = document.getElementById('previewFakturError');
+    const contentEl = document.getElementById('previewFakturContent');
+    const btnSubmit = document.getElementById('btnSubmitFakturVerify');
+
+    if (!modal) return;
+    currentPreviewFakturId = hutangId;
+
+    modal.classList.add('show');
+    if (loadingEl) loadingEl.style.display = 'block';
+    if (errorEl) {
+        errorEl.style.display = 'none';
+        errorEl.textContent = '';
+    }
+    if (contentEl) contentEl.style.display = 'none';
+    if (btnSubmit) btnSubmit.disabled = true;
+
+    try {
+        const res = await fetch(`${window.vjConfig.fakturPreviewBaseUrl}/${hutangId}/preview`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+        const json = await res.json();
+
+        if (!res.ok || !json.success || !json.data) {
+            throw new Error(json.message || 'Gagal memuat pratinjau jurnal faktur.');
+        }
+
+        const d = json.data;
+        document.getElementById('previewFakturSubtitle').textContent = `Faktur ${d.hutang_no} - ${d.supplier_nm}`;
+        document.getElementById('pf_hutang_no').textContent = d.hutang_no || '-';
+        document.getElementById('pf_supplier_nm').textContent = d.supplier_nm || '-';
+        document.getElementById('pf_ref_doc').textContent = [d.po_no, d.no_faktur_supplier].filter(Boolean).join(' / ') || '-';
+        document.getElementById('pf_total_tagihan').textContent = formatRupiah(d.total_tagihan || 0);
+        document.getElementById('pf_tgl_jurnal').value = d.tgl_tagihan || '';
+
+        renderFakturPreviewLines(d.entries || []);
+
+        if (loadingEl) loadingEl.style.display = 'none';
+        if (contentEl) contentEl.style.display = 'block';
+        if (btnSubmit) btnSubmit.disabled = false;
+    } catch (err) {
+        if (loadingEl) loadingEl.style.display = 'none';
+        if (errorEl) {
+            errorEl.textContent = err.message || 'Terjadi kesalahan saat memuat pratinjau jurnal.';
+            errorEl.style.display = 'block';
+        }
+    }
+};
+
+function renderFakturPreviewLines(entries) {
+    const tbody = document.getElementById('pf_lines_tbody');
+    if (!tbody) return;
+
+    const coas = window.vjConfig.allCoas || [];
+    let html = '';
+
+    entries.forEach((entry, idx) => {
+        const optionsHtml = coas.map(c => {
+            const selected = (String(c.coa_id) === String(entry.coa_id) || c.kode_akun === entry.kode_akun) ? 'selected' : '';
+            return `<option value="${c.coa_id}" data-kode="${escapeHtml(c.kode_akun)}" ${selected}>${escapeHtml(c.kode_akun)} - ${escapeHtml(c.nama_akun)}</option>`;
+        }).join('');
+
+        html += `
+            <tr class="pf-line-row" data-idx="${idx}">
+                <td>
+                    <select class="vj-preview-select pf-coa-select">
+                        ${optionsHtml}
+                    </select>
+                </td>
+                <td>
+                    <input type="text" class="vj-preview-input pf-ket-input" value="${escapeHtml(entry.keterangan || '')}">
+                </td>
+                <td>
+                    <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-debet-input" value="${Math.round(entry.debet || 0)}" oninput="recalculateFakturPreviewTotals()">
+                </td>
+                <td>
+                    <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-kredit-input" value="${Math.round(entry.kredit || 0)}" oninput="recalculateFakturPreviewTotals()">
+                </td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = html;
+    recalculateFakturPreviewTotals();
+}
+
+window.recalculateFakturPreviewTotals = function () {
+    let totalDebet = 0;
+    let totalKredit = 0;
+
+    document.querySelectorAll('#pf_lines_tbody .pf-line-row').forEach(row => {
+        totalDebet += parseFloat(row.querySelector('.pf-debet-input')?.value || 0);
+        totalKredit += parseFloat(row.querySelector('.pf-kredit-input')?.value || 0);
+    });
+
+    const elDebet = document.getElementById('pf_total_debet');
+    const elKredit = document.getElementById('pf_total_kredit');
+    const elStatus = document.getElementById('pf_balance_status');
+    const btnSubmit = document.getElementById('btnSubmitFakturVerify');
+
+    if (elDebet) elDebet.textContent = formatRupiah(totalDebet);
+    if (elKredit) elKredit.textContent = formatRupiah(totalKredit);
+
+    const diff = Math.abs(totalDebet - totalKredit);
+    const isBalanced = diff < 1 && totalDebet > 0;
+
+    if (elStatus) {
+        const textSpan = elStatus.querySelector('.vj-balance-text');
+        if (isBalanced) {
+            elStatus.classList.remove('unbalanced');
+            if (textSpan) textSpan.textContent = 'SEIMBANG (Rp 0)';
+        } else {
+            elStatus.classList.add('unbalanced');
+            if (textSpan) textSpan.textContent = `TIDAK SEIMBANG (Selisih ${formatRupiah(diff)})`;
+        }
+    }
+
+    if (btnSubmit) {
+        btnSubmit.disabled = !isBalanced;
+    }
+};
+
+window.closeFakturPreviewModal = function () {
+    const modal = document.getElementById('modalPreviewFaktur');
+    if (modal) modal.classList.remove('show');
+    currentPreviewFakturId = null;
+};
+
+window.submitFakturVerification = async function () {
+    if (!currentPreviewFakturId) return;
+
+    const btn = document.getElementById('btnSubmitFakturVerify');
+    const tglJurnal = document.getElementById('pf_tgl_jurnal')?.value || null;
+    const lines = [];
+
+    document.querySelectorAll('#pf_lines_tbody .pf-line-row').forEach(row => {
+        const selectEl = row.querySelector('.pf-coa-select');
+        const selectedOpt = selectEl?.options[selectEl.selectedIndex];
+        lines.push({
+            coa_id: selectEl ? parseInt(selectEl.value, 10) : null,
+            kode_akun: selectedOpt ? selectedOpt.getAttribute('data-kode') : null,
+            keterangan: row.querySelector('.pf-ket-input')?.value || '',
+            debet: parseFloat(row.querySelector('.pf-debet-input')?.value || 0),
+            kredit: parseFloat(row.querySelector('.pf-kredit-input')?.value || 0),
+        });
+    });
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Memposting...';
+    }
+
+    try {
+        const res = await fetch(`${window.vjConfig.fakturVerifyBaseUrl}/${currentPreviewFakturId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': window.vjConfig.csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                tgl_jurnal: tglJurnal,
+                lines: lines
+            })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Gagal memverifikasi faktur pembelian.');
+        }
+
+        closeFakturPreviewModal();
+        showEnterpriseAlert('Berhasil Diposting', data.message || 'Faktur berhasil diverifikasi.', true);
+        window.location.reload();
+    } catch (err) {
+        showEnterpriseAlert('Gagal Verifikasi Faktur', err.message);
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Konfirmasi & Posting Jurnal';
+        }
+    }
+};
+
+window.onRowCheckboxChangeFaktur = function () {
+    updateBatchToolbarStateFaktur();
+};
+
+window.toggleSelectAllFaktur = function (masterCheckbox) {
+    const isChecked = masterCheckbox.checked;
+    document.querySelectorAll('.vj-row-check-faktur').forEach(chk => {
+        chk.checked = isChecked;
+    });
+    updateBatchToolbarStateFaktur();
+};
+
+function updateBatchToolbarStateFaktur() {
+    const checkboxes = document.querySelectorAll('.vj-row-check-faktur');
+    const checked = Array.from(checkboxes).filter(c => c.checked);
+    let totalNominal = 0;
+
+    checked.forEach(c => {
+        const row = c.closest('tr');
+        totalNominal += parseFloat(row?.getAttribute('data-nominal') || 0);
+    });
+
+    const badgeCount = document.getElementById('selectedCountBadgeFaktur');
+    const badgeTotal = document.getElementById('selectedTotalBadgeFaktur');
+    const btnBatch = document.getElementById('btnBatchVerifyFaktur');
+    const masterCheck = document.getElementById('checkAllFaktur');
+
+    if (badgeCount) badgeCount.textContent = `${checked.length} Faktur Terpilih`;
+    if (badgeTotal) {
+        badgeTotal.textContent = `(${formatRupiah(totalNominal)})`;
+        badgeTotal.style.display = checked.length > 0 ? 'inline-block' : 'none';
+    }
+    if (btnBatch) btnBatch.disabled = checked.length === 0;
+    if (masterCheck && checkboxes.length > 0) {
+        masterCheck.checked = checked.length === checkboxes.length;
+    }
+}
+
+window.openBatchConfirmModalFaktur = function () {
+    const checked = Array.from(document.querySelectorAll('.vj-row-check-faktur:checked'));
+    if (checked.length === 0) {
+        showEnterpriseAlert('Peringatan', 'Pilih minimal satu Faktur Pembelian untuk diverifikasi.');
+        return;
+    }
+
+    let totalNominal = 0;
+    checked.forEach(c => {
+        const row = c.closest('tr');
+        totalNominal += parseFloat(row?.getAttribute('data-nominal') || 0);
+    });
+
+    document.getElementById('batchFakturCountText').textContent = checked.length;
+    document.getElementById('batchFakturTotalText').textContent = formatRupiah(totalNominal);
+
+    const modal = document.getElementById('modalConfirmBatchFaktur');
+    if (modal) modal.classList.add('show');
+};
+
+window.closeBatchConfirmModalFaktur = function () {
+    const modal = document.getElementById('modalConfirmBatchFaktur');
+    if (modal) modal.classList.remove('show');
+};
+
+window.submitBatchVerificationFaktur = async function () {
+    const checked = Array.from(document.querySelectorAll('.vj-row-check-faktur:checked'));
+    const fakturIds = checked.map(c => parseInt(c.value, 10));
+    const tglJurnal = document.getElementById('batchFakturTglJurnal')?.value || null;
+    const btn = document.getElementById('btnSubmitBatchFaktur');
+
+    if (fakturIds.length === 0) return;
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Memproses...';
+    }
+
+    try {
+        const res = await fetch(window.vjConfig.batchFakturUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': window.vjConfig.csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                faktur_ids: fakturIds,
+                tgl_jurnal: tglJurnal
+            })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Gagal memproses verifikasi masal Faktur Pembelian.');
+        }
+
+        closeBatchConfirmModalFaktur();
+        showEnterpriseAlert('Berhasil Diposting', data.message || 'Faktur terpilih berhasil diverifikasi.', true);
+        window.location.reload();
+    } catch (err) {
+        showEnterpriseAlert('Gagal Verifikasi Masal Faktur', err.message);
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Posting Semua Terpilih';
+        }
+    }
+};
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeFakturPreviewModal();
+        closeBatchConfirmModalFaktur();
+    }
+});

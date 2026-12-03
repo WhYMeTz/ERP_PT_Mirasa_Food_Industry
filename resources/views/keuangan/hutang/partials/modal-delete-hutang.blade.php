@@ -2,8 +2,10 @@
     <div class="modal-dialog" style="max-width: 480px;">
         <div class="modal-header" style="background: #fef2f2; border-bottom: 1.5px solid #fee2e2;">
             <div style="display: flex; align-items: center; gap: 0.65rem;">
-                <div style="width: 34px; height: 34px; border-radius: 8px; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">
-                    ⚠️
+                <div style="width: 34px; height: 34px; border-radius: 8px; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
                 </div>
                 <div>
                     <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #991b1b;">Batalkan Tagihan Hutang</h3>

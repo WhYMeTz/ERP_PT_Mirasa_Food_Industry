@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Catat Tagihan Hutang Pembelian (AP) - ERP PT Mirasa')
+@section('title', 'Buat Faktur Pembelian - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/keuangan/hutang/hutang-create.css') }}?v={{ filemtime(public_path('css/keuangan/hutang/hutang-create.css')) }}">
@@ -13,47 +13,23 @@
 @endphp
 
 @section('content')
-{{-- 1. CHEVRON BREADCRUMB NAVIGATION & LIVE KPI WIDGET --}}
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-    <nav class="erp-chevron-bar" aria-label="Breadcrumb">
-        <a href="{{ route('keuangan.hutang.index') }}" class="erp-chevron-item">
-            <span>Keuangan</span>
-        </a>
-        <span class="erp-chevron-sep">
-            <svg width="8" height="20" viewBox="0 0 8 20" fill="none">
-                <path d="M1 2L6 10L1 18" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-        </span>
-        <a href="{{ route('keuangan.hutang.index') }}" class="erp-chevron-item">
-            <span>Hutang Usaha</span>
-        </a>
-        <span class="erp-chevron-sep">
-            <svg width="8" height="20" viewBox="0 0 8 20" fill="none">
-                <path d="M1 2L6 10L1 18" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-        </span>
-        <span class="erp-chevron-item active">
-            <span>+ Catat Tagihan Pembelian (Invoice Masuk)</span>
-        </span>
-        <span class="erp-chevron-end">
-            <svg width="10" height="32" viewBox="0 0 10 32" fill="none">
-                <path d="M1 1L8 16L1 31" stroke="#dce4ec" stroke-width="1.5" />
-            </svg>
-        </span>
+{{-- 1. BREADCRUMB NAVIGATION & HEADER BAR --}}
+<div class="erp-form-header-row">
+    <nav class="erp-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
+        <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
+        <span class="erp-breadcrumb-current">Buat Faktur Pembelian</span>
     </nav>
 
-    {{-- Live KPI Widget Ramping di Siku Kanan Atas (Identik PO Pembelian) --}}
-    <div class="po-live-kpi-widget">
+    <div class="erp-header-bar">
         <div>
-            <div class="po-live-kpi-title">ESTIMASI GRAND TOTAL:</div>
-            <div class="po-live-kpi-val" id="topLiveGrandTotal">Rp 0</div>
+            <div class="erp-header-bar-label">ESTIMASI GRAND TOTAL</div>
+            <div class="erp-header-bar-val" id="topLiveGrandTotal">Rp 0</div>
         </div>
-        <div style="height: 28px; width: 1.5px; background: #e2e8f0;"></div>
-        <div style="font-size: 0.775rem; line-height: 1.35; color: #475569;">
+        <div class="erp-header-bar-divider" aria-hidden="true"></div>
+        <div class="erp-header-bar-meta">
             <div>Item: <strong id="topLiveItemCount" style="color: #0f172a; font-family: monospace;">0 Item</strong></div>
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span style="font-size: 0.7rem; color: #059669; font-weight: 700;">🟢 Mode Aktif</span>
-            </div>
+            <div class="erp-header-bar-status">Status Awal: DRAFT</div>
         </div>
     </div>
 </div>
@@ -67,11 +43,14 @@
         <div class="po-mode-toolbar-wrap">
             <div style="display: flex; align-items: center; gap: 0.65rem;">
                 <span style="font-size: 0.85rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 0.4rem;">
-                    <span>🏢</span> <span>Dokumen Faktur &amp; Rekanan Supplier</span>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                    <span>Dokumen Faktur &amp; Rekanan Supplier</span>
                 </span>
                 @if($totalUnbilledAll > 0)
                     <span class="badge" style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">
-                        ⚡ {{ $totalUnbilledAll }} GRN Siap Tagih
+                        {{ $totalUnbilledAll }} GRN Siap Tagih
                     </span>
                 @endif
             </div>
@@ -124,7 +103,7 @@
                             <span id="activeSupplierCode" class="supplier-modal-code">{{ $initSupp?->supplier_cd ?? '-' }}</span>
                             <strong id="activeSupplierName" style="color: #14532d; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis;">{{ $initSupp?->supplier_nm ?? '-' }}</strong>
                             <span id="activeSupplierBadge" class="badge-grn-count" style="display: {{ ($unbilledSupplierSummary[$initSupp?->supplier_id ?? 0] ?? 0) > 0 ? 'inline-block' : 'none' }};">
-                                ⚡ {{ $unbilledSupplierSummary[$initSupp?->supplier_id ?? 0] ?? 0 }} GRN
+                                {{ $unbilledSupplierSummary[$initSupp?->supplier_id ?? 0] ?? 0 }} GRN
                             </span>
                         </div>
                     </div>
@@ -140,24 +119,10 @@
                 </div>
             </div>
 
-            {{-- [C2] No. Faktur / Nota Supplier --}}
-            <div>
-                <label for="noFakturSupplierInput" class="po-field-label">
-                    No. Faktur / Nota Supplier
-                </label>
-                <input type="text" 
-                       name="no_faktur_supplier" 
-                       id="noFakturSupplierInput"
-                       value="{{ old('no_faktur_supplier') }}" 
-                       class="po-field-input" 
-                       placeholder="Contoh: INV-SUP-2026/099" 
-                       style="font-family: monospace; font-weight: 700;">
-            </div>
-
-            {{-- [C3] Tanggal Tagihan --}}
+            {{-- [C2] Tanggal Tagihan --}}
             <div>
                 <label for="tglTagihanInput" class="po-field-label">
-                    Tanggal Tagihan <span style="color:#ef4444;">*</span>
+                    Tanggal Faktur <span style="color:#ef4444;">*</span>
                 </label>
                 <input type="date" 
                        id="tglTagihanInput"
@@ -167,7 +132,7 @@
                        required>
             </div>
 
-            {{-- [C4] Tempo Bayar (TOP) & Jatuh Tempo --}}
+            {{-- [C3] Tempo Bayar (TOP) & Jatuh Tempo --}}
             <div>
                 <label class="po-field-label">
                     Tempo Bayar &amp; Jatuh Tempo <span style="color:#ef4444;">*</span>
@@ -194,8 +159,86 @@
                            required>
                 </div>
                 <small id="jatuhTempoHelpText" style="color: #0369a1; font-size: 0.68rem; display: block; margin-top: 2px; font-weight: 600;">
-                    ⏱️ Tgl Tagihan + <span id="helpTextTopHari">{{ $initSupp?->top_hari ?? 14 }}</span> Hari (TOP)
+                    Tgl Tagihan + <span id="helpTextTopHari">{{ $initSupp?->top_hari ?? 14 }}</span> Hari (TOP)
                 </small>
+            </div>
+
+            {{-- [C4] Status Dokumen --}}
+            <div>
+                <label class="po-field-label">
+                    Status Awal Dokumen
+                </label>
+                <div class="po-field-input" style="display: flex; align-items: center; background: #fffbeb; border-color: #fde68a; color: #b45309; font-weight: 700; font-size: 0.78rem;">
+                    DRAFT (Antrean Verifikasi Jurnal)
+                </div>
+            </div>
+        </div>
+
+        {{-- REFERENSI INTERNAL: NO. DOKUMEN (AUTO) & NO. PO --}}
+        <div class="erp-doc-subgrid-internal">
+            <div>
+                <label for="noDokumenPreview" class="po-field-label">
+                    No. Dokumen (Internal)
+                </label>
+                <input type="text"
+                       id="noDokumenPreview"
+                       value="Otomatis saat disimpan (AP-YYYYMM-XXXX)"
+                       class="po-field-input"
+                       style="background: #f8fafc; color: #64748b; font-family: monospace;"
+                       readonly>
+            </div>
+            <div>
+                <label for="noPoInput" class="po-field-label">
+                    No. PO (Referensi Pengadaan)
+                </label>
+                <input type="text"
+                       name="po_no"
+                       id="noPoInput"
+                       value="{{ old('po_no') }}"
+                       class="po-field-input"
+                       style="background: #f8fafc; color: #0f172a; font-family: monospace; font-weight: 700;"
+                       placeholder="Terisi otomatis saat GRN dipilih"
+                       readonly>
+            </div>
+        </div>
+
+        {{-- DOKUMEN DARI SUPPLIER (3 FIELD SEJAJAR) --}}
+        <div class="erp-doc-subgrid-3">
+            <div>
+                <label for="noFakturSupplierInput" class="po-field-label">
+                    No. Faktur Supplier
+                </label>
+                <input type="text" 
+                       name="no_faktur_supplier" 
+                       id="noFakturSupplierInput"
+                       value="{{ old('no_faktur_supplier') }}" 
+                       class="po-field-input" 
+                       placeholder="Contoh: INV-SUP-2026/099" 
+                       style="font-family: monospace; font-weight: 700;">
+            </div>
+            <div>
+                <label for="noSuratJalanInput" class="po-field-label">
+                    No. Surat Jalan Supplier
+                </label>
+                <input type="text" 
+                       name="no_surat_jalan_supplier" 
+                       id="noSuratJalanInput"
+                       value="{{ old('no_surat_jalan_supplier') }}" 
+                       class="po-field-input" 
+                       placeholder="Otomatis dari GRN / dapat diedit" 
+                       style="font-family: monospace; font-weight: 700;">
+            </div>
+            <div>
+                <label for="noFakturPajakInput" class="po-field-label">
+                    No. Faktur Pajak (Coretax)
+                </label>
+                <input type="text" 
+                       name="no_faktur_pajak" 
+                       id="noFakturPajakInput"
+                       value="{{ old('no_faktur_pajak') }}" 
+                       class="po-field-input" 
+                       placeholder="Contoh: 010.000-26.00000001" 
+                       style="font-family: monospace; font-weight: 700;">
             </div>
         </div>
 
@@ -203,7 +246,7 @@
         @if($suppliersWithGrn->isNotEmpty())
             <div style="margin-top: 0.65rem; padding-top: 0.5rem; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 0.5rem; overflow-x: auto; padding-bottom: 2px;">
                 <span style="font-size: 0.7rem; font-weight: 800; color: #475569; white-space: nowrap; text-transform: uppercase;">
-                    ⚡ Siap Ditagih:
+                    Siap Ditagih:
                 </span>
                 <div style="display: flex; gap: 0.35rem; flex-wrap: nowrap;" id="supplierQuickBadges">
                     @foreach($suppliersWithGrn as $sg)
@@ -238,7 +281,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
             <div>
                 <strong style="font-size: 0.85rem; color: #0f172a; display: flex; align-items: center; gap: 0.35rem;">
-                    <span>📦</span> <span>Pilih Penerimaan Barang (GRN) yang Ditagihkan</span>
+                    <span>Pilih Penerimaan Barang (GRN) yang Ditagihkan</span>
                 </strong>
                 <span style="font-size: 0.725rem; color: #64748b;">
                     Centang Surat Jalan di bawah untuk memuat rincian item komoditas secara otomatis
@@ -247,10 +290,10 @@
 
             <div style="display: flex; gap: 0.35rem; align-items: center;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="selectAllGrn()" style="font-size: 0.725rem; font-weight: 700; padding: 2px 8px;">
-                    ☑️ Pilih Semua
+                    Pilih Semua
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="clearAllGrn()" style="font-size: 0.725rem; font-weight: 700; padding: 2px 8px;">
-                    ⬜ Batal Pilih
+                    Batal Pilih
                 </button>
             </div>
         </div>
@@ -261,7 +304,7 @@
                 <input type="text" 
                        id="grnSearchInput" 
                        class="form-control" 
-                       placeholder="🔍 Cari No. GRN, Surat Jalan, atau Komoditas..." 
+                       placeholder="Cari No. GRN, Surat Jalan, atau Komoditas..." 
                        style="height: 30px; font-size: 0.75rem; border-radius: 5px;"
                        oninput="filterGrnList()">
             </div>
@@ -276,7 +319,7 @@
 
         {{-- Loading & Empty States --}}
         <div id="grnLoadingIndicator" style="display: none; text-align: center; padding: 1.5rem; color: #0284c7; font-weight: 700; font-size: 0.8rem;">
-            ⏳ Mengambil data penerimaan barang...
+            Mengambil data penerimaan barang...
         </div>
         
         <div id="grnEmptyState" style="text-align: center; padding: 1.75rem 1rem; color: #94a3b8; font-size: 0.8125rem; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 6px;">
@@ -318,10 +361,10 @@
     <div class="po-workstation-table-card">
         <div class="po-workstation-table-header">
             <strong style="color: #0f172a; font-size: 0.85rem; display: flex; align-items: center; gap: 0.35rem;">
-                <span>📝</span> <span>Rincian Komoditas &amp; Harga Satuan Tagihan</span>
+                <span>Rincian Komoditas &amp; Harga Satuan Tagihan</span>
             </strong>
             <span style="font-size: 0.725rem; color: #64748b;">
-                💡 Kuantitas, harga standar, diskon &amp; perlakuan pajak otomatis diambil dari PO pengadaan
+                Kuantitas, harga standar, diskon &amp; perlakuan pajak otomatis diambil dari PO pengadaan
             </span>
         </div>
 
@@ -356,7 +399,7 @@
             <div class="po-notes-card" style="background: #faf5ff; border-color: #d8b4fe;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                     <strong style="font-size: 0.825rem; color: #581c87; display: flex; align-items: center; gap: 0.35rem;">
-                        <span>🚚</span> <span>Ongkos Kirim / Upah Bongkar Muat</span>
+                        <span>Ongkos Kirim / Upah Bongkar Muat</span>
                     </strong>
                     <span style="font-size: 0.68rem; background: #f3e8ff; color: #7e22ce; padding: 1px 6px; border-radius: 4px; font-weight: 800; border: 1px solid #d8b4fe;">
                         Akun 6112 Beban Angkut
@@ -441,7 +484,7 @@
             <div id="cardReturCreditNote" class="po-notes-card" style="display: none; background: #fffdf5; border: 1.5px solid #fde68a;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
                     <strong style="font-size: 0.825rem; color: #92400e; display: flex; align-items: center; gap: 0.35rem;">
-                        <span>🏷️</span> <span>Kompensasi Retur Pembelian (Credit Note Gudang)</span>
+                        <span>Kompensasi Retur Pembelian (Credit Note Gudang)</span>
                     </strong>
                     <span id="badgeReturCount" class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;">
                         0 Dokumen Tersedia
@@ -495,7 +538,7 @@
 
             {{-- Info Box Jurnal Akuntansi --}}
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.5rem 0.85rem; font-size: 0.725rem; color: #64748b; line-height: 1.4;">
-                <strong style="color: #334155;">💡 Standar Akuntansi:</strong> Tagihan pembelian dicatat pada buku besar (Debet: <code>1300 Persediaan / Pembelian</code>, Kredit: <code>2100 Hutang Usaha</code>). DP memotong sisa hutang secara otomatis.
+                <strong style="color: #334155;">Alur Pembukuan:</strong> Faktur disimpan sebagai DRAFT, lalu diposting ke Jurnal Umum (Debet Persediaan/Biaya, Kredit Hutang Usaha) setelah diverifikasi oleh tim Akuntansi.
             </div>
         </div>
 
@@ -637,14 +680,18 @@
                 </strong>
             </div>
 
+            <div class="erp-draft-notice">
+                Faktur akan tersimpan dengan status <strong>DRAFT</strong> dan masuk ke antrean <strong>Verifikasi Jurnal Akuntansi</strong> sebelum diposting ke buku besar.
+            </div>
+
             {{-- Action Buttons --}}
             <div class="po-action-bar">
                 <a href="{{ route('keuangan.hutang.index') }}" class="btn btn-secondary" style="font-weight: 700; font-size: 0.8rem; padding: 0.45rem 0.85rem;">
                     Batal
                 </a>
 
-                <button type="submit" class="btn btn-primary" style="font-weight: 800; font-size: 0.85rem; padding: 0.5rem 1.25rem; border-radius: 6px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);">
-                    💾 Terbitkan Tagihan Hutang
+                <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; font-size: 0.85rem; padding: 0.5rem 1.25rem; border-radius: 6px;">
+                    Simpan Draft Faktur
                 </button>
             </div>
         </div>

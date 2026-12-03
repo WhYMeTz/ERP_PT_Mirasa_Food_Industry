@@ -31,23 +31,37 @@ class HutangController extends Controller
     /**
      * Halaman Indeks Daftar Hutang Usaha & Tagihan Pembelian (AP)
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $filters = [
             'status_pembayaran' => $request->input('status_pembayaran'),
+            'status_cd'         => $request->input('status_cd'),
             'supplier_id'       => $request->input('supplier_id'),
             'tipe_hutang'       => $request->input('tipe_hutang'),
+            'status_pajak'      => $request->input('status_pajak'),
             'search'            => $request->input('search'),
+            'tgl_dari'          => $request->input('tgl_dari'),
+            'tgl_sampai'        => $request->input('tgl_sampai'),
             'tgl_mulai'         => $request->input('tgl_mulai'),
             'tgl_selesai'       => $request->input('tgl_selesai'),
         ];
 
         $hutangList = $this->hutangService->getAllPaginated($filters, 15);
+
+        if ($request->ajax() || $request->boolean('ajax')) {
+            return response()->json([
+                'html'  => view('keuangan.hutang.partials.table-list', compact('hutangList'))->render(),
+                'total' => $hutangList->total(),
+            ]);
+        }
+
         $metrics = $this->hutangService->getSummaryMetrics();
+        $countDraft = $metrics['count_draft'] ?? 0;
+        $countPosted = $metrics['count_posted'] ?? 0;
         $suppliers = MstSupplier::where('deleted_st', false)->where('active_st', true)->orderBy('supplier_nm')->get();
         $kasBanks = $this->kasBankService->getAllKasBank();
 
-        return view('keuangan.hutang.index', compact('hutangList', 'metrics', 'suppliers', 'kasBanks', 'filters'));
+        return view('keuangan.hutang.index', compact('hutangList', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters'));
     }
 
     /**
@@ -133,18 +147,22 @@ class HutangController extends Controller
         $request->merge($input);
 
         $request->validate([
-            'supplier_id'          => 'required|exists:mst_supplier,supplier_id',
-            'tgl_tagihan'          => 'required|date',
-            'tgl_jatuh_tempo'      => 'required|date|after_or_equal:tgl_tagihan',
-            'biaya_ongkir'         => 'nullable|numeric|min:0',
-            'tonase_kg'            => 'nullable|numeric|min:0',
-            'ongkir_tarif_per_kg'  => 'nullable|numeric|min:0',
-            'uang_muka_nominal'    => 'nullable|numeric|min:0',
-            'total_potongan_retur' => 'nullable|numeric|min:0',
-            'items'                => 'required|array|min:1',
-            'items.*.barang_id'    => 'nullable|exists:mst_barang,barang_id',
-            'items.*.qty'          => 'required|numeric|min:0.0001',
-            'items.*.harga_satuan' => 'required|numeric|min:0',
+            'supplier_id'              => 'required|exists:mst_supplier,supplier_id',
+            'tgl_tagihan'              => 'required|date',
+            'tgl_jatuh_tempo'          => 'required|date|after_or_equal:tgl_tagihan',
+            'no_faktur_supplier'       => 'nullable|string|max:100',
+            'po_no'                    => 'nullable|string|max:100',
+            'no_surat_jalan_supplier'  => 'nullable|string|max:100',
+            'no_faktur_pajak'          => 'nullable|string|max:100',
+            'biaya_ongkir'             => 'nullable|numeric|min:0',
+            'tonase_kg'                => 'nullable|numeric|min:0',
+            'ongkir_tarif_per_kg'      => 'nullable|numeric|min:0',
+            'uang_muka_nominal'        => 'nullable|numeric|min:0',
+            'total_potongan_retur'     => 'nullable|numeric|min:0',
+            'items'                    => 'required|array|min:1',
+            'items.*.barang_id'        => 'nullable|exists:mst_barang,barang_id',
+            'items.*.qty'              => 'required|numeric|min:0.0001',
+            'items.*.harga_satuan'     => 'required|numeric|min:0',
         ], [
             'supplier_id.required'           => 'Silakan pilih rekanan supplier.',
             'items.required'                 => 'Minimal harus ada 1 item barang yang ditagihkan.',
@@ -155,7 +173,7 @@ class HutangController extends Controller
             $hdr = $this->hutangService->createFromGrn($request->all(), Auth::user());
 
             return redirect()->route('keuangan.hutang.show', $hdr->hutang_id)
-                ->with('success', "Tagihan Hutang Pembelian {$hdr->hutang_no} berhasil dicatat sebesar Rp " . number_format($hdr->total_tagihan, 0, ',', '.') . ".");
+                ->with('success', "Faktur Pembelian {$hdr->hutang_no} berhasil disimpan sebagai DRAFT sebesar Rp " . number_format($hdr->total_tagihan, 0, ',', '.') . " dan menunggu verifikasi Jurnal oleh tim Akuntansi.");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()

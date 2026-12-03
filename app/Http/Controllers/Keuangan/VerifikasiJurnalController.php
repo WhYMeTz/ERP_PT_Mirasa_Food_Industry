@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Keuangan;
 
 use App\Http\Controllers\Controller;
+use App\Models\Keuangan\DatHutangHdr;
 use App\Models\Keuangan\DatKasKeluarHdr;
 use App\Models\Keuangan\DatKasMasukHdr;
 use App\Models\Keuangan\MstCoa;
 use App\Models\Keuangan\MstKasBank;
+use App\Services\Keuangan\HutangService;
 use App\Services\Keuangan\KasKeluarService;
 use App\Services\Keuangan\KasMasukService;
 use Exception;
@@ -21,16 +23,16 @@ class VerifikasiJurnalController extends Controller
 {
     public function __construct(
         protected KasKeluarService $kasKeluarService,
-        protected KasMasukService $kasMasukService
+        protected KasMasukService $kasMasukService,
+        protected HutangService $hutangService
     ) {}
 
     /**
-     * Tampilkan antrean transaksi Kas Keluar (BKK) dan Kas Masuk (BKM) yang berstatus DRAFT dan belum diterbitkan Jurnal Umum.
-     * Dilengkapi 2 Tab Segmented: BKK (Kas Keluar) dan BKM (Kas Masuk).
+     * Tampilkan antrean transaksi Kas Keluar (BKK), Kas Masuk (BKM), dan Faktur Pembelian (GRN) yang berstatus DRAFT dan belum diterbitkan Jurnal Umum.
      */
     public function index(Request $request): View
     {
-        $activeTab = in_array($request->input('tab'), ['bkk', 'bkm']) ? $request->input('tab') : 'bkk';
+        $activeTab = in_array($request->input('tab'), ['bkk', 'bkm', 'faktur']) ? $request->input('tab') : 'bkk';
 
         $filters = [
             'tab'         => $activeTab,
@@ -63,8 +65,23 @@ class VerifikasiJurnalController extends Controller
             'total_kas_bank' => (clone $basePendingBkmQuery)->distinct('kas_bank_id')->count('kas_bank_id'),
         ];
 
+        // 2b. Hitung metrik ringkasan antrean Faktur Pembelian (GRN)
+        $basePendingFakturQuery = DatHutangHdr::where('deleted_st', false)
+            ->where('status_cd', 'DRAFT')
+            ->whereNull('jurnal_id');
+
+        $summaryMetricsFaktur = [
+            'total_dokumen'  => (clone $basePendingFakturQuery)->count(),
+            'total_nominal'  => (float) (clone $basePendingFakturQuery)->sum('total_tagihan'),
+            'total_supplier' => (clone $basePendingFakturQuery)->distinct('supplier_id')->count('supplier_id'),
+        ];
+
         // Metrik aktif untuk view umum
-        $summaryMetrics = ($activeTab === 'bkm') ? $summaryMetricsBkm : $summaryMetricsBkk;
+        $summaryMetrics = match ($activeTab) {
+            'bkm'    => $summaryMetricsBkm,
+            'faktur' => $summaryMetricsFaktur,
+            default  => $summaryMetricsBkk,
+        };
 
         // 3. Query data BKK dengan filter pencarian
         $queryBkk = DatKasKeluarHdr::with(['kasBank', 'details', 'pemohon', 'kategoriPengeluaran.coaDefault'])
@@ -146,6 +163,38 @@ class VerifikasiJurnalController extends Controller
             ->paginate(20, ['*'], 'page_bkm')
             ->withQueryString();
 
+        // 4b. Query data Faktur Pembelian (DRAFT) dengan filter pencarian
+        $queryFaktur = DatHutangHdr::with(['supplier', 'gudang', 'details.barang'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'DRAFT')
+            ->whereNull('jurnal_id');
+
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+            $queryFaktur->where(function ($q) use ($search) {
+                $q->where('hutang_no', 'like', "%{$search}%")
+                  ->orWhere('no_faktur_supplier', 'like', "%{$search}%")
+                  ->orWhere('po_no', 'like', "%{$search}%")
+                  ->orWhere('no_surat_jalan_supplier', 'like', "%{$search}%")
+                  ->orWhereHas('supplier', function ($qs) use ($search) {
+                      $qs->where('supplier_nm', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        if (!empty($filters['start_date'])) {
+            $queryFaktur->whereDate('tgl_tagihan', '>=', $filters['start_date']);
+        }
+
+        if (!empty($filters['end_date'])) {
+            $queryFaktur->whereDate('tgl_tagihan', '<=', $filters['end_date']);
+        }
+
+        $fakturList = $queryFaktur->orderBy('tgl_tagihan', 'asc')
+            ->orderBy('hutang_id', 'asc')
+            ->paginate(20, ['*'], 'page_faktur')
+            ->withQueryString();
+
         // 5. Daftar Akun COA Beban (untuk Tab BKK: Kategori Beban atau Awalan 5xxx dan 6xxx)
         $expenseCoas = MstCoa::where('deleted_st', false)
             ->where('active_st', true)
@@ -178,6 +227,12 @@ class VerifikasiJurnalController extends Controller
             ->orderBy('nama_akun', 'asc')
             ->get();
 
+        // 7b. Daftar seluruh COA aktif (untuk penyesuaian COA pada tab Faktur Pembelian)
+        $allCoas = MstCoa::where('deleted_st', false)
+            ->where('active_st', true)
+            ->orderBy('kode_akun', 'asc')
+            ->get();
+
         $kategoriList = [
             'BIAYA_OPERASIONAL'     => 'Biaya Operasional Umum',
             'LISTRIK_AIR'           => 'Listrik & Air',
@@ -193,11 +248,14 @@ class VerifikasiJurnalController extends Controller
             'activeTab',
             'bkkList',
             'bkmList',
+            'fakturList',
             'summaryMetrics',
             'summaryMetricsBkk',
             'summaryMetricsBkm',
+            'summaryMetricsFaktur',
             'expenseCoas',
             'creditCoas',
+            'allCoas',
             'kasBanks',
             'kategoriList',
             'filters'
@@ -431,6 +489,145 @@ class VerifikasiJurnalController extends Controller
             }
 
             return redirect()->back()->with('error', 'Gagal memproses verifikasi masal BKM: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Preview baris jurnal majemuk untuk Faktur Pembelian (DRAFT) sebelum diposting.
+     */
+    public function previewFaktur(int $id): JsonResponse
+    {
+        try {
+            $hutang = DatHutangHdr::with(['supplier', 'details.barang.jenisBarang'])
+                ->where('deleted_st', false)
+                ->findOrFail($id);
+
+            $entries = $this->hutangService->previewJurnalFaktur($hutang);
+
+            return response()->json([
+                'success' => true,
+                'data'    => [
+                    'hutang_id'          => $hutang->hutang_id,
+                    'hutang_no'          => $hutang->hutang_no,
+                    'no_faktur_supplier' => $hutang->no_faktur_supplier,
+                    'po_no'              => $hutang->po_no,
+                    'supplier_nm'        => $hutang->supplier?->supplier_nm ?? 'Supplier',
+                    'tgl_tagihan'        => $hutang->tgl_tagihan ? $hutang->tgl_tagihan->format('Y-m-d') : now()->toDateString(),
+                    'total_tagihan'      => (float) $hutang->total_tagihan,
+                    'entries'            => $entries,
+                ],
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memuat preview jurnal faktur: ' . $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Verifikasi Faktur Pembelian (DRAFT -> POSTED) dan Terbitkan Jurnal Umum oleh Bagian Akuntansi.
+     */
+    public function verifikasiFaktur(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        $request->validate([
+            'tgl_jurnal'          => 'nullable|date',
+            'lines'               => 'nullable|array',
+            'lines.*.coa_id'      => 'nullable|integer|exists:mst_coa,coa_id',
+            'lines.*.kode_akun'   => 'nullable|string',
+            'lines.*.debet'       => 'nullable|numeric|min:0',
+            'lines.*.kredit'      => 'nullable|numeric|min:0',
+            'lines.*.keterangan'  => 'nullable|string|max:500',
+        ]);
+
+        try {
+            $tglJurnal = $request->input('tgl_jurnal');
+            $customLines = $request->input('lines', []);
+
+            $hutang = $this->hutangService->verifikasiDanPostingJurnal(
+                $id,
+                $tglJurnal,
+                is_array($customLines) ? $customLines : [],
+                Auth::user()
+            );
+
+            $message = "Faktur Pembelian {$hutang->hutang_no} berhasil diverifikasi (POSTED) dan Jurnal Umum telah diterbitkan!";
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success'   => true,
+                    'message'   => $message,
+                    'hutang_id' => $hutang->hutang_id,
+                    'hutang_no' => $hutang->hutang_no,
+                    'jurnal_id' => $hutang->jurnal_id,
+                ]);
+            }
+
+            return redirect()->route('keuangan.verifikasi_jurnal.index', ['tab' => 'faktur'])->with('success', $message);
+        } catch (Exception $e) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memverifikasi faktur pembelian: ' . $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()->back()->with('error', 'Gagal memverifikasi faktur pembelian: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Verifikasi Masal Faktur Pembelian (DRAFT -> POSTED) dan Terbitkan Jurnal Umum Sekaligus.
+     */
+    public function verifikasiFakturBatch(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'faktur_ids'   => 'required|array|min:1',
+            'faktur_ids.*' => 'required|integer|exists:dat_hutang_hdr,hutang_id',
+            'tgl_jurnal'   => 'nullable|date',
+        ], [
+            'faktur_ids.required' => 'Pilih minimal satu Faktur Pembelian untuk diverifikasi.',
+            'faktur_ids.min'      => 'Pilih minimal satu Faktur Pembelian untuk diverifikasi.',
+        ]);
+
+        $fakturIds = $validated['faktur_ids'];
+        $tglJurnal = $validated['tgl_jurnal'] ?? null;
+        $user = Auth::user();
+        $processedCount = 0;
+
+        try {
+            DB::transaction(function () use ($fakturIds, $tglJurnal, $user, &$processedCount) {
+                foreach ($fakturIds as $hutangId) {
+                    $this->hutangService->verifikasiDanPostingJurnal(
+                        (int) $hutangId,
+                        $tglJurnal,
+                        [],
+                        $user
+                    );
+                    $processedCount++;
+                }
+            });
+
+            $message = "Berhasil memverifikasi {$processedCount} Faktur Pembelian (POSTED) dan menerbitkan Jurnal Umum!";
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $message,
+                    'count'   => $processedCount,
+                ]);
+            }
+
+            return redirect()->route('keuangan.verifikasi_jurnal.index', ['tab' => 'faktur'])->with('success', $message);
+        } catch (Exception $e) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memproses verifikasi masal Faktur Pembelian: ' . $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()->back()->with('error', 'Gagal memproses verifikasi masal Faktur Pembelian: ' . $e->getMessage());
         }
     }
 }

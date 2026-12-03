@@ -640,7 +640,11 @@ Route::middleware('auth')->group(function () {
         Route::get('hutang/create-gas', [HutangController::class, 'createGas'])->name('hutang.create_gas')->middleware('role:hutang_create');
         Route::post('hutang/store-gas', [HutangController::class, 'storeGas'])->name('hutang.store_gas')->middleware('role:hutang_create');
         Route::patch('hutang/{id}/update-tempo', [HutangController::class, 'updateTempo'])->name('hutang.update-tempo')->middleware('role:hutang_create');
-        Route::resource('hutang', HutangController::class)->except(['edit', 'update']);
+        Route::get('hutang', [HutangController::class, 'index'])->name('hutang.index')->middleware('role:hutang_view,hutang_create');
+        Route::get('hutang/create', [HutangController::class, 'create'])->name('hutang.create')->middleware('role:hutang_create');
+        Route::post('hutang', [HutangController::class, 'store'])->name('hutang.store')->middleware('role:hutang_create');
+        Route::get('hutang/{hutang}', [HutangController::class, 'show'])->name('hutang.show')->middleware('role:hutang_view,hutang_create');
+        Route::delete('hutang/{hutang}', [HutangController::class, 'destroy'])->name('hutang.destroy')->middleware('role:hutang_delete');
 
         // 2. Pelunasan Hutang & Kas Keluar (Bukti Kas Keluar - BKK)
         Route::post('bayar/{id}/void', [BayarHutangController::class, 'void'])->name('bayar.void')->middleware('role:bayar_hutang_void');
@@ -660,6 +664,9 @@ Route::middleware('auth')->group(function () {
         Route::post('verifikasi-jurnal/bkm/{id}', [VerifikasiJurnalController::class, 'verifikasiBkm'])->name('verifikasi_jurnal.bkm')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/batch-proses', [VerifikasiJurnalController::class, 'batchProses'])->name('verifikasi_jurnal.batch_proses')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/bkm/batch-proses', [VerifikasiJurnalController::class, 'batchProsesBkm'])->name('verifikasi_jurnal.batch_proses_bkm')->middleware('role:jurnal_create,coa_manage');
+        Route::get('verifikasi-jurnal/faktur/{id}/preview', [VerifikasiJurnalController::class, 'previewFaktur'])->name('verifikasi_jurnal.faktur_preview')->middleware('role:jurnal_view,jurnal_create,coa_manage');
+        Route::post('verifikasi-jurnal/faktur/{id}', [VerifikasiJurnalController::class, 'verifikasiFaktur'])->name('verifikasi_jurnal.faktur')->middleware('role:jurnal_create,coa_manage');
+        Route::post('verifikasi-jurnal/faktur-batch', [VerifikasiJurnalController::class, 'verifikasiFakturBatch'])->name('verifikasi_jurnal.faktur.batch')->middleware('role:jurnal_create,coa_manage');
 
         // 3. Kas & Rekening Bank
         Route::get('kas-bank/rekening-koran', [KasBankController::class, 'rekeningKoran'])->name('kas_bank.rekening_koran')->middleware('role:kas_bank_view');

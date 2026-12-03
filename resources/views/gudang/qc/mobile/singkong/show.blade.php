@@ -70,60 +70,59 @@
     {{-- TOP APP BAR --}}
     <div class="sk-top-bar">
         <a href="{{ route('qc.inbound.index', ['view' => 'mobile', 'kategori_barang' => 'SINGKONG']) }}" class="sk-back-btn">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
             <span>Riwayat Singkong</span>
         </a>
 
-        <div style="display: flex; align-items: center; gap: 0.45rem;">
+        <div class="sk-top-actions">
             @if (Auth::user()?->isSuperAdmin())
-                <a href="{{ route('qc.inbound.index', ['view' => 'desktop']) }}" class="sk-back-btn" style="color: #0284c7; border-color: #bae6fd; background: #f0f9ff;" title="Ke Tabel Web QC">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <a href="{{ route('qc.inbound.index', ['view' => 'desktop']) }}" class="sk-back-btn" title="Ke Tabel Web QC">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                     <span>Web ERP</span>
                 </a>
             @endif
 
             @if (Auth::user()?->canEditQcMobile() && !$isLocked)
                 <a href="{{ route('qc.inbound.edit', [$qc->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-action-btn-edit">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     <span>Edit Uji</span>
                 </a>
             @endif
         </div>
     </div>
 
-    {{-- HERO CARD (IDENTITAS TRUK & DOKUMEN) --}}
+    {{-- HERO CARD (OBSIDIAN SLATE SOLID) --}}
     <div class="sk-hero">
         <div class="sk-hero-badges">
             <span class="sk-pill sk-pill-commodity">SINGKONG</span>
 
             @if ($hasP2)
-                <span class="sk-pill sk-pill-tahap2">
-                    UJI I &amp; II LENGKAP
-                </span>
+                <span class="sk-pill sk-pill-tahap2">UJI I &amp; II LENGKAP</span>
+            @elseif ($isCurrentP2)
+                <span class="sk-pill sk-pill-tahap2">UJI II</span>
             @else
-                <span class="sk-pill sk-pill-tahap1">
-                    UJI I KEDATANGAN
-                </span>
+                <span class="sk-pill sk-pill-tahap1">UJI I</span>
             @endif
 
             @if ($gradeGabungan === 'B')
                 <span class="sk-pill sk-pill-grade-b">GRADE B</span>
             @elseif ($gradeGabungan === 'REJECT')
-                <span class="sk-pill sk-pill-grade-reject">REJECT / AFKIR</span>
+                <span class="sk-pill sk-pill-grade-reject">REJECT</span>
             @else
                 <span class="sk-pill sk-pill-grade-a">GRADE A</span>
             @endif
         </div>
 
         <div class="sk-hero-title-row">
-            <div>
-                <h1 class="sk-hero-ticket-no">
+            <div class="sk-hero-title-col">
+                <h1 class="sk-hero-ticket-no font-mono">#{{ $qc->qc_no }}</h1>
+                <div class="sk-hero-sub-tickets">
                     <span>{{ $p1->plat_nomor_truk ?: 'Truk Singkong' }}</span>
-                </h1>
-                <div style="font-size: 0.8rem; color: #bae6fd; font-weight: 700; margin-top: 2px;">
-                    Tiket Uji 1: <strong>#{{ $p1->qc_no }}</strong>
                     @if ($hasP2)
-                        &bull; Uji 2: <strong>#{{ $p2->qc_no }}</strong>
+                        <span>&bull;</span>
+                        <span>Uji 1: <strong class="font-mono">#{{ $p1->qc_no }}</strong></span>
+                        <span>&bull;</span>
+                        <span>Uji 2: <strong class="font-mono">#{{ $p2->qc_no }}</strong></span>
                     @endif
                 </div>
             </div>
@@ -143,63 +142,97 @@
 
         <div class="sk-hero-meta-grid">
             <div class="sk-hero-meta-item">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                <span>Supplier: <strong>{{ $p1->supplier?->supplier_nm ?? '-' }}</strong></span>
+                <svg class="sk-hero-meta-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                <div class="sk-hero-meta-content">
+                    <span class="sk-hero-meta-label">Supplier</span>
+                    <span class="sk-hero-meta-value">{{ $p1->supplier?->supplier_nm ?? '-' }}</span>
+                </div>
             </div>
+
             <div class="sk-hero-meta-item">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                <span>Uji 1: <strong>{{ $p1->tgl_periksa ? $p1->tgl_periksa->format('d/m/Y H:i') : '-' }} WIB</strong></span>
+                <svg class="sk-hero-meta-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <div class="sk-hero-meta-content">
+                    <span class="sk-hero-meta-label">Referensi PO</span>
+                    <span class="sk-hero-meta-value font-mono">{{ $p1->po ? $p1->po->po_no : 'Non-PO' }}</span>
+                </div>
             </div>
+
             <div class="sk-hero-meta-item">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                <span>QC Kedatangan: <strong>{{ $p1->petugas_qc_nama ?: '-' }}</strong></span>
+                <svg class="sk-hero-meta-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+                <div class="sk-hero-meta-content">
+                    <span class="sk-hero-meta-label">Plat Truk</span>
+                    <span class="sk-hero-meta-value font-mono">{{ $p1->plat_nomor_truk ?: '-' }}</span>
+                </div>
             </div>
+
             <div class="sk-hero-meta-item">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                <span>Gudang: <strong>{{ $p1->gudang?->gudang_nm ?: '-' }}</strong></span>
+                <svg class="sk-hero-meta-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                <div class="sk-hero-meta-content">
+                    <span class="sk-hero-meta-label">Sopir</span>
+                    <span class="sk-hero-meta-value">{{ $p1->sopir_nama ?: '-' }}</span>
+                </div>
+            </div>
+
+            <div class="sk-hero-meta-item">
+                <svg class="sk-hero-meta-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <div class="sk-hero-meta-content">
+                    <span class="sk-hero-meta-label">Waktu Periksa</span>
+                    <span class="sk-hero-meta-value font-mono">{{ $p1->tgl_periksa ? $p1->tgl_periksa->format('d/m/Y H:i') : '-' }} WIB</span>
+                </div>
+            </div>
+
+            <div class="sk-hero-meta-item">
+                <svg class="sk-hero-meta-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                <div class="sk-hero-meta-content">
+                    <span class="sk-hero-meta-label">Petugas QC</span>
+                    <span class="sk-hero-meta-value">{{ $p1->petugas_qc_nama ?: '-' }}</span>
+                </div>
             </div>
         </div>
 
-        {{-- INFO JIKA SUDAH DIPROSES GRN GUDANG --}}
+        {{-- STATUS INTEGRASI GUDANG (GRN) --}}
         @if ($p1->terima || ($hasP2 && $p2->terima))
             @php $grn = $p1->terima ?: $p2->terima; @endphp
-            <div class="sk-hero-relation-box" style="background: rgba(22, 163, 74, 0.25); border-color: rgba(134, 239, 172, 0.4);">
-                <span>Ditarik ke Gudang &bull; GRN: <strong>#{{ $grn->terima_no }}</strong></span>
-                <span style="font-size: 0.72rem; color: #dcfce7;">{{ $grn->terima_tgl ? \Carbon\Carbon::parse($grn->terima_tgl)->format('d/m/Y') : '' }}</span>
+            <div class="sk-grn-banner">
+                <div class="sk-grn-banner-left">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Terintegrasi Gudang &bull; GRN: <strong class="font-mono">#{{ $grn->terima_no }}</strong> ({{ $p1->gudang?->gudang_nm ?: 'Gudang' }})</span>
+                </div>
+                <span class="sk-grn-date font-mono">{{ $grn->terima_tgl ? \Carbon\Carbon::parse($grn->terima_tgl)->format('d/m/Y') : '' }}</span>
             </div>
         @endif
     </div>
 
     {{-- KARTU 1: REKAPITULASI AKUMULASI 1 TRUK (UJI 1 + UJI 2) --}}
-    <div class="sk-card sk-card-rekap">
+    <div class="sk-card">
         <div class="sk-card-header">
             <h2 class="sk-card-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
-                <span>Rekapitulasi Akumulasi 1 Truk</span>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                <span>Ringkasan Timbangan Truk</span>
             </h2>
-            <span class="sk-card-badge-right" style="background: #dcfce7; color: #166534; font-weight: 800;">
+            <span class="sk-card-badge-right {{ $hasP2 ? 'success' : '' }}">
                 {{ $hasP2 ? 'Uji I + II Selesai' : 'Uji I Selesai' }}
             </span>
         </div>
 
         <div class="sk-rekap-tag-row">
-            <div>
-                <span style="color: #64748b;">Surat Jalan Supplier:</span>
-                <strong style="color: #0f172a; font-size: 0.85rem;">{{ number_format($sjQty, 0, ',', '.') }} kg</strong>
+            <div class="sk-rekap-tag-item">
+                <span class="sk-rekap-tag-label">Surat Jalan:</span>
+                <span class="sk-rekap-tag-val font-mono">{{ number_format($sjQty, 0, ',', '.') }} kg</span>
             </div>
-            <div>
-                <span style="color: #64748b;">Truk Bongkar:</span>
-                <strong style="color: #0f172a; font-size: 0.85rem;">{{ $p1->plat_nomor_truk ?: '-' }}</strong>
+            <div class="sk-rekap-tag-item">
+                <span class="sk-rekap-tag-label">Gudang Tujuan:</span>
+                <span class="sk-rekap-tag-val">{{ $p1->gudang?->gudang_nm ?: '-' }}</span>
             </div>
         </div>
 
         <div class="sk-metrics-row">
             <div class="sk-metric-card">
-                <div class="sk-metric-title">Total Bruto (Gross)</div>
-                <div class="sk-metric-val">{{ number_format($totalGrossTruk, 0, ',', '.') }}</div>
-                <div class="sk-metric-sub">
+                <div class="sk-metric-title">Total Gross</div>
+                <div class="sk-metric-val font-mono">{{ number_format($totalGrossTruk, 0, ',', '.') }}</div>
+                <div class="sk-metric-sub font-mono">
                     @if ($hasP2)
-                        U1: {{ number_format($u1Gross, 0, ',', '.') }} + U2: {{ number_format($u2Gross, 0, ',', '.') }} kg
+                        U1: {{ number_format($u1Gross, 0, ',', '.') }} + U2: {{ number_format($u2Gross, 0, ',', '.') }}
                     @else
                         kg timbang gerbang
                     @endif
@@ -207,54 +240,58 @@
             </div>
 
             <div class="sk-metric-card">
-                <div class="sk-metric-title">Total Refraksi</div>
-                <div class="sk-metric-val" style="color: var(--sk-warning);">{{ number_format($totalRefraksiTruk, 0, ',', '.') }}</div>
-                <div class="sk-metric-sub">{{ number_format($avgRefraksiPersen, 1) }}% potongan</div>
+                <div class="sk-metric-title">Refraksi</div>
+                <div class="sk-metric-val font-mono is-warning">{{ number_format($totalRefraksiTruk, 0, ',', '.') }}</div>
+                <div class="sk-metric-sub font-mono">{{ number_format($avgRefraksiPersen, 1) }}% potongan</div>
             </div>
 
             <div class="sk-metric-card">
-                <div class="sk-metric-title">Total Reject</div>
-                <div class="sk-metric-val" style="color: var(--sk-danger);">{{ number_format($totalRejectTruk, 0, ',', '.') }}</div>
+                <div class="sk-metric-title">Reject</div>
+                <div class="sk-metric-val font-mono is-danger">{{ number_format($totalRejectTruk, 0, ',', '.') }}</div>
                 <div class="sk-metric-sub">kg afkir / tolak</div>
             </div>
 
             <div class="sk-metric-card netto-hero">
-                <div class="sk-metric-title">Netto Diterima</div>
-                <div class="sk-metric-val">{{ number_format($totalNettoTruk, 0, ',', '.') }}</div>
+                <div class="sk-metric-title">Netto Lolos</div>
+                <div class="sk-metric-val font-mono">{{ number_format($totalNettoTruk, 0, ',', '.') }}</div>
                 <div class="sk-metric-sub">kg masuk pabrik</div>
             </div>
         </div>
 
-        <div style="margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px dashed #cbd5e1; font-size: 0.775rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;">
-            @if ($hasP2)
-                <div style="color: #15803d; font-weight: 700;">
-                    ✔ Seluruh muatan bak truk telah tuntas ditimbang &amp; diuji (Total {{ number_format($totalGrossTruk, 0, ',', '.') }} kg).
+        @if ($hasP2)
+            <div class="sk-truck-progress-banner done">
+                <div class="sk-truck-progress-text">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>Seluruh muatan bak truk tuntas ditimbang &amp; diuji (<span class="font-mono">{{ number_format($totalGrossTruk, 0, ',', '.') }} kg</span>).</span>
                 </div>
-            @else
-                <div style="color: #b45309; font-weight: 700;">
-                    ⏳ Sisa muatan bak truk belum diuji II: <strong>{{ number_format($sisaBakTruk, 0, ',', '.') }} kg</strong>
+            </div>
+        @else
+            <div class="sk-truck-progress-banner pending">
+                <div class="sk-truck-progress-text">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Sisa muatan bak truk belum Uji II: <strong class="font-mono">{{ number_format($sisaBakTruk, 0, ',', '.') }} kg</strong></span>
                 </div>
                 @if (Auth::user()?->canCreateQc())
-                    <a href="{{ route('qc.inbound.create', ['parent_qc_id' => $p1->qc_id, 'tahap' => 2, 'view' => 'mobile']) }}" style="color: #7e22ce; font-weight: 800; text-decoration: underline;">
-                        + Lakukan Uji 2 Sekarang
+                    <a href="{{ route('qc.inbound.create', ['parent_qc_id' => $p1->qc_id, 'tahap' => 2, 'view' => 'mobile']) }}" class="sk-truck-progress-link">
+                        + Catat Uji 2
                     </a>
                 @endif
-            @endif
-        </div>
+            </div>
+        @endif
     </div>
 
     {{-- =========================================================================
          BAGIAN 1: RINCIAN PENGUJIAN 1 (KEDATANGAN & GERBANG TIMBANG)
          ========================================================================= --}}
     <div id="sectionUji1">
-        <div class="sk-card sk-stage-card-p1">
-            <div class="sk-stage-header-p1">
-                <div class="sk-stage-title-p1">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
-                    <span>Pengujian I &bull; Kedatangan Gerbang</span>
-                </div>
-                <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                    <span class="sk-pill sk-pill-tahap1">#{{ $p1->qc_no }}</span>
+        <div class="sk-card">
+            <div class="sk-card-header">
+                <h2 class="sk-card-title">
+                    <span class="sk-stage-num-badge">1</span>
+                    <span>Pengujian I &bull; Kedatangan</span>
+                </h2>
+                <div class="sk-header-pills">
+                    <span class="sk-pill sk-pill-tahap1 font-mono">#{{ $p1->qc_no }}</span>
                     @if ($u1Grade === 'B')
                         <span class="sk-pill sk-pill-grade-b">GRADE B</span>
                     @elseif ($u1Grade === 'REJECT')
@@ -263,9 +300,9 @@
                         <span class="sk-pill sk-pill-grade-a">GRADE A</span>
                     @endif
                     @if (Auth::user()?->canEditQcMobile() && !$isLocked)
-                        <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" style="padding: 2px 7px; border-radius: 6px; background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; font-size: 0.7rem; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 3px;" title="Koreksi data Pengujian 1 (Kedatangan Gerbang)">
-                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                            <span>Edit Uji 1</span>
+                        <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-btn-inline-edit" title="Koreksi data Pengujian 1">
+                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            <span>Edit</span>
                         </a>
                     @endif
                 </div>
@@ -275,153 +312,189 @@
             <div class="sk-metrics-row">
                 <div class="sk-metric-card">
                     <div class="sk-metric-title">Gross Uji I</div>
-                    <div class="sk-metric-val">{{ number_format($u1Gross, 0, ',', '.') }}</div>
+                    <div class="sk-metric-val font-mono">{{ number_format($u1Gross, 0, ',', '.') }}</div>
                     <div class="sk-metric-sub">kg timbang</div>
                 </div>
 
                 <div class="sk-metric-card">
                     <div class="sk-metric-title">Refraksi</div>
-                    <div class="sk-metric-val" style="color: var(--sk-warning);">{{ number_format($u1Refraksi, 0, ',', '.') }}</div>
-                    <div class="sk-metric-sub">{{ number_format($u1RefraksiPersen, 1) }}% potongan</div>
+                    <div class="sk-metric-val font-mono is-warning">{{ number_format($u1Refraksi, 0, ',', '.') }}</div>
+                    <div class="sk-metric-sub font-mono">{{ number_format($u1RefraksiPersen, 1) }}% potongan</div>
                 </div>
 
                 <div class="sk-metric-card">
-                    <div class="sk-metric-title">Reject (Afkir)</div>
-                    <div class="sk-metric-val" style="color: var(--sk-danger);">{{ number_format($u1Reject, 0, ',', '.') }}</div>
+                    <div class="sk-metric-title">Reject</div>
+                    <div class="sk-metric-val font-mono is-danger">{{ number_format($u1Reject, 0, ',', '.') }}</div>
                     <div class="sk-metric-sub">kg afkir</div>
                 </div>
 
-                <div class="sk-metric-card" style="background: #f0fdf4; border-color: #bbf7d0;">
-                    <div class="sk-metric-title" style="color: #166534;">Netto Uji I</div>
-                    <div class="sk-metric-val" style="color: #15803d;">{{ number_format($u1Netto, 0, ',', '.') }}</div>
-                    <div class="sk-metric-sub" style="color: #15803d;">kg lolos</div>
+                <div class="sk-metric-card netto-hero">
+                    <div class="sk-metric-title">Netto Uji I</div>
+                    <div class="sk-metric-val font-mono">{{ number_format($u1Netto, 0, ',', '.') }}</div>
+                    <div class="sk-metric-sub">kg lolos</div>
                 </div>
             </div>
 
             {{-- PARAMETER FISIK & SORTIR UJI 1 --}}
             <div class="sk-sub-detail-box">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
-                    <span style="font-size: 0.78rem; font-weight: 800; color: #0284c7; text-transform: uppercase;">
-                        Parameter Fisik &amp; Sortir Kedatangan
-                    </span>
-                    <span style="font-size: 0.75rem; font-weight: 700; color: #475569;">
-                        Kadar Air: <strong style="color: #0f172a;">{{ $u1KadarAir !== null ? number_format((float)$u1KadarAir, 1) . '%' : '-' }}</strong> (Std &le;14%)
+                <div class="sk-sub-detail-header">
+                    <span class="sk-sub-detail-title">Parameter Fisik &amp; Sortir</span>
+                    <span class="sk-kadar-air-badge">
+                        Kadar Air: <strong class="font-mono" style="color: #0f172a;">{{ $u1KadarAir !== null ? number_format((float)$u1KadarAir, 1) . '%' : '-' }}</strong> (Std &le;14%)
                     </span>
                 </div>
 
-                <div style="display: flex; align-items: center; justify-content: space-between; background: {{ $u1RawMat === 'OK' ? '#f0fdf4' : '#fef2f2' }}; border: 1.5px solid {{ $u1RawMat === 'OK' ? '#86efac' : '#fca5a5' }}; border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 0.65rem;">
+                <div class="sk-status-banner {{ $u1RawMat === 'OK' ? 'pass' : 'fail' }}">
                     <div>
-                        <span style="font-size: 0.68rem; font-weight: 800; color: {{ $u1RawMat === 'OK' ? '#166534' : '#991b1b' }}; text-transform: uppercase;">Status Raw Material</span>
-                        <div style="font-size: 0.85rem; font-weight: 800; color: {{ $u1RawMat === 'OK' ? '#15803d' : '#dc2626' }};">
-                            {{ $u1RawMat === 'OK' ? '✔ OK (STANDAR PABRIK)' : '✖ TIDAK STANDAR' }}
+                        <div class="sk-status-banner-label">Status Raw Material</div>
+                        <div class="sk-status-banner-val">
+                            @if ($u1RawMat === 'OK')
+                                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                <span>OK (Standar Pabrik)</span>
+                            @else
+                                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                                <span>Tidak Standar</span>
+                            @endif
                         </div>
                     </div>
-                    <span style="font-size: 0.8rem; font-weight: 800; color: {{ $u1RawMat === 'OK' ? '#15803d' : '#dc2626' }};">{{ $u1RawMat === 'OK' ? 'Lolos' : 'Perhatian' }}</span>
+                    <span class="sk-status-banner-pill">{{ $u1RawMat === 'OK' ? 'Lolos' : 'Perhatian' }}</span>
                 </div>
 
                 {{-- DIAMETER --}}
-                <div class="sk-diameter-card">
-                    <div class="sk-diameter-header">
-                        <span style="color: #334155;">Diameter &lt; 4 cm (Max 5%)</span>
-                        <span class="{{ $u1DiamKurangPass ? 'highlight-green' : 'highlight-red' }}" style="font-size: 0.825rem; font-weight: 800;">
-                            {{ number_format($u1DiamKurang, 1) }}% {{ $u1DiamKurangPass ? '✔ Lolos' : 'Melebihi' }}
-                        </span>
+                <div class="sk-diameter-grid">
+                    <div class="sk-diameter-card">
+                        <div class="sk-diameter-header">
+                            <span>Diameter &lt; 4 cm (Max 5%)</span>
+                            <span class="sk-diameter-status font-mono {{ $u1DiamKurangPass ? 'pass' : 'fail' }}">
+                                {{ number_format($u1DiamKurang, 1) }}% {{ $u1DiamKurangPass ? 'Lolos' : 'Melebihi Batas' }}
+                            </span>
+                        </div>
+                        <div class="sk-progress-bar-wrap">
+                            <div class="sk-progress-bar-fill {{ $u1DiamKurangPass ? 'pass' : 'fail' }}" style="width: {{ min(100, $u1DiamKurang * 10) }}%;"></div>
+                        </div>
                     </div>
-                    <div class="sk-progress-bar-wrap">
-                        <div class="sk-progress-bar-fill {{ $u1DiamKurangPass ? 'pass' : 'fail' }}" style="width: {{ min(100, $u1DiamKurang * 10) }}%;"></div>
+
+                    <div class="sk-diameter-card">
+                        <div class="sk-diameter-header">
+                            <span>Diameter &ge; 4 cm (Min 95%)</span>
+                            <span class="sk-diameter-status font-mono {{ $u1DiamLebihPass ? 'pass' : 'fail' }}">
+                                {{ number_format($u1DiamLebih, 1) }}% {{ $u1DiamLebihPass ? 'Lolos' : 'Melebihi Batas' }}
+                            </span>
+                        </div>
+                        <div class="sk-progress-bar-wrap">
+                            <div class="sk-progress-bar-fill {{ $u1DiamLebihPass ? 'pass' : 'fail' }}" style="width: {{ min(100, $u1DiamLebih) }}%;"></div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="sk-diameter-card">
-                    <div class="sk-diameter-header">
-                        <span style="color: #334155;">Diameter &ge; 4 cm (Min 95%)</span>
-                        <span class="{{ $u1DiamLebihPass ? 'highlight-green' : 'highlight-red' }}" style="font-size: 0.825rem; font-weight: 800;">
-                            {{ number_format($u1DiamLebih, 1) }}% {{ $u1DiamLebihPass ? '✔ Lolos' : 'Kurang' }}
-                        </span>
-                    </div>
-                    <div class="sk-progress-bar-wrap">
-                        <div class="sk-progress-bar-fill {{ $u1DiamLebihPass ? 'pass' : 'fail' }}" style="width: {{ min(100, $u1DiamLebih) }}%;"></div>
-                    </div>
-                </div>
-
-                {{-- KONDISI UMBI --}}
-                <div style="margin-top: 0.5rem;">
-                    <div class="sk-cell-label">Kondisi Kesegaran Umbi:</div>
-                    <div class="sk-chips-wrap">
-                        @if ($p1Detail?->kondisi_segar) <span class="sk-chip sk-chip-success">✔ Segar</span> @endif
-                        @if ($p1Detail?->kondisi_busuk) <span class="sk-chip sk-chip-danger">✖ Busuk</span> @endif
-                        @if ($p1Detail?->kondisi_layu) <span class="sk-chip sk-chip-danger">✖ Layu</span> @endif
-                        @if ($p1Detail?->kondisi_berjamur) <span class="sk-chip sk-chip-danger">✖ Berjamur</span> @endif
-                        @if ($p1Detail?->kondisi_basah) <span class="sk-chip sk-chip-warning">Basah</span> @endif
-                        @if ($p1Detail?->kondisi_lembek) <span class="sk-chip sk-chip-danger">✖ Lembek</span> @endif
-                        @if ($p1Detail?->kondisi_terkelupas) <span class="sk-chip sk-chip-warning">Terkelupas</span> @endif
-                        @if (!$p1Detail?->kondisi_segar && !$p1Detail?->kondisi_busuk && !$p1Detail?->kondisi_layu && !$p1Detail?->kondisi_berjamur && !$p1Detail?->kondisi_basah && !$p1Detail?->kondisi_lembek && !$p1Detail?->kondisi_terkelupas)
-                            <span class="sk-chip sk-chip-success">✔ Segar (Normal)</span>
+                {{-- CHECKLIST KARAKTERISTIK FISIK UMBI (2 KOLOM GRID) --}}
+                <div>
+                    <div class="sk-cell-label">Karakteristik Fisik Singkong:</div>
+                    <div class="sk-kondisi-grid">
+                        @if ($p1Detail?->kondisi_segar || (!$p1Detail?->kondisi_busuk && !$p1Detail?->kondisi_layu && !$p1Detail?->kondisi_berjamur && !$p1Detail?->kondisi_basah && !$p1Detail?->kondisi_lembek && !$p1Detail?->kondisi_terkelupas))
+                            <span class="sk-chip sk-chip-success">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                <span>Segar (Normal)</span>
+                            </span>
+                        @endif
+                        @if ($p1Detail?->kondisi_busuk)
+                            <span class="sk-chip sk-chip-danger">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                                <span>Busuk</span>
+                            </span>
+                        @endif
+                        @if ($p1Detail?->kondisi_layu)
+                            <span class="sk-chip sk-chip-danger">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                                <span>Layu</span>
+                            </span>
+                        @endif
+                        @if ($p1Detail?->kondisi_berjamur)
+                            <span class="sk-chip sk-chip-danger">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                                <span>Berjamur</span>
+                            </span>
+                        @endif
+                        @if ($p1Detail?->kondisi_basah)
+                            <span class="sk-chip sk-chip-warning">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                <span>Basah</span>
+                            </span>
+                        @endif
+                        @if ($p1Detail?->kondisi_lembek)
+                            <span class="sk-chip sk-chip-danger">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                                <span>Lembek</span>
+                            </span>
+                        @endif
+                        @if ($p1Detail?->kondisi_terkelupas)
+                            <span class="sk-chip sk-chip-warning">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                <span>Terkelupas</span>
+                            </span>
                         @endif
                     </div>
                 </div>
             </div>
 
             {{-- HASIL LAB UJI GORENG (FRYER UJI 1) --}}
-            <div class="sk-sub-detail-box" style="border-color: #fed7aa; background: #fffcf8;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
-                    <span style="font-size: 0.78rem; font-weight: 800; color: #b45309; text-transform: uppercase;">
-                        Lab Uji Goreng (Fryer Kedatangan)
-                    </span>
+            <div class="sk-sub-detail-box">
+                <div class="sk-sub-detail-header">
+                    <span class="sk-sub-detail-title">Uji Penggorengan (Fryer Kedatangan)</span>
                     @if ($p1->status_uji_goreng === 'MENUNGGU_LAB')
-                        <span class="sk-pill" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">Menunggu Lab</span>
+                        <span class="sk-card-badge-right warning">Menunggu Lab</span>
                     @else
-                        <span class="sk-pill" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">✔ Selesai Fryer</span>
+                        <span class="sk-card-badge-right success">Selesai Fryer</span>
                     @endif
                 </div>
 
                 @if ($p1->status_uji_goreng === 'MENUNGGU_LAB')
-                    <div style="text-align: center; padding: 0.85rem; background: #ffffff; border: 1px dashed #fde68a; border-radius: 8px;">
-                        <div style="font-size: 0.825rem; font-weight: 700; color: #92400e; margin-bottom: 0.5rem;">
+                    <div class="sk-fryer-empty-box">
+                        <div class="sk-fryer-empty-text">
                             Uji rasa &amp; goreng fryer lab belum diisi
                         </div>
-                        <button type="button" onclick="openModalUjiFryer('{{ $p1->qc_id }}', '{{ $p1->qc_no }}', '{{ $p1Detail?->qcdtl_id }}')" style="padding: 0.55rem 0.95rem; border: none; border-radius: 8px; background: #d97706; color: #ffffff; font-weight: 800; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>
-                            <span>Lanjutkan Uji Fryer Sekarang</span>
+                        <button type="button" onclick="openModalUjiFryer('{{ $p1->qc_id }}', '{{ $p1->qc_no }}', '{{ $p1Detail?->qcdtl_id }}')" class="sk-btn-fryer-cta">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                            <span>Lanjutkan Uji Fryer</span>
                         </button>
                     </div>
                 @else
                     @if ($p1Detail?->fryer_rasa === 'PAHIT')
                         <div class="sk-fryer-alert-pahit">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                             <div><strong>PERINGATAN: RASA PAHIT!</strong> Batch terdeteksi pahit (mengandung racun sianida).</div>
                         </div>
                     @endif
 
                     <div class="sk-grid-3">
-                        <div class="sk-cell" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.45rem 0.6rem;">
-                            <span class="sk-cell-label">Rasa Keripik</span>
+                        <div class="sk-cell sk-cell-box">
+                            <span class="sk-cell-label">Rasa</span>
                             <span class="sk-cell-value {{ $p1Detail?->fryer_rasa === 'PAHIT' ? 'highlight-red' : 'highlight-green' }}">
-                                {{ $p1Detail?->fryer_rasa === 'PAHIT' ? '✖ PAHIT' : '✔ TIDAK PAHIT (GURIH)' }}
+                                {{ $p1Detail?->fryer_rasa === 'PAHIT' ? 'PAHIT' : 'TIDAK PAHIT (GURIH)' }}
                             </span>
                         </div>
-                        <div class="sk-cell" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.45rem 0.6rem;">
+                        <div class="sk-cell sk-cell-box">
                             <span class="sk-cell-label">Tekstur</span>
                             <span class="sk-cell-value {{ in_array($p1Detail?->fryer_tekstur, ['ALOT', 'LEMBEK']) ? 'highlight-red' : 'highlight-green' }}">
                                 {{ $p1Detail?->fryer_tekstur ?: 'RENYAH' }}
                             </span>
                         </div>
-                        <div class="sk-cell" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.45rem 0.6rem;">
-                            <span class="sk-cell-label">Minyak</span>
+                        <div class="sk-cell sk-cell-box">
+                            <span class="sk-cell-label">Penampakan</span>
                             <span class="sk-cell-value {{ $p1Detail?->fryer_penampakan === 'OILSOAKED' ? 'highlight-red' : 'highlight-green' }}">
-                                {{ $p1Detail?->fryer_penampakan === 'OILSOAKED' ? '✖ OILSOAKED' : '✔ NORMAL' }}
+                                {{ $p1Detail?->fryer_penampakan === 'OILSOAKED' ? 'OILSOAKED' : 'NORMAL' }}
                             </span>
                         </div>
                     </div>
 
-                    <div style="margin-top: 0.6rem;">
+                    <div style="margin-top: 0.65rem;">
                         <span class="sk-cell-label">Defect Frying Kedatangan:</span>
                         <div class="sk-defect-grid">
-                            <div class="sk-defect-item"><span class="sk-defect-label">Breakage</span><span class="sk-defect-val">{{ number_format((float)($p1Detail?->defect_breakage_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Cluster</span><span class="sk-defect-val">{{ number_format((float)($p1Detail?->defect_cluster_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Foldover</span><span class="sk-defect-val">{{ number_format((float)($p1Detail?->defect_foldover_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Oilsoaked</span><span class="sk-defect-val">{{ number_format((float)($p1Detail?->defect_oilsoaked_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Gambos</span><span class="sk-defect-val">{{ number_format((float)($p1Detail?->defect_gambos_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Breakage</span><span class="sk-defect-val font-mono">{{ number_format((float)($p1Detail?->defect_breakage_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Cluster</span><span class="sk-defect-val font-mono">{{ number_format((float)($p1Detail?->defect_cluster_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Foldover</span><span class="sk-defect-val font-mono">{{ number_format((float)($p1Detail?->defect_foldover_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Oilsoaked</span><span class="sk-defect-val font-mono">{{ number_format((float)($p1Detail?->defect_oilsoaked_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Gambos</span><span class="sk-defect-val font-mono">{{ number_format((float)($p1Detail?->defect_gambos_persen ?? 0), 1) }}%</span></div>
                         </div>
                     </div>
                 @endif
@@ -429,9 +502,9 @@
 
             {{-- INSPECTOR META UJI 1 --}}
             <div class="sk-inspector-meta">
-                <span>Petugas: <strong>{{ $p1->petugas_qc_nama ?: '-' }}</strong> &bull; {{ $p1->tgl_periksa ? $p1->tgl_periksa->format('d/m/Y H:i') : '-' }} WIB</span>
+                <span>Petugas: <strong>{{ $p1->petugas_qc_nama ?: '-' }}</strong> &bull; <span class="font-mono">{{ $p1->tgl_periksa ? $p1->tgl_periksa->format('d/m/Y H:i') : '-' }}</span> WIB</span>
                 @if (Auth::user()?->canEditQcMobile() && !$isLocked)
-                    <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" style="color: #0284c7; font-weight: 700; text-decoration: underline;">
+                    <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-inspector-edit-link">
                         Edit Uji I
                     </a>
                 @endif
@@ -443,15 +516,15 @@
          BAGIAN 2: RINCIAN PENGUJIAN 2 (LANTAI PRODUKSI / PEMBONGKARAN)
          ========================================================================= --}}
     <div id="sectionUji2">
-        <div class="sk-card sk-stage-card-p2">
-            <div class="sk-stage-header-p2">
-                <div class="sk-stage-title-p2">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-                    <span>Pengujian II &bull; Lantai Produksi (Wafel)</span>
-                </div>
+        <div class="sk-card">
+            <div class="sk-card-header">
+                <h2 class="sk-card-title">
+                    <span class="sk-stage-num-badge">2</span>
+                    <span>Pengujian II &bull; Lantai Produksi</span>
+                </h2>
                 @if ($hasP2)
-                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                        <span class="sk-pill sk-pill-tahap2">#{{ $p2->qc_no }}</span>
+                    <div class="sk-header-pills">
+                        <span class="sk-pill sk-pill-tahap2 font-mono">#{{ $p2->qc_no }}</span>
                         @if ($u2Grade === 'B')
                             <span class="sk-pill sk-pill-grade-b">GRADE B</span>
                         @elseif ($u2Grade === 'REJECT')
@@ -460,16 +533,14 @@
                             <span class="sk-pill sk-pill-grade-a">GRADE A</span>
                         @endif
                         @if (Auth::user()?->canEditQcMobile() && !$isLocked)
-                            <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" style="padding: 2px 7px; border-radius: 6px; background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; font-size: 0.7rem; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 3px;" title="Koreksi data Pengujian 2 (Lantai Produksi / Fryer)">
-                                <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                <span>Edit Uji 2</span>
+                            <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-btn-inline-edit" title="Koreksi data Pengujian 2">
+                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                <span>Edit</span>
                             </a>
                         @endif
                     </div>
                 @else
-                    <span class="sk-pill" style="background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe;">
-                        Belum Diuji
-                    </span>
+                    <span class="sk-card-badge-right">Belum Diuji</span>
                 @endif
             </div>
 
@@ -478,85 +549,81 @@
                 <div class="sk-metrics-row">
                     <div class="sk-metric-card">
                         <div class="sk-metric-title">Gross Uji II</div>
-                        <div class="sk-metric-val">{{ number_format($u2Gross, 0, ',', '.') }}</div>
+                        <div class="sk-metric-val font-mono">{{ number_format($u2Gross, 0, ',', '.') }}</div>
                         <div class="sk-metric-sub">kg timbang wafel</div>
                     </div>
 
                     <div class="sk-metric-card">
                         <div class="sk-metric-title">Refraksi</div>
-                        <div class="sk-metric-val" style="color: var(--sk-warning);">{{ number_format($u2Refraksi, 0, ',', '.') }}</div>
-                        <div class="sk-metric-sub">{{ number_format($u2RefraksiPersen, 1) }}% potongan</div>
+                        <div class="sk-metric-val font-mono is-warning">{{ number_format($u2Refraksi, 0, ',', '.') }}</div>
+                        <div class="sk-metric-sub font-mono">{{ number_format($u2RefraksiPersen, 1) }}% potongan</div>
                     </div>
 
                     <div class="sk-metric-card">
-                        <div class="sk-metric-title">Reject (Afkir)</div>
-                        <div class="sk-metric-val" style="color: var(--sk-danger);">{{ number_format($u2Reject, 0, ',', '.') }}</div>
+                        <div class="sk-metric-title">Reject</div>
+                        <div class="sk-metric-val font-mono is-danger">{{ number_format($u2Reject, 0, ',', '.') }}</div>
                         <div class="sk-metric-sub">kg afkir</div>
                     </div>
 
-                    <div class="sk-metric-card" style="background: #faf5ff; border-color: #e9d5ff;">
-                        <div class="sk-metric-title" style="color: #7e22ce;">Netto Uji II</div>
-                        <div class="sk-metric-val" style="color: #7e22ce;">{{ number_format($u2Netto, 0, ',', '.') }}</div>
-                        <div class="sk-metric-sub" style="color: #7e22ce;">kg lolos produksi</div>
+                    <div class="sk-metric-card netto-hero">
+                        <div class="sk-metric-title">Netto Uji II</div>
+                        <div class="sk-metric-val font-mono">{{ number_format($u2Netto, 0, ',', '.') }}</div>
+                        <div class="sk-metric-sub">kg lolos produksi</div>
                     </div>
                 </div>
 
                 {{-- HASIL UJI GORENG WAJAN PRODUKSI (FRYER UJI 2) --}}
-                <div class="sk-sub-detail-box" style="border-color: #d8b4fe; background: #fdfaff;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
-                        <span style="font-size: 0.78rem; font-weight: 800; color: #7e22ce; text-transform: uppercase;">
-                            Hasil Uji Goreng Wajan Produksi
-                        </span>
-                        <span class="sk-pill" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">
-                            ✔ Terverifikasi
-                        </span>
+                <div class="sk-sub-detail-box">
+                    <div class="sk-sub-detail-header">
+                        <span class="sk-sub-detail-title">Hasil Uji Goreng Wajan Produksi</span>
+                        <span class="sk-card-badge-right success">Terverifikasi</span>
                     </div>
 
                     @if ($p2Detail?->fryer_rasa === 'PAHIT')
                         <div class="sk-fryer-alert-pahit">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                            <div><strong>PERINGATAN UJI 2: RASA PAHIT!</strong> Hentikan penggorengan wafel pada batch ini!</div>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            <div><strong>PERINGATAN UJI 2: RASA PAHIT!</strong> Hentikan penggorengan wafel pada batch ini.</div>
                         </div>
                     @endif
 
                     <div class="sk-grid-3">
-                        <div class="sk-cell" style="background: #ffffff; border: 1px solid #f3e8ff; border-radius: 6px; padding: 0.45rem 0.6rem;">
+                        <div class="sk-cell sk-cell-box">
                             <span class="sk-cell-label">Rasa Produksi</span>
                             <span class="sk-cell-value {{ $p2Detail?->fryer_rasa === 'PAHIT' ? 'highlight-red' : 'highlight-green' }}">
-                                {{ $p2Detail?->fryer_rasa === 'PAHIT' ? '✖ PAHIT' : '✔ TIDAK PAHIT (GURIH)' }}
+                                {{ $p2Detail?->fryer_rasa === 'PAHIT' ? 'PAHIT' : 'TIDAK PAHIT (GURIH)' }}
                             </span>
                         </div>
-                        <div class="sk-cell" style="background: #ffffff; border: 1px solid #f3e8ff; border-radius: 6px; padding: 0.45rem 0.6rem;">
-                            <span class="sk-cell-label">Tekstur Keripik</span>
+                        <div class="sk-cell sk-cell-box">
+                            <span class="sk-cell-label">Tekstur</span>
                             <span class="sk-cell-value {{ in_array($p2Detail?->fryer_tekstur, ['ALOT', 'LEMBEK']) ? 'highlight-red' : 'highlight-green' }}">
                                 {{ $p2Detail?->fryer_tekstur ?: 'RENYAH' }}
                             </span>
                         </div>
-                        <div class="sk-cell" style="background: #ffffff; border: 1px solid #f3e8ff; border-radius: 6px; padding: 0.45rem 0.6rem;">
-                            <span class="sk-cell-label">Minyak</span>
+                        <div class="sk-cell sk-cell-box">
+                            <span class="sk-cell-label">Penampakan</span>
                             <span class="sk-cell-value {{ $p2Detail?->fryer_penampakan === 'OILSOAKED' ? 'highlight-red' : 'highlight-green' }}">
-                                {{ $p2Detail?->fryer_penampakan === 'OILSOAKED' ? '✖ OILSOAKED' : '✔ NORMAL' }}
+                                {{ $p2Detail?->fryer_penampakan === 'OILSOAKED' ? 'OILSOAKED' : 'NORMAL' }}
                             </span>
                         </div>
                     </div>
 
-                    <div style="margin-top: 0.6rem;">
+                    <div style="margin-top: 0.65rem;">
                         <span class="sk-cell-label">Defect Frying Wajan Produksi:</span>
                         <div class="sk-defect-grid">
-                            <div class="sk-defect-item"><span class="sk-defect-label">Breakage</span><span class="sk-defect-val">{{ number_format((float)($p2Detail?->defect_breakage_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Cluster</span><span class="sk-defect-val">{{ number_format((float)($p2Detail?->defect_cluster_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Foldover</span><span class="sk-defect-val">{{ number_format((float)($p2Detail?->defect_foldover_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Oilsoaked</span><span class="sk-defect-val">{{ number_format((float)($p2Detail?->defect_oilsoaked_persen ?? 0), 1) }}%</span></div>
-                            <div class="sk-defect-item"><span class="sk-defect-label">Gambos</span><span class="sk-defect-val">{{ number_format((float)($p2Detail?->defect_gambos_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Breakage</span><span class="sk-defect-val font-mono">{{ number_format((float)($p2Detail?->defect_breakage_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Cluster</span><span class="sk-defect-val font-mono">{{ number_format((float)($p2Detail?->defect_cluster_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Foldover</span><span class="sk-defect-val font-mono">{{ number_format((float)($p2Detail?->defect_foldover_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Oilsoaked</span><span class="sk-defect-val font-mono">{{ number_format((float)($p2Detail?->defect_oilsoaked_persen ?? 0), 1) }}%</span></div>
+                            <div class="sk-defect-item"><span class="sk-defect-label">Gambos</span><span class="sk-defect-val font-mono">{{ number_format((float)($p2Detail?->defect_gambos_persen ?? 0), 1) }}%</span></div>
                         </div>
                     </div>
                 </div>
 
                 {{-- INSPECTOR META UJI 2 --}}
                 <div class="sk-inspector-meta">
-                    <span>Petugas Produksi: <strong>{{ $p2->petugas_qc_nama ?: '-' }}</strong> &bull; {{ $p2->tgl_periksa ? $p2->tgl_periksa->format('d/m/Y H:i') : '-' }} WIB</span>
+                    <span>Petugas Produksi: <strong>{{ $p2->petugas_qc_nama ?: '-' }}</strong> &bull; <span class="font-mono">{{ $p2->tgl_periksa ? $p2->tgl_periksa->format('d/m/Y H:i') : '-' }}</span> WIB</span>
                     @if (Auth::user()?->canEditQcMobile() && !$isLocked)
-                        <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" style="color: #7e22ce; font-weight: 700; text-decoration: underline;">
+                        <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-inspector-edit-link">
                             Edit Uji II
                         </a>
                     @endif
@@ -565,17 +632,16 @@
             @else
                 {{-- BELUM ADA PENGUJIAN 2 --}}
                 <div class="sk-p2-empty-state">
-                    <div style="font-size: 0.85rem; font-weight: 800; color: #7e22ce; margin-bottom: 0.25rem;">PENGUJIAN II</div>
-                    <div style="font-weight: 900; font-size: 0.95rem; color: #581c87;">
-                        Pengujian II (Lantai Produksi) Belum Dicatat
-                    </div>
-                    <div style="font-size: 0.8rem; color: #7e22ce; margin: 0.4rem 0 0.85rem; line-height: 1.45;">
-                        Sisa muatan bak truk yang belum dibongkar pada lini wafel: <strong>{{ number_format($sisaBakTruk, 0, ',', '.') }} kg</strong>. Lakukan uji kedua saat pembongkaran produksi keripik wafel berlangsung.
+                    <div class="sk-p2-empty-kicker">PENGUJIAN II</div>
+                    <div class="sk-p2-empty-title">Pengujian II (Lantai Produksi) Belum Dicatat</div>
+                    <div class="sk-p2-empty-desc">
+                        Sisa muatan bak truk yang belum dibongkar pada lini wafel: <strong class="font-mono">{{ number_format($sisaBakTruk, 0, ',', '.') }} kg</strong>. Lakukan uji kedua saat pembongkaran produksi keripik wafel berlangsung.
                     </div>
 
                     @if (Auth::user()?->canCreateQc())
                         <a href="{{ route('qc.inbound.create', ['parent_qc_id' => $p1->qc_id, 'tahap' => 2, 'view' => 'mobile']) }}" class="sk-p2-empty-btn">
-                            <span>Lakukan Pengujian II Sekarang &rarr;</span>
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                            <span>Catat Pengujian II Sekarang</span>
                         </a>
                     @endif
                 </div>
@@ -584,105 +650,119 @@
     </div>
 
     {{-- =========================================================================
-         KARTU 3: INFO PANEN, ARMADA & KEBERSIHAN HALAL
+         KARTU 3: TRANSPORTASI, ASAL PANEN & JAMINAN HALAL
          ========================================================================= --}}
     <div class="sk-card">
         <div class="sk-card-header">
             <h2 class="sk-card-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
-                <span>Panen, Supplier &amp; Armada</span>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+                <span>Transportasi, Asal Panen &amp; Halal</span>
             </h2>
             <span class="sk-card-badge-right">HACCP Inbound</span>
         </div>
 
-        <div class="sk-grid-2">
-            <div class="sk-cell">
-                <span class="sk-cell-label">Nama Komoditas</span>
-                <span class="sk-cell-value highlight-blue">
-                    {{ $p1Detail?->barang?->barang_nm ?: ($p1->nama_jenis ?: 'Singkong Segar') }}
-                </span>
-            </div>
+        <div class="sk-sub-detail-box" style="margin-top: 0;">
+            <div class="sk-grid-2">
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Nama Komoditas</span>
+                    <span class="sk-cell-value">
+                        {{ $p1Detail?->barang?->barang_nm ?: ($p1->nama_jenis ?: 'Singkong Segar') }}
+                    </span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Mitra Supplier</span>
-                <span class="sk-cell-value">{{ $p1->supplier?->supplier_nm ?? '-' }}</span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Mitra Supplier</span>
+                    <span class="sk-cell-value">{{ $p1->supplier?->supplier_nm ?? '-' }}</span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Lokasi Asal Panen</span>
-                <span class="sk-cell-value">{{ $p1->lokasi_panen ?: ($p1Detail?->lokasi_panen ?: '-') }}</span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Lokasi Asal Panen</span>
+                    <span class="sk-cell-value">{{ $p1->lokasi_panen ?: ($p1Detail?->lokasi_panen ?: '-') }}</span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Umur Singkong</span>
-                <span class="sk-cell-value">
-                    {{ $p1->umur_singkong_bln ? $p1->umur_singkong_bln . ' Bulan' : ($p1Detail?->umur_singkong_bulan ? $p1Detail->umur_singkong_bulan . ' Bulan' : '-') }}
-                </span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Umur Singkong</span>
+                    <span class="sk-cell-value font-mono">
+                        {{ $p1->umur_singkong_bln ? $p1->umur_singkong_bln . ' Bulan' : ($p1Detail?->umur_singkong_bulan ? $p1Detail->umur_singkong_bulan . ' Bulan' : '-') }}
+                    </span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Tanggal Panen</span>
-                <span class="sk-cell-value">
-                    {{ $p1->tgl_panen ? \Carbon\Carbon::parse($p1->tgl_panen)->format('d/m/Y') : '-' }}
-                </span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Tanggal Panen</span>
+                    <span class="sk-cell-value font-mono">
+                        {{ $p1->tgl_panen ? \Carbon\Carbon::parse($p1->tgl_panen)->format('d/m/Y') : '-' }}
+                    </span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Sampel Uji Diambil</span>
-                <span class="sk-cell-value highlight-amber">
-                    {{ $p1->jumlah_sample_kg ? number_format((float)$p1->jumlah_sample_kg, 1) . ' kg' : '25.0 kg' }}
-                </span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Sampel Uji Diambil</span>
+                    <span class="sk-cell-value font-mono highlight-amber">
+                        {{ $p1->jumlah_sample_kg ? number_format((float)$p1->jumlah_sample_kg, 1) . ' kg' : '25.0 kg' }}
+                    </span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">No. Surat Jalan / DO</span>
-                <span class="sk-cell-value">{{ $p1->nomor_do ?: ($p1->surat_jalan_supplier ?: '-') }}</span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">No. Surat Jalan / DO</span>
+                    <span class="sk-cell-value font-mono">{{ $p1->nomor_do ?: ($p1->surat_jalan_supplier ?: '-') }}</span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Referensi PO</span>
-                <span class="sk-cell-value">
-                    @if ($p1->po)
-                        <span style="color: #0284c7; font-weight: 800;">{{ $p1->po->po_no }}</span>
-                    @else
-                        <span style="color: #64748b;">Non-PO (Pembelian Langsung)</span>
-                    @endif
-                </span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Referensi PO</span>
+                    <span class="sk-cell-value font-mono">
+                        @if ($p1->po)
+                            {{ $p1->po->po_no }}
+                        @else
+                            <span style="color: #64748b;">Non-PO (Pembelian Langsung)</span>
+                        @endif
+                    </span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Plat Nomor Truk</span>
-                <span class="sk-cell-value highlight-blue">{{ $p1->plat_nomor_truk ?: '-' }}</span>
-            </div>
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Plat Nomor Truk</span>
+                    <span class="sk-cell-value font-mono">{{ $p1->plat_nomor_truk ?: '-' }}</span>
+                </div>
 
-            <div class="sk-cell">
-                <span class="sk-cell-label">Nama Sopir</span>
-                <span class="sk-cell-value">{{ $p1->sopir_nama ?: '-' }}</span>
-            </div>
-        </div>
-
-        {{-- VERIFIKASI KEBERSIHAN & AUDIT HALAL ARMADA --}}
-        <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed #e2e8f0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem;">
-            <div style="background: {{ $p1->bebas_cemaran_st ? '#f0fdf4' : '#fef2f2' }}; border: 1px solid {{ $p1->bebas_cemaran_st ? '#86efac' : '#fca5a5' }}; border-radius: 8px; padding: 0.5rem 0.65rem;">
-                <div style="font-size: 0.68rem; font-weight: 800; color: {{ $p1->bebas_cemaran_st ? '#166534' : '#991b1b' }}; text-transform: uppercase;">Kebersihan Armada</div>
-                <div style="font-size: 0.775rem; font-weight: 700; color: {{ $p1->bebas_cemaran_st ? '#15803d' : '#dc2626' }}; margin-top: 2px;">
-                    {{ $p1->bebas_cemaran_st ? '✔ Bebas Cemaran' : '✖ Ada Kontaminasi' }}
+                <div class="sk-cell">
+                    <span class="sk-cell-label">Nama Sopir</span>
+                    <span class="sk-cell-value">{{ $p1->sopir_nama ?: '-' }}</span>
                 </div>
             </div>
 
-            <div style="background: {{ !$p1->angkut_barang_haram_st ? '#f0fdf4' : '#fef2f2' }}; border: 1px solid {{ !$p1->angkut_barang_haram_st ? '#86efac' : '#fca5a5' }}; border-radius: 8px; padding: 0.5rem 0.65rem;">
-                <div style="font-size: 0.68rem; font-weight: 800; color: {{ !$p1->angkut_barang_haram_st ? '#166534' : '#991b1b' }}; text-transform: uppercase;">Audit Angkutan Halal</div>
-                <div style="font-size: 0.775rem; font-weight: 700; color: {{ !$p1->angkut_barang_haram_st ? '#15803d' : '#dc2626' }}; margin-top: 2px;">
-                    {{ !$p1->angkut_barang_haram_st ? '✔ Bebas Barang Haram' : '✖ Ada Barang Haram' }}
+            {{-- VERIFIKASI KEBERSIHAN & AUDIT HALAL ARMADA --}}
+            <div class="sk-halal-grid">
+                <div class="sk-halal-card {{ $p1->bebas_cemaran_st ? 'pass' : 'fail' }}">
+                    <div class="sk-halal-label">Kebersihan Armada</div>
+                    <div class="sk-halal-val">
+                        @if ($p1->bebas_cemaran_st)
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            <span>Bebas Cemaran</span>
+                        @else
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                            <span>Ada Kontaminasi</span>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="sk-halal-card {{ !$p1->angkut_barang_haram_st ? 'pass' : 'fail' }}">
+                    <div class="sk-halal-label">Jaminan Halal Armada</div>
+                    <div class="sk-halal-val">
+                        @if (!$p1->angkut_barang_haram_st)
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            <span>Bebas Barang Haram</span>
+                        @else
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                            <span>Ada Barang Haram</span>
+                        @endif
+                    </div>
                 </div>
             </div>
-        </div>
 
-        @if ($p1->komentar_transportasi)
-            <div style="margin-top: 0.5rem; font-size: 0.75rem; color: #64748b; background: #f8fafc; border-radius: 6px; padding: 0.4rem 0.6rem;">
-                Catatan Armada: <em>"{{ $p1->komentar_transportasi }}"</em>
-            </div>
-        @endif
+            @if ($p1->komentar_transportasi)
+                <div class="sk-note-box">
+                    <strong>Catatan Armada:</strong> {{ $p1->komentar_transportasi }}
+                </div>
+            @endif
+        </div>
     </div>
 
     {{-- =========================================================================
@@ -691,7 +771,7 @@
     <div class="sk-card">
         <div class="sk-card-header">
             <h2 class="sk-card-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span>Keputusan &amp; Catatan QC</span>
             </h2>
             <span class="sk-card-badge-right">ACC Valid</span>
@@ -699,18 +779,20 @@
 
         <div style="margin-bottom: 0.75rem;">
             <div class="sk-cell-label">Status Keputusan Akhir Truk:</div>
-            <div style="font-size: 1.05rem; font-weight: 900; margin-top: 0.2rem; color: {{ $p1->status_qc !== 'DITOLAK_TOTAL' ? '#16a34a' : '#dc2626' }};">
+            <div class="sk-decision-val {{ $p1->status_qc !== 'DITOLAK_TOTAL' ? 'pass' : 'fail' }}">
                 @if ($p1->status_qc !== 'DITOLAK_TOTAL')
-                    ✔ DITERIMA PABRIK (Total {{ number_format($totalNettoTruk, 0, ',', '.') }} kg Lolos)
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    <span>DITERIMA PABRIK (<span class="font-mono">{{ number_format($totalNettoTruk, 0, ',', '.') }} kg</span> Lolos)</span>
                 @else
-                    ✖ DITOLAK TOTAL DI GERBANG
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <span>DITOLAK TOTAL DI GERBANG</span>
                 @endif
             </div>
         </div>
 
         @if ($p1Detail?->catatan_dtl ?: ($p1->catatan_umum ?: ($hasP2 && $p2Detail?->catatan_dtl ? $p2Detail->catatan_dtl : null)))
-            <div style="background: #f8fafc; border-left: 3px solid #0284c7; padding: 0.65rem 0.85rem; border-radius: 6px; font-size: 0.8rem; font-style: italic; color: #334155; margin-bottom: 0.75rem;">
-                "{{ $p1Detail?->catatan_dtl ?: ($p1->catatan_umum ?: ($p2Detail?->catatan_dtl ?? '')) }}"
+            <div class="sk-note-box" style="margin-bottom: 0.75rem;">
+                {{ $p1Detail?->catatan_dtl ?: ($p1->catatan_umum ?: ($p2Detail?->catatan_dtl ?? '')) }}
             </div>
         @endif
 
@@ -718,71 +800,79 @@
             <div class="sk-sign-box">
                 <div class="sk-sign-role">1. Petugas QC Pemeriksa</div>
                 <div class="sk-sign-name">{{ $p1->petugas_qc_nama ?: '-' }}</div>
-                <div class="sk-sign-badge">✔ Terverifikasi Lapangan</div>
+                <div class="sk-sign-badge">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    <span>Terverifikasi Lapangan</span>
+                </div>
             </div>
             <div class="sk-sign-box">
                 <div class="sk-sign-role">2. QC Supervisor</div>
                 <div class="sk-sign-name">{{ $p1->qc_supervisor_nama ?: 'Supervisor QC / Kepala Gudang' }}</div>
-                <div class="sk-sign-badge">✔ Disetujui (ACC)</div>
+                <div class="sk-sign-badge">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    <span>Disetujui (ACC)</span>
+                </div>
             </div>
         </div>
     </div>
 
 </div>
 
-{{-- FIXED BOTTOM DOCK (MOBILE ACTIONS) --}}
-<div class="sk-bottom-dock">
-    <div class="sk-bottom-dock-inner">
-        @if ($p1->status_qc === 'SIAP_GUDANG' || ($hasP2 && $p2->status_qc === 'SIAP_GUDANG'))
-            <div class="sk-dock-status" style="background: #e0f2fe; color: #0369a1; border: 1.5px solid #7dd3fc;">
-                <span>Siap Ditarik Gudang (GRN)</span>
-            </div>
-        @elseif ($p1->status_qc === 'DITERIMA_PARSIAL' || $totalRejectTruk > 0)
-            <div class="sk-dock-status" style="background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74;">
-                <span>Masuk Parsial (Ada Reject)</span>
-            </div>
-        @elseif ($p1->status_qc === 'DITERIMA_GUDANG')
-            <div class="sk-dock-status" style="background: #dcfce7; color: #15803d; border: 1.5px solid #86efac;">
-                <span>Selesai (Masuk Penuh)</span>
-            </div>
-        @elseif ($p1->status_qc === 'DITOLAK_TOTAL')
-            <div class="sk-dock-status" style="background: #fee2e2; color: #b91c1c; border: 1.5px solid #fca5a5;">
-                <span>Ditolak di Gerbang</span>
-            </div>
-        @else
-            <div class="sk-dock-status" style="background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1;">
-                <span>{{ $p1->status_qc }}</span>
-            </div>
-        @endif
-
+{{-- STICKY BOTTOM ACTION BAR --}}
+<div class="sk-sticky-bottom">
+    <div class="sk-sticky-bottom-inner">
         @if (Auth::user()?->canEditQcMobile() && !$isLocked)
             @if ($hasP2)
-                <div style="display: flex; gap: 0.45rem; align-items: center;">
-                    <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn-edit" style="background: #0284c7; padding: 0.45rem 0.65rem; font-size: 0.78rem;" title="Edit Pengujian 1">
-                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        <span>Uji 1</span>
-                    </a>
-                    <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn-edit" style="background: #7e22ce; border-color: #6b21a8; padding: 0.45rem 0.65rem; font-size: 0.78rem;" title="Edit Pengujian 2">
-                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        <span>Uji 2</span>
-                    </a>
-                </div>
+                <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn sk-dock-btn-primary" title="Edit Pengujian 1">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit Uji 1</span>
+                </a>
+                <a href="{{ route('qc.inbound.edit', [$p2->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn sk-dock-btn-secondary" title="Edit Pengujian 2">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit Uji 2</span>
+                </a>
             @else
-                <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn-edit">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                <a href="{{ route('qc.inbound.edit', [$p1->qc_id, 'view' => 'mobile', 'ref' => 'detail']) }}" class="sk-dock-btn sk-dock-btn-primary">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     <span>Edit Uji</span>
                 </a>
             @endif
         @else
             <button type="button" class="sk-dock-btn-locked" disabled>
-                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                <span>Terkunci</span>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span>Terkunci (GRN)</span>
+            </button>
+        @endif
+
+        @if ($p1->status_uji_goreng === 'MENUNGGU_LAB')
+            <button type="button" onclick="openModalUjiFryer('{{ $p1->qc_id }}', '{{ $p1->qc_no }}', '{{ $p1Detail?->qcdtl_id }}')" class="sk-dock-btn sk-dock-btn-secondary">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                <span>Uji Fryer</span>
+            </button>
+        @elseif (!$hasP2 && Auth::user()?->canCreateQc())
+            <a href="{{ route('qc.inbound.create', ['parent_qc_id' => $p1->qc_id, 'tahap' => 2, 'view' => 'mobile']) }}" class="sk-dock-btn sk-dock-btn-secondary">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                <span>Catat Uji 2</span>
+            </a>
+        @endif
+
+        @if (Auth::user()?->canDeleteQcMobile() && !$isLocked)
+            <button type="button" onclick="openDeleteQcModal('{{ $qc->qc_id }}', '{{ $qc->qc_no }}')" class="sk-dock-btn sk-dock-btn-danger" aria-label="Hapus Tiket QC">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Hapus</span>
             </button>
         @endif
     </div>
 </div>
 
+{{-- MODAL KONFIRMASI HAPUS --}}
+@include('gudang.qc.partials.common.modal-delete')
+
 {{-- MODAL UJI GORENG FRYER --}}
 @include('gudang.qc.partials.singkong.modal-uji-fryer')
 
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/gudang/qc/singkong/singkong-detail.js') }}?v={{ filemtime(public_path('js/gudang/qc/singkong/singkong-detail.js')) }}"></script>
+@endpush

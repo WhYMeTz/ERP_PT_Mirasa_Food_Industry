@@ -227,16 +227,21 @@ label:has(input[type="radio"]) {
 }
 
 label:has(input[type="radio"]:checked) {
-    border-color: #0284c7 !important;
-    background: #e0f2fe !important;
-    color: #0284c7 !important;
+    border-color: var(--qc-module-accent, #0284c7) !important;
+    background: var(--qc-module-tint, #e0f2fe) !important;
+    color: var(--qc-module-tint-text, var(--qc-module-accent, #0284c7)) !important;
 }
 
 input[type="radio"] {
     width: 18px !important;
     height: 18px !important;
-    accent-color: #0284c7 !important;
+    accent-color: var(--qc-module-accent, #0284c7) !important;
     margin: 0 !important;
+}
+
+:where(#qcForm) input[type="checkbox"],
+:where(#qcForm) input[type="radio"] {
+    accent-color: var(--qc-module-accent, #0f172a);
 }
 
 /* Action button Lanjut & Submit di Mobile */
@@ -358,20 +363,20 @@ input[type="radio"] {
 
 .btn-dock-back {
     pointer-events: auto !important;
-    padding: 0.7rem 1.25rem !important;
+    padding: 0 1.25rem !important;
     border: 1.5px solid #cbd5e1 !important;
-    border-radius: 9999px !important;
+    border-radius: 10px !important;
     background: #ffffff !important;
     color: #334155 !important;
     font-weight: 700 !important;
-    font-size: 0.85rem !important;
+    font-size: 0.875rem !important;
     cursor: pointer !important;
-    display: inline-flex;
+    display: inline-flex !important;
     align-items: center !important;
     gap: 0.4rem !important;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04) !important;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    min-height: 46px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    transition: all 0.15s ease !important;
+    min-height: 48px !important;
     flex-shrink: 0 !important;
 }
 
@@ -384,62 +389,52 @@ input[type="radio"] {
     background: #f8fafc !important;
     border-color: #94a3b8 !important;
     color: #0f172a !important;
-    transform: translateY(-1px) !important;
 }
 
 .btn-dock-back:active {
-    transform: scale(0.96) !important;
+    transform: scale(0.98) !important;
 }
 
-.btn-dock-next {
+.btn-dock-next,
+.btn-dock-next.btn-finish-state,
+.btn-dock-next.btn-success-state,
+.btn-dock-next.btn-primary-state {
     pointer-events: auto !important;
     flex: 1 !important;
     max-width: 360px !important;
     width: 100% !important;
-    padding: 0.75rem 1.4rem !important;
-    border-radius: 9999px !important;
-    border: none !important;
+    padding: 0 1.5rem !important;
+    border-radius: 10px !important;
+    border: 1.5px solid var(--qc-module-accent, #0f172a) !important;
+    background: var(--qc-module-accent, #0f172a) !important;
+    color: #ffffff !important;
     font-weight: 800 !important;
-    font-size: 0.925rem !important;
+    font-size: 0.9rem !important;
     letter-spacing: 0.01em !important;
     cursor: pointer !important;
-    display: inline-flex;
+    display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 0.5rem !important;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    min-height: 46px !important;
+    transition: all 0.15s ease !important;
+    min-height: 48px !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16) !important;
 }
 
-.btn-dock-next.btn-primary-state {
-    background: #0f172a !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15) !important;
-}
-
+.btn-dock-next:hover,
+.btn-dock-next.btn-finish-state:hover,
+.btn-dock-next.btn-success-state:hover,
 .btn-dock-next.btn-primary-state:hover {
-    background: #1e293b !important;
-    transform: translateY(-1px) !important;
+    background: var(--qc-module-accent-hover, #1e293b) !important;
+    border-color: var(--qc-module-accent-hover, #1e293b) !important;
+    color: #ffffff !important;
     box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2) !important;
 }
 
+.btn-dock-next:active,
+.btn-dock-next.btn-finish-state:active,
+.btn-dock-next.btn-success-state:active,
 .btn-dock-next.btn-primary-state:active {
-    transform: scale(0.98) !important;
-}
-
-.btn-dock-next.btn-success-state {
-    background: #059669 !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2) !important;
-}
-
-.btn-dock-next.btn-success-state:hover {
-    background: #047857 !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25) !important;
-}
-
-.btn-dock-next.btn-success-state:active {
     transform: scale(0.98) !important;
 }
 
@@ -461,6 +456,7 @@ input[type="radio"] {
 .qc-inspection-bar {
     background: #ffffff;
     border: 1.5px solid #e2e8f0;
+    border-left: 4px solid var(--qc-module-accent, #0f172a);
     border-radius: 12px;
     padding: 0.75rem 1rem;
     display: flex;
@@ -516,7 +512,7 @@ input[type="radio"] {
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: #0284c7;
+    background: var(--qc-module-accent, #0f172a);
     color: #ffffff;
     display: inline-flex;
     align-items: center;
@@ -604,9 +600,9 @@ input[type="radio"] {
 }
 
 .segmented-toggle-btn.active.ok {
-    background: #059669;
+    background: var(--qc-module-accent, #059669);
     color: #ffffff;
-    box-shadow: 0 2px 4px rgba(5, 150, 105, 0.25);
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.18);
 }
 
 .segmented-toggle-btn.active.danger {
@@ -778,9 +774,9 @@ input[type="radio"] {
 .transport-radio-card.active,
 .transport-radio-card.checked,
 .transport-radio-card:has(input:checked) {
-    background: #f0fdf4;
-    border-color: #86efac;
-    box-shadow: 0 2px 6px rgba(22, 163, 74, 0.12);
+    background: var(--qc-module-tint, #f0fdf4);
+    border-color: var(--qc-module-accent, #86efac);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .transport-radio-card.is-danger.active,
@@ -794,7 +790,7 @@ input[type="radio"] {
     width: 18px;
     height: 18px;
     margin-top: 2px;
-    accent-color: #16a34a;
+    accent-color: var(--qc-module-accent, #0f172a) !important;
     cursor: pointer;
     flex-shrink: 0;
 }
@@ -1130,9 +1126,9 @@ input[type="radio"] {
 }
 
 .qc-kondisi-toggle-btn.active.ok {
-    background: #0f172a;
+    background: var(--qc-module-accent, #0f172a);
     color: #ffffff;
-    border-color: #0f172a;
+    border-color: var(--qc-module-accent, #0f172a);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
 }
 
@@ -1187,16 +1183,16 @@ input[type="radio"] {
     margin: 0;
     border-radius: 4px;
     cursor: pointer;
-    accent-color: #059669;
+    accent-color: var(--qc-module-accent, #0f172a);
     flex-shrink: 0;
 }
 
 .qc-check-pill.active-ok,
 .qc-check-pill:has(input[type="checkbox"]:checked) {
-    background: #f0fdf4;
-    border-color: #86efac;
-    color: #166534;
-    box-shadow: 0 1px 3px rgba(22, 163, 74, 0.12);
+    background: var(--qc-module-tint, #f0fdf4);
+    border-color: var(--qc-module-accent, #86efac);
+    color: var(--qc-module-tint-text, #166534);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 .qc-check-pill.is-danger input[type="checkbox"] {
@@ -1753,23 +1749,23 @@ input[type="radio"] {
 
 /* Active State: TERIMA */
 .qc-disposisi-card.active.terima {
-    border-color: #0f172a;
-    background: #ffffff;
+    border-color: var(--qc-module-accent, #0f172a) !important;
+    background: var(--qc-module-tint, #ffffff);
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 .qc-disposisi-card.active.terima .qc-disposisi-title {
-    color: #0f172a;
+    color: var(--qc-module-accent, #0f172a);
     font-weight: 900;
 }
 .qc-disposisi-card.active.terima .qc-disposisi-radio-icon {
-    border-color: #0f172a;
+    border-color: var(--qc-module-accent, #0f172a) !important;
 }
 .qc-disposisi-card.active.terima .qc-disposisi-radio-icon::after {
-    background: #0f172a;
+    background: var(--qc-module-accent, #0f172a) !important;
 }
 .qc-disposisi-card.active.terima .qc-disposisi-status-badge {
-    background: #0f172a;
-    color: #ffffff;
+    background: var(--qc-module-accent, #0f172a) !important;
+    color: #ffffff !important;
 }
 
 /* Active State: TOLAK */

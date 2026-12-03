@@ -105,9 +105,9 @@ body.qc-mobile-body {
 }
 
 .qc-brand-badge {
-    background: #0f172a;
+    background: var(--qc-module-accent, #0f172a);
     color: #ffffff;
-    border: 1px solid #0f172a;
+    border: 1px solid var(--qc-module-accent, #0f172a);
     font-size: 0.65rem;
     font-weight: 800;
     padding: 2px 7px;
@@ -280,14 +280,14 @@ body.qc-mobile-body {
 
 /* Active tab state */
 .qc-nav-item.active {
-    color: #0f172a;
+    color: var(--qc-module-accent, #0f172a);
     font-weight: 800;
-    background: #f1f5f9;
-    border-color: #e2e8f0;
+    background: var(--qc-module-tint, #f1f5f9);
+    border-color: var(--qc-module-tint-border, #e2e8f0);
 }
 
 .qc-nav-item.active .qc-nav-icon {
-    color: #0f172a;
+    color: var(--qc-module-accent, #0f172a);
     transform: translateY(-1px) scale(1.05);
 }
 
@@ -297,7 +297,7 @@ body.qc-mobile-body {
     top: 3px;
     width: 18px;
     height: 3px;
-    background: #0f172a;
+    background: var(--qc-module-accent, #0f172a);
     border-radius: 999px;
 }
 

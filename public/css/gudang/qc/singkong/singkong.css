@@ -1514,8 +1514,8 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
     min-height: 48px !important;
     padding: 0 1.5rem !important;
     flex: 1 !important;
-    border: 1.5px solid #0f172a !important;
-    background: #0f172a !important;
+    border: 1.5px solid var(--qc-module-accent, #0f172a) !important;
+    background: var(--qc-module-accent, #0f172a) !important;
     color: #ffffff !important;
     font-weight: 800 !important;
     font-size: 0.9rem !important;
@@ -1527,15 +1527,15 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
     cursor: pointer !important;
     transition: all 0.15s ease !important;
     user-select: none !important;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2) !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16) !important;
 }
 
 .btn-dock-next:hover,
 .btn-dock-next.btn-finish-state:hover,
 .btn-dock-next.btn-success-state:hover,
 .btn-dock-next.btn-primary-state:hover {
-    background: #1e293b !important;
-    border-color: #1e293b !important;
+    background: var(--qc-module-accent-hover, #1e293b) !important;
+    border-color: var(--qc-module-accent-hover, #1e293b) !important;
     color: #ffffff !important;
 }
 

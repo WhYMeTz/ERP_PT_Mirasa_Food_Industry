@@ -1,4 +1,4 @@
-{{-- 
+﻿{{-- 
   Kartu Shift Kerja, Penomoran Batch & Kemasan Karton
   Partials Blade ERP PT Mirasa Food Industry (Unified Enterprise Grid Layout)
 --}}
@@ -40,7 +40,7 @@
                     <span id="unitKartonSuffix" style="position: absolute; right: 0.65rem; top: 50%; transform: translateY(-50%); font-size: 0.75rem; font-weight: 700; color: #64748b; pointer-events: none;">Box 6 Kg</span>
                 </div>
                 <small style="color: #64748b; font-size: 0.725rem; margin-top: 0.35rem; display: block;">
-                    Berat: <strong id="liveEstimasiKg" style="color: #0284c7;">0.00 Kg</strong> <span id="liveEstimasiDesc">(Netto 6 Kg/Box)</span>
+                    Berat: <strong id="liveEstimasiKg" style="color: #0f172a;">0.00 Kg</strong> <span id="liveEstimasiDesc">(Netto 6 Kg/Box)</span>
                 </small>
             </div>
 
@@ -55,7 +55,7 @@
                     style="font-family: monospace; font-weight: 700; font-size: 0.95rem;" 
                     placeholder="Contoh: 1 (Kosongkan jika non-IFM)"
                     oninput="updateKartonRangeAndBatch()">
-                <small id="kartonSourceInfo" style="color: #0284c7; font-size: 0.725rem; margin-top: 0.35rem; display: block;">
+                <small id="kartonSourceInfo" style="color: #0f172a; font-size: 0.725rem; margin-top: 0.35rem; display: block;">
                     Khusus IFM. Kosongkan jika produksi selain IFM (otomatis format tanggal).
                 </small>
             </div>
@@ -98,7 +98,7 @@
             <div>
                 <label for="exp_date" style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
                     <span>Tgl Kedaluwarsa (Exp)</span>
-                    <span id="expDateBadgeDesc" style="font-size: 0.7rem; color: #0284c7; font-weight: 600;">(Dapat Diedit)</span>
+                    <span id="expDateBadgeDesc" style="font-size: 0.7rem; color: #0f172a; font-weight: 600;">(Dapat Diedit)</span>
                 </label>
                 <input type="date" name="exp_date" id="exp_date" class="form-control" 
                     value="{{ old('exp_date') }}" 

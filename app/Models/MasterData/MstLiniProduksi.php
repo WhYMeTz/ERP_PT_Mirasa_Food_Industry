@@ -2,9 +2,12 @@
 
 namespace App\Models\MasterData;
 
+use App\Models\Gudang\DatPakaiHdr;
+use App\Models\Produksi\DatProduksiHdr;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MstLiniProduksi extends Model
 {
@@ -46,5 +49,15 @@ class MstLiniProduksi extends Model
               ->orWhere('kategori_lini', 'ILIKE', "%{$term}%")
               ->orWhere('keterangan', 'ILIKE', "%{$term}%");
         });
+    }
+
+    public function produksiHeaders(): HasMany
+    {
+        return $this->hasMany(DatProduksiHdr::class, 'lini_id', 'lini_id');
+    }
+
+    public function pemakaianHeaders(): HasMany
+    {
+        return $this->hasMany(DatPakaiHdr::class, 'lini_id', 'lini_id');
     }
 }

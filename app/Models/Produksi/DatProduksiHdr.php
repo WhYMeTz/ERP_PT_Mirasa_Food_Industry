@@ -4,6 +4,7 @@ namespace App\Models\Produksi;
 
 use App\Models\Gudang\DatPakaiHdr;
 use App\Models\MasterData\MstGudang;
+use App\Models\MasterData\MstLiniProduksi;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,7 @@ class DatProduksiHdr extends Model
         'hari_nm',
         'pakai_id',
         'gudang_id',
+        'lini_id',
         'lini_produksi',
         'lokasi_pabrik',
         'bf_aktif_count',
@@ -485,5 +487,25 @@ class DatProduksiHdr extends Model
     public function scopeTimur($query)
     {
         return $query->where('lokasi_pabrik', 'TIMUR');
+    }
+
+    public function lini(): BelongsTo
+    {
+        return $this->belongsTo(MstLiniProduksi::class, 'lini_id', 'lini_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $model) {
+            if (empty($model->lini_id) && !empty($model->lini_produksi)) {
+                $key = strtoupper(trim((string) $model->lini_produksi));
+                $model->lini_id = MstLiniProduksi::where('deleted_st', false)
+                    ->where(function ($q) use ($key) {
+                        $q->whereRaw('UPPER(TRIM(lini_nm)) = ?', [$key])
+                          ->orWhereRaw('UPPER(TRIM(lini_cd)) = ?', [$key]);
+                    })
+                    ->value('lini_id');
+            }
+        });
     }
 }

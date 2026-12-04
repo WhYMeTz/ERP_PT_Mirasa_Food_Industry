@@ -1,4 +1,4 @@
-<div id="wrapperTabelPemakaian" style="margin-top: 1rem; display: none;">
+﻿<div id="wrapperTabelPemakaian" style="margin-top: 1rem; display: none;">
     <div style="border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
         {{-- HEADER RINGKASAN BPPB --}}
         <div style="background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 0.65rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
@@ -11,7 +11,7 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span id="badgeTotalBahanQty" style="font-size: 0.75rem; font-weight: 700; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.2rem 0.6rem; border-radius: 4px;">
+                <span id="badgeTotalBahanQty" style="font-size: 0.75rem; font-weight: 700; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; padding: 0.2rem 0.6rem; border-radius: 4px;">
                     Total: 0,00 KG
                 </span>
             </div>
@@ -45,7 +45,7 @@
                         <td colspan="6" style="padding: 0.85rem 1rem; text-align: center; vertical-align: middle; color: #1e293b; font-size: 0.875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                             Total Akumulasi Bahan:
                         </td>
-                        <td id="tfootTotalQty" style="padding: 0.85rem 0.5rem; text-align: center; vertical-align: middle; color: #0284c7; font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                        <td id="tfootTotalQty" style="padding: 0.85rem 0.5rem; text-align: center; vertical-align: middle; color: #0f172a; font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                             0,00 KG
                         </td>
                         <td style="padding: 0.85rem 0.5rem; text-align: center; vertical-align: middle; color: #64748b; font-size: 0.85rem; font-weight: 600; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * JavaScript Logika Hasil Produksi & Kalkulasi HPP Harian - ERP PT Mirasa
  * Mengatur interaksi Shift A/B, kalkulasi rentang nomor karton, stiker fisik WIP-FCC, dan HPP
  */
@@ -291,9 +291,9 @@
             badgeFgBatch.title = 'Status: Batch Curah Diterbitkan. Klik untuk menangguhkan (Buffer Stock).';
         } else if (batchForItem && batchForItem !== '-') {
             // Biru: Kemasan karton IFM -> Format range
-            badgeFgBatch.style.background = '#f0f9ff';
-            badgeFgBatch.style.color = '#0369a1';
-            badgeFgBatch.style.borderColor = '#bae6fd';
+            badgeFgBatch.style.background = '#f8fafc';
+            badgeFgBatch.style.color = '#334155';
+            badgeFgBatch.style.borderColor = '#cbd5e1';
             badgeFgBatch.style.borderWidth = '1px';
             badgeFgBatch.style.borderStyle = 'solid';
             badgeFgBatch.style.cursor = 'pointer';
@@ -1003,7 +1003,7 @@
         prodNoInput.style.opacity = '0.6';
         if (prodNoHelp) {
             prodNoHelp.style.display = 'block';
-            prodNoHelp.innerHTML = `<span style="color:#0284c7;">⚡ Memeriksa urutan No. PRD (${targetPabrik})...</span>`;
+            prodNoHelp.innerHTML = `<span style="color:#0f172a;">⚡ Memeriksa urutan No. PRD (${targetPabrik})...</span>`;
         }
 
         fetch(`/ajax/generate-code?type=prd&date=${encodeURIComponent(targetDateStr)}&pabrik=${encodeURIComponent(targetPabrik)}`)
@@ -1135,7 +1135,7 @@
                     if (elText && res.tanggal_acuan) {
                         const currentHtml = elText.innerHTML;
                         if (!currentHtml.includes('Acuan BI')) {
-                            elText.innerHTML += ` &bull; <span style="color: #0284c7; font-weight: 600;">(Acuan BI: ${res.tanggal_acuan})</span>`;
+                            elText.innerHTML += ` &bull; <span style="color: #0f172a; font-weight: 600;">(Acuan BI: ${res.tanggal_acuan})</span>`;
                         }
                     }
                 }
@@ -1282,13 +1282,13 @@
             if (lblPuteranTitle) lblPuteranTitle.textContent = 'Karton Reject / Rusak (Ex-IFM)';
             if (badgePuteranDesc) {
                 badgePuteranDesc.innerHTML = 'Limbah Sirkulasi Lunas di IFM';
-                badgePuteranDesc.style.color = '#0284c7';
+                badgePuteranDesc.style.color = '#0f172a';
             }
             if (badgePuteranType) {
                 badgePuteranType.textContent = 'Reject Rp 0';
-                badgePuteranType.style.background = '#f0f9ff';
-                badgePuteranType.style.color = '#0284c7';
-                badgePuteranType.style.borderColor = '#bae6fd';
+                badgePuteranType.style.background = '#f8fafc';
+                badgePuteranType.style.color = '#0f172a';
+                badgePuteranType.style.borderColor = '#cbd5e1';
             }
 
             window.standarHargaKemasan.karton_baru_qty = parseFloat(rates.baru) || 8741;
@@ -2216,7 +2216,7 @@
                         ${isPrimary ? (
                             isPrimaryManual ? `
                                 <div style="font-size: 0.7rem; margin-top: 0.2rem; color: #64748b;">
-                                    <span style="color: #0284c7; font-weight: 700;">Manual</span> &bull; 
+                                    <span style="color: #0f172a; font-weight: 700;">Manual</span> &bull; 
                                     <a href="javascript:void(0)" onclick="resetPrimaryAuto(${it.idx})" style="color: #059669; text-decoration: underline; font-weight: 600;">
                                         Kembalikan ke Auto
                                     </a>
@@ -2316,8 +2316,8 @@
                 matchCount++;
                 opt.text = '[SESUAI LINI] ' + rawOriginal.replace(/^\[SESUAI LINI\]\s*/, '');
                 opt.style.fontWeight = 'bold';
-                opt.style.color = '#0284c7';
-                opt.style.backgroundColor = '#f0f9ff';
+                opt.style.color = '#0f172a';
+                opt.style.backgroundColor = '#f8fafc';
             } else {
                 opt.text = rawOriginal.replace(/^\[SESUAI LINI\]\s*/, '');
                 opt.style.fontWeight = 'normal';
@@ -2330,7 +2330,7 @@
         if (noticeEl) {
             if (currentLini && matchCount > 0) {
                 noticeEl.textContent = `Tersedia ${matchCount} dokumen pengeluaran gudang bertarget ${currentLini} (ditandai [SESUAI LINI]).`;
-                noticeEl.style.color = '#0284c7';
+                noticeEl.style.color = '#0f172a';
                 noticeEl.style.display = 'block';
             } else if (currentLini) {
                 noticeEl.textContent = `Belum ada dokumen pengeluaran gudang khusus untuk ${currentLini}. Anda tetap dapat memilih dokumen lain atau mengisi bahan secara mandiri.`;
@@ -2459,8 +2459,8 @@
                 <tr>
                     <td colspan="9" style="padding: 2.25rem 1rem; text-align: center; background: #ffffff;">
                         <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.65rem;">
-                            <svg class="animate-spin" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #0284c7;">
-                                <circle cx="12" cy="12" r="10" stroke="#bae6fd" stroke-width="2.5"></circle>
+                            <svg class="animate-spin" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #0f172a;">
+                                <circle cx="12" cy="12" r="10" stroke="#cbd5e1" stroke-width="2.5"></circle>
                                 <path d="M12 2a10 10 0 0 1 10 10"></path>
                             </svg>
                             <div>
@@ -2586,12 +2586,12 @@
                         const elSubSTP = document.getElementById('sublabel_foh_sarung_plastik');
                         if (elSubSTP && d.sarung_tangan_plastik_qty > 0) {
                             elSubSTP.innerHTML = `Terdata <strong>${d.sarung_tangan_plastik_qty} unit</strong> di BPPB Gudang ${d.sarung_tangan_plastik_nilai > 0 ? '' : '(sesuai nota belanja)'}`;
-                            elSubSTP.style.color = '#0284c7';
+                            elSubSTP.style.color = '#0f172a';
                         }
                         const elSubSTK = document.getElementById('sublabel_foh_sarung_kain');
                         if (elSubSTK && d.sarung_tangan_kain_qty > 0) {
                             elSubSTK.innerHTML = `Terdata <strong>${d.sarung_tangan_kain_qty} unit</strong> di BPPB Gudang ${d.sarung_tangan_kain_nilai > 0 ? '' : '(sesuai nota belanja)'}`;
-                            elSubSTK.style.color = '#0284c7';
+                            elSubSTK.style.color = '#0f172a';
                         }
 
                         // Auto-fill varietas singkong jika ada
@@ -2620,7 +2620,7 @@
                                 const elLini = document.getElementById('lini_produksi');
                                 const selectedLiniName = elLini?.options[elLini.selectedIndex]?.text || d.tujuan_pemakaian;
                                 noticeEl.innerHTML = `Dokumen <strong>[${d.pakai_no || ''}]</strong> berhasil ditarik: Lini otomatis disinkronkan ke <strong>${selectedLiniName}</strong> dan seluruh rincian bahan terisi lengkap.`;
-                                noticeEl.style.color = '#0284c7';
+                                noticeEl.style.color = '#0f172a';
                             } else {
                                 noticeEl.innerHTML = `Dokumen <strong>[${d.pakai_no || ''}]</strong> berhasil ditarik: Seluruh bahan terisi lengkap. Tujuan dokumen adalah <strong>"${d.tujuan_pemakaian || '-'}"</strong>. Mohon pilih <strong>Lini Produksi</strong> secara manual di bawah.`;
                                 noticeEl.style.color = '#b45309';
@@ -2734,8 +2734,8 @@
                 const setaraKulit = Math.round((itemQty / 0.711) * 100) / 100;
                 konvSubtext = `
                     <div style="margin-top: 0.25rem; display: flex; justify-content: center;">
-                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; background: #eff6ff; color: #0369a1; border: 1px solid #bfdbfe; padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 0.7rem; font-weight: 700; white-space: nowrap;" title="Konversi Setara Kulitan (Faktor 71,1%) untuk Rendemen">
-                            <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; background: #eff6ff; color: #334155; border: 1px solid #bfdbfe; padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 0.7rem; font-weight: 700; white-space: nowrap;" title="Konversi Setara Kulitan (Faktor 71,1%) untuk Rendemen">
+                            <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
                             <span>&asymp; ${formatNumber(setaraKulit, 2)} KG</span>
                             <span style="font-weight: 500; font-size: 0.65rem; color: #64748b;">(Setara Kulitan)</span>
                         </span>
@@ -2752,7 +2752,7 @@
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle;">${gradeHtml}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${it.batch_no || '-'}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle;">
-                        <div style="font-weight: 700; color: #0284c7; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
+                        <div style="font-weight: 700; color: #0f172a; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
                             ${formatNumber(itemQty, 2)} <span style="font-weight: 500; font-size: 0.775rem; color: #64748b;">${it.satuan_cd || 'KG'}</span>
                         </div>
                         ${konvSubtext}
@@ -2989,7 +2989,7 @@
                 <input type="number" step="0.0001" min="0" name="output_items[${idx}][qty_kg]" id="qtyKg_${idx}" class="form-control input-fg-qty-kg calc-trigger" style="text-align: right; font-weight: 700; color: #0f172a; background: #ffffff;" placeholder="0" value="${initial?.qty_kg || ''}" oninput="calcAll()">
             </td>
             <td style="padding: 0.5rem 0.75rem; text-align: right;">
-                <span class="label-fg-porsi" id="porsiFg_${idx}" style="font-weight: 700; font-size: 0.8rem; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
+                <span class="label-fg-porsi" id="porsiFg_${idx}" style="font-weight: 700; font-size: 0.8rem; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
                     0,00%
                 </span>
             </td>
@@ -3181,9 +3181,9 @@
         if (badgeJenis) {
             badgeJenis.textContent = jenis;
             if (jenis === 'WIP') {
-                badgeJenis.style.background = '#e0f2fe';
-                badgeJenis.style.color = '#0369a1';
-                badgeJenis.style.borderColor = '#bae6fd';
+                badgeJenis.style.background = '#f1f5f9';
+                badgeJenis.style.color = '#334155';
+                badgeJenis.style.borderColor = '#cbd5e1';
             } else {
                 badgeJenis.style.background = '#ecfdf5';
                 badgeJenis.style.color = '#065f46';

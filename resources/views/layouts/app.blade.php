@@ -839,6 +839,7 @@
                                     'produksi.packaging.rekap*',
                                     'produksi.packaging.hpp.create',
                                     'produksi.packaging.mobile',
+                                    'produksi.mobile*',
                                     'produksi.rekap*',
                                     'produksi.hpp.create',
                                     'produksi.cng-monitoring*',
@@ -930,6 +931,15 @@
                                                 </li>
                                             @endif
                                             @if (Auth::user()->canAccessProduksi())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('produksi.mobile') }}" target="_blank" class="sb-tree-item sb-tree-mobile {{ request()->routeIs('produksi.mobile*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Form Hasil Produksi HP</span>
+                                                        <span class="sb-pill-hp">HP</span>
+                                                    </a>
+                                                </li>
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.packaging.mobile') }}" target="_blank" class="sb-tree-item sb-tree-mobile {{ request()->routeIs('produksi.packaging.mobile') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">

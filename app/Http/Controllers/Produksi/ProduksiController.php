@@ -75,9 +75,10 @@ class ProduksiController extends Controller
             'kategori'   => $request->input('kategori'),
             'tgl_dari'   => $request->input('tgl_dari'),
             'tgl_sampai' => $request->input('tgl_sampai'),
+            'status'     => $request->input('status'),
             'pabrik'     => $pabrikFilter,
         ];
-        $produksiList = $this->produksiService->getDokumenProduksiList($filters, 20);
+        $produksiList = $this->produksiService->getDokumenProduksiList($filters, 15);
 
         // Hitung total dokumen per lokasi produksi untuk counter tab
         $countTotalAll = DatProduksiHdr::where('deleted_st', false)->count();
@@ -89,16 +90,44 @@ class ProduksiController extends Controller
         $countTotalBarat = $countTotalMfi;
         $countTotalTimur = $countTotalBmb;
 
+        // Hitung jumlah dokumen per status verifikasi (sesuai tab pabrik aktif) untuk badge notifikasi
+        $baseStatusQuery = DatProduksiHdr::where('deleted_st', false);
+        if ($pabrikFilter === 'MFI') {
+            $baseStatusQuery->where(function ($q) {
+                $q->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])->orWhereNull('lokasi_pabrik');
+            });
+        } elseif ($pabrikFilter === 'BMB') {
+            $baseStatusQuery->whereIn('lokasi_pabrik', ['BMB', 'TIMUR']);
+        }
+        $statusCounts = [
+            'ALL'         => (clone $baseStatusQuery)->count(),
+            'BELUM_VERIF' => (clone $baseStatusQuery)->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF'])->count(),
+            'REVISI'      => (clone $baseStatusQuery)->whereHas('details', fn($d) => $d->where('verif_status', 'REVISI'))->count(),
+            'POSTED'      => (clone $baseStatusQuery)->where('status_cd', 'POSTED')->count(),
+        ];
+
+        $creatorIds = collect($produksiList->items())
+            ->pluck('created_by')
+            ->filter(fn($v) => is_numeric($v))
+            ->map(fn($v) => (int) $v)
+            ->unique()
+            ->values();
+        $creatorMap = $creatorIds->isNotEmpty()
+            ? \App\Models\User::whereIn('id', $creatorIds)->pluck('name', 'id')->toArray()
+            : [];
+
         return view('produksi.index', compact(
             'gudangList',
             'filters',
             'produksiList',
             'pabrikFilter',
+            'statusCounts',
             'countTotalAll',
             'countTotalMfi',
             'countTotalBmb',
             'countTotalBarat',
-            'countTotalTimur'
+            'countTotalTimur',
+            'creatorMap'
         ));
     }
 
@@ -369,11 +398,18 @@ class ProduksiController extends Controller
         $selectedProduksiId = $request->input('produksi_id');
 
         // Dokumen produksi fisik yang siap dikalkulasi HPP:
-        // 1. Memiliki kuantitas WIP (total_wip_qty > 0 atau tercatat di outputs)
-        // 2. Belum difinalisasi HPP-nya (total_biaya_produksi <= 0 ATAU komponen energi CNG & TK belum dihitung)
-        // 3. Atau dokumen yang secara eksplisit dipilih via query parameter ($selectedProduksiId)
+        // 1. Sudah terverifikasi penuh oleh gudang (status_cd = POSTED)
+        // 2. Memiliki kuantitas WIP (total_wip_qty > 0 atau tercatat di outputs)
+        // 3. Belum difinalisasi HPP-nya (total_biaya_produksi <= 0 ATAU komponen energi CNG & TK belum dihitung)
+        // 4. Atau dokumen yang secara eksplisit dipilih via query parameter ($selectedProduksiId)
         $produksiList = DatProduksiHdr::with(['gudang', 'outputs'])
             ->where('deleted_st', false)
+            ->where(function ($statusQ) use ($selectedProduksiId) {
+                $statusQ->where('status_cd', 'POSTED');
+                if ($selectedProduksiId) {
+                    $statusQ->orWhere('produksi_id', $selectedProduksiId);
+                }
+            })
             ->where(function ($wipQ) {
                 $wipQ->where('total_wip_qty', '>', 0)
                     ->orWhereHas('outputs', function ($outQ) {
@@ -425,8 +461,18 @@ class ProduksiController extends Controller
             $entitasCd = $isBmb ? 'BMB' : 'MFI';
 
             $totalWip = (float) $docs->sum(function ($p) {
-                $outSum = $p->outputs ? (float) $p->outputs->sum('qty_kg') : 0;
-                return $outSum > 0 ? $outSum : (float) $p->total_wip_qty;
+                if ($p->outputs && $p->outputs->isNotEmpty()) {
+                    $terimaSum = (float) $p->outputs->sum(function ($o) {
+                        $qtySetor = $o->qty_hasil > 0 ? (float) $o->qty_hasil : (float) $o->qty_kg;
+                        if (($o->verif_status ?? '') === 'VERIFIED' && $o->qty_terima_gudang !== null) {
+                            $ratio = ($qtySetor > 0 && (float) $o->qty_kg > 0) ? ((float) $o->qty_kg / $qtySetor) : 1;
+                            return round((float) $o->qty_terima_gudang * $ratio, 2);
+                        }
+                        return (float) $o->qty_kg;
+                    });
+                    if ($terimaSum > 0) return $terimaSum;
+                }
+                return (float) $p->total_wip_qty;
             });
 
             $docNumbers = $docs->pluck('produksi_no')->implode(', ');
@@ -1404,22 +1450,22 @@ class ProduksiController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil produksi ke gudang.');
 
         $validated = $request->validate([
-            'aksi'       => 'nullable|in:VERIFIED,REVISI',
+            'aksi'       => 'nullable|in:VERIFIED,REVISI,PENDING',
             'qty_terima' => 'nullable|numeric|min:0',
             'catatan'    => 'nullable|string|max:500',
         ]);
 
         try {
-            $verifierName = Auth::user()?->karyawan?->karyawan_nm
-                ?? Auth::user()?->nama_lengkap
-                ?? Auth::user()?->username
-                ?? 'PETUGAS GUDANG';
+            $verifierName = $this->resolveVerifierName();
 
             $produksi = $this->produksiService->verifikasiItem($id, $outputId, $validated, $verifierName);
 
-            $msg = ($validated['aksi'] ?? 'VERIFIED') === 'REVISI'
-                ? 'Item ditandai perlu revisi / cek ulang timbangan oleh produksi.'
-                : 'Item hasil produksi berhasil diverifikasi dan ditambahkan ke stok gudang.';
+            $aksi = $validated['aksi'] ?? 'VERIFIED';
+            $msg = match ($aksi) {
+                'REVISI'  => 'Item ditandai perlu revisi / cek ulang timbangan oleh produksi.',
+                'PENDING' => 'Permintaan cek ulang dibatalkan. Status item kembali menunggu verifikasi gudang.',
+                default   => 'Item hasil produksi berhasil diverifikasi dan ditambahkan ke stok gudang.',
+            };
 
             if ($request->wantsJson()) {
                 return response()->json(['status' => 'success', 'message' => $msg, 'data' => $produksi]);
@@ -1446,10 +1492,7 @@ class ProduksiController extends Controller
         ]);
 
         try {
-            $verifierName = Auth::user()?->karyawan?->karyawan_nm
-                ?? Auth::user()?->nama_lengkap
-                ?? Auth::user()?->username
-                ?? 'PETUGAS GUDANG';
+            $verifierName = $this->resolveVerifierName();
 
             $produksi = $this->produksiService->verifikasiSemua($id, $verifierName, $validated['catatan'] ?? null);
             $msg = 'Seluruh item hasil produksi berhasil diverifikasi dan dimasukkan ke stok gudang.';
@@ -1465,6 +1508,15 @@ class ProduksiController extends Controller
             }
             return redirect()->back()->with('error', $e->getMessage());
         }
+    }
+
+    private function resolveVerifierName(): string
+    {
+        $user = Auth::user();
+        return $user?->name
+            ?: ($user?->nama_lengkap
+            ?: ($user?->karyawan?->karyawan_nm
+            ?: ($user?->username ?: 'PETUGAS GUDANG')));
     }
 
     /**

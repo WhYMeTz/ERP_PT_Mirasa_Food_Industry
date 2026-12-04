@@ -510,6 +510,9 @@
         </div>
 
         @auth
+            @php
+                $sbCounts = \App\Services\SidebarBadgeService::getCounts();
+            @endphp
             {{-- SEARCH BAR --}}
             <div class="sb-search-wrap">
                 <div class="sb-search-box" id="sbSearchBox">
@@ -544,11 +547,6 @@
                         @endif
 
                         @if (Auth::user()->canApprovePo())
-                            @php
-                                $execPendingBadge = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
-                                    ->where('status_cd', 'PENDING_APPROVAL')
-                                    ->count();
-                            @endphp
                             <a href="{{ route('gudang.po.approval_center') }}"
                                 class="sb-nav-item sb-nav-approval {{ request()->routeIs('gudang.po.approval_center', 'gudang.po.review') ? 'active' : '' }}"
                                 title="Buka Ruang Kerja Eksekutif / Persetujuan PO">
@@ -557,8 +555,8 @@
                                         d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                                 </svg>
                                 <span class="sb-nav-label">Portal Persetujuan</span>
-                                @if ($execPendingBadge > 0)
-                                    <span class="sb-badge sb-badge-danger">{{ $execPendingBadge }}</span>
+                                @if ($sbCounts['po_pending_approval'] > 0)
+                                    <span class="sb-badge sb-badge-dark">{{ $sbCounts['po_pending_approval'] }}</span>
                                 @endif
                             </a>
                         @endif
@@ -573,6 +571,8 @@
                         {{-- Accordion: Pembelian --}}
                         @if (Auth::user()->canAccessPo() || Auth::user()->canAccessRetur() || Auth::user()->canAccessHutang())
                             @php
+                                $pembelianBadge = (Auth::user()->canAccessPo() ? $sbCounts['po_pending_approval'] : 0)
+                                    + (Auth::user()->canAccessHutang() ? $sbCounts['unbilled_grn'] : 0);
                                 $isPembelianActive = request()->routeIs('gudang.po.*', 'gudang.retur.*')
                                     || (request()->routeIs('keuangan.hutang.*') && !request()->routeIs('keuangan.hutang.create_gas'));
                             @endphp
@@ -583,6 +583,9 @@
                                             d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                     </svg>
                                     <span class="sb-nav-label">Pembelian</span>
+                                    @if ($pembelianBadge > 0)
+                                        <span class="sb-badge sb-badge-dark sb-parent-badge">{{ $pembelianBadge }}</span>
+                                    @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
                                     </svg>
@@ -597,6 +600,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                                                         </svg>
                                                         <span class="sb-tree-label">Purchase Order (PO Beli)</span>
+                                                        @if ($sbCounts['po_pending_approval'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['po_pending_approval'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -617,6 +623,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Faktur Pembelian</span>
+                                                        @if ($sbCounts['unbilled_grn'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['unbilled_grn'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -629,6 +638,8 @@
                         {{-- Accordion: Penerimaan & QC --}}
                         @if (Auth::user()->canAccessQc() || Auth::user()->canAccessTerima())
                             @php
+                                $penerimaanQcBadge = (Auth::user()->canAccessQc() ? $sbCounts['qc_pending'] : 0)
+                                    + (Auth::user()->canAccessTerima() ? $sbCounts['grn_pending_po'] : 0);
                                 $isPenerimaanQcActive = request()->routeIs('qc.inbound.*', 'gudang.terima.*', 'gudang.kemasan-sirkular.*');
                             @endphp
                             <div class="sb-acc {{ $isPenerimaanQcActive ? 'is-open has-active' : '' }}" data-acc-key="penerimaan-qc">
@@ -638,6 +649,9 @@
                                             d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <span class="sb-nav-label">Penerimaan &amp; QC</span>
+                                    @if ($penerimaanQcBadge > 0)
+                                        <span class="sb-badge sb-badge-dark sb-parent-badge">{{ $penerimaanQcBadge }}</span>
+                                    @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
                                     </svg>
@@ -652,6 +666,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
                                                         </svg>
                                                         <span class="sb-tree-label">QC Inbound &amp; Laborat</span>
+                                                        @if ($sbCounts['qc_pending'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['qc_pending'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -662,6 +679,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                                                         </svg>
                                                         <span class="sb-tree-label">Penerimaan Barang (GRN)</span>
+                                                        @if ($sbCounts['grn_pending_po'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['grn_pending_po'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
@@ -806,6 +826,9 @@
                         {{-- Accordion: Produksi --}}
                         @if (Auth::user()->canAccessPemakaian() || Auth::user()->canAccessProduksi())
                             @php
+                                $produksiBadge = (Auth::user()->canAccessPemakaian() ? $sbCounts['spk_draft'] : 0)
+                                    + (Auth::user()->canAccessProduksi() ? ($sbCounts['wip_pending'] + $sbCounts['kemas_operator_submitted']) : 0)
+                                    + (Auth::user()->canCreateProduksi() ? $sbCounts['hpp_pending'] : 0);
                                 $isProduksiActive = request()->routeIs(
                                     'gudang.pemakaian.*',
                                     'produksi.index',
@@ -830,6 +853,9 @@
                                             d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
                                     </svg>
                                     <span class="sb-nav-label">Produksi</span>
+                                    @if ($produksiBadge > 0)
+                                        <span class="sb-badge sb-badge-dark sb-parent-badge">{{ $produksiBadge }}</span>
+                                    @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
                                     </svg>
@@ -844,6 +870,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Pemakaian Bahan (SPK)</span>
+                                                        @if ($sbCounts['spk_draft'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['spk_draft'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -854,6 +883,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Hasil Olahan Masak (WIP)</span>
+                                                        @if ($sbCounts['wip_pending'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['wip_pending'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
@@ -862,6 +894,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                                                         </svg>
                                                         <span class="sb-tree-label">Pengemasan Barang Jadi</span>
+                                                        @if ($sbCounts['kemas_operator_submitted'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['kemas_operator_submitted'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
@@ -880,6 +915,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Kalkulasi &amp; Input HPP</span>
+                                                        @if ($sbCounts['hpp_pending'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['hpp_pending'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
@@ -911,9 +949,8 @@
                         {{-- Accordion: Penjualan --}}
                         @if (Auth::user()->canAccessSo())
                             @php
-                                $pendingShipCount = \App\Models\Penjualan\DatSoHdr::where('deleted_st', false)
-                                    ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
-                                    ->count();
+                                $penjualanBadge = $sbCounts['so_pending_ship']
+                                    + (Auth::user()?->canAccessFaktur() ? $sbCounts['piutang_unpaid'] : 0);
                                 $isPenjualanActive = request()->routeIs(
                                     'penjualan.so.*',
                                     'penjualan.langsung.*',
@@ -931,8 +968,8 @@
                                             d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                                     </svg>
                                     <span class="sb-nav-label">Penjualan</span>
-                                    @if ($pendingShipCount > 0)
-                                        <span class="sb-badge sb-badge-warning sb-parent-badge">{{ $pendingShipCount }}</span>
+                                    @if ($penjualanBadge > 0)
+                                        <span class="sb-badge sb-badge-dark sb-parent-badge">{{ $penjualanBadge }}</span>
                                     @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
@@ -982,8 +1019,8 @@
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
                                                     </svg>
                                                     <span class="sb-tree-label">Pengeluaran Barang (SJ)</span>
-                                                    @if ($pendingShipCount > 0)
-                                                        <span class="sb-badge sb-badge-warning" title="{{ $pendingShipCount }} antrean PO menunggu pengeluaran barang">{{ $pendingShipCount }}</span>
+                                                    @if ($sbCounts['so_pending_ship'] > 0)
+                                                        <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['so_pending_ship'] }} antrean PO menunggu pengeluaran barang">{{ $sbCounts['so_pending_ship'] }}</span>
                                                     @endif
                                                 </a>
                                             </li>
@@ -994,6 +1031,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Faktur Penjualan &amp; Piutang</span>
+                                                        @if ($sbCounts['piutang_unpaid'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['piutang_unpaid'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -1023,6 +1063,9 @@
                         {{-- Accordion: Keuangan (Kasir) --}}
                         @if (Auth::user()->canAccessTransaksiKeuangan())
                             @php
+                                $keuanganBadge = (Auth::user()->canAccessKasMasuk() ? $sbCounts['bkm_draft_jurnal'] : 0)
+                                    + (Auth::user()->canAccessBayarPiutang() ? $sbCounts['piutang_unpaid'] : 0)
+                                    + (Auth::user()->canAccessBayarHutang() ? ($sbCounts['hutang_unpaid'] + $sbCounts['bkk_draft_jurnal']) : 0);
                                 $isKeuanganActive = request()->routeIs(
                                     'keuangan.kas_bank.*',
                                     'keuangan.kas_masuk.*',
@@ -1038,6 +1081,9 @@
                                             d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <span class="sb-nav-label">Keuangan (Kasir)</span>
+                                    @if ($keuanganBadge > 0)
+                                        <span class="sb-badge sb-badge-dark sb-parent-badge">{{ $keuanganBadge }}</span>
+                                    @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
                                     </svg>
@@ -1062,6 +1108,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 13l-3 3m0 0l-3-3m3 3V8m0 13a9 9 0 110-18 9 9 0 010 18z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Kas Masuk (BKM)</span>
+                                                        @if ($sbCounts['bkm_draft_jurnal'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['bkm_draft_jurnal'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -1072,6 +1121,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Terima Pembayaran Customer</span>
+                                                        @if ($sbCounts['piutang_unpaid'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['piutang_unpaid'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -1082,6 +1134,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Bayar Hutang Supplier</span>
+                                                        @if ($sbCounts['hutang_unpaid'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['hutang_unpaid'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
@@ -1090,6 +1145,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3-3m0 0l3 3m-3-3v8m0-13a9 9 0 110 18 9 9 0 010-18z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Kas Keluar Operasional</span>
+                                                        @if ($sbCounts['bkk_draft_jurnal'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['bkk_draft_jurnal'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif
@@ -1102,27 +1160,7 @@
                         {{-- Accordion: Akuntansi --}}
                         @if (Auth::user()->canAccessAkuntansi())
                             @php
-                                $pendingBkkJurnalBadge = \App\Models\Keuangan\DatKasKeluarHdr::where('deleted_st', false)
-                                    ->where('status_cd', 'DRAFT')
-                                    ->whereNull('jurnal_id')
-                                    ->count();
-                                $pendingBkmJurnalBadge = \App\Models\Keuangan\DatKasMasukHdr::where('deleted_st', false)
-                                    ->where('status_cd', 'DRAFT')
-                                    ->whereNull('jurnal_id')
-                                    ->count();
-                                $pendingFakturJurnalBadge = \App\Models\Keuangan\DatHutangHdr::where('deleted_st', false)
-                                    ->where('status_cd', 'DRAFT')
-                                    ->whereNull('jurnal_id')
-                                    ->count();
-                                $totalPendingJurnalBadge = $pendingBkkJurnalBadge + $pendingBkmJurnalBadge + $pendingFakturJurnalBadge;
-                                $billedTerimaIdsNav = \App\Models\Keuangan\DatHutangDtl::where('deleted_st', false)
-                                    ->whereNotNull('terima_id')
-                                    ->pluck('terima_id');
-                                $unbilledGrnBadge = \App\Models\Gudang\DatTerimaHdr::where('deleted_st', false)
-                                    ->where('status_cd', 'COMPLETED')
-                                    ->whereNotIn('terima_id', $billedTerimaIdsNav)
-                                    ->count();
-                                $totalAkuntansiBadge = $totalPendingJurnalBadge + $unbilledGrnBadge;
+                                $akuntansiBadge = Auth::user()->canAccessJurnal() ? $sbCounts['total_pending_jurnal'] : 0;
                                 $isAkuntansiActive = request()->routeIs(
                                     'keuangan.verifikasi_jurnal.*',
                                     'keuangan.hutang.create_gas',
@@ -1144,8 +1182,8 @@
                                             d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                     </svg>
                                     <span class="sb-nav-label">Akuntansi</span>
-                                    @if ($totalAkuntansiBadge > 0)
-                                        <span class="sb-badge sb-badge-danger sb-parent-badge">{{ $totalAkuntansiBadge }}</span>
+                                    @if ($akuntansiBadge > 0)
+                                        <span class="sb-badge sb-badge-dark sb-parent-badge">{{ $akuntansiBadge }}</span>
                                     @endif
                                     <svg class="sb-acc-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 6l6 6-6 6" />
@@ -1161,8 +1199,8 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Verifikasi Jurnal</span>
-                                                        @if ($totalPendingJurnalBadge > 0)
-                                                            <span class="sb-badge sb-badge-danger">{{ $totalPendingJurnalBadge }}</span>
+                                                        @if ($sbCounts['total_pending_jurnal'] > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['total_pending_jurnal'] }}</span>
                                                         @endif
                                                     </a>
                                                 </li>

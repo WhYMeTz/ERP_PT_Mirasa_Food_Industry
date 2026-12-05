@@ -86,6 +86,44 @@ class TerimaBarangController extends Controller
             'direct' => (int) ($rawCounts->direct_grn ?? 0),
         ];
 
+        $poAntreanCount = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
+            ->whereIn('status_cd', ['APPROVED', 'ORDERED', 'PARTIAL'])
+            ->count();
+
+        $idField = $viewType === 'item' ? 'terimadtl_id' : 'terima_id';
+        $statusList = $viewType === 'item'
+            ? $dataList->map(fn ($r) => $r->header?->status_cd ?? '')->implode(',')
+            : $dataList->pluck('status_cd')->implode(',');
+
+        $sig = md5(
+            json_encode($kpiCounts) . '|'
+            . $poAntreanCount . '|'
+            . $viewType . '|'
+            . $dataList->total() . '|'
+            . $dataList->currentPage() . '|'
+            . $dataList->pluck($idField)->implode(',') . '|'
+            . $statusList . '|'
+            . $dataList->max('updated_dt')
+        );
+
+        if ($request->boolean('ajax_refresh')) {
+            if ($request->input('sig') === $sig) {
+                return response()->json([
+                    'changed' => false,
+                    'sig'     => $sig,
+                ]);
+            }
+
+            return response()->json([
+                'changed'         => true,
+                'sig'             => $sig,
+                'html'            => view('gudang.terima.partials.table-content', compact('dataList', 'viewType', 'perPage'))->render(),
+                'kpi_counts'      => $kpiCounts,
+                'grn_pending_po'  => $poAntreanCount,
+                'total'           => $dataList->total(),
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
@@ -95,7 +133,9 @@ class TerimaBarangController extends Controller
             ]);
         }
 
-        return view('gudang.terima.index', compact('dataList', 'gudangList', 'search', 'gudangId', 'viewType', 'kpiCounts', 'hasReject', 'perPage'));
+        $initialSig = $sig;
+
+        return view('gudang.terima.index', compact('dataList', 'gudangList', 'search', 'gudangId', 'viewType', 'kpiCounts', 'hasReject', 'perPage', 'initialSig'));
     }
 
     public function create(Request $request): View

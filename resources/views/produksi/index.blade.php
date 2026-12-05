@@ -32,14 +32,6 @@
             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
             <span>Import Excel</span>
         </button>
-
-        @if(Auth::user()->canCreateProduksi())
-            <a href="{{ route('produksi.create') }}" 
-               class="btn-pill-dark">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>Catat Hasil Produksi</span>
-            </a>
-        @endif
     </div>
 </div>
 
@@ -107,7 +99,7 @@
     </div>
 
     {{-- 3 KARTU METRIK EKSEKUTIF (SUBTOTAL & STOK PRODUKSI LANGSUNG TERBACA DI ATAS) --}}
-    <div class="executive-stat-grid">
+    <div class="executive-stat-grid" id="produksiMetricGrid">
         {{-- METRIK 1: TOTAL DOKUMEN / RINCIAN --}}
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
@@ -223,8 +215,10 @@
                     </span>
                     <input type="text"
                            name="search"
+                           id="produksiSearchInput"
                            value="{{ request('search') }}"
                            placeholder="Cari No. Produksi, Kode/Nama Barang, Batch, Gudang, atau Lini..."
+                           autocomplete="off"
                            class="po-search-input">
                 </div>
 
@@ -270,10 +264,62 @@
             }
             if (val !== 'custom') form.submit();
         }
+
+        (function () {
+            const searchInput = document.getElementById('produksiSearchInput');
+            const filterForm = document.getElementById('produksiFilterForm');
+            if (!searchInput || !filterForm) return;
+
+            let debounceTimer = null;
+            let activeAbort = null;
+
+            async function runLiveSearch() {
+                const tableCard = document.getElementById('produksiTableCard');
+                const metricGrid = document.getElementById('produksiMetricGrid');
+                if (!tableCard) return;
+
+                if (activeAbort) activeAbort.abort();
+                activeAbort = new AbortController();
+
+                const params = new URLSearchParams(new FormData(filterForm));
+                for (const [k, v] of [...params.entries()]) {
+                    if (v === '') params.delete(k);
+                }
+                const targetUrl = filterForm.getAttribute('action') + (params.toString() ? ('?' + params.toString()) : '');
+
+                tableCard.style.opacity = '0.55';
+                tableCard.style.transition = 'opacity 0.15s ease';
+
+                try {
+                    const resp = await fetch(targetUrl, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        signal: activeAbort.signal
+                    });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    const html = await resp.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const nextTable = doc.getElementById('produksiTableCard');
+                    const nextMetrics = doc.getElementById('produksiMetricGrid');
+
+                    if (nextTable) tableCard.innerHTML = nextTable.innerHTML;
+                    if (metricGrid && nextMetrics) metricGrid.innerHTML = nextMetrics.innerHTML;
+                    window.history.replaceState({}, '', targetUrl);
+                } catch (err) {
+                    if (err.name !== 'AbortError') console.error('Live search error:', err);
+                } finally {
+                    tableCard.style.opacity = '1';
+                }
+            }
+
+            searchInput.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(runLiveSearch, 350);
+            });
+        })();
     </script>
 
     {{-- WADAH TABEL UTAMA (SERAGAM DENGAN MODUL LAIN: CARD ENTERPRISE) --}}
-    <div class="card" style="margin-bottom: 1.5rem; overflow: hidden;">
+    <div class="card" id="produksiTableCard" style="margin-bottom: 1.5rem; overflow: hidden;">
         {{-- HEADER TABEL DAFTAR DOKUMEN HASIL PRODUKSI --}}
         <div style="background: #ffffff; padding: 0.85rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -337,16 +383,16 @@
                                             <span class="badge-rework-tag">REWORK</span>
                                         @endif
                                         @if(in_array(strtoupper($prod->lokasi_pabrik ?? 'MFI'), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']))
-                                            <span style="font-size: 0.65rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 800;">BMB</span>
+                                            <span style="font-size: 0.7rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 0.08rem 0.4rem; border-radius: 4px; font-weight: 800;">BMB</span>
                                         @else
-                                            <span style="font-size: 0.65rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 800;">MFI</span>
+                                            <span style="font-size: 0.7rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 0.08rem 0.4rem; border-radius: 4px; font-weight: 800;">MFI</span>
                                         @endif
                                         @if($prod->status_cd === 'PENDING_VERIF')
-                                            <span style="font-size: 0.65rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 700;">Menunggu Gudang</span>
+                                            <span style="font-size: 0.7rem; background: #f59e0b; color: #ffffff; border: 1px solid #d97706; padding: 0.08rem 0.45rem; border-radius: 4px; font-weight: 800;">Menunggu Gudang</span>
                                         @elseif($prod->status_cd === 'PARTIAL_VERIF')
-                                            <span style="font-size: 0.65rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 700;">Verif Sebagian</span>
+                                            <span style="font-size: 0.7rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; padding: 0.08rem 0.45rem; border-radius: 4px; font-weight: 700;">Verif Sebagian</span>
                                         @elseif($prod->status_cd === 'POSTED')
-                                            <span style="font-size: 0.65rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.05rem 0.35rem; border-radius: 3px; font-weight: 700;">Terverifikasi</span>
+                                            <span style="font-size: 0.7rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.08rem 0.45rem; border-radius: 4px; font-weight: 700;">Terverifikasi</span>
                                         @endif
                                     </div>
                                     <div class="prod-doc-meta">
@@ -366,7 +412,7 @@
                                             ? $creatorMap[(int) $rawCreatorIdx]
                                             : ($rawCreatorIdx ?: 'Operator');
                                     @endphp
-                                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.15rem;">
+                                    <div style="font-size: 0.78rem; color: #64748b; margin-top: 0.2rem;">
                                         Input: <strong style="color: #334155; font-weight: 600;">{{ $creatorNameIdx }}</strong>
                                     </div>
                                     @if($prod->po_ifl_no)
@@ -383,7 +429,7 @@
                                     </div>
                                     <div style="margin-top: 0.35rem;">
                                         @if($isPendingBatch)
-                                            <span class="badge-batch-pending" style="font-size: 0.7rem; padding: 0.1rem 0.4rem;" title="Nomor batch persediaan belum diterbitkan">
+                                            <span style="display: inline-block; font-size: 0.74rem; padding: 0.14rem 0.48rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: 700;" title="Nomor batch persediaan belum diterbitkan">
                                                 BATCH BELUM TERBIT
                                             </span>
                                         @else
@@ -447,15 +493,15 @@
                                                             : $qtyKg;
                                                     @endphp
                                                     @if($vItemSts === 'REVISI')
-                                                        <span style="font-size: 0.72rem; color: #b91c1c; font-weight: 600;">Perlu cek ulang</span>
+                                                        <span style="font-size: 0.78rem; color: #b91c1c; font-weight: 600;">Perlu cek ulang</span>
                                                     @elseif($vItemSts === 'PENDING')
-                                                        <span style="font-size: 0.72rem; color: #92400e; font-weight: 600;">Belum masuk stok</span>
+                                                        <span style="font-size: 0.78rem; color: #92400e; font-weight: 600;">Belum masuk stok</span>
                                                     @else
                                                         <span class="badge-stock-pill" title="{{ abs($selisihItem) > 0.0001 ? ('Selisih gudang: ' . ($selisihItem > 0 ? '+' : '') . number_format($selisihItem, 2, ',', '.') . ($item->verif_catatan ? ' — ' . $item->verif_catatan : '')) : 'Jumlah yang diverifikasi masuk ke gudang (kg)' }}">
                                                             {{ number_format($qtyMasukGdgKg, 1, ',', '.') }} kg
                                                         </span>
                                                         @if(abs($selisihItem) > 0.0001)
-                                                            <span style="font-size: 0.72rem; font-weight: 600; color: {{ $selisihItem < 0 ? '#b91c1c' : '#0369a1' }}; margin-left: 0.35rem; white-space: nowrap;" title="{{ $item->verif_catatan ?: 'Selisih penerimaan gudang' }}">
+                                                            <span style="font-size: 0.78rem; font-weight: 600; color: {{ $selisihItem < 0 ? '#b91c1c' : '#0369a1' }}; margin-left: 0.35rem; white-space: nowrap;" title="{{ $item->verif_catatan ?: 'Selisih penerimaan gudang' }}">
                                                                 Selisih {{ $selisihItem > 0 ? '+' : '' }}{{ number_format($selisihItem, 1, ',', '.') }} kg
                                                             </span>
                                                         @endif

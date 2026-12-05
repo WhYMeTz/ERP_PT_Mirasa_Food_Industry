@@ -108,6 +108,10 @@
                                 <span class="mac-po-kv-val" id="pakaiDetailTgl" style="font-weight: 700; color: #0f172a;">-</span>
                             </div>
                             <div class="mac-po-kv-row">
+                                <span class="mac-po-kv-key">Shift:</span>
+                                <span class="mac-po-kv-val" id="pakaiDetailShift" style="font-weight: 700; color: #0f172a;">-</span>
+                            </div>
+                            <div class="mac-po-kv-row">
                                 <span class="mac-po-kv-key">Waktu Input:</span>
                                 <span class="mac-po-kv-val" id="pakaiDetailWaktu" style="color: #475569;">-</span>
                             </div>

@@ -39,56 +39,16 @@
     <form id="formMobileProduksi" action="{{ route('produksi.mobile.store') }}" method="POST" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.05rem; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
         @csrf
 
-        @if($pakaiList->isNotEmpty())
-            <div style="margin-bottom: 0.9rem; padding-bottom: 0.85rem; border-bottom: 1px dashed #cbd5e1;">
-                <label for="mobile_pakai" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Referensi SPK Masak / BPPB (Opsional)</label>
-                <select id="mobile_pakai" name="pakai_id" onchange="onMobileBppbChange(this)" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.88rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;">
-                    <option value="">-- Tanpa Referensi SPK --</option>
-                    @foreach($pakaiList as $pk)
-                        @php
-                            $pkTujuan = strtoupper(($pk->gudangTujuan?->gudang_cd ?? '') . ' ' . ($pk->gudangTujuan?->gudang_nm ?? ''));
-                            $pkAsal = strtoupper(($pk->gudang?->gudang_cd ?? '') . ' ' . ($pk->gudang?->gudang_nm ?? ''));
-                            $pkLoc = strtoupper($pk->lokasi_pabrik ?? '');
-                            $pkPabrik = (str_contains($pkTujuan, 'BMB') || str_contains($pkTujuan, 'BAHTERA') || str_contains($pkAsal, 'BMB') || str_contains($pkAsal, 'BAHTERA') || str_contains(strtoupper($pk->pakai_no ?? ''), 'BMB') || $pkLoc === 'BMB') ? 'BMB' : 'MFI';
-                            $pkGudang = $pk->gudang_tujuan_id ?: $pk->gudang_id;
-                            $pkTgl = $pk->pakai_tgl ? \Carbon\Carbon::parse($pk->pakai_tgl)->format('Y-m-d') : date('Y-m-d');
-                            $pkItems = ($pk->details ?? collect())->map(function ($d) {
-                                $q = (float) ($d->qty_keluar ?? ($d->pakai_qty ?? ($d->qty ?? 0)));
-                                $sat = strtoupper($d->satuan_cd ?? ($d->barang?->satuanDasar?->satuan_cd ?? ''));
-                                return [
-                                    'nama' => $d->barang?->barang_nm ?? '-',
-                                    'qty'  => number_format($q, fmod($q, 1) === 0.0 ? 0 : 2, ',', '.'),
-                                    'sat'  => $sat,
-                                ];
-                            })->values();
-                        @endphp
-                        <option value="{{ $pk->pakai_id }}"
-                            data-pabrik="{{ $pkPabrik }}"
-                            data-tgl="{{ $pkTgl }}"
-                            data-gudang="{{ $pkGudang }}"
-                            data-tujuan="{{ strtoupper($pk->tujuan_pemakaian ?? '') }}"
-                            data-items='@json($pkItems)'
-                            {{ (string) old('pakai_id') === (string) $pk->pakai_id ? 'selected' : '' }}>
-                            {{ $pk->pakai_no }} ({{ \Carbon\Carbon::parse($pk->pakai_tgl)->format('d/m') }} &bull; {{ $pk->tujuan_pemakaian }})
-                        </option>
-                    @endforeach
-                </select>
-                <div id="mobileBppbPreview" style="display: none; margin-top: 0.5rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 0.76rem; color: #334155;">
-                    <div style="font-weight: 700; color: #0f172a; margin-bottom: 0.25rem;">Rincian Bahan Terpakai (BPPB):</div>
-                    <div id="mobileBppbPreviewList" style="display: flex; flex-direction: column; gap: 0.15rem;"></div>
-                </div>
-            </div>
-        @endif
-
         <div class="prod-mob-grid-2">
             <div>
                 <label for="mobile_tgl" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Tanggal <span style="color: #dc2626;">*</span></label>
-                <input type="date" id="mobile_tgl" name="produksi_tgl" value="{{ old('produksi_tgl', date('Y-m-d')) }}" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
+                <input type="date" id="mobile_tgl" name="produksi_tgl" value="{{ old('produksi_tgl', date('Y-m-d')) }}" onchange="matchMobileSpk()" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
             </div>
             <div>
                 <label for="mobile_shift" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Shift <span style="color: #dc2626;">*</span></label>
-                <select id="mobile_shift" name="shift_cd" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
-                    <option value="A" {{ old('shift_cd', 'A') === 'A' ? 'selected' : '' }}>Shift A</option>
+                <select id="mobile_shift" name="shift_cd" onchange="matchMobileSpk()" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
+                    <option value="">-- Pilih Shift --</option>
+                    <option value="A" {{ old('shift_cd') === 'A' ? 'selected' : '' }}>Shift A</option>
                     <option value="B" {{ old('shift_cd') === 'B' ? 'selected' : '' }}>Shift B</option>
                 </select>
             </div>
@@ -98,13 +58,15 @@
             <div>
                 <label for="mobile_pabrik" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Lokasi Pabrik <span style="color: #dc2626;">*</span></label>
                 <select id="mobile_pabrik" name="lokasi_pabrik" onchange="onMobilePabrikChange(this.value)" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
-                    <option value="MFI" {{ old('lokasi_pabrik', 'MFI') === 'MFI' ? 'selected' : '' }}>MFI (Barat)</option>
+                    <option value="">-- Pilih Lokasi Pabrik --</option>
+                    <option value="MFI" {{ old('lokasi_pabrik') === 'MFI' ? 'selected' : '' }}>MFI (Barat)</option>
                     <option value="BMB" {{ old('lokasi_pabrik') === 'BMB' ? 'selected' : '' }}>BMB (Timur)</option>
                 </select>
             </div>
             <div>
                 <label for="mobile_lini" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Lini Produksi <span style="color: #dc2626;">*</span></label>
-                <select id="mobile_lini" name="lini_produksi" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
+                <select id="mobile_lini" name="lini_produksi" onchange="matchMobileSpk()" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
+                    <option value="">-- Pilih Lini Produksi --</option>
                     @foreach($liniList as $lini)
                         <option value="{{ $lini->lini_nm }}" {{ old('lini_produksi') === $lini->lini_nm ? 'selected' : '' }}>
                             {{ $lini->lini_nm }}
@@ -114,8 +76,14 @@
             </div>
         </div>
 
+        {{-- AUTO-MATCH SPK MASAK / BPPB DARI GUDANG (WAJIB) --}}
+        <input type="hidden" name="pakai_id" id="mobile_pakai_id" value="{{ old('pakai_id') }}" required>
+        <div id="mobileAutoSpkCard" style="margin-bottom: 0.9rem; border-radius: 10px; padding: 0.7rem 0.85rem; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 0.78rem; color: #334155;">
+            Mencocokkan SPK Masak / BPPB dari Gudang...
+        </div>
+
         <div style="margin-bottom: 0.85rem;">
-            <label for="mobile_gudang" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Gudang Tujuan Setoran <span style="color: #dc2626;">*</span></label>
+            <label for="mobile_gudang" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Gudang Simpan <span style="color: #dc2626;">*</span></label>
             @php
                 $defaultGudangId = old('gudang_id') ?: ($gudangList->first(fn($g) => str_contains(strtoupper($g->gudang_nm), 'MIRASA'))?->gudang_id ?? $gudangList->first()?->gudang_id);
             @endphp
@@ -135,6 +103,9 @@
         <div style="border-top: 1px dashed #cbd5e1; padding-top: 0.95rem; margin-bottom: 0.85rem;">
             <div style="margin-bottom: 0.65rem;">
                 <span style="font-size: 0.85rem; font-weight: 800; color: #0f172a;">Hasil Timbangan (WIP Utama, Berko, Lengket) <span style="color: #dc2626;">*</span></span>
+                <div style="margin-top: 0.35rem; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.45rem 0.65rem; font-size: 0.74rem; color: #92400e; line-height: 1.4;">
+                    <strong>Catatan:</strong> Masukkan <strong>semua hasil masak sekaligus</strong> dalam satu pengiriman (produk utama beserta ikutannya seperti <strong>Berko, Lengket, dan Remahan</strong>). Klik <strong>+ Tambah Item Lainnya</strong> di bawah untuk menambah baris.
+                </div>
             </div>
 
             <div id="mobileWipRows" style="display: flex; flex-direction: column; gap: 0.65rem;">
@@ -367,10 +338,11 @@
 
     function onMobilePabrikChange(pabrik) {
         const gdgSel = document.getElementById('mobile_gudang');
-        if (gdgSel) {
+        if (gdgSel && pabrik) {
             const targetOpt = Array.from(gdgSel.options).find(o => o.dataset.pabrik === pabrik);
             if (targetOpt) gdgSel.value = targetOpt.value;
         }
+        matchMobileSpk();
     }
 
     function onMobileGudangChange(gdgSel) {
@@ -378,77 +350,136 @@
         const pabrikSel = document.getElementById('mobile_pabrik');
         if (opt && opt.dataset.pabrik && pabrikSel) {
             pabrikSel.value = opt.dataset.pabrik;
+            matchMobileSpk();
         }
     }
 
-    function onMobileBppbChange(sel) {
-        const box = document.getElementById('mobileBppbPreview');
-        const list = document.getElementById('mobileBppbPreviewList');
-        if (!box || !list || !sel) return;
+    let mobileMatchedSpks = [];
 
-        const opt = sel.options[sel.selectedIndex];
-        if (!sel.value || !opt) {
-            box.style.display = 'none';
-            list.innerHTML = '';
-            return;
-        }
-
-        // Auto-tarik Tanggal, Lokasi Pabrik, Gudang Tujuan & Lini Produksi dari data BPPB
-        const tglEl = document.getElementById('mobile_tgl');
-        if (tglEl && opt.dataset.tgl) tglEl.value = opt.dataset.tgl;
-
-        const pabrikSel = document.getElementById('mobile_pabrik');
-        if (pabrikSel && opt.dataset.pabrik) {
-            pabrikSel.value = opt.dataset.pabrik;
-        }
+    function applyMatchedSpk(spk) {
+        const hid = document.getElementById('mobile_pakai_id');
+        if (!hid || !spk) return;
+        hid.value = spk.pakai_id;
 
         const gdgSel = document.getElementById('mobile_gudang');
-        if (gdgSel) {
-            const directGdg = opt.dataset.gudang && Array.from(gdgSel.options).find(o => String(o.value) === String(opt.dataset.gudang));
-            if (directGdg) {
-                gdgSel.value = directGdg.value;
-            } else if (opt.dataset.pabrik) {
-                const matchPabrik = Array.from(gdgSel.options).find(o => o.dataset.pabrik === opt.dataset.pabrik);
-                if (matchPabrik) gdgSel.value = matchPabrik.value;
-            }
+        if (gdgSel && spk.gudang_tujuan_id) {
+            const matchGdg = Array.from(gdgSel.options).find(o => String(o.value) === String(spk.gudang_tujuan_id));
+            if (matchGdg) gdgSel.value = matchGdg.value;
         }
-
-        const liniSel = document.getElementById('mobile_lini');
-        const tujuan = (opt.dataset.tujuan || '').toUpperCase();
-        if (liniSel && tujuan) {
-            const matchedLini = Array.from(liniSel.options).find(o => {
-                const val = o.value.toUpperCase();
-                const shortKey = val.replace(/^PRODUKSI\s+/, '').trim();
-                return tujuan === val || tujuan.includes(val) || (shortKey && tujuan.includes(shortKey));
-            });
-            if (matchedLini) liniSel.value = matchedLini.value;
+        const btn = document.getElementById('btnSubmitMobile');
+        if (btn) {
+            btn.disabled = false;
+            btn.style.opacity = '1';
+            btn.style.cursor = 'pointer';
         }
+    }
 
-        if (!opt.dataset.items) {
-            box.style.display = 'none';
-            list.innerHTML = '';
+    function selectMatchedSpk(pakaiId) {
+        const found = mobileMatchedSpks.find(s => String(s.pakai_id) === String(pakaiId));
+        if (found) applyMatchedSpk(found);
+    }
+
+    function renderMatchedSpkItems(items) {
+        if (!Array.isArray(items) || items.length === 0) return '<div style="color:#64748b;">Tidak ada rincian bahan.</div>';
+        return items.map(it =>
+            `<div style="display:flex;justify-content:space-between;gap:0.5rem;"><span>&bull; ${it.nama}</span><strong>${it.qty} ${it.sat}</strong></div>`
+        ).join('');
+    }
+
+    async function matchMobileSpk() {
+        const card = document.getElementById('mobileAutoSpkCard');
+        const hid = document.getElementById('mobile_pakai_id');
+        const btn = document.getElementById('btnSubmitMobile');
+        const tgl = document.getElementById('mobile_tgl')?.value || '';
+        const shift = document.getElementById('mobile_shift')?.value || '';
+        const pabrik = document.getElementById('mobile_pabrik')?.value || '';
+        const lini = document.getElementById('mobile_lini')?.value || '';
+        if (!card || !hid) return;
+
+        hid.value = '';
+        if (btn) {
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
+            btn.style.cursor = 'not-allowed';
+        }
+        if (!tgl || !shift || !pabrik || !lini) {
+            card.style.background = '#f8fafc';
+            card.style.borderColor = '#cbd5e1';
+            card.style.color = '#475569';
+            card.innerHTML = 'Silakan pilih <strong>Shift</strong>, <strong>Lokasi Pabrik</strong>, dan <strong>Lini Produksi</strong> untuk mencocokkan SPK Masak / BPPB dari Gudang secara otomatis.';
             return;
         }
+        card.style.background = '#f8fafc';
+        card.style.borderColor = '#cbd5e1';
+        card.style.color = '#334155';
+        card.innerHTML = 'Mencocokkan SPK Masak / BPPB dari Gudang...';
 
         try {
-            const items = JSON.parse(opt.dataset.items);
-            if (!Array.isArray(items) || items.length === 0) {
-                box.style.display = 'none';
-                list.innerHTML = '';
+            const url = `{{ route('produksi.mobile.match-spk') }}?tanggal=${encodeURIComponent(tgl)}&shift_cd=${encodeURIComponent(shift)}&lokasi_pabrik=${encodeURIComponent(pabrik)}&lini_produksi=${encodeURIComponent(lini)}`;
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            const json = await res.json();
+            mobileMatchedSpks = Array.isArray(json.matched) ? json.matched : [];
+
+            if (mobileMatchedSpks.length === 0) {
+                card.style.background = '#fef2f2';
+                card.style.borderColor = '#fecaca';
+                card.style.color = '#991b1b';
+                card.innerHTML = `
+                    <div style="font-weight:800;margin-bottom:0.2rem;">SPK Masak / BPPB Belum Ditemukan</div>
+                    <div style="line-height:1.4;">Belum ada pengeluaran bahan dari Gudang untuk <strong>${tgl}</strong> &bull; <strong>Shift ${shift}</strong> &bull; <strong>${pabrik}</strong> &bull; <strong>${lini}</strong>. Hubungi admin gudang terlebih dahulu agar <em>traceability</em> terjaga.</div>
+                `;
                 return;
             }
-            list.innerHTML = items.map(it =>
-                `<div style="display: flex; justify-content: space-between; gap: 0.5rem;"><span>&bull; ${it.nama}</span><strong>${it.qty} ${it.sat}</strong></div>`
-            ).join('');
-            box.style.display = 'block';
-        } catch (e) {
-            box.style.display = 'none';
+
+            if (mobileMatchedSpks.length === 1) {
+                const spk = mobileMatchedSpks[0];
+                applyMatchedSpk(spk);
+                card.style.background = '#ecfdf5';
+                card.style.borderColor = '#a7f3d0';
+                card.style.color = '#065f46';
+                card.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                        <span style="font-weight:800;">Terhubung Otomatis: ${spk.pakai_no}</span>
+                        <span style="font-size:0.68rem;font-weight:700;padding:0.1rem 0.45rem;border-radius:9999px;background:#ffffff;border:1px solid #a7f3d0;color:#047857;">${spk.status_label}</span>
+                    </div>
+                    <div style="background:#ffffff;border:1px solid #d1fae5;border-radius:8px;padding:0.45rem 0.65rem;color:#334155;display:flex;flex-direction:column;gap:0.15rem;">
+                        ${renderMatchedSpkItems(spk.items)}
+                    </div>
+                `;
+                return;
+            }
+
+            // Jika ada lebih dari 1 BPPB yang cocok di kombinasi yang sama
+            const first = mobileMatchedSpks[0];
+            applyMatchedSpk(first);
+            card.style.background = '#fffbeb';
+            card.style.borderColor = '#fcd34d';
+            card.style.color = '#92400e';
+            card.innerHTML = `
+                <div style="font-weight:800;margin-bottom:0.35rem;">Ditemukan ${mobileMatchedSpks.length} SPK / BPPB Cocok (Pilih salah satu):</div>
+                <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                    ${mobileMatchedSpks.map((spk, idx) => `
+                        <label style="display:block;background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:0.45rem 0.6rem;cursor:pointer;color:#0f172a;">
+                            <div style="display:flex;align-items:center;gap:0.4rem;font-weight:700;margin-bottom:0.2rem;">
+                                <input type="radio" name="matched_spk_pick" value="${spk.pakai_id}" ${idx === 0 ? 'checked' : ''} onchange="selectMatchedSpk(this.value)">
+                                <span>${spk.pakai_no}</span>
+                                <span style="margin-left:auto;font-size:0.68rem;color:#64748b;">${spk.status_label}</span>
+                            </div>
+                            <div style="font-size:0.72rem;color:#475569;padding-left:1.15rem;">${renderMatchedSpkItems(spk.items)}</div>
+                        </label>
+                    `).join('')}
+                </div>
+            `;
+        } catch (err) {
+            card.style.background = '#fef2f2';
+            card.style.borderColor = '#fecaca';
+            card.style.color = '#991b1b';
+            card.innerHTML = 'Gagal memeriksa SPK Masak / BPPB. Periksa koneksi lalu coba lagi.';
         }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        const bppbSel = document.getElementById('mobile_pakai');
-        if (bppbSel && bppbSel.value) onMobileBppbChange(bppbSel);
+        matchMobileSpk();
     });
 
     function syncMobileQtyKg(el) {
@@ -528,6 +559,12 @@
     document.getElementById('formMobileProduksi').addEventListener('submit', async function(e) {
         if (dupConfirmed) return;
         e.preventDefault();
+
+        const pakaiHid = document.getElementById('mobile_pakai_id');
+        if (!pakaiHid || !pakaiHid.value) {
+            alert('SPK Masak / BPPB dari Gudang belum ditemukan untuk kombinasi Tanggal, Shift, Pabrik, dan Lini ini.');
+            return;
+        }
 
         const rows = document.querySelectorAll('#mobileWipRows .mobile-wip-row');
         for (let i = 0; i < rows.length; i++) {

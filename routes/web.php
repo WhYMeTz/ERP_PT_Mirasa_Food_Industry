@@ -276,6 +276,13 @@ Route::middleware('auth')->group(function () {
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');
+        Route::get('po/approval-center/selisih-produksi-gudang', [PoApprovalController::class, 'selisihProduksiPage'])
+            ->name('po.approval_center.selisih_produksi_page');
+        Route::get('po/approval-center/selisih-produksi', [PoApprovalController::class, 'selisihProduksi'])
+            ->name('po.approval_center.selisih_produksi');
+        Route::post('po/approval-center/selisih-produksi/{outputId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihDitinjau'])
+            ->name('po.approval_center.selisih_produksi_review')
+            ->whereNumber('outputId');
 
         // Purchase Order (PO): Create & Manage (Berdasarkan izin 'po_create')
         Route::post('po/{id}/cancel', [PoController::class, 'cancel'])
@@ -503,6 +510,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('role:produksi_create');
         Route::get('/mobile', [ProduksiController::class, 'mobileCreate'])->name('mobile')->middleware('role:produksi_create');
         Route::post('/mobile', [ProduksiController::class, 'mobileStore'])->name('mobile.store')->middleware('role:produksi_create');
+        Route::get('/mobile/match-spk', [ProduksiController::class, 'mobileMatchSpk'])->name('mobile.match-spk')->middleware('role:produksi_create');
         Route::get('/mobile/riwayat', [ProduksiController::class, 'mobileRiwayat'])->name('mobile.riwayat')->middleware('role:produksi_create');
         Route::get('/mobile/check-duplicate', [ProduksiController::class, 'mobileCheckDuplicate'])->name('mobile.check-duplicate')->middleware('role:produksi_create');
         Route::get('/rework/create', [ProduksiController::class, 'createRework'])->name('rework.create')->middleware('role:produksi_create');

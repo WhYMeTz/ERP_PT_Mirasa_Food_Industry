@@ -362,6 +362,7 @@ class PemakaianService
             $header = DatPakaiHdr::create([
                 'pakai_no'         => $pakaiNo,
                 'pakai_tgl'        => $data['pakai_tgl'] ?? date('Y-m-d'),
+                'shift_cd'         => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : 'A',
                 'gudang_id'        => $gudangId,
                 'gudang_tujuan_id' => $gudangTujuanId,
                 'lokasi_pabrik'    => $lokasiPabrik,
@@ -500,6 +501,7 @@ class PemakaianService
 
             $headerUpdateData = [
                 'pakai_tgl'          => $data['pakai_tgl'] ?? $header->pakai_tgl,
+                'shift_cd'           => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : $header->shift_cd,
                 'gudang_id'          => $gudangId,
                 'gudang_tujuan_id'   => $gudangTujuanId,
                 'produksi_id'        => !empty($data['produksi_id']) ? (int) $data['produksi_id'] : null,

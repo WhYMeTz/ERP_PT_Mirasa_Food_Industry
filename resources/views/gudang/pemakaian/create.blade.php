@@ -99,12 +99,23 @@
                 <small id="pakai_no_help" class="toolbar-help-text" style="display: none;"></small>
             </div>
 
-            {{-- KOLOM 2: TANGGAL FISIK --}}
+            {{-- KOLOM 2: TANGGAL PRODUKSI --}}
             <div class="toolbar-field-col">
                 <label for="pakai_tgl" class="toolbar-label">
-                    <span>Tanggal Fisik</span> <span style="color:#ef4444;">*</span>
+                    <span>Tanggal Produksi</span> <span style="color:#ef4444;">*</span>
                 </label>
                 <input type="date" id="pakai_tgl" name="pakai_tgl" value="{{ old('pakai_tgl', date('Y-m-d')) }}" class="toolbar-input" required>
+            </div>
+
+            {{-- KOLOM 2B: SHIFT PRODUKSI --}}
+            <div class="toolbar-field-col">
+                <label for="shift_cd" class="toolbar-label">
+                    <span>Shift</span> <span style="color:#ef4444;">*</span>
+                </label>
+                <select name="shift_cd" id="shift_cd" class="toolbar-select" required>
+                    <option value="A" {{ old('shift_cd', 'A') === 'A' ? 'selected' : '' }}>Shift A</option>
+                    <option value="B" {{ old('shift_cd') === 'B' ? 'selected' : '' }}>Shift B</option>
+                </select>
             </div>
 
             {{-- KOLOM 3: GUDANG ASAL --}}
@@ -128,13 +139,13 @@
                 @endif
             </div>
 
-            {{-- KOLOM 4: LOKASI GUDANG / PABRIK PRODUKSI --}}
+            {{-- KOLOM 4: PABRIK TUJUAN --}}
             <div class="toolbar-field-col">
                 <label for="gudang_tujuan_id" class="toolbar-label">
-                    <span>Gudang / Pabrik Tujuan</span>
+                    <span>Pabrik Tujuan</span> <span style="color:#ef4444;">*</span>
                 </label>
-                <select name="gudang_tujuan_id" id="gudang_tujuan_id" class="toolbar-select" onchange="onGudangTujuanChanged(this)">
-                    <option value="">-- Pilih Gudang Produksi --</option>
+                <select name="gudang_tujuan_id" id="gudang_tujuan_id" class="toolbar-select" required onchange="onGudangTujuanChanged(this)">
+                    <option value="">-- Pilih Pabrik Tujuan --</option>
                     @foreach ($allGudangs as $gdgTujuan)
                         <option value="{{ $gdgTujuan->gudang_id }}" {{ old('gudang_tujuan_id') == $gdgTujuan->gudang_id ? 'selected' : '' }}>
                             {{ $gdgTujuan->gudang_nm }} [{{ $gdgTujuan->gudang_cd }}]

@@ -2387,25 +2387,37 @@ class ProduksiService
 
                 $selisih = round($qtyTerima - $qtySetor, 4);
 
+                $terbitkanBatch = array_key_exists('terbitkan_batch', $payload) ? (bool) $payload['terbitkan_batch'] : true;
+                $batchTglInput = !empty($payload['batch_tgl']) ? (string) $payload['batch_tgl'] : null;
+                $expDateInput = !empty($payload['exp_date']) ? (string) $payload['exp_date'] : null;
+
                 $detail->verif_status = 'VERIFIED';
                 $detail->qty_terima_gudang = $qtyTerima;
                 $detail->selisih_qty = $selisih;
                 $detail->verif_by = $verifierName;
                 $detail->verif_at = now();
                 $detail->verif_catatan = $catatan;
-                $detail->batch_no = $this->resolveBatchOnVerification($produksi, $detail, $qtyTerima);
+                $detail->batch_no = $terbitkanBatch
+                    ? $this->resolveBatchOnVerification($produksi, $detail, $qtyTerima, $batchTglInput)
+                    : (!empty($detail->batch_no) ? $detail->batch_no : 'BELUM TERBIT');
                 $detail->save();
 
-                if ($qtyTerima > 0) {
-                    $tgl = Carbon::parse($produksi->produksi_tgl)->toDateString();
-                    $liniUpper = strtoupper((string) ($produksi->lini_produksi ?? ''));
-                    $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'IFL');
-                    $expiredDate = !empty($produksi->exp_date)
+                $tgl = Carbon::parse($batchTglInput ?: $produksi->produksi_tgl)->toDateString();
+                $liniUpper = strtoupper((string) ($produksi->lini_produksi ?? ''));
+                $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'IFL');
+                $expiredDate = $expDateInput
+                    ? Carbon::parse($expDateInput)->toDateString()
+                    : (!empty($produksi->exp_date)
                         ? Carbon::parse($produksi->exp_date)->toDateString()
                         : ($isIfm
                             ? Carbon::parse($tgl)->addMonths(6)->toDateString()
-                            : Carbon::parse($tgl)->addYear()->subDay()->toDateString());
+                            : Carbon::parse($tgl)->addYear()->subDay()->toDateString()));
 
+                if ($terbitkanBatch && $expDateInput) {
+                    $produksi->exp_date = $expiredDate;
+                }
+
+                if ($qtyTerima > 0) {
                     $this->stokService->addStock(
                         (int) $produksi->gudang_id,
                         (int) $detail->barang_id,
@@ -2427,9 +2439,9 @@ class ProduksiService
     /**
      * Verifikasi sekaligus semua item output WIP yang masih PENDING/REVISI pada 1 dokumen produksi.
      */
-    public function verifikasiSemua(int $produksiId, string $verifierName, ?string $catatan = null): DatProduksiHdr
+    public function verifikasiSemua(int $produksiId, string $verifierName, ?string $catatan = null, bool $terbitkanBatch = true, ?string $batchTgl = null, ?string $expDate = null): DatProduksiHdr
     {
-        return DB::transaction(function () use ($produksiId, $verifierName, $catatan) {
+        return DB::transaction(function () use ($produksiId, $verifierName, $catatan, $terbitkanBatch, $batchTgl, $expDate) {
             $produksi = DatProduksiHdr::where('produksi_id', $produksiId)
                 ->where('deleted_st', false)
                 ->firstOrFail();
@@ -2443,14 +2455,20 @@ class ProduksiService
                 throw new Exception('Seluruh item pada dokumen produksi ini sudah diverifikasi.');
             }
 
-            $tgl = Carbon::parse($produksi->produksi_tgl)->toDateString();
+            $tgl = Carbon::parse($batchTgl ?: $produksi->produksi_tgl)->toDateString();
             $liniUpper = strtoupper((string) ($produksi->lini_produksi ?? ''));
             $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'IFL');
-            $expiredDate = !empty($produksi->exp_date)
-                ? Carbon::parse($produksi->exp_date)->toDateString()
-                : ($isIfm
-                    ? Carbon::parse($tgl)->addMonths(6)->toDateString()
-                    : Carbon::parse($tgl)->addYear()->subDay()->toDateString());
+            $expiredDate = !empty($expDate)
+                ? Carbon::parse($expDate)->toDateString()
+                : (!empty($produksi->exp_date)
+                    ? Carbon::parse($produksi->exp_date)->toDateString()
+                    : ($isIfm
+                        ? Carbon::parse($tgl)->addMonths(6)->toDateString()
+                        : Carbon::parse($tgl)->addYear()->subDay()->toDateString()));
+
+            if ($terbitkanBatch && !empty($expDate)) {
+                $produksi->exp_date = $expiredDate;
+            }
 
             foreach ($pendingItems as $detail) {
                 $qtySetor = $detail->qty_hasil > 0 ? (float) $detail->qty_hasil : (float) $detail->qty_kg;
@@ -2461,7 +2479,9 @@ class ProduksiService
                 $detail->verif_by = $verifierName;
                 $detail->verif_at = now();
                 $detail->verif_catatan = $catatan;
-                $detail->batch_no = $this->resolveBatchOnVerification($produksi, $detail, $qtySetor);
+                $detail->batch_no = $terbitkanBatch
+                    ? $this->resolveBatchOnVerification($produksi, $detail, $qtySetor, $batchTgl)
+                    : (!empty($detail->batch_no) ? $detail->batch_no : 'BELUM TERBIT');
                 $detail->save();
 
                 if ($qtySetor > 0) {
@@ -2486,7 +2506,7 @@ class ProduksiService
     /**
      * Terbitkan nomor batch otomatis saat Gudang memverifikasi item WIP jika batch masih BELUM TERBIT / PENDING.
      */
-    protected function resolveBatchOnVerification(DatProduksiHdr $produksi, DatProduksiDtl $detail, float $qtyTerima): string
+    protected function resolveBatchOnVerification(DatProduksiHdr $produksi, DatProduksiDtl $detail, float $qtyTerima, ?string $batchTgl = null): string
     {
         $currentBatch = trim((string) ($detail->batch_no ?? ''));
         if ($currentBatch !== '' && !in_array(strtoupper($currentBatch), ['BELUM TERBIT', 'PENDING', '-'])) {
@@ -2500,7 +2520,7 @@ class ProduksiService
         $isKartonUnit = in_array($satuanCd, ['BOX', 'KARTON', 'CTN', 'DOS', 'DUS']);
         $isIfmKarton = (str_contains($bCd, 'FCC') || str_contains($bCd, 'IFM') || str_contains($bNm, 'IFM')) && $isKartonUnit && $qtyTerima > 0;
 
-        $tgl = Carbon::parse($produksi->produksi_tgl)->toDateString();
+        $tgl = Carbon::parse($batchTgl ?: $produksi->produksi_tgl)->toDateString();
 
         if ($isIfmKarton) {
             $shift = strtoupper($produksi->shift_cd ?: 'A');
@@ -2566,10 +2586,11 @@ class ProduksiService
             $pakaiHdr = DatPakaiHdr::find($produksi->pakai_id);
             if ($pakaiHdr && $pakaiHdr->status_st === 'DRAFT') {
                 $pakaiHdr->update([
-                    'status_st'  => 'POSTED',
-                    'posted_at'  => now(),
-                    'posted_by'  => $verifierName,
-                    'updated_by' => $verifierName,
+                    'status_st'   => 'POSTED',
+                    'produksi_id' => $pakaiHdr->produksi_id ?: $produksi->produksi_id,
+                    'posted_at'   => now(),
+                    'posted_by'   => $verifierName,
+                    'updated_by'  => $verifierName,
                 ]);
             }
         }

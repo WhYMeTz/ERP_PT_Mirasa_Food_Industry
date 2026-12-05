@@ -1027,6 +1027,7 @@
         <form id="formVerifWipItem" method="POST">
             @csrf
             <input type="hidden" name="aksi" id="verifItemAksi" value="VERIFIED">
+            <div id="verifItemFormStep">
             <div style="padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
                 <div>
                     <div style="font-size: 0.75rem; color: #64748b;">Nama Barang / Output WIP</div>
@@ -1046,6 +1047,41 @@
                     <label for="verifItemCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Timbangan (Opsional)</label>
                     <textarea name="catatan" id="verifItemCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan aktual berko kurang 2 kg"></textarea>
                 </div>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;">
+                    <input type="hidden" name="terbitkan_batch" value="0">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+                        <input type="checkbox" name="terbitkan_batch" id="verifItemTerbitkanBatch" value="1" checked onchange="updateVerifItemBatchHint()" style="width: 16px; height: 16px; accent-color: #0f172a; cursor: pointer;">
+                        <span>Sekaligus terbitkan Nomor Batch otomatis</span>
+                    </label>
+                    @php
+                        $verifDefaultTgl = \Carbon\Carbon::parse($produksi->produksi_tgl)->format('Y-m-d');
+                        $verifDefaultExp = !empty($produksi->exp_date)
+                            ? \Carbon\Carbon::parse($produksi->exp_date)->format('Y-m-d')
+                            : \Carbon\Carbon::parse($produksi->produksi_tgl)->addYear()->format('Y-m-d');
+                    @endphp
+                    <div id="verifItemBatchFields" style="display: flex; flex-direction: column; gap: 0.55rem; padding-top: 0.35rem; border-top: 1px dashed #cbd5e1;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                            <div>
+                                <label for="verifItemBatchTgl" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Rilis / Produksi</label>
+                                <input type="date" name="batch_tgl" id="verifItemBatchTgl" value="{{ $verifDefaultTgl }}" onchange="onVerifBatchTglChange('Item')" class="form-control" style="font-size: 0.82rem; font-weight: 600;">
+                            </div>
+                            <div>
+                                <label for="verifItemExpDate" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Kedaluwarsa (Exp)</label>
+                                <input type="date" name="exp_date" id="verifItemExpDate" value="{{ $verifDefaultExp }}" onchange="updateVerifItemBatchHint()" class="form-control" style="font-size: 0.82rem; font-weight: 600;">
+                            </div>
+                        </div>
+                        <div id="verifItemBatchPreviewBox" style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 0.5rem 0.7rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div>
+                                <div style="font-size: 0.68rem; font-weight: 700; color: #047857; text-transform: uppercase;">Hasil Kode Batch Resmi:</div>
+                                <div id="verifItemBatchCodeText" style="font-family: monospace; font-size: 0.95rem; font-weight: 800; color: #065f46;">{{ \Carbon\Carbon::parse($produksi->produksi_tgl)->format('d m Y') }}</div>
+                            </div>
+                            <span style="font-size: 0.68rem; font-weight: 600; color: #047857; background: #ffffff; border: 1px solid #a7f3d0; padding: 0.15rem 0.45rem; border-radius: 4px;">Format Tanggal PT Mirasa</span>
+                        </div>
+                    </div>
+                    <div id="verifItemBatchDisabledHint" style="display: none; font-size: 0.74rem; color: #64748b; padding-left: 1.5rem;">
+                        Status batch dibiarkan <strong>BELUM TERBIT</strong> (dapat diterbitkan menyusul).
+                    </div>
+                </div>
             </div>
             <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
                 <button type="submit" id="btnVerifLeftAction" onclick="document.getElementById('verifItemAksi').value=this.dataset.aksi;" data-aksi="REVISI" class="btn btn-secondary" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.8rem; font-weight: 700;">
@@ -1055,6 +1091,40 @@
                     <button type="button" onclick="closeModalVerifWipItem()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
                     <button type="submit" onclick="document.getElementById('verifItemAksi').value='VERIFIED';" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">
                         ✓ Terima ke Stok
+                    </button>
+                </div>
+            </div>
+            </div>
+            <div id="verifItemConfirmStep" style="display: none;">
+                <div style="padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                    <p style="margin: 0; font-size: 0.84rem; color: #334155; line-height: 1.45;">
+                        Apakah Anda yakin data berikut telah sesuai untuk diverifikasi masuk ke stok gudang?
+                    </p>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; border: 1px solid #e2e8f0;">
+                        <tbody>
+                            <tr style="border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 0.55rem 0.75rem; color: #64748b; background: #f8fafc; width: 42%;">Barang WIP</td>
+                                <td id="confirmVerifNama" style="padding: 0.55rem 0.75rem; color: #0f172a; font-weight: 700;">-</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 0.55rem 0.75rem; color: #64748b; background: #f8fafc;">Qty Terima Aktual</td>
+                                <td id="confirmVerifQty" style="padding: 0.55rem 0.75rem; color: #0f172a; font-weight: 700; font-variant-numeric: tabular-nums;">-</td>
+                            </tr>
+                            <tr id="confirmVerifSelisihRow" style="display: none; border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 0.55rem 0.75rem; color: #64748b; background: #f8fafc;">Selisih Timbangan</td>
+                                <td id="confirmVerifSelisih" style="padding: 0.55rem 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums;">-</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 0.55rem 0.75rem; color: #64748b; background: #f8fafc;">No. Batch</td>
+                                <td style="padding: 0.55rem 0.75rem;"><span id="confirmVerifBatch" style="font-family: monospace; font-weight: 700; color: #0f172a;">-</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                    <button type="button" onclick="closeConfirmVerifItem()" class="btn btn-secondary" style="font-size: 0.8rem;">Periksa Lagi</button>
+                    <button type="button" onclick="proceedConfirmVerifItem()" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">
+                        ✓ Ya, Verifikasi &amp; Masuk Stok
                     </button>
                 </div>
             </div>
@@ -1122,7 +1192,7 @@
                                         @endif
                                     </td>
                                     <td style="padding: 0.45rem 0.7rem; text-align: center;">
-                                        <span style="font-family: monospace; font-size: 0.74rem; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; white-space: nowrap;">
+                                        <span class="verif-semua-batch-badge" data-batch-preview="{{ $pvBatchDisplay }}" style="font-family: monospace; font-size: 0.74rem; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; white-space: nowrap;">
                                             {{ $pvBatchDisplay }}
                                         </span>
                                     </td>
@@ -1149,8 +1219,25 @@
                     <textarea name="catatan" id="verifSemuaCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan fisik sesuai semua"></textarea>
                 </div>
 
-                <div style="font-size: 0.76rem; color: #475569;">
-                    Setelah dikonfirmasi, saldo stok gudang langsung bertambah dan nomor batch WIP diterbitkan otomatis.
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.8rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <input type="hidden" name="terbitkan_batch" value="0">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
+                        <input type="checkbox" name="terbitkan_batch" id="verifSemuaTerbitkanBatch" value="1" checked onchange="toggleVerifSemuaBatchPreview(this.checked)" style="width: 16px; height: 16px; accent-color: #0f172a; cursor: pointer;">
+                        <span>Sekaligus terbitkan Nomor Batch otomatis</span>
+                    </label>
+                    <div id="verifSemuaBatchFields" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; padding-top: 0.35rem; border-top: 1px dashed #cbd5e1;">
+                        <div>
+                            <label for="verifSemuaBatchTgl" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Rilis / Produksi</label>
+                            <input type="date" name="batch_tgl" id="verifSemuaBatchTgl" value="{{ $verifDefaultTgl }}" onchange="onVerifBatchTglChange('Semua')" class="form-control" style="font-size: 0.8rem; font-weight: 600;">
+                        </div>
+                        <div>
+                            <label for="verifSemuaExpDate" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Kedaluwarsa (Exp)</label>
+                            <input type="date" name="exp_date" id="verifSemuaExpDate" value="{{ $verifDefaultExp }}" class="form-control" style="font-size: 0.8rem; font-weight: 600;">
+                        </div>
+                    </div>
+                    <div id="verifSemuaBatchDisabledHint" style="display: none; font-size: 0.74rem; color: #64748b; padding-left: 1.5rem;">
+                        Jika tidak dicentang, stok tetap masuk gudang dengan status batch <strong>BELUM TERBIT</strong> (dapat diterbitkan menyusul).
+                    </div>
                 </div>
             </div>
             <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
@@ -1168,16 +1255,85 @@
 
 @push('scripts')
     <script>
+        const defaultStdBatch = @json(\Carbon\Carbon::parse($produksi->produksi_tgl)->format('d m Y'));
+
+        function formatBatchDateStr(ymd) {
+            if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return defaultStdBatch;
+            const [y, m, d] = ymd.split('-');
+            return `${d} ${m} ${y}`;
+        }
+
+        function onVerifBatchTglChange(scope) {
+            const tglEl = document.getElementById('verif' + scope + 'BatchTgl');
+            const expEl = document.getElementById('verif' + scope + 'ExpDate');
+            if (tglEl && expEl && tglEl.value) {
+                const dt = new Date(tglEl.value + 'T00:00:00');
+                if (!isNaN(dt.getTime())) {
+                    dt.setFullYear(dt.getFullYear() + 1);
+                    expEl.value = dt.toISOString().slice(0, 10);
+                }
+            }
+            if (scope === 'Item') {
+                updateVerifItemBatchHint();
+            } else {
+                const cb = document.getElementById('verifSemuaTerbitkanBatch');
+                toggleVerifSemuaBatchPreview(cb ? cb.checked : true);
+            }
+        }
+
+        function updateVerifItemBatchHint() {
+            const cb = document.getElementById('verifItemTerbitkanBatch');
+            const fields = document.getElementById('verifItemBatchFields');
+            const disHint = document.getElementById('verifItemBatchDisabledHint');
+            const codeEl = document.getElementById('verifItemBatchCodeText');
+            const tglEl = document.getElementById('verifItemBatchTgl');
+            if (!cb) return;
+            if (fields) fields.style.display = cb.checked ? 'flex' : 'none';
+            if (disHint) disHint.style.display = cb.checked ? 'none' : 'block';
+            if (codeEl) {
+                const isIfmKarton = cb.dataset.isIfmKarton === '1';
+                codeEl.textContent = isIfmKarton ? 'Karton (Otomatis)' : formatBatchDateStr(tglEl ? tglEl.value : '');
+            }
+        }
+
+        function toggleVerifSemuaBatchPreview(checked) {
+            const fields = document.getElementById('verifSemuaBatchFields');
+            const disHint = document.getElementById('verifSemuaBatchDisabledHint');
+            const tglEl = document.getElementById('verifSemuaBatchTgl');
+            if (fields) fields.style.display = checked ? 'grid' : 'none';
+            if (disHint) disHint.style.display = checked ? 'none' : 'block';
+            const batchStr = formatBatchDateStr(tglEl ? tglEl.value : '');
+            document.querySelectorAll('.verif-semua-batch-badge').forEach(el => {
+                const orig = el.dataset.batchPreview || defaultStdBatch;
+                if (!checked) {
+                    el.textContent = 'BELUM TERBIT';
+                } else {
+                    el.textContent = orig === 'Karton (Otomatis)' ? orig : batchStr;
+                }
+            });
+        }
+
         function openModalVerifWipItem(outputId, nama, qtySetor, satuan, status) {
             const modal = document.getElementById('modalVerifWipItem');
             const form = document.getElementById('formVerifWipItem');
             const leftBtn = document.getElementById('btnVerifLeftAction');
+            const batchCb = document.getElementById('verifItemTerbitkanBatch');
             form.action = "{{ url('produksi/' . $produksi->produksi_id . '/verifikasi-item') }}/" + outputId;
             document.getElementById('verifItemNama').textContent = nama;
             document.getElementById('verifItemSetor').value = qtySetor + ' ' + satuan;
             document.getElementById('verifItemTerima').value = qtySetor;
             document.getElementById('verifItemCatatan').value = '';
             document.getElementById('verifItemAksi').value = 'VERIFIED';
+
+            if (batchCb) {
+                batchCb.checked = true;
+                const nmUpper = String(nama || '').toUpperCase();
+                const satUpper = String(satuan || '').toUpperCase();
+                const isKarton = ['BOX', 'KARTON', 'CTN', 'DOS', 'DUS'].includes(satUpper);
+                const isIfmKarton = (nmUpper.includes('IFM') || nmUpper.includes('TANPA BUMBU')) && isKarton;
+                batchCb.dataset.isIfmKarton = isIfmKarton ? '1' : '0';
+                updateVerifItemBatchHint();
+            }
 
             if (leftBtn) {
                 if (status === 'REVISI') {
@@ -1195,9 +1351,11 @@
                 }
             }
 
+            closeConfirmVerifItem();
             modal.style.display = 'flex';
         }
         function closeModalVerifWipItem() {
+            closeConfirmVerifItem();
             document.getElementById('modalVerifWipItem').style.display = 'none';
         }
         function openModalVerifSemuaWip() {
@@ -1434,11 +1592,62 @@
             }
         }
 
+        function openConfirmVerifItem() {
+            const formStep = document.getElementById('verifItemFormStep');
+            const confStep = document.getElementById('verifItemConfirmStep');
+            const nama = document.getElementById('verifItemNama')?.textContent || '-';
+            const setorRaw = document.getElementById('verifItemSetor')?.value || '0';
+            const setorNum = parseFloat(setorRaw) || 0;
+            const satuan = setorRaw.replace(/^[\d.,\s]+/, '').trim();
+            const terimaNum = parseFloat(document.getElementById('verifItemTerima')?.value || 0);
+            const batchChecked = document.getElementById('verifItemTerbitkanBatch')?.checked;
+            const batchCode = batchChecked
+                ? (document.getElementById('verifItemBatchCodeText')?.textContent || defaultStdBatch)
+                : 'BELUM TERBIT';
+
+            document.getElementById('confirmVerifNama').textContent = nama;
+            document.getElementById('confirmVerifQty').textContent = `${terimaNum.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${satuan}`.trim();
+            document.getElementById('confirmVerifBatch').textContent = batchCode;
+
+            const selisih = Math.round((terimaNum - setorNum) * 100) / 100;
+            const selRow = document.getElementById('confirmVerifSelisihRow');
+            const selEl = document.getElementById('confirmVerifSelisih');
+            if (selRow && selEl) {
+                if (Math.abs(selisih) > 0.0001) {
+                    selRow.style.display = 'table-row';
+                    selEl.textContent = `${selisih > 0 ? '+' : ''}${selisih.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${satuan}`.trim();
+                    selEl.style.color = selisih < 0 ? '#b91c1c' : '#0369a1';
+                } else {
+                    selRow.style.display = 'none';
+                }
+            }
+            if (formStep) formStep.style.display = 'none';
+            if (confStep) confStep.style.display = 'block';
+        }
+
+        function closeConfirmVerifItem() {
+            const formStep = document.getElementById('verifItemFormStep');
+            const confStep = document.getElementById('verifItemConfirmStep');
+            if (confStep) confStep.style.display = 'none';
+            if (formStep) formStep.style.display = 'block';
+        }
+
+        function proceedConfirmVerifItem() {
+            closeConfirmVerifItem();
+            const formItem = document.getElementById('formVerifWipItem');
+            if (formItem) submitVerifAjax(formItem, 'Memproses Verifikasi', closeModalVerifWipItem);
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             const formItem = document.getElementById('formVerifWipItem');
             if (formItem) {
                 formItem.addEventListener('submit', function(e) {
                     e.preventDefault();
+                    const aksi = document.getElementById('verifItemAksi')?.value || 'VERIFIED';
+                    if (aksi === 'VERIFIED') {
+                        openConfirmVerifItem();
+                        return;
+                    }
                     submitVerifAjax(this, 'Memproses Verifikasi', closeModalVerifWipItem);
                 });
             }

@@ -21,6 +21,7 @@ class DatPakaiHdr extends Model
     protected $fillable = [
         'pakai_no',
         'pakai_tgl',
+        'shift_cd',
         'gudang_id',
         'gudang_tujuan_id',
         'lini_id',

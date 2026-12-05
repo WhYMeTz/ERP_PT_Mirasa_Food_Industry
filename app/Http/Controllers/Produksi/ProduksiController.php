@@ -190,91 +190,9 @@ class ProduksiController extends Controller
     /**
      * Formulir Input Hasil Produksi Harian Cepat & Cerdas.
      */
-    public function create(Request $request): View
+    public function create(Request $request): RedirectResponse
     {
-        $gudangList = MstGudang::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('gudang_nm')
-            ->get();
-
-        // Ambil daftar dokumen pemakaian bahan yang belum pernah dipakai oleh produksi
-        // Khusus untuk lini produksi penggorengan / olahan curah (WIP), mencakup status POSTED maupun DRAFT (tanpa kewajiban verifikasi)
-        $pakaiList = DatPakaiHdr::with(['details.barang', 'gudang', 'gudangTujuan'])
-            ->where('deleted_st', false)
-            ->whereIn('status_st', ['POSTED', 'DRAFT'])
-            ->whereDoesntHave('produksi')
-            ->where(function ($q) {
-                $q->where('tujuan_pemakaian', 'ILIKE', '%PRODUKSI%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%WIP%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%IFM%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%MANUAL%');
-            })
-            ->where('tujuan_pemakaian', 'NOT ILIKE', '%PENGEMASAN%')
-            ->where('tujuan_pemakaian', 'NOT ILIKE', '%PACKAGING%')
-            ->where('tujuan_pemakaian', 'NOT ILIKE', '%PACKING%')
-            ->orderBy('pakai_tgl', 'desc')
-            ->limit(50)
-            ->get();
-
-        // Ambil daftar master lini produksi aktif untuk dropdown
-        $liniList = MstLiniProduksi::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('lini_id', 'asc')
-            ->get();
-
-        // Ambil daftar barang hasil produksi aktif (Khusus Olahan Setengah Jadi / WIP & Produk Ekspor Langsung)
-        $barangHasilList = MstBarang::active()
-            ->whereHas('jenisBarang', fn($j) => $j->whereIn('jenis_barang_cd', ['WIP', 'FG']))
-            ->where(function ($q) {
-                // Hasil penggorengan: Seluruh WIP, atau produk Ekspor langsung (FG-E%)
-                $q->where('barang_cd', 'LIKE', 'WIP%')
-                  ->orWhere('kategori_output_cd', 'EKSPOR')
-                  ->orWhere('barang_cd', 'LIKE', 'FG-E%');
-            })
-            ->where(function ($q) {
-                // Kecualikan Finish Good kemasan karton ritel lokal yang merupakan output modul Packaging
-                $q->where('barang_cd', 'NOT LIKE', 'FG-JB%')
-                  ->where('barang_cd', 'NOT LIKE', 'FG-MX%')
-                  ->where('barang_cd', 'NOT LIKE', 'FG-XX%')
-                  ->where('barang_cd', 'NOT LIKE', 'FG-NA%');
-            })
-            ->with(['satuanDasar', 'satuanBesar', 'jenisBarang'])
-            ->orderBy('barang_nm')
-            ->get();
-
-        // Standar Pengali FOH & Tarif Dinamis dari Master Data
-        $fohRates = $this->tarifService->getFohRates();
-        $energiTkRates = $this->tarifService->getEnergiLaborRates();
-        $allTarif = $this->tarifService->getAllTarif();
-        $defaultCngTarif = $energiTkRates['cng_tarif'] ?? round(14.50 * 18138.00, 2);
-        $defaultCngTarifUsd = $energiTkRates['cng_tarif_usd'] ?? 14.50;
-        $defaultCngKursJisdor = $energiTkRates['cng_kurs_jisdor'] ?? 18138.00;
-
-        // Tarif Master Kemasan Karton Sirkular (Single Source of Truth dari mst_barang)
-        $kartonRates = [
-            'baru'    => (float) (MstBarang::where('barang_cd', 'KIF00G-BP1')->value('harga_beli_standar') ?? 8741.00),
-            'puteran' => (float) (MstBarang::where('barang_cd', 'KIF00G-PUT')->value('harga_beli_standar') ?? 0.00),
-            'reject'  => (float) (MstBarang::where('barang_cd', 'KMS-KTN-REJ')->value('harga_beli_standar') ?? 0.00),
-        ];
-
-        // Nomor Dokumen Hasil Produksi Resmi Otomatis (Format Korporat: {seq}/PRD/{MFI|BMB}/{mm}/{yy})
-        $lokasiPabrik = old('lokasi_pabrik', 'MFI');
-        $autoProduksiNo = $this->codeGenerator->generateProduksiNo(old('produksi_tgl', date('Y-m-d')), null, $lokasiPabrik);
-
-        return view('produksi.create', compact(
-            'autoProduksiNo',
-            'gudangList',
-            'pakaiList',
-            'liniList',
-            'barangHasilList',
-            'defaultCngTarif',
-            'defaultCngTarifUsd',
-            'defaultCngKursJisdor',
-            'fohRates',
-            'energiTkRates',
-            'allTarif',
-            'kartonRates'
-        ));
+        return redirect()->route('produksi.mobile');
     }
 
     /**
@@ -1450,10 +1368,14 @@ class ProduksiController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil produksi ke gudang.');
 
         $validated = $request->validate([
-            'aksi'       => 'nullable|in:VERIFIED,REVISI,PENDING',
-            'qty_terima' => 'nullable|numeric|min:0',
-            'catatan'    => 'nullable|string|max:500',
+            'aksi'            => 'nullable|in:VERIFIED,REVISI,PENDING',
+            'qty_terima'      => 'nullable|numeric|min:0',
+            'catatan'         => 'nullable|string|max:500',
+            'terbitkan_batch' => 'nullable|boolean',
+            'batch_tgl'       => 'nullable|date',
+            'exp_date'        => 'nullable|date',
         ]);
+        $validated['terbitkan_batch'] = $request->boolean('terbitkan_batch', true);
 
         try {
             $verifierName = $this->resolveVerifierName();
@@ -1488,13 +1410,24 @@ class ProduksiController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil produksi ke gudang.');
 
         $validated = $request->validate([
-            'catatan' => 'nullable|string|max:500',
+            'catatan'         => 'nullable|string|max:500',
+            'terbitkan_batch' => 'nullable|boolean',
+            'batch_tgl'       => 'nullable|date',
+            'exp_date'        => 'nullable|date',
         ]);
 
         try {
             $verifierName = $this->resolveVerifierName();
+            $terbitkanBatch = $request->boolean('terbitkan_batch', true);
 
-            $produksi = $this->produksiService->verifikasiSemua($id, $verifierName, $validated['catatan'] ?? null);
+            $produksi = $this->produksiService->verifikasiSemua(
+                $id,
+                $verifierName,
+                $validated['catatan'] ?? null,
+                $terbitkanBatch,
+                $validated['batch_tgl'] ?? null,
+                $validated['exp_date'] ?? null
+            );
             $msg = 'Seluruh item hasil produksi berhasil diverifikasi dan dimasukkan ke stok gudang.';
 
             if ($request->wantsJson()) {
@@ -1651,6 +1584,87 @@ class ProduksiController extends Controller
     }
 
     /**
+     * Auto-Match SPK Masak / BPPB (DRAFT atau POSTED) berdasarkan Tanggal + Shift + Lokasi Pabrik + Lini Produksi.
+     */
+    public function mobileMatchSpk(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $tanggal = $request->input('tanggal');
+        $shift = strtoupper(trim((string) $request->input('shift_cd', '')));
+        $pabrikRaw = strtoupper(trim((string) $request->input('lokasi_pabrik', 'MFI')));
+        $pabrik = in_array($pabrikRaw, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $liniNama = trim((string) $request->input('lini_produksi', ''));
+
+        if (empty($tanggal) || !in_array($shift, ['A', 'B'], true) || empty($liniNama)) {
+            return response()->json(['count' => 0, 'matched' => []]);
+        }
+
+        $liniModel = MstLiniProduksi::where('deleted_st', false)
+            ->where('lini_nm', $liniNama)
+            ->first();
+        $liniId = $liniModel?->lini_id;
+        $shortLini = trim(preg_replace('/^PRODUKSI\s+/i', '', $liniNama));
+
+        $candidates = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'lini', 'details.barang.satuanDasar'])
+            ->where('deleted_st', false)
+            ->whereIn('status_st', ['DRAFT', 'POSTED'])
+            ->whereDoesntHave('produksi')
+            ->whereDate('pakai_tgl', $tanggal)
+            ->where('shift_cd', $shift)
+            ->where(function ($q) use ($liniId, $liniNama, $shortLini) {
+                if ($liniId) {
+                    $q->where('lini_id', $liniId)
+                      ->orWhere('tujuan_pemakaian', 'ILIKE', "%{$liniNama}%");
+                } else {
+                    $q->where('tujuan_pemakaian', 'ILIKE', "%{$liniNama}%");
+                }
+                if ($shortLini !== '' && strcasecmp($shortLini, $liniNama) !== 0) {
+                    $q->orWhere('tujuan_pemakaian', 'ILIKE', "%{$shortLini}%");
+                }
+            })
+            ->where(function ($q) use ($pabrik) {
+                if ($pabrik === 'BMB') {
+                    $q->whereIn('lokasi_pabrik', ['BMB', 'TIMUR'])
+                      ->orWhereHas('gudangTujuan', fn($g) => $g->where('gudang_cd', 'ILIKE', '%BMB%')->orWhere('gudang_nm', 'ILIKE', '%BAHTERA%'))
+                      ->orWhere('pakai_no', 'ILIKE', '%BMB%');
+                } else {
+                    $q->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])
+                      ->orWhereNull('lokasi_pabrik');
+                }
+            })
+            ->orderByDesc('pakai_id')
+            ->get();
+
+        $matched = $candidates->map(function ($pk) use ($pabrik) {
+            return [
+                'pakai_id'         => $pk->pakai_id,
+                'pakai_no'         => $pk->pakai_no,
+                'pakai_tgl'        => $pk->pakai_tgl ? $pk->pakai_tgl->format('d/m/Y') : '-',
+                'shift_cd'         => $pk->shift_cd ?: '-',
+                'lokasi_pabrik'    => $pk->lokasi_pabrik ?: $pabrik,
+                'status_st'        => $pk->status_st,
+                'status_label'     => $pk->status_label,
+                'gudang_tujuan_id' => $pk->gudang_tujuan_id ?: $pk->gudang_id,
+                'gudang_tujuan_nm' => $pk->gudangTujuan?->gudang_nm ?? $pk->gudang?->gudang_nm ?? '-',
+                'tujuan_pemakaian' => $pk->tujuan_pemakaian,
+                'items'            => ($pk->details ?? collect())->map(function ($d) {
+                    $q = (float) ($d->qty_keluar ?? ($d->pakai_qty ?? ($d->qty ?? 0)));
+                    $sat = strtoupper($d->satuan_cd ?? ($d->barang?->satuanDasar?->satuan_cd ?? ''));
+                    return [
+                        'nama' => $d->barang?->barang_nm ?? '-',
+                        'qty'  => number_format($q, fmod($q, 1) === 0.0 ? 0 : 2, ',', '.'),
+                        'sat'  => $sat,
+                    ];
+                })->values(),
+            ];
+        })->values();
+
+        return response()->json([
+            'count'   => $matched->count(),
+            'matched' => $matched,
+        ]);
+    }
+
+    /**
      * Simpan Input Hasil Produksi WIP dari Halaman Mobile Operator (Status PENDING_VERIF).
      */
     public function mobileStore(Request $request): RedirectResponse
@@ -1659,18 +1673,42 @@ class ProduksiController extends Controller
             'produksi_tgl'              => 'required|date',
             'gudang_id'                 => 'required|exists:mst_gudang,gudang_id',
             'lini_produksi'             => 'required|string|max:100',
-            'lokasi_pabrik'             => 'nullable|string|in:MFI,BMB,BARAT,TIMUR,mfi,bmb,barat,timur',
-            'shift_cd'                  => 'nullable|string|in:A,B,a,b',
-            'pakai_id'                  => 'nullable|exists:dat_pakai_hdr,pakai_id',
+            'lokasi_pabrik'             => 'required|string|in:MFI,BMB,BARAT,TIMUR,mfi,bmb,barat,timur',
+            'shift_cd'                  => 'required|string|in:A,B,a,b',
+            'pakai_id'                  => 'required|exists:dat_pakai_hdr,pakai_id',
             'catatan'                   => 'nullable|string|max:500',
             'output_items'              => 'required|array|min:1',
             'output_items.*.barang_id'  => 'required|exists:mst_barang,barang_id',
             'output_items.*.qty_kg'     => 'required|numeric|min:0.01',
             'output_items.*.qty_hasil'  => 'nullable|numeric|min:0.01',
             'output_items.*.satuan_cd'  => 'nullable|string|max:30',
+        ], [
+            'pakai_id.required' => 'SPK Masak / BPPB dari Gudang belum ditemukan untuk Tanggal, Shift, Lokasi Pabrik, dan Lini ini.',
         ]);
 
         try {
+            $pakai = DatPakaiHdr::where('deleted_st', false)
+                ->where('pakai_id', (int) $validated['pakai_id'])
+                ->first();
+            if (!$pakai) {
+                throw new Exception('Dokumen SPK Masak / BPPB tidak ditemukan atau sudah dihapus.');
+            }
+            $alreadyUsed = DatProduksiHdr::where('deleted_st', false)
+                ->where('pakai_id', $pakai->pakai_id)
+                ->exists();
+            if ($alreadyUsed) {
+                throw new Exception("SPK Masak / BPPB [{$pakai->pakai_no}] sudah pernah digunakan untuk setoran hasil produksi.");
+            }
+            $reqTgl = \Carbon\Carbon::parse($validated['produksi_tgl'])->format('Y-m-d');
+            $pakaiTgl = $pakai->pakai_tgl ? $pakai->pakai_tgl->format('Y-m-d') : null;
+            if ($pakaiTgl && $pakaiTgl !== $reqTgl) {
+                throw new Exception("Tanggal produksi ({$reqTgl}) tidak cocok dengan tanggal BPPB [{$pakai->pakai_no}] ({$pakaiTgl}).");
+            }
+            $reqShift = strtoupper((string) $validated['shift_cd']);
+            if (!empty($pakai->shift_cd) && strtoupper((string) $pakai->shift_cd) !== $reqShift) {
+                throw new Exception("Shift ({$reqShift}) tidak cocok dengan Shift BPPB [{$pakai->pakai_no}] ({$pakai->shift_cd}).");
+            }
+
             $data = $validated;
             $data['status_cd'] = 'PENDING_VERIF';
             $data['batch_option'] = 'exclude'; // Batch otomatis terbit saat diverifikasi oleh gudang

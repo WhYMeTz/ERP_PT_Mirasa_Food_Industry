@@ -284,6 +284,9 @@ Route::middleware('auth')->group(function () {
         Route::post('po/{id}/force-close', [PoController::class, 'forceClose'])
             ->name('po.force_close')
             ->middleware('role:po_create');
+        Route::get('po/ajax-check-no', [PoController::class, 'ajaxCheckPoNo'])
+            ->name('po.ajax_check_no')
+            ->middleware('role:po_create,po_edit,po_view');
         Route::get('po/create', [PoController::class, 'create'])
             ->name('po.create')
             ->middleware('role:po_create');
@@ -554,6 +557,7 @@ Route::middleware('auth')->group(function () {
 
     // Quality Control (QC) Inbound Bahan Baku (Mobile-First / Google Form Style)
     Route::prefix('qc')->name('qc.')->group(function () {
+        Route::get('inbound/ajax-open-pos', [QcInboundController::class, 'ajaxOpenPoList'])->name('inbound.ajax_open_pos');
         Route::get('inbound/siap-gudang', [QcInboundController::class, 'getSiapGudang'])->name('inbound.siap_gudang');
         Route::get('inbound/ticket-data/{id}', [QcInboundController::class, 'getTicketData'])->name('inbound.ticket_data');
         Route::get('inbound/pengujian-2', [QcInboundController::class, 'createPengujian2'])->name('inbound.create_pengujian_2')->middleware('role:qc_mobile_create,qc_create');

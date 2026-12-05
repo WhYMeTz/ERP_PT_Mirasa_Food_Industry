@@ -404,7 +404,7 @@
                             <div class="qc-field-header">
                                 <label class="qc-field-label">Referensi PO {{ $komoditasDisplay }} <span style="font-size: 0.72rem; color: #64748b; font-weight: normal;">(Opsional)</span></label>
                             </div>
-                            <select name="po_id" id="poSelect" class="form-control" onchange="onPoSelected(this)" style="font-weight: 700; width: 100%; box-sizing: border-box;">
+                            <select name="po_id" id="poSelect" class="form-control" data-po-sync-url="{{ route('qc.inbound.ajax_open_pos') }}" data-komoditas="{{ $curKomoditas }}" onchange="onPoSelected(this)" style="font-weight: 700; width: 100%; box-sizing: border-box;">
                                 @if ($bpPos->isEmpty())
                                     <option value="">-- Tidak Ada PO {{ $komoditasDisplay }} Aktif / Kiriman Langsung --</option>
                                 @else
@@ -1066,7 +1066,9 @@
             initialKomoditas: '{{ $curKomoditas }}'
         };
         window.appConfig = window.qcConfig;
+        window.poDataMap = window.qcConfig.poList;
     </script>
     <script src="{{ asset('js/gudang/qc/bahan-penolong/bahan-penolong-create.js') }}?v={{ filemtime(public_path('js/gudang/qc/bahan-penolong/bahan-penolong-create.js')) }}"></script>
+    <script src="{{ asset('js/gudang/qc/mobile/qc-po-sync.js') }}?v={{ filemtime(public_path('js/gudang/qc/mobile/qc-po-sync.js')) }}"></script>
 @endpush
 @endsection

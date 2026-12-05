@@ -28,7 +28,7 @@ class QcInboundController extends Controller
      * Menampilkan daftar tiket inspeksi QC bahan masuk
      * Otomatis memisahkan Tampilan Lapangan Mobile vs Web Admin Gudang Desktop
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse|RedirectResponse
     {
         $user = Auth::user();
         $allowedGudangIds = !$user->isSuperAdmin() ? $user->getAllowedGudangIds() : [];
@@ -57,7 +57,36 @@ class QcInboundController extends Controller
                 return redirect()->route($user->getDashboardRoute())
                     ->with('error', "Akses Ditolak: Peran akun Anda saat ini belum memiliki izin untuk membuka modul QC Mobile Lapangan.");
             }
-            return view('gudang.qc.mobile.index', compact('inspeksiList', 'suppliers', 'filters', 'perPage'));
+
+            $mobileSig = md5(
+                $inspeksiList->total() . '|'
+                . $inspeksiList->currentPage() . '|'
+                . $inspeksiList->pluck('qc_id')->implode(',') . '|'
+                . $inspeksiList->pluck('status_qc')->implode(',') . '|'
+                . $inspeksiList->pluck('status_uji_goreng')->implode(',') . '|'
+                . $inspeksiList->map(fn ($q) => $q->pengujian2List->first()?->status_qc ?? '')->implode(',') . '|'
+                . $inspeksiList->max('updated_at')
+            );
+
+            if ($request->boolean('ajax_refresh')) {
+                if ($request->input('sig') === $mobileSig) {
+                    return response()->json([
+                        'changed' => false,
+                        'sig'     => $mobileSig,
+                    ]);
+                }
+
+                return response()->json([
+                    'changed' => true,
+                    'sig'     => $mobileSig,
+                    'html'    => view('gudang.qc.mobile.partials.list-content', compact('inspeksiList', 'perPage'))->render(),
+                    'total'   => $inspeksiList->total(),
+                ]);
+            }
+
+            $initialSig = $mobileSig;
+
+            return view('gudang.qc.mobile.index', compact('inspeksiList', 'suppliers', 'filters', 'perPage', 'initialSig'));
         }
 
         // Web Admin Desktop
@@ -104,7 +133,52 @@ class QcInboundController extends Controller
                    ->orWhereDoesntHave('pengujian2List', fn($pq) => $pq->whereIn('status_qc', ['DITERIMA_GUDANG', 'SIAP_GUDANG']));
             })->count();
 
-        return view('gudang.qc.web.index', compact('inspeksiList', 'suppliers', 'filters', 'countSiap', 'countMenungguUji2', 'countSelesai', 'countParsial', 'countReject', 'perPage'));
+        $qcPendingBadge = DatQcInboundHdr::where('deleted_st', false)
+            ->where(fn ($q) => $q->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED'])->orWhere('status_uji_goreng', 'MENUNGGU_LAB'))
+            ->count();
+
+        $counts = [
+            'total'          => (int) $inspeksiList->total(),
+            'siap'           => (int) $countSiap,
+            'menunggu_uji_2' => (int) $countMenungguUji2,
+            'selesai'        => (int) $countSelesai,
+            'parsial'        => (int) $countParsial,
+            'reject'         => (int) $countReject,
+            'parsial_reject' => (int) ($countParsial + $countReject),
+            'qc_pending'     => (int) $qcPendingBadge,
+        ];
+
+        $sig = md5(
+            json_encode($counts) . '|'
+            . $inspeksiList->total() . '|'
+            . $inspeksiList->currentPage() . '|'
+            . $inspeksiList->pluck('qc_id')->implode(',') . '|'
+            . $inspeksiList->pluck('status_qc')->implode(',') . '|'
+            . $inspeksiList->pluck('status_uji_goreng')->implode(',') . '|'
+            . $inspeksiList->map(fn ($q) => $q->pengujian2List->first()?->status_qc ?? '')->implode(',') . '|'
+            . $inspeksiList->max('updated_at')
+        );
+
+        if ($request->boolean('ajax_refresh')) {
+            if ($request->input('sig') === $sig) {
+                return response()->json([
+                    'changed' => false,
+                    'sig'     => $sig,
+                ]);
+            }
+
+            return response()->json([
+                'changed' => true,
+                'sig'     => $sig,
+                'html'    => view('gudang.qc.web.partials.table-content', compact('inspeksiList', 'perPage'))->render(),
+                'counts'  => $counts,
+                'total'   => $inspeksiList->total(),
+            ]);
+        }
+
+        $initialSig = $sig;
+
+        return view('gudang.qc.web.index', compact('inspeksiList', 'suppliers', 'filters', 'countSiap', 'countMenungguUji2', 'countSelesai', 'countParsial', 'countReject', 'perPage', 'initialSig'));
     }
 
     /**
@@ -309,6 +383,208 @@ class QcInboundController extends Controller
             'stokMinyakTotal',
             'stokMinyakBatches'
         ));
+    }
+
+    /**
+     * Endpoint ringan AJAX untuk sinkronisasi otomatis daftar PO terbuka pada form Create QC Mobile.
+     */
+    public function ajaxOpenPoList(Request $request): JsonResponse
+    {
+        $user = Auth::user();
+        $allowedGudangIds = $user->getAllowedGudangIds();
+        $komoditas = strtoupper(trim((string) $request->input('komoditas', '')));
+        $selectedPoId = $request->input('po_id');
+
+        $pos = DatPoHdr::with(['supplier', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'details.qcDetails.header'])
+            ->where('deleted_st', false)
+            ->whereIn('status_cd', ['APPROVED', 'PARTIAL'])
+            ->when(!$user->isSuperAdmin(), function ($q) use ($allowedGudangIds) {
+                $q->whereIn('gudang_id', $allowedGudangIds);
+            })
+            ->orderBy('po_tgl', 'desc')
+            ->orderBy('po_id', 'desc')
+            ->get()
+            ->filter(function ($po) use ($selectedPoId) {
+                if ($selectedPoId && $po->po_id == $selectedPoId) {
+                    return true;
+                }
+                if ($po->details->isEmpty()) {
+                    return false;
+                }
+                return $po->details->some(fn($d) => $d->sisa_belum_qc_qty > 0);
+            })
+            ->values();
+
+        $isAllKomoditas = $komoditas === '' || $komoditas === 'ALL';
+
+        $formattedPos = $pos->map(function ($po) use ($komoditas, $isAllKomoditas, $selectedPoId) {
+            $poCats = $po->details
+                ->map(fn($d) => $this->classifyBarangForPoSync($d->barang))
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($isAllKomoditas) {
+                $matchedDetails = $po->details;
+            } else {
+                $matchedDetails = $po->details->filter(function ($d) use ($komoditas) {
+                    $cat = $this->classifyBarangForPoSync($d->barang);
+                    if ($komoditas === 'BAHAN_PENOLONG') {
+                        return in_array($cat, ['MSG', 'GARAM', 'PERENYAH', 'BUMBU', 'BAHAN_PENOLONG'], true);
+                    }
+                    return $cat === $komoditas;
+                });
+
+                $isSelected = $selectedPoId && $po->po_id == $selectedPoId;
+                if (!$isSelected) {
+                    if ($matchedDetails->isEmpty()) {
+                        return null;
+                    }
+                    if (!$matchedDetails->some(fn($d) => $d->sisa_belum_qc_qty > 0)) {
+                        return null;
+                    }
+                } elseif ($matchedDetails->isEmpty()) {
+                    $matchedDetails = $po->details;
+                }
+            }
+
+            $itemNames = $matchedDetails->map(fn($d) => $d->barang?->barang_nm)->filter()->unique()->implode(', ');
+            $totalSisa = (float) $matchedDetails->sum(fn($d) => $d->sisa_belum_qc_qty);
+            $supplierNm = $po->supplier?->supplier_nm ?? '';
+            $fallbackMap = [
+                'SINGKONG' => 'Singkong',
+                'MINYAK'   => 'Item Minyak',
+                'PLASTIK'  => 'Item Kemasan',
+                'KARTON'   => 'Item Box',
+            ];
+            $fallbackLabel = $fallbackMap[$komoditas] ?? ($isAllKomoditas ? 'Item PO' : $komoditas);
+            $displayItems = $itemNames ?: $fallbackLabel;
+            $optionLabel = sprintf(
+                '%s • %s (%s - Sisa: %s)',
+                $po->po_no,
+                $supplierNm,
+                $displayItems,
+                number_format($totalSisa, 0, ',', '.')
+            );
+
+            $items = $matchedDetails->map(function ($d) {
+                $pesanQty = (float) $d->pesan_qty;
+                $terimaQty = (float) $d->terima_qty;
+                $qcTestedQty = (float) $d->qc_tested_qty;
+                $sisaBelumQc = max(0, $pesanQty - max($terimaQty, $qcTestedQty));
+                $isSelesaiQc = $sisaBelumQc <= 0 || ($terimaQty >= $pesanQty);
+                $qcStatus = $isSelesaiQc ? 'SELESAI' : ($qcTestedQty > 0 ? 'SEBAGIAN' : 'BELUM');
+
+                return [
+                    'podtl_id'      => $d->podtl_id,
+                    'barang_id'     => $d->barang_id,
+                    'barang_nm'     => $d->barang?->barang_nm,
+                    'satuan'        => $d->barang?->satuanDasar?->satuan_nm ?? ($d->barang?->satuanDasar?->satuan_cd ?? 'KG'),
+                    'satuan_cd'     => strtoupper($d->barang?->satuanDasar?->satuan_cd ?? 'KG'),
+                    'pesan_qty'     => $pesanQty,
+                    'terima_qty'    => $terimaQty,
+                    'sisa_qty'      => max(0, $pesanQty - $terimaQty),
+                    'qc_tested_qty' => $qcTestedQty,
+                    'sisa_belum_qc' => $sisaBelumQc,
+                    'qc_status'     => $qcStatus,
+                    'is_selesai_qc' => $isSelesaiQc,
+                ];
+            })->values()->all();
+
+            $firstItem = $items[0] ?? null;
+
+            return [
+                'po_id'        => $po->po_id,
+                'po_no'        => $po->po_no,
+                'supplier_id'  => $po->supplier_id,
+                'supplier_nm'  => $supplierNm,
+                'gudang_id'    => $po->gudang_id,
+                'komoditas'    => $poCats,
+                'option_label' => $optionLabel,
+                'barang_id'    => $firstItem['barang_id'] ?? null,
+                'barang_nm'    => $itemNames ?: ($firstItem['barang_nm'] ?? null),
+                'sisa_qty'     => $totalSisa,
+                'search'       => strtolower($po->po_no . ' ' . $supplierNm . ' ' . $itemNames),
+                'items'        => $items,
+            ];
+        })->filter()->values()->all();
+
+        $sig = md5(json_encode($formattedPos));
+        if ($request->input('sig') === $sig) {
+            return response()->json(['changed' => false, 'sig' => $sig]);
+        }
+
+        return response()->json([
+            'changed' => true,
+            'sig'     => $sig,
+            'pos'     => $formattedPos,
+        ]);
+    }
+
+    /**
+     * Klasifikasi komoditas barang untuk sinkronisasi dropdown PO QC Mobile.
+     */
+    private function classifyBarangForPoSync($barang): string
+    {
+        if (!$barang) {
+            return 'LAINNYA';
+        }
+
+        $nm = strtoupper($barang->barang_nm ?? '');
+        $cd = strtoupper($barang->barang_cd ?? '');
+        $jnsCd = strtoupper($barang->jenisBarang?->jenis_barang_cd ?? '');
+
+        if (
+            str_contains($nm, 'SINGKONG') || str_starts_with($cd, 'BB-SK') ||
+            str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR') ||
+            str_starts_with($cd, 'BB-OP') || str_starts_with($cd, 'BB-PY') || str_starts_with($cd, 'BB-')
+        ) {
+            return 'SINGKONG';
+        }
+
+        if (str_contains($nm, 'MINYAK') || str_starts_with($cd, 'BP-MY') || str_starts_with($cd, 'MSW') || str_starts_with($cd, 'MKP')) {
+            return 'MINYAK';
+        }
+
+        if (str_contains($nm, 'BUMBU') || str_starts_with($cd, 'BP-BM') || str_starts_with($cd, 'BBL') || str_starts_with($cd, 'BCS') || str_starts_with($cd, 'BCL') || str_starts_with($cd, 'BSS') || str_starts_with($cd, 'BBQ')) {
+            return 'BUMBU';
+        }
+
+        if (str_contains($nm, 'MSG') || str_contains($nm, 'MONOSODIUM') || str_contains($nm, 'PENYEDAP') || str_starts_with($cd, 'BP-MS') || str_starts_with($cd, 'MSG')) {
+            return 'MSG';
+        }
+
+        if (str_contains($nm, 'GARAM') || str_contains($nm, 'SEASALT') || str_contains($nm, 'SALT') || str_starts_with($cd, 'BP-GR') || str_starts_with($cd, 'GRM')) {
+            return 'GARAM';
+        }
+
+        if (str_contains($nm, 'PERENYAH') || str_starts_with($cd, 'BP-PR') || str_starts_with($cd, 'PRH') || str_contains($nm, 'STPP')) {
+            return 'PERENYAH';
+        }
+
+        if (
+            str_contains($nm, 'KARTON') || str_contains($nm, 'BOX') || str_contains($nm, 'DUS') ||
+            str_starts_with($cd, 'BP-KT') || str_starts_with($cd, 'BP-BX') || $jnsCd === 'BOX'
+        ) {
+            return 'KARTON';
+        }
+
+        if (
+            str_contains($nm, 'PLASTIK') || str_contains($nm, 'KEMASAN') || str_contains($nm, 'OPP') ||
+            str_contains($nm, 'ROLL') || str_contains($nm, 'POUCH') || str_contains($nm, 'STANDING') ||
+            str_starts_with($cd, 'BP-PL') || str_starts_with($cd, 'BP-KM') ||
+            str_starts_with($cd, 'PHD') || str_starts_with($cd, 'PEA') || str_starts_with($cd, 'PEC') ||
+            str_starts_with($cd, 'PNG') || str_starts_with($cd, 'RXX') || str_starts_with($cd, 'RMX') ||
+            $jnsCd === 'PACK'
+        ) {
+            return 'PLASTIK';
+        }
+
+        if (str_starts_with($cd, 'BP-') || $jnsCd === 'BP') {
+            return 'BAHAN_PENOLONG';
+        }
+
+        return 'LAINNYA';
     }
 
     /**

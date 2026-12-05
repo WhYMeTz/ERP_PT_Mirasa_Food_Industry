@@ -39,8 +39,153 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    initHutangModeTabs();
+    initUnbilledGrnQueueFilter();
+    initUnbilledGrnQueueRowDblClick();
     initHutangAjaxFilter();
 });
+
+function hasActiveInvoiceFilterParams(searchParams) {
+    const filterKeys = [
+        'search',
+        'status_cd',
+        'status_pembayaran',
+        'supplier_id',
+        'tipe_hutang',
+        'status_pajak',
+        'tgl_dari',
+        'tgl_sampai',
+        'tgl_mulai',
+        'tgl_selesai',
+        'page'
+    ];
+    return filterKeys.some(key => {
+        const val = searchParams.get(key);
+        return val !== null && val.trim() !== '';
+    });
+}
+
+function setHutangActiveModeTab(targetTab, updateUrl = true) {
+    const tabsContainer = document.getElementById('hutangModeTabs');
+    const queuePane = document.getElementById('hutangQueuePane');
+    const fakturPane = document.getElementById('hutangFakturPane');
+    if (!tabsContainer || !queuePane || !fakturPane) return;
+
+    const isQueue = targetTab === 'antrean';
+    tabsContainer.querySelectorAll('.erp-mode-tab').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === targetTab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    queuePane.classList.toggle('is-active', isQueue);
+    queuePane.hidden = !isQueue;
+
+    fakturPane.classList.toggle('is-active', !isQueue);
+    fakturPane.hidden = isQueue;
+
+    if (updateUrl && window.history && typeof window.history.replaceState === 'function') {
+        const currentUrl = new URL(window.location.href);
+        if (!hasActiveInvoiceFilterParams(currentUrl.searchParams)) {
+            currentUrl.searchParams.set('tab', isQueue ? 'antrean' : 'faktur');
+            window.history.replaceState({}, '', currentUrl.toString());
+        }
+    }
+}
+
+function initHutangModeTabs() {
+    const tabsContainer = document.getElementById('hutangModeTabs');
+    if (!tabsContainer) return;
+
+    tabsContainer.addEventListener('click', function (e) {
+        const tabBtn = e.target.closest('.erp-mode-tab');
+        if (!tabBtn) return;
+
+        const targetTab = tabBtn.getAttribute('data-tab');
+        if (!targetTab) return;
+
+        setHutangActiveModeTab(targetTab, true);
+    });
+}
+
+function initUnbilledGrnQueueFilter() {
+    const queuePane = document.getElementById('hutangQueuePane');
+    const searchInput = document.getElementById('queueSearchInput');
+    const supplierSelect = document.getElementById('queueSupplierFilter');
+    const resetBtn = document.getElementById('queueFilterReset');
+    const countLabel = document.getElementById('queueFilterCount');
+    const noMatchRow = document.getElementById('queueNoMatchRow');
+
+    if (!queuePane || !searchInput || !supplierSelect) return;
+
+    const rows = Array.from(queuePane.querySelectorAll('tbody tr.erp-queue-row'));
+    const totalCount = rows.length;
+
+    function applyQueueFilter() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        const supplierId = (supplierSelect.value || '').trim();
+        const isFiltered = query !== '' || supplierId !== '';
+
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const searchHaystack = (row.getAttribute('data-search') || '').toLowerCase();
+            const rowSupplierId = (row.getAttribute('data-supplier-id') || '').trim();
+
+            const matchesSearch = query === '' || searchHaystack.includes(query);
+            const matchesSupplier = supplierId === '' || rowSupplierId === supplierId;
+            const isVisible = matchesSearch && matchesSupplier;
+
+            row.style.display = isVisible ? '' : 'none';
+            if (isVisible) {
+                visibleCount += 1;
+            }
+        });
+
+        if (noMatchRow) {
+            noMatchRow.style.display = (totalCount > 0 && visibleCount === 0) ? '' : 'none';
+        }
+
+        if (resetBtn) {
+            resetBtn.style.display = isFiltered ? '' : 'none';
+        }
+
+        if (countLabel) {
+            countLabel.textContent = isFiltered
+                ? `Menampilkan ${visibleCount} dari ${totalCount} antrean`
+                : `${totalCount} antrean siap difakturkan`;
+        }
+    }
+
+    searchInput.addEventListener('input', applyQueueFilter);
+    supplierSelect.addEventListener('change', applyQueueFilter);
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            searchInput.value = '';
+            supplierSelect.value = '';
+            applyQueueFilter();
+            searchInput.focus();
+        });
+    }
+}
+
+function initUnbilledGrnQueueRowDblClick() {
+    const queuePane = document.getElementById('hutangQueuePane');
+    if (!queuePane) return;
+
+    queuePane.addEventListener('dblclick', function (e) {
+        if (e.target.closest('a, button, input, select, textarea')) return;
+
+        const row = e.target.closest('.erp-queue-row');
+        if (!row) return;
+
+        const createUrl = row.dataset.createUrl;
+        if (createUrl) {
+            window.location.href = createUrl;
+        }
+    });
+}
 
 let hutangAjaxController = null;
 let hutangSearchDebounceTimer = null;
@@ -90,6 +235,10 @@ async function loadHutangTableAjax(targetUrl, pushHistory = true) {
         }
         if (totalCountEl && typeof data.total !== 'undefined') {
             totalCountEl.textContent = data.total;
+        }
+        const modeFakturCountEl = document.getElementById('hutangModeFakturCount');
+        if (modeFakturCountEl && typeof data.total !== 'undefined') {
+            modeFakturCountEl.textContent = data.total;
         }
 
         if (pushHistory) {

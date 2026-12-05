@@ -13,6 +13,8 @@
     $activeStatusPay = $filters['status_pembayaran'] ?? '';
     $activeStatusPajak = $filters['status_pajak'] ?? '';
     $isTabAll = empty($activeStatusCd) && empty($activeStatusPay);
+    $unbilledCount = ($unbilledGrnList ?? collect())->count();
+    $requestedTab = request('tab');
     $hasActiveFilter = !empty($activeStatusPay)
         || !empty($activeStatusCd)
         || !empty($activeStatusPajak)
@@ -21,6 +23,14 @@
         || !empty($filters['search'])
         || !empty($filters['tgl_dari'])
         || !empty($filters['tgl_sampai']);
+    $hasInvoiceFilter = $hasActiveFilter
+        || request()->filled('tgl_mulai')
+        || request()->filled('tgl_selesai')
+        || request()->filled('page')
+        || $requestedTab === 'faktur';
+    $defaultTab = ($requestedTab === 'antrean' || ($unbilledCount > 0 && !$hasInvoiceFilter && $requestedTab !== 'faktur'))
+        ? 'antrean'
+        : 'faktur';
 @endphp
 
 <div class="erp-index-container">
@@ -141,9 +151,51 @@
         </div>
     </div>
 
-    {{-- 3. MAIN DATA CARD --}}
+    {{-- 3. MAIN DATA CARD (SMART DEFAULT TAB) --}}
     <div class="erp-main-card">
-        <div class="erp-control-bar">
+        <div class="erp-mode-header">
+            <div class="erp-mode-tabs" id="hutangModeTabs" role="tablist" aria-label="Mode tampilan faktur pembelian">
+                <button type="button"
+                        id="tabHutangQueue"
+                        class="erp-mode-tab {{ $defaultTab === 'antrean' ? 'is-active' : '' }}"
+                        data-tab="antrean"
+                        role="tab"
+                        aria-selected="{{ $defaultTab === 'antrean' ? 'true' : 'false' }}"
+                        aria-controls="hutangQueuePane">
+                    <span>Perlu Dibuat Faktur</span>
+                    <span class="erp-mode-badge {{ $unbilledCount > 0 ? 'erp-mode-badge--dark' : 'erp-mode-badge--zero' }}">
+                        {{ $unbilledCount }}
+                    </span>
+                </button>
+                <button type="button"
+                        id="tabHutangFaktur"
+                        class="erp-mode-tab {{ $defaultTab === 'faktur' ? 'is-active' : '' }}"
+                        data-tab="faktur"
+                        role="tab"
+                        aria-selected="{{ $defaultTab === 'faktur' ? 'true' : 'false' }}"
+                        aria-controls="hutangFakturPane">
+                    <span>Daftar Faktur</span>
+                    <span class="erp-mode-badge erp-mode-badge--neutral" id="hutangModeFakturCount">
+                        {{ $hutangList->total() }}
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <div id="hutangQueuePane"
+             class="erp-mode-pane {{ $defaultTab === 'antrean' ? 'is-active' : '' }}"
+             role="tabpanel"
+             aria-labelledby="tabHutangQueue"
+             @if($defaultTab !== 'antrean') hidden @endif>
+            @include('keuangan.hutang.partials.unbilled-grn-queue')
+        </div>
+
+        <div id="hutangFakturPane"
+             class="erp-mode-pane {{ $defaultTab === 'faktur' ? 'is-active' : '' }}"
+             role="tabpanel"
+             aria-labelledby="tabHutangFaktur"
+             @if($defaultTab !== 'faktur') hidden @endif>
+            <div class="erp-control-bar">
             <div class="erp-status-pills" id="hutangStatusTabs" role="tablist" aria-label="Filter status faktur pembelian">
                 <a href="{{ route('keuangan.hutang.index') }}"
                    class="erp-pill-tab {{ $isTabAll ? 'active' : '' }}"
@@ -253,6 +305,7 @@
 
         <div id="hutangTableSection">
             @include('keuangan.hutang.partials.table-list')
+        </div>
         </div>
     </div>
 </div>

@@ -60,8 +60,9 @@ class HutangController extends Controller
         $countPosted = $metrics['count_posted'] ?? 0;
         $suppliers = MstSupplier::where('deleted_st', false)->where('active_st', true)->orderBy('supplier_nm')->get();
         $kasBanks = $this->kasBankService->getAllKasBank();
+        $unbilledGrnList = collect($this->hutangService->getUnbilledGrnList());
 
-        return view('keuangan.hutang.index', compact('hutangList', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters'));
+        return view('keuangan.hutang.index', compact('hutangList', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList'));
     }
 
     /**
@@ -81,6 +82,14 @@ class HutangController extends Controller
         $gudangs = Auth::user()->getAllowedGudangList();
         $selectedSupplierId = $request->input('supplier_id');
 
+        $rawTerimaIds = $request->input('terima_ids', $request->input('terima_id'));
+        $preselectedTerimaIds = collect(is_array($rawTerimaIds) ? $rawTerimaIds : explode(',', (string) $rawTerimaIds))
+            ->map(fn ($id) => (int) trim((string) $id))
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
         $unbilledGrn = [];
         $uncreditedReturs = [];
         if ($selectedSupplierId) {
@@ -94,7 +103,7 @@ class HutangController extends Controller
             ->orderBy('pajak_nm')
             ->get();
 
-        return view('keuangan.hutang.create', compact('suppliers', 'gudangs', 'selectedSupplierId', 'unbilledGrn', 'unbilledSupplierSummary', 'pajakList', 'uncreditedReturs'));
+        return view('keuangan.hutang.create', compact('suppliers', 'gudangs', 'selectedSupplierId', 'preselectedTerimaIds', 'unbilledGrn', 'unbilledSupplierSummary', 'pajakList', 'uncreditedReturs'));
     }
 
     /**

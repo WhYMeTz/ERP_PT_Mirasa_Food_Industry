@@ -3,41 +3,55 @@
 @section('title', 'Edit Dokumen PO Penjualan ' . $order->so_no . ' - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-form.css') }}?v={{ filemtime(public_path('css/gudang/po/po-form.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/gudang/po/po-workstation.css') }}?v={{ filemtime(public_path('css/gudang/po/po-workstation.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/so/so-form.css') }}?v={{ filemtime(public_path('css/penjualan/so/so-form.css')) }}">
 @endpush
 
 @section('content')
-<div class="so-form-container">
-    {{-- PAGE HEADER & TOMBOL KEMBALI --}}
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="so-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Kembali ke Detail PO Penjualan
-            </a>
-            <div class="so-title-row">
-                <h1 class="so-page-title">Edit PO Penjualan {{ $order->so_no }}</h1>
+<div class="po-full-container so-form-container">
+    {{-- 1. BREADCRUMB (HARMONIZED WITH PO PEMBELIAN) --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('penjualan.so.index') }}">Komersial &amp; Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('penjualan.so.index') }}">PO Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Edit: {{ $order->so_no }}</span>
+    </nav>
+
+    {{-- 2. HEADER BAR (HARMONIZED WITH PO PEMBELIAN) --}}
+    <div class="po-header-bar">
+        <div class="po-header-info">
+            <div class="po-header-title">
+                <a href="{{ route('penjualan.so.show', $order->so_id) }}"
+                   class="po-back-link"
+                   aria-label="Kembali ke detail PO penjualan">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1>Edit PO Penjualan</h1>
+                <span class="po-pill-badge po-pill-code">{{ $order->so_no }}</span>
+                <span id="badgeTopIndicator" class="po-pill-badge" style="font-size: 0.7rem;">{{ $order->ppn_tipe === 'PPN_11' ? 'Ber-PPN (11%)' : 'Non-PPN' }}</span>
+                {{-- Invisible helper nodes for JS sync --}}
+                <span id="topLiveGrandTotal" style="display: none;">Rp {{ number_format((float) ($order->total_tagihan ?? 0), 0, ',', '.') }}</span>
+                <span id="topLiveItemCount" style="display: none;">{{ $order->details->count() }} Item</span>
             </div>
-            <p class="so-page-subtitle">
-                Perubahan rincian pesanan penjualan untuk customer {{ $order->customer?->customer_nm ?? '-' }}.
-            </p>
         </div>
 
-        {{-- Live KPI Widget Ramping di Siku Kanan Atas --}}
-        <div class="po-live-kpi-widget">
-            <div>
-                <div class="po-live-kpi-title">ESTIMASI TOTAL TAGIHAN:</div>
-                <div class="po-live-kpi-val" id="topLiveGrandTotal">Rp {{ number_format((float) ($order->total_tagihan ?? 0), 0, ',', '.') }}</div>
-            </div>
-            <div style="height: 28px; width: 1.5px; background: #e2e8f0;"></div>
-            <div style="font-size: 0.775rem; line-height: 1.35; color: #475569;">
-                <div>Total Baris: <strong id="topLiveItemCount" style="color: #0f172a; font-family: monospace;">{{ $order->details->count() }} Item</strong></div>
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span style="font-size: 0.7rem; color: #059669; font-weight: 700;">Mode Edit</span>
-                    <span id="badgeTopIndicator" class="badge" style="background: #e0f2fe; color: #0284c7; font-size: 0.65rem;">{{ $order->ppn_tipe === 'PPN_11' ? 'Ber-PPN (11%)' : 'Non-PPN' }}</span>
-                </div>
-            </div>
+        <div class="po-header-actions">
+            <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="btn-header-secondary">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+                <span>Detail PO</span>
+            </a>
+            <a href="{{ route('penjualan.so.index') }}" class="btn-header-secondary">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                </svg>
+                <span>Daftar PO</span>
+            </a>
         </div>
     </div>
 
@@ -75,7 +89,7 @@
 
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                     <span style="font-size: 0.725rem; color: #64748b;">
-                        Status: <strong style="color: #0284c7;">{{ $order->status_cd }}</strong>
+                        Status: <strong style="color: #0f172a;">{{ $order->status_cd }}</strong>
                     </span>
                 </div>
             </div>
@@ -94,9 +108,9 @@
                 {{-- [R1-C2] Nomor Pesanan (SO) --}}
                 <div>
                     <label for="so_no" class="po-field-label">
-                        Nomor Pesanan (SO) <span class="badge" style="background:#e0f2fe; color:#0284c7; font-size:0.625rem; margin-left:0.2rem;">Kunci</span>
+                        Nomor Pesanan (SO) <span class="badge" style="background:#f1f5f9; color:#334155; font-size:0.625rem; margin-left:0.2rem;">Kunci</span>
                     </label>
-                    <input type="text" id="so_no" name="so_no" value="{{ old('so_no', $order->so_no) }}" readonly class="po-field-input" style="background: #f8fafc; font-family: monospace; color: #0284c7; font-weight: 700; cursor: not-allowed;" required>
+                    <input type="text" id="so_no" name="so_no" value="{{ old('so_no', $order->so_no) }}" readonly class="po-field-input" style="background: #f8fafc; font-family: monospace; color: #0f172a; font-weight: 700; cursor: not-allowed;" required>
                 </div>
 
                 {{-- [R1-C3] Pelanggan / Customer --}}
@@ -128,7 +142,7 @@
                     <label for="customerCdInput" class="po-field-label">
                         Kode Pelanggan <span class="badge" style="background:#f1f5f9; color:#475569; font-size:0.625rem; margin-left:0.2rem;">Auto</span>
                     </label>
-                    <input type="text" id="customerCdInput" readonly class="po-field-input" value="{{ $order->customer?->customer_cd }}" placeholder="Pilih customer..." style="background: #f8fafc; font-family: monospace; color: #0284c7; font-weight: 700; cursor: not-allowed;">
+                    <input type="text" id="customerCdInput" readonly class="po-field-input" value="{{ $order->customer?->customer_cd }}" placeholder="Pilih customer..." style="background: #f8fafc; font-family: monospace; color: #0f172a; font-weight: 700; cursor: not-allowed;">
                 </div>
 
                 {{-- [BARIS 2 - KOMERSIAL & PERPAJAKAN FAKTUR] --}}
@@ -189,7 +203,7 @@
                 <div>
                     <label for="faktur_no" class="po-field-label">
                         <span>Nomor Faktur Penjualan</span>
-                        <span id="badgeFakturFormat" class="badge" style="background:#e0f2fe; color:#0284c7; font-size:0.625rem; margin-left:0.2rem;">Aktif</span>
+                        <span id="badgeFakturFormat" class="badge" style="background:#f1f5f9; color:#334155; font-size:0.625rem; margin-left:0.2rem;">Aktif</span>
                     </label>
                     <input type="text" id="faktur_no" name="faktur_no" value="{{ old('faktur_no', $order->faktur_no) }}" placeholder="Pilih status PPN terlebih dahulu..." class="po-field-input" style="font-family: monospace; font-weight: 700;" required>
                 </div>
@@ -206,9 +220,9 @@
                 {{-- [R3-C2] No. Surat Jalan --}}
                 <div>
                     <label for="surat_jalan_no" class="po-field-label">
-                        No. Surat Jalan <span class="badge" style="background:#ecfdf5; color:#047857; font-size:0.625rem; margin-left:0.2rem;">Auto SJ</span>
+                        No. Surat Jalan <span class="badge" style="background:#f1f5f9; color:#334155; font-size:0.625rem; margin-left:0.2rem;">Auto SJ</span>
                     </label>
-                    <input type="text" id="surat_jalan_no" name="surat_jalan_no" value="{{ old('surat_jalan_no', $order->surat_jalan_no) }}" readonly class="po-field-input" style="background: #f8fafc; font-family: monospace; font-weight: 700; color: #059669; cursor: not-allowed;">
+                    <input type="text" id="surat_jalan_no" name="surat_jalan_no" value="{{ old('surat_jalan_no', $order->surat_jalan_no) }}" readonly class="po-field-input" style="background: #f8fafc; font-family: monospace; font-weight: 700; color: #0f172a; cursor: not-allowed;">
                 </div>
 
                 {{-- [R3-C3] Nama Supir / Pengemudi --}}
@@ -353,7 +367,7 @@
                 {{-- 1. Total Kuantitas --}}
                 <div class="po-financial-row">
                     <span style="color: #64748b; font-weight: 600;">Total Kuantitas Pesanan:</span>
-                    <strong style="color: #0284c7; font-family: monospace; font-size: 0.95rem;">
+                    <strong style="color: #0f172a; font-family: monospace; font-size: 0.95rem;">
                         <span id="sideTotalQty">0</span> Karton
                     </strong>
                 </div>
@@ -389,16 +403,16 @@
                 {{-- 6. PPN --}}
                 <div class="po-financial-row">
                     <span style="color: #64748b; font-weight: 600;">Pajak (PPN 11%):</span>
-                    <span id="lblTotalPpn" style="font-weight: 700; font-family: monospace; color: #0284c7;">+ Rp 0</span>
+                    <span id="lblTotalPpn" style="font-weight: 700; font-family: monospace; color: #0f172a;">+ Rp 0</span>
                 </div>
 
                 {{-- 7. Grand Total Emphasized Box --}}
                 <div class="po-grand-total-box">
                     <div>
-                        <span style="font-size: 0.725rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #065f46; display: block;">
+                        <span style="font-size: 0.725rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; display: block;">
                             TOTAL TAGIHAN AKHIR:
                         </span>
-                        <span style="font-size: 0.7rem; color: #059669;">Termasuk Pajak &amp; Potongan</span>
+                        <span style="font-size: 0.7rem; color: #64748b;">Termasuk Pajak &amp; Potongan</span>
                     </div>
                     <div class="po-grand-total-val" id="lblTotalTagihan">
                         Rp 0
@@ -407,12 +421,10 @@
 
                 {{-- Action Buttons --}}
                 <div class="po-action-bar">
-                    <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="btn btn-secondary"
-                        style="padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 700; border-radius: 5px; background: #f8fafc; border: 1.5px solid #cbd5e1; color: #475569; text-decoration: none;">
+                    <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="btn-dock-cancel">
                         Batal
                     </a>
-                    <button type="submit" id="btnSubmitPo" class="btn btn-primary"
-                        style="padding: 0.55rem 1.35rem; font-size: 0.875rem; font-weight: 800; background: #059669; border: none; border-radius: 5px; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.3); display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; color: #ffffff;">
+                    <button type="submit" id="btnSubmitPo" class="btn-dock-submit">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                         <span>Perbarui PO Penjualan</span>
                     </button>

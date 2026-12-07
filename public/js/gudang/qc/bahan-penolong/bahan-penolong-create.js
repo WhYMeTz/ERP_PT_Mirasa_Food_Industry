@@ -1,8 +1,8 @@
 /**
- * QC INBOUND - MODUL KOMODITAS: BAHAN PENOLONG (MSG, GARAM, PERENYAH)
+ * QC INBOUND - MODUL KOMODITAS: BAHAN PENOLONG (MSG, GARAM, PERENYAH, BUMBU)
  * PT Mirasa Food Industry
  * Dedicated JS controller untuk halaman Mobile QC Bahan Penolong
- * Mengikuti standar HACCP MFI (Dokumen HACCP-032 / 033 / 063)
+ * Mengikuti standar QC_MOBILE_DESIGN_SYSTEM.md & HACCP MFI (032 / 033 / 063)
  */
 
 (function () {
@@ -12,28 +12,96 @@
     const DRAFT_KEY = 'mirasa_qc_bp_draft_v1';
     let currentBpTab = 1;
     let draftSaveTimer = null;
-
-    let currentPoCategory = 'BP';
-    let currentPoSearch = '';
-    let currentSupplierCategory = 'VENDOR';
-    let currentSupplierSearch = '';
     let isSubmitting = false;
 
+    function triggerSaveDraftDebounced() {
+        if (isSubmitting || window.qcConfig?.isEdit) return;
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(saveBpDraft, 350);
+    }
+
+    function showBpValidationToast(title, message, targetEl, targetTab) {
+        if (targetTab) {
+            window.switchBpTab(targetTab, true, false);
+        }
+
+        if (typeof window.showQcToast === 'function') {
+            window.showQcToast(title, message, targetEl, targetTab, false);
+        } else {
+            let container = document.querySelector('.qc-toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.className = 'qc-toast-container';
+                document.body.appendChild(container);
+            }
+            const toast = document.createElement('div');
+            toast.className = 'qc-toast';
+            toast.innerHTML = `
+                <div class="qc-toast-header">
+                    <span class="qc-toast-title">${title}</span>
+                </div>
+                <div class="qc-toast-body">${message}</div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'toastSlideOut 0.25s ease forwards';
+                setTimeout(() => toast.remove(), 260);
+            }, 4200);
+        }
+
+        if (targetEl) {
+            setTimeout(() => {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetEl.classList.remove('field-error-pulse');
+                void targetEl.offsetWidth;
+                targetEl.classList.add('field-error-pulse');
+                if (typeof targetEl.focus === 'function') {
+                    targetEl.focus({ preventScroll: true });
+                }
+                setTimeout(() => targetEl.classList.remove('field-error-pulse'), 2500);
+            }, 80);
+        }
+    }
+
     // 1. Live Clock Timer & Set Current Datetime
+    function updateInspectionTimeDisplay(datetimeStr) {
+        const textBar = document.getElementById('textInspectionBarTime');
+        if (!textBar || !datetimeStr) return;
+
+        try {
+            const dt = new Date(datetimeStr);
+            if (!isNaN(dt.getTime())) {
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                const day = String(dt.getDate()).padStart(2, '0');
+                const month = months[dt.getMonth()];
+                const year = dt.getFullYear();
+                const hours = String(dt.getHours()).padStart(2, '0');
+                const minutes = String(dt.getMinutes()).padStart(2, '0');
+                textBar.innerText = `${day} ${month} ${year} • ${hours}:${minutes} WIB`;
+            }
+        } catch (e) {
+            console.warn('[QC Bahan Penolong] Gagal memformat waktu inspeksi:', e);
+        }
+    }
+
     window.setCurrentDateTime = function () {
         const input = document.getElementById('inputTglDatang');
-        if (input) {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            input.value = `${year}-${month}-${day}T${hours}:${minutes}`;
-        }
+        if (!input) return;
+
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const val = `${year}-${month}-${day}T${hours}:${minutes}`;
+        input.value = val;
+        updateInspectionTimeDisplay(val);
+        triggerSaveDraftDebounced();
     };
 
     function startLiveInspectionClock() {
+        if (window.qcConfig?.isEdit) return;
         const clockEl = document.getElementById('textInspectionBarTime');
         if (!clockEl) return;
         const updateClock = () => {
@@ -44,9 +112,8 @@
         setInterval(updateClock, 30000);
     }
 
-    // 2. Tab Navigation (Tahap 1: Dokumen & Armada, Tahap 2: Mutu Bahan Penolong)
-    window.switchBpTab = function (tabNumber, isInitialLoad = false) {
-        currentBpTab = tabNumber;
+    // 2. Tab Navigation (Tahap 1: Dokumen & Armada, Tahap 2: Mutu Bahan & Fisik)
+    window.switchBpTab = function (tabNumber, skipValidation = false, shouldScroll = false) {
         const sec1 = document.getElementById('qcSection1');
         const sec2 = document.getElementById('qcSection2');
         const btn1 = document.getElementById('tabBtn1');
@@ -54,56 +121,30 @@
 
         if (!sec1 || !sec2) return;
 
+        if (tabNumber === 2 && !skipValidation) {
+            if (!window.validateBpTab(1)) {
+                return;
+            }
+        }
+
+        currentBpTab = tabNumber;
+
         if (tabNumber === 1) {
             sec1.style.display = 'flex';
             sec2.style.display = 'none';
 
-            if (btn1) {
-                btn1.style.background = '#7c3aed';
-                btn1.style.borderColor = '#7c3aed';
-                btn1.style.color = '#ffffff';
-            }
-            if (btn2) {
-                btn2.style.background = '#ffffff';
-                btn2.style.borderColor = '#cbd5e1';
-                btn2.style.color = '#475569';
-            }
+            if (btn1) btn1.classList.add('active-tab-btn');
+            if (btn2) btn2.classList.remove('active-tab-btn');
             updateDockingButtons(1);
-            if (!isInitialLoad) window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
-            if (!isInitialLoad) {
-                const sup = document.getElementById('supplierSelect')?.value;
-                const gud = document.getElementById('gudangSelect')?.value;
-                if (!sup) {
-                    alert('Silakan pilih Mitra Supplier Bahan terlebih dahulu!');
-                    document.getElementById('supplierSelect')?.focus();
-                    return;
-                }
-                if (!gud) {
-                    alert('Silakan pilih Perusahaan / Gudang Tujuan Bongkar terlebih dahulu!');
-                    document.getElementById('gudangSelect')?.focus();
-                    return;
-                }
-            }
-
-            // Sinkronkan Nama Barang & Spesifikasi ke Info Strip Tab 2
             updateTab2InfoStrip();
 
             sec1.style.display = 'none';
-            sec2.style.display = 'block';
+            sec2.style.display = 'flex';
 
-            if (btn1) {
-                btn1.style.background = '#ffffff';
-                btn1.style.borderColor = '#cbd5e1';
-                btn1.style.color = '#475569';
-            }
-            if (btn2) {
-                btn2.style.background = '#7c3aed';
-                btn2.style.borderColor = '#7c3aed';
-                btn2.style.color = '#ffffff';
-            }
+            if (btn1) btn1.classList.remove('active-tab-btn');
+            if (btn2) btn2.classList.add('active-tab-btn');
             updateDockingButtons(2);
-            if (!isInitialLoad) window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         try {
@@ -113,31 +154,42 @@
             window.history.replaceState({}, '', url.toString());
         } catch (e) {}
 
-        if (!isInitialLoad) {
-            saveBpDraft();
+        if (shouldScroll === true) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+
+        triggerSaveDraftDebounced();
     };
 
     function updateDockingButtons(tab) {
-        const btnPrev = document.getElementById('dockBtnPrev');
+        const btnBack = document.getElementById('dockBtnBack') || document.getElementById('dockBtnPrev');
         const btnNext = document.getElementById('dockBtnNext');
-        const nextText = document.getElementById('dockBtnNextText');
-        const nextIcon = document.getElementById('dockBtnNextIcon');
+        const backText = document.getElementById('dockBackText');
+        const nextText = document.getElementById('dockNextText') || document.getElementById('dockBtnNextText');
+        const nextIcon = document.getElementById('dockNextIcon') || document.getElementById('dockBtnNextIcon');
 
         if (!btnNext) return;
 
         if (tab === 1) {
-            if (btnPrev) btnPrev.style.display = 'none';
-            btnNext.style.background = '#7c3aed';
-            btnNext.style.borderColor = '#7c3aed';
-            if (nextText) nextText.innerText = 'Lanjut: Mutu Bahan';
+            if (btnBack) btnBack.style.display = 'none';
+            btnNext.style.display = 'inline-flex';
+            btnNext.className = 'btn-dock-next btn-primary-state';
+            btnNext.style.background = '';
+            btnNext.style.borderColor = '';
+            if (nextText) nextText.innerText = 'Lanjut ke 2. Mutu Bahan & Fisik';
             if (nextIcon) nextIcon.style.display = 'inline-block';
-            btnNext.onclick = function () { window.switchBpTab(2); };
+            btnNext.onclick = function () { window.switchBpTab(2, false, true); };
         } else {
-            if (btnPrev) btnPrev.style.display = 'inline-flex';
-            btnNext.style.background = '#059669';
-            btnNext.style.borderColor = '#059669';
-            if (nextText) nextText.innerText = '💾 Simpan QC Bahan Penolong';
+            if (btnBack) {
+                btnBack.style.display = 'inline-flex';
+                if (backText) backText.innerText = 'Kembali';
+                btnBack.onclick = function () { window.switchBpTab(1, true, true); };
+            }
+            btnNext.style.display = 'inline-flex';
+            btnNext.className = 'btn-dock-next btn-success-state';
+            btnNext.style.background = '';
+            btnNext.style.borderColor = '';
+            if (nextText) nextText.innerText = window.qcConfig?.isEdit ? 'Simpan Perubahan' : 'Simpan Pengujian';
             if (nextIcon) nextIcon.style.display = 'none';
             btnNext.onclick = function () { window.submitBpForm(); };
         }
@@ -146,7 +198,7 @@
     function updateTab2InfoStrip() {
         const bSel = document.getElementById('bpBarangSelect');
         const opt = bSel?.selectedOptions ? bSel.selectedOptions[0] : null;
-        const bNm = opt ? (opt.getAttribute('data-nama') || opt.text.split(' - ')[1]?.split(' (')[0] || opt.text) : '-';
+        const bNm = opt ? (opt.getAttribute('data-nama') || opt.text.split(' • ')[0] || opt.text) : '-';
         const jNm = document.getElementById('bpNamaJenisInput')?.value || '-';
 
         const stripBarang = document.getElementById('tab2InfoBarang');
@@ -165,7 +217,7 @@
         if (radio.value === '1') {
             cardClean.classList.add('active');
             cardClean.classList.remove('is-danger');
-            cardDirty.classList.remove('active', 'is-danger');
+            cardDirty.classList.remove('active');
         } else {
             cardDirty.classList.add('active', 'is-danger');
             cardClean.classList.remove('active');
@@ -217,6 +269,7 @@
                 btnYes?.classList.remove('active', 'ok');
             }
         }
+        triggerSaveDraftDebounced();
     };
 
     // 4. Modern Choice Buttons (Status Raw Material & Kemasan)
@@ -235,6 +288,7 @@
             btnTdkStd?.classList.remove('ok');
             btnOk?.classList.remove('active', 'ok');
         }
+        triggerSaveDraftDebounced();
     };
 
     window.setKemasanKondisi = function (status) {
@@ -252,6 +306,7 @@
             btnTdkStd?.classList.remove('ok');
             btnOk?.classList.remove('active', 'ok');
         }
+        triggerSaveDraftDebounced();
     };
 
     // 5. Modern Check Cards (Kondisi Fisik Isi & Wadah Kemasan)
@@ -272,6 +327,7 @@
         } else {
             card.classList.remove('is-checked');
         }
+        triggerSaveDraftDebounced();
     };
 
     // 6. Disposisi QC (TERIMA vs TOLAK)
@@ -286,19 +342,19 @@
 
         if (status === 'TERIMA') {
             cardTerima?.classList.add('active', 'terima');
-            cardTolak?.classList.remove('active', 'tolak');
+            cardTolak?.classList.remove('active');
         } else {
             cardTolak?.classList.add('active', 'tolak');
-            cardTerima?.classList.remove('active', 'terima');
+            cardTerima?.classList.remove('active');
         }
 
         syncBpQuantity();
+        triggerSaveDraftDebounced();
     };
 
     // 7. Kalkulasi Kuantitas & Sinkronisasi
     window.syncBpQuantity = function () {
         const inPabrik = document.getElementById('inputJumlahPabrik');
-        const inSJ = document.getElementById('inputJumlahSJ');
         const grossInput = document.getElementById('bpQtyGross');
         const rejectInput = document.getElementById('bpQtyReject');
         const labelNetto = document.getElementById('labelBpNetto');
@@ -338,48 +394,58 @@
         if (!select) return;
         const opt = select.selectedOptions ? select.selectedOptions[0] : select.options[select.selectedIndex];
         if (opt) {
-            const nama = (opt.getAttribute('data-nama') || opt.text.split(' - ')[1]?.split(' (')[0] || opt.text).trim();
+            const nama = (opt.getAttribute('data-nama') || opt.text.split(' • ')[0] || opt.text).trim();
             const upper = nama.toUpperCase();
 
-            // Update badge nomor dokumen & kode dokumen sesuai jenis item
             const badgeDoc = document.getElementById('badgeDocNo');
             const badgeCode = document.getElementById('badgeInspectionDocCode');
             const katInput = document.getElementById('kategoriBarangInput');
+            const kickerBadge = document.getElementById('badgeKickerKomoditas');
+
+            let newKat = 'MSG';
+            let newDoc = 'MFI/HACCP-04/FRM-03/032/VIII/2021';
+            let newCode = 'QC-MSG-032';
 
             if (upper.includes('GARAM') || upper.includes('SALT')) {
-                if (badgeDoc) badgeDoc.innerText = 'No. Dok: MFI/HACCP-04/FRM-03/033/VIII/2021';
-                if (badgeCode) badgeCode.innerText = 'QC-GRM-033';
-                if (katInput) katInput.value = 'GARAM';
+                newKat = 'GARAM';
+                newDoc = 'MFI/HACCP-04/FRM-03/033/VIII/2021';
+                newCode = 'QC-GRM-033';
             } else if (upper.includes('PERENYAH') || upper.includes('STPP')) {
-                if (badgeDoc) badgeDoc.innerText = 'No. Dok: MFI/HACCP-04/FRM-03/063/IX/2023';
-                if (badgeCode) badgeCode.innerText = 'QC-PRY-063';
-                if (katInput) katInput.value = 'PERENYAH';
+                newKat = 'PERENYAH';
+                newDoc = 'MFI/HACCP-04/FRM-03/063/IX/2023';
+                newCode = 'QC-PRY-063';
             } else if (upper.includes('BUMBU') || upper.includes('BALADO') || upper.includes('BBQ') || upper.includes('SEASALT')) {
-                if (badgeDoc) badgeDoc.innerText = 'No. Dok: MFI/HACCP-04/FRM-03/032/VIII/2021';
-                if (badgeCode) badgeCode.innerText = 'QC-BMB-032';
-                if (katInput) katInput.value = 'BUMBU';
-            } else {
-                if (badgeDoc) badgeDoc.innerText = 'No. Dok: MFI/HACCP-04/FRM-03/032/VIII/2021';
-                if (badgeCode) badgeCode.innerText = 'QC-MSG-032';
-                if (katInput) katInput.value = 'MSG';
+                newKat = 'BUMBU';
+                newDoc = 'MFI/HACCP-04/FRM-03/032/VIII/2021';
+                newCode = 'QC-BMB-032';
+            }
+
+            if (badgeDoc) badgeDoc.innerText = `No. Dok: ${newDoc}`;
+            if (badgeCode) badgeCode.innerText = newCode;
+            if (katInput) katInput.value = newKat;
+            if (kickerBadge) {
+                kickerBadge.classList.remove('kicker-msg', 'kicker-garam', 'kicker-perenyah', 'kicker-bumbu');
+                kickerBadge.classList.add(`kicker-${newKat.toLowerCase()}`);
             }
 
             updateTab2InfoStrip();
         }
+        triggerSaveDraftDebounced();
     };
 
     // 9. Vendor / Supplier Dropdown Filter
     window.onSupplierSelected = function (select) {
         if (!select) return;
         const opt = select.selectedOptions ? select.selectedOptions[0] : null;
-        if (opt) {
-            const supNm = (opt.getAttribute('data-supplier-nm') || opt.text.split('(')[0] || '').trim();
+        if (opt && opt.value) {
+            const supNm = (opt.getAttribute('data-supplier-nm') || opt.text.split(' (')[0] || '').trim();
             const prodInput = document.getElementById('inputNamaProdusen');
             if (prodInput && (!prodInput.value || prodInput.dataset.autoFilled === 'true')) {
                 prodInput.value = supNm;
                 prodInput.dataset.autoFilled = 'true';
             }
         }
+        triggerSaveDraftDebounced();
     };
 
     // =========================================================================
@@ -396,7 +462,6 @@
         const badgeBarang = document.getElementById('badgeLockBarang');
 
         if (isLocked) {
-            // Lock Supplier
             if (sSelect) {
                 sSelect.style.pointerEvents = 'none';
                 sSelect.style.backgroundColor = '#f1f5f9';
@@ -405,10 +470,9 @@
             }
             if (badgeSupplier) {
                 badgeSupplier.style.display = 'inline-flex';
-                if (po?.supplier_nm) badgeSupplier.innerText = `🔒 Terkunci (${po.supplier_nm})`;
+                if (po?.supplier_nm) badgeSupplier.innerText = `Terkunci (${po.supplier_nm})`;
             }
 
-            // Lock Gudang
             if (gSelect) {
                 gSelect.style.pointerEvents = 'none';
                 gSelect.style.backgroundColor = '#f1f5f9';
@@ -417,7 +481,6 @@
             }
             if (badgeGudang) badgeGudang.style.display = 'inline-flex';
 
-            // Lock Master Barang Bahan Penolong
             if (bSelect) {
                 bSelect.style.pointerEvents = 'none';
                 bSelect.style.backgroundColor = '#f1f5f9';
@@ -432,29 +495,26 @@
                 produsenInput.style.backgroundColor = '#f1f5f9';
             }
         } else {
-            // Unlock Supplier
             if (sSelect) {
                 sSelect.style.pointerEvents = 'auto';
                 sSelect.style.backgroundColor = '#ffffff';
-                sSelect.style.borderColor = '#e2e8f0';
+                sSelect.style.borderColor = '#cbd5e1';
                 sSelect.removeAttribute('tabindex');
             }
             if (badgeSupplier) badgeSupplier.style.display = 'none';
 
-            // Unlock Gudang
             if (gSelect) {
                 gSelect.style.pointerEvents = 'auto';
                 gSelect.style.backgroundColor = '#ffffff';
-                gSelect.style.borderColor = '#e2e8f0';
+                gSelect.style.borderColor = '#cbd5e1';
                 gSelect.removeAttribute('tabindex');
             }
             if (badgeGudang) badgeGudang.style.display = 'none';
 
-            // Unlock Master Barang Bahan Penolong
             if (bSelect) {
                 bSelect.style.pointerEvents = 'auto';
                 bSelect.style.backgroundColor = '#ffffff';
-                bSelect.style.borderColor = '#e2e8f0';
+                bSelect.style.borderColor = '#cbd5e1';
                 bSelect.removeAttribute('tabindex');
             }
             if (badgeBarang) badgeBarang.style.display = 'none';
@@ -466,7 +526,7 @@
         }
     };
 
-    // 10. Multi-Item PO Selector Cards
+    // 10. Multi-Item PO Selector Cards (Struktur 2-Bagian: Header + 3-Col Metrics Strip)
     window.onPoSelected = function (select, targetPodtlId = null) {
         const poId = select?.value;
         const boxSelector = document.getElementById('boxPoItemsSelector');
@@ -476,6 +536,7 @@
             if (boxSelector) boxSelector.style.display = 'none';
             if (podtlHidden) podtlHidden.value = '';
             window.toggleBpPoLockFields(false);
+            triggerSaveDraftDebounced();
             return;
         }
 
@@ -495,9 +556,10 @@
         }
 
         const poData = (window.appConfig && window.appConfig.poListData && window.appConfig.poListData[poId]) ? window.appConfig.poListData[poId] : null;
-        window.toggleBpPoLockFields(true, poData || { supplier_nm: opt?.text?.split('•')?.[1]?.trim() });
+        window.toggleBpPoLockFields(true, poData || { supplier_nm: opt?.getAttribute('data-supplier-nm') || opt?.text?.split('•')?.[1]?.trim() });
 
         renderPoItemsCards(poId, targetPodtlId);
+        triggerSaveDraftDebounced();
     };
 
     function renderPoItemsCards(poId, targetPodtlId = null) {
@@ -517,7 +579,6 @@
             boxSelector.style.display = 'none';
             if (podtlHidden) podtlHidden.value = '';
 
-            // Fallback via AJAX jika tidak ada di pre-map
             if (window.appConfig && window.appConfig.poDetailsUrl) {
                 fetch(`${window.appConfig.poDetailsUrl}/${poId}`)
                     .then(res => res.json())
@@ -540,7 +601,6 @@
             const foundIdx = items.findIndex(it => String(it.podtl_id) === String(targetPodtlId));
             if (foundIdx !== -1) targetIdx = foundIdx;
         } else {
-            // Prioritaskan item yang belum selesai QC
             const unTestedIdx = items.findIndex(it => !it.is_selesai_qc && (typeof it.sisa_belum_qc === 'undefined' || it.sisa_belum_qc > 0));
             if (unTestedIdx !== -1) targetIdx = unTestedIdx;
         }
@@ -551,70 +611,60 @@
             const sisa = (typeof item.sisa_belum_qc !== 'undefined') ? item.sisa_belum_qc : (item.sisa_qty > 0 ? item.sisa_qty : item.pesan_qty);
             const isCompleted = !!item.is_selesai_qc || sisa <= 0;
             const isPartial = !isCompleted && (item.qc_tested_qty > 0);
+            const unit = item.satuan_cd || item.satuan || 'KG';
+
             const sisaFmt = parseFloat(sisa).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
             const pesanFmt = parseFloat(item.pesan_qty).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
             const testedFmt = parseFloat(item.qc_tested_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-            let badgeHtml = '';
-            let radioCircleHtml = '<div class="po-item-radio-circle"></div>';
-            let subHtml = `PO: ${pesanFmt} KG`;
-
+            let iconHtml = '<span class="po-item-radio-circle"></span>';
+            let badgeHtml = '<span class="po-item-badge badge-pending">Belum Diuji</span>';
             if (isCompleted) {
-                radioCircleHtml = '<span class="po-item-check-icon" style="color: #16a34a; font-weight: 900; font-size: 1.1rem; width: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">✓</span>';
-                badgeHtml = `
-                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                        <span class="po-item-badge-sisa badge-completed" style="background: #dcfce7; border-color: #86efac; color: #166534; font-weight: 800;">
-                            ✅ Selesai Diuji
-                        </span>
-                        <span style="font-size: 0.68rem; color: #16a34a; font-weight: 700;">Diuji: ${testedFmt} KG</span>
-                    </div>
-                `;
-                subHtml += ` &bull; <strong style="color: #16a34a;">Sudah Diuji: ${testedFmt} KG</strong>`;
+                iconHtml = '<span class="po-item-check-icon"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></span>';
+                badgeHtml = '<span class="po-item-badge badge-completed">Selesai Diuji</span>';
             } else if (isPartial) {
-                badgeHtml = `
-                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                        <span class="po-item-badge-sisa badge-partial" style="background: #fef3c7; border-color: #fde68a; color: #b45309; font-weight: 800;">
-                            ⚠️ Uji Sebagian
-                        </span>
-                        <span style="font-size: 0.68rem; color: #b45309; font-weight: 700;">Sisa Belum QC: ${sisaFmt} KG</span>
-                    </div>
-                `;
-                subHtml += ` &bull; <span style="color: #b45309; font-weight: 700;">Sudah Diuji: ${testedFmt} KG</span>`;
-            } else {
-                badgeHtml = `
-                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                        <span class="po-item-badge-sisa badge-pending" style="background: #ede9fe; border-color: #ddd6fe; color: #6d28d9; font-weight: 800;">
-                            ⏳ Belum Diuji
-                        </span>
-                        <span style="font-size: 0.68rem; color: #6d28d9; font-weight: 700;">Sisa: ${sisaFmt} KG</span>
-                    </div>
-                `;
-                subHtml += ` &bull; <span style="color: #64748b;">Belum Ada Uji</span>`;
+                badgeHtml = '<span class="po-item-badge badge-partial">Uji Sebagian</span>';
             }
+
+            const safeNama = (item.barang_nm || 'Item Bahan').replace(/'/g, "\\'");
 
             html += `
                 <div class="po-item-card ${isSelected ? 'is-active' : ''} ${isCompleted ? 'is-completed' : (isPartial ? 'is-partial' : 'is-pending')}"
                      id="poItemCard_${item.podtl_id}"
-                     onclick="selectPoItem('${item.podtl_id}', '${item.barang_id}', '${sisa}', '${item.barang_nm ? item.barang_nm.replace(/'/g, "\\'") : ''}')">
-                    <div class="po-item-card-left">
-                        ${radioCircleHtml}
-                        <div class="po-item-info">
-                            <span class="po-item-nama">${item.barang_nm || 'Item Bahan'}</span>
-                            <span class="po-item-sub">${subHtml}</span>
+                     onclick="selectPoItem('${item.podtl_id}', '${item.barang_id}', '${sisa}', '${safeNama}')">
+                    <div class="po-item-header">
+                        <div class="po-item-header-left">
+                            ${iconHtml}
+                            <span class="po-item-title">${item.barang_nm || 'Item Bahan'}</span>
+                        </div>
+                        ${badgeHtml}
+                    </div>
+                    <div class="po-item-metrics-strip">
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">PO Pesan</span>
+                            <span class="po-item-metric-val">${pesanFmt} ${unit}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sudah Diuji</span>
+                            <span class="po-item-metric-val text-tested">${testedFmt} ${unit}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sisa Belum QC</span>
+                            <span class="po-item-metric-val ${isCompleted ? 'text-done' : 'text-sisa'}">${sisaFmt} ${unit}</span>
                         </div>
                     </div>
-                    ${badgeHtml}
                 </div>
             `;
         });
 
         cardsList.innerHTML = html;
 
-        // Auto pilih item
-        if (items.length > 0) {
+        if (items.length > 0 && !window.qcConfig?.isEdit) {
             const chosen = items[targetIdx];
             const chosenSisa = (typeof chosen.sisa_belum_qc !== 'undefined') ? chosen.sisa_belum_qc : (chosen.sisa_qty > 0 ? chosen.sisa_qty : chosen.pesan_qty);
             selectPoItem(chosen.podtl_id, chosen.barang_id, chosenSisa, chosen.barang_nm);
+        } else if (items.length > 0 && window.qcConfig?.isEdit) {
+            if (podtlHidden) podtlHidden.value = items[targetIdx].podtl_id;
         }
     }
 
@@ -633,7 +683,7 @@
         }
 
         const sisa = parseFloat(sisaQty) || 0;
-        if (sisa > 0) {
+        if (sisa > 0 && !window.qcConfig?.isEdit) {
             const inSJ = document.getElementById('inputJumlahSJ');
             const inPabrik = document.getElementById('inputJumlahPabrik');
             const grossInput = document.getElementById('bpQtyGross');
@@ -642,6 +692,7 @@
             if (grossInput && (!grossInput.value || grossInput.value == 0)) grossInput.value = sisa;
             syncBpQuantity();
         }
+        triggerSaveDraftDebounced();
     };
 
     function applyPoDetailData(poData) {
@@ -653,7 +704,7 @@
             bSel.value = firstItem.barang_id;
             window.onBpBarangChanged(bSel);
         }
-        if (firstItem.sisa_qty > 0) {
+        if (firstItem.sisa_qty > 0 && !window.qcConfig?.isEdit) {
             const inSJ = document.getElementById('inputJumlahSJ');
             const inPabrik = document.getElementById('inputJumlahPabrik');
             const grossInput = document.getElementById('bpQtyGross');
@@ -690,56 +741,151 @@
         });
     }
 
+    window.validateBpTab = function (tabNumber) {
+        if (tabNumber === 1) {
+            const supplierSelect = document.getElementById('supplierSelect');
+            if (!supplierSelect || !supplierSelect.value) {
+                showBpValidationToast('Supplier Belum Dipilih', 'Silakan pilih Mitra Supplier Bahan terlebih dahulu.', supplierSelect, 1);
+                return false;
+            }
+
+            const gudangSelect = document.getElementById('gudangSelect');
+            if (!gudangSelect || !gudangSelect.value) {
+                showBpValidationToast('Gudang Belum Dipilih', 'Silakan pilih Gudang Tujuan Bongkar terlebih dahulu.', gudangSelect, 1);
+                return false;
+            }
+
+            const tglPeriksa = document.getElementById('inputTglDatang') || document.querySelector('input[name="tgl_periksa"]');
+            if (!tglPeriksa || !tglPeriksa.value.trim()) {
+                showBpValidationToast('Tanggal Kedatangan Kosong', 'Tanggal & waktu kedatangan armada wajib diisi.', tglPeriksa, 1);
+                return false;
+            }
+
+            const bpSelect = document.getElementById('bpBarangSelect');
+            if (!bpSelect || !bpSelect.value) {
+                showBpValidationToast('Item Bahan Belum Dipilih', 'Pilih item komoditas bahan penolong yang diuji.', bpSelect, 1);
+                return false;
+            }
+
+            const platInput = document.querySelector('input[name="plat_nomor_truk"]') || document.getElementById('inputPlatNomor');
+            if (!platInput || platInput.value.trim().length < 3) {
+                showBpValidationToast('Plat Nomor Tidak Valid', 'Plat nomor truk / mobil box wajib diisi minimal 3 karakter.', platInput, 1);
+                return false;
+            }
+
+            const sopirInput = document.querySelector('input[name="sopir_nama"]') || document.getElementById('inputNamaSupir');
+            if (!sopirInput || !sopirInput.value.trim()) {
+                showBpValidationToast('Nama Sopir Kosong', 'Nama sopir pengantar armada wajib diisi.', sopirInput, 1);
+                return false;
+            }
+
+            const inputJumlahSJ = document.getElementById('inputJumlahSJ');
+            const sjVal = parseFloat(inputJumlahSJ?.value || 0);
+            if (isNaN(sjVal) || sjVal <= 0) {
+                showBpValidationToast('Kuantitas Surat Jalan Kosong', 'Jumlah kuantitas pada Surat Jalan wajib diisi lebih dari 0 KG.', inputJumlahSJ, 1);
+                return false;
+            }
+
+            const inputJumlahPabrik = document.getElementById('inputJumlahPabrik');
+            const pabrikVal = parseFloat(inputJumlahPabrik?.value || 0);
+            if (isNaN(pabrikVal) || pabrikVal <= 0) {
+                showBpValidationToast('Kuantitas di Pabrik Kosong', 'Jumlah kuantitas di pabrik wajib diisi lebih dari 0 KG.', inputJumlahPabrik, 1);
+                return false;
+            }
+
+            const sampleGrInput = document.getElementById('inputJumlahSampleGr') || document.querySelector('input[name="jumlah_sample_gr"]');
+            if (sampleGrInput && sampleGrInput.value.trim() !== '') {
+                const sampleVal = parseFloat(sampleGrInput.value);
+                if (isNaN(sampleVal) || sampleVal <= 0) {
+                    showBpValidationToast('Jumlah Sampel Tidak Valid', 'Jumlah sampel QC yang diperiksa harus lebih dari 0 gram.', sampleGrInput, 1);
+                    return false;
+                }
+            }
+
+            const tglProdInput = document.getElementById('inputTglProduksi') || document.querySelector('input[name="tgl_produksi"]');
+            const tglExpInput = document.getElementById('inputTglExpired') || document.querySelector('input[name="tgl_expired"]');
+            if (tglProdInput?.value && tglExpInput?.value && tglExpInput.value < tglProdInput.value) {
+                showBpValidationToast('Tanggal Kedaluwarsa Tidak Valid', 'Tanggal kedaluwarsa tidak boleh lebih awal dari tanggal produksi.', tglExpInput, 1);
+                return false;
+            }
+
+            return true;
+        }
+
+        if (tabNumber === 2) {
+            const grossInput = document.getElementById('bpQtyGross') || document.getElementById('inputJumlahPabrik');
+            const grossVal = parseFloat(grossInput?.value || 0);
+            if (isNaN(grossVal) || grossVal <= 0) {
+                showBpValidationToast('Kuantitas Gross Kosong', 'Kuantitas jumlah lolos / gross bahan penolong wajib diisi lebih dari 0 KG.', grossInput, 2);
+                return false;
+            }
+
+            const rejectInput = document.getElementById('bpQtyReject');
+            const rejectRaw = rejectInput?.value?.trim() || '0';
+            const rejectVal = parseFloat(rejectRaw);
+            if (isNaN(rejectVal) || rejectVal < 0) {
+                showBpValidationToast('Kuantitas Reject Tidak Valid', 'Kuantitas reject / rusak tidak boleh bernilai negatif.', rejectInput, 2);
+                return false;
+            }
+            if (rejectVal > grossVal) {
+                showBpValidationToast('Kuantitas Reject Melebihi Gross', 'Kuantitas reject tidak boleh melebihi kuantitas gross (mencegah Netto minus).', rejectInput, 2);
+                return false;
+            }
+
+            const sampleGramInput = document.querySelector('input[name="jumlah_sample_gram"]') || document.getElementById('inputJumlahSampleGr');
+            if (sampleGramInput && sampleGramInput.value.trim() !== '') {
+                const sampleGramVal = parseFloat(sampleGramInput.value);
+                if (isNaN(sampleGramVal) || sampleGramVal <= 0) {
+                    showBpValidationToast('Jumlah Sampel Tidak Valid', 'Jumlah sampel QC yang diperiksa harus lebih dari 0 gram.', sampleGramInput, 2);
+                    return false;
+                }
+            }
+
+            const bebasCemaranVal = document.querySelector('input[name="bebas_cemaran_st"]:checked')?.value || '1';
+            const kesimpulan = document.getElementById('inputBpKesimpulan')?.value || 'TERIMA';
+            if (bebasCemaranVal === '0' && kesimpulan === 'TERIMA') {
+                const targetDisposisi = document.getElementById('cardDisposisiTolak') || document.getElementById('cardDisposisiTerima');
+                showBpValidationToast('Armada Tercemar Wajib Tolak', 'Armada yang terindikasi ada cemaran atau najis dilarang diterima (wajib pilih TOLAK).', targetDisposisi, 2);
+                return false;
+            }
+
+            if (kesimpulan === 'TOLAK' || rejectVal > 0) {
+                const catatanEl = document.getElementById('inputBpKomentar') || document.querySelector('textarea[name="bp_komentar"]');
+                const catatanVal = (catatanEl?.value || '').trim();
+                if (catatanVal.length < 5) {
+                    showBpValidationToast('Catatan Alasan Wajib Diisi', 'Keputusan TOLAK atau adanya kuantitas reject wajib menyertakan catatan alasan minimal 5 karakter.', catatanEl, 2);
+                    return false;
+                }
+            }
+
+            const petugasInput = document.querySelector('input[name="petugas_qc_nama"]') || document.getElementById('inputPetugasQc');
+            if (!petugasInput || !petugasInput.value.trim()) {
+                showBpValidationToast('Nama Petugas QC Kosong', 'Nama petugas QC pemeriksa wajib diisi.', petugasInput, 2);
+                return false;
+            }
+
+            return true;
+        }
+
+        return true;
+    };
+
     window.submitBpForm = function () {
         if (isSubmitting) return;
 
-        const supplierSelect = document.getElementById('supplierSelect');
-        if (!supplierSelect || !supplierSelect.value) {
-            alert('Silakan pilih Mitra Supplier Bahan terlebih dahulu!');
-            window.switchBpTab(1);
-            supplierSelect?.focus();
-            return;
-        }
-
-        const gudangSelect = document.getElementById('gudangSelect');
-        if (!gudangSelect || !gudangSelect.value) {
-            alert('Silakan pilih Perusahaan / Gudang Tujuan Bongkar!');
-            window.switchBpTab(1);
-            gudangSelect?.focus();
-            return;
-        }
-
-        const inputJumlahSJ = document.getElementById('inputJumlahSJ');
-        const sjVal = parseFloat(inputJumlahSJ?.value || 0);
-        if (isNaN(sjVal) || sjVal <= 0) {
-            alert('Jumlah kuantitas pada Surat Jalan wajib diisi dan lebih dari 0 KG!');
-            window.switchBpTab(1);
-            inputJumlahSJ?.focus();
-            return;
-        }
+        if (!window.validateBpTab(1)) return;
+        if (!window.validateBpTab(2)) return;
 
         const bpSelect = document.getElementById('bpBarangSelect');
-        if (!bpSelect || !bpSelect.value) {
-            alert('Pilih item komoditas bahan penolong yang diuji!');
-            window.switchBpTab(2);
-            bpSelect?.focus();
-            return;
-        }
-
+        const inputJumlahSJ = document.getElementById('inputJumlahSJ');
+        const sjVal = parseFloat(inputJumlahSJ?.value || 0);
         const grossInput = document.getElementById('bpQtyGross');
         const grossVal = parseFloat(grossInput?.value || 0);
         const pabrikVal = parseFloat(document.getElementById('inputJumlahPabrik')?.value || 0);
-        if ((isNaN(grossVal) || grossVal <= 0) && (isNaN(pabrikVal) || pabrikVal <= 0)) {
-            alert('Kuantitas jumlah lolos / netto kedatangan bahan penolong wajib diisi lebih dari 0 KG!');
-            window.switchBpTab(2);
-            grossInput?.focus();
-            return;
-        }
 
-        // Siapkan Payload khusus Bahan Penolong
         const bId = bpSelect.value;
         const bOpt = bpSelect.selectedOptions[0];
-        const bNm = bOpt ? (bOpt.getAttribute('data-nama') || bOpt.text.split(' - ')[1]?.split(' (')[0] || bOpt.text) : 'Bahan Penolong';
+        const bNm = bOpt ? (bOpt.getAttribute('data-nama') || bOpt.text.split(' • ')[0] || bOpt.text) : 'Bahan Penolong';
         const curNamaJenis = document.getElementById('bpNamaJenisInput')?.value?.trim() || bNm;
 
         const gross = grossVal > 0 ? grossVal : pabrikVal;
@@ -748,6 +894,15 @@
 
         const finalReject = (kesimpulan === 'TOLAK') ? gross : rejectInputVal;
         const finalNetto = (kesimpulan === 'TOLAK') ? 0 : Math.max(0, gross - finalReject);
+
+        const podtlId = document.getElementById('inputSelectedPodtlId')?.value || '';
+        if (window.qcConfig?.isEdit && window.qcConfig?.editQcItem?.qcdtl_id) {
+            injectHiddenInput('items[0][qcdtl_id]', window.qcConfig.editQcItem.qcdtl_id);
+        }
+        if (podtlId) {
+            injectHiddenInput('podtl_id', podtlId);
+            injectHiddenInput('items[0][podtl_id]', podtlId);
+        }
 
         injectHiddenInput('nama_jenis', curNamaJenis);
         injectHiddenInput('items[0][barang_id]', bId);
@@ -792,71 +947,71 @@
             sessionStorage.removeItem(ACTIVE_TAB_KEY);
         } catch (e) {}
 
-        showSubmitLoading(kesimpulan === 'TOLAK' ? 'Menyimpan Penolakan Bahan Penolong...' : 'Menyimpan QC Bahan Penolong & Menyiapkan Gudang...');
+        const loadingTitle = window.qcConfig?.isEdit
+            ? 'Memperbarui Data QC Bahan Penolong...'
+            : (kesimpulan === 'TOLAK' ? 'Menyimpan Penolakan Bahan Penolong...' : 'Menyimpan QC Bahan Penolong & Menyiapkan Gudang...');
+        showSubmitLoading(loadingTitle);
         document.getElementById('qcBpForm').submit();
     };
 
-    // 12. Auto-Save Draft & Restore State (Mirip Standar Singkong/Plastik/Karton)
+    // 12. Auto-Save Draft & Restore State
     function saveBpDraft() {
-        if (isSubmitting) return;
-        clearTimeout(draftSaveTimer);
-        draftSaveTimer = setTimeout(function () {
-            try {
-                const draft = {
-                    po_id: document.getElementById('poSelect')?.value || '',
-                    podtl_id: document.getElementById('inputSelectedPodtlId')?.value || '',
-                    gudang_id: document.getElementById('gudangSelect')?.value || '',
-                    surat_jalan_supplier: document.getElementById('inputNoSJ')?.value || '',
-                    tgl_periksa: document.getElementById('inputTglDatang')?.value || '',
-                    supplier_id: document.getElementById('supplierSelect')?.value || '',
-                    bp_barang_id: document.getElementById('bpBarangSelect')?.value || '',
-                    nama_jenis: document.getElementById('bpNamaJenisInput')?.value || '',
-                    nama_produsen: document.getElementById('inputNamaProdusen')?.value || '',
-                    negara_produsen: document.getElementById('inputNegaraProdusen')?.value || '',
-                    plat_nomor_truk: document.getElementById('inputPlatNomor')?.value || '',
-                    sopir_nama: document.getElementById('inputNamaSupir')?.value || '',
-                    jumlah_surat_jalan: document.getElementById('inputJumlahSJ')?.value || '',
-                    jumlah_di_pabrik: document.getElementById('inputJumlahPabrik')?.value || '',
-                    jumlah_sample_gr: document.getElementById('inputJumlahSampleGr')?.value || '',
+        if (isSubmitting || window.qcConfig?.isEdit) return;
+        try {
+            const draft = {
+                po_id: document.getElementById('poSelect')?.value || '',
+                podtl_id: document.getElementById('inputSelectedPodtlId')?.value || '',
+                gudang_id: document.getElementById('gudangSelect')?.value || '',
+                surat_jalan_supplier: document.getElementById('inputNoSJ')?.value || '',
+                tgl_periksa: document.getElementById('inputTglDatang')?.value || '',
+                supplier_id: document.getElementById('supplierSelect')?.value || '',
+                bp_barang_id: document.getElementById('bpBarangSelect')?.value || '',
+                nama_jenis: document.getElementById('bpNamaJenisInput')?.value || '',
+                nama_produsen: document.getElementById('inputNamaProdusen')?.value || '',
+                negara_produsen: document.getElementById('inputNegaraProdusen')?.value || '',
+                plat_nomor_truk: document.getElementById('inputPlatNomor')?.value || '',
+                sopir_nama: document.getElementById('inputNamaSupir')?.value || '',
+                jumlah_surat_jalan: document.getElementById('inputJumlahSJ')?.value || '',
+                jumlah_di_pabrik: document.getElementById('inputJumlahPabrik')?.value || '',
+                jumlah_sample_gr: document.getElementById('inputJumlahSampleGr')?.value || '',
 
-                    bebas_cemaran_st: document.querySelector('input[name="bebas_cemaran_st"]:checked')?.value || '1',
-                    angkut_barang_haram_st: document.getElementById('input_angkut_barang_haram')?.value || '0',
-                    terdaftar_lppom_st: document.getElementById('input_terdaftar_lppom')?.value || '1',
-                    ada_sertifikat_halal_st: document.getElementById('input_ada_sertifikat_halal')?.value || '1',
-                    sertifikat_halal_berlaku_st: document.getElementById('input_sertifikat_halal_berlaku')?.value || '1',
+                bebas_cemaran_st: document.querySelector('input[name="bebas_cemaran_st"]:checked')?.value || '1',
+                angkut_barang_haram_st: document.getElementById('input_angkut_barang_haram')?.value || '0',
+                terdaftar_lppom_st: document.getElementById('input_terdaftar_lppom')?.value || '1',
+                ada_sertifikat_halal_st: document.getElementById('input_ada_sertifikat_halal')?.value || '1',
+                sertifikat_halal_berlaku_st: document.getElementById('input_sertifikat_halal_berlaku')?.value || '1',
 
-                    komentar_transportasi: document.getElementById('inputKomentarTransportasi')?.value || '',
-                    komentar_lppom: document.getElementById('inputKomentarLppom')?.value || '',
-                    komentar_sertifikat: document.getElementById('inputKomentarSertifikat')?.value || '',
-                    komentar_berlaku: document.getElementById('inputKomentarBerlaku')?.value || '',
+                komentar_transportasi: document.getElementById('inputKomentarTransportasi')?.value || '',
+                komentar_lppom: document.getElementById('inputKomentarLppom')?.value || '',
+                komentar_sertifikat: document.getElementById('inputKomentarSertifikat')?.value || '',
+                komentar_berlaku: document.getElementById('inputKomentarBerlaku')?.value || '',
 
-                    bp_status_raw_material: document.getElementById('inputRawMaterial')?.value || 'OK',
-                    bp_kemasan_kondisi: document.getElementById('inputKemasanKondisi')?.value || 'OK',
+                bp_status_raw_material: document.getElementById('inputRawMaterial')?.value || 'OK',
+                bp_kemasan_kondisi: document.getElementById('inputKemasanKondisi')?.value || 'OK',
 
-                    bp_isi_kering: document.getElementById('checkIsiKering')?.checked ? 1 : 0,
-                    bp_isi_basah: document.getElementById('checkIsiBasah')?.checked ? 1 : 0,
-                    bp_isi_gumpal: document.getElementById('checkIsiGumpal')?.checked ? 1 : 0,
-                    bp_isi_berminyak: document.getElementById('checkIsiBerminyak')?.checked ? 1 : 0,
+                bp_isi_kering: document.getElementById('checkIsiKering')?.checked ? 1 : 0,
+                bp_isi_basah: document.getElementById('checkIsiBasah')?.checked ? 1 : 0,
+                bp_isi_gumpal: document.getElementById('checkIsiGumpal')?.checked ? 1 : 0,
+                bp_isi_berminyak: document.getElementById('checkIsiBerminyak')?.checked ? 1 : 0,
 
-                    bp_kemasan_kotor: document.getElementById('checkKemasanKotor')?.checked ? 1 : 0,
-                    bp_kemasan_apek: document.getElementById('checkKemasanApek')?.checked ? 1 : 0,
-                    bp_kemasan_jamur: document.getElementById('checkKemasanJamur')?.checked ? 1 : 0,
-                    bp_kemasan_sobek: document.getElementById('checkKemasanSobek')?.checked ? 1 : 0,
+                bp_kemasan_kotor: document.getElementById('checkKemasanKotor')?.checked ? 1 : 0,
+                bp_kemasan_apek: document.getElementById('checkKemasanApek')?.checked ? 1 : 0,
+                bp_kemasan_jamur: document.getElementById('checkKemasanJamur')?.checked ? 1 : 0,
+                bp_kemasan_sobek: document.getElementById('checkKemasanSobek')?.checked ? 1 : 0,
 
-                    bp_qty_gross: document.getElementById('bpQtyGross')?.value || '',
-                    bp_qty_reject: document.getElementById('bpQtyReject')?.value || '0',
-                    bp_kesimpulan: document.getElementById('inputBpKesimpulan')?.value || 'TERIMA',
-                    bp_komentar: document.getElementById('inputBpKomentar')?.value || '',
-                    petugas_qc_nama: document.getElementById('inputPetugasQc')?.value || '',
-                    qc_supervisor_nama: document.getElementById('inputSupervisorQc')?.value || '',
-                    active_tab: currentBpTab
-                };
+                bp_qty_gross: document.getElementById('bpQtyGross')?.value || '',
+                bp_qty_reject: document.getElementById('bpQtyReject')?.value || '0',
+                bp_kesimpulan: document.getElementById('inputBpKesimpulan')?.value || 'TERIMA',
+                bp_komentar: document.getElementById('inputBpKomentar')?.value || '',
+                petugas_qc_nama: document.getElementById('inputPetugasQc')?.value || '',
+                qc_supervisor_nama: document.getElementById('inputSupervisorQc')?.value || '',
+                active_tab: currentBpTab
+            };
 
-                sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-            } catch (e) {
-                console.warn('[QC Bahan Penolong] Gagal menyimpan draft formulir:', e);
-            }
-        }, 300);
+            sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        } catch (e) {
+            console.warn('[QC Bahan Penolong] Gagal menyimpan draft formulir:', e);
+        }
     }
 
     function restoreBpDraft() {
@@ -887,7 +1042,10 @@
             }
             if (draft.tgl_periksa) {
                 const el = document.getElementById('inputTglDatang');
-                if (el) el.value = draft.tgl_periksa;
+                if (el) {
+                    el.value = draft.tgl_periksa;
+                    updateInspectionTimeDisplay(draft.tgl_periksa);
+                }
             }
             if (draft.bp_barang_id) {
                 const bSel = document.getElementById('bpBarangSelect');
@@ -1030,48 +1188,69 @@
 
         const form = document.getElementById('qcBpForm');
         if (form) {
-            form.addEventListener('input', saveBpDraft);
-            form.addEventListener('change', saveBpDraft);
+            form.addEventListener('input', triggerSaveDraftDebounced);
+            form.addEventListener('change', triggerSaveDraftDebounced);
         }
 
         const inputGross = document.getElementById('bpQtyGross');
         const inputReject = document.getElementById('bpQtyReject');
         const inputPabrik = document.getElementById('inputJumlahPabrik');
         const inputSJ = document.getElementById('inputJumlahSJ');
+        const inputTgl = document.getElementById('inputTglDatang');
 
+        if (inputTgl) {
+            inputTgl.addEventListener('change', function () {
+                updateInspectionTimeDisplay(this.value);
+            });
+        }
         if (inputGross) inputGross.addEventListener('input', syncBpQuantity);
         if (inputReject) inputReject.addEventListener('input', syncBpQuantity);
         if (inputPabrik) inputPabrik.addEventListener('input', syncBpQuantity);
-        if (inputSJ) inputSJ.addEventListener('input', function () {
-            if (inputPabrik && (!inputPabrik.value || inputPabrik.value == 0)) {
-                inputPabrik.value = this.value;
-                syncBpQuantity();
-            }
-        });
+        if (inputSJ) {
+            inputSJ.addEventListener('input', function () {
+                if (inputPabrik && (!inputPabrik.value || inputPabrik.value == 0)) {
+                    inputPabrik.value = this.value;
+                    syncBpQuantity();
+                }
+            });
+        }
 
         const jInput = document.getElementById('bpNamaJenisInput');
         if (jInput) jInput.addEventListener('input', updateTab2InfoStrip);
 
-        // Pulihkan draft formulir jika ada di sessionStorage
-        const hasDraft = restoreBpDraft();
+        const hasDraft = window.qcConfig?.isEdit ? false : restoreBpDraft();
 
+        const poSelect = document.getElementById('poSelect');
         if (!hasDraft) {
-            const poSelect = document.getElementById('poSelect');
             if (poSelect && poSelect.value) {
-                window.onPoSelected(poSelect);
+                if (window.qcConfig?.isEdit && window.qcConfig?.editQcItem) {
+                    const poData = window.qcConfig?.poList?.[poSelect.value] || window.appConfig?.poListData?.[poSelect.value];
+                    window.toggleBpPoLockFields(true, poData);
+                    if (poData) {
+                        renderPoItemsCards(poSelect.value, window.qcConfig.editQcItem.podtl_id);
+                    }
+                } else {
+                    window.onPoSelected(poSelect);
+                }
             } else {
+                window.toggleBpPoLockFields(false);
                 const bSel = document.getElementById('bpBarangSelect');
-                if (bSel) window.onBpBarangChanged(bSel);
+                if (bSel && !window.qcConfig?.isEdit) window.onBpBarangChanged(bSel);
             }
         } else {
-            const poSelect = document.getElementById('poSelect');
             if (poSelect && poSelect.value) {
                 const poData = (window.appConfig && window.appConfig.poListData && window.appConfig.poListData[poSelect.value]) ? window.appConfig.poListData[poSelect.value] : null;
                 window.toggleBpPoLockFields(true, poData);
+            } else {
+                window.toggleBpPoLockFields(false);
             }
         }
 
-        // Tentukan tab aktif terakhir (URL Hash > sessionStorage > Tab 1)
+        if (window.qcConfig?.isEdit) {
+            syncBpQuantity();
+            updateTab2InfoStrip();
+        }
+
         let activeTab = 1;
         const hashMatch = window.location.hash.match(/tab(\d+)/);
         if (hashMatch) {
@@ -1080,7 +1259,7 @@
             const savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY);
             if (savedTab) activeTab = parseInt(savedTab, 10);
         }
-        window.switchBpTab(activeTab || 1, true);
+        window.switchBpTab(activeTab || 1, true, false);
 
         console.log('[QC Mobile] Dedicated Bahan Penolong (MSG/Garam/Perenyah/Bumbu) module loaded successfully.');
     });

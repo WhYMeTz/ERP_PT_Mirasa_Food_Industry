@@ -64,9 +64,9 @@
             {{-- SISI KIRI: KONDISI ISI BAHAN --}}
             <div style="border-right: 1.5px solid #e2e8f0; padding-right: 1rem;">
                 <div style="font-weight: 800; font-size: 0.825rem; color: #0f172a; margin-bottom: 0.75rem;">
-                    🧪 KONDISI FISIK BAHAN (Pilih kondisi):
+                    KONDISI FISIK BAHAN (Pilih kondisi):
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; font-size: 0.85rem;">
+                <div class="qc-check-grid" style="font-size: 0.85rem;">
                     <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; color: #15803d; font-weight: 700;">
                         <input type="checkbox" name="bp_isi_kering" value="1" checked> KERING
                     </label>
@@ -85,9 +85,9 @@
             {{-- SISI KANAN: KONDISI KEMASAN --}}
             <div>
                 <div style="font-weight: 800; font-size: 0.825rem; color: #0f172a; margin-bottom: 0.75rem;">
-                    📦 KONDISI KEMASAN / ZAK / DUS:
+                    KONDISI KEMASAN / ZAK / DUS:
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; font-size: 0.85rem;">
+                <div class="qc-check-grid" style="font-size: 0.85rem;">
                     <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer;">
                         <input type="checkbox" name="bp_kemasan_kotor" value="1"> KOTOR
                     </label>
@@ -108,7 +108,7 @@
     {{-- KUANTITAS TIMBANGAN / DITERIMA --}}
     <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 1rem;">
         <div style="font-weight: 800; font-size: 0.85rem; color: #0f172a; margin-bottom: 0.5rem;">
-            ⚖️ KUANTITAS DITERIMA DI PABRIK
+            KUANTITAS DITERIMA DI PABRIK
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem;">
             <div>
@@ -132,10 +132,10 @@
             <span style="font-weight: 900; font-size: 0.95rem; color: #0f172a;">KESIMPULAN QC :</span>
             <div style="display: flex; gap: 1.5rem;">
                 <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 800; color: #15803d; cursor: pointer;">
-                    <input type="radio" name="bp_kesimpulan" value="TERIMA" checked> ✅ TERIMA
+                    <input type="radio" name="bp_kesimpulan" value="TERIMA" checked> TERIMA
                 </label>
                 <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 800; color: #dc2626; cursor: pointer;">
-                    <input type="radio" name="bp_kesimpulan" value="TOLAK"> ❌ TOLAK
+                    <input type="radio" name="bp_kesimpulan" value="TOLAK"> TOLAK
                 </label>
             </div>
         </div>

@@ -637,9 +637,23 @@ class SoController extends Controller
             'isPpn'      => $isPpn,
         ]);
 
-        if ($isPpn) {
+        $custNmUpper = strtoupper($order->customer?->customer_nm ?? '');
+        $custCdUpper = strtoupper($order->customer?->customer_cd ?? '');
+        $custKlasifikasi = strtoupper($order->customer?->klasifikasi ?? '');
+        $isIfm = $custKlasifikasi === 'IFM'
+            || str_contains($custNmUpper, 'INDOFOOD')
+            || str_contains($custNmUpper, 'IFM')
+            || str_contains($custNmUpper, 'FORTUNA')
+            || str_contains($custCdUpper, 'IFM')
+            || str_contains($custCdUpper, 'INDOFOOD');
+        $isSales = $custKlasifikasi === 'SALES' || str_contains($custNmUpper, '(SALES)');
+
+        if (($isPpn && !$isIfm) || $isSales) {
             // Ukuran Continuous Form 9.5 x 5.5 inch (bagi 2): 684pt x 396pt
             $pdf->setPaper([0, 0, 684, 396]);
+        } elseif ($isPpn && $isIfm) {
+            // Ukuran Executive Portrait (18.41 cm x 26.67 cm / 7.25 x 10.5 inch): 522pt x 756pt
+            $pdf->setPaper([0, 0, 522, 756]);
         } else {
             $pdf->setPaper('a4', 'portrait');
         }

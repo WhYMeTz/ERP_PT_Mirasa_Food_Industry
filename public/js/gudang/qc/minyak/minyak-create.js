@@ -17,39 +17,22 @@
     let originalBarangOptionsHTML = null;
     let currentPodtlId = null;
 
-    // 1. Tab Navigasi Khusus Minyak (Hanya 2 Tab, Tampilan Sama Persis Singkong)
-    window.switchMinyakTab = function (tabNumber) {
+    // 1. Tab Navigasi Khusus Minyak (2 Tab, Tanpa Auto-Scroll kecuali klik manual)
+    window.switchMinyakTab = function (tabNumber, shouldScroll = false) {
         currentTabNumber = tabNumber;
         const sec1 = document.getElementById('qcSection1');
         const sec2 = document.getElementById('qcSection2');
         const tab1 = document.getElementById('tabBtn1');
         const tab2 = document.getElementById('tabBtn2');
 
-        if (sec1) sec1.style.display = (tabNumber === 1) ? 'block' : 'none';
-        if (sec2) sec2.style.display = (tabNumber === 2) ? 'block' : 'none';
+        if (sec1) sec1.style.display = (tabNumber === 1) ? 'flex' : 'none';
+        if (sec2) sec2.style.display = (tabNumber === 2) ? 'flex' : 'none';
 
         if (tab1) {
-            if (tabNumber === 1) {
-                tab1.style.background = '#0284c7';
-                tab1.style.borderColor = '#0284c7';
-                tab1.style.color = '#ffffff';
-            } else {
-                tab1.style.background = '#ffffff';
-                tab1.style.borderColor = '#cbd5e1';
-                tab1.style.color = '#475569';
-            }
+            tab1.classList.toggle('active-tab-btn', tabNumber === 1);
         }
-
         if (tab2) {
-            if (tabNumber === 2) {
-                tab2.style.background = '#0284c7';
-                tab2.style.borderColor = '#0284c7';
-                tab2.style.color = '#ffffff';
-            } else {
-                tab2.style.background = '#ffffff';
-                tab2.style.borderColor = '#cbd5e1';
-                tab2.style.color = '#475569';
-            }
+            tab2.classList.toggle('active-tab-btn', tabNumber === 2);
         }
 
         updateFloatingDock(tabNumber);
@@ -61,7 +44,9 @@
             window.history.replaceState({}, '', url.toString());
         } catch (e) {}
 
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (shouldScroll === true) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     };
 
     // 2. Waktu Inspeksi & Tanggal Datang (Auto-Now, Editable, dan Tombol Pintas)
@@ -246,21 +231,26 @@
         const nextIcon = document.getElementById('dockNextIcon');
         if (!btnBack || !btnNext) return;
 
+        const isEdit = !!(window.qcConfig && window.qcConfig.isEdit);
+
         if (tabNumber === 1) {
             btnBack.style.display = 'none';
             btnNext.style.display = 'inline-flex';
             btnNext.className = 'btn-dock-next btn-primary-state';
-            if (nextText) nextText.innerText = 'Lanjut ke Tahap 2';
+            if (nextText) nextText.innerText = 'Lanjut ke 2. Mutu Minyak & FFA';
             if (nextIcon) nextIcon.style.display = 'inline-block';
-            btnNext.onclick = function () { window.switchMinyakTab(2); };
+            btnNext.onclick = function () {
+                if (!window.validateMinyakTab(1)) return;
+                window.switchMinyakTab(2, true);
+            };
         } else {
             btnBack.style.display = 'inline-flex';
             if (backText) backText.innerText = 'Kembali';
-            btnBack.onclick = function () { window.switchMinyakTab(1); };
+            btnBack.onclick = function () { window.switchMinyakTab(1, true); };
 
             btnNext.style.display = 'inline-flex';
             btnNext.className = 'btn-dock-next btn-success-state';
-            if (nextText) nextText.innerText = '💾 Simpan QC Minyak';
+            if (nextText) nextText.innerText = isEdit ? 'Simpan Perubahan' : 'Simpan QC Minyak';
             if (nextIcon) nextIcon.style.display = 'none';
             btnNext.onclick = function () { window.submitMinyakForm(); };
         }
@@ -483,13 +473,13 @@
                 selisihBadge.style.display = 'inline-block';
                 if (diff < 0) {
                     selisihBadge.className = 'badge-selisih-susut';
-                    selisihBadge.innerText = `⚖️ Susut: ${formatNum(diff)} ${satText} (${pct}%)`;
+                    selisihBadge.innerText = `Susut: ${formatNum(diff)} ${satText} (${pct}%)`;
                 } else if (diff > 0) {
                     selisihBadge.className = 'badge-selisih-surplus';
-                    selisihBadge.innerText = `⚖️ Surplus: +${formatNum(diff)} ${satText} (+${pct}%)`;
+                    selisihBadge.innerText = `Surplus: +${formatNum(diff)} ${satText} (+${pct}%)`;
                 } else {
                     selisihBadge.className = 'badge-selisih-pas';
-                    selisihBadge.innerText = `⚖️ Sesuai DO (100%)`;
+                    selisihBadge.innerText = `Sesuai DO (100%)`;
                 }
             } else {
                 selisihBadge.style.display = 'none';
@@ -535,20 +525,20 @@
                 badgeFfa.style.background = '#fee2e2';
                 badgeFfa.style.borderColor = '#fca5a5';
                 badgeFfa.style.color = '#dc2626';
-                if (badgeIcon) badgeIcon.innerText = '⚠️';
+                if (badgeIcon) badgeIcon.innerText = 'TINGGI';
                 if (badgeText) badgeText.innerText = `Melebihi Standar (${ffaQc}% > 0.20%)`;
             } else if (ffaQc > 0) {
                 badgeFfa.style.background = '#dcfce7';
                 badgeFfa.style.borderColor = '#86efac';
                 badgeFfa.style.color = '#166534';
-                if (badgeIcon) badgeIcon.innerText = '✔';
-                if (badgeText) badgeText.innerText = `Sesuai Standar (${ffaQc}% ≤ 0.20%)`;
+                if (badgeIcon) badgeIcon.innerText = 'OK';
+                if (badgeText) badgeText.innerText = `Sesuai Standar (${ffaQc}% <= 0.20%)`;
             } else {
                 badgeFfa.style.background = '#dcfce7';
                 badgeFfa.style.borderColor = '#86efac';
                 badgeFfa.style.color = '#166534';
-                if (badgeIcon) badgeIcon.innerText = '✔';
-                if (badgeText) badgeText.innerText = 'Sesuai Standar (≤0.20%)';
+                if (badgeIcon) badgeIcon.innerText = 'OK';
+                if (badgeText) badgeText.innerText = 'Sesuai Standar (<= 0.20%)';
             }
         }
 
@@ -653,8 +643,8 @@
 
         if (badge) {
             badge.innerText = (currentSupplierCategory === 'ALL')
-                ? `Filter: 🌐 Semua Supplier (${visibleCount})`
-                : `Filter: 🏭 Bahan Penolong (${visibleCount})`;
+                ? `Filter: Semua Supplier (${visibleCount})`
+                : `Filter: Bahan Penolong (${visibleCount})`;
         }
 
         if (!isCurrentValVisible && currentVal) {
@@ -742,11 +732,11 @@
             }
         }
 
-        if (badge) badge.innerText = `Filter: 🛢️ Minyak Goreng (${visibleCount} PO)`;
+        if (badge) badge.innerText = `Filter: Minyak Goreng (${visibleCount} PO)`;
         if (currentVal && !isCurrentValVisible) select.value = '';
     }
 
-    // PO Multi-Item Selector & Selection Auto-fill untuk Minyak Goreng
+    // PO Multi-Item Selector & Selection Auto-fill untuk Minyak Goreng (Seragam Singkong)
     function renderPoItemsCards(items, selectedPodtlId) {
         const box = document.getElementById('boxPoItemsSelector');
         const list = document.getElementById('poItemsCardsList');
@@ -800,7 +790,7 @@
             });
         }
 
-        // Render Kartu Interaktif
+        // Render Kartu Interaktif (Header + 3-Col Metrics Strip tanpa emoji)
         if (list) {
             list.innerHTML = '';
             items.forEach((it) => {
@@ -817,52 +807,37 @@
                     window.selectPoItem(it.podtl_id);
                 };
 
-                let radioCircleHtml = '<span class="po-item-radio-circle"></span>';
-                let badgeHtml = '';
-                let subHtml = `Pesan: ${it.pesan_qty.toLocaleString('id-ID')} ${unit}`;
-
+                let iconHtml = '<span class="po-item-radio-circle"></span>';
+                let badgeHtml = '<span class="po-item-badge badge-pending">Belum Diuji</span>';
                 if (isCompleted) {
-                    radioCircleHtml = '<span class="po-item-check-icon" style="color: #16a34a; font-weight: 900; font-size: 1.1rem; width: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">✓</span>';
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-completed" style="background: #dcfce7; border-color: #86efac; color: #166534; font-weight: 800;">
-                                ✅ Selesai Diuji
-                            </span>
-                            <span style="font-size: 0.68rem; color: #16a34a; font-weight: 700;">Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${unit}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <strong style="color: #16a34a;">Sudah Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')} ${unit}</strong>`;
+                    iconHtml = '<span class="po-item-check-icon"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></span>';
+                    badgeHtml = '<span class="po-item-badge badge-completed">Selesai Diuji</span>';
                 } else if (isPartial) {
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-partial" style="background: #fef3c7; border-color: #fde68a; color: #b45309; font-weight: 800;">
-                                ⚠️ Uji Sebagian
-                            </span>
-                            <span style="font-size: 0.68rem; color: #b45309; font-weight: 700;">Sisa Belum QC: ${sisa.toLocaleString('id-ID')}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <span style="color: #b45309; font-weight: 700;">Sudah Diuji: ${it.qc_tested_qty.toLocaleString('id-ID')}</span>`;
-                } else {
-                    badgeHtml = `
-                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
-                            <span class="po-item-badge-sisa badge-pending" style="background: #e0f2fe; border-color: #bae6fd; color: #0284c7; font-weight: 800;">
-                                ⏳ Belum Diuji
-                            </span>
-                            <span style="font-size: 0.68rem; color: #0284c7; font-weight: 700;">Sisa: ${sisa.toLocaleString('id-ID')} ${unit}</span>
-                        </div>
-                    `;
-                    subHtml += ` • <span style="color: #64748b;">Belum Ada Uji</span>`;
+                    badgeHtml = '<span class="po-item-badge badge-partial">Uji Sebagian</span>';
                 }
 
                 card.innerHTML = `
-                    <div class="po-item-card-left">
-                        ${radioCircleHtml}
-                        <div class="po-item-info">
-                            <span class="po-item-nama">${it.barang_nm}</span>
-                            <span class="po-item-sub">${subHtml}</span>
+                    <div class="po-item-header">
+                        <div class="po-item-header-left">
+                            ${iconHtml}
+                            <span class="po-item-title">${it.barang_nm}</span>
+                        </div>
+                        ${badgeHtml}
+                    </div>
+                    <div class="po-item-metrics-strip">
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">PO Pesan</span>
+                            <span class="po-item-metric-val">${it.pesan_qty.toLocaleString('id-ID')} ${unit}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sudah Diuji</span>
+                            <span class="po-item-metric-val text-tested">${it.qc_tested_qty.toLocaleString('id-ID')} ${unit}</span>
+                        </div>
+                        <div class="po-item-metric">
+                            <span class="po-item-metric-lbl">Sisa Belum QC</span>
+                            <span class="po-item-metric-val ${isCompleted ? 'text-done' : 'text-sisa'}">${sisa.toLocaleString('id-ID')} ${unit}</span>
                         </div>
                     </div>
-                    ${badgeHtml}
                 `;
                 list.appendChild(card);
             });
@@ -955,7 +930,7 @@
             }
             if (badgeSupplier) {
                 badgeSupplier.style.display = 'inline-flex';
-                if (po?.supplier_nm) badgeSupplier.innerText = `🔒 Terkunci (${po.supplier_nm})`;
+                if (po?.supplier_nm) badgeSupplier.innerText = `Terkunci (${po.supplier_nm})`;
             }
 
             // Lock Gudang
@@ -1100,52 +1075,283 @@
         });
     }
 
+    function showMinyakValidationToast(title, message, targetEl, targetTab) {
+        if (targetTab) {
+            window.switchMinyakTab(targetTab, false);
+        }
+
+        if (typeof window.showQcToast === 'function') {
+            window.showQcToast(title, message, targetEl, targetTab, false);
+        } else {
+            let container = document.querySelector('.qc-toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.className = 'qc-toast-container';
+                document.body.appendChild(container);
+            }
+            const toast = document.createElement('div');
+            toast.className = 'qc-toast';
+            toast.innerHTML = `
+                <div class="qc-toast-header">
+                    <span class="qc-toast-title">${title}</span>
+                </div>
+                <div class="qc-toast-body">${message}</div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'toastSlideOut 0.25s ease forwards';
+                setTimeout(() => toast.remove(), 260);
+            }, 4200);
+        }
+
+        if (targetEl) {
+            setTimeout(() => {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetEl.classList.remove('field-error-pulse');
+                void targetEl.offsetWidth;
+                targetEl.classList.add('field-error-pulse');
+                if (typeof targetEl.focus === 'function') {
+                    targetEl.focus({ preventScroll: true });
+                }
+                setTimeout(() => targetEl.classList.remove('field-error-pulse'), 2500);
+            }, 80);
+        }
+    }
+
+    window.validateMinyakTab = function (tabNumber) {
+        if (tabNumber === 1) {
+            const supplierSelect = document.getElementById('supplierSelect');
+            if (!supplierSelect || !supplierSelect.value) {
+                showMinyakValidationToast(
+                    'Mitra Supplier Wajib Dipilih',
+                    'Silakan pilih Mitra Supplier / Produsen Minyak terlebih dahulu.',
+                    supplierSelect,
+                    1
+                );
+                return false;
+            }
+
+            const gudangSelect = document.getElementById('gudangSelect');
+            if (!gudangSelect || !gudangSelect.value) {
+                showMinyakValidationToast(
+                    'Gudang Bongkar Wajib Dipilih',
+                    'Silakan tentukan Gudang Tujuan Bongkar muatan minyak.',
+                    gudangSelect,
+                    1
+                );
+                return false;
+            }
+
+            const tglInput = document.getElementById('inputTglDatang');
+            if (!tglInput || !tglInput.value || !tglInput.value.trim()) {
+                showMinyakValidationToast(
+                    'Tanggal Datang Wajib Diisi',
+                    'Silakan isi tanggal dan waktu kedatangan armada minyak.',
+                    tglInput,
+                    1
+                );
+                return false;
+            }
+
+            const minyakSelect = document.getElementById('minyakBarangSelect');
+            if (!minyakSelect || !minyakSelect.value) {
+                showMinyakValidationToast(
+                    'Bahan Baku Belum Dipilih',
+                    'Pilih item komoditas minyak goreng yang diuji.',
+                    minyakSelect,
+                    1
+                );
+                return false;
+            }
+
+            const platInput = document.querySelector('input[name="plat_nomor_truk"]');
+            const platVal = (platInput?.value || '').trim();
+            if (!platVal || platVal.length < 3) {
+                showMinyakValidationToast(
+                    'Plat Truk Wajib Diisi',
+                    'Nomor polisi / plat truk tangki wajib diisi minimal 3 karakter.',
+                    platInput,
+                    1
+                );
+                return false;
+            }
+
+            const sopirInput = document.querySelector('input[name="sopir_nama"]');
+            const sopirVal = (sopirInput?.value || '').trim();
+            if (!sopirVal) {
+                showMinyakValidationToast(
+                    'Nama Sopir Wajib Diisi',
+                    'Silakan isi nama sopir / pengemudi armada pengangkut.',
+                    sopirInput,
+                    1
+                );
+                return false;
+            }
+
+            const inputJumlahSJ = document.getElementById('inputJumlahSJ');
+            const sjVal = parseFloat(inputJumlahSJ?.value || 0);
+            if (isNaN(sjVal) || sjVal <= 0) {
+                showMinyakValidationToast(
+                    'Kuantitas Surat Jalan Kosong',
+                    `Jumlah kuantitas pada Surat Jalan wajib diisi lebih dari 0 ${currentMinyakSatuan}.`,
+                    inputJumlahSJ,
+                    1
+                );
+                return false;
+            }
+
+            const pabrikInput = document.getElementById('inputJumlahPabrik');
+            const pabrikVal = parseFloat(pabrikInput?.value || 0);
+            if (isNaN(pabrikVal) || pabrikVal <= 0) {
+                showMinyakValidationToast(
+                    'Jumlah di Pabrik Kosong',
+                    `Kuantitas timbangan di pabrik wajib diisi lebih dari 0 ${currentMinyakSatuan}.`,
+                    pabrikInput,
+                    1
+                );
+                return false;
+            }
+
+            return true;
+        }
+
+        if (tabNumber === 2) {
+            const pabrikInput = document.getElementById('inputJumlahPabrik');
+            const pabrikVal = parseFloat(pabrikInput?.value || 0);
+            const grossInput = document.getElementById('minyakQtyGross');
+            const grossVal = parseFloat(grossInput?.value || 0);
+            const effectiveGross = (!isNaN(grossVal) && grossVal > 0) ? grossVal : (!isNaN(pabrikVal) ? pabrikVal : 0);
+
+            if (isNaN(effectiveGross) || effectiveGross <= 0) {
+                showMinyakValidationToast(
+                    'Timbangan Gross Kosong',
+                    `Kuantitas timbangan kedatangan minyak wajib diisi lebih dari 0 ${currentMinyakSatuan}.`,
+                    grossInput || pabrikInput,
+                    2
+                );
+                return false;
+            }
+
+            const rejectInput = document.getElementById('minyakQtyReject');
+            const rejectRaw = (rejectInput?.value || '').trim();
+            const rejectVal = rejectRaw === '' ? 0 : parseFloat(rejectRaw);
+            if (isNaN(rejectVal) || rejectVal < 0) {
+                showMinyakValidationToast(
+                    'Qty Reject Tidak Valid',
+                    'Kuantitas reject tidak boleh bernilai negatif (kurang dari 0).',
+                    rejectInput,
+                    2
+                );
+                return false;
+            }
+            if (rejectVal > effectiveGross) {
+                showMinyakValidationToast(
+                    'Qty Reject Melebihi Timbangan Gross',
+                    `Kuantitas reject (${rejectVal} ${currentMinyakSatuan}) tidak boleh melebihi timbangan gross (${effectiveGross} ${currentMinyakSatuan}) agar netto tidak minus.`,
+                    rejectInput,
+                    2
+                );
+                return false;
+            }
+
+            const ffaCoaInput = document.getElementById('inputMinyakFfaCoa') || document.querySelector('input[name="minyak_ffa_coa"], input[name="items[0][ffa_coa]"]');
+            const ffaCoaRaw = (ffaCoaInput?.value || '').trim();
+            if (ffaCoaRaw !== '') {
+                const ffaCoaVal = parseFloat(ffaCoaRaw);
+                if (isNaN(ffaCoaVal) || ffaCoaVal < 0 || ffaCoaVal > 100) {
+                    showMinyakValidationToast(
+                        'Nilai FFA COA Tidak Valid',
+                        'Jika diisi, kadar FFA di COA harus berada dalam rentang 0% hingga 100%.',
+                        ffaCoaInput,
+                        2
+                    );
+                    return false;
+                }
+            }
+
+            const ffaQcInput = document.getElementById('inputMinyakFfaQc') || document.querySelector('input[name="minyak_ffa_qc"], input[name="items[0][ffa_qc]"]');
+            const ffaQcRaw = (ffaQcInput?.value || '').trim();
+            if (ffaQcRaw === '') {
+                showMinyakValidationToast(
+                    'FFA Cek QC Wajib Diisi',
+                    'Kadar FFA hasil pengecekan QC Mirasa wajib diisi sebelum menyimpan.',
+                    ffaQcInput,
+                    2
+                );
+                return false;
+            }
+            const ffaQcVal = parseFloat(ffaQcRaw);
+            if (isNaN(ffaQcVal) || ffaQcVal < 0 || ffaQcVal > 100) {
+                showMinyakValidationToast(
+                    'Nilai FFA QC Tidak Valid',
+                    'Kadar FFA hasil pengecekan QC harus berada dalam rentang 0% hingga 100%.',
+                    ffaQcInput,
+                    2
+                );
+                return false;
+            }
+
+            const bebasCemaranRadio = document.querySelector('input[name="bebas_cemaran_st"]:checked');
+            const isAdaCemaran = bebasCemaranRadio && bebasCemaranRadio.value === '0';
+            const kesimpulan = (document.getElementById('inputKesimpulanQc')?.value || document.getElementById('inputMinyakKesimpulan')?.value || 'TERIMA').toUpperCase();
+
+            if (isAdaCemaran && kesimpulan === 'TERIMA') {
+                showMinyakValidationToast(
+                    'Pelanggaran Keamanan Pangan',
+                    'Armada yang terindikasi ada cemaran / najis tidak diperbolehkan berstatus TERIMA. Wajib pilih TOLAK.',
+                    document.getElementById('cardDisposisiTolak') || document.getElementById('cardTransportCemar'),
+                    2
+                );
+                return false;
+            }
+
+            if (kesimpulan === 'TOLAK' || rejectVal > 0) {
+                const komentarInput = document.getElementById('inputMinyakKomentar') || document.querySelector('textarea[name="minyak_komentar"], textarea[name="catatan_umum"]');
+                const catatanVal = (komentarInput?.value || '').trim();
+                if (catatanVal.length < 5) {
+                    showMinyakValidationToast(
+                        'Alasan Penolakan / Reject Wajib Diisi',
+                        'Keputusan TOLAK atau adanya qty reject wajib menyertakan catatan alasan minimal 5 karakter.',
+                        komentarInput,
+                        2
+                    );
+                    return false;
+                }
+            }
+
+            const petugasInput = document.getElementById('inputPetugasQc') || document.querySelector('input[name="petugas_qc_nama"]');
+            const petugasVal = (petugasInput?.value || '').trim();
+            if (!petugasVal) {
+                showMinyakValidationToast(
+                    'Nama Petugas QC Wajib Diisi',
+                    'Silakan isi nama petugas QC pemeriksa sebelum menyimpan.',
+                    petugasInput,
+                    2
+                );
+                return false;
+            }
+
+            return true;
+        }
+
+        return true;
+    };
+
     window.submitMinyakForm = function () {
         if (isSubmitting) return;
 
+        if (!window.validateMinyakTab(1)) return;
+        if (!window.validateMinyakTab(2)) return;
+
         const supplierSelect = document.getElementById('supplierSelect');
-        if (!supplierSelect || !supplierSelect.value) {
-            alert('Silakan pilih Mitra Supplier Minyak terlebih dahulu!');
-            window.switchMinyakTab(1);
-            supplierSelect?.focus();
-            return;
-        }
-
         const gudangSelect = document.getElementById('gudangSelect');
-        if (!gudangSelect || !gudangSelect.value) {
-            alert('Silakan pilih Perusahaan / Gudang Tujuan Bongkar!');
-            window.switchMinyakTab(1);
-            gudangSelect?.focus();
-            return;
-        }
-
         const inputJumlahSJ = document.getElementById('inputJumlahSJ');
         const sjVal = parseFloat(inputJumlahSJ?.value || 0);
-        if (isNaN(sjVal) || sjVal <= 0) {
-            alert('Jumlah kuantitas pada Surat Jalan wajib diisi dan lebih dari 0 KG!');
-            window.switchMinyakTab(1);
-            inputJumlahSJ?.focus();
-            return;
-        }
-
         const minyakSelect = document.getElementById('minyakBarangSelect');
-        if (!minyakSelect || !minyakSelect.value) {
-            alert('Pilih item komoditas minyak goreng yang diuji!');
-            window.switchMinyakTab(2);
-            minyakSelect?.focus();
-            return;
-        }
-
         const pabrikInput = document.getElementById('inputJumlahPabrik');
         const pabrikVal = parseFloat(pabrikInput?.value || 0);
         const grossInput = document.getElementById('minyakQtyGross');
         const grossVal = parseFloat(grossInput?.value || 0);
-        if ((isNaN(grossVal) || grossVal <= 0) && (isNaN(pabrikVal) || pabrikVal <= 0)) {
-            alert(`Kuantitas timbangan netto kedatangan minyak wajib diisi lebih dari 0 ${currentMinyakSatuan}!`);
-            window.switchMinyakTab(2);
-            grossInput?.focus();
-            return;
-        }
 
         // Kuantitas kedatangan pabrik: prioritas input pabrik jika diisi > 0 oleh pengguna
         const finalPabrik = (pabrikVal > 0) ? pabrikVal : (grossVal > 0 ? grossVal : sjVal);
@@ -1156,12 +1362,14 @@
 
         // Siapkan Payload khusus Minyak
         const bId = minyakSelect.value;
-        const bOpt = minyakSelect.selectedOptions[0];
-        const bNm = bOpt ? (bOpt.getAttribute('data-nama') || bOpt.text.split(' - ')[1]?.split(' (')[0] || bOpt.text) : 'Minyak Goreng Kelapa Sawit';
-        const curNamaJenis = document.getElementById('minyakNamaJenisInput')?.value?.trim() || document.getElementById('namaJenisInput')?.value?.trim() || bNm;
+        const curNamaJenis = document.getElementById('minyakNamaJenisInput')?.value?.trim() || document.getElementById('namaJenisInput')?.value?.trim() || 'Minyak Goreng Kelapa Sawit';
 
         const reject = parseFloat(document.getElementById('minyakQtyReject')?.value || 0) || 0;
-        const kesimpulan = document.querySelector('input[name="minyak_kesimpulan"]:checked')?.value || 'TERIMA';
+        const kesimpulan = document.getElementById('inputKesimpulanQc')?.value || document.getElementById('inputMinyakKesimpulan')?.value || 'TERIMA';
+
+        if (window.qcConfig?.isEdit && window.qcConfig?.editQcItem?.qcdtl_id) {
+            injectHiddenInput('items[0][qcdtl_id]', window.qcConfig.editQcItem.qcdtl_id);
+        }
 
         injectHiddenInput('nama_jenis', curNamaJenis);
         if (currentPodtlId) {
@@ -1178,7 +1386,7 @@
         injectHiddenInput('items[0][keputusan_qc]', kesimpulan === 'TERIMA' ? 'PASSED' : 'REJECT_TOTAL');
         injectHiddenInput('items[0][grade_cd]', kesimpulan === 'TERIMA' ? 'NON-GRADE' : 'REJECT');
         injectHiddenInput('grade_cd', kesimpulan === 'TERIMA' ? 'NON-GRADE' : 'REJECT');
-        injectHiddenInput('items[0][status_raw_material]', document.querySelector('input[name="minyak_status_raw_material"]:checked')?.value || 'OK');
+        injectHiddenInput('items[0][status_raw_material]', document.getElementById('minyakStatusRawMaterialHidden')?.value || 'OK');
         injectHiddenInput('items[0][tipe_wadah_minyak]', document.querySelector('input[name="minyak_tipe_wadah"]:checked')?.value || 'TANGKI');
         injectHiddenInput('items[0][kondisi_tangki_jerigen]', document.querySelector('input[name="minyak_kondisi_wadah"]:checked')?.value || 'OK');
         injectHiddenInput('items[0][ffa_coa]', document.querySelector('input[name="minyak_ffa_coa"]')?.value || '');
@@ -1204,7 +1412,12 @@
         const supervisorQc = document.getElementById('inputSupervisorQc')?.value?.trim();
         if (supervisorQc) injectHiddenInput('qc_supervisor_nama', supervisorQc);
 
-        showSubmitLoading(kesimpulan === 'TOLAK' ? 'Menyimpan Penolakan Minyak...' : 'Menyimpan QC Minyak & Menyiapkan Gudang...');
+        const isEdit = !!(window.qcConfig && window.qcConfig.isEdit);
+        showSubmitLoading(
+            isEdit
+                ? 'Memperbarui Data QC Minyak...'
+                : (kesimpulan === 'TOLAK' ? 'Menyimpan Penolakan Minyak...' : 'Menyimpan QC Minyak & Menyiapkan Gudang...')
+        );
         document.getElementById('qcMinyakForm').submit();
     };
 
@@ -1245,11 +1458,21 @@
 
         const poSelect = document.getElementById('poSelect');
         if (poSelect && poSelect.value) {
-            window.onPoSelected(poSelect);
+            if (window.qcConfig?.isEdit && window.qcConfig?.editQcItem) {
+                const poData = window.qcConfig?.poList?.[poSelect.value] || window.appConfig?.poListData?.[poSelect.value];
+                if (poData) {
+                    if (poData.items && poData.items.length > 0) {
+                        renderPoItemsCards(poData.items, window.qcConfig.editQcItem.podtl_id || poData.items[0].podtl_id);
+                    }
+                    window.toggleMinyakPoLockFields(true, poData);
+                }
+            } else {
+                window.onPoSelected(poSelect);
+            }
         } else {
             window.toggleMinyakPoLockFields(false);
             const bSel = document.getElementById('minyakBarangSelect');
-            if (bSel) window.onMinyakBarangChanged(bSel);
+            if (bSel && !window.qcConfig?.isEdit) window.onMinyakBarangChanged(bSel);
         }
 
         const inPabrik = document.getElementById('inputJumlahPabrik');

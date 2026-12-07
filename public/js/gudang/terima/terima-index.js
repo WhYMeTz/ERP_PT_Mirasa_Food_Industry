@@ -278,3 +278,206 @@ function jumpToTerimaPage(maxPage) {
 window.changeTerimaPerPage = changeTerimaPerPage;
 window.jumpToTerimaPage = jumpToTerimaPage;
 
+/**
+ * =========================================================================
+ * SMART AUTO-REFRESH RINGAN (5 DETIK) - PENERIMAAN BARANG (GRN)
+ * =========================================================================
+ */
+function initTerimaSmartAutoRefresh() {
+    const wrapper = document.getElementById('terimaTableWrapper');
+    if (!wrapper) return;
+
+    const POLL_INTERVAL_MS = 5000;
+    const AWAY_THRESHOLD_MS = 4000;
+
+    let currentSig = wrapper.getAttribute('data-sig') || '';
+    let pollTimer = null;
+    let activeController = null;
+    let isFetching = false;
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : null;
+
+    function isUserTypingInFilter() {
+        const el = document.activeElement;
+        if (!el) return false;
+        if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return false;
+        return Boolean(
+            el.closest('.terima-filter-form') ||
+            el.closest('.terima-control-bar') ||
+            el.closest('.terima-pagination-container')
+        );
+    }
+
+    function isAnyDropdownOrModalOpen() {
+        if (activeDropdownMenu && window.getComputedStyle(activeDropdownMenu).display !== 'none') {
+            return true;
+        }
+        if (document.querySelector('.action-dropdown-menu.show, .modal.show')) {
+            return true;
+        }
+        const dropdowns = document.querySelectorAll('.action-dropdown-menu');
+        for (const menu of dropdowns) {
+            if (window.getComputedStyle(menu).display !== 'none') {
+                return true;
+            }
+        }
+        const modals = document.querySelectorAll(
+            '.modal-backdrop, #modal-import-excel, #modal-delete-terima, #modalBeritaAcaraPreview'
+        );
+        for (const modal of modals) {
+            const style = window.getComputedStyle(modal);
+            if (style.display !== 'none' && style.visibility !== 'hidden') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function canPollNow() {
+        if (document.visibilityState !== 'visible') return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+        if (isFetching) return false;
+        if (isUserTypingInFilter()) return false;
+        if (isAnyDropdownOrModalOpen()) return false;
+        return true;
+    }
+
+    function updateSidebarGrnBadge(pendingPoCount) {
+        const count = parseInt(pendingPoCount, 10) || 0;
+        const targets = document.querySelectorAll('a.sb-tree-item[href*="/gudang/terima"]');
+        targets.forEach((link) => {
+            let badge = link.querySelector('.sb-badge');
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'sb-badge sb-badge-dark';
+                    link.appendChild(badge);
+                }
+                badge.textContent = String(count);
+            } else if (badge) {
+                badge.remove();
+            }
+        });
+    }
+
+    function updateKpiCounters(kpiCounts, totalCount, pendingPoCount) {
+        if (kpiCounts && typeof kpiCounts === 'object') {
+            Object.entries(kpiCounts).forEach(([key, val]) => {
+                const num = parseInt(val, 10) || 0;
+                const formatted = num.toLocaleString('id-ID');
+                document.querySelectorAll(`[data-terima-metric="${key}"]`).forEach((el) => {
+                    el.textContent = formatted;
+                });
+            });
+        }
+
+        if (typeof totalCount === 'number') {
+            const totalEl = document.getElementById('terimaTotalBadgeCount');
+            if (totalEl) {
+                totalEl.textContent = totalCount.toLocaleString('id-ID');
+            }
+        }
+
+        if (typeof pendingPoCount === 'number') {
+            updateSidebarGrnBadge(pendingPoCount);
+        }
+    }
+
+    async function runCheck() {
+        if (!canPollNow()) return;
+
+        isFetching = true;
+        activeController = new AbortController();
+
+        try {
+            const currentParams = new URLSearchParams(window.location.search);
+            const query = new URLSearchParams();
+            ['search', 'gudang_id', 'has_reject', 'view', 'page', 'per_page'].forEach((key) => {
+                const val = currentParams.get(key);
+                if (val !== null && val !== '') {
+                    query.set(key, val);
+                }
+            });
+            query.set('ajax_refresh', '1');
+            query.set('sig', currentSig);
+
+            const baseUrl = window.location.pathname || '/gudang/terima';
+            const response = await fetch(`${baseUrl}?${query.toString()}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                signal: activeController.signal,
+                cache: 'no-store'
+            });
+
+            if (!response.ok) return;
+
+            const res = await response.json().catch(() => null);
+            if (!res || res.changed !== true) {
+                return;
+            }
+
+            if (res.sig) {
+                currentSig = res.sig;
+                wrapper.setAttribute('data-sig', res.sig);
+            }
+
+            if (typeof res.html === 'string') {
+                wrapper.innerHTML = res.html;
+            }
+
+            updateKpiCounters(res.kpi_counts, res.total, res.grn_pending_po);
+        } catch (_err) {
+            // Abaikan AbortError atau gangguan jaringan sementara
+        } finally {
+            isFetching = false;
+            activeController = null;
+        }
+    }
+
+    function stopPolling() {
+        if (pollTimer !== null) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
+    }
+
+    function startPolling() {
+        stopPolling();
+        pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            hiddenAt = Date.now();
+            if (activeController) {
+                activeController.abort();
+            }
+        } else if (document.visibilityState === 'visible') {
+            const awayMs = hiddenAt ? (Date.now() - hiddenAt) : 0;
+            hiddenAt = null;
+            if (awayMs > AWAY_THRESHOLD_MS) {
+                runCheck();
+            }
+        }
+    });
+
+    window.addEventListener('pagehide', stopPolling);
+    window.addEventListener('beforeunload', stopPolling);
+
+    startPolling();
+}
+
+window.initTerimaSmartAutoRefresh = initTerimaSmartAutoRefresh;
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTerimaSmartAutoRefresh);
+} else {
+    initTerimaSmartAutoRefresh();
+}
+

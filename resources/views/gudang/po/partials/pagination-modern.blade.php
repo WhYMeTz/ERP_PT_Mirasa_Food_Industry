@@ -27,7 +27,7 @@
                     <span>Prev</span>
                 </span>
             @else
-                <a href="{{ $poList->appends(request()->query())->previousPageUrl() }}" class="po-page-btn" rel="prev">
+                <a href="{{ $poList->appends(request()->except(['ajax_refresh', 'sig']))->previousPageUrl() }}" class="po-page-btn" rel="prev">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                     <span>Prev</span>
                 </a>
@@ -50,7 +50,7 @@
                 @endphp
 
                 @if ($start > 1)
-                    <a href="{{ $poList->appends(request()->query())->url(1) }}" class="po-page-number">1</a>
+                    <a href="{{ $poList->appends(request()->except(['ajax_refresh', 'sig']))->url(1) }}" class="po-page-number">1</a>
                     @if ($start > 2)
                         <span class="po-page-dots">&hellip;</span>
                     @endif
@@ -60,7 +60,7 @@
                     @if ($page == $currentPage)
                         <span class="po-page-number active">{{ $page }}</span>
                     @else
-                        <a href="{{ $poList->appends(request()->query())->url($page) }}" class="po-page-number">{{ $page }}</a>
+                        <a href="{{ $poList->appends(request()->except(['ajax_refresh', 'sig']))->url($page) }}" class="po-page-number">{{ $page }}</a>
                     @endif
                 @endfor
 
@@ -68,13 +68,13 @@
                     @if ($end < $lastPage - 1)
                         <span class="po-page-dots">&hellip;</span>
                     @endif
-                    <a href="{{ $poList->appends(request()->query())->url($lastPage) }}" class="po-page-number">{{ $lastPage }}</a>
+                    <a href="{{ $poList->appends(request()->except(['ajax_refresh', 'sig']))->url($lastPage) }}" class="po-page-number">{{ $lastPage }}</a>
                 @endif
             </div>
 
             {{-- Tombol Berikutnya (Next) --}}
             @if ($poList->hasMorePages())
-                <a href="{{ $poList->appends(request()->query())->nextPageUrl() }}" class="po-page-btn" rel="next">
+                <a href="{{ $poList->appends(request()->except(['ajax_refresh', 'sig']))->nextPageUrl() }}" class="po-page-btn" rel="next">
                     <span>Next</span>
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>

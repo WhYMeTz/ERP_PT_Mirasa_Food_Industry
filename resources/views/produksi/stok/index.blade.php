@@ -39,9 +39,6 @@
             </a>
         </div>
 
-        <a href="{{ route('produksi.create') }}" class="btn btn-primary btn-sm" style="background: #059669; border-color: #059669; padding: 0.4rem 0.85rem; font-weight: 600;">
-            + Input Hasil Produksi
-        </a>
         <a href="{{ route('produksi.index') }}" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.85rem; font-weight: 600;">
             Riwayat Output
         </a>

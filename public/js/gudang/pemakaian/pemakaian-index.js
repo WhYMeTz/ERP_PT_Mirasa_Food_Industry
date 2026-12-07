@@ -231,6 +231,9 @@ function renderPakaiDetail(pakai) {
     const elTgl = document.getElementById('pakaiDetailTgl');
     if (elTgl) elTgl.textContent = formatDate(pakai.pakai_tgl);
 
+    const elShift = document.getElementById('pakaiDetailShift');
+    if (elShift) elShift.textContent = pakai.shift_cd ? `Shift ${pakai.shift_cd}` : '-';
+
     const elWaktu = document.getElementById('pakaiDetailWaktu');
     if (elWaktu) elWaktu.textContent = formatTime(pakai.created_dt || pakai.created_at);
 

@@ -32,6 +32,12 @@ class DatProduksiDtl extends Model
         'hpp_satuan',
         'total_nilai',
         'keterangan_txt',
+        'verif_status',
+        'qty_terima_gudang',
+        'selisih_qty',
+        'verif_by',
+        'verif_at',
+        'verif_catatan',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -42,10 +48,13 @@ class DatProduksiDtl extends Model
     protected $casts = [
         'qty_hasil'   => 'decimal:4',
         'qty_kg'      => 'decimal:4',
-        'hpp_satuan'  => 'decimal:2',
-        'total_nilai' => 'decimal:2',
-        'deleted_st'  => 'boolean',
-        'active_st'   => 'boolean',
+        'hpp_satuan'        => 'decimal:2',
+        'total_nilai'       => 'decimal:2',
+        'qty_terima_gudang' => 'decimal:4',
+        'selisih_qty'       => 'decimal:4',
+        'verif_at'          => 'datetime',
+        'deleted_st'        => 'boolean',
+        'active_st'         => 'boolean',
     ];
 
     /**

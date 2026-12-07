@@ -4,6 +4,8 @@
 
 let unbilledGrnData = [];
 let selectedGrnIds = new Set();
+let preselectedTerimaIds = [];
+let hasAppliedPreselectedGrn = false;
 let currentSupplierTab = 'siap_tagih'; // 'siap_tagih' | 'semua'
 let currentDateFilter = 'all'; // 'all' | '7days' | 'month'
 let currentSupplierTopHari = 14;
@@ -19,6 +21,12 @@ function parseDecimal(val) {
 document.addEventListener('DOMContentLoaded', function () {
     if (window.appConfig && typeof window.appConfig.initialTopHari !== 'undefined') {
         currentSupplierTopHari = parseInt(window.appConfig.initialTopHari, 10);
+    }
+
+    if (window.appConfig && Array.isArray(window.appConfig.preselectedTerimaIds)) {
+        preselectedTerimaIds = window.appConfig.preselectedTerimaIds
+            .map(id => parseInt(id, 10))
+            .filter(id => !isNaN(id) && id > 0);
     }
 
     const selectedSupplierId = document.getElementById('selectedSupplierIdInput')?.value;
@@ -148,8 +156,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (topInput) topInput.value = diffDays;
                 const helpText = document.getElementById('jatuhTempoHelpText');
                 if (helpText) {
-                    helpText.innerHTML = `✏️ Disesuaikan via kalender: Selisih <strong>${diffDays} Hari</strong> dari Tgl Tagihan`;
-                    helpText.style.color = '#d97706';
+                    helpText.innerHTML = `Disesuaikan via kalender: Selisih <strong>${diffDays} Hari</strong> dari Tgl Tagihan`;
+                    helpText.style.color = '#334155';
                 }
             }
         }
@@ -203,22 +211,22 @@ function updateTempoDateFromTagihan(isManual = false) {
         // Feedback teks dinamis
         if (helpText) {
             if (isManual) {
-                helpText.innerHTML = `✏️ Disesuaikan manual: Tgl Tagihan + <strong>${topDays} Hari</strong>`;
-                helpText.style.color = '#d97706';
+                helpText.innerHTML = `Disesuaikan manual: Tgl Tagihan + <strong>${topDays} Hari</strong>`;
+                helpText.style.color = '#334155';
             } else {
-                helpText.innerHTML = `⏱️ Otomatis: Tgl Tagihan + <strong>${topDays} Hari</strong> (Sesuai TOP Master Supplier)`;
-                helpText.style.color = '#0284c7';
+                helpText.innerHTML = `Tgl Tagihan + <strong>${topDays} Hari</strong> (TOP)`;
+                helpText.style.color = '#64748b';
             }
         }
 
         // Efek visual highlight sesaat
-        tglTempoInput.style.transition = 'all 0.3s ease';
-        tglTempoInput.style.borderColor = '#10b981';
-        tglTempoInput.style.backgroundColor = '#f0fdf4';
+        tglTempoInput.style.transition = 'border-color 0.25s ease, background-color 0.25s ease';
+        tglTempoInput.style.borderColor = '#0f172a';
+        tglTempoInput.style.backgroundColor = '#f8fafc';
         setTimeout(() => {
             tglTempoInput.style.borderColor = '';
             tglTempoInput.style.backgroundColor = '';
-        }, 600);
+        }, 500);
     }
 }
 
@@ -297,11 +305,11 @@ window.selectSupplierFromModal = function (id, name, code, grnCnt, contact, addr
 
     if (nameEl) nameEl.textContent = name;
     if (codeEl) codeEl.textContent = code || '-';
-    if (contactEl) contactEl.textContent = '📞 ' + (contact || 'Belum ada kontak');
-    if (addressEl) addressEl.textContent = '📍 ' + (address || 'Alamat belum diatur');
+    if (contactEl) contactEl.textContent = 'Telp: ' + (contact || 'Belum ada kontak');
+    if (addressEl) addressEl.textContent = 'Alamat: ' + (address || 'Alamat belum diatur');
 
     if (badgeEl) {
-        badgeEl.textContent = `⚡ ${grnCnt} GRN Siap Tagih`;
+        badgeEl.textContent = `${grnCnt} GRN Siap Tagih`;
         badgeEl.style.display = grnCnt > 0 ? 'inline-block' : 'none';
     }
 
@@ -348,7 +356,10 @@ document.addEventListener('keydown', function (e) {
 });
 
 function syncActivePillBadge(supplierId) {
-    document.querySelectorAll('.btn-supplier-pill').forEach(btn => {
+    const quickBadgesWrap = document.getElementById('supplierQuickBadges');
+    if (!quickBadgesWrap) return;
+
+    quickBadgesWrap.querySelectorAll('.btn-supplier-pill').forEach(btn => {
         const id = btn.getAttribute('data-supplier-id');
         const isActive = (id == supplierId);
         btn.classList.toggle('active', isActive);
@@ -428,7 +439,18 @@ function loadUnbilledGrn(supplierId) {
                     if (statusBar) statusBar.style.display = 'flex';
                     if (emptyState) emptyState.style.display = 'none';
 
+                    if (!hasAppliedPreselectedGrn && preselectedTerimaIds.length > 0) {
+                        hasAppliedPreselectedGrn = true;
+                        const availableIds = new Set(res.data.map(grn => parseInt(grn.terima_id, 10)));
+                        preselectedTerimaIds.forEach(id => {
+                            if (availableIds.has(id)) {
+                                selectedGrnIds.add(id);
+                            }
+                        });
+                    }
+
                     renderGrnTable(res.data);
+                    updateGrnStatusBar();
                 } else {
                     unbilledGrnData = [];
                     if (toolbar) toolbar.style.display = 'none';
@@ -503,34 +525,33 @@ function renderGrnTable(grnList) {
                 data-date="${grn.terima_tgl || ''}"
                 data-search="${(grn.terima_no + ' ' + sjNo + ' ' + komoditasSummary).toLowerCase()}"
                 onclick="toggleSelectGrn(${grn.terima_id})">
-                <td style="padding: 0.65rem 0.75rem; text-align: center;">
+                <td style="padding: 0.6rem 0.65rem; text-align: center;">
                     <input type="checkbox" 
                            id="chk_grn_${grn.terima_id}" 
-                           class="grn-row-checkbox"
+                           class="grn-row-checkbox ws-checkbox"
                            ${isChecked ? 'checked' : ''} 
-                           style="cursor: pointer; accent-color: #0284c7; width: 16px; height: 16px;"
                            onclick="event.stopPropagation(); toggleSelectGrn(${grn.terima_id})">
                 </td>
-                <td style="padding: 0.65rem 0.5rem;">
-                    <div style="font-weight: 800; font-family: monospace; color: #0284c7; font-size: 0.825rem;">
+                <td style="padding: 0.6rem 0.65rem;">
+                    <div style="font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #0f172a; font-size: 0.8rem;">
                         ${grn.terima_no}
                     </div>
                     <div style="font-size: 0.7rem; color: #64748b; margin-top: 1px;">
                         SJ: <strong>${sjNo}</strong>
                     </div>
                 </td>
-                <td style="padding: 0.65rem 0.5rem; color: #334155; font-size: 0.775rem;">
+                <td style="padding: 0.6rem 0.65rem; color: #334155; font-size: 0.775rem;">
                     ${tgl}
                 </td>
-                <td style="padding: 0.65rem 0.5rem;">
-                    <div style="font-weight: 700; color: #0f172a; font-size: 0.8rem;">
+                <td style="padding: 0.6rem 0.65rem;">
+                    <div style="font-weight: 600; color: #0f172a; font-size: 0.8rem;">
                         ${komoditasSummary}
                     </div>
-                    <div style="font-size: 0.7rem; color: #16a34a; font-weight: 600;">
+                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums;">
                         ${totalNettoKg > 0 ? parseFloat(totalNettoKg).toLocaleString('id-ID') + ' KG' : (grn.details || []).length + ' Item'}
                     </div>
                 </td>
-                <td style="padding: 0.65rem 0.75rem; text-align: right; font-weight: 800; color: #0f172a; font-size: 0.85rem;">
+                <td style="padding: 0.6rem 0.65rem; text-align: right; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; color: #0f172a; font-size: 0.825rem;">
                     Rp ${Math.round(estimasiGrnNominal).toLocaleString('id-ID')}
                 </td>
             </tr>
@@ -713,8 +734,8 @@ window.onHeaderTaxInclusiveToggle = function (el) {
     const badge = document.getElementById('badgeTaxMode');
     if (badge) {
         badge.textContent = isChecked ? 'Gross' : 'Net';
-        badge.style.background = isChecked ? '#dcfce7' : '#e2e8f0';
-        badge.style.color = isChecked ? '#15803d' : '#475569';
+        badge.style.background = isChecked ? '#0f172a' : '#e2e8f0';
+        badge.style.color = isChecked ? '#ffffff' : '#334155';
     }
 
     // Sinkronisasi ke seluruh checkbox baris
@@ -733,9 +754,44 @@ window.onHeaderPajakChange = function (selectEl) {
 };
 window.applyGlobalTaxToAllRows = window.onHeaderPajakChange;
 
+function syncHeaderDocumentRefs() {
+    const poInput = document.getElementById('noPoInput');
+    const sjInput = document.getElementById('noSuratJalanInput');
+
+    const poSet = new Set();
+    const sjSet = new Set();
+
+    unbilledGrnData.forEach(grn => {
+        if (!selectedGrnIds.has(grn.terima_id)) return;
+        if (grn.po_no) poSet.add(grn.po_no);
+        (grn.details || []).forEach(dtl => {
+            if (dtl.po_no) poSet.add(dtl.po_no);
+        });
+        const sjVal = grn.surat_jalan_auto || grn.suratjalan_no || grn.surat_jalan_no || '';
+        if (sjVal && sjVal !== '-') {
+            sjSet.add(sjVal);
+        }
+    });
+
+    if (poInput) {
+        poInput.value = Array.from(poSet).join(', ');
+    }
+
+    if (sjInput) {
+        const autoSj = Array.from(sjSet).join(', ');
+        const prevAuto = sjInput.dataset.autoVal || '';
+        if (sjInput.value.trim() === '' || sjInput.value === prevAuto) {
+            sjInput.value = autoSj;
+            sjInput.dataset.autoVal = autoSj;
+        }
+    }
+}
+
 function rebuildItemsTable() {
     const tbody = document.getElementById('itemsTableBody');
     if (!tbody) return;
+
+    syncHeaderDocumentRefs();
 
     if (selectedGrnIds.size === 0) {
         tbody.innerHTML = `
@@ -892,59 +948,59 @@ function rebuildItemsTable() {
                 : Boolean(anyPoInclude || document.getElementById('is_harga_termasuk_pajak')?.checked);
 
             const poBadgeHtml = dtl.po_no 
-                ? `<span style="background: #e0f2fe; color: #0369a1; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #bae6fd; margin-right: 4px;">PO: ${dtl.po_no}</span>`
+                ? `<span style="background: #f1f5f9; color: #334155; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; margin-right: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">PO: ${dtl.po_no}</span>`
                 : '';
 
             html += `
-                <tr class="item-calc-row item-row" data-index="${rowIndex}" style="border-bottom: 1px solid #f1f5f9;">
-                    <td class="row-num" style="font-weight: 700; text-align: center; color: #475569; background: #f8fafc; width: 35px; padding: 0.65rem 0.25rem;">
+                <tr class="item-calc-row item-row" data-index="${rowIndex}">
+                    <td class="row-num" style="font-weight: 600; text-align: center; color: #64748b; background: #f8fafc; width: 40px;">
                         ${rowIndex + 1}
                     </td>
-                    <td style="padding: 0.65rem 0.75rem;">
+                    <td>
                         <input type="hidden" name="items[${rowIndex}][terima_id]" value="${grn.terima_id}">
                         <input type="hidden" name="items[${rowIndex}][terima_dtl_id]" value="${dtl.terimadtl_id || ''}">
                         <input type="hidden" name="items[${rowIndex}][barang_id]" value="${dtl.barang_id || ''}">
-                        <div style="font-weight: 700; color: #0f172a; font-size: 0.8125rem; display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
+                        <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem; display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
                             ${poBadgeHtml}
                             <span>${barangNm}</span>
                         </div>
                         <input type="text" 
                                name="items[${rowIndex}][deskripsi]" 
                                value="${barangNm}" 
-                               class="form-control" 
-                               style="font-size: 0.72rem; height: 26px; padding: 2px 6px; margin-top: 3px;">
+                               class="po-field-input" 
+                               style="font-size: 0.74rem; height: 28px; min-height: 28px; padding: 2px 8px; margin-top: 4px; font-weight: 500;">
                     </td>
-                    <td style="padding: 0.65rem 0.5rem; width: 85px; text-align: center;">
-                        <span style="font-weight: 700; color: #475569; font-size: 0.8rem; background: #f1f5f9; padding: 3px 8px; border-radius: 4px; display: inline-block;">
+                    <td style="width: 90px; text-align: center;">
+                        <span style="font-weight: 600; color: #334155; font-size: 0.75rem; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 4px; display: inline-block;">
                             ${satuan}
                         </span>
                         <input type="hidden" name="items[${rowIndex}][satuan]" value="${satuan}">
                     </td>
-                    <td style="padding: 0.65rem 0.5rem; width: 130px; text-align: right;">
+                    <td style="width: 135px; text-align: right;">
                         <input type="number" 
                                step="0.0001" 
                                min="0.0001" 
                                name="items[${rowIndex}][qty]" 
                                value="${qty}" 
-                               class="form-control calc-trigger input-qty item-qty" 
-                               style="font-size: 0.8rem; height: 32px; text-align: right; font-weight: 700;">
+                               class="po-field-input calc-trigger input-qty item-qty ws-num-input" 
+                               style="font-size: 0.8rem; height: 32px; min-height: 32px;">
                     </td>
-                    <td style="padding: 0.65rem 0.5rem; width: 170px; text-align: right;">
+                    <td style="width: 175px; text-align: right;">
                         <input type="number" 
                                step="any" 
                                min="0" 
                                name="items[${rowIndex}][harga_satuan]" 
                                value="${harga}" 
-                               class="form-control calc-trigger input-harga item-harga" 
-                               style="font-size: 0.8rem; height: 32px; text-align: right; font-weight: 700; color: #0f172a;">
-                        <label style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 0.7rem; color: #475569; margin-top: 3px; cursor: pointer; user-select: none;" title="Centang jika harga satuan barang ini sudah termasuk PPN (Gross / Include)">
+                               class="po-field-input calc-trigger input-harga item-harga ws-num-input" 
+                               style="font-size: 0.8rem; height: 32px; min-height: 32px;">
+                        <label style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 0.68rem; color: #475569; margin-top: 4px; cursor: pointer; user-select: none;" title="Centang jika harga satuan barang ini sudah termasuk PPN (Gross / Include)">
                             <input type="hidden" name="items[${rowIndex}][is_harga_termasuk_pajak]" value="0">
                             <input type="checkbox" 
                                    name="items[${rowIndex}][is_harga_termasuk_pajak]" 
                                    value="1" 
                                    class="item-include-tax calc-trigger" 
                                    ${isItemInclude ? 'checked' : ''} 
-                                   style="accent-color: #059669; width: 12px; height: 12px; cursor: pointer;">
+                                   style="accent-color: #0f172a; width: 12px; height: 12px; cursor: pointer;">
                             <span style="font-weight: 600;">Termasuk (Inc)</span>
                         </label>
                         <input type="hidden" name="items[${rowIndex}][ppn_nominal]" class="input-ppn" value="0">
@@ -955,7 +1011,7 @@ function rebuildItemsTable() {
                         <input type="hidden" name="items[${rowIndex}][pajak_id]" class="input-pajak-id" value="${dtl.pajak_id || ''}">
                         <input type="hidden" name="items[${rowIndex}][ppn_tipe]" class="input-ppn-tipe" value="${dtl.ppn_tipe || ''}">
                     </td>
-                    <td style="padding: 0.65rem 0.75rem; width: 160px; text-align: right; font-weight: 800; color: #0284c7; font-size: 0.85rem; font-family: monospace;" class="cell-netto row-subtotal">
+                    <td style="width: 165px; text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums;" class="cell-netto row-subtotal">
                         Rp 0
                     </td>
                 </tr>
@@ -1071,33 +1127,34 @@ function renderReturCreditNotes(returs) {
             : (ret.alasan_txt || 'Barang Rusak');
 
         html += `
-            <div style="background: #ffffff; border: 1.5px solid #fde68a; border-radius: 6px; padding: 0.5rem 0.75rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; transition: all 0.15s ease;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.55rem 0.75rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
                 <label style="display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; cursor: pointer; flex: 1;">
                     <input type="checkbox" 
                            name="retur_ids[]" 
                            value="${ret.retur_id}" 
                            data-nominal="${ret.total_nominal}" 
                            onchange="onReturCheckboxChange(this)" 
-                           style="margin-top: 3px; width: 16px; height: 16px; accent-color: #d97706; cursor: pointer;">
+                           class="ws-checkbox"
+                           style="margin-top: 2px;">
                     <div>
                         <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                            <span class="badge" style="background: #fef3c7; color: #92400e; font-family: monospace; font-size: 0.725rem; font-weight: 800; padding: 1px 6px; border-radius: 4px;">
+                            <span style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.72rem; font-weight: 700; padding: 1px 6px; border-radius: 4px;">
                                 ${ret.retur_no}
                             </span>
-                            <span style="font-size: 0.725rem; color: #78350f; font-weight: 600;">
+                            <span style="font-size: 0.72rem; color: #475569; font-weight: 600;">
                                 Tgl: ${ret.retur_tgl}
                             </span>
                         </div>
-                        <div style="font-size: 0.725rem; color: #475569; margin-top: 2px;">
+                        <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
                             ${itemInfo}
                         </div>
                     </div>
                 </label>
                 <div style="text-align: right; flex-shrink: 0;">
-                    <strong style="color: #dc2626; font-family: monospace; font-size: 0.85rem;">
+                    <strong style="color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 0.825rem;">
                         - Rp ${Math.round(ret.total_nominal).toLocaleString('id-ID')}
                     </strong>
-                    <div style="font-size: 0.65rem; color: #92400e; font-weight: 700;">
+                    <div style="font-size: 0.65rem; color: #64748b; font-weight: 600;">
                         Credit Note
                     </div>
                 </div>
@@ -1113,11 +1170,48 @@ window.onReturCheckboxChange = function () {
     recalculateTotals();
 };
 
+window.toggleOngkirPanel = function () {
+    const panel = document.getElementById('boxOngkirPanel');
+    const btn = document.getElementById('btnToggleOngkir');
+    if (!panel) return;
+
+    const isHidden = (panel.style.display === 'none' || !panel.style.display);
+    panel.style.display = isHidden ? 'block' : 'none';
+
+    if (btn) {
+        btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        const labelSpan = btn.querySelector('span:first-child');
+        if (labelSpan) {
+            labelSpan.textContent = isHidden
+                ? '- Sembunyikan Ongkos Kirim / Bongkar Muat'
+                : '+ Tambah Ongkos Kirim / Bongkar Muat';
+        }
+    }
+
+    if (isHidden) {
+        const isTonase = document.getElementById('ongkirModeTonase')?.checked ?? true;
+        const focusEl = isTonase
+            ? document.getElementById('ongkirTarifPerKgInput')
+            : document.getElementById('biayaOngkirInput');
+        focusEl?.focus();
+    }
+};
+
 window.toggleManualReturBox = function () {
     const box = document.getElementById('boxManualRetur');
+    const btn = document.getElementById('btnToggleManualRetur');
     if (box) {
         const isHidden = (box.style.display === 'none' || !box.style.display);
         box.style.display = isHidden ? 'flex' : 'none';
+        if (btn) {
+            btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+            const labelSpan = btn.querySelector('span:first-child');
+            if (labelSpan) {
+                labelSpan.textContent = isHidden
+                    ? '- Sembunyikan Potongan Retur Manual'
+                    : '+ Input Potongan Retur Manual (Opsional)';
+            }
+        }
         if (isHidden) {
             document.getElementById('potonganReturInput')?.focus();
         }

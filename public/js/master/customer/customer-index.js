@@ -93,11 +93,12 @@ window.addEventListener('resize', closeAllActionDropdowns);
 /**
  * Buka modal edit customer dan isi formulirnya
  */
-function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kodePelanggan, topTxt, defaultPpn) {
+function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kodePelanggan, topTxt, defaultPpn, faxNo) {
     closeAllActionDropdowns();
     const elCd = document.getElementById('edit_customer_cd');
     const elNm = document.getElementById('edit_customer_nm');
     const elKontak = document.getElementById('edit_customer_kontak');
+    const elFax = document.getElementById('edit_customer_fax');
     const elAlamat = document.getElementById('edit_customer_alamat');
     const elKlas = document.getElementById('edit_klasifikasi');
     const elWil = document.getElementById('edit_wilayah');
@@ -109,7 +110,8 @@ function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kode
     if (elCd) elCd.value = kode;
     if (elNm) elNm.value = nama;
     if (elKontak) elKontak.value = kontak || '';
-    if (elAlamat) elAlamat.value = alamat || '';
+    if (elFax) elFax.value = faxNo || '';
+    if (elAlamat) elAlamat.value = (alamat || '').replace(/\\r\\n|\\n|\\r/g, '\n');
     if (elKlas) elKlas.value = klasifikasi || 'MANUAL';
     if (elWil) elWil.value = wilayah || '';
     if (elRef) elRef.value = kodePelanggan || '';

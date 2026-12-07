@@ -252,7 +252,7 @@
 }
 
 .so-back-link:hover {
-    color: #059669;
+    color: #0f172a;
 }
 
 .so-title-row {
@@ -296,9 +296,9 @@
 
 .btn-action-trigger:hover,
 .btn-action-trigger.active {
-    border-color: #059669;
-    color: #059669;
-    background: #f0fdf4;
+    border-color: #0f172a;
+    color: #0f172a;
+    background: #f8fafc;
 }
 
 .action-dropdown-menu {
@@ -345,8 +345,8 @@
 }
 
 .action-dropdown-item:hover {
-    background: #f0fdf4;
-    color: #059669;
+    background: #f8fafc;
+    color: #0f172a;
 }
 
 .action-dropdown-item.danger-item {
@@ -481,7 +481,7 @@
 .so-summary-notes {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-left: 3.5px solid #059669;
+    border-left: 3.5px solid #0f172a;
     border-radius: 6px;
     padding: 0.75rem 1rem;
     margin-bottom: 0.85rem;
@@ -558,7 +558,7 @@
 }
 
 .so-calc-total-val {
-    color: #059669;
+    color: #0f172a;
     font-size: 1.15rem;
     font-family: monospace;
     font-weight: 800;
@@ -573,7 +573,7 @@
 }
 
 .text-blue {
-    color: #2563eb !important;
+    color: #0f172a !important;
 }
 
 .font-semibold {
@@ -584,7 +584,7 @@
     background: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    color: #0284c7;
+    color: #0f172a;
     font-size: 0.725rem;
     font-weight: 700;
     cursor: pointer;
@@ -596,8 +596,8 @@
 }
 
 .btn-xs-armada:hover {
-    background: #f0f9ff;
-    border-color: #38bdf8;
+    background: #f8fafc;
+    border-color: #0f172a;
 }
 
 .font-mono {

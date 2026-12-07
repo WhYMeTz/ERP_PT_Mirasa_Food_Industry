@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Gudang;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gudang\StorePoRequest;
 use App\Models\Gudang\DatPoHdr;
+use App\Models\Gudang\DatQcInboundHdr;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstJenisSupplier;
@@ -65,6 +66,46 @@ class PoController extends Controller
             'revision'         => (int) ($rawCounts->revision_count ?? 0),
         ];
 
+        $pagePoIds = $poList->pluck('po_id')->all();
+
+        $qcAgg = !empty($pagePoIds)
+            ? DatQcInboundHdr::where('deleted_st', false)
+                ->whereIn('po_id', $pagePoIds)
+                ->selectRaw('COUNT(*) as cnt, MAX(updated_at) as max_dt')
+                ->first()
+            : null;
+
+        $qcSig = ($qcAgg->cnt ?? 0) . ':' . ($qcAgg->max_dt ?? '') . ':' . $poList->map(fn($p) => $p->qc_status_info)->toJson();
+        $terimaQtySig = $poList->map(fn($p) => (float) $p->details->sum('terima_qty'))->implode(',');
+
+        $sig = md5(
+            json_encode($statusCounts) . '|'
+            . $poList->total() . '|'
+            . $poList->currentPage() . '|'
+            . implode(',', $pagePoIds) . '|'
+            . $poList->pluck('status_cd')->implode(',') . '|'
+            . $poList->max('updated_dt') . '|'
+            . $qcSig . '|'
+            . $terimaQtySig
+        );
+
+        if ($request->boolean('ajax_refresh')) {
+            if ($request->input('sig') === $sig) {
+                return response()->json([
+                    'changed' => false,
+                    'sig'     => $sig,
+                ]);
+            }
+
+            return response()->json([
+                'changed'       => true,
+                'sig'           => $sig,
+                'html'          => view('gudang.po.partials.table-content', compact('poList', 'perPage'))->render(),
+                'status_counts' => $statusCounts,
+                'total'         => $poList->total(),
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'       => 'success',
@@ -74,7 +115,9 @@ class PoController extends Controller
             ]);
         }
 
-        return view('gudang.po.index', compact('poList', 'search', 'status', 'statusCounts', 'perPage'));
+        $initialSig = $sig;
+
+        return view('gudang.po.index', compact('poList', 'search', 'status', 'statusCounts', 'perPage', 'initialSig'));
     }
 
     public function create(): View
@@ -150,14 +193,14 @@ class PoController extends Controller
                 if ($request->wantsJson()) {
                     return response()->json([
                         'status'  => 'success',
-                        'message' => "⚡ Auto-Split Berhasil! Menerbitkan {$count} Purchase Order secara otomatis per supplier: {$poListStr}.",
+                        'message' => "Auto-Split Berhasil! Menerbitkan {$count} Purchase Order secara otomatis per supplier: {$poListStr}.",
                         'data'    => $result,
                     ], 201);
                 }
 
                 return redirect()
                     ->route('gudang.po.index')
-                    ->with('success', "⚡ Auto-Split Berhasil! Menerbitkan {$count} Purchase Order secara otomatis per supplier: {$poListStr}.");
+                    ->with('success', "Auto-Split Berhasil! Menerbitkan {$count} Purchase Order secara otomatis per supplier: {$poListStr}.");
             }
 
             $po = $result;
@@ -441,5 +484,30 @@ class PoController extends Controller
         } catch (\Exception $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Pengecekan duplikat Nomor PO secara real-time (AJAX).
+     */
+    public function ajaxCheckPoNo(Request $request): JsonResponse
+    {
+        $poNo = trim((string) $request->input('po_no', ''));
+        $excludeId = $request->input('exclude_id');
+
+        if ($poNo === '') {
+            return response()->json(['exists' => false]);
+        }
+
+        $query = DatPoHdr::where('po_no', $poNo);
+        if (!empty($excludeId)) {
+            $query->where('po_id', '!=', (int) $excludeId);
+        }
+
+        $exists = $query->exists();
+
+        return response()->json([
+            'exists'  => $exists,
+            'message' => $exists ? "Nomor PO \"{$poNo}\" sudah digunakan oleh dokumen lain." : '',
+        ]);
     }
 }

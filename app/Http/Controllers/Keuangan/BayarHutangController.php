@@ -73,9 +73,10 @@ class BayarHutangController extends Controller
             }
         }
 
-        // Ambil semua tagihan yang belum lunas (agar chip filter supplier instan di frontend)
+        // Ambil semua tagihan yang belum lunas dan sudah diverifikasi Akuntansi (POSTED)
         $unpaidHutang = DatHutangHdr::with('supplier')
             ->where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
             ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
             ->orderBy('tgl_jatuh_tempo', 'asc')
             ->get();
@@ -84,6 +85,7 @@ class BayarHutangController extends Controller
         $suppliers = MstSupplier::where('deleted_st', false)->where('active_st', true)->orderBy('supplier_nm')->get();
 
         $unpaidCounts = DatHutangHdr::where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
             ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
             ->selectRaw('supplier_id, count(*) as count_tagihan, sum(sisa_hutang) as total_sisa, min(tgl_jatuh_tempo) as min_tempo')
             ->groupBy('supplier_id')

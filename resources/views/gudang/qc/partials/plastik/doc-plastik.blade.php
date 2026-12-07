@@ -161,7 +161,9 @@
                 <td style="padding: 5px 8px; font-weight: 700; border-right: 1px solid #000000;">Tanggal Datang</td>
                 <td colspan="3" style="padding: 5px 8px; border-right: 2px solid #000000;">
                     @if($isEdit)
-                        <input type="datetime-local" name="tgl_periksa" value="{{ old('tgl_periksa', $qc->tgl_periksa ? $qc->tgl_periksa->format('Y-m-d\TH:i') : date('Y-m-d\TH:i')) }}" class="excel-cell-input">
+                        <div style="width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden;">
+                            <input type="datetime-local" name="tgl_periksa" value="{{ old('tgl_periksa', $qc->tgl_periksa ? $qc->tgl_periksa->format('Y-m-d\TH:i') : date('Y-m-d\TH:i')) }}" class="excel-cell-input" style="width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; margin: 0 !important; display: block !important; -webkit-appearance: none; appearance: none;">
+                        </div>
                     @else
                         : {{ $qc->tgl_periksa ? $qc->tgl_periksa->format('d-m-Y H:i') : '-' }} WIB
                     @endif
@@ -173,7 +175,9 @@
                 <td style="padding: 5px 8px; font-weight: 700; border-right: 1px solid #000000;">Tanggal Periksa</td>
                 <td colspan="3" style="padding: 5px 8px; border-right: 2px solid #000000;">
                     @if($isEdit)
-                        <input type="date" name="tgl_panen" value="{{ old('tgl_panen', $qc->tgl_panen ? $qc->tgl_panen->format('Y-m-d') : date('Y-m-d')) }}" class="excel-cell-input">
+                        <div style="width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden;">
+                            <input type="date" name="tgl_panen" value="{{ old('tgl_panen', $qc->tgl_panen ? $qc->tgl_panen->format('Y-m-d') : date('Y-m-d')) }}" class="excel-cell-input" style="width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; margin: 0 !important; display: block !important; -webkit-appearance: none; appearance: none;">
+                        </div>
                     @else
                         : {{ $qc->tgl_periksa ? $qc->tgl_periksa->format('d-m-Y') : '-' }}
                     @endif

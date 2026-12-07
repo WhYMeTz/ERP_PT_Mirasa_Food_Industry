@@ -3,6 +3,7 @@
 namespace App\Models\Gudang;
 
 use App\Models\MasterData\MstGudang;
+use App\Models\MasterData\MstLiniProduksi;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,8 +21,10 @@ class DatPakaiHdr extends Model
     protected $fillable = [
         'pakai_no',
         'pakai_tgl',
+        'shift_cd',
         'gudang_id',
         'gudang_tujuan_id',
+        'lini_id',
         'lokasi_pabrik',
         'produksi_id',
         'tujuan_pemakaian',
@@ -189,5 +192,25 @@ class DatPakaiHdr extends Model
     {
         return $this->hasOne(\App\Models\Produksi\DatPackagingHdr::class, 'pakai_id', 'pakai_id')
             ->where('deleted_st', false);
+    }
+
+    public function lini(): BelongsTo
+    {
+        return $this->belongsTo(MstLiniProduksi::class, 'lini_id', 'lini_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $model) {
+            if (empty($model->lini_id) && !empty($model->tujuan_pemakaian)) {
+                $key = strtoupper(trim((string) $model->tujuan_pemakaian));
+                $model->lini_id = MstLiniProduksi::where('deleted_st', false)
+                    ->where(function ($q) use ($key) {
+                        $q->whereRaw('UPPER(TRIM(lini_nm)) = ?', [$key])
+                          ->orWhereRaw('UPPER(TRIM(lini_cd)) = ?', [$key]);
+                    })
+                    ->value('lini_id');
+            }
+        });
     }
 }

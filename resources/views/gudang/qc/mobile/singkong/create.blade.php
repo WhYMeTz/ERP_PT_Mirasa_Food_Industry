@@ -335,7 +335,7 @@
                             <div class="qc-field-header">
                                 <label class="qc-field-label">Referensi PO Singkong <span style="font-size: 0.72rem; color: #64748b; font-weight: normal;">(Opsional)</span></label>
                             </div>
-                            <select name="po_id" id="poSelect" class="form-control" onchange="onPoSelected(this)" style="font-weight: 700; width: 100%; box-sizing: border-box;">
+                            <select name="po_id" id="poSelect" class="form-control" data-po-sync-url="{{ route('qc.inbound.ajax_open_pos') }}" data-komoditas="SINGKONG" onchange="onPoSelected(this)" style="font-weight: 700; width: 100%; box-sizing: border-box;">
                                 <option value="">-- Tanpa PO / Kiriman Langsung --</option>
                                 @foreach ($pos as $p)
                                     @php
@@ -766,8 +766,10 @@
         window.appConfig = {
             poListData: {!! json_encode($poListData) !!}
         };
+        window.poDataMap = window.qcConfig.poList;
     </script>
     <script src="{{ asset('js/gudang/qc/mobile/qc-create.js') }}?v={{ filemtime(public_path('js/gudang/qc/mobile/qc-create.js')) }}"></script>
     <script src="{{ asset('js/gudang/qc/singkong/singkong.js') }}?v={{ filemtime(public_path('js/gudang/qc/singkong/singkong.js')) }}"></script>
+    <script src="{{ asset('js/gudang/qc/mobile/qc-po-sync.js') }}?v={{ filemtime(public_path('js/gudang/qc/mobile/qc-po-sync.js')) }}"></script>
 @endpush
 @endsection

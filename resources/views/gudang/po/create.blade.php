@@ -93,9 +93,6 @@
     <form action="{{ route('gudang.po.store') }}" method="POST" id="formPo" novalidate>
         @csrf
 
-        {{-- Container Alert Validasi Interaktif JS --}}
-        <div id="poValidationBanner" class="po-validation-banner" style="display: none;"></div>
-
         {{-- Banner Pemulihan Draf Otomatis (Enterprise WaveDash UX - Bebas Emoji) --}}
         <div id="poDraftRestoreBanner" class="po-draft-restore-banner" style="display: none;">
             <div class="po-draft-banner-content">
@@ -743,6 +740,7 @@
     @push('scripts')
         <script>
             window.currentServerYearMonth = '{{ date('Y-m') }}';
+            window.poCheckNoUrl = '{{ route('gudang.po.ajax_check_no') }}';
             window.suppliersData = @json($suppliersJson);
             window.safetyStockData = @json($safetyStockJson);
             @if(old('supplier_id'))

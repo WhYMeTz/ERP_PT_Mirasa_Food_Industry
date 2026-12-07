@@ -311,8 +311,9 @@ class PemakaianController extends Controller
         $validated = $request->validate([
             'pakai_no'         => ['nullable', 'string', 'max:100', \Illuminate\Validation\Rule::unique('dat_pakai_hdr', 'pakai_no')->ignore($id, 'pakai_id')],
             'pakai_tgl'        => 'required|date',
+            'shift_cd'         => 'nullable|string|in:A,B,a,b',
             'gudang_id'        => 'required|exists:mst_gudang,gudang_id',
-            'gudang_tujuan_id' => 'nullable|exists:mst_gudang,gudang_id',
+            'gudang_tujuan_id' => 'required|exists:mst_gudang,gudang_id',
             'tujuan_pemakaian' => 'required|string|max:100',
             'catatan_txt'      => 'nullable|string',
             'items'            => 'required|array|min:1',
@@ -421,7 +422,7 @@ class PemakaianController extends Controller
     /**
      * Tampilan detail dokumen pengeluaran barang.
      */
-    public function show(int $id, Request $request = null): View|JsonResponse
+    public function show(int $id, ?Request $request = null): View|JsonResponse
     {
         $pakai = $this->pemakaianService->getById($id);
 
@@ -433,6 +434,7 @@ class PemakaianController extends Controller
                     'pakai_id'            => $pakai->pakai_id,
                     'pakai_no'            => $pakai->pakai_no,
                     'pakai_tgl'           => $pakai->pakai_tgl,
+                    'shift_cd'            => $pakai->shift_cd,
                     'gudang_id'           => $pakai->gudang_id,
                     'tujuan_pemakaian'    => $pakai->tujuan_pemakaian,
                     'catatan_txt'         => $pakai->catatan_txt,

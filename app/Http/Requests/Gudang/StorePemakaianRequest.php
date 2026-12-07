@@ -16,8 +16,9 @@ class StorePemakaianRequest extends FormRequest
         return [
             'pakai_no'         => ['nullable', 'string', 'max:100', 'unique:dat_pakai_hdr,pakai_no'],
             'pakai_tgl'        => ['required', 'date'],
+            'shift_cd'         => ['required', 'string', 'in:A,B,a,b'],
             'gudang_id'        => ['required', 'exists:mst_gudang,gudang_id'],
-            'gudang_tujuan_id' => ['nullable', 'exists:mst_gudang,gudang_id'],
+            'gudang_tujuan_id' => ['required', 'exists:mst_gudang,gudang_id'],
             'lokasi_pabrik'    => ['nullable', 'string', 'max:20'],
             'produksi_id'      => ['nullable', 'exists:dat_produksi_hdr,produksi_id'],
             'tujuan_pemakaian' => ['required', 'string', 'max:150'],
@@ -37,6 +38,7 @@ class StorePemakaianRequest extends FormRequest
     {
         return [
             'gudang_id.required'        => 'Gudang asal barang wajib dipilih.',
+            'gudang_tujuan_id.required' => 'Pabrik tujuan wajib dipilih.',
             'tujuan_pemakaian.required' => 'Tujuan pemakaian / SPK wajib diisi (contoh: PRODUKSI IFM, PACKING EKSPOR).',
             'items.required'            => 'Minimal harus ada 1 item barang yang dikeluarkan.',
             'items.*.barang_id.required'=> 'Barang wajib dipilih.',

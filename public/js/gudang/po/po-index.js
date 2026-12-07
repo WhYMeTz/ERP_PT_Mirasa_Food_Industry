@@ -232,26 +232,26 @@ function openPoDetailModal(poId) {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(async response => {
-        const res = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(res.message || (`HTTP ${response.status} ${response.statusText}`));
-        }
-        return res;
-    })
-    .then(result => {
-        if (result.status === 'success' && result.data) {
-            renderPoDetail(result.data);
-        } else {
-            alert(result.message || 'Gagal memuat rincian Purchase Order.');
+        .then(async response => {
+            const res = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(res.message || (`HTTP ${response.status} ${response.statusText}`));
+            }
+            return res;
+        })
+        .then(result => {
+            if (result.status === 'success' && result.data) {
+                renderPoDetail(result.data);
+            } else {
+                alert(result.message || 'Gagal memuat rincian Purchase Order.');
+                closePoDetailModal();
+            }
+        })
+        .catch(err => {
+            console.error('Error memuat detail PO:', err);
+            alert('Terjadi kesalahan saat memuat dokumen PO: ' + err.message);
             closePoDetailModal();
-        }
-    })
-    .catch(err => {
-        console.error('Error memuat detail PO:', err);
-        alert('Terjadi kesalahan saat memuat dokumen PO: ' + err.message);
-        closePoDetailModal();
-    });
+        });
 }
 window.openPoDetailModal = openPoDetailModal;
 
@@ -415,7 +415,7 @@ function renderPoDetail(po) {
         const pQty = parseFloat(d.pesan_qty) || 0;
         const tQty = parseFloat(d.terima_qty) || 0;
         const sQty = (typeof d.sisa_qty !== 'undefined' && d.sisa_qty !== null) ? parseFloat(d.sisa_qty) : Math.max(0, pQty - tQty);
-        
+
         totPesan += pQty;
         totTerima += tQty;
         totSisa += sQty;
@@ -447,14 +447,14 @@ function renderPoDetail(po) {
         const taxRate = parseFloat(d.ppn_persen) || parseFloat(pjk.tarif_persen) || 0;
         if (taxRate > maxTaxRate) maxTaxRate = taxRate;
         const isPotongItem = (pjk.sifat_pajak === 'POTONG');
-        
+
         let taxCode = pjk.pajak_cd || d.ppn_tipe || (taxRate > 0 ? `PPN ${taxRate}%` : 'NON');
         if (taxCode === 'PPH-22-KOMODITAS') taxCode = 'PPh 22';
         else if (taxCode.length > 12) taxCode = taxCode.substring(0, 12);
         allTaxes.add(taxCode);
 
-        const isInclude = (typeof d.is_harga_termasuk_pajak !== 'undefined' && d.is_harga_termasuk_pajak !== null) 
-            ? Boolean(d.is_harga_termasuk_pajak) 
+        const isInclude = (typeof d.is_harga_termasuk_pajak !== 'undefined' && d.is_harga_termasuk_pajak !== null)
+            ? Boolean(d.is_harga_termasuk_pajak)
             : Boolean(po.is_harga_termasuk_pajak);
         const taxNominal = parseFloat(d.ppn_nominal) || 0;
 
@@ -523,12 +523,12 @@ function renderPoDetail(po) {
 
     // Rekap Finansial & Kalkulasi Pajak
     document.getElementById('poDetailSubtotalBruto').textContent = formatRp(po.subtotal_bruto);
-    
+
     const diskonTotal = parseFloat(po.diskon_total) || 0;
     const potonganTotal = parseFloat(po.potongan_nominal) || 0;
     document.getElementById('poDetailDiskon').textContent = diskonTotal > 0 ? `- ${formatRp(diskonTotal)}` : 'Rp 0';
     document.getElementById('poDetailPotongan').textContent = potonganTotal > 0 ? `- ${formatRp(potonganTotal)}` : 'Rp 0';
-    
+
     const elDiskonNote = document.getElementById('poDetailDiskonPercentNote');
     if (elDiskonNote) {
         if (parseFloat(po.subtotal_bruto) > 0 && diskonTotal > 0) {
@@ -552,14 +552,14 @@ function renderPoDetail(po) {
             elPpn.innerHTML = `<span style="color: #0f172a; font-family: monospace;">${taxNominal > 0 ? '+ ' : ''}${formatRp(taxNominal)}</span>`;
         }
     }
-    
+
     const taxTreatmentText = hasPotongTax
         ? 'Pemotongan Pajak PPh (Withholding Tax)'
-        : (po.is_harga_termasuk_pajak 
-            ? 'Harga Termasuk Pajak (Inclusive)' 
+        : (po.is_harga_termasuk_pajak
+            ? 'Harga Termasuk Pajak (Inclusive)'
             : 'Harga Belum Termasuk Pajak (Exclusive / Plus Pajak)');
     const taxNameCombined = allTaxes.size > 0 ? Array.from(allTaxes).join(', ') : 'PPN Standar';
-    
+
     const elTaxTreatment = document.getElementById('poDetailTaxTreatment');
     if (elTaxTreatment) elTaxTreatment.textContent = taxTreatmentText;
     const elTaxName = document.getElementById('poDetailTaxName');
@@ -613,7 +613,7 @@ function renderPoDetail(po) {
                 const ref = (qc.details || []).reduce((acc, d) => acc + (parseFloat(d.qty_refraksi) || 0), 0);
                 const rej = (qc.details || []).reduce((acc, d) => acc + (parseFloat(d.qty_reject) || 0), 0);
                 const grade = dtl.grade_cd || 'A';
-                
+
                 let qcBadgeHtml = '';
                 if (qc.status_qc === 'DITOLAK_TOTAL' || qc.status_qc === 'DITOLAK') {
                     qcBadgeHtml = '<span class="badge" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; font-weight:800; font-size:0.7rem;">Ditolak QC</span>';
@@ -803,25 +803,25 @@ function openPoHaccpModal(poId) {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(async res => {
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
-        return data;
-    })
-    .then(result => {
-        if (result.status === 'success' && result.data) {
-            cachedPoHaccpData[poId] = result.data;
-            renderPoHaccpSheet(result.data);
-        } else {
-            alert(result.message || 'Gagal memuat formulir dokumen HACCP.');
+        .then(async res => {
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+            return data;
+        })
+        .then(result => {
+            if (result.status === 'success' && result.data) {
+                cachedPoHaccpData[poId] = result.data;
+                renderPoHaccpSheet(result.data);
+            } else {
+                alert(result.message || 'Gagal memuat formulir dokumen HACCP.');
+                closePoHaccpModal();
+            }
+        })
+        .catch(err => {
+            console.error('Error memuat dokumen HACCP:', err);
+            alert('Gagal memuat dokumen HACCP: ' + err.message);
             closePoHaccpModal();
-        }
-    })
-    .catch(err => {
-        console.error('Error memuat dokumen HACCP:', err);
-        alert('Gagal memuat dokumen HACCP: ' + err.message);
-        closePoHaccpModal();
-    });
+        });
 }
 window.openPoHaccpModal = openPoHaccpModal;
 
@@ -983,7 +983,7 @@ window.renderPoHaccpSheet = renderPoHaccpSheet;
 
 document.addEventListener('DOMContentLoaded', function () {
     // Escape key listener
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             closeQuickReceiveIndexModal();
             closePoDetailModal();
@@ -1039,6 +1039,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    initPoSmartAutoRefresh();
 });
 
 // Tutup dropdown saat scroll window/tabel atau resize
@@ -1052,9 +1054,9 @@ window.addEventListener('resize', function () {
 
 // Tutup dropdown saat klik di luar
 document.addEventListener('click', function (e) {
-    if (!e.target.closest('.btn-action-trigger') && 
-        !e.target.closest('.po-dropdown-trigger') && 
-        !e.target.closest('.action-dropdown-menu') && 
+    if (!e.target.closest('.btn-action-trigger') &&
+        !e.target.closest('.po-dropdown-trigger') &&
+        !e.target.closest('.action-dropdown-menu') &&
         !e.target.closest('.po-action-menu-dropdown')) {
         closeAllActionDropdowns();
     }
@@ -1174,11 +1176,11 @@ function jumpToPoPage(maxPage) {
     let page = parseInt(input.value, 10);
     if (isNaN(page) || page < 1) page = 1;
     if (maxPage && page > maxPage) page = maxPage;
-    
+
     const url = new URL(window.location.href);
     const curPage = parseInt(url.searchParams.get('page') || '1', 10);
     if (page === curPage) return; // Jangan reload jika halaman sama
-    
+
     url.searchParams.set('page', page);
     window.location.href = url.toString();
 }
@@ -1191,6 +1193,224 @@ function changePoPerPage(size) {
     window.location.href = url.toString();
 }
 window.changePoPerPage = changePoPerPage;
+
+/**
+ * =========================================================================
+ * SMART AUTO-UPDATE (LIGHTWEIGHT POLLING & ZERO-FLICKER DOM SYNC)
+ * =========================================================================
+ */
+function initPoSmartAutoRefresh() {
+    const wrapper = document.getElementById('poTableWrapper');
+    if (!wrapper) return;
+
+    const POLL_INTERVAL_MS = 5000;
+    const AWAY_THRESHOLD_MS = 4000;
+
+    let currentSig = wrapper.getAttribute('data-sig') || '';
+    let pollTimer = null;
+    let activeController = null;
+    let isFetching = false;
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : null;
+
+    function isUserTypingInFilter() {
+        const el = document.activeElement;
+        if (!el) return false;
+        if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return false;
+        return Boolean(
+            el.closest('.po-filter-form') ||
+            el.closest('.po-control-bar') ||
+            el.closest('.po-pagination-container')
+        );
+    }
+
+    function isAnyDropdownOrModalOpen() {
+        if (activeDropdownMenu && window.getComputedStyle(activeDropdownMenu).display !== 'none') {
+            return true;
+        }
+        if (document.querySelector('.action-dropdown-menu.show, .po-action-menu-dropdown.show, .modal.show')) {
+            return true;
+        }
+        const dropdowns = document.querySelectorAll('.action-dropdown-menu, .po-action-menu-dropdown');
+        for (const menu of dropdowns) {
+            if (window.getComputedStyle(menu).display !== 'none') {
+                return true;
+            }
+        }
+        const modals = document.querySelectorAll(
+            '.modal-backdrop, #poDetailModal, #modalDetailPo, #modalHaccpPo, #modalKirimSupplier, #modalForceClose, #modalQuickReceiveIndex, #modalDeletePo, #modalCancelPo'
+        );
+        for (const modal of modals) {
+            const style = window.getComputedStyle(modal);
+            if (style.display !== 'none' && style.visibility !== 'hidden') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function canPollNow() {
+        if (document.visibilityState !== 'visible') return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+        if (isFetching) return false;
+        if (isUserTypingInFilter()) return false;
+        if (isAnyDropdownOrModalOpen()) return false;
+        return true;
+    }
+
+    function updateSidebarPoBadge(pendingCount) {
+        const count = parseInt(pendingCount, 10) || 0;
+        const targets = document.querySelectorAll('a.sb-tree-item[href*="/gudang/po"], a.sb-nav-approval');
+        targets.forEach((link) => {
+            let badge = link.querySelector('.sb-badge');
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'sb-badge sb-badge-dark';
+                    link.appendChild(badge);
+                }
+                badge.textContent = String(count);
+            } else if (badge) {
+                badge.remove();
+            }
+        });
+    }
+
+    function updateStatusCounters(statusCounts, totalCount) {
+        if (statusCounts && typeof statusCounts === 'object') {
+            Object.entries(statusCounts).forEach(([key, val]) => {
+                const num = parseInt(val, 10) || 0;
+                const formatted = num.toLocaleString('en-US');
+
+                document.querySelectorAll(`[data-po-metric="${key}"]`).forEach((el) => {
+                    el.textContent = formatted;
+                });
+                document.querySelectorAll(`[data-po-tab-count="${key}"]`).forEach((el) => {
+                    el.textContent = String(num);
+                });
+            });
+
+            if (Object.prototype.hasOwnProperty.call(statusCounts, 'pending_approval')) {
+                updateSidebarPoBadge(statusCounts.pending_approval);
+            }
+        }
+
+        if (typeof totalCount === 'number') {
+            const totalEl = document.getElementById('poTotalBadgeCount');
+            if (totalEl) {
+                totalEl.textContent = String(totalCount);
+            }
+        }
+    }
+
+    async function runCheck() {
+        if (!canPollNow()) return;
+
+        isFetching = true;
+        activeController = new AbortController();
+
+        try {
+            const currentParams = new URLSearchParams(window.location.search);
+            const query = new URLSearchParams();
+            ['search', 'status', 'page', 'per_page'].forEach((key) => {
+                const val = currentParams.get(key);
+                if (val !== null && val !== '') {
+                    query.set(key, val);
+                }
+            });
+            query.set('ajax_refresh', '1');
+            query.set('sig', currentSig);
+
+            const baseUrl = window.location.pathname || (window.poConfig && window.poConfig.baseUrl) || '/gudang/po';
+            const response = await fetch(`${baseUrl}?${query.toString()}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                signal: activeController.signal,
+                cache: 'no-store'
+            });
+
+            if (!response.ok) return;
+
+            const res = await response.json().catch(() => null);
+            if (!res || res.changed !== true) {
+                return;
+            }
+
+            if (res.sig) {
+                currentSig = res.sig;
+                wrapper.setAttribute('data-sig', res.sig);
+            }
+
+            if (typeof res.html === 'string') {
+                const expandedRowIds = Array.from(
+                    wrapper.querySelectorAll('tr[id^="row-items-"]')
+                )
+                    .filter((row) => row.style.display === 'table-row')
+                    .map((row) => row.id);
+
+                wrapper.innerHTML = res.html;
+
+                expandedRowIds.forEach((rowId) => {
+                    const row = document.getElementById(rowId);
+                    if (row) {
+                        row.style.display = 'table-row';
+                        const toggleBtn = wrapper.querySelector(`button[onclick*="${rowId}"]`);
+                        const icon = toggleBtn ? toggleBtn.querySelector('.chevron-icon') : null;
+                        if (icon) {
+                            icon.style.transform = 'rotate(90deg)';
+                        }
+                    }
+                });
+            }
+
+            updateStatusCounters(res.status_counts, res.total);
+        } catch (_err) {
+            // Abaikan error AbortError atau gangguan jaringan sementara tanpa mengotori console
+        } finally {
+            isFetching = false;
+            activeController = null;
+        }
+    }
+
+    function stopPolling() {
+        if (pollTimer !== null) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
+    }
+
+    function startPolling() {
+        stopPolling();
+        pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            hiddenAt = Date.now();
+            if (activeController) {
+                activeController.abort();
+            }
+        } else if (document.visibilityState === 'visible') {
+            const awayMs = hiddenAt ? (Date.now() - hiddenAt) : 0;
+            hiddenAt = null;
+            if (awayMs > AWAY_THRESHOLD_MS) {
+                runCheck();
+            }
+        }
+    });
+
+    window.addEventListener('pagehide', stopPolling);
+    window.addEventListener('beforeunload', stopPolling);
+
+    startPolling();
+}
+window.initPoSmartAutoRefresh = initPoSmartAutoRefresh;
 
 
 

@@ -1877,6 +1877,7 @@ class ProduksiService
 
             // Hitung semua turunan biaya, rendemen, dan HPP/kg
             $calculated = $this->calculateFields($data);
+            $calculated['status_cd'] = 'PENDING_VERIF';
 
             // Simpan Header Produksi Harian
             $produksi = DatProduksiHdr::create($calculated);
@@ -1942,6 +1943,7 @@ class ProduksiService
                             'hpp_satuan'      => $hppPerKg,
                             'total_nilai'     => $subtotalNilai,
                             'keterangan_txt'  => "Hasil Olahan {$kategori} Produksi {$produksi->produksi_no}",
+                            'verif_status'    => 'PENDING',
                         ]);
 
                         // Jika status POSTED, otomatis tambahkan stok fisik & kartu stok
@@ -2064,6 +2066,7 @@ class ProduksiService
                         'hpp_satuan'      => $hppItem,
                         'total_nilai'     => $subtotalNilai,
                         'keterangan_txt'  => $item['keterangan_txt'] ?? "Hasil Produksi {$jenisCd} {$barang->barang_nm} ({$produksi->produksi_no})",
+                        'verif_status'    => 'PENDING',
                     ]);
 
                     if ($produksi->status_cd === 'POSTED') {
@@ -2297,26 +2300,34 @@ class ProduksiService
         return DB::transaction(function () use ($id) {
             $produksi = $this->getById($id);
 
-            // Jika status POSTED, sesuaikan saldo stok WIP yang sempat dicatat
-            if ($produksi->status_cd === 'POSTED') {
-                $outputs = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
-                    ->where('deleted_st', false)
-                    ->get();
+            // Sesuaikan saldo stok WIP untuk item yang sudah sempat diverifikasi / POSTED
+            $outputs = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+                ->where('deleted_st', false)
+                ->get();
 
-                foreach ($outputs as $out) {
-                    try {
-                        $qtyToDeduct = $out->qty_hasil > 0 ? (float) $out->qty_hasil : (float) $out->qty_kg;
-                        $this->stokService->deductStock(
-                            (int) $produksi->gudang_id,
-                            (int) $out->barang_id,
-                            $out->batch_no,
-                            $qtyToDeduct,
-                            $produksi->produksi_no,
-                            "Pembatalan Dokumen Produksi {$produksi->produksi_no}"
-                        );
-                    } catch (Exception $e) {
-                        // Lanjutkan jika ada penyesuaian parsial
+            foreach ($outputs as $out) {
+                $isVerifiedItem = $out->verif_status === 'VERIFIED'
+                    || ($produksi->status_cd === 'POSTED' && empty($out->verif_status));
+                if (!$isVerifiedItem) {
+                    continue;
+                }
+                try {
+                    $qtyBase = $out->qty_terima_gudang !== null
+                        ? (float) $out->qty_terima_gudang
+                        : ($out->qty_hasil > 0 ? (float) $out->qty_hasil : (float) $out->qty_kg);
+                    if ($qtyBase <= 0) {
+                        continue;
                     }
+                    $this->stokService->deductStock(
+                        (int) $produksi->gudang_id,
+                        (int) $out->barang_id,
+                        $out->batch_no,
+                        $qtyBase,
+                        $produksi->produksi_no,
+                        "Pembatalan Dokumen Produksi {$produksi->produksi_no}"
+                    );
+                } catch (Exception $e) {
+                    // Lanjutkan jika ada penyesuaian parsial
                 }
             }
 
@@ -2328,6 +2339,263 @@ class ProduksiService
             DatProduksiDtl::where('produksi_id', $produksi->produksi_id)->delete();
             return $produksi->delete();
         });
+    }
+
+    /**
+     * Verifikasi penerimaan fisik gudang per-item output WIP (Mendukung koreksi timbangan & revisi per item).
+     */
+    public function verifikasiItem(int $produksiId, int $outputId, array $payload, string $verifierName): DatProduksiHdr
+    {
+        return DB::transaction(function () use ($produksiId, $outputId, $payload, $verifierName) {
+            $produksi = DatProduksiHdr::where('produksi_id', $produksiId)
+                ->where('deleted_st', false)
+                ->firstOrFail();
+
+            $detail = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+                ->where('output_id', $outputId)
+                ->where('deleted_st', false)
+                ->firstOrFail();
+
+            if ($detail->verif_status === 'VERIFIED') {
+                throw new Exception('Item hasil produksi ini sudah diverifikasi oleh gudang sebelumnya.');
+            }
+
+            $aksi = strtoupper((string) ($payload['aksi'] ?? 'VERIFIED'));
+            $catatan = isset($payload['catatan']) ? trim((string) $payload['catatan']) : null;
+
+            if ($aksi === 'REVISI') {
+                $detail->verif_status = 'REVISI';
+                $detail->verif_by = $verifierName;
+                $detail->verif_at = now();
+                $detail->verif_catatan = $catatan ?: 'Diminta cek ulang timbangan oleh gudang.';
+                $detail->save();
+            } elseif ($aksi === 'PENDING') {
+                $detail->verif_status = 'PENDING';
+                $detail->verif_by = null;
+                $detail->verif_at = null;
+                $detail->verif_catatan = null;
+                $detail->save();
+            } else {
+                $qtySetor = $detail->qty_hasil > 0 ? (float) $detail->qty_hasil : (float) $detail->qty_kg;
+                $qtyTerima = array_key_exists('qty_terima', $payload) && $payload['qty_terima'] !== '' && $payload['qty_terima'] !== null
+                    ? (float) $payload['qty_terima']
+                    : $qtySetor;
+
+                if ($qtyTerima < 0) {
+                    throw new Exception('Qty terima gudang tidak boleh bernilai negatif.');
+                }
+
+                $selisih = round($qtyTerima - $qtySetor, 4);
+
+                $terbitkanBatch = array_key_exists('terbitkan_batch', $payload) ? (bool) $payload['terbitkan_batch'] : true;
+                $batchTglInput = !empty($payload['batch_tgl']) ? (string) $payload['batch_tgl'] : null;
+                $expDateInput = !empty($payload['exp_date']) ? (string) $payload['exp_date'] : null;
+
+                $detail->verif_status = 'VERIFIED';
+                $detail->qty_terima_gudang = $qtyTerima;
+                $detail->selisih_qty = $selisih;
+                $detail->verif_by = $verifierName;
+                $detail->verif_at = now();
+                $detail->verif_catatan = $catatan;
+                $detail->batch_no = $terbitkanBatch
+                    ? $this->resolveBatchOnVerification($produksi, $detail, $qtyTerima, $batchTglInput)
+                    : (!empty($detail->batch_no) ? $detail->batch_no : 'BELUM TERBIT');
+                $detail->save();
+
+                $tgl = Carbon::parse($batchTglInput ?: $produksi->produksi_tgl)->toDateString();
+                $liniUpper = strtoupper((string) ($produksi->lini_produksi ?? ''));
+                $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'IFL');
+                $expiredDate = $expDateInput
+                    ? Carbon::parse($expDateInput)->toDateString()
+                    : (!empty($produksi->exp_date)
+                        ? Carbon::parse($produksi->exp_date)->toDateString()
+                        : ($isIfm
+                            ? Carbon::parse($tgl)->addMonths(6)->toDateString()
+                            : Carbon::parse($tgl)->addYear()->subDay()->toDateString()));
+
+                if ($terbitkanBatch && $expDateInput) {
+                    $produksi->exp_date = $expiredDate;
+                }
+
+                if ($qtyTerima > 0) {
+                    $this->stokService->addStock(
+                        (int) $produksi->gudang_id,
+                        (int) $detail->barang_id,
+                        $detail->batch_no,
+                        $qtyTerima,
+                        $expiredDate,
+                        $produksi->produksi_no,
+                        "Verifikasi Gudang WIP {$produksi->produksi_no} ({$detail->kategori_output})",
+                        (float) $detail->hpp_satuan,
+                        $detail->grade_cd
+                    );
+                }
+            }
+
+            return $this->syncHeaderVerificationStatus($produksi, $verifierName);
+        });
+    }
+
+    /**
+     * Verifikasi sekaligus semua item output WIP yang masih PENDING/REVISI pada 1 dokumen produksi.
+     */
+    public function verifikasiSemua(int $produksiId, string $verifierName, ?string $catatan = null, bool $terbitkanBatch = true, ?string $batchTgl = null, ?string $expDate = null): DatProduksiHdr
+    {
+        return DB::transaction(function () use ($produksiId, $verifierName, $catatan, $terbitkanBatch, $batchTgl, $expDate) {
+            $produksi = DatProduksiHdr::where('produksi_id', $produksiId)
+                ->where('deleted_st', false)
+                ->firstOrFail();
+
+            $pendingItems = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+                ->where('deleted_st', false)
+                ->where('verif_status', '!=', 'VERIFIED')
+                ->get();
+
+            if ($pendingItems->isEmpty()) {
+                throw new Exception('Seluruh item pada dokumen produksi ini sudah diverifikasi.');
+            }
+
+            $tgl = Carbon::parse($batchTgl ?: $produksi->produksi_tgl)->toDateString();
+            $liniUpper = strtoupper((string) ($produksi->lini_produksi ?? ''));
+            $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'IFL');
+            $expiredDate = !empty($expDate)
+                ? Carbon::parse($expDate)->toDateString()
+                : (!empty($produksi->exp_date)
+                    ? Carbon::parse($produksi->exp_date)->toDateString()
+                    : ($isIfm
+                        ? Carbon::parse($tgl)->addMonths(6)->toDateString()
+                        : Carbon::parse($tgl)->addYear()->subDay()->toDateString()));
+
+            if ($terbitkanBatch && !empty($expDate)) {
+                $produksi->exp_date = $expiredDate;
+            }
+
+            foreach ($pendingItems as $detail) {
+                $qtySetor = $detail->qty_hasil > 0 ? (float) $detail->qty_hasil : (float) $detail->qty_kg;
+
+                $detail->verif_status = 'VERIFIED';
+                $detail->qty_terima_gudang = $qtySetor;
+                $detail->selisih_qty = 0;
+                $detail->verif_by = $verifierName;
+                $detail->verif_at = now();
+                $detail->verif_catatan = $catatan;
+                $detail->batch_no = $terbitkanBatch
+                    ? $this->resolveBatchOnVerification($produksi, $detail, $qtySetor, $batchTgl)
+                    : (!empty($detail->batch_no) ? $detail->batch_no : 'BELUM TERBIT');
+                $detail->save();
+
+                if ($qtySetor > 0) {
+                    $this->stokService->addStock(
+                        (int) $produksi->gudang_id,
+                        (int) $detail->barang_id,
+                        $detail->batch_no,
+                        $qtySetor,
+                        $expiredDate,
+                        $produksi->produksi_no,
+                        "Verifikasi Gudang WIP {$produksi->produksi_no} ({$detail->kategori_output})",
+                        (float) $detail->hpp_satuan,
+                        $detail->grade_cd
+                    );
+                }
+            }
+
+            return $this->syncHeaderVerificationStatus($produksi, $verifierName);
+        });
+    }
+
+    /**
+     * Terbitkan nomor batch otomatis saat Gudang memverifikasi item WIP jika batch masih BELUM TERBIT / PENDING.
+     */
+    protected function resolveBatchOnVerification(DatProduksiHdr $produksi, DatProduksiDtl $detail, float $qtyTerima, ?string $batchTgl = null): string
+    {
+        $currentBatch = trim((string) ($detail->batch_no ?? ''));
+        if ($currentBatch !== '' && !in_array(strtoupper($currentBatch), ['BELUM TERBIT', 'PENDING', '-'])) {
+            return $currentBatch;
+        }
+
+        $detail->loadMissing('barang');
+        $bCd = strtoupper($detail->barang?->barang_cd ?? '');
+        $bNm = strtoupper($detail->barang?->barang_nm ?? '');
+        $satuanCd = strtoupper($detail->satuan_cd ?? '');
+        $isKartonUnit = in_array($satuanCd, ['BOX', 'KARTON', 'CTN', 'DOS', 'DUS']);
+        $isIfmKarton = (str_contains($bCd, 'FCC') || str_contains($bCd, 'IFM') || str_contains($bNm, 'IFM')) && $isKartonUnit && $qtyTerima > 0;
+
+        $tgl = Carbon::parse($batchTgl ?: $produksi->produksi_tgl)->toDateString();
+
+        if ($isIfmKarton) {
+            $shift = strtoupper($produksi->shift_cd ?: 'A');
+            $nextSeq = $this->getNextKartonAwal($tgl, $shift);
+            $noAwal = (int) ($nextSeq['next_no_awal'] ?? 1);
+            $qtyKarton = max(1, (int) round($qtyTerima));
+            $noAkhir = $noAwal + $qtyKarton - 1;
+
+            $produksi->no_karton_awal = $noAwal;
+            $produksi->no_karton_akhir = $noAkhir;
+            $produksi->qty_karton = $qtyKarton;
+            $produksi->save();
+
+            $padAwal = str_pad((string) $noAwal, 4, '0', STR_PAD_LEFT);
+            $padAkhir = str_pad((string) $noAkhir, 4, '0', STR_PAD_LEFT);
+            return "{$shift}{$padAwal} - {$shift}{$padAkhir}";
+        }
+
+        return Carbon::parse($tgl)->format('d m Y');
+    }
+
+    /**
+     * Sinkronisasi status_cd pada DatProduksiHdr berdasarkan status verifikasi per item detail.
+     */
+    protected function syncHeaderVerificationStatus(DatProduksiHdr $produksi, string $verifierName): DatProduksiHdr
+    {
+        $details = DatProduksiDtl::where('produksi_id', $produksi->produksi_id)
+            ->where('deleted_st', false)
+            ->get();
+
+        $totalCount = $details->count();
+        $verifiedItems = $details->where('verif_status', 'VERIFIED');
+        $verifiedCount = $verifiedItems->count();
+
+        if ($totalCount > 0 && $verifiedCount === $totalCount) {
+            $produksi->status_cd = 'POSTED';
+
+            // Sinkronkan total_wip_qty ke angka penerimaan aktual gudang agar HPP mengacu pada stok riil masuk gudang
+            $totalTerimaKg = (float) $details->sum(function ($d) {
+                $qtySetor = $d->qty_hasil > 0 ? (float) $d->qty_hasil : (float) $d->qty_kg;
+                $qtyTerima = $d->qty_terima_gudang !== null ? (float) $d->qty_terima_gudang : $qtySetor;
+                $ratio = ($qtySetor > 0 && (float) $d->qty_kg > 0) ? ((float) $d->qty_kg / $qtySetor) : 1;
+                return round($qtyTerima * $ratio, 2);
+            });
+            $produksi->total_wip_qty = round($totalTerimaKg, 2);
+        } elseif ($verifiedCount > 0) {
+            $produksi->status_cd = 'PARTIAL_VERIF';
+        } else {
+            $produksi->status_cd = 'PENDING_VERIF';
+        }
+
+        if ($verifiedCount > 0 && (empty($produksi->batch_wip_no) || in_array(strtoupper(trim($produksi->batch_wip_no)), ['BELUM TERBIT', 'PENDING', '-']))) {
+            $mainVerified = $verifiedItems->first(fn($d) => ($d->grade_cd ?? '') !== 'AFKIR') ?? $verifiedItems->first();
+            if ($mainVerified && !empty($mainVerified->batch_no) && !in_array(strtoupper($mainVerified->batch_no), ['BELUM TERBIT', 'PENDING'])) {
+                $produksi->batch_wip_no = $mainVerified->batch_no;
+            }
+        }
+
+        $produksi->updated_by = $verifierName;
+        $produksi->save();
+
+        if ($produksi->status_cd === 'POSTED' && !empty($produksi->pakai_id)) {
+            $pakaiHdr = DatPakaiHdr::find($produksi->pakai_id);
+            if ($pakaiHdr && $pakaiHdr->status_st === 'DRAFT') {
+                $pakaiHdr->update([
+                    'status_st'   => 'POSTED',
+                    'produksi_id' => $pakaiHdr->produksi_id ?: $produksi->produksi_id,
+                    'posted_at'   => now(),
+                    'posted_by'   => $verifierName,
+                    'updated_by'  => $verifierName,
+                ]);
+            }
+        }
+
+        return $produksi->fresh(['outputs.barang', 'gudang', 'pemakaianBahan']);
     }
 
 
@@ -2354,18 +2622,22 @@ class ProduksiService
         }
 
         if (!empty($filters['search'])) {
-            $search = '%' . $filters['search'] . '%';
+            $search = '%' . trim((string) $filters['search']) . '%';
             $query->where(function ($q) use ($search) {
-                $q->where('produksi_no', 'like', $search)
-                  ->orWhere('batch_wip_no', 'like', $search)
-                  ->orWhere('lini_produksi', 'like', $search)
-                  ->orWhere('po_ifl_no', 'like', $search)
+                $q->where('produksi_no', 'ilike', $search)
+                  ->orWhere('batch_wip_no', 'ilike', $search)
+                  ->orWhere('lini_produksi', 'ilike', $search)
+                  ->orWhere('po_ifl_no', 'ilike', $search)
+                  ->orWhereHas('gudang', function ($g) use ($search) {
+                      $g->where('gudang_nm', 'ilike', $search)
+                        ->orWhere('gudang_cd', 'ilike', $search);
+                  })
                   ->orWhereHas('details.barang', function ($b) use ($search) {
-                      $b->where('barang_cd', 'like', $search)
-                        ->orWhere('barang_nm', 'like', $search);
+                      $b->where('barang_cd', 'ilike', $search)
+                        ->orWhere('barang_nm', 'ilike', $search);
                   })
                   ->orWhereHas('details', function ($d) use ($search) {
-                      $d->where('batch_no', 'like', $search);
+                      $d->where('batch_no', 'ilike', $search);
                   });
             });
         }
@@ -2412,6 +2684,17 @@ class ProduksiService
 
         if (!empty($filters['tgl_sampai'])) {
             $query->whereDate('produksi_tgl', '<=', $filters['tgl_sampai']);
+        }
+
+        if (!empty($filters['status'])) {
+            $statusFilter = strtoupper((string) $filters['status']);
+            if ($statusFilter === 'BELUM_VERIF') {
+                $query->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF']);
+            } elseif ($statusFilter === 'REVISI') {
+                $query->whereHas('details', fn($d) => $d->where('verif_status', 'REVISI'));
+            } elseif (in_array($statusFilter, ['PENDING_VERIF', 'PARTIAL_VERIF', 'POSTED'])) {
+                $query->where('status_cd', $statusFilter);
+            }
         }
 
         if (!empty($filters['pabrik']) && in_array(strtoupper($filters['pabrik']), ['MFI', 'BMB', 'BARAT', 'TIMUR'])) {
@@ -2570,6 +2853,17 @@ class ProduksiService
 
         if (!empty($filters['tgl_sampai'])) {
             $query->whereDate('produksi_tgl', '<=', $filters['tgl_sampai']);
+        }
+
+        if (!empty($filters['status'])) {
+            $statusFilter = strtoupper((string) $filters['status']);
+            if ($statusFilter === 'BELUM_VERIF') {
+                $query->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF']);
+            } elseif ($statusFilter === 'REVISI') {
+                $query->whereHas('details', fn($d) => $d->where('verif_status', 'REVISI'));
+            } elseif (in_array($statusFilter, ['PENDING_VERIF', 'PARTIAL_VERIF', 'POSTED'])) {
+                $query->where('status_cd', $statusFilter);
+            }
         }
 
         if (!empty($filters['pabrik']) && in_array(strtoupper($filters['pabrik']), ['MFI', 'BMB', 'BARAT', 'TIMUR'])) {

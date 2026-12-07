@@ -1,0 +1,168 @@
+/* =========================================================================
+ * ERP PT MIRASA - GLOBAL ENTERPRISE TOAST NOTIFICATION
+ * Clean Minimalist Enterprise Standard (Monochromatic + Functional Accent)
+ * ========================================================================= */
+
+#erpToastContainer {
+    position: fixed;
+    top: 1.25rem;
+    right: 1.25rem;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    max-width: 390px;
+    width: calc(100vw - 2rem);
+    pointer-events: none;
+}
+
+.erp-toast {
+    pointer-events: auto;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 3.5px solid #0f172a;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.erp-toast.is-visible {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+}
+
+.erp-toast.is-leaving {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+    transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Variants */
+.erp-toast--error {
+    border-left-color: #dc2626;
+}
+
+.erp-toast--warning {
+    border-left-color: #d97706;
+}
+
+.erp-toast--success {
+    border-left-color: #059669;
+}
+
+.erp-toast--info {
+    border-left-color: #0f172a;
+}
+
+.erp-toast-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+    color: #0f172a;
+}
+
+.erp-toast--error .erp-toast-icon {
+    color: #dc2626;
+}
+
+.erp-toast--warning .erp-toast-icon {
+    color: #d97706;
+}
+
+.erp-toast--success .erp-toast-icon {
+    color: #059669;
+}
+
+.erp-toast--info .erp-toast-icon {
+    color: #0f172a;
+}
+
+.erp-toast-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.erp-toast-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.35;
+    margin: 0;
+}
+
+.erp-toast-message {
+    font-size: 0.775rem;
+    font-weight: 500;
+    color: #475569;
+    line-height: 1.45;
+    margin-top: 0.2rem;
+    word-break: break-word;
+}
+
+.erp-toast-list {
+    margin: 0.35rem 0 0 0;
+    padding-left: 1.05rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #475569;
+    line-height: 1.45;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.erp-toast-list li {
+    margin-bottom: 0.18rem;
+}
+
+.erp-toast-list li:last-child {
+    margin-bottom: 0;
+}
+
+.erp-toast-close {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    margin: -2px -4px 0 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.erp-toast-close:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.erp-toast-close:focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+    #erpToastContainer {
+        top: 0.75rem;
+        right: 0.75rem;
+        left: 0.75rem;
+        width: auto;
+        max-width: none;
+    }
+}

@@ -276,6 +276,13 @@ Route::middleware('auth')->group(function () {
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');
+        Route::get('po/approval-center/selisih-produksi-gudang', [PoApprovalController::class, 'selisihProduksiPage'])
+            ->name('po.approval_center.selisih_produksi_page');
+        Route::get('po/approval-center/selisih-produksi', [PoApprovalController::class, 'selisihProduksi'])
+            ->name('po.approval_center.selisih_produksi');
+        Route::post('po/approval-center/selisih-produksi/{outputId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihDitinjau'])
+            ->name('po.approval_center.selisih_produksi_review')
+            ->whereNumber('outputId');
 
         // Purchase Order (PO): Create & Manage (Berdasarkan izin 'po_create')
         Route::post('po/{id}/cancel', [PoController::class, 'cancel'])
@@ -284,6 +291,9 @@ Route::middleware('auth')->group(function () {
         Route::post('po/{id}/force-close', [PoController::class, 'forceClose'])
             ->name('po.force_close')
             ->middleware('role:po_create');
+        Route::get('po/ajax-check-no', [PoController::class, 'ajaxCheckPoNo'])
+            ->name('po.ajax_check_no')
+            ->middleware('role:po_create,po_edit,po_view');
         Route::get('po/create', [PoController::class, 'create'])
             ->name('po.create')
             ->middleware('role:po_create');
@@ -498,6 +508,11 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('role:produksi_create');
         Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('role:produksi_create');
+        Route::get('/mobile', [ProduksiController::class, 'mobileCreate'])->name('mobile')->middleware('role:produksi_create');
+        Route::post('/mobile', [ProduksiController::class, 'mobileStore'])->name('mobile.store')->middleware('role:produksi_create');
+        Route::get('/mobile/match-spk', [ProduksiController::class, 'mobileMatchSpk'])->name('mobile.match-spk')->middleware('role:produksi_create');
+        Route::get('/mobile/riwayat', [ProduksiController::class, 'mobileRiwayat'])->name('mobile.riwayat')->middleware('role:produksi_create');
+        Route::get('/mobile/check-duplicate', [ProduksiController::class, 'mobileCheckDuplicate'])->name('mobile.check-duplicate')->middleware('role:produksi_create');
         Route::get('/rework/create', [ProduksiController::class, 'createRework'])->name('rework.create')->middleware('role:produksi_create');
         Route::get('/ajax-batches-rework', [ProduksiController::class, 'ajaxBatchesRework'])->name('ajax-batches-rework');
         Route::post('/rework', [ProduksiController::class, 'storeRework'])->name('rework.store')->middleware('role:produksi_create');
@@ -507,6 +522,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/kurs-jisdor', [ProduksiController::class, 'getKursJisdor'])->name('kurs-jisdor');
         Route::get('/{id}', [ProduksiController::class, 'show'])->name('show')->whereNumber('id');
         Route::post('/{id}/assign-batch', [ProduksiController::class, 'assignBatch'])->name('assign-batch')->middleware('role:produksi_create')->whereNumber('id');
+        Route::post('/{id}/verifikasi-semua', [ProduksiController::class, 'verifikasiSemua'])->name('verifikasi-semua')->whereNumber('id');
+        Route::post('/{id}/verifikasi-item/{outputId}', [ProduksiController::class, 'verifikasiItem'])->name('verifikasi-item')->whereNumber('id')->whereNumber('outputId');
         Route::get('/{id}/adjust', [ProduksiController::class, 'adjustPage'])->name('adjust')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/{id}/adjust-hpp', [ProduksiController::class, 'adjustHpp'])->name('adjust-hpp')->middleware('role:produksi_create')->whereNumber('id');
         Route::get('/{id}/cetak-stiker', [ProduksiController::class, 'cetakStiker'])->name('cetak-stiker')->whereNumber('id');
@@ -548,6 +565,7 @@ Route::middleware('auth')->group(function () {
 
     // Quality Control (QC) Inbound Bahan Baku (Mobile-First / Google Form Style)
     Route::prefix('qc')->name('qc.')->group(function () {
+        Route::get('inbound/ajax-open-pos', [QcInboundController::class, 'ajaxOpenPoList'])->name('inbound.ajax_open_pos');
         Route::get('inbound/siap-gudang', [QcInboundController::class, 'getSiapGudang'])->name('inbound.siap_gudang');
         Route::get('inbound/ticket-data/{id}', [QcInboundController::class, 'getTicketData'])->name('inbound.ticket_data');
         Route::get('inbound/pengujian-2', [QcInboundController::class, 'createPengujian2'])->name('inbound.create_pengujian_2')->middleware('role:qc_mobile_create,qc_create');
@@ -643,7 +661,11 @@ Route::middleware('auth')->group(function () {
         Route::get('hutang/create-gas', [HutangController::class, 'createGas'])->name('hutang.create_gas')->middleware('role:hutang_create');
         Route::post('hutang/store-gas', [HutangController::class, 'storeGas'])->name('hutang.store_gas')->middleware('role:hutang_create');
         Route::patch('hutang/{id}/update-tempo', [HutangController::class, 'updateTempo'])->name('hutang.update-tempo')->middleware('role:hutang_create');
-        Route::resource('hutang', HutangController::class)->except(['edit', 'update']);
+        Route::get('hutang', [HutangController::class, 'index'])->name('hutang.index')->middleware('role:hutang_view,hutang_create');
+        Route::get('hutang/create', [HutangController::class, 'create'])->name('hutang.create')->middleware('role:hutang_create');
+        Route::post('hutang', [HutangController::class, 'store'])->name('hutang.store')->middleware('role:hutang_create');
+        Route::get('hutang/{hutang}', [HutangController::class, 'show'])->name('hutang.show')->middleware('role:hutang_view,hutang_create');
+        Route::delete('hutang/{hutang}', [HutangController::class, 'destroy'])->name('hutang.destroy')->middleware('role:hutang_delete');
 
         // 2. Pelunasan Hutang & Kas Keluar (Bukti Kas Keluar - BKK)
         Route::post('bayar/{id}/void', [BayarHutangController::class, 'void'])->name('bayar.void')->middleware('role:bayar_hutang_void');
@@ -663,6 +685,9 @@ Route::middleware('auth')->group(function () {
         Route::post('verifikasi-jurnal/bkm/{id}', [VerifikasiJurnalController::class, 'verifikasiBkm'])->name('verifikasi_jurnal.bkm')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/batch-proses', [VerifikasiJurnalController::class, 'batchProses'])->name('verifikasi_jurnal.batch_proses')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/bkm/batch-proses', [VerifikasiJurnalController::class, 'batchProsesBkm'])->name('verifikasi_jurnal.batch_proses_bkm')->middleware('role:jurnal_create,coa_manage');
+        Route::get('verifikasi-jurnal/faktur/{id}/preview', [VerifikasiJurnalController::class, 'previewFaktur'])->name('verifikasi_jurnal.faktur_preview')->middleware('role:jurnal_view,jurnal_create,coa_manage');
+        Route::post('verifikasi-jurnal/faktur/{id}', [VerifikasiJurnalController::class, 'verifikasiFaktur'])->name('verifikasi_jurnal.faktur')->middleware('role:jurnal_create,coa_manage');
+        Route::post('verifikasi-jurnal/faktur-batch', [VerifikasiJurnalController::class, 'verifikasiFakturBatch'])->name('verifikasi_jurnal.faktur.batch')->middleware('role:jurnal_create,coa_manage');
 
         // 3. Kas & Rekening Bank
         Route::get('kas-bank/rekening-koran', [KasBankController::class, 'rekeningKoran'])->name('kas_bank.rekening_koran')->middleware('role:kas_bank_view');

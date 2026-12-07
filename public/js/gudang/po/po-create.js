@@ -299,6 +299,8 @@ function selectSupplier(supplierId) {
     if (supSearchWrapper) supSearchWrapper.style.display = 'none';
     if (supDropdownList) supDropdownList.style.display = 'none';
 
+    clearFieldError(document.getElementById('supplier_search_input'));
+
     // Auto-fill Term of Payment jika belum diubah manual
     const elTopInput = document.getElementById('term_of_payment');
     if (elTopInput && (!elTopInput.value || elTopInput.value === 'Transfer' || elTopInput.dataset.autoFilled === 'true')) {
@@ -1218,6 +1220,16 @@ function insertAllFilteredSafetyItems() {
 }
 
 function showSafetyToast(message) {
+    if (typeof window.showErpToast === 'function') {
+        window.showErpToast({
+            type: 'success',
+            title: 'Item Ditambahkan',
+            message: message,
+            duration: 3200
+        });
+        return;
+    }
+
     let toast = document.getElementById('safetyStockToast');
     if (!toast) {
         toast = document.createElement('div');
@@ -1473,6 +1485,25 @@ function openPreviousMonthModal(options) {
     if (elContent) elContent.innerHTML = options.contentHtml || '';
     if (elQuestion) elQuestion.textContent = options.question || 'Apakah Anda yakin ingin melanjutkan penyimpanan?';
 
+    const btnUseSuggested = document.getElementById('btnUseSuggestedPoNo');
+    const btnUseSuggestedLabel = document.getElementById('btnUseSuggestedPoNoLabel');
+    currentModalHasDateWarning = Boolean(options.hasDateWarning);
+    if (btnUseSuggested) {
+        if (options.suggestedPoNo) {
+            btnUseSuggested.dataset.suggestedPoNo = options.suggestedPoNo;
+            if (btnUseSuggestedLabel) {
+                btnUseSuggestedLabel.textContent = `Pakai ${options.suggestedPoNo} & Simpan`;
+            }
+            btnUseSuggested.style.display = 'inline-flex';
+        } else {
+            btnUseSuggested.dataset.suggestedPoNo = '';
+            if (btnUseSuggestedLabel) {
+                btnUseSuggestedLabel.textContent = 'Pakai Nomor Sistem & Simpan';
+            }
+            btnUseSuggested.style.display = 'none';
+        }
+    }
+
     modal.style.display = 'flex';
 }
 
@@ -1500,6 +1531,7 @@ function parsePoNoParts(val) {
 }
 
 let lastSystemSuggestedPoNo = '';
+let currentModalHasDateWarning = false;
 
 function initCreatePoDateNumberSync() {
     const poTglInput = document.getElementById('po_tgl');
@@ -1527,6 +1559,11 @@ function initCreatePoDateNumberSync() {
                 if (data.status === 'success' && data.code) {
                     poNoInput.value = data.code;
                     lastSystemSuggestedPoNo = data.code;
+                    isPoNoDuplicate = false;
+                    duplicatePoNoValue = '';
+                    if (typeof clearFieldError === 'function') {
+                        clearFieldError(poNoInput);
+                    }
                     const newParts = parsePoNoParts(data.code);
                     if (newParts) {
                         activeMonthYear = `${newParts.year}-${newParts.month}`;
@@ -1595,10 +1632,16 @@ function initCreatePoDateNumberSync() {
         }
     }
 
-    // Respon instan saat mengetik (debounce 300ms agar halus saat mengetik 2 digit bulan)
+    // Respon instan saat mengetik (debounce 300ms untuk sync bulan/tahun, 350ms untuk cek duplikat PO)
     poNoInput.addEventListener('input', function () {
         clearTimeout(poNoDebounceTimer);
         poNoDebounceTimer = setTimeout(handlePoNoInputSync, 300);
+
+        clearTimeout(poNoCheckDebounceTimer);
+        const val = this.value.trim();
+        poNoCheckDebounceTimer = setTimeout(() => {
+            checkPoNoDuplicate(val);
+        }, 350);
     });
 
     // Respon instan saat change atau blur
@@ -1606,14 +1649,137 @@ function initCreatePoDateNumberSync() {
         poNoInput.addEventListener(evtName, function () {
             clearTimeout(poNoDebounceTimer);
             handlePoNoInputSync();
+
+            clearTimeout(poNoCheckDebounceTimer);
+            checkPoNoDuplicate(this.value.trim());
         });
     });
+}
+
+/* =========================================================================
+ * PENGECEKAN DUPLIKAT NOMOR PO REAL-TIME (AJAX)
+ * ========================================================================= */
+let isPoNoDuplicate = false;
+let duplicatePoNoValue = '';
+let poNoCheckAbortController = null;
+let poNoCheckSeq = 0;
+let poNoCheckDebounceTimer = null;
+
+function applyPoFieldError(element, message, attachClearListeners = true) {
+    if (!element) return;
+    element.classList.add('po-input-error');
+
+    const anchor = getPoFieldErrorAnchor(element);
+    if (anchor) {
+        let msgEl = anchor.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            anchor.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = message;
+    }
+
+    if (attachClearListeners) {
+        const clearHandler = function () {
+            clearFieldError(element);
+            element.removeEventListener('input', clearHandler);
+            element.removeEventListener('change', clearHandler);
+            element.removeEventListener('click', clearHandler);
+        };
+        element.addEventListener('input', clearHandler);
+        element.addEventListener('change', clearHandler);
+        element.addEventListener('click', clearHandler);
+    }
+}
+
+function checkPoNoDuplicate(poNoVal) {
+    const poNoInput = document.getElementById('po_no');
+    if (!poNoInput) return;
+
+    const trimmed = (poNoVal || '').trim();
+    if (currentPoMode === 'multi' || !trimmed) {
+        if (poNoCheckAbortController) {
+            poNoCheckAbortController.abort();
+            poNoCheckAbortController = null;
+        }
+        isPoNoDuplicate = false;
+        duplicatePoNoValue = '';
+        return;
+    }
+
+    const checkUrl = window.poCheckNoUrl || poNoInput.dataset.checkNoUrl || '';
+    if (!checkUrl) return;
+
+    if (poNoCheckAbortController) {
+        poNoCheckAbortController.abort();
+    }
+    poNoCheckAbortController = new AbortController();
+    const seq = ++poNoCheckSeq;
+
+    const separator = checkUrl.includes('?') ? '&' : '?';
+    const requestUrl = `${checkUrl}${separator}po_no=${encodeURIComponent(trimmed)}`;
+
+    fetch(requestUrl, {
+        method: 'GET',
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        signal: poNoCheckAbortController.signal
+    })
+        .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        })
+        .then(data => {
+            if (seq !== poNoCheckSeq) return;
+            if (poNoInput.value.trim() !== trimmed) return;
+
+            if (data && data.exists === true) {
+                isPoNoDuplicate = true;
+                duplicatePoNoValue = trimmed;
+                applyPoFieldError(
+                    poNoInput,
+                    data.message || ('Nomor PO "' + trimmed + '" sudah digunakan oleh dokumen lain.'),
+                    true
+                );
+            } else {
+                isPoNoDuplicate = false;
+                duplicatePoNoValue = '';
+                clearFieldError(poNoInput);
+            }
+        })
+        .catch(err => {
+            if (err && err.name === 'AbortError') return;
+        });
 }
 
 /* =========================================================================
  * VALIDASI INTERAKTIF & ANTI DOUBLE-SUBMIT (ENTERPRISE STANDARD)
  * ========================================================================= */
 let isPoFormSubmitting = false;
+
+function getPoFieldErrorAnchor(element) {
+    if (!element) return null;
+    if (element.id === 'supplier_search_input') {
+        const wrapper = element.closest('#supplier_search_wrapper');
+        if (wrapper) return wrapper;
+    }
+    return element;
+}
+
+function clearFieldError(element) {
+    if (!element) return;
+    element.classList.remove('po-input-error');
+    element.style.borderColor = '';
+    element.style.boxShadow = '';
+
+    const anchor = getPoFieldErrorAnchor(element);
+    if (anchor && anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('po-field-error-msg')) {
+        anchor.nextElementSibling.remove();
+    }
+}
 
 function clearAllPoValidationErrors() {
     const banner = document.getElementById('poValidationBanner');
@@ -1626,15 +1792,28 @@ function clearAllPoValidationErrors() {
         el.style.borderColor = '';
         el.style.boxShadow = '';
     });
+    document.querySelectorAll('.po-field-error-msg').forEach(el => {
+        el.remove();
+    });
 }
 
 function showPoValidationErrorBanner(errors) {
+    if (typeof window.showErpToast === 'function') {
+        window.showErpToast({
+            type: 'error',
+            title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+            items: errors,
+            duration: 7000
+        });
+        return;
+    }
+
     const banner = document.getElementById('poValidationBanner');
     if (!banner) return;
 
     let listHtml = '';
     errors.forEach(err => {
-        listHtml += `<li>${err}</li>`;
+        listHtml += `<li>${escapeHtml(err)}</li>`;
     });
 
     banner.innerHTML = `
@@ -1647,7 +1826,6 @@ function showPoValidationErrorBanner(errors) {
         </ul>
     `;
     banner.style.display = 'block';
-    banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function validatePoCreateForm() {
@@ -1658,17 +1836,7 @@ function validatePoCreateForm() {
 
     function markError(element, message) {
         if (!element) return;
-        element.classList.add('po-input-error');
-
-        const clearHandler = function () {
-            element.classList.remove('po-input-error');
-            element.removeEventListener('input', clearHandler);
-            element.removeEventListener('change', clearHandler);
-            element.removeEventListener('click', clearHandler);
-        };
-        element.addEventListener('input', clearHandler);
-        element.addEventListener('change', clearHandler);
-        element.addEventListener('click', clearHandler);
+        applyPoFieldError(element, message, true);
 
         errors.push(message);
         if (!firstErrorElement) {
@@ -1700,10 +1868,28 @@ function validatePoCreateForm() {
         markError(tglInput, 'Tanggal PO wajib diisi.');
     }
 
+    // 2b. Validasi Estimasi Kedatangan >= Tanggal PO
+    const etaInput = document.getElementById('tgl_estimasi_datang');
+    if (etaInput && etaInput.value && tglInput && tglInput.value && etaInput.value < tglInput.value) {
+        markError(etaInput, 'Tanggal estimasi kedatangan tidak boleh lebih awal dari Tanggal PO.');
+    }
+
     // 3. Validasi Nomor PO
     const noInput = document.getElementById('po_no');
-    if (!noInput || !noInput.value.trim()) {
+    const poNoTrimmed = noInput ? noInput.value.trim() : '';
+    if (!noInput || !poNoTrimmed) {
         markError(noInput, 'Nomor PO Resmi wajib diisi.');
+    } else if (currentPoMode !== 'multi' && isPoNoDuplicate && poNoTrimmed === duplicatePoNoValue) {
+        markError(noInput, 'Nomor PO "' + poNoTrimmed + '" sudah digunakan oleh dokumen lain.');
+    } else if ((currentPoMode !== 'multi' || noInput.offsetParent !== null) && tglInput && tglInput.value) {
+        const currentParts = parsePoNoParts(poNoTrimmed);
+        if (currentParts) {
+            const tglMonth = tglInput.value.slice(5, 7);
+            const tglYear2 = tglInput.value.slice(2, 4);
+            if (currentParts.month !== tglMonth || currentParts.year !== tglYear2) {
+                markError(noInput, `Bulan/tahun pada Nomor PO (${currentParts.month}/${currentParts.year}) tidak sesuai dengan Tanggal PO.`);
+            }
+        }
     }
 
     // 4. Validasi Penyetuju (Approver)
@@ -1818,43 +2004,63 @@ function initCreatePreviousMonthProtection() {
 
         const docYM = poTglVal ? poTglVal.slice(0, 7) : '';
         const isPreviousMonth = Boolean(docYM && docYM < currentServerYM);
+        const isFutureMonth = Boolean(docYM && docYM > currentServerYM);
 
         const currentParts = parsePoNoParts(poNoVal);
         const suggestedParts = parsePoNoParts(lastSystemSuggestedPoNo);
         const isManualSequence = Boolean(currentParts && suggestedParts && (currentParts.seq !== suggestedParts.seq));
 
-        if (isPreviousMonth || isManualSequence) {
+        if (isPreviousMonth || isFutureMonth || isManualSequence) {
             e.preventDefault();
 
             let title = '';
             let subtitle = '';
-            let alerts = [];
+            const alerts = [];
 
             if (isPreviousMonth && isManualSequence) {
                 title = 'Peringatan: Periode Sebelumnya & Nomor Urut Manual';
                 subtitle = 'Dua penyesuaian khusus terdeteksi pada dokumen pengadaan ini';
+            } else if (isFutureMonth && isManualSequence) {
+                title = 'Peringatan: Periode Bulan Mendatang & Nomor Urut Manual';
+                subtitle = 'Dua penyesuaian khusus terdeteksi pada dokumen pengadaan ini';
             } else if (isPreviousMonth) {
                 title = 'Konfirmasi Penambahan Dokumen Periode Sebelumnya';
                 subtitle = 'Dokumen ditujukan untuk periode bulan yang telah lewat';
+            } else if (isFutureMonth) {
+                title = 'Konfirmasi Dokumen Periode Bulan Mendatang';
+                subtitle = 'Tanggal PO ditujukan untuk periode bulan yang akan datang';
             } else {
                 title = 'Peringatan: Nomor Urut PO Telah Diubah Manual';
                 subtitle = 'Nomor urut berbeda dari rekomendasi otomatis sistem';
             }
 
+            const activePeriodLabel = formatTanggalIndo(`${currentServerYM}-01`).replace(/^\d+\s+/, '');
+
             if (isPreviousMonth) {
-                alerts.push(`
-                    <div style="margin-bottom: 0.45rem;">
-                        <strong>1. Periode Bulan Sebelumnya:</strong> Dokumen ini tercatat pada tanggal <strong>${formatTanggalIndo(poTglVal)}</strong>, sedangkan periode aktif saat ini adalah <strong>${formatTanggalIndo(new Date().toISOString().slice(0, 10))}</strong>. Menambahkan data PO ke periode bulan sebelumnya dapat berdampak pada laporan penutupan buku (closing) dan rekonsiliasi pengadaan gudang.
-                    </div>
-                `);
+                const idx = alerts.length + 1;
+                alerts.push(
+                    `<div class="mcpm-alert-item">` +
+                    `<strong>${idx}. Periode Bulan Sebelumnya:</strong> Dokumen ini tercatat pada tanggal <strong>${escapeHtml(formatTanggalIndo(poTglVal))}</strong>, sedangkan periode aktif saat ini adalah <strong>${escapeHtml(activePeriodLabel)}</strong>. Menambahkan data PO ke periode bulan sebelumnya dapat berdampak pada laporan penutupan buku (closing) dan rekonsiliasi pengadaan gudang.` +
+                    `</div>`
+                );
+            }
+
+            if (isFutureMonth) {
+                const idx = alerts.length + 1;
+                alerts.push(
+                    `<div class="mcpm-alert-item">` +
+                    `<strong>${idx}. Periode Bulan Mendatang:</strong> Dokumen ini tercatat pada tanggal <strong>${escapeHtml(formatTanggalIndo(poTglVal))}</strong>, sedangkan periode aktif berjalan saat ini adalah <strong>${escapeHtml(activePeriodLabel)}</strong>. Pastikan pencatatan PO untuk periode bulan yang akan datang sudah sesuai dengan jadwal pengadaan.` +
+                    `</div>`
+                );
             }
 
             if (isManualSequence) {
-                alerts.push(`
-                    <div style="margin-bottom: 0.45rem;">
-                        <strong>${isPreviousMonth ? '2. ' : ''}Nomor Urut Manual:</strong> Anda memasukkan nomor urut <strong>${currentParts.seq}</strong> (dokumen: <code>${poNoVal}</code>), sedangkan nomor urut otomatis yang disarankan sistem untuk periode ini adalah <strong>${suggestedParts.seq}</strong> (dokumen: <code>${lastSystemSuggestedPoNo}</code>). Mengubah nomor urut manual dapat menimbulkan nomor loncat atau potensi duplikasi arsip di masa mendatang.
-                    </div>
-                `);
+                const prefix = alerts.length > 0 ? `${alerts.length + 1}. ` : '';
+                alerts.push(
+                    `<div class="mcpm-alert-item">` +
+                    `<strong>${prefix}Nomor Urut Manual:</strong> Anda memasukkan nomor urut <strong>${escapeHtml(currentParts.seq)}</strong> (dokumen: <code class="mcpm-code">${escapeHtml(poNoVal)}</code>), sedangkan nomor urut otomatis yang disarankan sistem untuk periode ini adalah <strong>${escapeHtml(suggestedParts.seq)}</strong> (dokumen: <code class="mcpm-code">${escapeHtml(lastSystemSuggestedPoNo)}</code>). Mengubah nomor urut manual dapat menimbulkan nomor loncat atau potensi duplikasi arsip di masa mendatang.` +
+                    `</div>`
+                );
             }
 
             openPreviousMonthModal({
@@ -1863,7 +2069,9 @@ function initCreatePreviousMonthProtection() {
                 title: title,
                 subtitle: subtitle,
                 contentHtml: alerts.join(''),
-                question: 'Apakah Anda yakin data ini sudah benar dan tetap ingin menyimpan dokumen PO ini?'
+                question: 'Apakah Anda yakin data ini sudah benar dan tetap ingin menyimpan dokumen PO ini?',
+                hasDateWarning: Boolean(isPreviousMonth || isFutureMonth),
+                suggestedPoNo: (isManualSequence && lastSystemSuggestedPoNo) ? lastSystemSuggestedPoNo : ''
             });
             return false;
         }
@@ -1872,6 +2080,37 @@ function initCreatePreviousMonthProtection() {
         setPoSubmitButtonLoading(true);
         clearPoCreateDraft();
     });
+
+    const btnUseSuggested = document.getElementById('btnUseSuggestedPoNo');
+    if (btnUseSuggested) {
+        btnUseSuggested.addEventListener('click', function () {
+            const poNoInput = document.getElementById('po_no');
+            const targetPoNo = lastSystemSuggestedPoNo || btnUseSuggested.dataset.suggestedPoNo || '';
+            if (!poNoInput || !targetPoNo) return;
+
+            poNoInput.value = targetPoNo;
+            isPoNoDuplicate = false;
+            duplicatePoNoValue = '';
+            if (typeof clearFieldError === 'function') {
+                clearFieldError(poNoInput);
+            }
+            closePreviousMonthModal();
+
+            if (!currentModalHasDateWarning) {
+                previousMonthConfirmed = true;
+                setPoSubmitButtonLoading(true);
+                clearPoCreateDraft();
+                formPo.submit();
+            } else {
+                previousMonthConfirmed = false;
+                if (typeof formPo.requestSubmit === 'function') {
+                    formPo.requestSubmit();
+                } else {
+                    formPo.submit();
+                }
+            }
+        });
+    }
 
     const btnConfirm = document.getElementById('btnConfirmSubmitPreviousMonth');
     if (btnConfirm) {

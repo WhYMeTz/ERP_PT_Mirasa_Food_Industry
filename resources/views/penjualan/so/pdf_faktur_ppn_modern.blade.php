@@ -45,7 +45,7 @@
             letter-spacing: 0.5px;
         }
         .kop-sub {
-            font-size: 8pt;
+            font-size: 9pt;
             margin-top: 1px;
             font-weight: 500;
         }
@@ -99,20 +99,20 @@
             font-weight: 900;
             text-align: center;
             letter-spacing: 0.5px;
+            line-height: 1.1;
             text-decoration: underline;
         }
         .date-magelang {
-            font-size: 10pt;
+            font-size: 11pt;
             font-weight: normal;
-            vertical-align: bottom;
+            vertical-align: middle;
             padding-left: 2px;
         }
         .date-val {
-            font-size: 10pt;
+            font-size: 11pt;
             font-weight: bold;
-            text-align: right;
-            vertical-align: bottom;
-            padding-right: 2px;
+            text-align: center;
+            vertical-align: middle;
         }
 
         /* 3. NO FAKTUR & PO */
@@ -167,7 +167,7 @@
             border-left: 1px solid #000;
             border-right: 1px solid #000;
             font-weight: normal;
-            font-size: 8pt;
+            font-size: 9.5pt;
             line-height: 1.25;
             padding: 2px 4px;
             text-align: center;
@@ -202,7 +202,7 @@
         }
         .td-cell {
             border: 1px solid #000;
-            font-size: 9pt;
+            font-size: 10pt;
             padding: 2.5px 3px;
         }
 
@@ -210,14 +210,14 @@
         .calc-title {
             border: 1px solid #000;
             font-weight: bold;
-            font-size: 8.5pt;
+            font-size: 9.5pt;
             padding: 2px 4px;
             white-space: nowrap;
         }
         .calc-amount {
             border: 1px solid #000;
             font-weight: bold;
-            font-size: 9pt;
+            font-size: 10pt;
             padding: 2px 4px;
         }
 
@@ -234,9 +234,9 @@
             border-top: 1px solid #000;
             border-bottom: 1px solid #000;
             border-right: 1px solid #000;
-            font-size: 8.5pt;
+            font-size: 9pt;
             line-height: 1.35;
-            padding: 3px 6px;
+            padding: 3px 4px;
             vertical-align: middle;
             text-align: center;
         }
@@ -349,60 +349,53 @@
     </tr>
 
     <!-- ROW PEMBATAS TRANSPARAN -->
-    <tr style="height: 5px;">
-        <td colspan="6" style="border: none; height: 5px;"></td>
+    <tr style="height: 2px; line-height: 0; font-size: 0;">
+        <td colspan="6" style="border: none; height: 2px; padding: 0; line-height: 0; font-size: 0;"></td>
     </tr>
 
-    <!-- JUDUL & TANGGAL -->
+    <!-- JUDUL, TANGGAL & METADATA (KIRI & KANAN TERPISAH AGAR POSISI MASING-MASING PRESISI) -->
     <tr>
         <td style="border: none;">&nbsp;</td>
-        <td colspan="2" style="border: none; text-align: center; vertical-align: middle;">
-            <div class="title-text"><strong>FAKTUR PENJUALAN</strong></div>
+        <td colspan="2" style="border: none; vertical-align: middle; padding: 0;">
+            <div class="title-text" style="margin-bottom: 15px;"><strong>FAKTUR PENJUALAN</strong></div>
+            <table style="width: 100%; border-collapse: collapse; margin: 0; padding: 0;">
+                <tr>
+                    <td class="faktur-po-label" style="width: 52%; height: 21px;">NOMOR FAKTUR</td>
+                    <td class="faktur-box-top" style="width: 48%; height: 21px;">{{ $fakturNo }}</td>
+                </tr>
+                <tr>
+                    <td class="faktur-po-label" style="width: 52%; height: 21px;">NOMOR PO</td>
+                    <td class="faktur-box-bot" style="width: 48%; height: 21px;">{{ $poNo }}</td>
+                </tr>
+            </table>
         </td>
         <td style="border: none;">&nbsp;</td>
-        <td style="border: none;" class="date-magelang">Magelang,</td>
-        <td style="border: none;" class="date-val">{{ $tanggalFormat }}</td>
+        <td colspan="2" style="border: none; vertical-align: top; padding: 0;">
+            <table style="width: 100%; border-collapse: collapse; margin: 0; padding: 0;">
+                <tr>
+                    <td style="border: none; width: 43.3%; padding: 4px 2px 5px 2px;" class="date-magelang">Magelang,</td>
+                    <td style="border: none; width: 56.7%; padding: 4px 0 5px 0;" class="date-val">{{ $tanggalFormat }}</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="cust-box-top">Kepada Yth.</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="cust-box-name">{{ $customerNm }}</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="cust-box-addr">{!! nl2br(e($customerAlamatFormatted)) !!}</td>
+                </tr>
+                <tr>
+                    <td class="sopir-lbl" style="width: 43.3%;">SOPIR</td>
+                    <td class="sopir-val" style="width: 56.7%;">{{ $sopir ?: '-' }}</td>
+                </tr>
+            </table>
+        </td>
     </tr>
 
     <!-- ROW PEMBATAS TRANSPARAN -->
-    <tr style="height: 4px;">
-        <td colspan="6" style="border: none; height: 4px;"></td>
-    </tr>
-
-    <!-- ROW 1 METADATA: KANAN KEPADA YTH -->
-    <tr>
-        <td colspan="4" style="border: none;">&nbsp;</td>
-        <td colspan="2" class="cust-box-top">Kepada Yth.</td>
-    </tr>
-
-    <!-- ROW 2 METADATA: NOMOR FAKTUR & NAMA CUSTOMER -->
-    <tr>
-        <td style="border: none;">&nbsp;</td>
-        <td class="faktur-po-label">NOMOR FAKTUR</td>
-        <td class="faktur-box-top">{{ $fakturNo }}</td>
-        <td style="border: none;">&nbsp;</td>
-        <td colspan="2" class="cust-box-name">{{ $customerNm }}</td>
-    </tr>
-
-    <!-- ROW 3 METADATA: NOMOR PO & ALAMAT CUSTOMER -->
-    <tr>
-        <td style="border: none;">&nbsp;</td>
-        <td class="faktur-po-label">NOMOR PO</td>
-        <td class="faktur-box-bot">{{ $poNo }}</td>
-        <td style="border: none;">&nbsp;</td>
-        <td colspan="2" class="cust-box-addr">{!! nl2br(e($customerAlamatFormatted)) !!}</td>
-    </tr>
-
-    <!-- ROW 4 METADATA: SOPIR & NAMA SOPIR -->
-    <tr>
-        <td colspan="4" style="border: none;">&nbsp;</td>
-        <td class="sopir-lbl">SOPIR</td>
-        <td class="sopir-val">{{ $sopir ?: '-' }}</td>
-    </tr>
-
-    <!-- ROW PEMBATAS TRANSPARAN -->
-    <tr style="height: 5px;">
-        <td colspan="6" style="border: none; height: 5px;"></td>
+    <tr style="height: 14px; line-height: 0; font-size: 0;">
+        <td colspan="6" style="border: none; height: 14px; padding: 0; line-height: 0; font-size: 0;"></td>
     </tr>
 
     <!-- TABLE HEADER -->
@@ -447,8 +440,8 @@
         <tr>
             <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $idx + 1 }}</td>
             <td class="td-cell" style="font-weight: bold; padding-left: 5px;">{{ $dtl->barang?->barang_nm ?? ($dtl->barang_nm ?? '-') }}</td>
-            <td class="td-cell" style="text-align: center; font-weight: bold; font-size: 9.5pt;">{{ $karton > 0 ? number_format($karton, 0, ',', '.') : '' }}</td>
-            <td class="td-cell" style="text-align: center; font-weight: bold; font-size: 9.5pt;">{{ $bungkus > 0 ? number_format($bungkus, 0, ',', '.') : '' }}</td>
+            <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $karton > 0 ? number_format($karton, 0, ',', '.') : '' }}</td>
+            <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $bungkus > 0 ? number_format($bungkus, 0, ',', '.') : '' }}</td>
             <td class="td-cell" style="text-align: center; font-weight: bold;">{{ number_format($harga, 0, ',', '.') }}</td>
             <td class="td-cell" style="padding: 2.5px 4px;">
                 <table style="width: 100%; border-collapse: collapse; margin: 0; padding: 0;">
@@ -478,7 +471,7 @@
         <td class="td-cell">&nbsp;</td>
         <td class="td-cell">&nbsp;</td>
         <td class="td-cell">&nbsp;</td>
-        <td class="td-cell" style="text-align: center; font-weight: bold; font-size: 9.5pt;">{{ number_format($totalBungkus, 0, ',', '.') }}</td>
+        <td class="td-cell" style="text-align: center; font-weight: bold;">{{ number_format($totalBungkus, 0, ',', '.') }}</td>
         <td class="td-cell">&nbsp;</td>
         <td class="td-cell">&nbsp;</td>
     </tr>
@@ -498,12 +491,12 @@
         </td>
     </tr>
 
-    <!-- ROW 2 KALKULASI: NB (rowspan 2) di kiri, DPP di kanan -->
+    <!-- ROW 2 KALKULASI: NB (rowspan 3 agar sejajar bawah JUMLAH BAYAR) di kiri, DPP di kanan -->
     <tr>
-        <td class="nb-label-td" rowspan="2"><u>NB:</u></td>
-        <td colspan="2" class="nb-text-td" rowspan="2">
-            Untuk pembayaran via <u><em>Transfer / BG</em></u> mohon ke rekening an.<br>
-            <strong>PT Mirasa Food Industry</strong> <u>AC. 1049173332 BCA</u>
+        <td class="nb-label-td" rowspan="3"><u>NB:</u></td>
+        <td colspan="2" class="nb-text-td" rowspan="3">
+            Untuk pembayaran via <u><em>Transfer / BG</em></u> mohon ke rekening<br>
+            an. <strong>PT Mirasa Food Industry</strong> <u>AC. 1049173332 BCA</u>
         </td>
         <td style="border: none;">&nbsp;</td>
         <td class="calc-title">DPP</td>
@@ -531,13 +524,10 @@
         </td>
     </tr>
 
-    <!-- ROW 4 KALKULASI: Penerima di kiri, JUMLAH BAYAR di kanan -->
+    <!-- ROW 4 KALKULASI: JUMLAH BAYAR di kanan -->
     <tr>
-        <td colspan="3" style="border: none; text-align: center; vertical-align: top; padding-top: 4px;">
-            <div style="font-size: 9pt;">Penerima</div>
-        </td>
         <td style="border: none;">&nbsp;</td>
-        <td class="calc-title" style="letter-spacing: 0.2px;">JUMLAH BAYAR</td>
+        <td class="calc-title" style="font-weight: normal; letter-spacing: 0.2px;">JUMLAH BAYAR</td>
         <td class="calc-amount">
             <table style="width: 100%; border-collapse: collapse; margin: 0; padding: 0;">
                 <tr>
@@ -548,15 +538,16 @@
         </td>
     </tr>
 
-    <!-- ROW 5 TANDA TANGAN -->
+    <!-- ROW 5 TANDA TANGAN (Penerima & Bag. Keuangan sejajar) -->
     <tr>
-        <td colspan="3" style="border: none; text-align: center; vertical-align: bottom; padding-bottom: 2px;">
-            <div style="font-size: 9pt; padding-top: 25px;">( .................... )</div>
+        <td colspan="3" style="border: none; text-align: center; vertical-align: top; padding-top: 4px;">
+            <div style="font-size: 9pt; font-weight: bold;">Penerima</div>
+            <div style="padding-top: 40px; font-size: 9pt; padding-bottom: 2px;">( .................... )</div>
         </td>
         <td style="border: none;">&nbsp;</td>
-        <td colspan="2" style="border: none; text-align: center; vertical-align: top; padding-top: 3px;">
+        <td colspan="2" style="border: none; text-align: center; vertical-align: top; padding-top: 4px;">
             <div style="font-size: 9pt;">Bag. Keuangan</div>
-            <div style="padding-top: 25px; font-size: 9pt; padding-bottom: 2px;">( .................... )</div>
+            <div style="padding-top: 40px; font-size: 9pt; padding-bottom: 2px;">( .................... )</div>
         </td>
     </tr>
     </tbody>

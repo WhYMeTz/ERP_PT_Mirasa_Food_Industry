@@ -1066,7 +1066,12 @@
                 nextIcon.style.display = 'inline-block';
                 nextIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>';
             }
-            btnNext.onclick = function () { window.switchQcTab(2); };
+            btnNext.onclick = function () {
+                if (currentKomoditas === 'SINGKONG' && typeof window.validateSingkongTab === 'function') {
+                    if (!window.validateSingkongTab(1)) return;
+                }
+                window.switchQcTab(2);
+            };
         } else if (tabNumber === 2) {
             btnBack.style.display = 'inline-flex';
             if (backText) backText.innerText = 'Kembali';
@@ -1083,7 +1088,10 @@
                     nextIcon.style.display = 'inline-block';
                     nextIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>';
                 }
-                btnNext.onclick = function () { window.switchQcTab(3); };
+                btnNext.onclick = function () {
+                    if (typeof window.validateSingkongTab === 'function' && !window.validateSingkongTab(2)) return;
+                    window.switchQcTab(3);
+                };
             } else {
                 btnNext.style.display = 'inline-flex';
                 btnNext.className = 'btn-dock-next btn-finish-state';
@@ -1225,7 +1233,304 @@
     };
 
     // 11. Validasi Form
+    window.validateSingkongTab = function (tabNumber) {
+        if (tabNumber === 1) {
+            const supplierSelect = document.getElementById('supplierSelect');
+            if (!supplierSelect || !supplierSelect.value) {
+                window.showQcToast('Supplier Belum Dipilih', 'Silakan pilih Mitra Rekanan / Produsen pemasok bahan baku.', supplierSelect, 1);
+                return false;
+            }
+
+            const gudangSelect = document.getElementById('gudangSelect');
+            if (!gudangSelect || !gudangSelect.value) {
+                window.showQcToast('Gudang Belum Dipilih', 'Silakan pilih lokasi cabang / gudang tujuan pembongkaran.', gudangSelect, 1);
+                return false;
+            }
+
+            const inputTglDatang = document.getElementById('inputTglDatang');
+            const tglDatangVal = inputTglDatang ? inputTglDatang.value.trim() : '';
+            if (!tglDatangVal || isNaN(Date.parse(tglDatangVal))) {
+                window.showQcToast('Tanggal Datang Tidak Valid', 'Tanggal dan waktu kedatangan wajib diisi dengan format yang valid.', inputTglDatang, 1);
+                return false;
+            }
+
+            const inputPlat = document.querySelector('input[name="plat_nomor_truk"]');
+            const platVal = inputPlat ? inputPlat.value.trim() : '';
+            if (platVal.length < 3) {
+                window.showQcToast('Plat Nomor Truk Wajib Diisi', 'Nomor polisi / plat kendaraan pengangkut wajib diisi minimal 3 karakter.', inputPlat, 1);
+                return false;
+            }
+
+            const inputSopir = document.querySelector('input[name="sopir_nama"]');
+            const sopirVal = inputSopir ? inputSopir.value.trim() : '';
+            if (!sopirVal) {
+                window.showQcToast('Nama Sopir Wajib Diisi', 'Silakan isi nama pengemudi / sopir pengantar.', inputSopir, 1);
+                return false;
+            }
+
+            const inputJumlahSJ = document.getElementById('inputJumlahSJ');
+            const sjVal = parseFloat(inputJumlahSJ?.value || 0);
+            if (!inputJumlahSJ || isNaN(sjVal) || sjVal <= 0) {
+                window.showQcToast('Kuantitas Surat Jalan Kosong', 'Kuantitas kedatangan pada Surat Jalan wajib diisi dan lebih dari 0.', inputJumlahSJ, 1);
+                return false;
+            }
+
+            const inputJumlahPabrik = document.getElementById('inputJumlahPabrik');
+            const pabrikVal = parseFloat(inputJumlahPabrik?.value || 0);
+            if (!inputJumlahPabrik || isNaN(pabrikVal) || pabrikVal <= 0) {
+                window.showQcToast('Kuantitas di Pabrik Kosong', 'Kuantitas timbangan di pabrik wajib diisi dan lebih dari 0.', inputJumlahPabrik, 1);
+                return false;
+            }
+
+            const inputSample = document.getElementById('inputJumlahSampleKg');
+            const sampleVal = parseFloat(inputSample?.value || 0);
+            if (!inputSample || isNaN(sampleVal) || sampleVal <= 0) {
+                window.showQcToast('Berat Sampel QC Tidak Valid', 'Jumlah sampel QC yang diambil wajib lebih dari 0 KG.', inputSample, 1);
+                return false;
+            }
+            if (sampleVal > pabrikVal) {
+                window.showQcToast('Sampel Melebihi Muatan', `Berat sampel (${sampleVal} KG) tidak boleh melebihi jumlah di pabrik (${pabrikVal} KG).`, inputSample, 1);
+                return false;
+            }
+
+            const inputLokasiPanen = document.querySelector('input[name="lokasi_panen"]');
+            if (!inputLokasiPanen || !inputLokasiPanen.value.trim()) {
+                window.showQcToast('Lokasi Panen Wajib Diisi', 'Silakan isi daerah atau lokasi asal panen singkong.', inputLokasiPanen, 1);
+                return false;
+            }
+
+            const inputUmur = document.querySelector('input[name="umur_singkong_bln"]');
+            if (inputUmur && inputUmur.value.trim() !== '') {
+                const umurVal = parseFloat(inputUmur.value);
+                if (isNaN(umurVal) || umurVal < 1 || umurVal > 36) {
+                    window.showQcToast('Umur Panen Tidak Valid', 'Umur panen singkong harus berada dalam rentang 1 sampai 36 bulan.', inputUmur, 1);
+                    return false;
+                }
+            }
+
+            const inputTglPanen = document.querySelector('input[name="tgl_panen"]');
+            const tglPanenVal = inputTglPanen ? inputTglPanen.value.trim() : '';
+            if (!tglPanenVal || isNaN(Date.parse(tglPanenVal))) {
+                window.showQcToast('Tanggal Panen Wajib Diisi', 'Silakan isi tanggal panen singkong dengan format yang valid.', inputTglPanen, 1);
+                return false;
+            }
+            if (tglPanenVal > tglDatangVal.slice(0, 10)) {
+                window.showQcToast('Tanggal Panen Tidak Valid', 'Tanggal panen tidak boleh lebih baru dari tanggal kedatangan truk.', inputTglPanen, 1);
+                return false;
+            }
+
+            return true;
+        }
+
+        if (tabNumber === 2) {
+            const itemCards = document.querySelectorAll('#singkongContainer .qc-item-card');
+            if (itemCards.length === 0) {
+                window.showQcToast('Item Singkong Kosong', 'Minimal harus ada 1 item komoditas singkong yang diinspeksi.', null, 2);
+                return false;
+            }
+
+            const fisikFields = [
+                'kondisi_segar',
+                'kondisi_busuk',
+                'kondisi_layu',
+                'kondisi_berjamur',
+                'kondisi_basah',
+                'kondisi_lembek',
+                'kondisi_terkelupas'
+            ];
+
+            for (let i = 0; i < itemCards.length; i++) {
+                const card = itemCards[i];
+                const elBarang = card.querySelector('[name^="items["][name$="[barang_id]"]');
+                if (!elBarang || !elBarang.value) {
+                    window.showQcToast('Jenis Singkong Kosong', 'Pilih varian / jenis singkong pada kartu inspeksi.', elBarang, 2);
+                    return false;
+                }
+
+                const inputGross = card.querySelector('input[name^="items["][name$="[qty_timbang_gross]"]');
+                const gross = parseFloat(inputGross?.value || 0);
+                if (!inputGross || isNaN(gross) || gross <= 0) {
+                    window.showQcToast('Timbangan Kotor Kosong', 'Kuantitas timbangan kotor (gross kg) wajib diisi lebih dari 0.', inputGross, 2);
+                    return false;
+                }
+
+                const inputRefraksiPersen = card.querySelector('input[name^="items["][name$="[refraksi_persen]"]');
+                const inputQtyRefraksi = card.querySelector('input[name^="items["][name$="[qty_refraksi]"]');
+                let refraksiKg = 0;
+                if (inputQtyRefraksi) {
+                    const qRef = parseFloat(inputQtyRefraksi.value || 0);
+                    if (isNaN(qRef) || qRef < 0) {
+                        window.showQcToast('Refraksi Tidak Valid', 'Nilai refraksi tidak boleh kurang dari 0.', inputQtyRefraksi, 2);
+                        return false;
+                    }
+                    refraksiKg = qRef;
+                } else if (inputRefraksiPersen) {
+                    const refPersen = parseFloat(inputRefraksiPersen.value || 0);
+                    if (isNaN(refPersen) || refPersen < 0 || refPersen > 100) {
+                        window.showQcToast('Refraksi Tidak Valid', 'Persentase refraksi tanah harus antara 0% sampai 100%.', inputRefraksiPersen, 2);
+                        return false;
+                    }
+                    refraksiKg = (gross * refPersen) / 100;
+                }
+
+                const inputReject = card.querySelector('input[name^="items["][name$="[qty_reject]"]');
+                const rejectKg = parseFloat(inputReject?.value || 0);
+                if (inputReject && (isNaN(rejectKg) || rejectKg < 0)) {
+                    window.showQcToast('Qty Afkir Tidak Valid', 'Kuantitas afkir / reject tidak boleh kurang dari 0.', inputReject, 2);
+                    return false;
+                }
+
+                if ((refraksiKg + rejectKg) > gross) {
+                    window.showQcToast('Potongan Melebihi Timbangan Kotor', `Total potongan refraksi (${refraksiKg.toFixed(2)} KG) + afkir (${rejectKg.toFixed(2)} KG) melebihi timbangan kotor (${gross.toFixed(2)} KG) sehingga Netto menjadi minus.`, inputReject || inputRefraksiPersen || inputQtyRefraksi, 2);
+                    return false;
+                }
+
+                const hasAnyFisikChecked = fisikFields.some(field => {
+                    const cb = card.querySelector(`input[type="checkbox"][name^="items["][name$="[${field}]"]`);
+                    return cb && cb.checked;
+                });
+                if (!hasAnyFisikChecked) {
+                    const firstCb = card.querySelector('input[type="checkbox"][name^="items["]');
+                    window.showQcToast('Checklist Fisik Belum Dipilih', 'Minimal 1 karakteristik fisik batang singkong harus dicentang.', firstCb || card, 2);
+                    return false;
+                }
+
+                const inputDiamKurang = card.querySelector('input[name^="items["][name$="[diameter_kurang_4cm_persen]"]');
+                const inputDiamLebih = card.querySelector('input[name^="items["][name$="[diameter_lebih_4cm_persen]"]');
+                const dKurang = parseFloat(inputDiamKurang?.value ?? '');
+                const dLebih = parseFloat(inputDiamLebih?.value ?? '');
+                if (isNaN(dKurang) || dKurang < 0 || dKurang > 100) {
+                    window.showQcToast('Diameter < 4 cm Tidak Valid', 'Persentase diameter < 4 cm harus diisi antara 0% sampai 100%.', inputDiamKurang, 2);
+                    return false;
+                }
+                if (isNaN(dLebih) || dLebih < 0 || dLebih > 100) {
+                    window.showQcToast('Diameter >= 4 cm Tidak Valid', 'Persentase diameter >= 4 cm harus diisi antara 0% sampai 100%.', inputDiamLebih, 2);
+                    return false;
+                }
+                if (Math.abs((dKurang + dLebih) - 100) > 0.5) {
+                    window.showQcToast('Total Persentase Diameter Tidak 100%', `Jumlah Diameter < 4 cm (${dKurang}%) dan >= 4 cm (${dLebih}%) harus sama dengan 100% (toleransi 0.5%).`, inputDiamLebih, 2);
+                    return false;
+                }
+
+                const inputKadarAir = card.querySelector('input[name^="items["][name$="[kadar_air_persen]"]');
+                if (inputKadarAir && inputKadarAir.value.trim() !== '') {
+                    const kaVal = parseFloat(inputKadarAir.value);
+                    if (isNaN(kaVal) || kaVal < 0 || kaVal > 100) {
+                        window.showQcToast('Kadar Air Tidak Valid', 'Kadar air harus berada dalam rentang 0% sampai 100%.', inputKadarAir, 2);
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        if (tabNumber === 3) {
+            const rasaInputs = document.querySelectorAll('[name^="items["][name$="[fryer_rasa]"]');
+            const teksturInputs = document.querySelectorAll('[name^="items["][name$="[fryer_tekstur]"]');
+            const penampakanInputs = document.querySelectorAll('[name^="items["][name$="[fryer_penampakan]"]');
+
+            if (rasaInputs.length === 0 || teksturInputs.length === 0 || penampakanInputs.length === 0) {
+                window.showQcToast('Data Uji Fryer Belum Siap', 'Parameter uji penggorengan belum dimuat. Periksa kembali item pada Tab 2.', null, 3);
+                return false;
+            }
+
+            let hasPahit = false;
+            for (let i = 0; i < rasaInputs.length; i++) {
+                if (!rasaInputs[i].value) {
+                    window.showQcToast('Parameter Rasa Belum Dipilih', 'Silakan pilih hasil uji rasa penggorengan.', rasaInputs[i], 3);
+                    return false;
+                }
+                if (rasaInputs[i].value === 'PAHIT') hasPahit = true;
+            }
+            for (let i = 0; i < teksturInputs.length; i++) {
+                if (!teksturInputs[i].value) {
+                    window.showQcToast('Parameter Tekstur Belum Dipilih', 'Silakan pilih hasil uji tekstur penggorengan.', teksturInputs[i], 3);
+                    return false;
+                }
+            }
+            for (let i = 0; i < penampakanInputs.length; i++) {
+                if (!penampakanInputs[i].value) {
+                    window.showQcToast('Parameter Penampakan Belum Dipilih', 'Silakan pilih hasil uji penampakan penggorengan.', penampakanInputs[i], 3);
+                    return false;
+                }
+            }
+
+            const fryerBlocks = document.querySelectorAll('#fryerParamsContainer .fryer-param-card');
+            for (let i = 0; i < fryerBlocks.length; i++) {
+                const block = fryerBlocks[i];
+                const defectFields = [
+                    'defect_breakage_persen',
+                    'defect_cluster_persen',
+                    'defect_foldover_persen',
+                    'defect_oilsoaked_persen',
+                    'defect_gambos_persen'
+                ];
+                let totalDefect = 0;
+                for (let j = 0; j < defectFields.length; j++) {
+                    const inp = block.querySelector(`input[name^="items["][name$="[${defectFields[j]}]"]`);
+                    const val = parseFloat(inp?.value || 0);
+                    if (inp && (isNaN(val) || val < 0)) {
+                        window.showQcToast('Nilai Defect Tidak Valid', 'Nilai defect frying tidak boleh kurang dari 0%.', inp, 3);
+                        return false;
+                    }
+                    totalDefect += (isNaN(val) ? 0 : val);
+                }
+                if (totalDefect > 100) {
+                    const firstDefect = block.querySelector('input[name^="items["][name$="[defect_breakage_persen]"]');
+                    window.showQcToast('Total Defect Melebihi 100%', `Total defect penggorengan saat ini ${totalDefect.toFixed(1)}% dan tidak boleh melebihi 100%.`, firstDefect, 3);
+                    return false;
+                }
+            }
+
+            const kesimpulanEl = document.getElementById('inputKesimpulanQc') || document.querySelector('input[name="kesimpulan_qc"]:checked');
+            const kesimpulanVal = kesimpulanEl ? kesimpulanEl.value : 'TERIMA';
+            const bebasCemaranVal = document.querySelector('input[name="bebas_cemaran_st"]:checked')?.value;
+            const adaCemaran = (bebasCemaranVal === '0');
+
+            if (kesimpulanVal === 'TERIMA' && hasPahit) {
+                window.showQcToast('Singkong Pahit Dilarang Diterima', 'Terdeteksi sampel singkong berasa PAHIT (indikasi sianida). Keputusan harus diubah ke TOLAK.', document.getElementById('cardDisposisiTolak') || document.getElementById('radioTolak'), 3);
+                return false;
+            }
+            if (kesimpulanVal === 'TERIMA' && adaCemaran) {
+                window.showQcToast('Armada Tercemar Dilarang Diterima', 'Terdeteksi cemaran / najis pada transportasi truk. Keputusan harus diubah ke TOLAK.', document.getElementById('cardDisposisiTolak') || document.getElementById('radioTolak'), 3);
+                return false;
+            }
+
+            let hasRejectGrade = false;
+            document.querySelectorAll('[name^="items["][name$="[grade_cd]"]').forEach(el => {
+                if (el.value === 'REJECT') hasRejectGrade = true;
+            });
+
+            if (kesimpulanVal === 'TOLAK' || hasRejectGrade) {
+                const catatanEl = document.querySelector('textarea[name="catatan_umum"]');
+                const catatanVal = catatanEl ? catatanEl.value.trim() : '';
+                if (catatanVal.length < 5) {
+                    window.showQcToast('Alasan Penolakan Wajib Diisi', 'Keputusan TOLAK / REJECT wajib menyertakan catatan alasan minimal 5 karakter.', catatanEl, 3);
+                    return false;
+                }
+            }
+
+            const petugasEl = document.querySelector('input[name="petugas_qc_nama"]');
+            if (!petugasEl || !petugasEl.value.trim()) {
+                window.showQcToast('Nama Petugas QC Wajib Diisi', 'Silakan isi nama petugas QC pemeriksa sebelum menyimpan.', petugasEl, 3);
+                return false;
+            }
+
+            return true;
+        }
+
+        return true;
+    };
+
     function validateFormQc1() {
+        if (currentKomoditas === 'SINGKONG') {
+            if (!window.validateSingkongTab(1)) return false;
+            if (!window.validateSingkongTab(2)) return false;
+            if (!window.validateSingkongTab(3)) return false;
+            return true;
+        }
+
         const supplierSelect = document.getElementById('supplierSelect');
         if (!supplierSelect || !supplierSelect.value) {
             window.showQcToast('Supplier Belum Dipilih', 'Silakan pilih Mitra Rekanan / Produsen pemasok bahan baku!', supplierSelect, 1);
@@ -1247,42 +1552,7 @@
             }
         }
 
-        if (currentKomoditas === 'SINGKONG') {
-            const itemCards = document.querySelectorAll('#singkongContainer .qc-item-card');
-            if (itemCards.length === 0) {
-                window.showQcToast('Item Singkong Kosong', 'Minimal harus ada 1 item komoditas singkong yang diinspeksi!', null, 2);
-                return false;
-            }
-
-            for (let i = 0; i < itemCards.length; i++) {
-                const card = itemCards[i];
-                const selectBarang = card.querySelector('select[name^="items["][name$="[barang_id]"]');
-                if (selectBarang && !selectBarang.value) {
-                    window.showQcToast('Jenis Singkong Kosong', 'Pilih varian / jenis singkong pada kartu inspeksi!', selectBarang, 2);
-                    return false;
-                }
-
-                const inputGross = card.querySelector('input[name^="items["][name$="[qty_timbang_gross]"]');
-                if (inputGross) {
-                    const gross = parseFloat(inputGross.value || 0);
-                    if (isNaN(gross) || gross <= 0) {
-                        window.showQcToast('Timbangan Kotor Kosong', 'Kuantitas timbangan kotor (gross kg) wajib diisi lebih dari 0!', inputGross, 2);
-                        return false;
-                    }
-                }
-            }
-
-            const kesimpulanChecked = document.querySelector('input[name="kesimpulan_qc"]:checked')?.value || 'TERIMA';
-            let hasPahit = false;
-            document.querySelectorAll('select[name$="[fryer_rasa]"]').forEach(sel => {
-                if (sel.value === 'PAHIT') hasPahit = true;
-            });
-
-            if (kesimpulanChecked === 'TERIMA' && hasPahit) {
-                window.showQcToast('Singkong Pahit Dilarang Diterima!', 'Terdeteksi sampel singkong berasa PAHIT (racun sianida). Keputusan harus diubah ke TOLAK TOTAL!', document.getElementById('radioTolak'), 3);
-                return false;
-            }
-        } else if (currentKomoditas === 'MINYAK') {
+        if (currentKomoditas === 'MINYAK') {
             const minyakSelect = document.getElementById('minyakBarangSelect');
             if (!minyakSelect || !minyakSelect.value) {
                 window.showQcToast('Item Minyak Kosong', 'Pilih item komoditas minyak goreng yang diuji!', minyakSelect, 2);

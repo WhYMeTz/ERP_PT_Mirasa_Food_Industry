@@ -78,8 +78,8 @@
 
     {{-- PANEL TOOLBAR TERPADU (1 KOTAK RAMPING 2 BARIS: INFO DOKUMEN & RESEP BOM) --}}
     <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
-        {{-- BARIS 1: NO BPPB, TANGGAL, GUDANG ASAL, GUDANG TUJUAN (LOKASI PRODUKSI), LINI PRODUKSI --}}
-        <div style="display: grid; grid-template-columns: 1fr 0.95fr 1.35fr 1.35fr 1.35fr; gap: 0.85rem; align-items: flex-end; margin-bottom: 0.85rem;">
+        {{-- BARIS 1: NO BPPB, TANGGAL, SHIFT, GUDANG ASAL, GUDANG TUJUAN (LOKASI PRODUKSI), LINI PRODUKSI --}}
+        <div class="toolbar-form-grid">
             <div>
                 <label for="pakai_no" class="toolbar-label">
                     No. BPPB <span style="color:#ef4444;">*</span>
@@ -89,9 +89,18 @@
             </div>
             <div>
                 <label for="pakai_tgl" class="toolbar-label">
-                    Tanggal Fisik <span style="color:#ef4444;">*</span>
+                    Tanggal Produksi <span style="color:#ef4444;">*</span>
                 </label>
                 <input type="date" id="pakai_tgl" name="pakai_tgl" value="{{ old('pakai_tgl', $pakai->pakai_tgl ? $pakai->pakai_tgl->format('Y-m-d') : date('Y-m-d')) }}" class="toolbar-input" required>
+            </div>
+            <div>
+                <label for="shift_cd" class="toolbar-label">
+                    Shift <span style="color:#ef4444;">*</span>
+                </label>
+                <select name="shift_cd" id="shift_cd" class="toolbar-select" required>
+                    <option value="A" {{ strtoupper((string) old('shift_cd', $pakai->shift_cd ?? 'A')) === 'A' ? 'selected' : '' }}>Shift A</option>
+                    <option value="B" {{ strtoupper((string) old('shift_cd', $pakai->shift_cd ?? 'A')) === 'B' ? 'selected' : '' }}>Shift B</option>
+                </select>
             </div>
             <div>
                 <label for="gudang_id" class="toolbar-label">
@@ -107,10 +116,10 @@
             </div>
             <div>
                 <label for="gudang_tujuan_id" class="toolbar-label">
-                    Lokasi Gudang Produksi
+                    Pabrik Tujuan <span style="color:#ef4444;">*</span>
                 </label>
-                <select name="gudang_tujuan_id" id="gudang_tujuan_id" class="toolbar-select" onchange="onGudangTujuanChanged(this)">
-                    <option value="">-- Pilih Gudang Produksi --</option>
+                <select name="gudang_tujuan_id" id="gudang_tujuan_id" class="toolbar-select" required onchange="onGudangTujuanChanged(this)">
+                    <option value="">-- Pilih Pabrik Tujuan --</option>
                     @foreach ($allGudangs as $gdgTujuan)
                         <option value="{{ $gdgTujuan->gudang_id }}" {{ old('gudang_tujuan_id', $pakai->gudang_tujuan_id) == $gdgTujuan->gudang_id ? 'selected' : '' }}>
                             {{ $gdgTujuan->gudang_nm }} [{{ $gdgTujuan->gudang_cd }}]

@@ -20,6 +20,9 @@ class DatHutangHdr extends Model
     protected $fillable = [
         'hutang_no',
         'no_faktur_supplier',
+        'po_no',
+        'no_surat_jalan_supplier',
+        'no_faktur_pajak',
         'supplier_id',
         'gudang_id',
         'tgl_tagihan',
@@ -39,6 +42,10 @@ class DatHutangHdr extends Model
         'total_dibayar',
         'sisa_hutang',
         'status_pembayaran',
+        'status_cd',
+        'jurnal_id',
+        'verified_by',
+        'verified_at',
         'catatan',
         'created_by',
         'updated_by',
@@ -51,6 +58,7 @@ class DatHutangHdr extends Model
     protected $casts = [
         'tgl_tagihan'          => 'date',
         'tgl_jatuh_tempo'      => 'date',
+        'verified_at'          => 'datetime',
         'total_bruto'          => 'float',
         'total_diskon'         => 'float',
         'total_potongan_item'  => 'float',
@@ -96,6 +104,11 @@ class DatHutangHdr extends Model
     {
         return $this->hasOne(DatJurnalHdr::class, 'ref_no', 'hutang_no')
             ->where('deleted_st', false);
+    }
+
+    public function jurnalHeader(): BelongsTo
+    {
+        return $this->belongsTo(DatJurnalHdr::class, 'jurnal_id', 'jurnal_id');
     }
 
     /**

@@ -26,7 +26,7 @@
 }
 
 .so-back-link:hover {
-    color: #0284c7;
+    color: #0f172a;
 }
 
 .so-title-row {
@@ -104,8 +104,8 @@
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: #f0f9ff;
-    color: #0284c7;
+    background: #f1f5f9;
+    color: #0f172a;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -113,8 +113,8 @@
 }
 
 .so-card-icon.emerald {
-    background: #ecfdf5;
-    color: #059669;
+    background: #f1f5f9;
+    color: #0f172a;
 }
 
 .so-card-title {
@@ -180,13 +180,13 @@
 }
 
 .so-label-badge.primary {
-    background: #e0f2fe;
-    color: #0284c7;
+    background: #f1f5f9;
+    color: #0f172a;
 }
 
 .so-label-badge.success {
-    background: #dcfce7;
-    color: #15803d;
+    background: #f1f5f9;
+    color: #0f172a;
 }
 
 .so-help-text {
@@ -210,9 +210,11 @@
     width: 100%;
 }
 
-.so-form-container .form-control:focus {
-    border-color: #0284c7;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+.so-form-container .form-control:focus,
+.po-field-input:focus,
+.po-field-select:focus {
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 1px #0f172a !important;
     outline: none;
     background-color: #ffffff;
 }
@@ -227,23 +229,23 @@
 .input-so-no {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
     font-weight: 700 !important;
-    color: #0284c7 !important;
-    background: #f0f9ff !important;
-    border-color: #bae6fd !important;
+    color: #0f172a !important;
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
 }
 
 .input-faktur-no {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
     font-weight: 700 !important;
-    color: #15803d !important;
-    background: #f0fdf4 !important;
-    border-color: #86efac !important;
+    color: #0f172a !important;
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
 }
 
 .input-customer-code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
     font-weight: 700 !important;
-    color: #0369a1 !important;
+    color: #0f172a !important;
     background: #f8fafc !important;
 }
 
@@ -303,20 +305,21 @@
 }
 
 .excel-grid-table th {
-    background: #0f172a;
-    color: #f8fafc;
-    font-weight: 600;
-    padding: 0.7rem 0.55rem;
-    border: 1px solid #334155;
-    font-size: 0.75rem;
-    letter-spacing: 0.03em;
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    padding: 0.65rem 0.6rem;
+    border: 1px solid #e2e8f0;
+    border-bottom: 1.5px solid #cbd5e1;
+    font-size: 0.725rem;
+    letter-spacing: 0.04em;
     vertical-align: middle;
     white-space: nowrap;
     text-transform: uppercase;
 }
 
 .excel-grid-table td {
-    padding: 0.4rem 0.45rem;
+    padding: 0.45rem 0.55rem;
     border: 1px solid #e2e8f0;
     background: #ffffff;
     vertical-align: middle;
@@ -327,23 +330,23 @@
 }
 
 .excel-grid-table tr:hover td {
-    background: #f0fdf4;
+    background: #f8fafc;
 }
 
 .excel-grid-table .form-control {
     border: 1.5px solid #cbd5e1;
-    border-radius: 5px;
-    padding: 0.35rem 0.45rem !important;
+    border-radius: 6px;
+    padding: 0.35rem 0.55rem !important;
     font-size: 0.8125rem !important;
-    height: 32px;
+    height: 34px;
     box-sizing: border-box;
     width: 100%;
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .excel-grid-table .form-control:focus {
-    border-color: #0284c7 !important;
-    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25) !important;
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 1px #0f172a !important;
     background: #ffffff !important;
 }
 
@@ -715,21 +718,21 @@
 }
 
 .so-notes-textarea:focus {
-    border-color: #0284c7 !important;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15) !important;
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 1px #0f172a !important;
 }
 
 .so-fefo-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 6px;
-    padding: 0.35rem 0.65rem;
+    padding: 0.45rem 0.75rem;
     font-size: 0.725rem;
-    color: #166534;
-    line-height: 1.35;
+    color: #475569;
+    line-height: 1.4;
 }
 
 /* Compact Financial Ledger */
@@ -818,21 +821,21 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0.65rem 0.85rem;
-    background: #f0fdf4;
-    border: 1.5px solid #86efac;
-    border-radius: 6px;
-    margin-top: 0.25rem;
+    padding: 0.75rem 1rem;
+    background: #f8fafc;
+    border: 1.5px solid #0f172a;
+    border-radius: 10px;
+    margin-top: 0.35rem;
 }
 
 .so-total-label {
     font-weight: 800;
-    color: #14532d;
+    color: #0f172a;
     font-size: 0.875rem;
 }
 
 .so-total-val {
-    color: #15803d;
+    color: #0f172a;
     font-size: 1.25rem;
     font-weight: 800;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -903,29 +906,28 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.65rem 1.5rem;
+    padding: 0.625rem 1.5rem;
     font-size: 0.875rem;
     font-weight: 700;
     color: #ffffff;
-    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-    border: 1.5px solid #0284c7;
+    background: #0f172a;
+    border: 1.5px solid #0f172a;
     border-radius: 8px;
     cursor: pointer;
     line-height: 1.25;
-    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3), 0 1px 2px rgba(2, 132, 199, 0.15);
+    transition: all 0.15s ease;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
 }
 
 .btn-so-submit:hover {
-    background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
-    border-color: #0369a1;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
-    transform: translateY(-1px);
+    background: #1e293b;
+    border-color: #1e293b;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
 }
 
 .btn-so-submit:active {
     transform: translateY(0);
-    box-shadow: 0 1px 3px rgba(2, 132, 199, 0.25);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -934,27 +936,26 @@
 .category-segmented-control {
     display: inline-flex;
     align-items: center;
-    background: #f1f5f9;
+    background: #f8fafc;
     padding: 3px;
     border-radius: 8px;
     gap: 3px;
-    border: 1.5px solid #cbd5e1;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e2e8f0;
 }
 
 .category-segment-btn {
     background: transparent;
     border: none;
-    padding: 0.28rem 0.75rem;
+    padding: 0.32rem 0.75rem;
     font-size: 0.75rem;
     font-weight: 600;
     color: #475569;
-    border-radius: 5px;
+    border-radius: 6px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    transition: all 0.18s ease;
+    transition: all 0.15s ease;
     line-height: 1.25;
     user-select: none;
     outline: none;
@@ -962,14 +963,14 @@
 
 .category-segment-btn:hover:not(.active) {
     color: #0f172a;
-    background: rgba(255, 255, 255, 0.75);
+    background: rgba(255, 255, 255, 0.7);
 }
 
 .category-segment-btn.active {
-    background: #ffffff;
-    color: #0284c7;
-    font-weight: 700;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
 }
 
 .category-segment-count {
@@ -980,12 +981,12 @@
     color: #475569;
     font-weight: 700;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    transition: all 0.18s ease;
+    transition: all 0.15s ease;
 }
 
 .category-segment-btn.active .category-segment-count {
-    background: #e0f2fe;
-    color: #0284c7;
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
 }
 
 

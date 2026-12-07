@@ -23,7 +23,419 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+
+    // Tutup dropdown dan modal dengan tombol Escape
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.action-dropdown-menu').forEach(menu => {
+                menu.style.display = 'none';
+            });
+            document.querySelectorAll('.btn-action-trigger').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelectorAll('.modal-backdrop.show').forEach(modal => {
+                closeModal(modal.id);
+            });
+        }
+    });
+
+    initHutangModeTabs();
+    initUnbilledGrnQueueFilter();
+    initUnbilledGrnQueueRowDblClick();
+    initHutangAjaxFilter();
 });
+
+function hasActiveInvoiceFilterParams(searchParams) {
+    const filterKeys = [
+        'search',
+        'status_cd',
+        'status_pembayaran',
+        'supplier_id',
+        'tipe_hutang',
+        'status_pajak',
+        'tgl_dari',
+        'tgl_sampai',
+        'tgl_mulai',
+        'tgl_selesai',
+        'page'
+    ];
+    return filterKeys.some(key => {
+        const val = searchParams.get(key);
+        return val !== null && val.trim() !== '';
+    });
+}
+
+function setHutangActiveModeTab(targetTab, updateUrl = true) {
+    const tabsContainer = document.getElementById('hutangModeTabs');
+    const queuePane = document.getElementById('hutangQueuePane');
+    const fakturPane = document.getElementById('hutangFakturPane');
+    if (!tabsContainer || !queuePane || !fakturPane) return;
+
+    const isQueue = targetTab === 'antrean';
+    tabsContainer.querySelectorAll('.erp-mode-tab').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === targetTab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    queuePane.classList.toggle('is-active', isQueue);
+    queuePane.hidden = !isQueue;
+
+    fakturPane.classList.toggle('is-active', !isQueue);
+    fakturPane.hidden = isQueue;
+
+    if (updateUrl && window.history && typeof window.history.replaceState === 'function') {
+        const currentUrl = new URL(window.location.href);
+        if (!hasActiveInvoiceFilterParams(currentUrl.searchParams)) {
+            currentUrl.searchParams.set('tab', isQueue ? 'antrean' : 'faktur');
+            window.history.replaceState({}, '', currentUrl.toString());
+        }
+    }
+}
+
+function initHutangModeTabs() {
+    const tabsContainer = document.getElementById('hutangModeTabs');
+    if (!tabsContainer) return;
+
+    tabsContainer.addEventListener('click', function (e) {
+        const tabBtn = e.target.closest('.erp-mode-tab');
+        if (!tabBtn) return;
+
+        const targetTab = tabBtn.getAttribute('data-tab');
+        if (!targetTab) return;
+
+        setHutangActiveModeTab(targetTab, true);
+    });
+}
+
+function initUnbilledGrnQueueFilter() {
+    const queuePane = document.getElementById('hutangQueuePane');
+    const searchInput = document.getElementById('queueSearchInput');
+    const supplierSelect = document.getElementById('queueSupplierFilter');
+    const resetBtn = document.getElementById('queueFilterReset');
+    const countLabel = document.getElementById('queueFilterCount');
+    const noMatchRow = document.getElementById('queueNoMatchRow');
+
+    if (!queuePane || !searchInput || !supplierSelect) return;
+
+    const rows = Array.from(queuePane.querySelectorAll('tbody tr.erp-queue-row'));
+    const totalCount = rows.length;
+
+    function applyQueueFilter() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        const supplierId = (supplierSelect.value || '').trim();
+        const isFiltered = query !== '' || supplierId !== '';
+
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const searchHaystack = (row.getAttribute('data-search') || '').toLowerCase();
+            const rowSupplierId = (row.getAttribute('data-supplier-id') || '').trim();
+
+            const matchesSearch = query === '' || searchHaystack.includes(query);
+            const matchesSupplier = supplierId === '' || rowSupplierId === supplierId;
+            const isVisible = matchesSearch && matchesSupplier;
+
+            row.style.display = isVisible ? '' : 'none';
+            if (isVisible) {
+                visibleCount += 1;
+            }
+        });
+
+        if (noMatchRow) {
+            noMatchRow.style.display = (totalCount > 0 && visibleCount === 0) ? '' : 'none';
+        }
+
+        if (resetBtn) {
+            resetBtn.style.display = isFiltered ? '' : 'none';
+        }
+
+        if (countLabel) {
+            countLabel.textContent = isFiltered
+                ? `Menampilkan ${visibleCount} dari ${totalCount} antrean`
+                : `${totalCount} antrean siap difakturkan`;
+        }
+    }
+
+    searchInput.addEventListener('input', applyQueueFilter);
+    supplierSelect.addEventListener('change', applyQueueFilter);
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            searchInput.value = '';
+            supplierSelect.value = '';
+            applyQueueFilter();
+            searchInput.focus();
+        });
+    }
+}
+
+function initUnbilledGrnQueueRowDblClick() {
+    const queuePane = document.getElementById('hutangQueuePane');
+    if (!queuePane) return;
+
+    queuePane.addEventListener('dblclick', function (e) {
+        if (e.target.closest('a, button, input, select, textarea')) return;
+
+        const row = e.target.closest('.erp-queue-row');
+        if (!row) return;
+
+        const createUrl = row.dataset.createUrl;
+        if (createUrl) {
+            window.location.href = createUrl;
+        }
+    });
+}
+
+let hutangAjaxController = null;
+let hutangSearchDebounceTimer = null;
+
+/**
+ * Muat ulang tabel & pagination Faktur Pembelian via AJAX tanpa reload halaman
+ */
+async function loadHutangTableAjax(targetUrl, pushHistory = true) {
+    const tableSection = document.getElementById('hutangTableSection');
+    const totalCountEl = document.getElementById('hutangTotalDocCount');
+
+    if (!tableSection || !targetUrl) return;
+
+    // Tutup dropdown aksi yang mungkin terbuka
+    document.querySelectorAll('.action-dropdown-menu').forEach(menu => {
+        menu.style.display = 'none';
+    });
+    document.querySelectorAll('.btn-action-trigger').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    if (hutangAjaxController) {
+        hutangAjaxController.abort();
+    }
+    hutangAjaxController = new AbortController();
+    const currentController = hutangAjaxController;
+
+    tableSection.style.opacity = '0.55';
+    tableSection.style.pointerEvents = 'none';
+
+    try {
+        const response = await fetch(targetUrl, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            signal: currentController.signal
+        });
+
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+
+        const data = await response.json();
+        if (typeof data.html === 'string') {
+            tableSection.innerHTML = data.html;
+        }
+        if (totalCountEl && typeof data.total !== 'undefined') {
+            totalCountEl.textContent = data.total;
+        }
+        const modeFakturCountEl = document.getElementById('hutangModeFakturCount');
+        if (modeFakturCountEl && typeof data.total !== 'undefined') {
+            modeFakturCountEl.textContent = data.total;
+        }
+
+        if (pushHistory) {
+            window.history.pushState({}, '', targetUrl);
+        }
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            return;
+        }
+        console.error('Gagal memuat data faktur via AJAX:', err);
+        window.location.href = targetUrl;
+    } finally {
+        if (hutangAjaxController === currentController) {
+            tableSection.style.opacity = '';
+            tableSection.style.pointerEvents = '';
+        }
+    }
+}
+
+window.loadHutangTableAjax = loadHutangTableAjax;
+
+/**
+ * Inisialisasi AJAX Filter, Tab Status Pill, Search Debounce, Pagination & Popstate
+ */
+function initHutangAjaxFilter() {
+    const filterForm = document.getElementById('hutangFilterForm');
+    const statusTabsContainer = document.getElementById('hutangStatusTabs');
+    const tableSection = document.getElementById('hutangTableSection');
+    const searchInput = document.getElementById('filterSearchHutang');
+
+    if (!filterForm || !tableSection) return;
+
+    function buildFilterUrl() {
+        const baseAction = filterForm.getAttribute('action') || window.location.pathname;
+        const formData = new FormData(filterForm);
+        const params = new URLSearchParams();
+
+        for (const [key, value] of formData.entries()) {
+            const trimmed = (value || '').toString().trim();
+            if (trimmed !== '') {
+                params.set(key, trimmed);
+            }
+        }
+
+        const query = params.toString();
+        return query ? `${baseAction}?${query}` : baseAction;
+    }
+
+    function syncActiveTabFromParams(statusCd, statusPay) {
+        if (!statusTabsContainer) return;
+        const tabs = statusTabsContainer.querySelectorAll('.erp-pill-tab, .po-status-tab, .erp-status-tab');
+        tabs.forEach(tab => {
+            const tabUrl = new URL(tab.href, window.location.origin);
+            const tabCd = tabUrl.searchParams.get('status_cd') || '';
+            const tabPay = tabUrl.searchParams.get('status_pembayaran') || '';
+            const isMatch = (tabCd === (statusCd || '')) && (tabPay === (statusPay || ''));
+
+            tab.classList.toggle('active', isMatch);
+            tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+    }
+
+    const resetBtn = filterForm.querySelector('.btn-erp-reset');
+
+    function syncResetButtonVisibility() {
+        if (!resetBtn) return;
+        const formData = new FormData(filterForm);
+        let hasActive = false;
+        for (const [, value] of formData.entries()) {
+            if ((value || '').toString().trim() !== '') {
+                hasActive = true;
+                break;
+            }
+        }
+        resetBtn.style.display = hasActive ? '' : 'none';
+    }
+
+    // 1. Klik Tab Status Pill
+    if (statusTabsContainer) {
+        statusTabsContainer.addEventListener('click', function (e) {
+            const tab = e.target.closest('.erp-pill-tab, .po-status-tab, .erp-status-tab');
+            if (!tab) return;
+
+            e.preventDefault();
+
+            statusTabsContainer.querySelectorAll('.erp-pill-tab, .po-status-tab, .erp-status-tab').forEach(t => {
+                t.classList.remove('active');
+                t.setAttribute('aria-selected', 'false');
+            });
+            tab.classList.add('active');
+            tab.setAttribute('aria-selected', 'true');
+
+            const parsedUrl = new URL(tab.href, window.location.origin);
+            const tabStatusCd = parsedUrl.searchParams.get('status_cd') || '';
+            const tabStatusPay = parsedUrl.searchParams.get('status_pembayaran') || '';
+
+            const inputStatusCd = filterForm.querySelector('input[name="status_cd"]');
+            if (inputStatusCd) {
+                inputStatusCd.value = tabStatusCd;
+            }
+
+            const selectStatusPay = filterForm.querySelector('select[name="status_pembayaran"]');
+            if (selectStatusPay) {
+                selectStatusPay.value = tabStatusPay;
+            }
+
+            syncResetButtonVisibility();
+            loadHutangTableAjax(buildFilterUrl());
+        });
+    }
+
+    // 2. Submit Form Filter
+    filterForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        syncResetButtonVisibility();
+        loadHutangTableAjax(buildFilterUrl());
+    });
+
+    // 3. Change pada <select> & <input type="date"> di dalam Form Filter
+    filterForm.querySelectorAll('select').forEach(selectEl => {
+        selectEl.addEventListener('change', function () {
+            if (this.name === 'status_pembayaran') {
+                const inputStatusCd = filterForm.querySelector('input[name="status_cd"]');
+                const currentCd = inputStatusCd ? inputStatusCd.value : '';
+                syncActiveTabFromParams(currentCd, this.value);
+            }
+            syncResetButtonVisibility();
+            loadHutangTableAjax(buildFilterUrl());
+        });
+    });
+
+    filterForm.querySelectorAll('input[type="date"]').forEach(dateEl => {
+        dateEl.addEventListener('change', function () {
+            syncResetButtonVisibility();
+            loadHutangTableAjax(buildFilterUrl());
+        });
+    });
+
+    // 4. Debounce 350ms pada kotak pencarian
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            syncResetButtonVisibility();
+            clearTimeout(hutangSearchDebounceTimer);
+            hutangSearchDebounceTimer = setTimeout(function () {
+                loadHutangTableAjax(buildFilterUrl());
+            }, 350);
+        });
+    }
+
+    // 5. Tombol Reset (jika ada)
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (searchInput) searchInput.value = '';
+            const inputStatusCd = filterForm.querySelector('input[name="status_cd"]');
+            if (inputStatusCd) inputStatusCd.value = '';
+            filterForm.querySelectorAll('input[type="date"]').forEach(d => { d.value = ''; });
+            filterForm.querySelectorAll('select').forEach(s => { s.value = ''; });
+            syncActiveTabFromParams('', '');
+            syncResetButtonVisibility();
+            loadHutangTableAjax(this.href);
+        });
+    }
+
+    // 6. Klik link pagination di dalam #hutangTableSection
+    tableSection.addEventListener('click', function (e) {
+        const link = e.target.closest('a.page-link, .pagination a, .erp-pagination-bar a');
+        if (!link || !link.href) return;
+
+        e.preventDefault();
+        loadHutangTableAjax(link.href);
+    });
+
+    // 7. Sinkronisasi tombol Back/Forward browser
+    window.addEventListener('popstate', function () {
+        const params = new URLSearchParams(window.location.search);
+        const statusCd = params.get('status_cd') || '';
+        const statusPay = params.get('status_pembayaran') || '';
+
+        const inputStatusCd = filterForm.querySelector('input[name="status_cd"]');
+        if (inputStatusCd) inputStatusCd.value = statusCd;
+
+        if (searchInput) searchInput.value = params.get('search') || '';
+
+        filterForm.querySelectorAll('input[type="date"]').forEach(dateEl => {
+            dateEl.value = params.get(dateEl.name) || '';
+        });
+
+        filterForm.querySelectorAll('select').forEach(selectEl => {
+            selectEl.value = params.get(selectEl.name) || '';
+        });
+
+        syncActiveTabFromParams(statusCd, statusPay);
+        syncResetButtonVisibility();
+        loadHutangTableAjax(window.location.href, false);
+    });
+}
 
 /**
  * Toggle Smart Action Dropdown dengan posisi fixed (anti terpotong table overflow)
@@ -240,10 +652,10 @@ function recalculateQuickPayTotals() {
     if (warningBox) {
         if (!isSufficientBalance && nominal > 0) {
             warningBox.style.display = 'block';
-            warningBox.textContent = `⚠️ Saldo rekening sumber (${formatRupiah(saldoRekening)}) tidak mencukupi untuk pembayaran sebesar ${formatRupiah(nominal)}.`;
+            warningBox.textContent = `Saldo rekening sumber (${formatRupiah(saldoRekening)}) tidak mencukupi untuk pembayaran sebesar ${formatRupiah(nominal)}.`;
         } else if (nominal > sisaHutang) {
             warningBox.style.display = 'block';
-            warningBox.textContent = `⚠️ Nominal bayar (${formatRupiah(nominal)}) melebihi sisa hutang (${formatRupiah(sisaHutang)}).`;
+            warningBox.textContent = `Nominal bayar (${formatRupiah(nominal)}) melebihi sisa hutang (${formatRupiah(sisaHutang)}).`;
         } else {
             warningBox.style.display = 'none';
         }

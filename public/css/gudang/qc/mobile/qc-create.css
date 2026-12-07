@@ -109,76 +109,72 @@
     box-sizing: border-box;
 }
 .btn-dock-back {
-    pointer-events: auto;
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    color: #334155;
-    font-weight: 700;
-    font-size: 0.85rem;
-    border-radius: 8px;
-    padding: 0.75rem 1.15rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-    transition: all 0.15s ease;
-    min-height: 48px;
-    flex-shrink: 0;
+    pointer-events: auto !important;
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    color: #334155 !important;
+    font-weight: 700 !important;
+    font-size: 0.875rem !important;
+    border-radius: 10px !important;
+    padding: 0 1.25rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    cursor: pointer !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    transition: all 0.15s ease !important;
+    min-height: 48px !important;
+    flex-shrink: 0 !important;
 }
 .btn-dock-back[style*="display: none"],
 .btn-dock-back[style*="display:none"] {
     display: none !important;
 }
 .btn-dock-back:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
-    color: #0f172a;
+    background: #f8fafc !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
 }
 .btn-dock-back:active {
-    transform: scale(0.98);
+    transform: scale(0.98) !important;
 }
-.btn-dock-next {
-    pointer-events: auto;
-    flex: 1;
-    border: none;
-    color: #ffffff;
-    font-weight: 800;
-    font-size: 0.925rem;
-    letter-spacing: 0.01em;
-    border-radius: 8px;
-    padding: 0.75rem 1.4rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    min-height: 48px;
-}
+.btn-dock-next,
+.btn-dock-next.btn-finish-state,
+.btn-dock-next.btn-success-state,
 .btn-dock-next.btn-primary-state {
-    background: #0f172a;
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+    pointer-events: auto !important;
+    flex: 1 !important;
+    border: 1.5px solid var(--qc-module-accent, #0f172a) !important;
+    background: var(--qc-module-accent, #0f172a) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    font-size: 0.9rem !important;
+    letter-spacing: 0.01em !important;
+    border-radius: 10px !important;
+    padding: 0 1.5rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5rem !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    min-height: 48px !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16) !important;
 }
+.btn-dock-next:hover,
+.btn-dock-next.btn-finish-state:hover,
+.btn-dock-next.btn-success-state:hover,
 .btn-dock-next.btn-primary-state:hover {
-    background: #1e293b;
-    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2);
+    background: var(--qc-module-accent-hover, #1e293b) !important;
+    border-color: var(--qc-module-accent-hover, #1e293b) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2) !important;
 }
+.btn-dock-next:active,
+.btn-dock-next.btn-finish-state:active,
+.btn-dock-next.btn-success-state:active,
 .btn-dock-next.btn-primary-state:active {
-    transform: scale(0.98);
-}
-.btn-dock-next.btn-success-state {
-    background: #059669;
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2);
-}
-.btn-dock-next.btn-success-state:hover {
-    background: #047857;
-    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);
-}
-.btn-dock-next.btn-success-state:active {
-    transform: scale(0.98);
+    transform: scale(0.98) !important;
 }
 
 /* 5. TOAST NOTIFICATIONS */

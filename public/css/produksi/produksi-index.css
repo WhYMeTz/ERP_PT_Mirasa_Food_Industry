@@ -8,9 +8,9 @@
     transition: all 0.2s ease;
 }
 .pabrik-tab-active {
-    background: #0284c7 !important;
+    background: #0f172a !important;
     color: #ffffff !important;
-    box-shadow: 0 1px 3px rgba(2, 132, 199, 0.25);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
 }
 .pabrik-tab-inactive {
     background: transparent !important;
@@ -18,7 +18,7 @@
 }
 .pabrik-tab-inactive:hover {
     background: #e2e8f0 !important;
-    color: #0284c7 !important;
+    color: #0f172a !important;
 }
 
 /* Badge Shift */
@@ -27,9 +27,9 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.2rem 0.5rem;
-    background: #e0f2fe;
-    color: #0369a1;
-    border: 1px solid #7dd3fc;
+    background: #f8fafc;
+    color: #334155;
+    border: 1px solid #cbd5e1;
     border-radius: 9999px;
     font-size: 0.7rem;
     font-weight: 700;
@@ -41,9 +41,9 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.2rem 0.5rem;
-    background: #f3e8ff;
-    color: #7e22ce;
-    border: 1px solid #d8b4fe;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #94a3b8;
     border-radius: 9999px;
     font-size: 0.7rem;
     font-weight: 700;
@@ -91,11 +91,11 @@
     white-space: nowrap;
 }
 
-/* Standard Action Header Buttons (ERP Mirasa Standard: Green Export, Purple Import, Amber Rework) */
+/* Standard Action Header Buttons (Monochrome Slate Theme) */
 .btn-export-excel {
     background: #ffffff;
-    border: 1.5px solid #059669;
-    color: #059669;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
     font-size: 0.85rem;
     font-weight: 700;
     padding: 0.55rem 0.95rem;
@@ -110,15 +110,15 @@
 }
 
 .btn-export-excel:hover {
-    background: #ecfdf5;
-    border-color: #047857;
-    color: #047857;
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
 }
 
 .btn-import-excel {
     background: #ffffff;
-    border: 1.5px solid #7c3aed;
-    color: #7c3aed;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
     font-size: 0.85rem;
     font-weight: 700;
     padding: 0.55rem 0.95rem;
@@ -133,9 +133,9 @@
 }
 
 .btn-import-excel:hover {
-    background: #faf5ff;
-    border-color: #6d28d9;
-    color: #6d28d9;
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
 }
 
 .btn-rework-amber {
@@ -458,11 +458,11 @@
 .badge-batch-pending {
     display: inline-block;
     padding: 0.2rem 0.55rem;
-    background: #fffbeb;
-    color: #b45309;
-    border: 1.5px solid #f59e0b;
+    background: #faf5e4;
+    color: #854d0e;
+    border: 1px solid #e5d5a7;
     border-radius: 4px;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 0.72rem;
     letter-spacing: 0.03em;
     white-space: nowrap;
@@ -470,7 +470,7 @@
 
 /* Multi-Tier Compact Cell Typography */
 .cell-doc-link {
-    color: #0284c7;
+    color: #0f172a;
     font-weight: 700;
     font-size: 0.85rem;
     text-decoration: none;
@@ -1699,7 +1699,7 @@
 
 .prod-item-code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: #64748b;
     background: #f1f5f9;
@@ -1712,9 +1712,9 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.675rem;
     font-weight: 600;
-    color: #0369a1;
-    background: #e0f2fe;
-    border: 1px solid #bae6fd;
+    color: #334155;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
     padding: 0.05rem 0.35rem;
     border-radius: 4px;
 }
@@ -1740,7 +1740,7 @@
 }
 
 .prod-item-qty .kg-alt {
-    color: #0369a1;
+    color: #475569;
     font-size: 0.75rem;
     font-weight: 600;
     margin-left: 0.3rem;
@@ -1753,9 +1753,9 @@
 }
 
 .badge-stock-pill {
-    background: #ecfdf5;
-    color: #059669;
-    border: 1px solid #a7f3d0;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
     font-size: 0.7rem;
     font-weight: 700;
     padding: 0.15rem 0.55rem;
@@ -1772,19 +1772,19 @@
 /* Metadata Dokumen & Gudang Typography */
 .prod-doc-title {
     font-weight: 700;
-    color: #0284c7;
+    color: #0f172a;
     font-size: 0.875rem;
     text-decoration: none;
     letter-spacing: -0.01em;
 }
 
 .prod-doc-title:hover {
-    color: #0369a1;
+    color: #334155;
     text-decoration: underline;
 }
 
 .prod-doc-meta {
-    font-size: 0.725rem;
+    font-size: 0.78rem;
     color: #64748b;
     margin-top: 0.25rem;
     line-height: 1.3;
@@ -1838,7 +1838,7 @@
 }
 
 .prod-exp-date {
-    font-size: 0.7rem;
+    font-size: 0.76rem;
     color: #64748b;
     margin-top: 0.2rem;
 }
@@ -2347,3 +2347,344 @@
 
 
 
+
+/* Action Button Pills (WaveDash Enterprise Standard) */
+.btn-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1.15rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-pill-outline:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-pill-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.25rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #ffffff;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.btn-pill-dark:hover {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #ffffff;
+}
+
+/* =========================================================
+   PO-STYLE UNIFIED CONTROL BAR (TABS + FILTER FORM)
+   ========================================================= */
+.po-control-bar {
+    padding: 1.15rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    background: #ffffff;
+}
+
+.po-tabs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.po-status-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: #f8fafc;
+    padding: 0.25rem;
+    border-radius: 9999px;
+    border: 1px solid #f1f5f9;
+    flex-wrap: wrap;
+}
+
+.po-status-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.95rem;
+    border-radius: 9999px;
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+}
+
+.po-status-tab:hover {
+    color: #0f172a;
+    background: #ffffff;
+}
+
+.po-status-tab.active {
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+
+.po-status-tab .badge-count {
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: 700;
+}
+
+.po-status-tab.active .badge-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+.po-status-tab .badge-count.badge-amber {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.po-status-tab .badge-count.badge-amber-alert {
+    background: #f59e0b;
+    color: #ffffff;
+}
+
+.po-status-tab.active .badge-count.badge-amber,
+.po-status-tab.active .badge-count.badge-amber-alert {
+    background: #f59e0b;
+    color: #ffffff;
+}
+
+.po-status-tab .badge-count.badge-red-alert {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.po-filter-form {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.po-search-wrapper {
+    position: relative;
+    flex: 1;
+    min-width: 240px;
+}
+
+.po-search-icon {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+}
+
+.po-search-input {
+    width: 100%;
+    height: 38px;
+    padding: 0.45rem 0.85rem 0.45rem 2.35rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.po-search-input:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.po-select-control {
+    height: 38px;
+    padding: 0.45rem 1.85rem 0.45rem 0.85rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    min-width: 165px;
+    box-sizing: border-box;
+}
+
+.po-date-control {
+    height: 38px;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.po-select-control:focus,
+.po-date-control:focus {
+    border-color: #0f172a;
+    outline: none;
+}
+
+.btn-po-filter {
+    height: 38px;
+    padding: 0 1.15rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-po-filter:hover {
+    background: #1e293b;
+}
+
+.btn-po-reset {
+    height: 38px;
+    padding: 0 0.95rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.15s ease;
+}
+
+.btn-po-reset:hover {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+/* =========================================================
+   PO-STYLE CLEAN MONOCHROME PAGINATION
+   ========================================================= */
+.po-pagination-container {
+    border-top: 1px solid #e2e8f0;
+    padding: 0.875rem 1.25rem;
+    background: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.po-pagination-info {
+    font-size: 0.8125rem;
+    color: #64748b;
+}
+
+.po-pagination-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.po-page-btn {
+    padding: 5px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #475569;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ffffff;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.po-page-btn:hover:not(.disabled) {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.po-page-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #f8fafc;
+}
+
+.po-page-numbers {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.po-page-number {
+    min-width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #475569;
+    text-decoration: none;
+    background: #ffffff;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.po-page-number:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.po-page-number.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.po-page-dots {
+    padding: 0 4px;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}

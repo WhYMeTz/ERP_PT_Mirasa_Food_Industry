@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class QcInboundController extends Controller
@@ -27,7 +28,7 @@ class QcInboundController extends Controller
      * Menampilkan daftar tiket inspeksi QC bahan masuk
      * Otomatis memisahkan Tampilan Lapangan Mobile vs Web Admin Gudang Desktop
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse|RedirectResponse
     {
         $user = Auth::user();
         $allowedGudangIds = !$user->isSuperAdmin() ? $user->getAllowedGudangIds() : [];
@@ -56,7 +57,36 @@ class QcInboundController extends Controller
                 return redirect()->route($user->getDashboardRoute())
                     ->with('error', "Akses Ditolak: Peran akun Anda saat ini belum memiliki izin untuk membuka modul QC Mobile Lapangan.");
             }
-            return view('gudang.qc.mobile.index', compact('inspeksiList', 'suppliers', 'filters', 'perPage'));
+
+            $mobileSig = md5(
+                $inspeksiList->total() . '|'
+                . $inspeksiList->currentPage() . '|'
+                . $inspeksiList->pluck('qc_id')->implode(',') . '|'
+                . $inspeksiList->pluck('status_qc')->implode(',') . '|'
+                . $inspeksiList->pluck('status_uji_goreng')->implode(',') . '|'
+                . $inspeksiList->map(fn ($q) => $q->pengujian2List->first()?->status_qc ?? '')->implode(',') . '|'
+                . $inspeksiList->max('updated_at')
+            );
+
+            if ($request->boolean('ajax_refresh')) {
+                if ($request->input('sig') === $mobileSig) {
+                    return response()->json([
+                        'changed' => false,
+                        'sig'     => $mobileSig,
+                    ]);
+                }
+
+                return response()->json([
+                    'changed' => true,
+                    'sig'     => $mobileSig,
+                    'html'    => view('gudang.qc.mobile.partials.list-content', compact('inspeksiList', 'perPage'))->render(),
+                    'total'   => $inspeksiList->total(),
+                ]);
+            }
+
+            $initialSig = $mobileSig;
+
+            return view('gudang.qc.mobile.index', compact('inspeksiList', 'suppliers', 'filters', 'perPage', 'initialSig'));
         }
 
         // Web Admin Desktop
@@ -103,7 +133,52 @@ class QcInboundController extends Controller
                    ->orWhereDoesntHave('pengujian2List', fn($pq) => $pq->whereIn('status_qc', ['DITERIMA_GUDANG', 'SIAP_GUDANG']));
             })->count();
 
-        return view('gudang.qc.web.index', compact('inspeksiList', 'suppliers', 'filters', 'countSiap', 'countMenungguUji2', 'countSelesai', 'countParsial', 'countReject', 'perPage'));
+        $qcPendingBadge = DatQcInboundHdr::where('deleted_st', false)
+            ->where(fn ($q) => $q->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED'])->orWhere('status_uji_goreng', 'MENUNGGU_LAB'))
+            ->count();
+
+        $counts = [
+            'total'          => (int) $inspeksiList->total(),
+            'siap'           => (int) $countSiap,
+            'menunggu_uji_2' => (int) $countMenungguUji2,
+            'selesai'        => (int) $countSelesai,
+            'parsial'        => (int) $countParsial,
+            'reject'         => (int) $countReject,
+            'parsial_reject' => (int) ($countParsial + $countReject),
+            'qc_pending'     => (int) $qcPendingBadge,
+        ];
+
+        $sig = md5(
+            json_encode($counts) . '|'
+            . $inspeksiList->total() . '|'
+            . $inspeksiList->currentPage() . '|'
+            . $inspeksiList->pluck('qc_id')->implode(',') . '|'
+            . $inspeksiList->pluck('status_qc')->implode(',') . '|'
+            . $inspeksiList->pluck('status_uji_goreng')->implode(',') . '|'
+            . $inspeksiList->map(fn ($q) => $q->pengujian2List->first()?->status_qc ?? '')->implode(',') . '|'
+            . $inspeksiList->max('updated_at')
+        );
+
+        if ($request->boolean('ajax_refresh')) {
+            if ($request->input('sig') === $sig) {
+                return response()->json([
+                    'changed' => false,
+                    'sig'     => $sig,
+                ]);
+            }
+
+            return response()->json([
+                'changed' => true,
+                'sig'     => $sig,
+                'html'    => view('gudang.qc.web.partials.table-content', compact('inspeksiList', 'perPage'))->render(),
+                'counts'  => $counts,
+                'total'   => $inspeksiList->total(),
+            ]);
+        }
+
+        $initialSig = $sig;
+
+        return view('gudang.qc.web.index', compact('inspeksiList', 'suppliers', 'filters', 'countSiap', 'countMenungguUji2', 'countSelesai', 'countParsial', 'countReject', 'perPage', 'initialSig'));
     }
 
     /**
@@ -311,6 +386,208 @@ class QcInboundController extends Controller
     }
 
     /**
+     * Endpoint ringan AJAX untuk sinkronisasi otomatis daftar PO terbuka pada form Create QC Mobile.
+     */
+    public function ajaxOpenPoList(Request $request): JsonResponse
+    {
+        $user = Auth::user();
+        $allowedGudangIds = $user->getAllowedGudangIds();
+        $komoditas = strtoupper(trim((string) $request->input('komoditas', '')));
+        $selectedPoId = $request->input('po_id');
+
+        $pos = DatPoHdr::with(['supplier', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'details.qcDetails.header'])
+            ->where('deleted_st', false)
+            ->whereIn('status_cd', ['APPROVED', 'PARTIAL'])
+            ->when(!$user->isSuperAdmin(), function ($q) use ($allowedGudangIds) {
+                $q->whereIn('gudang_id', $allowedGudangIds);
+            })
+            ->orderBy('po_tgl', 'desc')
+            ->orderBy('po_id', 'desc')
+            ->get()
+            ->filter(function ($po) use ($selectedPoId) {
+                if ($selectedPoId && $po->po_id == $selectedPoId) {
+                    return true;
+                }
+                if ($po->details->isEmpty()) {
+                    return false;
+                }
+                return $po->details->some(fn($d) => $d->sisa_belum_qc_qty > 0);
+            })
+            ->values();
+
+        $isAllKomoditas = $komoditas === '' || $komoditas === 'ALL';
+
+        $formattedPos = $pos->map(function ($po) use ($komoditas, $isAllKomoditas, $selectedPoId) {
+            $poCats = $po->details
+                ->map(fn($d) => $this->classifyBarangForPoSync($d->barang))
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($isAllKomoditas) {
+                $matchedDetails = $po->details;
+            } else {
+                $matchedDetails = $po->details->filter(function ($d) use ($komoditas) {
+                    $cat = $this->classifyBarangForPoSync($d->barang);
+                    if ($komoditas === 'BAHAN_PENOLONG') {
+                        return in_array($cat, ['MSG', 'GARAM', 'PERENYAH', 'BUMBU', 'BAHAN_PENOLONG'], true);
+                    }
+                    return $cat === $komoditas;
+                });
+
+                $isSelected = $selectedPoId && $po->po_id == $selectedPoId;
+                if (!$isSelected) {
+                    if ($matchedDetails->isEmpty()) {
+                        return null;
+                    }
+                    if (!$matchedDetails->some(fn($d) => $d->sisa_belum_qc_qty > 0)) {
+                        return null;
+                    }
+                } elseif ($matchedDetails->isEmpty()) {
+                    $matchedDetails = $po->details;
+                }
+            }
+
+            $itemNames = $matchedDetails->map(fn($d) => $d->barang?->barang_nm)->filter()->unique()->implode(', ');
+            $totalSisa = (float) $matchedDetails->sum(fn($d) => $d->sisa_belum_qc_qty);
+            $supplierNm = $po->supplier?->supplier_nm ?? '';
+            $fallbackMap = [
+                'SINGKONG' => 'Singkong',
+                'MINYAK'   => 'Item Minyak',
+                'PLASTIK'  => 'Item Kemasan',
+                'KARTON'   => 'Item Box',
+            ];
+            $fallbackLabel = $fallbackMap[$komoditas] ?? ($isAllKomoditas ? 'Item PO' : $komoditas);
+            $displayItems = $itemNames ?: $fallbackLabel;
+            $optionLabel = sprintf(
+                '%s • %s (%s - Sisa: %s)',
+                $po->po_no,
+                $supplierNm,
+                $displayItems,
+                number_format($totalSisa, 0, ',', '.')
+            );
+
+            $items = $matchedDetails->map(function ($d) {
+                $pesanQty = (float) $d->pesan_qty;
+                $terimaQty = (float) $d->terima_qty;
+                $qcTestedQty = (float) $d->qc_tested_qty;
+                $sisaBelumQc = max(0, $pesanQty - max($terimaQty, $qcTestedQty));
+                $isSelesaiQc = $sisaBelumQc <= 0 || ($terimaQty >= $pesanQty);
+                $qcStatus = $isSelesaiQc ? 'SELESAI' : ($qcTestedQty > 0 ? 'SEBAGIAN' : 'BELUM');
+
+                return [
+                    'podtl_id'      => $d->podtl_id,
+                    'barang_id'     => $d->barang_id,
+                    'barang_nm'     => $d->barang?->barang_nm,
+                    'satuan'        => $d->barang?->satuanDasar?->satuan_nm ?? ($d->barang?->satuanDasar?->satuan_cd ?? 'KG'),
+                    'satuan_cd'     => strtoupper($d->barang?->satuanDasar?->satuan_cd ?? 'KG'),
+                    'pesan_qty'     => $pesanQty,
+                    'terima_qty'    => $terimaQty,
+                    'sisa_qty'      => max(0, $pesanQty - $terimaQty),
+                    'qc_tested_qty' => $qcTestedQty,
+                    'sisa_belum_qc' => $sisaBelumQc,
+                    'qc_status'     => $qcStatus,
+                    'is_selesai_qc' => $isSelesaiQc,
+                ];
+            })->values()->all();
+
+            $firstItem = $items[0] ?? null;
+
+            return [
+                'po_id'        => $po->po_id,
+                'po_no'        => $po->po_no,
+                'supplier_id'  => $po->supplier_id,
+                'supplier_nm'  => $supplierNm,
+                'gudang_id'    => $po->gudang_id,
+                'komoditas'    => $poCats,
+                'option_label' => $optionLabel,
+                'barang_id'    => $firstItem['barang_id'] ?? null,
+                'barang_nm'    => $itemNames ?: ($firstItem['barang_nm'] ?? null),
+                'sisa_qty'     => $totalSisa,
+                'search'       => strtolower($po->po_no . ' ' . $supplierNm . ' ' . $itemNames),
+                'items'        => $items,
+            ];
+        })->filter()->values()->all();
+
+        $sig = md5(json_encode($formattedPos));
+        if ($request->input('sig') === $sig) {
+            return response()->json(['changed' => false, 'sig' => $sig]);
+        }
+
+        return response()->json([
+            'changed' => true,
+            'sig'     => $sig,
+            'pos'     => $formattedPos,
+        ]);
+    }
+
+    /**
+     * Klasifikasi komoditas barang untuk sinkronisasi dropdown PO QC Mobile.
+     */
+    private function classifyBarangForPoSync($barang): string
+    {
+        if (!$barang) {
+            return 'LAINNYA';
+        }
+
+        $nm = strtoupper($barang->barang_nm ?? '');
+        $cd = strtoupper($barang->barang_cd ?? '');
+        $jnsCd = strtoupper($barang->jenisBarang?->jenis_barang_cd ?? '');
+
+        if (
+            str_contains($nm, 'SINGKONG') || str_starts_with($cd, 'BB-SK') ||
+            str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR') ||
+            str_starts_with($cd, 'BB-OP') || str_starts_with($cd, 'BB-PY') || str_starts_with($cd, 'BB-')
+        ) {
+            return 'SINGKONG';
+        }
+
+        if (str_contains($nm, 'MINYAK') || str_starts_with($cd, 'BP-MY') || str_starts_with($cd, 'MSW') || str_starts_with($cd, 'MKP')) {
+            return 'MINYAK';
+        }
+
+        if (str_contains($nm, 'BUMBU') || str_starts_with($cd, 'BP-BM') || str_starts_with($cd, 'BBL') || str_starts_with($cd, 'BCS') || str_starts_with($cd, 'BCL') || str_starts_with($cd, 'BSS') || str_starts_with($cd, 'BBQ')) {
+            return 'BUMBU';
+        }
+
+        if (str_contains($nm, 'MSG') || str_contains($nm, 'MONOSODIUM') || str_contains($nm, 'PENYEDAP') || str_starts_with($cd, 'BP-MS') || str_starts_with($cd, 'MSG')) {
+            return 'MSG';
+        }
+
+        if (str_contains($nm, 'GARAM') || str_contains($nm, 'SEASALT') || str_contains($nm, 'SALT') || str_starts_with($cd, 'BP-GR') || str_starts_with($cd, 'GRM')) {
+            return 'GARAM';
+        }
+
+        if (str_contains($nm, 'PERENYAH') || str_starts_with($cd, 'BP-PR') || str_starts_with($cd, 'PRH') || str_contains($nm, 'STPP')) {
+            return 'PERENYAH';
+        }
+
+        if (
+            str_contains($nm, 'KARTON') || str_contains($nm, 'BOX') || str_contains($nm, 'DUS') ||
+            str_starts_with($cd, 'BP-KT') || str_starts_with($cd, 'BP-BX') || $jnsCd === 'BOX'
+        ) {
+            return 'KARTON';
+        }
+
+        if (
+            str_contains($nm, 'PLASTIK') || str_contains($nm, 'KEMASAN') || str_contains($nm, 'OPP') ||
+            str_contains($nm, 'ROLL') || str_contains($nm, 'POUCH') || str_contains($nm, 'STANDING') ||
+            str_starts_with($cd, 'BP-PL') || str_starts_with($cd, 'BP-KM') ||
+            str_starts_with($cd, 'PHD') || str_starts_with($cd, 'PEA') || str_starts_with($cd, 'PEC') ||
+            str_starts_with($cd, 'PNG') || str_starts_with($cd, 'RXX') || str_starts_with($cd, 'RMX') ||
+            $jnsCd === 'PACK'
+        ) {
+            return 'PLASTIK';
+        }
+
+        if (str_starts_with($cd, 'BP-') || $jnsCd === 'BP') {
+            return 'BAHAN_PENOLONG';
+        }
+
+        return 'LAINNYA';
+    }
+
+    /**
      * Menampilkan formulir input QC Pengujian II (Lanjutan Kedatangan Truk)
      * Dialihkan langsung ke form QC terpadu dengan tahap=2 (tidak ada batch gudang)
      */
@@ -359,21 +636,7 @@ class QcInboundController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
-            'supplier_id'               => 'required|exists:mst_supplier,supplier_id',
-            'gudang_id'                 => 'required|exists:mst_gudang,gudang_id',
-            'items'                     => 'required|array|min:1',
-            'items.*.barang_id'         => 'required|integer|exists:mst_barang,barang_id',
-            'items.*.qty_timbang_gross' => 'nullable|numeric|min:0',
-            'items.*.kadar_air_persen'  => 'nullable|numeric|min:0|max:100',
-            'items.*.refraksi_persen'   => 'nullable|numeric|min:0|max:100',
-            'items.*.qty_reject'        => 'nullable|numeric|min:0',
-        ], [
-            'supplier_id.required'       => 'Silakan pilih mitra supplier pengirim.',
-            'gudang_id.required'         => 'Silakan tentukan gudang bongkar muat.',
-            'items.required'             => 'Minimal harus ada 1 komoditas yang diuji.',
-            'items.*.barang_id.required' => 'Komoditas barang harus dipilih.',
-        ]);
+        $this->validateQcPayload($request);
 
         try {
             $user = Auth::user();
@@ -632,21 +895,7 @@ class QcInboundController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
-        $request->validate([
-            'supplier_id'               => 'required|exists:mst_supplier,supplier_id',
-            'gudang_id'                 => 'required|exists:mst_gudang,gudang_id',
-            'items'                     => 'required|array|min:1',
-            'items.*.barang_id'         => 'required|integer|exists:mst_barang,barang_id',
-            'items.*.qty_timbang_gross' => 'nullable|numeric|min:0',
-            'items.*.kadar_air_persen'  => 'nullable|numeric|min:0|max:100',
-            'items.*.refraksi_persen'   => 'nullable|numeric|min:0|max:100',
-            'items.*.qty_reject'        => 'nullable|numeric|min:0',
-        ], [
-            'supplier_id.required'       => 'Silakan pilih mitra supplier pengirim.',
-            'gudang_id.required'         => 'Silakan tentukan gudang bongkar muat.',
-            'items.required'             => 'Minimal harus ada 1 komoditas yang diuji.',
-            'items.*.barang_id.required' => 'Komoditas barang harus dipilih.',
-        ]);
+        $this->validateQcPayload($request);
 
         try {
             $qc = \App\Models\Gudang\DatQcInboundHdr::where('deleted_st', false)->findOrFail($id);
@@ -796,5 +1045,482 @@ class QcInboundController extends Controller
                 'message' => 'Tiket QC tidak ditemukan: ' . $e->getMessage(),
             ], 404);
         }
+    }
+
+    /**
+     * Validasi terpusat untuk store & update QC Inbound (dengan aturan ketat khusus Singkong & Minyak).
+     */
+    private function validateQcPayload(Request $request): void
+    {
+        $kategori = strtoupper((string) $request->input('kategori_barang'));
+        $isSingkong = $kategori === 'SINGKONG';
+        $isMinyak = $kategori === 'MINYAK';
+        $isPlastik = $kategori === 'PLASTIK';
+        $isKarton = $kategori === 'KARTON';
+        $isBahanPenolong = in_array($kategori, ['MSG', 'GARAM', 'PERENYAH', 'BUMBU', 'BAHAN_PENOLONG']);
+
+        $rules = [
+            'supplier_id'               => 'required|exists:mst_supplier,supplier_id',
+            'gudang_id'                 => 'required|exists:mst_gudang,gudang_id',
+            'items'                     => 'required|array|min:1',
+            'items.*.barang_id'         => 'required|integer|exists:mst_barang,barang_id',
+            'items.*.qty_timbang_gross' => ($isSingkong || $isMinyak || $isPlastik || $isKarton || $isBahanPenolong) ? 'required|numeric|gt:0' : 'nullable|numeric|min:0',
+            'items.*.kadar_air_persen'  => 'nullable|numeric|min:0|max:100',
+            'items.*.refraksi_persen'   => 'nullable|numeric|min:0|max:100',
+            'items.*.qty_reject'        => 'nullable|numeric|min:0',
+        ];
+
+        $messages = [
+            'supplier_id.required'               => 'Silakan pilih mitra supplier pengirim.',
+            'gudang_id.required'                 => 'Silakan tentukan gudang bongkar muat.',
+            'items.required'                     => 'Minimal harus ada 1 komoditas yang diuji.',
+            'items.*.barang_id.required'         => 'Komoditas barang harus dipilih.',
+            'items.*.qty_timbang_gross.gt'       => $isMinyak
+                ? 'Timbangan gross minyak wajib lebih dari 0.'
+                : ($isPlastik
+                    ? 'Kuantitas gross plastik wajib lebih dari 0.'
+                    : ($isKarton
+                        ? 'Kuantitas gross karton wajib lebih dari 0.'
+                        : ($isBahanPenolong ? 'Timbangan gross bahan penolong wajib lebih dari 0.' : 'Timbangan kotor (gross) singkong wajib lebih dari 0 KG.'))),
+            'items.*.qty_timbang_gross.required' => $isMinyak
+                ? 'Timbangan gross minyak wajib diisi.'
+                : ($isPlastik
+                    ? 'Kuantitas gross plastik wajib diisi.'
+                    : ($isKarton
+                        ? 'Kuantitas gross karton wajib diisi.'
+                        : ($isBahanPenolong ? 'Timbangan gross bahan penolong wajib diisi.' : 'Timbangan kotor (gross) singkong wajib diisi.'))),
+        ];
+
+        if ($isSingkong) {
+            $rules = array_merge($rules, [
+                'tgl_periksa'                        => 'required|date',
+                'plat_nomor_truk'                    => 'required|string|min:3',
+                'sopir_nama'                         => 'required|string',
+                'jumlah_surat_jalan'                 => 'required|numeric|gt:0',
+                'jumlah_di_pabrik'                   => 'required|numeric|gt:0',
+                'jumlah_sample_kg'                   => 'required|numeric|gt:0|lte:jumlah_di_pabrik',
+                'lokasi_panen'                       => 'required|string',
+                'umur_singkong_bln'                  => 'nullable|numeric|min:1|max:36',
+                'tgl_panen'                          => 'required|date',
+                'petugas_qc_nama'                    => 'required|string',
+                'items.*.diameter_kurang_4cm_persen' => 'required|numeric|min:0|max:100',
+                'items.*.diameter_lebih_4cm_persen'  => 'required|numeric|min:0|max:100',
+                'items.*.fryer_rasa'                 => 'required|string',
+                'items.*.fryer_tekstur'              => 'required|string',
+                'items.*.fryer_penampakan'           => 'required|string',
+                'items.*.defect_breakage_persen'     => 'nullable|numeric|min:0|max:100',
+                'items.*.defect_cluster_persen'      => 'nullable|numeric|min:0|max:100',
+                'items.*.defect_foldover_persen'     => 'nullable|numeric|min:0|max:100',
+                'items.*.defect_oilsoaked_persen'    => 'nullable|numeric|min:0|max:100',
+                'items.*.defect_gambos_persen'       => 'nullable|numeric|min:0|max:100',
+            ]);
+
+            $messages = array_merge($messages, [
+                'tgl_periksa.required'                        => 'Tanggal kedatangan truk wajib diisi.',
+                'plat_nomor_truk.required'                    => 'Plat nomor truk wajib diisi.',
+                'plat_nomor_truk.min'                         => 'Plat nomor truk minimal 3 karakter.',
+                'sopir_nama.required'                         => 'Nama sopir pengantar wajib diisi.',
+                'jumlah_surat_jalan.required'                 => 'Kuantitas Surat Jalan wajib diisi.',
+                'jumlah_surat_jalan.gt'                       => 'Kuantitas Surat Jalan wajib lebih dari 0 KG.',
+                'jumlah_di_pabrik.required'                   => 'Kuantitas timbangan di pabrik wajib diisi.',
+                'jumlah_di_pabrik.gt'                         => 'Kuantitas timbangan di pabrik wajib lebih dari 0 KG.',
+                'jumlah_sample_kg.required'                   => 'Jumlah sampel QC wajib diisi.',
+                'jumlah_sample_kg.gt'                         => 'Jumlah sampel QC wajib lebih dari 0 KG.',
+                'jumlah_sample_kg.lte'                        => 'Jumlah sampel QC tidak boleh melebihi kuantitas di pabrik.',
+                'lokasi_panen.required'                       => 'Daerah / lokasi panen singkong wajib diisi.',
+                'umur_singkong_bln.min'                       => 'Umur panen singkong minimal 1 bulan.',
+                'umur_singkong_bln.max'                       => 'Umur panen singkong maksimal 36 bulan.',
+                'tgl_panen.required'                          => 'Tanggal panen singkong wajib diisi.',
+                'petugas_qc_nama.required'                    => 'Nama petugas QC pemeriksa wajib diisi.',
+                'items.*.diameter_kurang_4cm_persen.required' => 'Persentase diameter < 4 cm wajib diisi.',
+                'items.*.diameter_lebih_4cm_persen.required'  => 'Persentase diameter >= 4 cm wajib diisi.',
+                'items.*.fryer_rasa.required'                 => 'Hasil uji rasa penggorengan wajib dipilih.',
+                'items.*.fryer_tekstur.required'              => 'Hasil uji tekstur penggorengan wajib dipilih.',
+                'items.*.fryer_penampakan.required'           => 'Hasil uji penampakan penggorengan wajib dipilih.',
+            ]);
+        } elseif ($isMinyak) {
+            $rules = array_merge($rules, [
+                'tgl_periksa'        => 'required|date',
+                'plat_nomor_truk'    => 'required|string|min:3',
+                'sopir_nama'         => 'required|string',
+                'jumlah_surat_jalan' => 'required|numeric|gt:0',
+                'jumlah_di_pabrik'   => 'required|numeric|gt:0',
+                'petugas_qc_nama'    => 'required|string',
+                'items.*.ffa_coa'    => 'nullable|numeric|min:0|max:100',
+                'items.*.ffa_qc'     => 'required|numeric|min:0|max:100',
+            ]);
+
+            $messages = array_merge($messages, [
+                'tgl_periksa.required'        => 'Tanggal kedatangan armada minyak wajib diisi.',
+                'plat_nomor_truk.required'    => 'Plat nomor truk tangki wajib diisi.',
+                'plat_nomor_truk.min'         => 'Plat nomor truk tangki minimal 3 karakter.',
+                'sopir_nama.required'         => 'Nama sopir pengantar wajib diisi.',
+                'jumlah_surat_jalan.required' => 'Kuantitas Surat Jalan wajib diisi.',
+                'jumlah_surat_jalan.gt'       => 'Kuantitas Surat Jalan wajib lebih dari 0.',
+                'jumlah_di_pabrik.required'   => 'Kuantitas timbangan di pabrik wajib diisi.',
+                'jumlah_di_pabrik.gt'         => 'Kuantitas timbangan di pabrik wajib lebih dari 0.',
+                'petugas_qc_nama.required'    => 'Nama petugas QC pemeriksa wajib diisi.',
+                'items.*.ffa_coa.numeric'     => 'Nilai FFA COA harus berupa angka.',
+                'items.*.ffa_coa.min'         => 'Nilai FFA COA minimal 0%.',
+                'items.*.ffa_coa.max'         => 'Nilai FFA COA maksimal 100%.',
+                'items.*.ffa_qc.required'     => 'Nilai FFA cek QC wajib diisi.',
+                'items.*.ffa_qc.numeric'      => 'Nilai FFA cek QC harus berupa angka.',
+                'items.*.ffa_qc.min'          => 'Nilai FFA cek QC minimal 0%.',
+                'items.*.ffa_qc.max'          => 'Nilai FFA cek QC maksimal 100%.',
+                'items.*.qty_reject.min'      => 'Kuantitas reject tidak boleh bernilai negatif.',
+            ]);
+        } elseif ($isPlastik) {
+            $rules = array_merge($rules, [
+                'tgl_periksa'        => 'required|date',
+                'plat_nomor_truk'    => 'required|string|min:3',
+                'sopir_nama'         => 'required|string',
+                'jumlah_surat_jalan' => 'required|numeric|gt:0',
+                'jumlah_di_pabrik'   => 'required|numeric|gt:0',
+                'jumlah_sample_pcs'  => 'nullable|integer|min:1|max:10000',
+                'petugas_qc_nama'    => 'required|string',
+            ]);
+
+            $messages = array_merge($messages, [
+                'tgl_periksa.required'        => 'Tanggal kedatangan armada plastik wajib diisi.',
+                'plat_nomor_truk.required'    => 'Plat nomor truk / mobil box wajib diisi.',
+                'plat_nomor_truk.min'         => 'Plat nomor truk / mobil box minimal 3 karakter.',
+                'sopir_nama.required'         => 'Nama sopir pengantar wajib diisi.',
+                'jumlah_surat_jalan.required' => 'Kuantitas Surat Jalan wajib diisi.',
+                'jumlah_surat_jalan.gt'       => 'Kuantitas Surat Jalan wajib lebih dari 0.',
+                'jumlah_di_pabrik.required'   => 'Kuantitas di pabrik wajib diisi.',
+                'jumlah_di_pabrik.gt'         => 'Kuantitas di pabrik wajib lebih dari 0.',
+                'jumlah_sample_pcs.integer'   => 'Jumlah sampel QC harus berupa bilangan bulat.',
+                'jumlah_sample_pcs.min'       => 'Jumlah sampel QC minimal 1 PCS.',
+                'jumlah_sample_pcs.max'       => 'Jumlah sampel QC maksimal 10.000 PCS.',
+                'petugas_qc_nama.required'    => 'Nama petugas QC pemeriksa wajib diisi.',
+                'items.*.qty_reject.min'      => 'Kuantitas reject tidak boleh bernilai negatif.',
+            ]);
+        } elseif ($isKarton) {
+            $rules = array_merge($rules, [
+                'tgl_periksa'        => 'required|date',
+                'plat_nomor_truk'    => 'required|string|min:3',
+                'sopir_nama'         => 'required|string',
+                'jumlah_surat_jalan' => 'required|numeric|gt:0',
+                'jumlah_di_pabrik'   => 'required|numeric|gt:0',
+                'jumlah_sample_pcs'  => 'nullable|integer|min:1|max:10000',
+                'petugas_qc_nama'    => 'required|string',
+            ]);
+
+            $messages = array_merge($messages, [
+                'tgl_periksa.required'        => 'Tanggal kedatangan armada karton wajib diisi.',
+                'plat_nomor_truk.required'    => 'Plat nomor truk / mobil box wajib diisi.',
+                'plat_nomor_truk.min'         => 'Plat nomor truk / mobil box minimal 3 karakter.',
+                'sopir_nama.required'         => 'Nama sopir pengantar wajib diisi.',
+                'jumlah_surat_jalan.required' => 'Kuantitas Surat Jalan wajib diisi.',
+                'jumlah_surat_jalan.gt'       => 'Kuantitas Surat Jalan wajib lebih dari 0.',
+                'jumlah_di_pabrik.required'   => 'Kuantitas di pabrik wajib diisi.',
+                'jumlah_di_pabrik.gt'         => 'Kuantitas di pabrik wajib lebih dari 0.',
+                'jumlah_sample_pcs.integer'   => 'Jumlah sampel QC harus berupa bilangan bulat.',
+                'jumlah_sample_pcs.min'       => 'Jumlah sampel QC minimal 1 PCS.',
+                'jumlah_sample_pcs.max'       => 'Jumlah sampel QC maksimal 10.000 PCS.',
+                'petugas_qc_nama.required'    => 'Nama petugas QC pemeriksa wajib diisi.',
+                'items.*.qty_reject.min'      => 'Kuantitas reject karton tidak boleh bernilai negatif.',
+            ]);
+        } elseif ($isBahanPenolong) {
+            $rules = array_merge($rules, [
+                'tgl_periksa'        => 'required|date',
+                'plat_nomor_truk'    => 'required|string|min:3',
+                'sopir_nama'         => 'required|string',
+                'jumlah_surat_jalan' => 'required|numeric|gt:0',
+                'jumlah_di_pabrik'   => 'required|numeric|gt:0',
+                'jumlah_sample_gr'   => 'nullable|numeric|gt:0',
+                'tgl_produksi'       => 'nullable|date',
+                'tgl_expired'        => 'nullable|date',
+                'petugas_qc_nama'    => 'required|string',
+            ]);
+
+            $messages = array_merge($messages, [
+                'tgl_periksa.required'        => 'Tanggal kedatangan armada bahan penolong wajib diisi.',
+                'tgl_periksa.date'            => 'Format tanggal kedatangan tidak valid.',
+                'plat_nomor_truk.required'    => 'Plat nomor truk / mobil box wajib diisi.',
+                'plat_nomor_truk.min'         => 'Plat nomor truk / mobil box minimal 3 karakter.',
+                'sopir_nama.required'         => 'Nama sopir pengantar wajib diisi.',
+                'jumlah_surat_jalan.required' => 'Kuantitas Surat Jalan wajib diisi.',
+                'jumlah_surat_jalan.gt'       => 'Kuantitas Surat Jalan wajib lebih dari 0 KG.',
+                'jumlah_di_pabrik.required'   => 'Kuantitas di pabrik wajib diisi.',
+                'jumlah_di_pabrik.gt'         => 'Kuantitas di pabrik wajib lebih dari 0 KG.',
+                'jumlah_sample_gr.gt'         => 'Jumlah sampel QC harus lebih dari 0 gram.',
+                'petugas_qc_nama.required'    => 'Nama petugas QC pemeriksa wajib diisi.',
+                'items.*.qty_reject.min'      => 'Kuantitas reject bahan penolong tidak boleh bernilai negatif.',
+            ]);
+        }
+
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        if ($isSingkong) {
+            $validator->after(function ($validator) use ($request) {
+                $tglPeriksa = (string) $request->input('tgl_periksa', '');
+                $tglPanen = (string) $request->input('tgl_panen', '');
+                if ($tglPeriksa !== '' && $tglPanen !== '') {
+                    $tglDatangDate = substr($tglPeriksa, 0, 10);
+                    if ($tglPanen > $tglDatangDate) {
+                        $validator->errors()->add('tgl_panen', 'Tanggal panen tidak boleh lebih baru dari tanggal kedatangan truk.');
+                    }
+                }
+
+                $items = $request->input('items', []);
+                $hasPahit = false;
+                $hasRejectGrade = false;
+
+                $fisikKeys = [
+                    'kondisi_segar',
+                    'kondisi_busuk',
+                    'kondisi_layu',
+                    'kondisi_berjamur',
+                    'kondisi_basah',
+                    'kondisi_lembek',
+                    'kondisi_terkelupas',
+                ];
+
+                if (is_array($items)) {
+                    foreach ($items as $idx => $item) {
+                        $gross = (float) ($item['qty_timbang_gross'] ?? 0);
+                        $reject = (float) ($item['qty_reject'] ?? 0);
+                        $refraksiKg = isset($item['qty_refraksi'])
+                            ? (float) $item['qty_refraksi']
+                            : ($gross * ((float) ($item['refraksi_persen'] ?? 0)) / 100);
+
+                        if ($gross > 0 && ($refraksiKg + $reject) > $gross) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Total potongan refraksi dan afkir tidak boleh melebihi timbangan kotor (gross).');
+                        }
+
+                        $hasFisik = false;
+                        foreach ($fisikKeys as $key) {
+                            if (!empty($item[$key])) {
+                                $hasFisik = true;
+                                break;
+                            }
+                        }
+                        if (!$hasFisik) {
+                            $validator->errors()->add("items.{$idx}.kondisi_segar", 'Minimal 1 karakteristik fisik batang singkong harus dicentang.');
+                        }
+
+                        $dKurang = (float) ($item['diameter_kurang_4cm_persen'] ?? 0);
+                        $dLebih = (float) ($item['diameter_lebih_4cm_persen'] ?? 0);
+                        $dTotal = $dKurang + $dLebih;
+                        if ($dTotal < 99.5 || $dTotal > 100.5) {
+                            $validator->errors()->add("items.{$idx}.diameter_lebih_4cm_persen", 'Total persentase diameter (< 4 cm dan >= 4 cm) harus berjumlah 100% (toleransi 0.5%).');
+                        }
+
+                        $totalDefect = (float) ($item['defect_breakage_persen'] ?? 0)
+                            + (float) ($item['defect_cluster_persen'] ?? 0)
+                            + (float) ($item['defect_foldover_persen'] ?? 0)
+                            + (float) ($item['defect_oilsoaked_persen'] ?? 0)
+                            + (float) ($item['defect_gambos_persen'] ?? 0);
+                        if ($totalDefect > 100) {
+                            $validator->errors()->add("items.{$idx}.defect_breakage_persen", 'Total persentase defect penggorengan tidak boleh melebihi 100%.');
+                        }
+
+                        if (($item['fryer_rasa'] ?? '') === 'PAHIT') {
+                            $hasPahit = true;
+                        }
+                        if (($item['grade_cd'] ?? '') === 'REJECT') {
+                            $hasRejectGrade = true;
+                        }
+                    }
+                }
+
+                $kesimpulan = strtoupper((string) $request->input('kesimpulan_qc', 'TERIMA'));
+                $adaCemaran = (string) $request->input('bebas_cemaran_st', '1') === '0';
+
+                if ($kesimpulan === 'TERIMA' && ($hasPahit || $adaCemaran)) {
+                    $validator->errors()->add('kesimpulan_qc', 'Singkong berasa PAHIT atau armada tercemar najis dilarang diterima (wajib TOLAK).');
+                }
+
+                if ($kesimpulan === 'TOLAK' || $hasRejectGrade) {
+                    $catatan = trim((string) $request->input('catatan_umum', ''));
+                    if (mb_strlen($catatan) < 5) {
+                        $validator->errors()->add('catatan_umum', 'Keputusan TOLAK / REJECT wajib menyertakan alasan penolakan minimal 5 karakter.');
+                    }
+                }
+            });
+        } elseif ($isMinyak) {
+            $validator->after(function ($validator) use ($request) {
+                $items = $request->input('items', []);
+                $hasRejectQty = false;
+
+                if (is_array($items)) {
+                    foreach ($items as $idx => $item) {
+                        $gross = (float) ($item['qty_timbang_gross'] ?? 0);
+                        $reject = (float) ($item['qty_reject'] ?? 0);
+
+                        if ($reject < 0) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject tidak boleh bernilai negatif.');
+                        } elseif ($gross > 0 && $reject > $gross) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject tidak boleh melebihi timbangan gross.');
+                        }
+
+                        if ($reject > 0) {
+                            $hasRejectQty = true;
+                        }
+                    }
+                }
+
+                $kesimpulan = strtoupper((string) ($request->input('kesimpulan_qc') ?: $request->input('minyak_kesimpulan', 'TERIMA')));
+                $adaCemaran = (string) $request->input('bebas_cemaran_st', '1') === '0';
+
+                if ($kesimpulan === 'TERIMA' && $adaCemaran) {
+                    $validator->errors()->add('kesimpulan_qc', 'Armada yang terindikasi ada cemaran atau najis dilarang diterima (wajib TOLAK).');
+                }
+
+                if ($kesimpulan === 'TOLAK' || $hasRejectQty) {
+                    $catatan = trim((string) ($request->input('catatan_umum') ?: $request->input('minyak_komentar', '')));
+                    if (mb_strlen($catatan) < 5) {
+                        $validator->errors()->add('catatan_umum', 'Keputusan TOLAK atau adanya qty reject wajib menyertakan catatan alasan minimal 5 karakter.');
+                    }
+                }
+            });
+        } elseif ($isPlastik) {
+            $validator->after(function ($validator) use ($request) {
+                $items = $request->input('items', []);
+                $hasRejectQty = false;
+
+                if (is_array($items)) {
+                    foreach ($items as $idx => $item) {
+                        $gross = (float) ($item['qty_timbang_gross'] ?? 0);
+                        $reject = (float) ($item['qty_reject'] ?? 0);
+
+                        if ($reject < 0) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject plastik tidak boleh bernilai negatif.');
+                        } elseif ($gross > 0 && $reject > $gross) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject plastik tidak boleh melebihi kuantitas gross.');
+                        }
+
+                        if ($reject > 0) {
+                            $hasRejectQty = true;
+                        }
+
+                        $ketebalanRaw = trim((string) ($item['ketebalan_analisa'] ?? ''));
+                        if ($ketebalanRaw !== '' && preg_match('/-?\d+(?:[.,]\d+)?/', $ketebalanRaw, $m)) {
+                            $ketebalanNum = (float) str_replace(',', '.', $m[0]);
+                            if ($ketebalanNum < 0 || $ketebalanNum > 10) {
+                                $validator->errors()->add("items.{$idx}.ketebalan_analisa", 'Nilai ketebalan mikrometer plastik tidak boleh negatif atau melebihi 10 mm.');
+                            }
+                        }
+                    }
+                }
+
+                $kesimpulan = strtoupper((string) ($request->input('kesimpulan_qc') ?: $request->input('plastik_kesimpulan', 'TERIMA')));
+                $adaCemaran = (string) $request->input('bebas_cemaran_st', '1') === '0';
+
+                if ($kesimpulan === 'TERIMA' && $adaCemaran) {
+                    $validator->errors()->add('kesimpulan_qc', 'Armada yang terindikasi ada cemaran atau najis dilarang diterima (wajib TOLAK).');
+                }
+
+                if ($kesimpulan === 'TOLAK' || $hasRejectQty) {
+                    $catatan = trim((string) ($request->input('catatan_umum') ?: $request->input('plastik_komentar', '')));
+                    if (mb_strlen($catatan) < 5) {
+                        $validator->errors()->add('catatan_umum', 'Keputusan TOLAK atau adanya qty reject wajib menyertakan catatan alasan minimal 5 karakter.');
+                    }
+                }
+            });
+        } elseif ($isKarton) {
+            $validator->after(function ($validator) use ($request) {
+                $items = $request->input('items', []);
+                $hasRejectQty = false;
+                $totalGross = 0.0;
+                $totalReject = 0.0;
+
+                if (is_array($items)) {
+                    foreach ($items as $idx => $item) {
+                        $gross = (float) ($item['qty_timbang_gross'] ?? 0);
+                        $reject = (float) ($item['qty_reject'] ?? 0);
+                        $totalGross += $gross;
+                        $totalReject += $reject;
+
+                        if ($reject < 0) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject karton tidak boleh bernilai negatif.');
+                        } elseif ($gross > 0 && $reject > $gross) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject karton tidak boleh melebihi kuantitas gross.');
+                        }
+
+                        if ($reject > 0) {
+                            $hasRejectQty = true;
+                        }
+
+                        foreach ([
+                            'dimensi_panjang_analisa' => 'Panjang',
+                            'dimensi_lebar_analisa'   => 'Lebar',
+                            'dimensi_tinggi_analisa'  => 'Tinggi',
+                        ] as $dimKey => $dimLabel) {
+                            $dimRaw = trim((string) ($item[$dimKey] ?? ''));
+                            if ($dimRaw !== '' && preg_match('/-?\d+(?:[.,]\d+)?/', $dimRaw, $m)) {
+                                $dimNum = (float) str_replace(',', '.', $m[0]);
+                                if ($dimNum < 0) {
+                                    $validator->errors()->add("items.{$idx}.{$dimKey}", "Nilai dimensi {$dimLabel} karton tidak boleh bernilai negatif.");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if ($totalGross > 0 && $totalReject > $totalGross) {
+                    $validator->errors()->add('items.0.qty_reject', 'Total kuantitas reject karton tidak boleh melebihi total kuantitas gross.');
+                }
+
+                $kesimpulan = strtoupper((string) ($request->input('kesimpulan_qc') ?: $request->input('karton_kesimpulan', 'TERIMA')));
+                $adaCemaran = (string) $request->input('bebas_cemaran_st', '1') === '0';
+
+                if ($kesimpulan === 'TERIMA' && $adaCemaran) {
+                    $validator->errors()->add('kesimpulan_qc', 'Armada yang terindikasi ada cemaran atau najis dilarang diterima (wajib TOLAK).');
+                }
+
+                if ($kesimpulan === 'TOLAK' || $hasRejectQty) {
+                    $catatan = trim((string) ($request->input('catatan_umum') ?: $request->input('karton_komentar', '')));
+                    if (mb_strlen($catatan) < 5) {
+                        $validator->errors()->add('catatan_umum', 'Keputusan TOLAK atau adanya qty reject wajib menyertakan catatan alasan minimal 5 karakter.');
+                    }
+                }
+            });
+        } elseif ($isBahanPenolong) {
+            $validator->after(function ($validator) use ($request) {
+                $tglProduksi = trim((string) $request->input('tgl_produksi', ''));
+                $tglExpired = trim((string) $request->input('tgl_expired', ''));
+                if ($tglProduksi !== '' && $tglExpired !== '' && $tglExpired < $tglProduksi) {
+                    $validator->errors()->add('tgl_expired', 'Tanggal kedaluwarsa tidak boleh lebih awal dari tanggal produksi.');
+                }
+
+                $items = $request->input('items', []);
+                $hasRejectQty = false;
+
+                if (is_array($items)) {
+                    foreach ($items as $idx => $item) {
+                        $gross = (float) ($item['qty_timbang_gross'] ?? 0);
+                        $reject = (float) ($item['qty_reject'] ?? 0);
+
+                        if ($reject < 0) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject bahan penolong tidak boleh bernilai negatif.');
+                        } elseif ($gross > 0 && $reject > $gross) {
+                            $validator->errors()->add("items.{$idx}.qty_reject", 'Kuantitas reject bahan penolong tidak boleh melebihi kuantitas gross.');
+                        }
+
+                        if ($reject > 0) {
+                            $hasRejectQty = true;
+                        }
+                    }
+                }
+
+                $kesimpulan = strtoupper((string) ($request->input('kesimpulan_qc') ?: $request->input('bp_kesimpulan', 'TERIMA')));
+                $adaCemaran = (string) $request->input('bebas_cemaran_st', '1') === '0';
+
+                if ($kesimpulan === 'TERIMA' && $adaCemaran) {
+                    $validator->errors()->add('kesimpulan_qc', 'Armada yang terindikasi ada cemaran atau najis dilarang diterima (wajib TOLAK).');
+                }
+
+                if ($kesimpulan === 'TOLAK' || $hasRejectQty) {
+                    $catatan = trim((string) ($request->input('catatan_umum') ?: $request->input('bp_komentar', '')));
+                    if (mb_strlen($catatan) < 5) {
+                        $validator->errors()->add('catatan_umum', 'Keputusan TOLAK atau adanya qty reject wajib menyertakan catatan alasan minimal 5 karakter.');
+                    }
+                }
+            });
+        }
+
+        $validator->validate();
     }
 }

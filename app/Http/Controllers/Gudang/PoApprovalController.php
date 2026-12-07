@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Gudang\DatPoHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Services\Gudang\PoService;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
@@ -100,6 +102,249 @@ class PoApprovalController extends Controller
             'statusFilter',
             'activeView'
         ));
+    }
+
+    /**
+     * Halaman Khusus Atasan: Monitoring Real-Time Selisih Produksi vs Gudang
+     */
+    public function selisihProduksiPage(): View
+    {
+        $selisihProduksi = $this->getSelisihProduksiData();
+        $perusahaans = DB::table('mst_gudang')
+            ->where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereIn('tipe_gudang_cd', ['Pusat', 'Cabang', 'Anak Perusahaan'])
+            ->orderBy('gudang_id')
+            ->get(['gudang_cd', 'gudang_nm', 'tipe_gudang_cd']);
+
+        return view('approval.po.selisih_produksi', compact('selisihProduksi', 'perusahaans'));
+    }
+
+    public function selisihProduksi(): JsonResponse
+    {
+        return response()->json([
+            'status'    => 'success',
+            'data'      => $this->getSelisihProduksiData(),
+            'synced_at' => now()->format('H:i:s'),
+        ]);
+    }
+
+    public function tandaiSelisihDitinjau(Request $request, int $outputId): JsonResponse
+    {
+        $validated = $request->validate([
+            'atasan_catatan' => 'nullable|string|max:500',
+        ]);
+
+        $reviewer = Auth::user()?->name ?? 'Pimpinan';
+        $updated = DB::table('dat_produksi_dtl')
+            ->where('output_id', $outputId)
+            ->where('deleted_st', false)
+            ->update([
+                'atasan_reviewed_st' => true,
+                'atasan_reviewed_by' => $reviewer,
+                'atasan_reviewed_at' => now(),
+                'atasan_catatan'     => !empty($validated['atasan_catatan']) ? trim($validated['atasan_catatan']) : null,
+            ]);
+
+        if (!$updated) {
+            return response()->json(['status' => 'error', 'message' => 'Item tidak ditemukan.'], 404);
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Item selisih ditandai sudah ditinjau oleh Pimpinan.',
+            'data'    => $this->getSelisihProduksiData(),
+        ]);
+    }
+
+    private function getSelisihProduksiData(): array
+    {
+        $baseQuery = DB::table('dat_produksi_dtl as d')
+            ->join('dat_produksi_hdr as h', 'h.produksi_id', '=', 'd.produksi_id')
+            ->leftJoin('mst_barang as b', 'b.barang_id', '=', 'd.barang_id')
+            ->leftJoin('mst_gudang as g', 'g.gudang_id', '=', 'h.gudang_id')
+            ->where('h.deleted_st', false)
+            ->where('d.deleted_st', false)
+            ->where(function ($q) {
+                $q->whereRaw('ABS(COALESCE(d.selisih_qty, 0)) > 0.0001')
+                  ->orWhere('d.verif_status', 'REVISI');
+            });
+
+        $summary = (clone $baseQuery)->selectRaw("
+            SUM(CASE WHEN COALESCE(d.atasan_reviewed_st, false) = false THEN 1 ELSE 0 END) as total_item,
+            SUM(CASE WHEN COALESCE(d.atasan_reviewed_st, false) = false AND d.verif_status = 'REVISI' THEN 1 ELSE 0 END) as total_revisi,
+            COALESCE(SUM(CASE WHEN COALESCE(d.atasan_reviewed_st, false) = false AND d.verif_status = 'VERIFIED' THEN COALESCE(d.selisih_qty, 0) ELSE 0 END), 0) as net_selisih_kg,
+            SUM(CASE WHEN COALESCE(d.atasan_reviewed_st, false) = true THEN 1 ELSE 0 END) as total_reviewed
+        ")->first();
+
+        $rawRows = (clone $baseQuery)
+            ->leftJoin('dat_pakai_hdr as pk', 'pk.pakai_id', '=', 'h.pakai_id')
+            ->select([
+                'd.output_id',
+                'h.produksi_id',
+                'h.produksi_no',
+                'h.produksi_tgl',
+                'h.shift_cd',
+                'h.lokasi_pabrik',
+                'h.lini_produksi',
+                'h.batch_wip_no',
+                'h.catatan_txt as prod_catatan',
+                'h.created_by as prod_created_by',
+                'h.created_at as prod_created_at',
+                'h.pakai_id',
+                'pk.pakai_no',
+                'pk.pakai_tgl',
+                'pk.status_st as pakai_status',
+                'pk.created_by as pakai_created_by',
+                'pk.created_at as pakai_created_at',
+                'g.gudang_nm',
+                'b.barang_nm',
+                'b.barang_cd',
+                'd.batch_no',
+                'd.satuan_cd',
+                'd.qty_hasil',
+                'd.qty_kg',
+                'd.qty_terima_gudang',
+                'd.selisih_qty',
+                'd.verif_status',
+                'd.verif_catatan',
+                'd.verif_by',
+                'd.verif_at',
+                'd.atasan_reviewed_st',
+                'd.atasan_reviewed_by',
+                'd.atasan_reviewed_at',
+                'd.atasan_catatan',
+            ])
+            ->orderByRaw('COALESCE(d.atasan_reviewed_st, false) ASC')
+            ->orderByDesc('h.produksi_tgl')
+            ->orderByDesc('d.verif_at')
+            ->orderByDesc('d.output_id')
+            ->limit(50)
+            ->get();
+
+        $userIds = $rawRows->pluck('prod_created_by')
+            ->merge($rawRows->pluck('pakai_created_by'))
+            ->filter(fn($v) => is_numeric($v))
+            ->map(fn($v) => (int) $v)
+            ->unique()
+            ->values();
+        $userMap = $userIds->isNotEmpty()
+            ? DB::table('users')->whereIn('id', $userIds)->pluck('name', 'id')->toArray()
+            : [];
+
+        $pakaiIds = $rawRows->pluck('pakai_id')->filter()->unique()->values();
+        $pakaiItemsMap = [];
+        if ($pakaiIds->isNotEmpty()) {
+            $pakaiDtls = DB::table('dat_pakai_dtl as pd')
+                ->join('mst_barang as pb', 'pb.barang_id', '=', 'pd.barang_id')
+                ->leftJoin('mst_satuan as ps', 'ps.satuan_id', '=', 'pb.satuan_dasar_id')
+                ->whereIn('pd.pakai_id', $pakaiIds)
+                ->where('pd.deleted_st', false)
+                ->select('pd.pakai_id', 'pb.barang_nm', 'pd.batch_no', 'pd.qty_keluar', 'ps.satuan_cd')
+                ->get();
+            foreach ($pakaiDtls as $pd) {
+                $q = (float) ($pd->qty_keluar ?? 0);
+                $pakaiItemsMap[$pd->pakai_id][] = [
+                    'nama'  => $pd->barang_nm,
+                    'batch' => $pd->batch_no ?: '-',
+                    'qty'   => number_format($q, fmod($q, 1) === 0.0 ? 0 : 2, ',', '.'),
+                    'sat'   => strtoupper($pd->satuan_cd ?: 'KG'),
+                ];
+            }
+        }
+
+        $prodIds = $rawRows->pluck('produksi_id')->filter()->unique()->values();
+        $docOutputsMap = [];
+        if ($prodIds->isNotEmpty()) {
+            $allDocDtls = DB::table('dat_produksi_dtl as od')
+                ->leftJoin('mst_barang as ob', 'ob.barang_id', '=', 'od.barang_id')
+                ->whereIn('od.produksi_id', $prodIds)
+                ->where('od.deleted_st', false)
+                ->select('od.output_id', 'od.produksi_id', 'ob.barang_nm', 'od.satuan_cd', 'od.qty_hasil', 'od.qty_kg', 'od.qty_terima_gudang', 'od.selisih_qty', 'od.verif_status')
+                ->orderBy('od.output_id')
+                ->get();
+            foreach ($allDocDtls as $od) {
+                $qs = (float) ($od->qty_hasil > 0 ? $od->qty_hasil : $od->qty_kg);
+                $qt = $od->qty_terima_gudang !== null ? (float) $od->qty_terima_gudang : null;
+                $docOutputsMap[$od->produksi_id][] = [
+                    'output_id'    => (int) $od->output_id,
+                    'barang_nm'    => $od->barang_nm ?? '-',
+                    'satuan'       => strtoupper(trim((string) ($od->satuan_cd ?: 'KG'))),
+                    'qty_setor'    => $qs,
+                    'qty_terima'   => $qt,
+                    'selisih'      => (float) ($od->selisih_qty ?? 0),
+                    'verif_status' => $od->verif_status ?? 'PENDING',
+                ];
+            }
+        }
+
+        $resolveName = function ($raw) use ($userMap): string {
+            if (is_numeric($raw) && isset($userMap[(int) $raw])) {
+                return (string) $userMap[(int) $raw];
+            }
+            return $raw ? (string) $raw : 'Operator';
+        };
+
+        $rows = $rawRows->map(function ($r) use ($resolveName, $pakaiItemsMap, $docOutputsMap) {
+                $qtySetor = (float) ($r->qty_hasil > 0 ? $r->qty_hasil : $r->qty_kg);
+                $qtyTerima = $r->qty_terima_gudang !== null ? (float) $r->qty_terima_gudang : null;
+                $selisih = (float) ($r->selisih_qty ?? 0);
+                $sat = strtoupper(trim((string) ($r->satuan_cd ?: 'KG')));
+                $rawLoc = strtoupper(trim((string) ($r->lokasi_pabrik ?? 'MFI')));
+                if (in_array($rawLoc, ['BMB', 'TIMUR', 'CV-BMB', 'BAHTERA'], true)) {
+                    $pabrikCd = 'BMB';
+                } elseif ($rawLoc === '' || $rawLoc === 'BARAT') {
+                    $pabrikCd = 'MFI';
+                } else {
+                    $pabrikCd = $rawLoc;
+                }
+
+                return [
+                    'output_id'        => (int) $r->output_id,
+                    'produksi_id'      => (int) $r->produksi_id,
+                    'produksi_no'      => $r->produksi_no,
+                    'produksi_tgl'     => $r->produksi_tgl ? Carbon::parse($r->produksi_tgl)->format('d/m/Y') : '-',
+                    'shift_cd'         => $r->shift_cd ?: '-',
+                    'pabrik_cd'        => $pabrikCd,
+                    'lini'             => trim(str_ireplace('PRODUKSI', '', (string) ($r->lini_produksi ?? ''))) ?: '-',
+                    'gudang_nm'        => $r->gudang_nm ?? '-',
+                    'barang_nm'        => $r->barang_nm ?? '-',
+                    'barang_cd'        => $r->barang_cd ?? '',
+                    'batch_no'         => $r->batch_no ?: ($r->batch_wip_no ?: 'BELUM TERBIT'),
+                    'satuan'           => $sat,
+                    'qty_setor'        => $qtySetor,
+                    'qty_terima'       => $qtyTerima,
+                    'selisih'          => $selisih,
+                    'verif_status'     => $r->verif_status ?? 'VERIFIED',
+                    'verif_catatan'    => $r->verif_catatan ?? '',
+                    'verif_by'         => $r->verif_by ?? '',
+                    'verif_at'         => $r->verif_at ? Carbon::parse($r->verif_at)->format('d/m/Y H:i') : '',
+                    'prod_by'          => $resolveName($r->prod_created_by),
+                    'prod_at'          => $r->prod_created_at ? Carbon::parse($r->prod_created_at)->format('d/m/Y H:i') : '',
+                    'prod_catatan'     => $r->prod_catatan ?? '',
+                    'pakai_no'         => $r->pakai_no ?? '',
+                    'pakai_tgl'        => $r->pakai_tgl ? Carbon::parse($r->pakai_tgl)->format('d/m/Y') : '',
+                    'pakai_status'     => $r->pakai_status ?? '',
+                    'pakai_by'         => $r->pakai_no ? $resolveName($r->pakai_created_by) : '',
+                    'pakai_at'         => $r->pakai_created_at ? Carbon::parse($r->pakai_created_at)->format('d/m/Y H:i') : '',
+                    'pakai_items'      => $r->pakai_id ? ($pakaiItemsMap[$r->pakai_id] ?? []) : [],
+                    'doc_outputs'      => $docOutputsMap[$r->produksi_id] ?? [],
+                    'atasan_reviewed'  => (bool) ($r->atasan_reviewed_st ?? false),
+                    'atasan_by'        => $r->atasan_reviewed_by ?? '',
+                    'atasan_at'        => $r->atasan_reviewed_at ? Carbon::parse($r->atasan_reviewed_at)->format('d/m/Y H:i') : '',
+                    'atasan_catatan'   => $r->atasan_catatan ?? '',
+                ];
+            })
+            ->values()
+            ->all();
+
+        return [
+            'rows'           => $rows,
+            'total_item'     => (int) ($summary->total_item ?? 0),
+            'total_revisi'   => (int) ($summary->total_revisi ?? 0),
+            'total_reviewed' => (int) ($summary->total_reviewed ?? 0),
+            'net_selisih_kg' => round((float) ($summary->net_selisih_kg ?? 0), 2),
+        ];
     }
 
     /**

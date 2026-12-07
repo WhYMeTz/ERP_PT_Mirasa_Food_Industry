@@ -321,7 +321,7 @@
                         </div>
                     </div>
 
-                    <select name="po_id" id="poSelect" class="form-control" onchange="onPoSelected(this)" style="font-weight: 700;">
+                    <select name="po_id" id="poSelect" class="form-control" data-po-sync-url="{{ route('qc.inbound.ajax_open_pos') }}" data-komoditas="ALL" onchange="onPoSelected(this)" style="font-weight: 700;">
                         <option value="">-- Tanpa PO / Kiriman Langsung --</option>
                         @foreach ($pos as $p)
                             @php
@@ -802,6 +802,7 @@
                 netto: {{ (float) ($parentQc->details->first()?->qty_netto_lolos ?? 0) }},
             } @else null @endif,
         };
+        window.poDataMap = window.qcConfig.poList;
     </script>
     <script src="{{ asset('js/gudang/qc/singkong/singkong.js') }}?v={{ filemtime(public_path('js/gudang/qc/singkong/singkong.js')) }}"></script>
     <script src="{{ asset('js/gudang/qc/minyak/minyak.js') }}?v={{ filemtime(public_path('js/gudang/qc/minyak/minyak.js')) }}"></script>
@@ -809,5 +810,6 @@
     <script src="{{ asset('js/gudang/qc/karton/karton.js') }}?v={{ filemtime(public_path('js/gudang/qc/karton/karton.js')) }}"></script>
     <script src="{{ asset('js/gudang/qc/bahan-penolong/bahan-penolong.js') }}?v={{ filemtime(public_path('js/gudang/qc/bahan-penolong/bahan-penolong.js')) }}"></script>
     <script src="{{ asset('js/gudang/qc/mobile/qc-create.js') }}?v={{ filemtime(public_path('js/gudang/qc/mobile/qc-create.js')) }}"></script>
+    <script src="{{ asset('js/gudang/qc/mobile/qc-po-sync.js') }}?v={{ filemtime(public_path('js/gudang/qc/mobile/qc-po-sync.js')) }}"></script>
 @endpush
 @endsection

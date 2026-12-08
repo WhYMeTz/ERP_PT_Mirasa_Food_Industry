@@ -1292,7 +1292,7 @@ class PackagingService
     /**
      * Mengambil laporan bulanan konsolidasi HPP Pengemasan (Packaging) per Hari (1 s/d 31).
      */
-    public function getMonthlyReport(int $year, int $month, ?int $barangJadiId = null): array
+    public function getMonthlyReport(int $year, int $month, ?int $barangJadiId = null, ?string $pabrikFilter = null, ?string $shiftFilter = null): array
     {
         $startDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $endDate = Carbon::createFromDate($year, $month, 1)->endOfMonth();
@@ -1313,6 +1313,24 @@ class PackagingService
         }
 
         $records = $query->orderBy('pack_tgl', 'asc')->orderBy('pack_id', 'asc')->get();
+
+        $pabrikNorm = strtoupper(trim((string) ($pabrikFilter ?? '')));
+        if (in_array($pabrikNorm, ['MFI', 'BMB'], true)) {
+            $records = $records->filter(function ($r) use ($pabrikNorm) {
+                $gCd = strtoupper((string) ($r->gudang?->gudang_cd ?? ''));
+                $gNm = strtoupper((string) ($r->gudang?->gudang_nm ?? ''));
+                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
+                return $pabrikNorm === 'BMB' ? $isBmb : !$isBmb;
+            });
+        }
+
+        $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
+        if (in_array($shiftNorm, ['A', 'B'], true)) {
+            $records = $records->filter(function ($r) use ($shiftNorm) {
+                $sc = strtoupper(trim((string) ($r->shift ?? '')));
+                return $sc === $shiftNorm || str_contains($sc, $shiftNorm);
+            });
+        }
 
         $monthNames = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1819,9 +1837,9 @@ class PackagingService
     /**
      * Mengambil laporan tahunan konsolidasi HPP Pengemasan (Packaging) per Bulan (Januari s/d Desember).
      */
-    public function getYearlyReport(int $year, ?int $barangJadiId = null): array
+    public function getYearlyReport(int $year, ?int $barangJadiId = null, ?string $pabrikFilter = null, ?string $shiftFilter = null): array
     {
-        $query = DatPackagingHdr::with(['barangJadi'])
+        $query = DatPackagingHdr::with(['barangJadi', 'gudang'])
             ->whereYear('pack_tgl', $year)
             ->where('deleted_st', false)
             ->where('status_cd', 'POSTED');
@@ -1831,6 +1849,24 @@ class PackagingService
         }
 
         $allRecords = $query->orderBy('pack_tgl', 'asc')->get();
+
+        $pabrikNorm = strtoupper(trim((string) ($pabrikFilter ?? '')));
+        if (in_array($pabrikNorm, ['MFI', 'BMB'], true)) {
+            $allRecords = $allRecords->filter(function ($r) use ($pabrikNorm) {
+                $gCd = strtoupper((string) ($r->gudang?->gudang_cd ?? ''));
+                $gNm = strtoupper((string) ($r->gudang?->gudang_nm ?? ''));
+                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
+                return $pabrikNorm === 'BMB' ? $isBmb : !$isBmb;
+            });
+        }
+
+        $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
+        if (in_array($shiftNorm, ['A', 'B'], true)) {
+            $allRecords = $allRecords->filter(function ($r) use ($shiftNorm) {
+                $sc = strtoupper(trim((string) ($r->shift ?? '')));
+                return $sc === $shiftNorm || str_contains($sc, $shiftNorm);
+            });
+        }
 
         $monthNames = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',

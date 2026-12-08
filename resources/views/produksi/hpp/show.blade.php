@@ -19,7 +19,7 @@
                 </p>
             </div>
             <div style="text-align: right;">
-                <strong style="font-size: 1.05rem; color: #0284c7; display: block;">LEMBAR BUKTI HASIL PRODUKSI &amp; HARGA POKOK (HPP)</strong>
+                <strong style="font-size: 1.05rem; color: #0f172a; display: block;">LEMBAR BUKTI HASIL PRODUKSI &amp; HARGA POKOK (HPP)</strong>
                 <span style="font-family: monospace; font-size: 0.9rem; font-weight: 700;">{{ $produksi->produksi_no }}</span>
             </div>
         </div>
@@ -46,21 +46,17 @@
 
         <div class="show-actions">
             @if(!$produksi->is_hpp_final)
-                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $produksi->produksi_id]) }}" class="btn-print-doc" style="background: #0284c7; color: #fff; text-decoration: none; border-color: #0369a1; font-weight: 600;">
+                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $produksi->produksi_id]) }}" class="btn-print-doc" style="background: #0f172a; color: #fff; text-decoration: none; border-color: #0f172a; font-weight: 600;">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span>Kalkulasi HPP</span>
                 </a>
             @endif
             @if(Auth::user()?->canCreateProduksi() && (in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']) || empty($produksi->batch_wip_no)))
-                <button type="button" onclick="openModalAssignBatch()" class="btn-print-doc" style="background: #f59e0b; color: #fff; text-decoration: none; border-color: #d97706; font-weight: 600;">
+                <button type="button" onclick="openModalAssignBatch()" class="btn-print-doc" style="background: #0f172a; color: #fff; text-decoration: none; border-color: #0f172a; font-weight: 600;">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                     <span>Beri Nomor Batch</span>
                 </button>
             @endif
-            <a href="{{ route('produksi.hpp.terpadu', $produksi->produksi_id) }}" class="btn-print-doc" style="background: #0284c7; color: #fff; text-decoration: none; border-color: #0369a1; font-weight: 600;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Lembar HPP Terpadu</span>
-            </a>
             <button type="button" onclick="window.print()" class="btn-print-doc">
                 <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Lembar HPP</span>
@@ -186,7 +182,7 @@
                         Rp {{ number_format($produksi->total_biaya_produksi, 0, ',', '.') }}
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                 </div>
             </div>
@@ -210,7 +206,7 @@
             </div>
             <div class="executive-stat-subtext">
                 @if ($produksi->total_berko_qty > 0)
-                    Termasuk Berko: <strong style="color: #b45309;">{{ number_format($produksi->total_berko_qty, 1, ',', '.') }} kg</strong> ({{ number_format($produksi->berko_persen, 1) }}%)
+                    Termasuk Berko: <strong style="color: #0f172a;">{{ number_format($produksi->total_berko_qty, 1, ',', '.') }} kg</strong> ({{ number_format($produksi->berko_persen, 1) }}%)
                 @elseif ($produksi->qty_karton)
                     {{ number_format($produksi->qty_karton, 0, ',', '.') }} Karton / Box Jadi Tersimpan
                 @else
@@ -245,14 +241,14 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: {{ $activeRendemenColor }};">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         {{ $isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit' }}
                     </span>
-                    <div class="executive-stat-value" style="color: {{ $activeRendemenColor }};">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($activeRendemen, 2, ',', '.') }}%
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: {{ $activeRendemenBg }}; color: {{ $activeRendemenColor }};">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     @if($activeRendemenLolos)
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     @elseif($activeRendemenWarning)
@@ -275,14 +271,14 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #059669;">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         {{ $produksi->is_hpp_final ? 'HPP Riil per Kg' : 'Estimasi HPP per Kg' }}
                     </span>
-                    <div class="executive-stat-value" style="color: #059669;">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         Rp {{ number_format($produksi->hpp_per_kg, 2, ',', '.') }}
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #ecfdf5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
@@ -298,7 +294,7 @@
         <div class="card-enterprise" style="margin-bottom: 0;">
             <div class="card-enterprise-header">
                 <div class="card-enterprise-title">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Parameter Operasional</span>
                 </div>
                 @if ($produksi->shift_cd)
@@ -322,7 +318,7 @@
                     </tr>
                     <tr>
                         <td class="label-col">Varietas Singkong (RM)</td>
-                        <td class="value-col" style="color: #0284c7; font-weight: 600;">
+                        <td class="value-col" style="color: #0f172a; font-weight: 600;">
                             {{ !empty($produksi->varietas_singkong) ? $produksi->varietas_singkong : 'Standar Pabrik (STP / MGU)' }}
                         </td>
                     </tr>
@@ -365,7 +361,7 @@
                         <td class="label-col">Dokumen Bahan Baku (BPPB)</td>
                         <td class="value-col">
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                                <a href="{{ route('gudang.pemakaian.show', $produksi->pakai_id) }}" style="color: #0284c7; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat Dokumen Pengeluaran Gudang (BPPB)">
+                                <a href="{{ route('gudang.pemakaian.show', $produksi->pakai_id) }}" style="color: #0f172a; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat Dokumen Pengeluaran Gudang (BPPB)">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                     <span>{{ $produksi->pemakaianBahan->pakai_no }}</span>
                                 </a>
@@ -384,7 +380,7 @@
                     <tr>
                         <td class="label-col">Hasil Berko</td>
                         <td class="value-col">
-                            <span style="font-weight: 700; color: #b45309;">{{ number_format($hppBerkoQty, 2, ',', '.') }} kg</span>
+                            <span style="font-weight: 700; color: #0f172a;">{{ number_format($hppBerkoQty, 2, ',', '.') }} kg</span>
                             @if($produksi->berko_persen > 0)
                                 <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.25rem;">({{ number_format($produksi->berko_persen, 1, ',', '.') }}%)</span>
                             @endif
@@ -404,7 +400,7 @@
         <div class="card-enterprise" style="margin-bottom: 0;">
             <div class="card-enterprise-header">
                 <div class="card-enterprise-title">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #059669;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                     <span>Identitas Batch &amp; Gudang</span>
                 </div>
                 <span class="badge-batch-pill">
@@ -424,7 +420,7 @@
                                     BELUM TERBIT {{ $isIfm ? '(Buffer Stock IFM)' : '' }}
                                 </span>
                             @else
-                                <span style="color: #0284c7;">{{ $produksi->batch_wip_no ?: '-' }}</span>
+                                <span style="color: #0f172a;">{{ $produksi->batch_wip_no ?: '-' }}</span>
                             @endif
                         </td>
                     </tr>
@@ -445,7 +441,7 @@
                     @endif
                     <tr>
                         <td class="label-col">Estimasi Exp Date</td>
-                        <td class="value-col" style="color: #059669; font-weight: 700;">
+                        <td class="value-col" style="color: #0f172a; font-weight: 700;">
                             {{ $expDate }}
                         </td>
                     </tr>
@@ -493,7 +489,7 @@
         <div id="pane-output" class="prod-tab-pane active">
             <div class="prod-tab-pane-header">
                 <div class="prod-tab-pane-title">
-                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #059669;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                     <span>Rincian Hasil Timbangan Barang Jadi (WIP Output)</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -542,6 +538,9 @@
 
                                 return sprintf('%d_%010.2f', $tier, 1000000 - (float)$out->qty_kg);
                             })->values() : collect();
+
+                            $fmtRpExact = fn(float $val): string => number_format($val, 2, ',', '.');
+                            $sumOutputNilai = (float) $sortedOutputs->sum(fn($o) => (float) $o->total_nilai);
                         @endphp
                         @forelse ($sortedOutputs as $idx => $out)
                             @php
@@ -601,13 +600,13 @@
                                 <td style="text-align: right; font-family: monospace; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                     Rp {{ number_format($out->hpp_satuan, 2, ',', '.') }}
                                 </td>
-                                <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
-                                    Rp {{ number_format($out->total_nilai, 0, ',', '.') }}
+                                <td style="text-align: right; font-weight: 700; color: #0f172a; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                                    Rp {{ $fmtRpExact((float) $out->total_nilai) }}
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" style="text-align: center; padding: 2rem; color: #94a3b8;">
+                                <td colspan="8" style="text-align: center; padding: 2rem; color: #94a3b8;">
                                     Belum ada rincian output timbangan tersimpan.
                                 </td>
                             </tr>
@@ -615,20 +614,20 @@
                     </tbody>
                     <tfoot style="background: #f8fafc; font-weight: 700; border-top: 2px solid #cbd5e1;">
                         <tr>
-                            <td colspan="5" style="padding: 0.75rem 1rem; text-align: right; font-size: 0.78rem; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">
+                            <td colspan="4" style="padding: 0.75rem 1rem; text-align: right; font-size: 0.78rem; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">
                                 TOTAL AKUMULASI HASIL:
                             </td>
-                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.95rem; font-variant-numeric: tabular-nums;">
+                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.92rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 {{ number_format($produksi->total_wip_qty, 2, ',', '.') }} kg
                             </td>
-                            <td style="padding: 0.75rem 1rem; text-align: center; color: #475569; font-size: 0.85rem; font-variant-numeric: tabular-nums;">
+                            <td style="padding: 0.75rem 1rem; text-align: center; color: #475569; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 100.0%
                             </td>
-                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.95rem; font-family: monospace; font-variant-numeric: tabular-nums;">
+                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.92rem; font-family: monospace; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 Rp {{ number_format($produksi->hpp_per_kg, 2, ',', '.') }}
                             </td>
-                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 1rem; font-variant-numeric: tabular-nums;">
-                                Rp {{ number_format($produksi->total_biaya_produksi, 0, ',', '.') }}
+                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.95rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                                Rp {{ $fmtRpExact($sumOutputNilai > 0 ? $sumOutputNilai : (float) $produksi->total_biaya_produksi) }}
                             </td>
                         </tr>
                     </tfoot>

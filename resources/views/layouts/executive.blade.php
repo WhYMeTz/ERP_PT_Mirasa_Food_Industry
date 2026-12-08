@@ -349,13 +349,17 @@
             <div id="execContentArea">
                 {{-- TOP NAV SEARCH BAR (MATCHING SCREENSHOT) --}}
                 <div class="top-nav-search-bar">
-                    <div class="search-box-wrap">
-                        <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        <input type="text" 
-                               id="execPoSearch" 
-                               class="search-input-macos" 
-                               placeholder="Search file, supplier, or PO number...">
-                    </div>
+                    @unless(request()->routeIs('gudang.po.approval_center.selisih_produksi_page'))
+                        <div class="search-box-wrap">
+                            <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                            <input type="text" 
+                                   id="execPoSearch" 
+                                   class="search-input-macos" 
+                                   placeholder="Search file, supplier, or PO number...">
+                        </div>
+                    @else
+                        <div></div>
+                    @endunless
 
                     <div class="top-nav-right-actions">
                         <button type="button" class="btn-macos-bell" title="Notifikasi Persetujuan">

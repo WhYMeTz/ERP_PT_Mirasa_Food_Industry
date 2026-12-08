@@ -18,35 +18,27 @@
         </p>
     </div>
 
-    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-        <a href="{{ route('produksi.packaging.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null]) }}" 
+    <div class="hpp-hub-actions">
+        <a href="{{ route('produksi.packaging.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
            target="_blank" 
-           class="btn btn-secondary" 
-           style="background: #ffffff; border: 1.5px solid #dc2626; color: #dc2626; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; text-decoration: none;" 
-           onmouseover="this.style.background='#fef2f2'" 
-           onmouseout="this.style.background='#ffffff'" 
+           class="hpp-btn-mono" 
            title="Buka &amp; Cetak Dokumen Rekapitulasi HPP Packaging PDF Resmi">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            <span>Cetak Rekap (PDF)</span>
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            <span>Cetak PDF</span>
         </a>
 
-        <a href="{{ route('produksi.packaging.export-rekap-excel', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null]) }}" 
-           class="btn btn-secondary" 
-           style="background: #ffffff; border: 1.5px solid #059669; color: #059669; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; text-decoration: none;" 
-           onmouseover="this.style.background='#ecfdf5'" 
-           onmouseout="this.style.background='#ffffff'" 
+        <a href="{{ route('produksi.packaging.export-rekap-excel', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
+           class="hpp-btn-mono" 
            title="Download Rekapitulasi HPP Packaging format Excel (.xlsx)">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Export Excel</span>
         </a>
 
-
         @if(Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging())
             <a href="{{ route('produksi.packaging.hpp.create') }}" 
-               class="btn btn-primary" 
-               style="background: #059669; border-color: #059669; font-weight: 700; padding: 0.5rem 1.15rem; font-size: 0.85rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 2px rgba(5,150,105,0.2);"
+               class="hpp-btn-primary-mono" 
                title="Buka Formulir Kalkulasi Lembar HPP Pengemasan Barang Jadi (FG)">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Kalkulasi HPP Kemas</span>
             </a>
         @endif
@@ -59,7 +51,7 @@
      MASTER SEGMENTED TABS: DUA PILAR BIAYA PABRIK (DAPUR & KEMAS)
      ═════════════════════════════════════════════════════════════ --}}
 <div class="hpp-master-nav">
-    <a href="{{ route('produksi.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month]) }}" class="hpp-master-tab">
+    <a href="{{ route('produksi.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'MFI']) }}" class="hpp-master-tab">
         <div class="hpp-master-tab-icon">
             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
         </div>
@@ -86,27 +78,41 @@
      SUB-TOOLBAR: MODE VIEW (HARIAN VS TREN BULANAN) + FILTER PRODUK & KALENDER
      ═════════════════════════════════════════════════════════════ --}}
 <div class="hpp-sub-toolbar">
-    <div class="hpp-view-segmented">
-        <a href="{{ route('produksi.packaging.rekap', ['mode' => 'harian', 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null]) }}" 
-           class="hpp-view-btn {{ $mode === 'harian' ? 'active' : '' }}">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            <span>Rekapitulasi Harian</span>
-            <span style="font-size: 0.6875rem; opacity: 0.85; margin-left: 0.2rem;">({{ strtoupper($monthName) }} {{ $year }})</span>
-        </a>
-        <a href="{{ route('produksi.packaging.rekap', ['mode' => 'bulanan', 'tahun' => $year, 'barang_jadi_id' => $barangJadiId ?? null]) }}" 
-           class="hpp-view-btn {{ $mode === 'bulanan' ? 'active' : '' }}">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-            <span>Tren Bulanan (1 Tahun)</span>
-            <span style="font-size: 0.6875rem; opacity: 0.85; margin-left: 0.2rem;">(TAHUN {{ $year }})</span>
-        </a>
+    <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+        <div class="hpp-entity-switcher" title="Pilih Entitas Pabrik">
+            <a href="{{ route('produksi.packaging.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => 'MFI', 'shift' => $shiftFilter ?? 'ALL']) }}"
+               class="hpp-entity-btn {{ ($pabrikFilter ?? 'MFI') === 'MFI' ? 'active' : '' }}">
+                PT Mirasa (MFI)
+            </a>
+            <a href="{{ route('produksi.packaging.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => 'BMB', 'shift' => $shiftFilter ?? 'ALL']) }}"
+               class="hpp-entity-btn {{ ($pabrikFilter ?? 'MFI') === 'BMB' ? 'active' : '' }}">
+                CV Bahtera (BMB)
+            </a>
+        </div>
+
+        <span class="hpp-toolbar-divider"></span>
+
+        <div class="hpp-view-segmented">
+            <a href="{{ route('produksi.packaging.rekap', ['mode' => 'harian', 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'MFI', 'shift' => $shiftFilter ?? 'ALL']) }}" 
+               class="hpp-view-btn {{ $mode === 'harian' ? 'active' : '' }}">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span>Harian</span>
+            </a>
+            <a href="{{ route('produksi.packaging.rekap', ['mode' => 'bulanan', 'tahun' => $year, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'MFI', 'shift' => $shiftFilter ?? 'ALL']) }}" 
+               class="hpp-view-btn {{ $mode === 'bulanan' ? 'active' : '' }}">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                <span>Tren Tahunan</span>
+            </a>
+        </div>
     </div>
 
     <div>
         <form action="{{ route('produksi.packaging.rekap') }}" method="GET" class="hpp-filter-form">
             <input type="hidden" name="mode" value="{{ $mode }}">
+            <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'MFI' }}">
             
-            <select name="barang_jadi_id" class="hpp-select-control" style="max-width: 200px;" onchange="this.form.submit()">
-                <option value="">-- Semua Produk Jadi --</option>
+            <select name="barang_jadi_id" class="hpp-select-control" style="max-width: 195px;" onchange="this.form.submit()">
+                <option value="">Semua Produk FG</option>
                 @foreach ($barangJadiList as $b)
                     <option value="{{ $b->barang_id }}" {{ $b->barang_id == $barangJadiId ? 'selected' : '' }}>
                         {{ $b->barang_nm }}
@@ -155,17 +161,17 @@
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                 </div>
             </div>
             <div class="executive-stat-subtext">
                 @if($finalizedCount > 0 && $pendingCount > 0)
-                    <span style="color: #d97706; font-weight: 600;">Akumulasi {{ $finalizedCount }} Hari Final ({{ $pendingCount }} Hari Belum Final)</span>
+                    <span style="color: #475569; font-weight: 600;">Akumulasi {{ $finalizedCount }} Hari Final ({{ $pendingCount }} Hari Belum Final)</span>
                 @elseif($finalizedCount > 0)
                     WIP + Kemasan + Upah Kemas ({{ $finalizedCount }} Hari)
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu finalisasi HPP (0 dari {{ $totalWorkDays }} Dokumen)</span>
+                    <span style="color: #64748b; font-weight: 500;">Menunggu finalisasi HPP (0 dari {{ $totalWorkDays }} Dokumen)</span>
                 @endif
             </div>
         </div>
@@ -185,7 +191,7 @@
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #ecfdf5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
@@ -193,7 +199,7 @@
                 @if($finalizedCount > 0)
                     Setara {{ number_format($tot['total_pcs'], 0, ',', '.') }} Pcs siap didistribusikan
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu penarikan lembar HPP ({{ $totalWorkDays }} Dokumen Fisik)</span>
+                    <span style="color: #64748b; font-weight: 500;">Menunggu penarikan lembar HPP ({{ $totalWorkDays }} Dokumen Fisik)</span>
                 @endif
             </div>
         </div>
@@ -202,10 +208,10 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #d97706;">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         Beban Kemas / Karton
                     </span>
-                    <div class="executive-stat-value" style="color: #d97706;">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         @if($finalizedCount > 0)
                             Rp {{ number_format($tot['biaya_kemas_per_karton'], 0, ',', '.') }}
                         @else
@@ -213,7 +219,7 @@
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #fef3c7; color: #d97706;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
                 </div>
             </div>
@@ -221,7 +227,7 @@
                 @if($finalizedCount > 0)
                     Rata-rata Dus Box, Plastik &amp; Lakban
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Belum dihitung (menunggu HPP)</span>
+                    <span style="color: #64748b; font-weight: 500;">Belum dihitung (menunggu HPP)</span>
                 @endif
             </div>
         </div>
@@ -230,10 +236,10 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #059669;">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         HPP Riil Barang Jadi (FG)
                     </span>
-                    <div class="executive-stat-value" style="font-family: monospace;">
+                    <div class="executive-stat-value" style="font-family: monospace; color: #0f172a;">
                         @if($finalizedCount > 0)
                             Rp {{ number_format($tot['rata_hpp_karton'], 0, ',', '.') }}
                         @else
@@ -241,15 +247,15 @@
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #d1fae5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
             <div class="executive-stat-subtext">
                 @if($finalizedCount > 0)
-                    <span style="color: #059669; font-weight: 700;">Setara Rp {{ number_format($tot['rata_hpp_pcs'], 0, ',', '.') }} / Pcs</span>
+                    <span style="color: #0f172a; font-weight: 700;">Setara Rp {{ number_format($tot['rata_hpp_pcs'], 0, ',', '.') }} / Pcs</span>
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu penarikan &amp; penetapan HPP</span>
+                    <span style="color: #64748b; font-weight: 500;">Menunggu penarikan &amp; penetapan HPP</span>
                 @endif
             </div>
         </div>

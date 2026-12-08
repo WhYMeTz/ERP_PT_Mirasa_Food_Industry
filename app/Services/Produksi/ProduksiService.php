@@ -36,7 +36,7 @@ class ProduksiService
     /**
      * Mengambil laporan bulanan HPP Harian & Rendemen (Format Excel Asli PT Mirasa).
      */
-    public function getMonthlyReport(int $year, int $month, ?string $lokasiPabrik = null): array
+    public function getMonthlyReport(int $year, int $month, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null): array
     {
         $allRecords = DatProduksiHdr::with(['pemakaianBahan.details.barang', 'gudang', 'outputs.barang'])
             ->whereYear('produksi_tgl', $year)
@@ -48,17 +48,38 @@ class ProduksiService
             ->get();
 
         $isBmbFn = fn($r) => in_array(strtoupper(trim((string)($r->lokasi_pabrik ?? 'MFI'))), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+        $isIfmFn = function ($r): bool {
+            $u = strtoupper(trim((string) ($r->lini_produksi ?? '')));
+            return str_contains($u, 'IFM') || str_contains($u, 'IFL') || str_contains($u, 'INDOFOOD');
+        };
 
         $countTotalHari = $allRecords->groupBy(fn($r) => Carbon::parse($r->produksi_tgl)->toDateString())->count();
         $countBaratHari = $allRecords->filter(fn($r) => !$isBmbFn($r))->groupBy(fn($r) => Carbon::parse($r->produksi_tgl)->toDateString())->count();
         $countTimurHari = $allRecords->filter($isBmbFn)->groupBy(fn($r) => Carbon::parse($r->produksi_tgl)->toDateString())->count();
 
-        // Filter jika dipilih spesifik MFI atau BMB
+        // Filter Pabrik (MFI / BMB)
         $records = $allRecords;
         if (!empty($lokasiPabrik) && in_array(strtoupper($lokasiPabrik), ['MFI', 'BMB', 'BARAT', 'TIMUR'])) {
             $isTargetBmb = in_array(strtoupper($lokasiPabrik), ['BMB', 'TIMUR']);
-            $records = $allRecords->filter(function ($r) use ($isBmbFn, $isTargetBmb) {
+            $records = $records->filter(function ($r) use ($isBmbFn, $isTargetBmb) {
                 return $isTargetBmb ? $isBmbFn($r) : !$isBmbFn($r);
+            });
+        }
+
+        // Filter Lini (IFM / MANUAL)
+        $liniNorm = strtoupper(trim((string) ($liniFilter ?? '')));
+        if (in_array($liniNorm, ['IFM', 'MANUAL'], true)) {
+            $records = $records->filter(function ($r) use ($isIfmFn, $liniNorm) {
+                return $liniNorm === 'IFM' ? $isIfmFn($r) : !$isIfmFn($r);
+            });
+        }
+
+        // Filter Shift (A / B)
+        $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
+        if (in_array($shiftNorm, ['A', 'B'], true)) {
+            $records = $records->filter(function ($r) use ($shiftNorm) {
+                $sc = strtoupper(trim((string) ($r->shift_cd ?? '')));
+                return $sc === $shiftNorm || str_contains($sc, $shiftNorm);
             });
         }
 
@@ -423,12 +444,40 @@ class ProduksiService
                 // Ekstraksi Batch & Akumulasi HPP per Komoditas (Utama vs Berko)
                 $mainBatches = [];
                 $berkoBatches = [];
+                $dayProdukNames = [];
+                $dayBahanUtamaItems = [];
+                $dayBahanNonSingkongQty = 0.0;
+                $dayBahanNonSingkongNilai = 0.0;
                 $dayUtamaKg = 0;
                 $dayUtamaVal = 0;
                 $dayBerkoKg = 0;
                 $dayBerkoVal = 0;
 
                 foreach ($dayRecords as $rec) {
+                    if ($rec->pemakaianBahan && $rec->pemakaianBahan->details) {
+                        foreach ($rec->pemakaianBahan->details as $pDtl) {
+                            $bNm = trim((string) ($pDtl->barang?->barang_nm ?? ''));
+                            $bNmU = strtoupper($bNm);
+                            $bCdU = strtoupper((string) ($pDtl->barang?->barang_cd ?? ''));
+                            $isAux = str_contains($bNmU, 'MINYAK') || str_contains($bNmU, 'BUMBU') || str_contains($bNmU, 'GARAM')
+                                || str_contains($bNmU, 'KARTON') || str_contains($bNmU, 'DUS') || str_contains($bNmU, 'PLASTIK')
+                                || str_contains($bNmU, 'LAKBAN') || str_contains($bNmU, 'TALI') || str_contains($bNmU, 'SARUNG')
+                                || str_starts_with($bCdU, 'BP-') || str_starts_with($bCdU, 'KM-');
+                            if (!$isAux && $bNm !== '') {
+                                $qOut = (float) ($pDtl->qty_keluar ?? 0);
+                                $vOut = (float) ($pDtl->total_nilai ?? 0);
+                                $sat = strtoupper((string) ($pDtl->barang?->satuanDasar?->satuan_cd ?? 'KG'));
+                                if (!isset($dayBahanUtamaItems[$bNm])) {
+                                    $dayBahanUtamaItems[$bNm] = ['nama' => $bNm, 'qty' => 0.0, 'satuan' => $sat, 'nilai' => 0.0];
+                                }
+                                $dayBahanUtamaItems[$bNm]['qty'] += $qOut;
+                                $dayBahanUtamaItems[$bNm]['nilai'] += $vOut;
+                                $dayBahanNonSingkongQty += $qOut;
+                                $dayBahanNonSingkongNilai += $vOut;
+                            }
+                        }
+                    }
+
                     if ($rec->outputs && $rec->outputs->isNotEmpty()) {
                         foreach ($rec->outputs as $out) {
                             $bNo = trim($out->batch_no ?? '');
@@ -458,6 +507,8 @@ class ProduksiService
                                 $dayBerkoVal += $val;
                             } else {
                                 if (!empty($bNo) && $bNo !== '-') $mainBatches[] = $bNo;
+                                $oNmClean = trim((string) ($out->barang?->barang_nm ?? ''));
+                                if ($oNmClean !== '') $dayProdukNames[] = $oNmClean;
                                 $dayUtamaKg += $qty;
                                 $dayUtamaVal += $val;
                             }
@@ -478,6 +529,12 @@ class ProduksiService
                 $mainBatches = array_values(array_unique(array_filter($mainBatches)));
                 $berkoBatches = array_values(array_unique(array_filter($berkoBatches)));
                 $allBatches = array_values(array_unique(array_merge($mainBatches, $berkoBatches)));
+                $dayProdukNames = array_values(array_unique(array_filter($dayProdukNames)));
+                $dayBahanUtamaQty = $daySingkongQty > 0 ? $daySingkongQty : $dayBahanNonSingkongQty;
+                $dayBahanUtamaNilai = $daySingkongNilai > 0 ? $daySingkongNilai : $dayBahanNonSingkongNilai;
+                if ($dayRendemen <= 0 && $dayBahanUtamaQty > 0 && $dayTotalWip > 0) {
+                    $dayRendemen = ($dayTotalWip / $dayBahanUtamaQty) * 100;
+                }
 
                 $dayHppUtama = $dayUtamaKg > 0 && $dayUtamaVal > 0 ? round($dayUtamaVal / $dayUtamaKg, 2) : $dayHpp;
                 $dayHppBerko = $dayBerkoKg > 0 && $dayBerkoVal > 0 ? round($dayBerkoVal / $dayBerkoKg, 2) : $dayHpp;
@@ -522,8 +579,10 @@ class ProduksiService
                 $dayShiftRecords = $dayRecords->map(fn($r) => [
                     'produksi_id'     => $r->produksi_id,
                     'produksi_no'     => $r->produksi_no,
+                    'pabrik_cd'       => $isBmbFn($r) ? 'BMB' : 'MFI',
                     'shift_cd'        => $r->shift_cd ?? 'A',
                     'lini_produksi'   => $r->lini_produksi ?? 'Produksi Reguler',
+                    'lini_short'      => $isIfmFn($r) ? 'Lini IFM' : 'Lini Manual',
                     'batch_wip_no'    => $r->batch_wip_no ?? '-',
                     'singkong_qty'    => (float) $r->singkong_qty,
                     'singkong_nilai'  => (float) $r->singkong_nilai,
@@ -584,6 +643,10 @@ class ProduksiService
                     'shift_records'               => $dayShiftRecords->toArray(),
                     'singkong_qty'                => $daySingkongQty,
                     'singkong_nilai'              => $daySingkongNilai,
+                    'bahan_utama_qty'             => $dayBahanUtamaQty,
+                    'bahan_utama_nilai'           => $dayBahanUtamaNilai,
+                    'bahan_utama_items'           => array_values($dayBahanUtamaItems),
+                    'produk_names'                => $dayProdukNames,
                     'minyak_sawit_qty'            => $daySawitQty,
                     'minyak_kelapa_qty'           => $dayKelapaQty,
                     'minyak_nilai'                => $dayMinyakNilai,
@@ -779,9 +842,13 @@ class ProduksiService
             $totals['berko_me_persen'] = $totals['total_wip_qty'] > 0
                 ? ($totals['berko_me_qty'] / $totals['total_wip_qty']) * 100
                 : 0;
-            $totals['rendemen_persen'] = $totals['singkong_qty'] > 0
-                ? ($totals['total_wip_qty'] / $totals['singkong_qty']) * 100
-                : 0;
+            $totals['bahan_utama_qty'] = (float) collect($days)
+                ->where('has_data', true)
+                ->where('is_hpp_final', true)
+                ->sum('bahan_utama_qty');
+            $totals['rendemen_persen'] = $totals['bahan_utama_qty'] > 0
+                ? ($totals['total_wip_qty'] / $totals['bahan_utama_qty']) * 100
+                : ($totals['singkong_qty'] > 0 ? ($totals['total_wip_qty'] / $totals['singkong_qty']) * 100 : 0);
 
             // Hitung terpisah Rendemen Singkong Kulit vs Kupas
             $kulitRecords = $finalizedRecords->filter(function($r) {
@@ -874,12 +941,36 @@ class ProduksiService
     /**
      * Mengambil laporan tahunan konsolidasi HPP per Bulan (Januari s/d Desember).
      */
-    public function getYearlyReport(int $year): array
+    public function getYearlyReport(int $year, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null): array
     {
         $allRecords = DatProduksiHdr::whereYear('produksi_tgl', $year)
             ->where('deleted_st', false)
             ->orderBy('produksi_tgl', 'asc')
             ->get();
+
+        $isBmbFn = fn($r) => in_array(strtoupper(trim((string) ($r->lokasi_pabrik ?? 'MFI'))), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+        $isIfmFn = function ($r): bool {
+            $u = strtoupper(trim((string) ($r->lini_produksi ?? '')));
+            return str_contains($u, 'IFM') || str_contains($u, 'IFL') || str_contains($u, 'INDOFOOD');
+        };
+
+        if (!empty($lokasiPabrik) && in_array(strtoupper($lokasiPabrik), ['MFI', 'BMB', 'BARAT', 'TIMUR'])) {
+            $isTargetBmb = in_array(strtoupper($lokasiPabrik), ['BMB', 'TIMUR']);
+            $allRecords = $allRecords->filter(fn($r) => $isTargetBmb ? $isBmbFn($r) : !$isBmbFn($r));
+        }
+
+        $liniNorm = strtoupper(trim((string) ($liniFilter ?? '')));
+        if (in_array($liniNorm, ['IFM', 'MANUAL'], true)) {
+            $allRecords = $allRecords->filter(fn($r) => $liniNorm === 'IFM' ? $isIfmFn($r) : !$isIfmFn($r));
+        }
+
+        $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
+        if (in_array($shiftNorm, ['A', 'B'], true)) {
+            $allRecords = $allRecords->filter(function ($r) use ($shiftNorm) {
+                $sc = strtoupper(trim((string) ($r->shift_cd ?? '')));
+                return $sc === $shiftNorm || str_contains($sc, $shiftNorm);
+            });
+        }
 
         $monthNames = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',

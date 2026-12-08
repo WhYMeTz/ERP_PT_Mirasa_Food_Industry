@@ -12,7 +12,7 @@
                 {{ $laporan->laporan_no }}
             </div>
             <div style="font-size: 0.775rem; color: var(--pkg-slate-500); margin-top: 4px; display: flex; align-items: center; gap: 4px;">
-                <span>📅 {{ $laporan->tgl_kemas->format('d/m/Y') }}</span>
+                <span>{{ $laporan->tgl_kemas->format('d/m/Y') }}</span>
                 <span>&bull;</span>
                 <span>Shift {{ $laporan->shift }}</span>
             </div>
@@ -27,7 +27,7 @@
                     } elseif ($packHdr->isRevisi()) {
                         $badge = ['bg' => '#fef3c7', 'color' => '#b45309', 'border' => '#fde68a', 'icon' => '!', 'label' => 'Perlu Cek Ulang'];
                     } elseif ($packHdr->isPendingVerif()) {
-                        $badge = ['bg' => '#eff6ff', 'color' => '#1d4ed8', 'border' => '#bfdbfe', 'icon' => '⏳', 'label' => 'Menunggu Verif Gudang'];
+                        $badge = ['bg' => '#eff6ff', 'color' => '#1d4ed8', 'border' => '#bfdbfe', 'icon' => '', 'label' => 'Menunggu Verif Gudang'];
                     } else {
                         $badge = ['bg' => '#ecfdf5', 'color' => '#047857', 'border' => '#a7f3d0', 'icon' => '✓', 'label' => 'Terverifikasi Gudang'];
                     }
@@ -251,7 +251,7 @@
             <span>+ Buat Laporan Kemas Baru</span>
         </a>
         <a href="{{ route('produksi.packaging.mobile.index') }}" class="pkg-btn-history" style="text-decoration: none; justify-content: center;">
-            <span>📋 Lihat Riwayat Laporan</span>
+            <span>Lihat Riwayat Laporan</span>
         </a>
     </div>
 </div>

@@ -10,7 +10,6 @@
     <div class="pkg-page-header">
         <div class="pkg-page-title-row">
             <h1 class="pkg-page-title">
-                <span class="pkg-page-title-icon">📦</span>
                 <span>Laporan Pengemasan</span>
             </h1>
         </div>
@@ -123,7 +122,7 @@
         <div id="mobileAlertBuffer" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.85rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
                 <div style="font-size: 0.8rem; color: #166534;">
-                    📦 Ada sisa <strong><span id="mobileBufferQty">0</span> pack</strong> shift kemarin
+                    Ada sisa <strong><span id="mobileBufferQty">0</span> pack</strong> shift kemarin
                 </div>
                 <button type="button" class="btn btn-sm" style="background: #059669; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer;" onclick="pakaiBufferMobile()">
                     Pakai
@@ -171,356 +170,45 @@
         </div>
     </div>
 
-    {{-- SEKSI 4: PEMAKAIAN BUMBU TABUR (SMART SINKRONISASI POIN 43) --}}
-    <div class="pkg-card-section" id="sectionBumbuTabur">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-            <h2 class="pkg-section-title" style="margin-bottom: 0;">
-                <span class="pkg-section-num">3</span>
-                <span>Pemakaian Bumbu Tabur</span>
-            </h2>
-            <span id="badgeBumbuStatus" class="pkg-badge-ruby" style="display: none; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px;">
-                ✨ Sudah Berbumbu di Dapur
-            </span>
-        </div>
-
-        {{-- Card Alert Info Otomatis Jika Curah Sudah Berbumbu dari Dapur (Poin 43) --}}
-        <div id="alertBumbuDapur" style="display: none; padding: 0.85rem 1rem; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; margin-bottom: 0.85rem;">
-            <div style="display: flex; align-items: flex-start; gap: 0.6rem;">
-                <span style="font-size: 1.25rem; line-height: 1;">✨</span>
-                <div>
-                    <div style="font-weight: 700; color: #166534; font-size: 0.85rem;">
-                        Curah Sudah Berbumbu dari Dapur (Poin 43)
-                    </div>
-                    <div style="font-size: 0.75rem; color: #15803d; margin-top: 3px; line-height: 1.4;">
-                        Varian keripik ini sudah dibumbui saat proses dapur goreng. Input bumbu otomatis dilewati (0 Kg) agar biaya tidak terhitung ganda (*zero double cost*).
-                    </div>
-                    <div style="margin-top: 0.5rem;">
-                        <button type="button" id="btnOverrideBumbu" onclick="toggleManualBumbuOverride()" style="background: none; border: none; padding: 0; color: #0284c7; font-size: 0.725rem; font-weight: 600; text-decoration: underline; cursor: pointer;">
-                            ➕ Perlu tambah bumbu manual di meja kemas? Klik di sini
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div id="containerBumbuInputs">
-            {{-- Pilihan Bumbu --}}
-            <div class="pkg-form-group">
-                <label class="pkg-label" for="bumbu_barang_id">Jenis Bumbu Tabur</label>
-                <select id="bumbu_barang_id" name="bumbu_barang_id" class="pkg-select">
-                    <option value="">-- Tanpa Bumbu (Original / Tidak Pakai) --</option>
-                    @foreach ($bumbuList as $bm)
-                        <option value="{{ $bm->barang_id }}" {{ old('bumbu_barang_id') == $bm->barang_id ? 'selected' : '' }}>
-                            {{ $bm->barang_nm }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Qty Bumbu Kg --}}
-            <div class="pkg-form-group">
-                <label class="pkg-label" for="bumbu_qty_kg">Berat Bumbu yang Terpakai (Kg)</label>
-                <div class="pkg-input-suffix-wrapper">
-                    <input type="number" step="any" min="0" id="bumbu_qty_kg" name="bumbu_qty_kg" class="pkg-input" placeholder="Misal: 12.5" value="{{ old('bumbu_qty_kg', 0) }}" style="padding-right: 48px;">
-                    <span class="pkg-input-suffix-muted">Kg</span>
-                </div>
-                <small id="bumbuBufferHint" style="display: none; color: #64748b; font-size: 0.75rem; margin-top: 0.3rem;"></small>
-            </div>
-        </div>
-    </div>
-
-    {{-- SEKSI 5: BAHAN KEMASAN, KARTON, LAKBAN & AFKIR --}}
-    <div class="pkg-card-section">
+    {{-- SEKSI 3: SISA BAHAN & AFKIR (DINAMIS MENGIKUTI BPPB GUDANG — READ-ONLY BAHAN) --}}
+    <div class="pkg-card-section" id="sectionSisaBahanAfkir">
         <h2 class="pkg-section-title">
-            <span class="pkg-section-num">4</span>
-            <span>Kemasan, Karton, Lakban &amp; Afkir</span>
+            <span class="pkg-section-num">3</span>
+            <span>Sisa Bahan &amp; Afkir (Dari BPPB Gudang)</span>
         </h2>
 
-        {{-- A. Plastik Roll / Pouch --}}
-        <div class="pkg-sub-card">
-            <div class="pkg-sub-card-header">
-                <span class="pkg-sub-card-title">
-                    A. Plastik Kemasan Utama (Roll / Pouch)
-                </span>
-            </div>
-            <div class="pkg-form-group">
-                <select id="plastik_barang_id" name="plastik_barang_id" class="pkg-select">
-                    <option value="">-- Pilih Plastik Kemasan --</option>
-                    @foreach ($plastikList as $pls)
-                        <option value="{{ $pls->barang_id }}" {{ old('plastik_barang_id') == $pls->barang_id ? 'selected' : '' }}>
-                            {{ $pls->barang_nm }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="pkg-grid-2">
-                <div>
-                    <label class="pkg-label" for="plastik_qty">Jml Terpakai (Roll/Kg)</label>
-                    <input type="number" step="any" min="0" id="plastik_qty" name="plastik_qty" class="pkg-input" value="{{ old('plastik_qty', 0) }}">
-                </div>
-                <div>
-                    <label class="pkg-label pkg-label-req" for="plastik_rusak_pcs">Plastik Rusak (Pcs)</label>
-                    <input type="number" step="any" min="0" id="plastik_rusak_pcs" name="plastik_rusak_pcs" class="pkg-input pkg-input-danger" placeholder="Afkir" value="{{ old('plastik_rusak_pcs', 0) }}">
-                </div>
-            </div>
-            <small id="plastikBufferHint" style="display: none; color: #64748b; font-size: 0.75rem; margin-top: 0.3rem;"></small>
-        </div>
+        <p style="font-size: 0.78rem; color: #64748b; margin: 0 0 0.85rem 0; line-height: 1.45;">
+            Bahan otomatis mengikuti BPPB dari Gudang. Isi <strong>Sisa</strong> hanya jika masih ada bahan tersisa di ruang kemas; biarkan <strong>0</strong> jika habis terpakai semua.
+        </p>
 
-        {{-- B. Karton Box Dus (Satu Format Standar Seragam - Poin 42) --}}
-        <div class="pkg-sub-card">
-            <div class="pkg-sub-card-header">
-                <span class="pkg-sub-card-title">
-                    B. Karton Box (Dus Kemasan Luar)
-                </span>
-                <span id="badgeKartonTotal" class="pkg-badge-ruby" style="background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">
-                    Total: <span id="lbl_karton_total_dipakai">{{ old('karton_qty', 0) }}</span> Lembar
-                </span>
-            </div>
+        {{-- Hidden inputs sinkron ke backend (terisi otomatis dari BPPB & input sisa/afkir) --}}
+        <input type="hidden" id="bumbu_barang_id" name="bumbu_barang_id" value="{{ old('bumbu_barang_id') }}">
+        <input type="hidden" id="bumbu_qty_kg" name="bumbu_qty_kg" value="{{ old('bumbu_qty_kg', 0) }}">
+        <input type="hidden" id="plastik_barang_id" name="plastik_barang_id" value="{{ old('plastik_barang_id') }}">
+        <input type="hidden" id="plastik_qty" name="plastik_qty" value="{{ old('plastik_qty', 0) }}">
+        <input type="hidden" id="plastik_rusak_pcs" name="plastik_rusak_pcs" value="{{ old('plastik_rusak_pcs', 0) }}">
+        <input type="hidden" id="karton_barang_id" name="karton_barang_id" value="{{ old('karton_barang_id') }}">
+        <input type="hidden" id="karton_qty" name="karton_qty" value="{{ old('karton_qty', 0) }}">
+        <input type="hidden" id="karton_rusak_lembar" name="karton_rusak_lembar" value="{{ old('karton_rusak_lembar', 0) }}">
+        <input type="hidden" id="lakban_barang_id" name="lakban_barang_id" value="{{ old('lakban_barang_id') }}">
+        <input type="hidden" id="lakban_qty" name="lakban_qty" value="{{ old('lakban_qty', 0) }}">
+        <input type="hidden" id="lakban_rusak_m" name="lakban_rusak_m" value="{{ old('lakban_rusak_m', 0) }}">
+        <input type="hidden" id="lakban_satuan_mode" name="lakban_satuan_mode" value="CM">
+        <input type="hidden" id="lakban_atas_gr" name="lakban_atas_gr" value="0">
+        <input type="hidden" id="lakban_bawah_gr" name="lakban_bawah_gr" value="0">
+        <input type="hidden" id="expired_barang_id" name="expired_barang_id" value="{{ old('expired_barang_id') }}">
+        <input type="hidden" id="expired_qty" name="expired_qty" value="{{ old('expired_qty', 0) }}">
+        <div id="bppbExtraHiddenContainer"></div>
 
-            {{-- Pilihan Master Dus Karton --}}
-            <div class="pkg-form-group">
-                <label class="pkg-label" for="karton_barang_id">Jenis Dus Karton <span class="pkg-label-req">*</span></label>
-                <select id="karton_barang_id" name="karton_barang_id" class="pkg-select">
-                    <option value="">-- Pilih Master Dus Karton --</option>
-                    @foreach ($kartonList as $ktn)
-                        <option value="{{ $ktn->barang_id }}" {{ old('karton_barang_id', $kartonBaru?->barang_id) == $ktn->barang_id ? 'selected' : '' }}>
-                            {{ $ktn->barang_nm }} ({{ $ktn->barang_cd }})
-                        </option>
-                    @endforeach
-                </select>
+        {{-- Daftar dinamis bahan non-WIP dari BPPB --}}
+        <div id="bppbMaterialsContainer" style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 0.85rem; font-size: 0.8rem; color: #64748b; text-align: center;">
+                Pilih <strong>Tanggal</strong>, <strong>Shift</strong>, dan <strong>Produk Jadi</strong> untuk memuat daftar bahan dari BPPB Gudang.
             </div>
-
-            {{-- Toolbar Cepat: Tombol FIFO --}}
-            <div class="pkg-karton-toolbar" style="margin-bottom: 0.5rem;">
-                <button type="button" class="pkg-btn-autofill-fifo" onclick="autoAllocateKartonFifo()" title="Otomatis gunakan stok Puteran terlebih dahulu (FIFO)">
-                    <span>⚡ Pakai Puteran Dulu (FIFO)</span>
-                </button>
-            </div>
-
-            {{-- Alokasi 2 Jenis Karton: Puteran & Baru --}}
-            <div id="kartonSirkularGrid" class="pkg-karton-card-grid">
-                {{-- Input 1: Karton Puteran --}}
-                <div class="pkg-karton-box-item" style="border-left: 3px solid #10b981;">
-                    <div class="pkg-karton-box-header">
-                        <span class="pkg-karton-box-title" style="color: #065f46;">Karton Puteran</span>
-                        <span class="pkg-stock-badge green" title="Sisa Stok Gudang">
-                            Stok: {{ number_format($stokKartonPuteran, 0, ',', '.') }}
-                        </span>
-                    </div>
-                    <input type="hidden" name="karton_puteran_barang_id" value="{{ $kartonPuteran?->barang_id ?? 82 }}">
-                    <div style="font-size: 0.7rem; color: #64748b; margin-bottom: 0.35rem;">Karton balikan layak (Maks. 5x)</div>
-                    <input type="number" step="any" min="0" id="karton_puteran_qty" name="karton_puteran_qty" class="pkg-input" placeholder="0" value="{{ old('karton_puteran_qty', 0) }}" style="font-weight: 700; color: #065f46;" oninput="updateKartonTotal()">
-                </div>
-
-                {{-- Input 2: Karton Baru --}}
-                <div class="pkg-karton-box-item" style="border-left: 3px solid #0284c7;">
-                    <div class="pkg-karton-box-header">
-                        <span class="pkg-karton-box-title" style="color: #0369a1;">Karton Baru</span>
-                        <span class="pkg-stock-badge blue" title="Sisa Stok Gudang">
-                            Stok: {{ number_format($stokKartonBaru, 0, ',', '.') }}
-                        </span>
-                    </div>
-                    <input type="hidden" name="karton_baru_barang_id" value="{{ $kartonBaru?->barang_id ?? 29 }}">
-                    <div style="font-size: 0.7rem; color: #64748b; margin-bottom: 0.35rem;">Karton baru belum terpakai</div>
-                    <input type="number" step="any" min="0" id="karton_baru_qty" name="karton_baru_qty" class="pkg-input" placeholder="0" value="{{ old('karton_baru_qty', 0) }}" style="font-weight: 700; color: #0369a1;" oninput="updateKartonTotal()">
-                </div>
-            </div>
-
-            {{-- Total Karton Terhitung & Dus Rusak / Afkir --}}
-            <input type="hidden" id="karton_qty" name="karton_qty" value="{{ old('karton_qty', 0) }}">
-            <div style="margin-top: 0.65rem;">
-                <label class="pkg-label pkg-label-req" for="karton_rusak_lembar">Dus Rusak / Sobek Saat Packing (Afkir Lembar):</label>
-                <input type="number" step="any" min="0" id="karton_rusak_lembar" name="karton_rusak_lembar" class="pkg-input pkg-input-danger" placeholder="0" value="{{ old('karton_rusak_lembar', 0) }}">
-            </div>
-        </div>
-
-        {{-- C. Lakban Dus (Pilihan Satuan: CM/Meter atau Gram Timbangan) --}}
-        <div class="pkg-sub-card">
-            <div class="pkg-sub-card-header">
-                <span class="pkg-sub-card-title">
-                    C. Lakban Dus
-                </span>
-                <span id="badgeLakbanTotal" class="pkg-badge-ruby" style="background: #fdf2f8; color: #be185d; border-color: #fbcfe8;">
-                    Total: <span id="lbl_lakban_summary">0 Meter (0 Roll)</span>
-                </span>
-            </div>
-            <div class="pkg-form-group">
-                <label class="pkg-label" for="lakban_barang_id">Pilih Jenis Lakban</label>
-                <select id="lakban_barang_id" name="lakban_barang_id" class="pkg-select">
-                    <option value="">-- Pilih Jenis Lakban --</option>
-                    @foreach ($lakbanList as $lkb)
-                        <option value="{{ $lkb->barang_id }}" 
-                            data-satuan="{{ $lkb->satuanDasar?->satuan_nm ?? 'ROLL' }}"
-                            {{ old('lakban_barang_id') == $lkb->barang_id ? 'selected' : '' }}>
-                            {{ $lkb->barang_nm }} ({{ $lkb->satuanDasar?->satuan_nm ?? 'ROLL' }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Pilihan Satuan Lakban: CM vs GRAM --}}
-            <div class="pkg-form-group">
-                <label class="pkg-label">Pilih Satuan / Metode Ukur Lakban:</label>
-                <div class="pkg-lakban-satuan-grid">
-                    <button type="button" class="pkg-lakban-satuan-btn active" data-unit="CM" id="btn_lakban_mode_cm">
-                        <span>📐</span>
-                        <span>Satuan CM (Panjang)</span>
-                    </button>
-                    <button type="button" class="pkg-lakban-satuan-btn" data-unit="GRAM" id="btn_lakban_mode_gram">
-                        <span>⚖️</span>
-                        <span>Satuan Gram (Timbangan)</span>
-                    </button>
-                </div>
-                <input type="hidden" id="lakban_satuan_mode" name="lakban_satuan_mode" value="{{ old('lakban_satuan_mode', 'CM') }}">
-            </div>
-
-            {{-- 1. KONTEN MODE CM: Panjang cm/Meter & Roll --}}
-            <div id="container_lakban_cm">
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.75rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                        <span style="font-size: 0.75rem; font-weight: 700; color: #334155;">📐 Acuan Standar Lakban Dus:</span>
-                        <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;">1 Roll = 100 Meter</span>
-                    </div>
-                    <div class="pkg-grid-2">
-                        <div>
-                            <label class="pkg-label" for="lakban_standar_cm" style="font-size: 0.725rem;">Standar per Karton (cm):</label>
-                            <div class="pkg-input-suffix-wrapper">
-                                <input type="number" step="any" min="1" id="lakban_standar_cm" name="lakban_standar_cm" class="pkg-input" value="{{ old('lakban_standar_cm', 120) }}" style="padding-right: 45px; font-weight: 700;" oninput="recalculateLakbanFromKarton()">
-                                <span class="pkg-input-suffix-muted">cm</span>
-                            </div>
-                            <div style="font-size: 0.65rem; color: #64748b; margin-top: 2px;">Atas ~60cm + Bawah ~60cm</div>
-                        </div>
-                        <div>
-                            <label class="pkg-label" style="font-size: 0.725rem;">Kebutuhan Normal:</label>
-                            <div style="height: 38px; display: flex; align-items: center; padding: 0 0.75rem; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-size: 0.85rem; color: #0f172a;">
-                                <span id="lbl_lakban_kebutuhan_m">0</span>&nbsp;<span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Meter</span>
-                            </div>
-                            <div style="font-size: 0.65rem; color: #64748b; margin-top: 2px;">Dari <span id="lbl_ref_karton_qty">0</span> karton jadi</div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Input Kerusakan / Afkir Lakban & Input Manual Roll --}}
-                <div class="pkg-grid-2">
-                    <div class="pkg-form-group">
-                        <label class="pkg-label" for="lakban_rusak_m" style="color: #b91c1c;">Lakban Rusak / Kusut (Meter)</label>
-                        <div class="pkg-input-suffix-wrapper">
-                            <input type="number" step="any" min="0" id="lakban_rusak_m" name="lakban_rusak_m" class="pkg-input pkg-input-danger" placeholder="0" value="{{ old('lakban_rusak_m', 0) }}" style="padding-right: 48px;" oninput="recalculateLakbanFromKarton()">
-                            <span class="pkg-input-suffix-muted">Meter</span>
-                        </div>
-                        <div style="font-size: 0.65rem; color: #94a3b8; margin-top: 2px;">Lakban putus/terbuang saat packing</div>
-                    </div>
-                    <div class="pkg-form-group">
-                        <label class="pkg-label" for="lakban_roll_qty">Total Pemakaian (Roll)</label>
-                        <div class="pkg-input-suffix-wrapper">
-                            <input type="number" step="0.01" min="0" id="lakban_roll_qty" name="lakban_roll_qty" class="pkg-input" placeholder="0.00" value="{{ old('lakban_roll_qty', 0) }}" style="padding-right: 48px; font-weight: 700; color: #be185d;" oninput="onManualRollInput()">
-                            <span class="pkg-input-suffix-muted">Roll</span>
-                        </div>
-                        <div style="font-size: 0.65rem; color: #94a3b8; margin-top: 2px;">Bisa edit jika hitung roll fisik</div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- 2. KONTEN MODE GRAM: Timbangan Lakban Sisi Atas & Bawah / Total Gram --}}
-            <div id="container_lakban_gram" style="display: none;">
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.75rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                        <span style="font-size: 0.75rem; font-weight: 700; color: #334155;">⚖️ Timbangan Lakban Segel Dus:</span>
-                        <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;">Satuan Gram (gr)</span>
-                    </div>
-                    <div class="pkg-grid-2">
-                        <div>
-                            <label class="pkg-label" for="input_lakban_atas_gr" style="font-size: 0.725rem;">Lakban Atas (Gram):</label>
-                            <div class="pkg-input-suffix-wrapper">
-                                <input type="number" step="any" min="0" id="input_lakban_atas_gr" class="pkg-input" placeholder="0" value="{{ old('lakban_atas_gr', '') }}" style="padding-right: 42px; font-weight: 700;" oninput="recalculateLakbanFromGram()">
-                                <span class="pkg-input-suffix-muted">gr</span>
-                            </div>
-                            <div style="font-size: 0.65rem; color: #64748b; margin-top: 2px;">Segel bagian atas dus</div>
-                        </div>
-                        <div>
-                            <label class="pkg-label" for="input_lakban_bawah_gr" style="font-size: 0.725rem;">Lakban Bawah (Gram):</label>
-                            <div class="pkg-input-suffix-wrapper">
-                                <input type="number" step="any" min="0" id="input_lakban_bawah_gr" class="pkg-input" placeholder="0" value="{{ old('lakban_bawah_gr', '') }}" style="padding-right: 42px; font-weight: 700;" oninput="recalculateLakbanFromGram()">
-                                <span class="pkg-input-suffix-muted">gr</span>
-                            </div>
-                            <div style="font-size: 0.65rem; color: #64748b; margin-top: 2px;">Segel bagian bawah dus</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pkg-grid-2">
-                    <div class="pkg-form-group">
-                        <label class="pkg-label" for="input_lakban_rusak_gr" style="color: #b91c1c;">Lakban Rusak / Kusut (Gram)</label>
-                        <div class="pkg-input-suffix-wrapper">
-                            <input type="number" step="any" min="0" id="input_lakban_rusak_gr" class="pkg-input pkg-input-danger" placeholder="0" value="{{ old('lakban_rusak_gr', 0) }}" style="padding-right: 42px;" oninput="recalculateLakbanFromGram()">
-                            <span class="pkg-input-suffix-muted">gr</span>
-                        </div>
-                        <div style="font-size: 0.65rem; color: #94a3b8; margin-top: 2px;">Lakban putus/terbuang</div>
-                    </div>
-                    <div class="pkg-form-group">
-                        <label class="pkg-label" for="input_lakban_total_gr">Total Pemakaian (Gram)</label>
-                        <div class="pkg-input-suffix-wrapper">
-                            <input type="number" step="any" min="0" id="input_lakban_total_gr" class="pkg-input" placeholder="0" value="{{ old('lakban_qty', '') }}" style="padding-right: 42px; font-weight: 700; color: #be185d;" oninput="onManualGramInput()">
-                            <span class="pkg-input-suffix-muted">gr</span>
-                        </div>
-                        <div style="font-size: 0.65rem; color: #94a3b8; margin-top: 2px;">Bisa diisi timbangan total</div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Hidden inputs untuk sinkronisasi ke backend & database --}}
-            <input type="hidden" id="lakban_qty" name="lakban_qty" value="{{ old('lakban_qty', 0) }}">
-            <input type="hidden" id="lakban_atas_gr" name="lakban_atas_gr" value="{{ old('lakban_atas_gr', 0) }}">
-            <input type="hidden" id="lakban_bawah_gr" name="lakban_bawah_gr" value="{{ old('lakban_bawah_gr', 0) }}">
-        </div>
-
-        {{-- D. Plastik / Kertas Expired (Label Batch Kadaluarsa) --}}
-        <div class="pkg-sub-card">
-            <div class="pkg-sub-card-header">
-                <span class="pkg-sub-card-title">
-                    D. Plastik / Kertas Expired (Label Batch Kadaluarsa)
-                </span>
-            </div>
-            <div class="pkg-form-group">
-                <select id="expired_barang_id" name="expired_barang_id" class="pkg-select">
-                    <option value="">-- Pilih Kertas / Plastik Expired --</option>
-                    @foreach ($expiredList as $exp)
-                        <option value="{{ $exp->barang_id }}" {{ (old('expired_barang_id') == $exp->barang_id || (empty(old('expired_barang_id')) && $loop->first)) ? 'selected' : '' }}>
-                            {{ $exp->barang_nm }} ({{ $exp->satuanDasar?->satuan_nm ?? 'LEMBAR' }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="pkg-label" for="expired_qty">Jumlah Pemakaian (Lembar / Pcs)</label>
-                <div class="pkg-input-suffix-wrapper">
-                    <input type="number" step="any" min="0" id="expired_qty" name="expired_qty" class="pkg-input" placeholder="0" value="{{ old('expired_qty', 0) }}">
-                    <span class="pkg-input-suffix-muted">Lbr/Pcs</span>
-                </div>
-            </div>
-        </div>
-
-        {{-- E. Kemasan Tambahan (Dinamis Multi-Input: Plastik Bal / Rafia / Klip / Stiker) --}}
-        <div class="pkg-sub-card">
-            <div class="pkg-sub-card-header">
-                <span class="pkg-sub-card-title">
-                    E. Kemasan Tambahan (Plastik Bal / Rafia / Stiker)
-                </span>
-            </div>
-            
-            {{-- Wadah Baris Dinamis --}}
-            <div id="kemasanTambahanList" class="pkg-dynamic-list">
-                {{-- Injected dynamically by JS --}}
-            </div>
-
-            <button type="button" class="pkg-btn-add-item" onclick="addKemasanTambahanRow()">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>+ Tambah Kemasan Tambahan</span>
-            </button>
         </div>
 
         {{-- Catatan Lapangan --}}
-        <div class="pkg-form-group" style="margin-top: 0.85rem;">
+        <div class="pkg-form-group" style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #f1f5f9; margin-bottom: 0;">
             <label class="pkg-label" for="catatan">Catatan / Kendala Lapangan (Opsional)</label>
             <textarea id="catatan" name="catatan" class="pkg-input" rows="2" style="height: auto; font-size: 0.85rem;" placeholder="Misal: Mesin sempat macet 15 menit, plastik sobek batch awal...">{{ old('catatan') }}</textarea>
         </div>
@@ -528,11 +216,33 @@
 
     {{-- TOMBOL SIMPAN DI PALING BAWAH FORM --}}
     <div class="pkg-submit-wrapper">
-        <button type="submit" class="pkg-btn-submit">
-            <span>Simpan &amp; Kirim ke Verifikasi Gudang FG</span>
+        <button type="submit" id="btnSubmitPackagingMobile" class="pkg-btn-submit" disabled>
+            <span>Simpan Hasil Kemas</span>
         </button>
     </div>
 </form>
+
+{{-- MODAL KONFIRMASI SIMPAN LAPORAN PENGEMASAN --}}
+<div id="modalConfirmSavePack" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
+        <div style="padding: 1rem 1.15rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #0f172a;">Konfirmasi Simpan Pengemasan</h3>
+            <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #64748b;">Pastikan jumlah hasil jadi &amp; sisa bahan sudah sesuai sebelum dikirim ke Gudang FG.</p>
+        </div>
+        <div style="padding: 1rem 1.15rem; font-size: 0.84rem; color: #334155; line-height: 1.5;">
+            <div id="confirmPackSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; margin-bottom: 0.75rem; font-size: 0.8rem;"></div>
+            <p style="margin: 0; color: #475569; font-size: 0.82rem;">Apakah Anda yakin data pengemasan ini sudah benar dan siap disimpan?</p>
+        </div>
+        <div style="padding: 0.85rem 1.15rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; gap: 0.6rem;">
+            <button type="button" onclick="closeConfirmSavePack()" style="flex: 1; min-height: 44px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+                Periksa Lagi
+            </button>
+            <button type="button" id="btnConfirmPackSubmit" onclick="confirmPackSaveSubmit()" style="flex: 1; min-height: 44px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+                Ya, Simpan Data
+            </button>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -649,6 +359,67 @@
             }
         });
 
+        let packSubmitConfirmed = false;
+
+        function closeConfirmSavePack() {
+            const modal = document.getElementById('modalConfirmSavePack');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function openConfirmSavePack() {
+            const tgl = document.getElementById('tgl_kemas')?.value || '-';
+            const shift = document.getElementById('inputShift')?.value || '-';
+            const karSel = document.getElementById('karyawan_id');
+            const operatorNm = karSel && karSel.selectedIndex > 0 ? karSel.options[karSel.selectedIndex].text.trim() : '-';
+            const fgLabel = document.getElementById('barang_jadi_search')?.value || '-';
+            const hasilQty = document.getElementById('hasil_karton_qty')?.value || '0';
+            const satuan = document.getElementById('inputSatuanHasil')?.value || 'KARTON';
+            const sisaPack = parseFloat(String(document.getElementById('hasil_pack_qty')?.value || '0').replace(',', '.')) || 0;
+
+            const sisaPackRow = sisaPack > 0
+                ? `<div style="display:flex;justify-content:space-between;padding-top:0.35rem;"><span style="color:#64748b;">Sisa Eceran</span><strong style="color:#0f172a;">${sisaPack} Pack</strong></div>`
+                : '';
+
+            const sumEl = document.getElementById('confirmPackSummary');
+            if (sumEl) {
+                sumEl.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;padding-bottom:0.4rem;margin-bottom:0.4rem;border-bottom:1px dashed #cbd5e1;">
+                        <span style="color:#64748b;">Tanggal / Shift</span>
+                        <strong style="color:#0f172a;">${escapeFgHtml(tgl)} &bull; Shift ${escapeFgHtml(shift)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding-bottom:0.4rem;margin-bottom:0.4rem;border-bottom:1px dashed #cbd5e1;">
+                        <span style="color:#64748b;">Leader / Operator</span>
+                        <strong style="color:#0f172a;">${escapeFgHtml(operatorNm)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding-bottom:0.4rem;margin-bottom:0.4rem;border-bottom:1px dashed #cbd5e1;gap:0.5rem;">
+                        <span style="color:#64748b;white-space:nowrap;">Produk FG</span>
+                        <strong style="color:#0f172a;text-align:right;">${escapeFgHtml(fgLabel)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;">
+                        <span style="color:#64748b;">Hasil Jadi</span>
+                        <strong style="color:#0f172a;">${escapeFgHtml(hasilQty)} ${escapeFgHtml(satuan)}</strong>
+                    </div>
+                    ${sisaPackRow}
+                `;
+            }
+
+            const modal = document.getElementById('modalConfirmSavePack');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function confirmPackSaveSubmit() {
+            if (packSubmitConfirmed) return;
+            packSubmitConfirmed = true;
+            closeConfirmSavePack();
+            const btn = document.getElementById('btnSubmitPackagingMobile');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span>Menyimpan...</span>';
+            }
+            const formEl = document.getElementById('formLaporanKemas');
+            if (formEl) formEl.submit();
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             @if(old('kemasan_tambahan') && is_array(old('kemasan_tambahan')))
                 @foreach(old('kemasan_tambahan') as $item)
@@ -659,6 +430,7 @@
             const formEl = document.getElementById('formLaporanKemas');
             if (formEl) {
                 formEl.addEventListener('submit', function(e) {
+                    if (packSubmitConfirmed) return;
                     const hiddenEl = document.getElementById('barang_jadi_id');
                     const searchEl = document.getElementById('barang_jadi_search');
                     if (hiddenEl && !hiddenEl.value) {
@@ -668,7 +440,10 @@
                             renderMobileFgAc(searchEl.value);
                         }
                         alert('Pilih Produk Jadi (FG) dari daftar rekomendasi terlebih dahulu.');
+                        return;
                     }
+                    e.preventDefault();
+                    openConfirmSavePack();
                 });
             }
 
@@ -711,53 +486,50 @@
                 resetMobileWipReadonly();
             }
 
-            const bumbuItem = spk.items.find(it => it.kategori === 'BUMBU');
-            if (bumbuItem) {
-                const qtyEl = document.getElementById('bumbu_qty_kg');
-                if (qtyEl && bumbuItem.qty_raw > 0) qtyEl.value = bumbuItem.qty_raw;
-                setSelectVal('bumbu_barang_id', bumbuItem.barang_id);
-                refreshMaterialBufferHint('bumbu_barang_id', 'bumbu_qty_kg', 'bumbuBufferHint');
-            }
-
-            const plastikItem = spk.items.find(it => it.kategori === 'PLASTIK');
-            if (plastikItem) {
-                const qtyEl = document.getElementById('plastik_qty');
-                if (qtyEl && plastikItem.qty_raw > 0) qtyEl.value = plastikItem.qty_raw;
-                setSelectVal('plastik_barang_id', plastikItem.barang_id);
-                refreshMaterialBufferHint('plastik_barang_id', 'plastik_qty', 'plastikBufferHint');
-            }
-
-            const kartonItem = spk.items.find(it => it.kategori === 'KARTON');
-            if (kartonItem) {
-                setSelectVal('karton_barang_id', kartonItem.barang_id);
-                const isPuteran = String(kartonItem.nama || '').toUpperCase().includes('PUTERAN');
-                const targetInput = document.getElementById(isPuteran ? 'karton_puteran_qty' : 'karton_baru_qty');
-                if (targetInput && kartonItem.qty_raw > 0) {
-                    targetInput.value = kartonItem.qty_raw;
-                    if (typeof updateKartonTotal === 'function') updateKartonTotal();
-                }
-            }
-
-            const lakbanItem = spk.items.find(it => it.kategori === 'LAKBAN');
-            if (lakbanItem) {
-                setSelectVal('lakban_barang_id', lakbanItem.barang_id);
-            }
-
-            const expItem = spk.items.find(it => it.kategori === 'EXPIRED');
-            if (expItem) {
-                setSelectVal('expired_barang_id', expItem.barang_id);
-                const qtyEl = document.getElementById('expired_qty');
-                if (qtyEl && expItem.qty_raw > 0) qtyEl.value = expItem.qty_raw;
-            }
+            renderBppbMaterialCards(spk);
         }
 
-        function resetMobileWipReadonly() {
+        function resetBppbMaterialHiddenInputs() {
+            const setVal = (id, v) => {
+                const el = document.getElementById(id);
+                if (el) el.value = v;
+            };
+            setVal('bumbu_barang_id', '');
+            setVal('bumbu_qty_kg', 0);
+            setVal('plastik_barang_id', '');
+            setVal('plastik_qty', 0);
+            setVal('plastik_rusak_pcs', 0);
+            setVal('karton_barang_id', '');
+            setVal('karton_qty', 0);
+            setVal('karton_rusak_lembar', 0);
+            setVal('lakban_barang_id', '');
+            setVal('lakban_qty', 0);
+            setVal('lakban_rusak_m', 0);
+            setVal('expired_barang_id', '');
+            setVal('expired_qty', 0);
+            const extraWrap = document.getElementById('bppbExtraHiddenContainer');
+            if (extraWrap) extraWrap.innerHTML = '';
+        }
+
+        function resetBppbMaterialsUi(message) {
+            resetBppbMaterialHiddenInputs();
+            const container = document.getElementById('bppbMaterialsContainer');
+            if (!container) return;
+            container.innerHTML = `
+                <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 0.85rem; font-size: 0.8rem; color: #64748b; text-align: center;">
+                    ${message || 'Pilih <strong>Tanggal</strong>, <strong>Shift</strong>, dan <strong>Produk Jadi</strong> untuk memuat daftar bahan dari BPPB Gudang.'}
+                </div>
+            `;
+        }
+
+        function resetMobileWipReadonly(message) {
             const hidWipId = document.getElementById('hidden_wip_barang_id');
             const hidWipBatch = document.getElementById('hidden_wip_batch_no');
             const wipQtyEl = document.getElementById('wip_qty_kg');
             if (hidWipId) hidWipId.value = '';
             if (hidWipBatch) hidWipBatch.value = '';
             if (wipQtyEl) wipQtyEl.value = 0;
+            resetBppbMaterialsUi(message);
         }
 
         function selectMobilePackBppb(pakaiId) {
@@ -859,89 +631,259 @@
 
         const materialBufferCache = {};
 
-        async function refreshMaterialBufferHint(selectId, qtyId, hintId) {
-            const sel = document.getElementById(selectId);
-            const qtyEl = document.getElementById(qtyId);
-            const hint = document.getElementById(hintId);
-            if (!sel || !hint) return;
+        async function fetchMaterialSaldo(barangId, pakaiId, fallbackQty, fallbackSat) {
+            const cacheKey = `${barangId}_${pakaiId}`;
+            if (materialBufferCache[cacheKey]) {
+                return materialBufferCache[cacheKey];
+            }
+            try {
+                const url = `{{ route('produksi.packaging.ajax-material-buffer') }}?barang_id=${encodeURIComponent(barangId)}&pakai_id=${encodeURIComponent(pakaiId)}`;
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const json = await res.json();
+                const info = {
+                    saldo: Number(json.saldo ?? fallbackQty ?? 0),
+                    satuan: json.satuan || fallbackSat || 'KG',
+                };
+                materialBufferCache[cacheKey] = info;
+                return info;
+            } catch (e) {
+                return { saldo: Number(fallbackQty || 0), satuan: fallbackSat || 'KG' };
+            }
+        }
 
-            const barangId = sel.value || '';
-            const pakaiId = document.getElementById('mobile_pack_pakai_id')?.value || '';
-            if (!barangId) {
-                hint.style.display = 'none';
+        async function renderBppbMaterialCards(spk) {
+            const container = document.getElementById('bppbMaterialsContainer');
+            const extraWrap = document.getElementById('bppbExtraHiddenContainer');
+            if (!container) return;
+
+            resetBppbMaterialHiddenInputs();
+
+            const nonWipItems = (spk?.items || []).filter(it => String(it.kategori || '').toUpperCase() !== 'WIP');
+            if (nonWipItems.length === 0) {
+                resetBppbMaterialsUi('Tidak ada bahan bumbu/kemasan pada BPPB ini (hanya curah WIP).');
                 return;
             }
 
-            try {
-                const cacheKey = `${barangId}_${pakaiId}`;
-                let info = materialBufferCache[cacheKey];
-                if (!info) {
-                    const url = `{{ route('produksi.packaging.ajax-material-buffer') }}?barang_id=${encodeURIComponent(barangId)}&pakai_id=${encodeURIComponent(pakaiId)}`;
-                    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                    const json = await res.json();
-                    info = { saldo: Number(json.saldo || 0), satuan: json.satuan || '' };
-                    materialBufferCache[cacheKey] = info;
-                }
-                renderMaterialBufferText(info, qtyEl, hint);
-            } catch (e) {
-                hint.style.display = 'none';
-            }
-        }
+            container.innerHTML = '<div style="font-size: 0.8rem; color: #64748b; padding: 0.5rem 0;">Memuat rincian bahan dari BPPB...</div>';
 
-        function renderMaterialBufferText(info, qtyEl, hint) {
-            if (!hint || !info) return;
-            const rawVal = String(qtyEl?.value ?? '').replace(',', '.').trim();
-            const parsed = parseFloat(rawVal);
-            const pakai = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-            const saldo = Number(info.saldo || 0);
-            const sisaSetelah = Math.max(0, Math.round((saldo - pakai) * 100) / 100);
+            const pakaiId = spk.pakai_id || '';
+            const resolved = await Promise.all(nonWipItems.map(async (it) => {
+                const info = await fetchMaterialSaldo(it.barang_id, pakaiId, it.qty_raw, it.sat);
+                return { item: it, saldo: info.saldo > 0 ? info.saldo : Number(it.qty_raw || 0), satuan: info.satuan || it.sat || '' };
+            }));
+
+            const usedSlot = { BUMBU: false, PLASTIK: false, KARTON: false, LAKBAN: false, EXPIRED: false };
+            let extraIdx = 0;
             const fmt = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
 
-            hint.dataset.saldo = String(saldo);
-            hint.dataset.satuan = info.satuan || '';
-            hint.style.display = 'block';
-            hint.innerHTML = `Tersedia di ruang kemas: <strong>${fmt(saldo)} ${info.satuan}</strong> &bull; Estimasi sisa setelah pakai: <strong>${fmt(sisaSetelah)} ${info.satuan}</strong>`;
+            container.innerHTML = '';
+
+            resolved.forEach((entry, idx) => {
+                const { item, saldo, satuan } = entry;
+                const kat = String(item.kategori || '').toUpperCase();
+
+                let targetQtyId = '';
+                let targetRusakId = '';
+                let rusakLabel = '';
+                let rusakUnit = '';
+
+                if (kat === 'BUMBU' && !usedSlot.BUMBU) {
+                    usedSlot.BUMBU = true;
+                    document.getElementById('bumbu_barang_id').value = item.barang_id;
+                    document.getElementById('bumbu_qty_kg').value = saldo;
+                    targetQtyId = 'bumbu_qty_kg';
+                } else if (kat === 'PLASTIK' && !usedSlot.PLASTIK) {
+                    usedSlot.PLASTIK = true;
+                    document.getElementById('plastik_barang_id').value = item.barang_id;
+                    document.getElementById('plastik_qty').value = saldo;
+                    targetQtyId = 'plastik_qty';
+                    targetRusakId = 'plastik_rusak_pcs';
+                    rusakLabel = 'Plastik Rusak (Pcs)';
+                    rusakUnit = 'Pcs';
+                } else if (kat === 'KARTON' && !usedSlot.KARTON) {
+                    usedSlot.KARTON = true;
+                    document.getElementById('karton_barang_id').value = item.barang_id;
+                    document.getElementById('karton_qty').value = saldo;
+                    targetQtyId = 'karton_qty';
+                    targetRusakId = 'karton_rusak_lembar';
+                    rusakLabel = 'Dus Rusak / Sobek (Lembar)';
+                    rusakUnit = 'Lbr';
+                } else if (kat === 'LAKBAN' && !usedSlot.LAKBAN) {
+                    usedSlot.LAKBAN = true;
+                    document.getElementById('lakban_barang_id').value = item.barang_id;
+                    document.getElementById('lakban_qty').value = saldo;
+                    targetQtyId = 'lakban_qty';
+                    targetRusakId = 'lakban_rusak_m';
+                    rusakLabel = 'Lakban Rusak (Meter)';
+                    rusakUnit = 'M';
+                } else if (kat === 'EXPIRED' && !usedSlot.EXPIRED) {
+                    usedSlot.EXPIRED = true;
+                    document.getElementById('expired_barang_id').value = item.barang_id;
+                    document.getElementById('expired_qty').value = saldo;
+                    targetQtyId = 'expired_qty';
+                } else if (extraWrap) {
+                    const hidId = `extra_kemasan_qty_${extraIdx}`;
+                    extraWrap.insertAdjacentHTML('beforeend', `
+                        <input type="hidden" name="kemasan_tambahan[${extraIdx}][barang_id]" value="${item.barang_id}">
+                        <input type="hidden" id="${hidId}" name="kemasan_tambahan[${extraIdx}][qty]" value="${saldo}">
+                    `);
+                    targetQtyId = hidId;
+                    if (kat === 'KARTON') {
+                        targetRusakId = 'karton_rusak_lembar';
+                        rusakLabel = 'Dus Rusak / Sobek (Lembar)';
+                        rusakUnit = 'Lbr';
+                    } else if (kat === 'PLASTIK') {
+                        targetRusakId = 'plastik_rusak_pcs';
+                        rusakLabel = 'Plastik Rusak (Pcs)';
+                        rusakUnit = 'Pcs';
+                    } else if (kat === 'LAKBAN') {
+                        targetRusakId = 'lakban_rusak_m';
+                        rusakLabel = 'Lakban Rusak (Meter)';
+                        rusakUnit = 'M';
+                    }
+                    extraIdx++;
+                }
+
+                const cardEl = document.createElement('div');
+                cardEl.style.cssText = 'background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem 1rem;';
+
+                const batchHtml = item.batch_no
+                    ? `<div style="font-size: 0.72rem; color: #64748b; font-family: monospace; margin-top: 2px;">Batch: ${escapeFgHtml(item.batch_no)}</div>`
+                    : '';
+
+                const sisaInputId = `bppb_sisa_input_${idx}`;
+                const rusakInputId = `bppb_rusak_input_${idx}`;
+                const terpakaiLabelId = `bppb_terpakai_lbl_${idx}`;
+                const sisaNoteId = `bppb_sisa_note_${idx}`;
+
+                const inputsHtml = targetRusakId
+                    ? `
+                        <div class="pkg-grid-2" style="gap: 0.65rem;">
+                            <div>
+                                <label class="pkg-label" for="${sisaInputId}" style="margin-bottom: 0.3rem;">Sisa Akhir (${escapeFgHtml(satuan)})</label>
+                                <div class="pkg-input-suffix-wrapper">
+                                    <input type="number" step="any" min="0" max="${saldo}" inputmode="decimal" id="${sisaInputId}" class="pkg-input" placeholder="0" value="" style="min-height: 44px; padding-right: 46px;">
+                                    <span class="pkg-input-suffix-muted">${escapeFgHtml(satuan)}</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="pkg-label pkg-label-req" for="${rusakInputId}" style="margin-bottom: 0.3rem;">${escapeFgHtml(rusakLabel)}</label>
+                                <div class="pkg-input-suffix-wrapper">
+                                    <input type="number" step="any" min="0" inputmode="decimal" id="${rusakInputId}" data-rusak-target="${targetRusakId}" class="pkg-input pkg-input-danger" placeholder="0" value="" style="min-height: 44px; padding-right: 44px;">
+                                    <span class="pkg-input-suffix-muted">${escapeFgHtml(rusakUnit)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `
+                    : `
+                        <div>
+                            <label class="pkg-label" for="${sisaInputId}" style="margin-bottom: 0.3rem;">Sisa Akhir di Ruang Kemas (${escapeFgHtml(satuan)})</label>
+                            <div class="pkg-input-suffix-wrapper">
+                                <input type="number" step="any" min="0" max="${saldo}" inputmode="decimal" id="${sisaInputId}" class="pkg-input" placeholder="0" value="" style="min-height: 44px; padding-right: 52px;">
+                                <span class="pkg-input-suffix-muted">${escapeFgHtml(satuan)}</span>
+                            </div>
+                        </div>
+                    `;
+
+                cardEl.innerHTML = `
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.5rem; padding-bottom: 0.65rem; margin-bottom: 0.75rem; border-bottom: 1px solid #f1f5f9;">
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 700; font-size: 0.9rem; color: #0f172a; line-height: 1.3; word-break: break-word;">
+                                ${escapeFgHtml(item.nama)}
+                            </div>
+                            ${batchHtml}
+                        </div>
+                        <span style="font-size: 0.73rem; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 3px 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;">
+                            Tersedia: ${fmt(saldo)} ${escapeFgHtml(satuan)}
+                        </span>
+                    </div>
+                    ${inputsHtml}
+                    <div id="${sisaNoteId}" style="display: none; margin-top: 0.35rem; font-size: 0.72rem; color: #b45309;"></div>
+                    <div style="margin-top: 0.7rem; background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 0.45rem 0.7rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #475569;">
+                        <span>Terpakai shift ini</span>
+                        <strong id="${terpakaiLabelId}" style="color: #0f172a; font-size: 0.84rem;">${fmt(saldo)} ${escapeFgHtml(satuan)}</strong>
+                    </div>
+                `;
+
+                container.appendChild(cardEl);
+
+                const sisaEl = document.getElementById(sisaInputId);
+                const terpakaiEl = document.getElementById(terpakaiLabelId);
+                const noteEl = document.getElementById(sisaNoteId);
+                const syncSisa = () => {
+                    const raw = String(sisaEl?.value ?? '').replace(',', '.').trim();
+                    const parsed = parseFloat(raw);
+                    const isOver = Number.isFinite(parsed) && parsed > saldo;
+                    const sisaVal = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, saldo) : 0;
+                    const terpakai = Math.max(0, Math.round((saldo - sisaVal) * 100) / 100);
+                    if (targetQtyId) {
+                        const hidQty = document.getElementById(targetQtyId);
+                        if (hidQty) hidQty.value = terpakai;
+                    }
+                    if (terpakaiEl) {
+                        terpakaiEl.textContent = `${fmt(terpakai)} ${satuan}`;
+                        terpakaiEl.style.color = sisaVal > 0 ? '#0369a1' : '#0f172a';
+                    }
+                    if (noteEl) {
+                        if (isOver) {
+                            noteEl.style.display = 'block';
+                            noteEl.textContent = `Sisa tidak dapat melebihi tersedia (${fmt(saldo)} ${satuan}).`;
+                        } else {
+                            noteEl.style.display = 'none';
+                        }
+                    }
+                };
+                if (sisaEl) {
+                    ['input', 'change', 'keyup'].forEach(evt => sisaEl.addEventListener(evt, syncSisa));
+                }
+
+                if (targetRusakId) {
+                    const rusakEl = document.getElementById(rusakInputId);
+                    const syncRusak = () => {
+                        const allSameTarget = container.querySelectorAll(`[data-rusak-target="${targetRusakId}"]`);
+                        let totalRusak = 0;
+                        allSameTarget.forEach(el => {
+                            const raw = String(el.value ?? '').replace(',', '.').trim();
+                            const parsed = parseFloat(raw);
+                            if (Number.isFinite(parsed) && parsed > 0) totalRusak += parsed;
+                        });
+                        const hidRusak = document.getElementById(targetRusakId);
+                        if (hidRusak) hidRusak.value = Math.round(totalRusak * 100) / 100;
+                    };
+                    if (rusakEl) {
+                        ['input', 'change', 'keyup'].forEach(evt => rusakEl.addEventListener(evt, syncRusak));
+                    }
+                }
+            });
         }
 
-        function bindMaterialBufferQtyEvents(selectId, qtyId, hintId) {
-            const sel = document.getElementById(selectId);
-            const qtyEl = document.getElementById(qtyId);
-            const hint = document.getElementById(hintId);
-            if (!qtyEl) return;
+        function updatePackagingSubmitState() {
+            const btn = document.getElementById('btnSubmitPackagingMobile');
+            if (!btn) return;
+            const tgl = (document.getElementById('tgl_kemas')?.value || '').trim();
+            const karyawan = (document.getElementById('karyawan_id')?.value || '').trim();
+            const fgId = (document.getElementById('barang_jadi_id')?.value || '').trim();
+            const rawHasil = String(document.getElementById('hasil_karton_qty')?.value ?? '').replace(',', '.').trim();
+            const hasilQty = parseFloat(rawHasil);
 
-            const recalc = () => {
-                const key = `${sel?.value || ''}_${document.getElementById('mobile_pack_pakai_id')?.value || ''}`;
-                let info = materialBufferCache[key];
-                if (!info && hint && hint.dataset.saldo !== undefined) {
-                    info = { saldo: Number(hint.dataset.saldo || 0), satuan: hint.dataset.satuan || '' };
-                }
-                if (info) {
-                    renderMaterialBufferText(info, qtyEl, hint);
-                } else if (sel?.value) {
-                    refreshMaterialBufferHint(selectId, qtyId, hintId);
-                }
-            };
-
-            ['input', 'change', 'keyup'].forEach(evt => qtyEl.addEventListener(evt, recalc));
+            const isReady = tgl !== '' && karyawan !== '' && fgId !== '' && Number.isFinite(hasilQty) && hasilQty > 0;
+            btn.disabled = !isReady;
         }
 
         function initMobilePackBppbAutoMatch() {
             const tglEl = document.getElementById('tgl_kemas');
-            if (tglEl) tglEl.addEventListener('change', matchMobilePackBppb);
+            if (tglEl) tglEl.addEventListener('change', () => { matchMobilePackBppb(); updatePackagingSubmitState(); });
             const fgEl = document.getElementById('barang_jadi_id');
-            if (fgEl) fgEl.addEventListener('change', matchMobilePackBppb);
+            if (fgEl) fgEl.addEventListener('change', () => { matchMobilePackBppb(); updatePackagingSubmitState(); });
+            const karEl = document.getElementById('karyawan_id');
+            if (karEl) karEl.addEventListener('change', updatePackagingSubmitState);
+            const hasilEl = document.getElementById('hasil_karton_qty');
+            if (hasilEl) ['input', 'change', 'keyup'].forEach(evt => hasilEl.addEventListener(evt, updatePackagingSubmitState));
             document.querySelectorAll('.pkg-shift-btn').forEach(btn => {
                 btn.addEventListener('click', () => setTimeout(matchMobilePackBppb, 60));
             });
 
-            const bumbuSel = document.getElementById('bumbu_barang_id');
-            if (bumbuSel) bumbuSel.addEventListener('change', () => refreshMaterialBufferHint('bumbu_barang_id', 'bumbu_qty_kg', 'bumbuBufferHint'));
-            bindMaterialBufferQtyEvents('bumbu_barang_id', 'bumbu_qty_kg', 'bumbuBufferHint');
-
-            const plastikSel = document.getElementById('plastik_barang_id');
-            if (plastikSel) plastikSel.addEventListener('change', () => refreshMaterialBufferHint('plastik_barang_id', 'plastik_qty', 'plastikBufferHint'));
-            bindMaterialBufferQtyEvents('plastik_barang_id', 'plastik_qty', 'plastikBufferHint');
-
+            updatePackagingSubmitState();
             matchMobilePackBppb();
         }
     </script>

@@ -946,7 +946,7 @@
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                                         </svg>
-                                                        <span class="sb-tree-label">Form Kemas HP</span>
+                                                        <span class="sb-tree-label">Form Packaging</span>
                                                         <span class="sb-pill-hp">HP</span>
                                                     </a>
                                                 </li>

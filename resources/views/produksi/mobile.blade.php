@@ -210,6 +210,28 @@
     </div>
 </div>
 
+{{-- POPUP KONFIRMASI SIMPAN HASIL PRODUKSI --}}
+<div id="modalConfirmSaveProd" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
+        <div style="padding: 1rem 1.15rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #0f172a;">Konfirmasi Simpan Hasil Produksi</h3>
+            <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #64748b;">Pastikan data timbangan sudah sesuai sebelum dikirim ke gudang.</p>
+        </div>
+        <div style="padding: 1rem 1.15rem; font-size: 0.84rem; color: #334155; line-height: 1.5;">
+            <div id="confirmProdSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; margin-bottom: 0.75rem; font-size: 0.8rem;"></div>
+            <p style="margin: 0; color: #475569; font-size: 0.82rem;">Apakah Anda yakin data hasil produksi ini sudah benar dan siap disimpan?</p>
+        </div>
+        <div style="padding: 0.85rem 1.15rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; gap: 0.6rem;">
+            <button type="button" onclick="closeConfirmSaveProd()" style="flex: 1; min-height: 44px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+                Periksa Lagi
+            </button>
+            <button type="button" onclick="confirmProdSaveSubmit()" style="flex: 1; min-height: 44px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+                Ya, Simpan Data
+            </button>
+        </div>
+    </div>
+</div>
+
 <template id="mobileWipRowTpl">
     <div class="mobile-wip-row" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.7rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
@@ -556,6 +578,43 @@
         document.getElementById('formMobileProduksi').submit();
     }
 
+    function closeConfirmSaveProd() {
+        document.getElementById('modalConfirmSaveProd').style.display = 'none';
+    }
+
+    function confirmProdSaveSubmit() {
+        closeConfirmSaveProd();
+        confirmDupSubmit();
+    }
+
+    function openConfirmSaveProd() {
+        const tgl = document.getElementById('mobile_tgl')?.value || '-';
+        const shift = document.getElementById('mobile_shift')?.value || '-';
+        const pabrik = document.getElementById('mobile_pabrik')?.value || '-';
+        const lini = document.getElementById('mobile_lini')?.value || '-';
+        const rows = Array.from(document.querySelectorAll('#mobileWipRows .mobile-wip-row'));
+        const itemsHtml = rows.map(r => {
+            const nm = r.querySelector('.mobile-barang-search')?.value || '-';
+            const qty = r.querySelector('.mobile-qty-hasil')?.value || '0';
+            const sat = r.querySelector('.mobile-satuan-select')?.value || 'KG';
+            return `<div style="display:flex;justify-content:space-between;gap:0.5rem;padding:2px 0;"><span>&bull; ${nm}</span><strong>${qty} ${sat}</strong></div>`;
+        }).join('');
+
+        document.getElementById('confirmProdSummary').innerHTML = `
+            <div style="display:flex;justify-content:space-between;padding-bottom:0.4rem;margin-bottom:0.4rem;border-bottom:1px dashed #cbd5e1;">
+                <span style="color:#64748b;">Tanggal / Shift</span>
+                <strong style="color:#0f172a;">${tgl} &bull; Shift ${shift}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding-bottom:0.4rem;margin-bottom:0.4rem;border-bottom:1px dashed #cbd5e1;">
+                <span style="color:#64748b;">Pabrik / Lini</span>
+                <strong style="color:#0f172a;">${pabrik} &bull; ${lini}</strong>
+            </div>
+            <div style="color:#64748b;margin-bottom:0.2rem;">Rincian Hasil Timbangan:</div>
+            <div style="color:#0f172a;">${itemsHtml}</div>
+        `;
+        document.getElementById('modalConfirmSaveProd').style.display = 'flex';
+    }
+
     document.getElementById('formMobileProduksi').addEventListener('submit', async function(e) {
         if (dupConfirmed) return;
         e.preventDefault();
@@ -614,8 +673,12 @@
             // Jika cek gagal karena jaringan, tetap izinkan lanjut submit
         }
 
-        dupConfirmed = true;
-        this.submit();
+        hideProdLoading();
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Simpan Hasil Produksi';
+        }
+        openConfirmSaveProd();
     });
 </script>
 @endpush

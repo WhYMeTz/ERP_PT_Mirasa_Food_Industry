@@ -175,9 +175,9 @@
                 <div class="doc-number">{{ $pakai->pakai_no }}</div>
                 <div style="margin-top: 3px;">
                     @if($pakai->isSelesaiProduksi())
-                        <span class="badge-posted">STATUS: SELESAI PRODUKSI</span>
+                        <span class="badge-posted">STATUS: {{ $pakai->status_label }}</span>
                     @else
-                        <span class="badge-draft">STATUS: PROSES PRODUKSI</span>
+                        <span class="badge-draft">STATUS: {{ $pakai->status_label }}</span>
                     @endif
                 </div>
             </td>

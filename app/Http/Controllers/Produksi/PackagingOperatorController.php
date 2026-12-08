@@ -194,6 +194,7 @@ class PackagingOperatorController extends Controller
         $request->validate([
             'tgl_kemas'                    => 'required|date',
             'shift'                        => 'required|string',
+            'pakai_id'                     => 'nullable|exists:dat_pakai_hdr,pakai_id',
             'operator_nama'                => 'required|string|max:150',
             'output_id'                    => 'nullable|exists:dat_produksi_dtl,output_id',
             'wip_barang_id'                => 'nullable|exists:mst_barang,barang_id',
@@ -229,15 +230,124 @@ class PackagingOperatorController extends Controller
         ]);
 
         try {
-            $laporan = $this->operatorService->storeLaporan($request->all(), Auth::user());
+            $user = Auth::user();
+            $userName = $user?->name ?? 'Operator Mobile';
+            $laporan = $this->operatorService->storeLaporan($request->all(), $user);
+
+            // Langsung terbitkan dokumen Pengemasan (PCK-...) berstatus PENDING_VERIF untuk antrean Verifikasi Gudang FG
+            $packPayload = $this->buildPackagingPayloadFromMobile($request, $laporan);
+            $packHdr = app(\App\Services\Produksi\PackagingService::class)->storePackaging($packPayload, $userName);
+
+            $this->operatorService->markAsProcessed($laporan->laporan_id, $packHdr->pack_id, $user);
 
             return redirect()->route('produksi.packaging.mobile.show', $laporan->laporan_id)
-                ->with('success', "Laporan Pengemasan {$laporan->laporan_no} berhasil dikirim ke Admin Office!");
+                ->with('success', "Setoran Pengemasan {$packHdr->pack_no} ({$laporan->laporan_no}) berhasil dicatat dan dikirim ke antrean Verifikasi Gudang FG!");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Gagal mengirim laporan: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Susun payload DatPackagingHdr dari data input Mobile Operator (langsung PENDING_VERIF).
+     */
+    protected function buildPackagingPayloadFromMobile(Request $request, \App\Models\Produksi\DatLaporanKemasOperator $laporan): array
+    {
+        $pakaiId = $request->filled('pakai_id') ? (int) $request->input('pakai_id') : null;
+        $pakaiHdr = $pakaiId ? \App\Models\Gudang\DatPakaiHdr::with('details.barang.satuanDasar', 'details.barang.jenisBarang')->find($pakaiId) : null;
+
+        $fgGudang = \App\Models\MasterData\MstGudang::where('tipe_gudang_cd', 'FG')->where('active_st', true)->where('deleted_st', false)->first()
+            ?: \App\Models\MasterData\MstGudang::where('active_st', true)->where('deleted_st', false)->first();
+
+        $gudangId = $fgGudang?->gudang_id ?? $pakaiHdr?->gudang_tujuan_id ?? $pakaiHdr?->gudang_id;
+        $gudangAsalId = $pakaiHdr?->gudang_id ?? $gudangId;
+
+        $items = [];
+        $pushItem = function (?int $barangId, string $kategori, float $qty, ?string $batchNo = null, ?string $satuan = null) use (&$items) {
+            if (!$barangId || $qty <= 0) {
+                return;
+            }
+            $brg = MstBarang::with('satuanDasar')->find($barangId);
+            if (!$brg) {
+                return;
+            }
+            $items[] = [
+                'barang_id'      => (int) $barangId,
+                'kategori_bahan' => $kategori,
+                'batch_no'       => $batchNo,
+                'qty_standar'    => $qty,
+                'qty_aktual'     => $qty,
+                'satuan_cd'      => $satuan ?: ($brg->satuanDasar?->satuan_cd ?? 'PCS'),
+                'harga_satuan'   => (float) ($brg->harga_beli_standar ?? 0),
+            ];
+        };
+
+        // 1. Curah WIP
+        $wipBarangId = $laporan->wip_barang_id;
+        $wipQty = (float) ($laporan->wip_qty_kg ?? 0);
+        if ($wipBarangId && $wipQty > 0) {
+            $pushItem((int) $wipBarangId, 'WIP', $wipQty, $laporan->wip_batch_no, $laporan->wip_satuan ?: 'KG');
+        }
+
+        // 2. Bumbu, Plastik, Karton, Lakban, Expired, Kemasan Lain
+        $pushItem($laporan->bumbu_barang_id, 'BUMBU', (float) ($laporan->bumbu_qty_kg ?? 0), null, 'KG');
+        $pushItem($laporan->plastik_barang_id, 'KEMASAN', (float) ($laporan->plastik_qty ?? 0), null, null);
+        $pushItem($laporan->karton_puteran_barang_id, 'KEMASAN', (float) ($laporan->karton_puteran_qty ?? 0), null, 'PCS');
+        $pushItem($laporan->karton_baru_barang_id, 'KEMASAN', (float) ($laporan->karton_baru_qty ?? 0), null, 'PCS');
+        $pushItem($laporan->karton_reject_barang_id, 'KEMASAN', (float) ($laporan->karton_reject_qty ?? 0), null, 'PCS');
+        if ($laporan->karton_barang_id && (float) ($laporan->karton_qty ?? 0) > 0 && (float) ($laporan->karton_puteran_qty ?? 0) <= 0 && (float) ($laporan->karton_baru_qty ?? 0) <= 0) {
+            $pushItem($laporan->karton_barang_id, 'KEMASAN', (float) $laporan->karton_qty, null, 'PCS');
+        }
+        $pushItem($laporan->lakban_barang_id, 'KEMASAN', (float) ($laporan->lakban_qty ?? 0), null, null);
+        $pushItem($laporan->expired_barang_id, 'KEMASAN', (float) ($laporan->expired_qty ?? 0), null, null);
+        $pushItem($laporan->kemasan_lain_barang_id, 'KEMASAN', (float) ($laporan->kemasan_lain_qty ?? 0), null, null);
+
+        if (is_array($request->input('kemasan_tambahan'))) {
+            foreach ($request->input('kemasan_tambahan') as $kt) {
+                $pushItem(!empty($kt['barang_id']) ? (int) $kt['barang_id'] : null, 'KEMASAN', (float) ($kt['qty'] ?? 0), null, null);
+            }
+        }
+
+        // Fallback: jika operator belum mengisi detail bahan tapi sudah tertaut BPPB Lini Packaging, ambil rincian dari BPPB
+        if (empty($items) && $pakaiHdr && $pakaiHdr->details->isNotEmpty()) {
+            foreach ($pakaiHdr->details as $d) {
+                $jCd = strtoupper((string) ($d->barang?->jenisBarang?->jenis_barang_cd ?? ''));
+                $kat = ($jCd === 'WIP' || str_starts_with(strtoupper((string) ($d->barang?->barang_cd ?? '')), 'WIP')) ? 'WIP' : 'KEMASAN';
+                $items[] = [
+                    'barang_id'      => (int) $d->barang_id,
+                    'kategori_bahan' => $kat,
+                    'batch_no'       => $d->batch_no,
+                    'qty_standar'    => (float) $d->qty_keluar,
+                    'qty_aktual'     => (float) $d->qty_keluar,
+                    'satuan_cd'      => $d->barang?->satuanDasar?->satuan_cd ?? 'PCS',
+                    'harga_satuan'   => (float) ($d->harga_satuan ?? 0),
+                ];
+            }
+        }
+
+        return [
+            'pack_tgl'                 => $laporan->tgl_kemas ? $laporan->tgl_kemas->format('Y-m-d') : date('Y-m-d'),
+            'shift'                    => $laporan->shift ?: 'A',
+            'operator_nama'            => $laporan->operator_nama,
+            'karyawan_id'              => $laporan->karyawan_id,
+            'jumlah_personil'          => (int) ($laporan->jumlah_personil ?: 5),
+            'jumlah_mesin'             => (int) ($laporan->jumlah_mesin ?: 2),
+            'gudang_id'                => $gudangId,
+            'gudang_asal_id'           => $gudangAsalId,
+            'barang_jadi_id'           => (int) $laporan->barang_jadi_id,
+            'produksi_id'              => $laporan->produksi_id,
+            'pakai_id'                 => $pakaiId,
+            'target_karton_qty'        => (float) $laporan->hasil_karton_qty,
+            'hasil_karton_qty'         => (float) $laporan->hasil_karton_qty,
+            'hasil_pack_qty'           => (float) ($laporan->hasil_pack_qty ?? 0),
+            'tarik_pack_lalu_qty'      => (float) ($laporan->tarik_pack_lalu_qty ?? 0),
+            'satuan_hasil'             => $laporan->satuan_hasil ?: 'KARTON',
+            'lakban_atas_gr'           => (float) ($laporan->lakban_atas_gr ?? 0),
+            'lakban_bawah_gr'          => (float) ($laporan->lakban_bawah_gr ?? 0),
+            'catatan_txt'              => $laporan->catatan,
+            'items'                    => $items,
+        ];
     }
 
     /**

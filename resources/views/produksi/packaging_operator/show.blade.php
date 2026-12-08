@@ -19,8 +19,23 @@
         </div>
 
         <div>
-            @php $badge = $laporan->status_badge; @endphp
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: {{ $badge['bg'] }}; color: {{ $badge['color'] }}; border: 1px solid {{ $badge['border'] }};">
+            @php
+                $packHdr = $laporan->packagingHdr;
+                if ($packHdr) {
+                    if ($packHdr->status_cd === 'VOID') {
+                        $badge = ['bg' => '#fef2f2', 'color' => '#dc2626', 'border' => '#fecaca', 'icon' => '✕', 'label' => 'VOID'];
+                    } elseif ($packHdr->isRevisi()) {
+                        $badge = ['bg' => '#fef3c7', 'color' => '#b45309', 'border' => '#fde68a', 'icon' => '!', 'label' => 'Perlu Cek Ulang'];
+                    } elseif ($packHdr->isPendingVerif()) {
+                        $badge = ['bg' => '#eff6ff', 'color' => '#1d4ed8', 'border' => '#bfdbfe', 'icon' => '⏳', 'label' => 'Menunggu Verif Gudang'];
+                    } else {
+                        $badge = ['bg' => '#ecfdf5', 'color' => '#047857', 'border' => '#a7f3d0', 'icon' => '✓', 'label' => 'Terverifikasi Gudang'];
+                    }
+                } else {
+                    $badge = $laporan->status_badge;
+                }
+            @endphp
+            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: {{ $badge['bg'] }}; color: {{ $badge['color'] }}; border: 1px solid {{ $badge['border'] }}; white-space: nowrap;">
                 <span>{{ $badge['icon'] }}</span>
                 <span>{{ $badge['label'] }}</span>
             </span>
@@ -196,6 +211,36 @@
         @if ($laporan->catatan)
             <div style="margin-top: 0.85rem; background: var(--pkg-slate-50); border: 1px solid var(--pkg-slate-200); border-radius: var(--pkg-radius-sm); padding: 0.75rem; font-size: 0.775rem; color: var(--pkg-slate-600);">
                 <strong style="color: var(--pkg-slate-800);">Catatan:</strong> {{ $laporan->catatan }}
+            </div>
+        @endif
+
+        @if ($laporan->packagingHdr)
+            @php
+                $ph = $laporan->packagingHdr;
+                $selKtn = (float) ($ph->selisih_karton ?? 0);
+            @endphp
+            <div style="margin-top: 0.85rem; padding: 0.75rem 0.85rem; border-radius: var(--pkg-radius-sm); border: 1px solid {{ $ph->isRevisi() ? '#fde68a' : ($ph->isVerified() ? '#a7f3d0' : '#bfdbfe') }}; background: {{ $ph->isRevisi() ? '#fffbeb' : ($ph->isVerified() ? '#ecfdf5' : '#eff6ff') }}; font-size: 0.78rem; color: #1e293b;">
+                <div style="font-weight: 800; margin-bottom: 0.25rem;">
+                    Dokumen Gudang FG: <span style="font-family: var(--pkg-font-mono);">{{ $ph->pack_no }}</span>
+                </div>
+                @if ($ph->isVerified())
+                    <div>
+                        Terima Gudang: <strong>{{ number_format((float) ($ph->qty_terima_gudang ?? $ph->hasil_karton_qty), 0, ',', '.') }} Karton</strong>
+                        @if (abs($selKtn) > 0.0001)
+                            <span style="font-weight: 800; color: {{ $selKtn < 0 ? '#dc2626' : '#0284c7' }};">(Selisih: {{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }})</span>
+                        @endif
+                    </div>
+                    @if (!empty($ph->verif_by))
+                        <div style="font-size: 0.72rem; color: #475569; margin-top: 2px;">Verifikator: {{ $ph->verif_by }}</div>
+                    @endif
+                @elseif ($ph->isRevisi())
+                    <div style="color: #92400e; font-weight: 700;">Diminta cek ulang jumlah karton oleh Gudang FG.</div>
+                @else
+                    <div style="color: #1e40af;">Menunggu verifikasi fisik penerimaan oleh Admin Gudang FG.</div>
+                @endif
+                @if (!empty($ph->verif_catatan))
+                    <div style="margin-top: 0.3rem;"><strong>Catatan Gudang:</strong> {{ $ph->verif_catatan }}</div>
+                @endif
             </div>
         @endif
     </div>

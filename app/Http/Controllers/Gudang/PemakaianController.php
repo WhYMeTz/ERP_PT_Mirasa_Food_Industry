@@ -143,15 +143,19 @@ class PemakaianController extends Controller
         $userGudangId = ($gudangList->count() === 1 && !$user?->isSuperAdmin()) ? $gudangList->first()->gudang_id : null;
 
         $barangList = MstBarang::active()
-            ->bahanProduksi()
+            ->whereDoesntHave('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->with(['satuanDasar', 'jenisBarang'])
             ->orderBy('barang_nm')
             ->get()
             ->map(function ($b) {
                 $cd = strtoupper($b->jenisBarang->jenis_barang_cd ?? '');
+                $bCd = strtoupper($b->barang_cd ?? '');
                 $nm = strtoupper($b->barang_nm ?? '');
 
-                if ($cd === 'BB' || $cd === 'RAW' || str_contains($nm, 'SINGKONG') || str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR') || str_contains($nm, 'BERKO')) {
+                if ($cd === 'WIP' || str_starts_with($bCd, 'WIP')) {
+                    $b->kategori_kelompok = 'WIP';
+                    $b->kategori_label = 'Keripik Curah (WIP)';
+                } elseif ($cd === 'BB' || $cd === 'RAW' || str_contains($nm, 'SINGKONG') || str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR')) {
                     $b->kategori_kelompok = 'BAHAN_BAKU';
                     $b->kategori_label = 'Bahan Baku';
                 } elseif (str_contains($nm, 'KARTON') || str_contains($nm, 'PLASTIK') || str_contains($nm, 'ROLL') || str_contains($nm, 'LAKBAN') || str_contains($nm, 'RAFIA') || str_contains($nm, 'SARUNG TANGAN') || $cd === 'PACK') {
@@ -189,10 +193,18 @@ class PemakaianController extends Controller
             ->limit(40)
             ->get();
 
+        // Ambil daftar Produk Jadi (FG) aktif untuk dropdown opsional Target Produk FG khusus Lini Packaging
+        $fgBarangList = MstBarang::where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereHas('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
+            ->orderBy('barang_nm')
+            ->get(['barang_id', 'barang_cd', 'barang_nm']);
+
         return view('gudang.pemakaian.create', compact(
             'gudangList',
             'allGudangs',
             'barangList',
+            'fgBarangList',
             'userGudangId',
             'autoNo',
             'liniList',
@@ -250,15 +262,19 @@ class PemakaianController extends Controller
         $userGudangId = $pakai->gudang_id;
 
         $barangList = MstBarang::active()
-            ->bahanProduksi()
+            ->whereDoesntHave('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->with(['satuanDasar', 'jenisBarang'])
             ->orderBy('barang_nm')
             ->get()
             ->map(function ($b) {
                 $cd = strtoupper($b->jenisBarang->jenis_barang_cd ?? '');
+                $bCd = strtoupper($b->barang_cd ?? '');
                 $nm = strtoupper($b->barang_nm ?? '');
 
-                if ($cd === 'BB' || $cd === 'RAW' || str_contains($nm, 'SINGKONG') || str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR') || str_contains($nm, 'BERKO')) {
+                if ($cd === 'WIP' || str_starts_with($bCd, 'WIP')) {
+                    $b->kategori_kelompok = 'WIP';
+                    $b->kategori_label = 'Keripik Curah (WIP)';
+                } elseif ($cd === 'BB' || $cd === 'RAW' || str_contains($nm, 'SINGKONG') || str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR')) {
                     $b->kategori_kelompok = 'BAHAN_BAKU';
                     $b->kategori_label = 'Bahan Baku';
                 } elseif (str_contains($nm, 'KARTON') || str_contains($nm, 'PLASTIK') || str_contains($nm, 'ROLL') || str_contains($nm, 'LAKBAN') || str_contains($nm, 'RAFIA') || str_contains($nm, 'SARUNG TANGAN') || $cd === 'PACK') {
@@ -291,11 +307,18 @@ class PemakaianController extends Controller
             ->limit(40)
             ->get();
 
+        $fgBarangList = MstBarang::where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereHas('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
+            ->orderBy('barang_nm')
+            ->get(['barang_id', 'barang_cd', 'barang_nm']);
+
         return view('gudang.pemakaian.edit', compact(
             'pakai',
             'gudangList',
             'allGudangs',
             'barangList',
+            'fgBarangList',
             'userGudangId',
             'liniList',
             'bomList',
@@ -314,7 +337,16 @@ class PemakaianController extends Controller
             'shift_cd'         => 'nullable|string|in:A,B,a,b',
             'gudang_id'        => 'required|exists:mst_gudang,gudang_id',
             'gudang_tujuan_id' => 'required|exists:mst_gudang,gudang_id',
-            'tujuan_pemakaian' => 'required|string|max:100',
+            'lokasi_pabrik'         => 'nullable|string|max:20',
+            'target_barang_jadi_id' => [
+                \Illuminate\Validation\Rule::requiredIf(function () use ($request) {
+                    $t = strtoupper((string) $request->input('tujuan_pemakaian', ''));
+                    return str_contains($t, 'PACKAGING') || str_contains($t, 'PENGEMASAN') || str_contains($t, 'PACKING');
+                }),
+                'nullable',
+                'exists:mst_barang,barang_id',
+            ],
+            'tujuan_pemakaian'      => 'required|string|max:100',
             'catatan_txt'      => 'nullable|string',
             'items'            => 'required|array|min:1',
             'items.*.barang_id'=> 'required|exists:mst_barang,barang_id',
@@ -865,5 +897,90 @@ class PemakaianController extends Controller
             return redirect()->route('gudang.pemakaian.index')
                 ->with('error', 'Import gagal: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * AJAX Soft-Warning Check: mendeteksi apakah sudah ada dokumen BPPB aktif
+     * pada tanggal, shift, pabrik, tujuan, dan (jika Packaging) produk FG yang sama.
+     * Tidak memblokir transaksi agar pengeluaran bahan susulan tetap diperbolehkan.
+     */
+    public function checkDuplicate(Request $request): JsonResponse
+    {
+        $pakaiTgl = trim((string) $request->input('pakai_tgl', ''));
+        if ($pakaiTgl === '') {
+            return response()->json(['exists' => false, 'count' => 0, 'matches' => []]);
+        }
+
+        $shiftCd = strtoupper(trim((string) $request->input('shift_cd', '')));
+        $lokasiPabrik = strtoupper(trim((string) $request->input('lokasi_pabrik', '')));
+        $tujuanPemakaian = trim((string) $request->input('tujuan_pemakaian', ''));
+        $targetBarangJadiId = (int) $request->input('target_barang_jadi_id', 0);
+        $gudangTujuanId = (int) $request->input('gudang_tujuan_id', 0);
+        $excludeId = (int) $request->input('exclude_id', 0);
+
+        if ($lokasiPabrik === '' && $gudangTujuanId > 0) {
+            $gudangTujuan = MstGudang::find($gudangTujuanId);
+            if ($gudangTujuan) {
+                $lokasiPabrik = strtoupper(trim((string) ($gudangTujuan->lokasi_pabrik ?? '')));
+            }
+        }
+
+        $query = DatPakaiHdr::query()
+            ->with([
+                'targetBarangJadi:barang_id,barang_nm,barang_cd',
+                'details.barang.satuanDasar',
+            ])
+            ->where('deleted_st', false)
+            ->whereDate('pakai_tgl', $pakaiTgl);
+
+        if ($shiftCd !== '') {
+            $query->whereRaw("UPPER(TRIM(COALESCE(shift_cd, ''))) = ?", [$shiftCd]);
+        }
+
+        if ($lokasiPabrik !== '') {
+            $query->whereRaw("UPPER(TRIM(COALESCE(lokasi_pabrik, ''))) = ?", [$lokasiPabrik]);
+        }
+
+        if ($tujuanPemakaian !== '') {
+            $query->whereRaw("UPPER(TRIM(COALESCE(tujuan_pemakaian, ''))) = ?", [strtoupper($tujuanPemakaian)]);
+        }
+
+        if ($targetBarangJadiId > 0) {
+            $query->where('target_barang_jadi_id', $targetBarangJadiId);
+        }
+
+        if ($excludeId > 0) {
+            $query->where('pakai_id', '!=', $excludeId);
+        }
+
+        $matches = $query->orderByDesc('pakai_id')->limit(5)->get();
+
+        return response()->json([
+            'exists'  => $matches->isNotEmpty(),
+            'count'   => $matches->count(),
+            'matches' => $matches->map(function (DatPakaiHdr $hdr) {
+                return [
+                    'pakai_id'         => $hdr->pakai_id,
+                    'pakai_no'         => $hdr->pakai_no,
+                    'pakai_tgl'        => $hdr->pakai_tgl ? $hdr->pakai_tgl->format('d/m/Y') : '-',
+                    'shift_cd'         => $hdr->shift_cd ?: '-',
+                    'lokasi_pabrik'    => $hdr->lokasi_pabrik ?: '-',
+                    'tujuan_pemakaian' => $hdr->tujuan_pemakaian ?: '-',
+                    'target_barang_nm' => $hdr->targetBarangJadi?->barang_nm,
+                    'status_label'     => $hdr->status_label,
+                    'created_by'       => $hdr->created_by ?: '-',
+                    'created_at'       => $hdr->created_at ? $hdr->created_at->format('H:i') : '-',
+                    'show_url'         => route('gudang.pemakaian.show', $hdr->pakai_id),
+                    'total_items'      => $hdr->details->count(),
+                    'items'            => $hdr->details->take(4)->map(function ($d) {
+                        return [
+                            'barang_nm' => $d->barang?->barang_nm ?? '-',
+                            'qty'       => (float) $d->qty_keluar,
+                            'satuan'    => $d->barang?->satuanDasar?->satuan_cd ?? 'KG',
+                        ];
+                    })->values(),
+                ];
+            })->values(),
+        ]);
     }
 }

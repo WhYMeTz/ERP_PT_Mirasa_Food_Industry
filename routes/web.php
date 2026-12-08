@@ -283,6 +283,9 @@ Route::middleware('auth')->group(function () {
         Route::post('po/approval-center/selisih-produksi/{outputId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihDitinjau'])
             ->name('po.approval_center.selisih_produksi_review')
             ->whereNumber('outputId');
+        Route::post('po/approval-center/selisih-packaging/{packId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihPackagingDitinjau'])
+            ->name('po.approval_center.selisih_packaging_review')
+            ->whereNumber('packId');
 
         // Purchase Order (PO): Create & Manage (Berdasarkan izin 'po_create')
         Route::post('po/{id}/cancel', [PoController::class, 'cancel'])
@@ -408,6 +411,7 @@ Route::middleware('auth')->group(function () {
         // Barang Keluar (Pemakaian Bahan Baku / Outbound): (Berdasarkan izin 'pemakaian_create')
         Route::get('pemakaian/batches', [PemakaianController::class, 'getBatches'])->name('pemakaian.batches');
         Route::get('pemakaian/alokasi-resep', [PemakaianController::class, 'alokasiResepFifo'])->name('pemakaian.alokasi-resep');
+        Route::get('pemakaian/check-duplicate', [PemakaianController::class, 'checkDuplicate'])->name('pemakaian.check-duplicate');
         Route::get('pemakaian/export-rekap-pdf', [PemakaianController::class, 'exportRekapPdf'])
             ->name('pemakaian.export-rekap-pdf')
             ->middleware('role:pemakaian_view');
@@ -551,6 +555,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/packaging/{id}/adjust', [PackagingController::class, 'adjustPage'])->name('packaging.adjust')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/packaging/{id}/adjust-hpp', [PackagingController::class, 'adjustHpp'])->name('packaging.adjust-hpp')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/packaging/{id}/finalize-hpp', [PackagingController::class, 'finalizeHpp'])->name('packaging.finalize-hpp')->middleware('role:produksi_create')->whereNumber('id');
+        Route::post('/packaging/{id}/verifikasi', [PackagingController::class, 'verifikasi'])->name('packaging.verifikasi')->whereNumber('id');
         Route::post('/packaging/{id}/void', [PackagingController::class, 'void'])->name('packaging.void')->middleware('role:produksi_create')->whereNumber('id');
     });
 
@@ -561,6 +566,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/packaging/mobile/riwayat', [PackagingOperatorController::class, 'index'])->name('packaging.mobile.index');
         Route::get('/packaging/mobile/{id}', [PackagingOperatorController::class, 'show'])->name('packaging.mobile.show')->whereNumber('id');
         Route::get('/packaging/ajax-unprocessed-laporan', [PackagingOperatorController::class, 'ajaxUnprocessed'])->name('packaging.ajax-unprocessed-laporan');
+        Route::get('/packaging/ajax-match-bppb', [PackagingController::class, 'ajaxMatchBppb'])->name('packaging.ajax-match-bppb');
+        Route::get('/packaging/ajax-material-buffer', [PackagingController::class, 'ajaxMaterialBuffer'])->name('packaging.ajax-material-buffer');
     });
 
     // Quality Control (QC) Inbound Bahan Baku (Mobile-First / Google Form Style)

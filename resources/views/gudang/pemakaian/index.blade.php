@@ -518,17 +518,15 @@
                                     </small>
                                 @endif
                             </td>
-                            <td style="text-align: center;">
-                                @if(($hdr->status_st ?? 'POSTED') === 'DRAFT')
-                                    <span class="badge" style="background: #fef3c7; color: #92400e; font-weight: 700; border: 1.5px solid #fde68a; font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <span>🏭</span> PROSES PRODUKSI
-                                    </span>
-                                    <small style="display: block; font-size: 0.7rem; color: #b45309; margin-top: 2px;">Bahan di Lantai Kerja</small>
+                            <td style="text-align: center; white-space: nowrap;">
+                                @php $sb = $hdr->status_badge; @endphp
+                                <span class="badge" style="background: {{ $sb['bg'] }}; color: {{ $sb['color'] }}; font-weight: 700; border: 1.5px solid {{ $sb['border'] }}; font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap;">
+                                    <span>{{ $sb['icon'] }}</span><span>{{ $sb['label'] }}</span>
+                                </span>
+                                @if(!$hdr->isSelesaiProduksi())
+                                    <small style="display: block; font-size: 0.7rem; color: {{ $sb['color'] }}; margin-top: 2px; opacity: 0.85;">{{ $hdr->isPackagingTujuan() ? 'Bahan di Ruang Kemas' : 'Bahan di Lantai Kerja' }}</small>
                                 @else
-                                    <span class="badge" style="background: #ecfdf5; color: #065f46; font-weight: 700; border: 1.5px solid #a7f3d0; font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        <span>✓</span> SELESAI PRODUKSI
-                                    </span>
-                                    <small style="display: block; font-size: 0.7rem; color: #047857; margin-top: 2px;">Output Tercatat</small>
+                                    <small style="display: block; font-size: 0.7rem; color: {{ $sb['color'] }}; margin-top: 2px; opacity: 0.85;">Output Tercatat</small>
                                 @endif
                             </td>
                             <td style="text-align: right;">

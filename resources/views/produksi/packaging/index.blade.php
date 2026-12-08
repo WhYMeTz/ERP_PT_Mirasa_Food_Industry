@@ -157,7 +157,9 @@
                     <label class="filter-label" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Status Dokumen</label>
                     <select name="status_cd" class="form-control" style="font-size: 0.825rem; height: 36px;">
                         <option value="">-- Semua Status --</option>
-                        <option value="POSTED" {{ ($filters['status_cd'] ?? '') === 'POSTED' ? 'selected' : '' }}>POSTED</option>
+                        <option value="PENDING_VERIF" {{ ($filters['status_cd'] ?? '') === 'PENDING_VERIF' ? 'selected' : '' }}>Menunggu Verifikasi Gudang</option>
+                        <option value="REVISI" {{ ($filters['status_cd'] ?? '') === 'REVISI' ? 'selected' : '' }}>Perlu Cek Ulang (Revisi)</option>
+                        <option value="POSTED" {{ ($filters['status_cd'] ?? '') === 'POSTED' ? 'selected' : '' }}>Terverifikasi (POSTED)</option>
                         <option value="VOID" {{ ($filters['status_cd'] ?? '') === 'VOID' ? 'selected' : '' }}>VOID (Batal)</option>
                     </select>
                 </div>
@@ -212,6 +214,18 @@
                                     @if($row->status_cd === 'VOID')
                                         <span style="font-size: 0.65rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
                                             VOID
+                                        </span>
+                                    @elseif(($row->verif_status ?? '') === 'REVISI')
+                                        <span style="font-size: 0.65rem; background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                            Perlu Cek Ulang
+                                        </span>
+                                    @elseif($row->status_cd === 'PENDING_VERIF')
+                                        <span style="font-size: 0.65rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                            Menunggu Verif Gudang
+                                        </span>
+                                    @else
+                                        <span style="font-size: 0.65rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                            ✓ Terverifikasi
                                         </span>
                                     @endif
                                 </div>
@@ -299,6 +313,12 @@
                                 <div style="font-weight: 800; color: #059669; font-size: 0.9rem;">
                                     {{ number_format($row->hasil_karton_qty, 0, ',', '.') }} <span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Ktn</span>
                                 </div>
+                                @if($row->isVerified() && abs((float) ($row->selisih_karton ?? 0)) > 0.0001)
+                                    @php $selKtn = (float) $row->selisih_karton; @endphp
+                                    <div style="font-size: 0.7rem; font-weight: 700; color: {{ $selKtn < 0 ? '#dc2626' : '#0284c7' }}; margin-top: 2px;">
+                                        Terima: {{ number_format((float) $row->qty_terima_gudang, 0, ',', '.') }} ({{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }})
+                                    </div>
+                                @endif
                                 <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">
                                     {{ number_format($row->hasil_pcs_qty, 0, ',', '.') }} Pcs
                                     @if($row->hasil_pack_qty > 0)

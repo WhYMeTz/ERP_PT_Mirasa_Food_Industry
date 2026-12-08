@@ -27,6 +27,7 @@ class DatPakaiHdr extends Model
         'lini_id',
         'lokasi_pabrik',
         'produksi_id',
+        'target_barang_jadi_id',
         'tujuan_pemakaian',
         'catatan_txt',
         'status_st',
@@ -69,11 +70,23 @@ class DatPakaiHdr extends Model
     }
 
     /**
-     * Label status operasional pabrik yang ramah operator (Opsi A)
+     * Cek apakah dokumen BPPB ditujukan untuk Lini Packaging / Pengemasan
+     */
+    public function isPackagingTujuan(): bool
+    {
+        $tujuan = strtoupper((string) ($this->tujuan_pemakaian ?? ''));
+        return str_contains($tujuan, 'PACKAGING')
+            || str_contains($tujuan, 'PENGEMASAN')
+            || str_contains($tujuan, 'PACKING');
+    }
+
+    /**
+     * Label status operasional pabrik yang ramah operator (Dinamis Produksi vs Packaging)
      */
     public function getStatusLabelAttribute(): string
     {
-        return $this->isSelesaiProduksi() ? 'SELESAI PRODUKSI' : 'PROSES PRODUKSI';
+        $proses = $this->isPackagingTujuan() ? 'PACKAGING' : 'PRODUKSI';
+        return $this->isSelesaiProduksi() ? "SELESAI {$proses}" : "PROSES {$proses}";
     }
 
     /**
@@ -81,9 +94,12 @@ class DatPakaiHdr extends Model
      */
     public function getStatusBadgeAttribute(): array
     {
+        $isPack = $this->isPackagingTujuan();
+        $proses = $isPack ? 'PACKAGING' : 'PRODUKSI';
+
         if ($this->isSelesaiProduksi()) {
             return [
-                'label'  => 'SELESAI PRODUKSI',
+                'label'  => "SELESAI {$proses}",
                 'bg'     => '#d1fae5',
                 'color'  => '#065f46',
                 'border' => '#a7f3d0',
@@ -91,13 +107,21 @@ class DatPakaiHdr extends Model
             ];
         }
 
-        return [
-            'label'  => 'PROSES PRODUKSI',
-            'bg'     => '#fef3c7',
-            'color'  => '#92400e',
-            'border' => '#fde68a',
-            'icon'   => '🏭',
-        ];
+        return $isPack
+            ? [
+                'label'  => "PROSES {$proses}",
+                'bg'     => '#e0f2fe',
+                'color'  => '#0369a1',
+                'border' => '#bae6fd',
+                'icon'   => '📦',
+            ]
+            : [
+                'label'  => "PROSES {$proses}",
+                'bg'     => '#fef3c7',
+                'color'  => '#92400e',
+                'border' => '#fde68a',
+                'icon'   => '🏭',
+            ];
     }
 
     /**
@@ -197,6 +221,14 @@ class DatPakaiHdr extends Model
     public function lini(): BelongsTo
     {
         return $this->belongsTo(MstLiniProduksi::class, 'lini_id', 'lini_id');
+    }
+
+    /**
+     * Target Produk Jadi (FG) opsional khusus BPPB Lini Packaging
+     */
+    public function targetBarangJadi(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\MasterData\MstBarang::class, 'target_barang_jadi_id', 'barang_id');
     }
 
     protected static function booted(): void

@@ -38,8 +38,8 @@
             <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0;">
                 Edit Pemakaian Bahan (BPPB): {{ $pakai->pakai_no }}
             </h1>
-            <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 700; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 6px;" title="Stok fisik gudang langsung dipotong">
-                🏭 PROSES PRODUKSI
+            <span id="pemakaianStatusBadge" class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-weight: 700; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 6px;" title="Stok fisik gudang langsung dipotong">
+                {{ $pakai->status_badge['icon'] }} {{ $pakai->status_badge['label'] }}
             </span>
         </div>
     </div>
@@ -78,8 +78,8 @@
 
     {{-- PANEL TOOLBAR TERPADU (1 KOTAK RAMPING 2 BARIS: INFO DOKUMEN & RESEP BOM) --}}
     <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
-        {{-- BARIS 1: NO BPPB, TANGGAL, SHIFT, GUDANG ASAL, GUDANG TUJUAN (LOKASI PRODUKSI), LINI PRODUKSI --}}
-        <div class="toolbar-form-grid">
+        {{-- BARIS 1 (4 KOLOM): NO BPPB, TANGGAL, SHIFT, GUDANG ASAL --}}
+        <div class="toolbar-form-grid-4">
             <div>
                 <label for="pakai_no" class="toolbar-label">
                     No. BPPB <span style="color:#ef4444;">*</span>
@@ -114,6 +114,10 @@
                     @endforeach
                 </select>
             </div>
+        </div>
+
+        {{-- BARIS 2 (3 KOLOM): PABRIK TUJUAN, TUJUAN LINI PRODUKSI, TARGET PRODUK FG (OPSIONAL) --}}
+        <div class="toolbar-form-grid-3">
             <div>
                 <label for="gudang_tujuan_id" class="toolbar-label">
                     Pabrik Tujuan <span style="color:#ef4444;">*</span>
@@ -121,11 +125,17 @@
                 <select name="gudang_tujuan_id" id="gudang_tujuan_id" class="toolbar-select" required onchange="onGudangTujuanChanged(this)">
                     <option value="">-- Pilih Pabrik Tujuan --</option>
                     @foreach ($allGudangs as $gdgTujuan)
-                        <option value="{{ $gdgTujuan->gudang_id }}" {{ old('gudang_tujuan_id', $pakai->gudang_tujuan_id) == $gdgTujuan->gudang_id ? 'selected' : '' }}>
+                        @php
+                            $gdgCdUpper = strtoupper((string) ($gdgTujuan->gudang_cd ?? ''));
+                            $gdgNmUpper = strtoupper((string) ($gdgTujuan->gudang_nm ?? ''));
+                            $gdgPabrik = (str_contains($gdgCdUpper, 'BMB') || str_contains($gdgNmUpper, 'BAHTERA') || str_contains($gdgCdUpper, 'TIMUR') || str_contains($gdgNmUpper, 'TIMUR')) ? 'BMB' : 'MFI';
+                        @endphp
+                        <option value="{{ $gdgTujuan->gudang_id }}" data-pabrik="{{ $gdgPabrik }}" {{ old('gudang_tujuan_id', $pakai->gudang_tujuan_id) == $gdgTujuan->gudang_id ? 'selected' : '' }}>
                             {{ $gdgTujuan->gudang_nm }} [{{ $gdgTujuan->gudang_cd }}]
                         </option>
                     @endforeach
                 </select>
+                <input type="hidden" name="lokasi_pabrik" id="lokasi_pabrik" value="{{ old('lokasi_pabrik', $pakai->lokasi_pabrik ?? 'MFI') }}">
             </div>
             <div>
                 <label for="tujuan_pemakaian" class="toolbar-label">
@@ -158,6 +168,25 @@
                     @if(!empty($pakai->tujuan_pemakaian) && !$liniList->contains('lini_nm', $pakai->tujuan_pemakaian))
                         <option value="{{ $pakai->tujuan_pemakaian }}" selected>{{ $pakai->tujuan_pemakaian }} (Historis)</option>
                     @endif
+                </select>
+            </div>
+
+            {{-- KOLOM 6 (KONDISIONAL KHUSUS PACKAGING): TARGET PRODUK FG (OPSIONAL) --}}
+            @php
+                $initTujuanUpper = strtoupper((string) old('tujuan_pemakaian', $pakai->tujuan_pemakaian ?? ''));
+                $initIsPack = str_contains($initTujuanUpper, 'PACKAGING') || str_contains($initTujuanUpper, 'PENGEMASAN') || str_contains($initTujuanUpper, 'PACKING');
+            @endphp
+            <div id="targetFgWrapper" class="toolbar-field-col" style="display: {{ $initIsPack ? 'flex' : 'none' }};">
+                <label for="target_barang_jadi_id" class="toolbar-label">
+                    <span>Target Produk FG</span> <span style="color:#ef4444;">*</span>
+                </label>
+                <select name="target_barang_jadi_id" id="target_barang_jadi_id" class="toolbar-select" {{ $initIsPack ? 'required' : '' }}>
+                    <option value="">-- Pilih Target Produk FG --</option>
+                    @foreach ($fgBarangList ?? [] as $fg)
+                        <option value="{{ $fg->barang_id }}" {{ old('target_barang_jadi_id', $pakai->target_barang_jadi_id) == $fg->barang_id ? 'selected' : '' }}>
+                            {{ $fg->barang_nm }} ({{ $fg->barang_cd }})
+                        </option>
+                    @endforeach
                 </select>
             </div>
         </div>
@@ -221,7 +250,10 @@
             </div>
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center;">
                 <span style="font-size: 0.775rem; font-weight: 700; color: #64748b; margin-right: 0.25rem;">+ Tambah Cepat:</span>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="addRow('BAHAN_BAKU')" style="font-weight: 700; font-size: 0.8rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; padding: 0.35rem 0.75rem;">
+                <button type="button" data-mode-cat="WIP" class="btn btn-secondary btn-sm" onclick="addRow('WIP')" style="display: {{ $initIsPack ? 'inline-flex' : 'none' }}; align-items: center; font-weight: 700; font-size: 0.8rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; padding: 0.35rem 0.75rem;">
+                    <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7c3aed; margin-right: 4px;"></span>WIP Curah
+                </button>
+                <button type="button" data-mode-cat="BAHAN_BAKU" class="btn btn-secondary btn-sm" onclick="addRow('BAHAN_BAKU')" style="display: {{ $initIsPack ? 'none' : 'inline-flex' }}; align-items: center; font-weight: 700; font-size: 0.8rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; padding: 0.35rem 0.75rem;">
                     <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d97706; margin-right: 4px;"></span>Bahan Baku
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="addRow('BAHAN_PENOLONG')" style="font-weight: 700; font-size: 0.8rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; padding: 0.35rem 0.75rem;">

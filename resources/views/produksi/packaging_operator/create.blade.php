@@ -15,7 +15,7 @@
             </h1>
         </div>
         <p class="pkg-page-subtitle">
-            Pencatatan real-time operator lapangan &bull; Langsung sinkron ke Admin Office
+            Pencatatan real-time operator lapangan &bull; Otomatis masuk antrean Verifikasi Gudang FG
         </p>
     </div>
 
@@ -23,7 +23,7 @@
     <div class="pkg-card-section">
         <h2 class="pkg-section-title">
             <span class="pkg-section-num">1</span>
-            <span>Info Kerja &amp; Shift</span>
+            <span>Info Kerja, Shift &amp; Produk FG</span>
         </h2>
 
         {{-- Tanggal Kemas --}}
@@ -49,15 +49,15 @@
         {{-- Nama Leader / Operator --}}
         <div class="pkg-form-group">
             <label class="pkg-label" for="karyawan_id">Nama Leader / Operator Kemas <span class="pkg-label-req">*</span></label>
-            <select id="karyawan_id" name="karyawan_id" class="pkg-select">
+            <select id="karyawan_id" name="karyawan_id" class="pkg-select" required onchange="document.getElementById('operator_nama').value = this.options[this.selectedIndex]?.dataset?.nama || ''">
                 <option value="">-- Pilih dari Daftar Karyawan --</option>
                 @foreach ($karyawanList as $k)
-                    <option value="{{ $k->karyawan_id }}" {{ old('karyawan_id') == $k->karyawan_id ? 'selected' : '' }}>
+                    <option value="{{ $k->karyawan_id }}" data-nama="{{ $k->karyawan_nm }}" {{ old('karyawan_id') == $k->karyawan_id ? 'selected' : '' }}>
                         {{ $k->karyawan_nm }} ({{ $k->nik ?: 'Operator' }})
                     </option>
                 @endforeach
             </select>
-            <input type="text" id="operator_nama" name="operator_nama" class="pkg-input" placeholder="Atau ketik nama jika tidak ada di daftar..." value="{{ old('operator_nama', Auth::user()->name ?? '') }}" style="margin-top: 0.5rem;" required>
+            <input type="hidden" id="operator_nama" name="operator_nama" value="{{ old('operator_nama', Auth::user()->name ?? '') }}">
         </div>
 
         {{-- Personil & Mesin --}}
@@ -71,145 +71,63 @@
                 <input type="number" id="jumlah_mesin" name="jumlah_mesin" class="pkg-input" min="1" value="{{ old('jumlah_mesin', 2) }}" required>
             </div>
         </div>
-    </div>
 
-    {{-- SEKSI 2: BAHAN WIP CURAH DAPUR --}}
-    <div class="pkg-card-section">
-        <h2 class="pkg-section-title">
-            <span class="pkg-section-num">2</span>
-            <span>Bahan Keripik Curah (WIP Dapur)</span>
-        </h2>
+        {{-- Pilihan Produk Barang Jadi (FG) + Auto-Match BPPB Lini Packaging --}}
+        @php
+            $oldFgId = old('barang_jadi_id');
+            $oldFgObj = $oldFgId ? $barangJadiList->firstWhere('barang_id', (int) $oldFgId) : null;
+            $oldFgLabel = $oldFgObj ? ($oldFgObj->barang_nm . ' (' . $oldFgObj->barang_cd . ')') : '';
+        @endphp
+        <div class="pkg-form-group" style="margin-top: 0.75rem; margin-bottom: 0;">
+            <label class="pkg-label" for="barang_jadi_search">Nama Barang Jadi yang Dikemas (FG) <span class="pkg-label-req">*</span></label>
+            <div class="pkg-ac-wrap" style="position: relative;">
+                <input type="hidden" id="barang_jadi_id" name="barang_jadi_id" value="{{ $oldFgId }}">
+                <input type="text"
+                    id="barang_jadi_search"
+                    class="pkg-input"
+                    autocomplete="off"
+                    placeholder="Ketik nama / kode produk jadi (misal: ping, ciki)..."
+                    value="{{ $oldFgLabel }}"
+                    onfocus="showMobileFgAc()"
+                    oninput="filterMobileFgAc(this.value)"
+                    style="padding-right: 2.25rem;"
+                    required>
+                <button type="button"
+                    id="btnClearMobileFg"
+                    onclick="clearMobileFgAc()"
+                    aria-label="Hapus pilihan produk"
+                    style="display: {{ $oldFgLabel ? 'flex' : 'none' }}; position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: none; background: #f1f5f9; color: #64748b; border-radius: 999px; font-size: 1rem; line-height: 1; align-items: center; justify-content: center; cursor: pointer;">&times;</button>
+                <div id="fgAcList" style="display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14); max-height: 230px; overflow-y: auto; z-index: 60;"></div>
+            </div>
 
-        {{-- Sumber Varian WIP Hasil Produksi Dapur --}}
-        <div class="pkg-form-group">
-            <label class="pkg-label" for="output_id">Varian Keripik WIP / Hasil Masak Dapur</label>
+            <input type="hidden" name="pakai_id" id="mobile_pack_pakai_id" value="{{ old('pakai_id') }}">
             <input type="hidden" name="produksi_id" id="hidden_produksi_id" value="{{ old('produksi_id') }}">
             <input type="hidden" name="wip_barang_id" id="hidden_wip_barang_id" value="{{ old('wip_barang_id') }}">
             <input type="hidden" name="wip_batch_no" id="hidden_wip_batch_no" value="{{ old('wip_batch_no') }}">
-
-            <select id="output_id" name="output_id" class="pkg-select">
-                <option value="">-- Pilih Varian Keripik Curah Hasil Masak --</option>
-                @foreach ($wipList as $wip)
-                    @php
-                        $prodNo = $wip->produksi?->produksi_no ?? 'PROD';
-                        $tglStr = $wip->produksi?->produksi_tgl ? $wip->produksi->produksi_tgl->format('d/m/Y') : '-';
-                        $batchStr = $wip->batch_no ?: ($wip->produksi?->batch_wip_no ?: ($wip->produksi?->produksi_tgl ? $wip->produksi->produksi_tgl->format('d m Y') : '-'));
-                        $barangNm = $wip->barang?->barang_nm ?? 'Keripik Curah';
-                        $qtyKg = (float) $wip->qty_kg;
-                        $cdUpper = strtoupper($wip->barang?->barang_cd ?? '');
-                        $nmUpper = strtoupper($barangNm);
-
-                        $isFcc = str_contains($cdUpper, 'WIP-FCC') || str_contains($cdUpper, 'NTP-FCC') || str_contains($nmUpper, 'IFL') || str_contains($nmUpper, 'INDOFOOD') || str_contains($nmUpper, 'TANPA BUMBU');
-                        $isSampingan = str_contains($nmUpper, 'BERKO') || str_contains($nmUpper, 'REMAHAN') || str_contains($nmUpper, 'LENGKET') || str_contains($cdUpper, 'BRK') || str_contains($cdUpper, 'RMH') || str_contains($cdUpper, 'LGT');
-                        $hasBumbuProd = (float) ($wip->produksi?->bumbu_qty ?? 0) > 0;
-                        $isBerbumbu = $hasBumbuProd
-                            || str_contains($nmUpper, 'BERBUMBU')
-                            || str_contains($nmUpper, 'BUMBU')
-                            || str_contains($nmUpper, 'BALADO')
-                            || str_contains($nmUpper, 'SEASALT')
-                            || str_contains($nmUpper, 'JAGUNG')
-                            || str_contains($nmUpper, 'BARCO')
-                            || str_contains($nmUpper, 'SAWIT');
-
-                        $katOut = $wip->barang?->kategori_output_cd;
-                        if ($katOut === 'FCC_NON_BUMBU') {
-                            $curahBadge = '[FCC Non Bumbu]';
-                        } elseif ($katOut === 'WIP_BERBUMBU') {
-                            $curahBadge = '[WIP Berbumbu]';
-                        } elseif ($katOut === 'WIP_AFKIR') {
-                            $curahBadge = '[WIP Sampingan]';
-                        } elseif ($katOut === 'WIP_HOLD') {
-                            $curahBadge = '[WIP Hold]';
-                        } elseif ($katOut === 'WIP_TAWAR') {
-                            $curahBadge = '[WIP Curah Tawar]';
-                        } elseif ($isFcc) {
-                            $curahBadge = '[FCC Non Bumbu]';
-                        } elseif ($isBerbumbu) {
-                            $curahBadge = '[WIP Berbumbu]';
-                        } elseif ($isSampingan) {
-                            $curahBadge = '[WIP Sampingan]';
-                        } else {
-                            $curahBadge = '[WIP Curah Tawar]';
-                        }
-                    @endphp
-                    <option value="{{ $wip->output_id }}"
-                            data-produksi-id="{{ $wip->produksi_id }}"
-                            data-barang-id="{{ $wip->barang_id }}"
-                            data-batch="{{ $batchStr }}"
-                            data-barang-nama="{{ $barangNm }}"
-                            data-qty="{{ $qtyKg }}"
-                            data-is-berbumbu="{{ $isBerbumbu ? '1' : '0' }}"
-                            {{ old('output_id') == $wip->output_id ? 'selected' : '' }}>
-                        [{{ $prodNo }}] {{ $barangNm }} &bull; Batch: {{ $batchStr }} (Tersedia: {{ number_format($qtyKg, 0, ',', '.') }} Kg) {{ $curahBadge }}
-                    </option>
-                @endforeach
-            </select>
-            <div id="wipInfoBox" class="pkg-info-box" style="display: none;">
-                <span id="wipInfoText"></span>
-            </div>
-        </div>
-
-        {{-- Jumlah WIP & Pilihan Satuan (Kg / Karton) --}}
-        <div class="pkg-form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-                <label class="pkg-label" for="wip_qty_kg" style="margin-bottom: 0;">
-                    Jumlah Keripik Curah (WIP) <span class="pkg-label-req">*</span>
-                </label>
-                <span style="font-size: 0.725rem; color: var(--pkg-text-muted); font-weight: 600;">Satuan Ambil Curah</span>
-            </div>
-
-            {{-- Segmented Toggle Satuan WIP (Kg / Karton) --}}
             <input type="hidden" name="wip_satuan" id="inputWipSatuan" value="{{ old('wip_satuan', 'KG') }}">
-            <div class="pkg-wip-satuan-grid">
-                <button type="button" class="pkg-wip-satuan-btn {{ old('wip_satuan', 'KG') == 'KG' ? 'active' : '' }}" data-satuan="KG">
-                    ⚖️ Kilogram (Kg)
-                </button>
-                <button type="button" class="pkg-wip-satuan-btn {{ old('wip_satuan') == 'KARTON' ? 'active' : '' }}" data-satuan="KARTON">
-                    📦 Dus / Karton
-                </button>
-            </div>
-
-            <div class="pkg-input-suffix-wrapper">
-                <input type="number" step="any" min="0.01" id="wip_qty_kg" name="wip_qty_kg" class="pkg-input" value="{{ old('wip_qty_kg', 100) }}" required style="padding-right: 75px; font-weight: 700;">
-                <span id="wipSatuanSuffix" class="pkg-input-suffix">
-                    {{ old('wip_satuan', 'KG') == 'KARTON' ? 'KARTON' : 'KG' }}
-                </span>
-            </div>
-            <div class="pkg-hint-text">
-                Pilih satuan: bisa timbangan Kg atau hitungan Dus / Karton penampungan.
+            <input type="hidden" name="wip_qty_kg" id="wip_qty_kg" value="{{ old('wip_qty_kg', 0) }}">
+            <div id="mobilePackBppbCard" style="margin-top: 0.65rem; border-radius: 10px; padding: 0.65rem 0.8rem; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 0.78rem; color: #475569; line-height: 1.45;">
+                Pilih <strong>Tanggal</strong>, <strong>Shift</strong>, dan <strong>Produk Jadi</strong> untuk mencocokkan BPPB Lini Packaging dari Gudang.
             </div>
         </div>
     </div>
 
-    {{-- SEKSI 3: HASIL JADI PENGEMASAN (OUTPUT FG) --}}
+    {{-- SEKSI 2: HASIL JADI PENGEMASAN (OUTPUT FG) --}}
     <div class="pkg-card-section">
         <h2 class="pkg-section-title">
-            <span class="pkg-section-num">3</span>
+            <span class="pkg-section-num">2</span>
             <span>Hasil Jadi Barang (FG)</span>
         </h2>
 
-        {{-- Pilihan Barang Jadi --}}
-        <div class="pkg-form-group">
-            <label class="pkg-label" for="barang_jadi_id">Nama Barang Jadi yang Dikemas <span class="pkg-label-req">*</span></label>
-            <select id="barang_jadi_id" name="barang_jadi_id" class="pkg-select" required>
-                <option value="">-- Pilih Produk Jadi --</option>
-                @foreach ($barangJadiList as $b)
-                    <option value="{{ $b->barang_id }}" {{ old('barang_jadi_id') == $b->barang_id ? 'selected' : '' }}>
-                        {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                    </option>
-                @endforeach
-            </select>
-
-            {{-- Alert Sisa Kemas Kemarin untuk Mobile --}}
-            <div id="mobileAlertBuffer" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.65rem 0.85rem; margin-top: 0.65rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-                    <div style="font-size: 0.8rem; color: #166534;">
-                        📦 Ada sisa <strong><span id="mobileBufferQty">0</span> pack</strong> shift kemarin
-                    </div>
-                    <button type="button" class="btn btn-sm" style="background: #059669; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer;" onclick="pakaiBufferMobile()">
-                        Pakai
-                    </button>
+        {{-- Alert Sisa Kemas Kemarin untuk Mobile --}}
+        <div id="mobileAlertBuffer" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.85rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                <div style="font-size: 0.8rem; color: #166534;">
+                    📦 Ada sisa <strong><span id="mobileBufferQty">0</span> pack</strong> shift kemarin
                 </div>
+                <button type="button" class="btn btn-sm" style="background: #059669; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer;" onclick="pakaiBufferMobile()">
+                    Pakai
+                </button>
             </div>
         </div>
 
@@ -233,10 +151,10 @@
         </div>
 
         {{-- Sisa Pack Lalu yang Digabung (Rollover) --}}
-        <div class="pkg-form-group" style="background: #f8fafc; padding: 0.75rem; border-radius: 8px; border: 1px dashed #cbd5e1; margin-bottom: 0.85rem;">
-            <label class="pkg-label" for="tarik_pack_lalu_qty" style="color: #047857; font-weight: 700;">📦 Pakai Sisa Pack Shift Kemarin (Jika Ada)</label>
+        <div class="pkg-form-group">
+            <label class="pkg-label" for="tarik_pack_lalu_qty">Pakai Sisa Pack Shift Kemarin (Jika Ada)</label>
             <div class="pkg-input-suffix-wrapper">
-                <input type="number" step="any" min="0" id="tarik_pack_lalu_qty" name="tarik_pack_lalu_qty" class="pkg-input" placeholder="0" value="{{ old('tarik_pack_lalu_qty', 0) }}" style="padding-right: 55px; font-weight: 700; color: #047857;">
+                <input type="number" step="any" min="0" id="tarik_pack_lalu_qty" name="tarik_pack_lalu_qty" class="pkg-input" placeholder="0" value="{{ old('tarik_pack_lalu_qty', 0) }}" style="padding-right: 55px;">
                 <span class="pkg-input-suffix-muted">Pack</span>
             </div>
             <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Isi jika ada sisa pack shift lalu yang digabung ke kardus shift ini.</small>
@@ -257,7 +175,7 @@
     <div class="pkg-card-section" id="sectionBumbuTabur">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
             <h2 class="pkg-section-title" style="margin-bottom: 0;">
-                <span class="pkg-section-num">4</span>
+                <span class="pkg-section-num">3</span>
                 <span>Pemakaian Bumbu Tabur</span>
             </h2>
             <span id="badgeBumbuStatus" class="pkg-badge-ruby" style="display: none; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px;">
@@ -306,6 +224,7 @@
                     <input type="number" step="any" min="0" id="bumbu_qty_kg" name="bumbu_qty_kg" class="pkg-input" placeholder="Misal: 12.5" value="{{ old('bumbu_qty_kg', 0) }}" style="padding-right: 48px;">
                     <span class="pkg-input-suffix-muted">Kg</span>
                 </div>
+                <small id="bumbuBufferHint" style="display: none; color: #64748b; font-size: 0.75rem; margin-top: 0.3rem;"></small>
             </div>
         </div>
     </div>
@@ -313,7 +232,7 @@
     {{-- SEKSI 5: BAHAN KEMASAN, KARTON, LAKBAN & AFKIR --}}
     <div class="pkg-card-section">
         <h2 class="pkg-section-title">
-            <span class="pkg-section-num">5</span>
+            <span class="pkg-section-num">4</span>
             <span>Kemasan, Karton, Lakban &amp; Afkir</span>
         </h2>
 
@@ -344,6 +263,7 @@
                     <input type="number" step="any" min="0" id="plastik_rusak_pcs" name="plastik_rusak_pcs" class="pkg-input pkg-input-danger" placeholder="Afkir" value="{{ old('plastik_rusak_pcs', 0) }}">
                 </div>
             </div>
+            <small id="plastikBufferHint" style="display: none; color: #64748b; font-size: 0.75rem; margin-top: 0.3rem;"></small>
         </div>
 
         {{-- B. Karton Box Dus (Satu Format Standar Seragam - Poin 42) --}}
@@ -609,8 +529,7 @@
     {{-- TOMBOL SIMPAN DI PALING BAWAH FORM --}}
     <div class="pkg-submit-wrapper">
         <button type="submit" class="pkg-btn-submit">
-            <span>🚀</span>
-            <span>Kirim Laporan ke Office</span>
+            <span>Simpan &amp; Kirim ke Verifikasi Gudang FG</span>
         </button>
     </div>
 </form>
@@ -632,13 +551,399 @@
             @endforeach
         ];
 
+        const MOBILE_FG_LIST = [
+            @foreach ($barangJadiList as $b)
+                {
+                    id: {{ (int) $b->barang_id }},
+                    nm: @json($b->barang_nm),
+                    cd: @json($b->barang_cd)
+                },
+            @endforeach
+        ];
+
+        function escapeFgHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showMobileFgAc() {
+            const searchEl = document.getElementById('barang_jadi_search');
+            renderMobileFgAc(searchEl ? searchEl.value : '');
+        }
+
+        function filterMobileFgAc(query) {
+            const hiddenEl = document.getElementById('barang_jadi_id');
+            const clearBtn = document.getElementById('btnClearMobileFg');
+            if (clearBtn) clearBtn.style.display = (query || '').trim() ? 'flex' : 'none';
+
+            if (hiddenEl && hiddenEl.value !== '') {
+                hiddenEl.value = '';
+                hiddenEl.dispatchEvent(new Event('change'));
+            }
+            renderMobileFgAc(query);
+        }
+
+        function renderMobileFgAc(query) {
+            const listEl = document.getElementById('fgAcList');
+            if (!listEl) return;
+
+            const terms = (query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+            const matches = MOBILE_FG_LIST.filter(b => {
+                if (terms.length === 0) return true;
+                const hay = (b.nm + ' ' + b.cd).toLowerCase();
+                return terms.every(t => hay.includes(t));
+            }).slice(0, 20);
+
+            if (matches.length === 0) {
+                listEl.innerHTML = '<div style="padding: 0.7rem 0.85rem; font-size: 0.82rem; color: #94a3b8;">Produk jadi tidak ditemukan</div>';
+            } else {
+                listEl.innerHTML = matches.map(b =>
+                    `<div onclick="selectMobileFgAc(${b.id})" style="padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 0.86rem; color: #0f172a; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                        <span style="font-weight: 600;">${escapeFgHtml(b.nm)}</span>
+                        <span style="font-size: 0.74rem; color: #64748b; font-family: monospace; white-space: nowrap;">${escapeFgHtml(b.cd)}</span>
+                    </div>`
+                ).join('');
+            }
+            listEl.style.display = 'block';
+        }
+
+        function selectMobileFgAc(barangId) {
+            const item = MOBILE_FG_LIST.find(b => b.id === Number(barangId));
+            const hiddenEl = document.getElementById('barang_jadi_id');
+            const searchEl = document.getElementById('barang_jadi_search');
+            const listEl = document.getElementById('fgAcList');
+            const clearBtn = document.getElementById('btnClearMobileFg');
+            if (!item || !hiddenEl || !searchEl) return;
+
+            hiddenEl.value = String(item.id);
+            searchEl.value = `${item.nm} (${item.cd})`;
+            if (listEl) listEl.style.display = 'none';
+            if (clearBtn) clearBtn.style.display = 'flex';
+
+            hiddenEl.dispatchEvent(new Event('change'));
+        }
+
+        function clearMobileFgAc() {
+            const hiddenEl = document.getElementById('barang_jadi_id');
+            const searchEl = document.getElementById('barang_jadi_search');
+            const clearBtn = document.getElementById('btnClearMobileFg');
+            if (searchEl) searchEl.value = '';
+            if (clearBtn) clearBtn.style.display = 'none';
+            if (hiddenEl && hiddenEl.value !== '') {
+                hiddenEl.value = '';
+                hiddenEl.dispatchEvent(new Event('change'));
+            }
+            if (searchEl) {
+                searchEl.focus();
+                renderMobileFgAc('');
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.pkg-ac-wrap')) {
+                const listEl = document.getElementById('fgAcList');
+                if (listEl) listEl.style.display = 'none';
+            }
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
             @if(old('kemasan_tambahan') && is_array(old('kemasan_tambahan')))
                 @foreach(old('kemasan_tambahan') as $item)
                     addKemasanTambahanRow('{{ $item['barang_id'] ?? '' }}', '{{ $item['qty'] ?? '' }}');
                 @endforeach
             @endif
+
+            const formEl = document.getElementById('formLaporanKemas');
+            if (formEl) {
+                formEl.addEventListener('submit', function(e) {
+                    const hiddenEl = document.getElementById('barang_jadi_id');
+                    const searchEl = document.getElementById('barang_jadi_search');
+                    if (hiddenEl && !hiddenEl.value) {
+                        e.preventDefault();
+                        if (searchEl) {
+                            searchEl.focus();
+                            renderMobileFgAc(searchEl.value);
+                        }
+                        alert('Pilih Produk Jadi (FG) dari daftar rekomendasi terlebih dahulu.');
+                    }
+                });
+            }
+
+            initMobilePackBppbAutoMatch();
         });
+
+        let mobilePackMatchedBppbs = [];
+
+        function applyMatchedMobilePackBppb(spk) {
+            const hid = document.getElementById('mobile_pack_pakai_id');
+            if (hid && spk) hid.value = spk.pakai_id;
+            if (!spk || !Array.isArray(spk.items)) return;
+
+            const setSelectVal = (id, barangId) => {
+                const el = document.getElementById(id);
+                if (!el || !barangId) return false;
+                const opt = Array.from(el.options).find(o => String(o.value) === String(barangId));
+                if (opt) {
+                    el.value = opt.value;
+                    el.dispatchEvent(new Event('change'));
+                    return true;
+                }
+                return false;
+            };
+
+            const hidWipId = document.getElementById('hidden_wip_barang_id');
+            const hidWipBatch = document.getElementById('hidden_wip_batch_no');
+            const wipQtyEl = document.getElementById('wip_qty_kg');
+            const wipSatInput = document.getElementById('inputWipSatuan');
+            const wipItems = spk.items.filter(it => it.kategori === 'WIP');
+
+            if (wipItems.length > 0) {
+                const firstWip = wipItems[0];
+                const totalWipQty = wipItems.reduce((sum, it) => sum + Number(it.qty_raw || 0), 0);
+                if (hidWipId) hidWipId.value = firstWip.barang_id;
+                if (hidWipBatch) hidWipBatch.value = firstWip.batch_no || '';
+                if (wipQtyEl) wipQtyEl.value = totalWipQty;
+                if (wipSatInput) wipSatInput.value = firstWip.sat || 'KG';
+            } else {
+                resetMobileWipReadonly();
+            }
+
+            const bumbuItem = spk.items.find(it => it.kategori === 'BUMBU');
+            if (bumbuItem) {
+                const qtyEl = document.getElementById('bumbu_qty_kg');
+                if (qtyEl && bumbuItem.qty_raw > 0) qtyEl.value = bumbuItem.qty_raw;
+                setSelectVal('bumbu_barang_id', bumbuItem.barang_id);
+                refreshMaterialBufferHint('bumbu_barang_id', 'bumbu_qty_kg', 'bumbuBufferHint');
+            }
+
+            const plastikItem = spk.items.find(it => it.kategori === 'PLASTIK');
+            if (plastikItem) {
+                const qtyEl = document.getElementById('plastik_qty');
+                if (qtyEl && plastikItem.qty_raw > 0) qtyEl.value = plastikItem.qty_raw;
+                setSelectVal('plastik_barang_id', plastikItem.barang_id);
+                refreshMaterialBufferHint('plastik_barang_id', 'plastik_qty', 'plastikBufferHint');
+            }
+
+            const kartonItem = spk.items.find(it => it.kategori === 'KARTON');
+            if (kartonItem) {
+                setSelectVal('karton_barang_id', kartonItem.barang_id);
+                const isPuteran = String(kartonItem.nama || '').toUpperCase().includes('PUTERAN');
+                const targetInput = document.getElementById(isPuteran ? 'karton_puteran_qty' : 'karton_baru_qty');
+                if (targetInput && kartonItem.qty_raw > 0) {
+                    targetInput.value = kartonItem.qty_raw;
+                    if (typeof updateKartonTotal === 'function') updateKartonTotal();
+                }
+            }
+
+            const lakbanItem = spk.items.find(it => it.kategori === 'LAKBAN');
+            if (lakbanItem) {
+                setSelectVal('lakban_barang_id', lakbanItem.barang_id);
+            }
+
+            const expItem = spk.items.find(it => it.kategori === 'EXPIRED');
+            if (expItem) {
+                setSelectVal('expired_barang_id', expItem.barang_id);
+                const qtyEl = document.getElementById('expired_qty');
+                if (qtyEl && expItem.qty_raw > 0) qtyEl.value = expItem.qty_raw;
+            }
+        }
+
+        function resetMobileWipReadonly() {
+            const hidWipId = document.getElementById('hidden_wip_barang_id');
+            const hidWipBatch = document.getElementById('hidden_wip_batch_no');
+            const wipQtyEl = document.getElementById('wip_qty_kg');
+            if (hidWipId) hidWipId.value = '';
+            if (hidWipBatch) hidWipBatch.value = '';
+            if (wipQtyEl) wipQtyEl.value = 0;
+        }
+
+        function selectMobilePackBppb(pakaiId) {
+            const found = mobilePackMatchedBppbs.find(x => String(x.pakai_id) === String(pakaiId));
+            if (found) applyMatchedMobilePackBppb(found);
+        }
+
+        async function matchMobilePackBppb() {
+            const card = document.getElementById('mobilePackBppbCard');
+            const hid = document.getElementById('mobile_pack_pakai_id');
+            const tgl = document.getElementById('tgl_kemas')?.value || '';
+            const shift = document.getElementById('inputShift')?.value || '';
+            const fgId = document.getElementById('barang_jadi_id')?.value || '';
+            if (!card || !hid) return;
+
+            if (!tgl || !fgId) {
+                hid.value = '';
+                resetMobileWipReadonly();
+                card.style.background = '#f8fafc';
+                card.style.borderColor = '#cbd5e1';
+                card.style.color = '#475569';
+                card.innerHTML = 'Pilih <strong>Tanggal</strong>, <strong>Shift</strong>, dan <strong>Produk Jadi</strong> untuk mencocokkan BPPB Lini Packaging dari Gudang.';
+                return;
+            }
+
+            try {
+                const url = `{{ route('produksi.packaging.ajax-match-bppb') }}?tanggal=${encodeURIComponent(tgl)}&shift=${encodeURIComponent(shift)}&barang_jadi_id=${encodeURIComponent(fgId)}`;
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const json = await res.json();
+                const list = Array.isArray(json.matched) ? json.matched : [];
+                mobilePackMatchedBppbs = list;
+
+                if (list.length === 0) {
+                    hid.value = '';
+                    resetMobileWipReadonly('Belum ada BPPB Lini Packaging dari Gudang untuk tanggal, shift, dan produk ini.');
+                    card.style.background = '#fffbeb';
+                    card.style.borderColor = '#fde68a';
+                    card.style.color = '#92400e';
+                    card.innerHTML = `Belum ada BPPB Lini Packaging dari Gudang untuk <strong>${tgl}</strong> (Shift ${shift || '-'}). Hubungi admin gudang jika bahan dikeluarkan lewat BPPB.`;
+                    return;
+                }
+
+                const exactMatch = list.find(x => x.is_exact_match);
+                const prevVal = hid.value;
+                const chosen = exactMatch || list.find(x => String(x.pakai_id) === String(prevVal)) || list[0];
+                applyMatchedMobilePackBppb(chosen);
+
+                const renderItems = (items) => {
+                    if (!Array.isArray(items) || items.length === 0) return '<div style="color:#64748b;">Tidak ada rincian bahan.</div>';
+                    return items.map(it => `<div style="display:flex;justify-content:space-between;gap:0.4rem;"><span>&bull; ${it.nama}${it.batch_no ? ' <span style="color:#64748b;font-family:monospace;">(' + it.batch_no + ')</span>' : ''}</span><strong>${it.qty} ${it.sat}</strong></div>`).join('');
+                };
+
+                const renderScope = (pk) => {
+                    if (pk.is_exact_match) return `<span style="font-size:0.68rem;font-weight:700;padding:1px 6px;border-radius:999px;background:#dbeafe;color:#1d4ed8;">Khusus Produk Ini</span>`;
+                    if (pk.target_barang_nm) return `<span style="font-size:0.68rem;font-weight:700;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;">${pk.target_barang_nm}</span>`;
+                    return `<span style="font-size:0.68rem;font-weight:600;padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#475569;">Umum</span>`;
+                };
+
+                if (list.length === 1) {
+                    card.style.background = '#ecfdf5';
+                    card.style.borderColor = '#a7f3d0';
+                    card.style.color = '#065f46';
+                    card.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                            <strong>Terhubung BPPB: ${chosen.pakai_no}</strong>
+                            ${renderScope(chosen)}
+                        </div>
+                        <div style="background:#fff;border:1px solid #d1fae5;border-radius:6px;padding:0.4rem 0.6rem;color:#334155;font-size:0.74rem;">
+                            ${renderItems(chosen.items)}
+                        </div>
+                    `;
+                } else {
+                    card.style.background = '#ecfdf5';
+                    card.style.borderColor = '#a7f3d0';
+                    card.style.color = '#065f46';
+                    card.innerHTML = `
+                        <div style="font-weight:700;margin-bottom:0.35rem;">Ditemukan ${list.length} BPPB Lini Packaging:</div>
+                        <div style="display:flex;flex-direction:column;gap:0.35rem;">
+                            ${list.map(pk => `
+                                <label style="display:block;background:#fff;border:1px solid ${pk.is_exact_match ? '#93c5fd' : '#d1fae5'};border-radius:8px;padding:0.45rem 0.6rem;cursor:pointer;color:#0f172a;">
+                                    <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-weight:700;margin-bottom:0.2rem;">
+                                        <input type="radio" name="mobile_pack_bppb_pick" value="${pk.pakai_id}" ${String(pk.pakai_id) === String(chosen.pakai_id) ? 'checked' : ''} onchange="selectMobilePackBppb(this.value)">
+                                        <span>${pk.pakai_no}</span>
+                                        ${renderScope(pk)}
+                                    </div>
+                                    <div style="font-size:0.72rem;color:#475569;padding-left:1.1rem;">${renderItems(pk.items)}</div>
+                                </label>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+            } catch (e) {
+                card.style.background = '#f8fafc';
+                card.style.borderColor = '#cbd5e1';
+                card.style.color = '#64748b';
+                card.innerHTML = 'Gagal memeriksa BPPB Lini Packaging.';
+            }
+        }
+
+        const materialBufferCache = {};
+
+        async function refreshMaterialBufferHint(selectId, qtyId, hintId) {
+            const sel = document.getElementById(selectId);
+            const qtyEl = document.getElementById(qtyId);
+            const hint = document.getElementById(hintId);
+            if (!sel || !hint) return;
+
+            const barangId = sel.value || '';
+            const pakaiId = document.getElementById('mobile_pack_pakai_id')?.value || '';
+            if (!barangId) {
+                hint.style.display = 'none';
+                return;
+            }
+
+            try {
+                const cacheKey = `${barangId}_${pakaiId}`;
+                let info = materialBufferCache[cacheKey];
+                if (!info) {
+                    const url = `{{ route('produksi.packaging.ajax-material-buffer') }}?barang_id=${encodeURIComponent(barangId)}&pakai_id=${encodeURIComponent(pakaiId)}`;
+                    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                    const json = await res.json();
+                    info = { saldo: Number(json.saldo || 0), satuan: json.satuan || '' };
+                    materialBufferCache[cacheKey] = info;
+                }
+                renderMaterialBufferText(info, qtyEl, hint);
+            } catch (e) {
+                hint.style.display = 'none';
+            }
+        }
+
+        function renderMaterialBufferText(info, qtyEl, hint) {
+            if (!hint || !info) return;
+            const rawVal = String(qtyEl?.value ?? '').replace(',', '.').trim();
+            const parsed = parseFloat(rawVal);
+            const pakai = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+            const saldo = Number(info.saldo || 0);
+            const sisaSetelah = Math.max(0, Math.round((saldo - pakai) * 100) / 100);
+            const fmt = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+
+            hint.dataset.saldo = String(saldo);
+            hint.dataset.satuan = info.satuan || '';
+            hint.style.display = 'block';
+            hint.innerHTML = `Tersedia di ruang kemas: <strong>${fmt(saldo)} ${info.satuan}</strong> &bull; Estimasi sisa setelah pakai: <strong>${fmt(sisaSetelah)} ${info.satuan}</strong>`;
+        }
+
+        function bindMaterialBufferQtyEvents(selectId, qtyId, hintId) {
+            const sel = document.getElementById(selectId);
+            const qtyEl = document.getElementById(qtyId);
+            const hint = document.getElementById(hintId);
+            if (!qtyEl) return;
+
+            const recalc = () => {
+                const key = `${sel?.value || ''}_${document.getElementById('mobile_pack_pakai_id')?.value || ''}`;
+                let info = materialBufferCache[key];
+                if (!info && hint && hint.dataset.saldo !== undefined) {
+                    info = { saldo: Number(hint.dataset.saldo || 0), satuan: hint.dataset.satuan || '' };
+                }
+                if (info) {
+                    renderMaterialBufferText(info, qtyEl, hint);
+                } else if (sel?.value) {
+                    refreshMaterialBufferHint(selectId, qtyId, hintId);
+                }
+            };
+
+            ['input', 'change', 'keyup'].forEach(evt => qtyEl.addEventListener(evt, recalc));
+        }
+
+        function initMobilePackBppbAutoMatch() {
+            const tglEl = document.getElementById('tgl_kemas');
+            if (tglEl) tglEl.addEventListener('change', matchMobilePackBppb);
+            const fgEl = document.getElementById('barang_jadi_id');
+            if (fgEl) fgEl.addEventListener('change', matchMobilePackBppb);
+            document.querySelectorAll('.pkg-shift-btn').forEach(btn => {
+                btn.addEventListener('click', () => setTimeout(matchMobilePackBppb, 60));
+            });
+
+            const bumbuSel = document.getElementById('bumbu_barang_id');
+            if (bumbuSel) bumbuSel.addEventListener('change', () => refreshMaterialBufferHint('bumbu_barang_id', 'bumbu_qty_kg', 'bumbuBufferHint'));
+            bindMaterialBufferQtyEvents('bumbu_barang_id', 'bumbu_qty_kg', 'bumbuBufferHint');
+
+            const plastikSel = document.getElementById('plastik_barang_id');
+            if (plastikSel) plastikSel.addEventListener('change', () => refreshMaterialBufferHint('plastik_barang_id', 'plastik_qty', 'plastikBufferHint'));
+            bindMaterialBufferQtyEvents('plastik_barang_id', 'plastik_qty', 'plastikBufferHint');
+
+            matchMobilePackBppb();
+        }
     </script>
     <script src="{{ asset('js/produksi/packaging_operator/packaging-operator.js') }}"></script>
 @endpush

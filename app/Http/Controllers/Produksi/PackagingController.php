@@ -1060,7 +1060,7 @@ class PackagingController extends Controller
             }
 
             return redirect()->route('produksi.packaging.show', $header->pack_id)
-                ->with('success', "Proses pengemasan nomor {$header->pack_no} berhasil disimpan.");
+                ->with('success', "Setoran pengemasan {$header->pack_no} berhasil dicatat dan masuk antrean Verifikasi Gudang FG.");
         } catch (Exception $e) {
             return back()->withInput()->with('error', 'Gagal memproses pengemasan: ' . $e->getMessage());
         }
@@ -1220,6 +1220,185 @@ class PackagingController extends Controller
 
             return redirect()->back()->with('success', $msg);
         } catch (Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * AJAX Auto-Match BPPB Lini Packaging dari Gudang berdasarkan Tanggal & Shift.
+     * 1 BPPB Lini Packaging dapat dipakai bersama oleh banyak dokumen produk FG dalam shift yang sama.
+     */
+    public function ajaxMatchBppb(Request $request): JsonResponse
+    {
+        $tanggal = $request->query('tanggal');
+        $shift = strtoupper(trim((string) $request->query('shift', '')));
+        $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->query('barang_jadi_id') : null;
+
+        if (empty($tanggal)) {
+            return response()->json(['count' => 0, 'matched' => []]);
+        }
+
+        $hasTargetCol = \Illuminate\Support\Facades\Schema::hasColumn('dat_pakai_hdr', 'target_barang_jadi_id');
+
+        $query = \App\Models\Gudang\DatPakaiHdr::with(['gudang', 'gudangTujuan', 'targetBarangJadi', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
+            ->where('deleted_st', false)
+            ->whereIn('status_st', ['DRAFT', 'POSTED'])
+            ->whereDate('pakai_tgl', $tanggal)
+            ->where(function ($q) {
+                $q->where('tujuan_pemakaian', 'ILIKE', '%PACKAGING%')
+                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%PENGEMASAN%')
+                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%PACKING%');
+            })
+            ->where(function ($q) {
+                $q->whereNull('catatan_txt')
+                  ->orWhere('catatan_txt', 'NOT ILIKE', 'Otomatis terbentuk dari Pengemasan%');
+            });
+
+        if (in_array($shift, ['A', 'B'], true)) {
+            $query->where(function ($q) use ($shift) {
+                $q->where('shift_cd', $shift)->orWhereNull('shift_cd');
+            });
+        }
+
+        if ($hasTargetCol && $barangJadiId) {
+            $query->where(function ($q) use ($barangJadiId) {
+                $q->where('target_barang_jadi_id', $barangJadiId)
+                  ->orWhereNull('target_barang_jadi_id');
+            });
+            $query->orderByRaw('CASE WHEN target_barang_jadi_id = ? THEN 0 ELSE 1 END', [$barangJadiId]);
+        }
+
+        $candidates = $query->orderByDesc('pakai_id')->limit(10)->get();
+
+        $matched = $candidates->map(function ($pk) use ($barangJadiId) {
+            $isExact = $barangJadiId && !empty($pk->target_barang_jadi_id) && (int) $pk->target_barang_jadi_id === $barangJadiId;
+            return [
+                'pakai_id'         => $pk->pakai_id,
+                'pakai_no'         => $pk->pakai_no,
+                'pakai_tgl'        => $pk->pakai_tgl ? $pk->pakai_tgl->format('d/m/Y') : '-',
+                'shift_cd'         => $pk->shift_cd ?: '-',
+                'tujuan_pemakaian' => $pk->tujuan_pemakaian,
+                'target_barang_nm' => $pk->targetBarangJadi?->barang_nm ?? null,
+                'is_exact_match'   => $isExact,
+                'status_label'     => $pk->status_label,
+                'gudang_nm'        => $pk->gudang?->gudang_nm ?? '-',
+                'items'            => ($pk->details ?? collect())->map(function ($d) {
+                    $q = (float) ($d->qty_keluar ?? 0);
+                    $sat = strtoupper($d->barang?->satuanDasar?->satuan_cd ?? 'PCS');
+                    $bCd = strtoupper((string) ($d->barang?->barang_cd ?? ''));
+                    $bNm = strtoupper((string) ($d->barang?->barang_nm ?? ''));
+                    $jCd = strtoupper((string) ($d->barang?->jenisBarang?->jenis_barang_cd ?? ''));
+
+                    if ($jCd === 'WIP' || str_starts_with($bCd, 'WIP')) {
+                        $kat = 'WIP';
+                    } elseif (str_contains($bNm, 'BUMBU') || str_contains($bNm, 'SEASONING') || str_contains($bNm, 'PERASA')) {
+                        $kat = 'BUMBU';
+                    } elseif (str_contains($bNm, 'LAKBAN') || str_contains($bNm, 'TAPE') || str_contains($bNm, 'SELOTIP') || str_contains($bCd, 'LKB')) {
+                        $kat = 'LAKBAN';
+                    } elseif ((str_contains($bNm, 'EXP') || str_contains($bNm, 'KADALUARSA')) && !str_contains($bNm, 'EXPORT')) {
+                        $kat = 'EXPIRED';
+                    } elseif (str_contains($bNm, 'KARTON') || str_contains($bNm, 'DUS') || str_contains($bNm, 'BOX')) {
+                        $kat = 'KARTON';
+                    } elseif (str_contains($bNm, 'PLASTIK') || str_contains($bNm, 'ROLL') || str_contains($bNm, 'POUCH') || str_contains($bNm, 'KEMAS')) {
+                        $kat = 'PLASTIK';
+                    } else {
+                        $kat = 'LAINNYA';
+                    }
+
+                    return [
+                        'barang_id' => (int) $d->barang_id,
+                        'barang_cd' => $d->barang?->barang_cd ?? '',
+                        'nama'      => $d->barang?->barang_nm ?? '-',
+                        'batch_no'  => $d->batch_no ?: '',
+                        'qty_raw'   => $q,
+                        'qty'       => number_format($q, fmod($q, 1) === 0.0 ? 0 : 2, ',', '.'),
+                        'sat'       => $sat,
+                        'kategori'  => $kat,
+                    ];
+                })->values(),
+            ];
+        })->values();
+
+        return response()->json([
+            'count'   => $matched->count(),
+            'matched' => $matched,
+        ]);
+    }
+
+    /**
+     * AJAX saldo buffer sisa bahan ruang kemas (Floor Stock: Bumbu, Plastik, Karton, Lakban).
+     */
+    public function ajaxMaterialBuffer(Request $request): JsonResponse
+    {
+        $barangId = (int) $request->query('barang_id', 0);
+        $pakaiId = (int) $request->query('pakai_id', 0);
+        if ($barangId <= 0) {
+            return response()->json(['status' => 'success', 'saldo' => 0, 'satuan' => '']);
+        }
+
+        $barang = MstBarang::with('satuanDasar')->find($barangId);
+        $saldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::currentSaldo($barangId);
+
+        // Fallback untuk BPPB yang dibuat sebelum tabel buffer di-migrate (belum punya log IN_BPPB)
+        if ($pakaiId > 0 && \Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
+            $alreadyLogged = \App\Models\Produksi\DatPackagingMaterialBufferLog::where('pakai_id', $pakaiId)
+                ->where('barang_id', $barangId)
+                ->where('tipe_transaksi', 'IN_BPPB')
+                ->exists();
+            if (!$alreadyLogged) {
+                $bppbQty = (float) \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
+                    ->where('barang_id', $barangId)
+                    ->where('deleted_st', false)
+                    ->sum('qty_keluar');
+                $saldo = round($saldo + $bppbQty, 4);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'saldo'  => $saldo,
+            'satuan' => strtoupper((string) ($barang?->satuanDasar?->satuan_cd ?? 'PCS')),
+        ]);
+    }
+
+    /**
+     * Verifikasi penerimaan fisik Barang Jadi (FG) oleh Gudang FG (VERIFIED / REVISI / PENDING).
+     */
+    public function verifikasi(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil pengemasan ke gudang FG.');
+
+        $validated = $request->validate([
+            'aksi'       => 'nullable|in:VERIFIED,REVISI,PENDING',
+            'qty_terima' => 'nullable|numeric|min:0',
+            'catatan'    => 'nullable|string|max:500',
+        ]);
+
+        try {
+            $user = Auth::user();
+            $verifierName = $user?->name
+                ?: ($user?->nama_lengkap
+                ?: ($user?->karyawan?->karyawan_nm
+                ?: ($user?->username ?: 'PETUGAS GUDANG')));
+
+            $header = $this->packagingService->verifikasiPackaging($id, $validated, $verifierName);
+
+            $aksi = strtoupper((string) ($validated['aksi'] ?? 'VERIFIED'));
+            $msg = match ($aksi) {
+                'REVISI'  => "Pengemasan {$header->pack_no} ditandai perlu cek ulang jumlah karton oleh lini packaging.",
+                'PENDING' => "Permintaan cek ulang pada {$header->pack_no} dibatalkan. Status kembali menunggu verifikasi gudang FG.",
+                default   => "Pengemasan {$header->pack_no} berhasil diverifikasi dan masuk stok Gudang FG (" . number_format((float) $header->qty_terima_gudang, 0, ',', '.') . " Karton).",
+            };
+
+            if ($request->wantsJson()) {
+                return response()->json(['status' => 'success', 'message' => $msg, 'data' => $header]);
+            }
+
+            return redirect()->route('produksi.packaging.show', $id)->with('success', $msg);
+        } catch (Exception $e) {
+            if ($request->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $e->getMessage()], 422);
+            }
             return redirect()->back()->with('error', $e->getMessage());
         }
     }

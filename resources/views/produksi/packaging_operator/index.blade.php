@@ -27,7 +27,22 @@
 {{-- Daftar Kartu Laporan --}}
 <div style="display: flex; flex-direction: column; gap: 0.75rem;">
     @forelse ($laporanList as $lap)
-        @php $badge = $lap->status_badge; @endphp
+        @php
+            $ph = $lap->packagingHdr;
+            if ($ph) {
+                if ($ph->status_cd === 'VOID') {
+                    $badge = ['bg' => '#fef2f2', 'color' => '#dc2626', 'border' => '#fecaca', 'icon' => '✕', 'label' => 'VOID'];
+                } elseif ($ph->isRevisi()) {
+                    $badge = ['bg' => '#fef3c7', 'color' => '#b45309', 'border' => '#fde68a', 'icon' => '!', 'label' => 'Perlu Cek Ulang'];
+                } elseif ($ph->isPendingVerif()) {
+                    $badge = ['bg' => '#eff6ff', 'color' => '#1d4ed8', 'border' => '#bfdbfe', 'icon' => '⏳', 'label' => 'Menunggu Verif Gudang'];
+                } else {
+                    $badge = ['bg' => '#ecfdf5', 'color' => '#047857', 'border' => '#a7f3d0', 'icon' => '✓', 'label' => 'Terverifikasi'];
+                }
+            } else {
+                $badge = $lap->status_badge;
+            }
+        @endphp
         <a href="{{ route('produksi.packaging.mobile.show', $lap->laporan_id) }}" class="pkg-laporan-card">
             <div class="pkg-laporan-card-header">
                 <div>

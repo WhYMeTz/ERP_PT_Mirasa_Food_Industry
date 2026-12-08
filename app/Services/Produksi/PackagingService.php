@@ -53,12 +53,25 @@ class PackagingService
                   ->orWhereHas('barangJadi', function (Builder $bq) use ($search) {
                       $bq->where('barang_nm', 'ILIKE', "%{$search}%")
                          ->orWhere('barang_cd', 'ILIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('details.barang', function (Builder $dq) use ($search) {
+                      $dq->where('barang_nm', 'ILIKE', "%{$search}%")
+                         ->orWhere('barang_cd', 'ILIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('produksi', function (Builder $pq) use ($search) {
+                      $pq->where('produksi_no', 'ILIKE', "%{$search}%");
                   });
             });
         }
 
         if (!empty($filters['pack_tgl'])) {
             $query->whereDate('pack_tgl', $filters['pack_tgl']);
+        }
+        if (!empty($filters['tgl_dari'])) {
+            $query->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $query->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
         }
 
         if (!empty($filters['barang_jadi_id'])) {
@@ -85,6 +98,12 @@ class PackagingService
 
         if (!empty($filters['pack_tgl'])) {
             $base->whereDate('pack_tgl', $filters['pack_tgl']);
+        }
+        if (!empty($filters['tgl_dari'])) {
+            $base->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $base->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
         }
         if (!empty($filters['barang_jadi_id'])) {
             $base->where('barang_jadi_id', $filters['barang_jadi_id']);
@@ -116,6 +135,43 @@ class PackagingService
             'total_pcs'            => $totalPcs,
             'total_biaya_produksi' => $totalBiaya,
             'rata_hpp_karton'      => $rataHppKarton,
+        ];
+    }
+
+    /**
+     * Menghitung jumlah dokumen per status untuk pill tabs di halaman Riwayat Pengemasan.
+     */
+    public function getStatusCounts(array $filters = []): array
+    {
+        $base = DatPackagingHdr::where('deleted_st', false);
+
+        if (!empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $base->where(function (Builder $q) use ($search) {
+                $q->where('pack_no', 'ILIKE', "%{$search}%")
+                  ->orWhere('batch_no', 'ILIKE', "%{$search}%")
+                  ->orWhere('catatan_txt', 'ILIKE', "%{$search}%")
+                  ->orWhereHas('barangJadi', fn(Builder $bq) => $bq->where('barang_nm', 'ILIKE', "%{$search}%")->orWhere('barang_cd', 'ILIKE', "%{$search}%"))
+                  ->orWhereHas('details.barang', fn(Builder $dq) => $dq->where('barang_nm', 'ILIKE', "%{$search}%")->orWhere('barang_cd', 'ILIKE', "%{$search}%"))
+                  ->orWhereHas('produksi', fn(Builder $pq) => $pq->where('produksi_no', 'ILIKE', "%{$search}%"));
+            });
+        }
+        if (!empty($filters['pack_tgl'])) {
+            $base->whereDate('pack_tgl', $filters['pack_tgl']);
+        }
+        if (!empty($filters['tgl_dari'])) {
+            $base->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $base->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
+        }
+
+        return [
+            'ALL'           => (clone $base)->count(),
+            'PENDING_VERIF' => (clone $base)->where('status_cd', 'PENDING_VERIF')->where(fn($q) => $q->whereNull('verif_status')->orWhere('verif_status', '!=', 'REVISI'))->count(),
+            'REVISI'        => (clone $base)->where('verif_status', 'REVISI')->where('status_cd', '!=', 'VOID')->count(),
+            'POSTED'        => (clone $base)->where('status_cd', 'POSTED')->count(),
+            'VOID'          => (clone $base)->where('status_cd', 'VOID')->count(),
         ];
     }
 
@@ -619,6 +675,18 @@ class PackagingService
             // (A) Jika ada penarikan sisa pack lalu untuk digabung ke kemas ini (OUT dari Buffer)
             if ($tarikPackLalu > 0) {
                 $runningSaldo = max(0, $runningSaldo - $tarikPackLalu);
+                $originParts = [];
+                if (!empty($bufferStatus['last_pack_no'])) {
+                    $originParts[] = $bufferStatus['last_pack_no'];
+                }
+                if (!empty($bufferStatus['last_pack_tgl'])) {
+                    $originParts[] = Carbon::parse($bufferStatus['last_pack_tgl'])->format('d/m/Y');
+                }
+                if (!empty($bufferStatus['last_shift'])) {
+                    $originParts[] = 'Shift ' . $bufferStatus['last_shift'];
+                }
+                $originSuffix = !empty($originParts) ? (' | Asal: ' . implode(', ', $originParts)) : '';
+
                 DatPackagingBufferLog::create([
                     'barang_jadi_id'   => $barangJadiId,
                     'pack_id'          => $header->pack_id,
@@ -626,7 +694,7 @@ class PackagingService
                     'tipe_transaksi'   => 'OUT',
                     'qty_pack'         => $tarikPackLalu,
                     'saldo_akhir_pack' => $runningSaldo,
-                    'keterangan_txt'   => "Digabungkan ke Pengemasan {$packNo} (Hasil Utama: {$hasilKarton} Karton)",
+                    'keterangan_txt'   => "Digabungkan ke Pengemasan {$packNo} (Hasil Utama: {$hasilKarton} Karton){$originSuffix}",
                     'created_by'       => $userName ?? auth()->user()?->name ?? 'System',
                     'updated_by'       => $userName ?? auth()->user()?->name ?? 'System',
                 ]);

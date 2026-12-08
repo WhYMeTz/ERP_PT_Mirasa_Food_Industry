@@ -370,6 +370,7 @@ class PoApprovalController extends Controller
         $totalItem = (int) ($summary->total_item ?? 0);
         $totalRevisi = (int) ($summary->total_revisi ?? 0);
         $totalReviewed = (int) ($summary->total_reviewed ?? 0);
+        $netSelisihKtn = 0.0;
 
         // Gabungkan selisih dari Lini Packaging (FG) jika kolom verifikasi sudah tersedia
         if (\Illuminate\Support\Facades\Schema::hasColumn('dat_packaging_hdr', 'selisih_karton')) {
@@ -386,12 +387,14 @@ class PoApprovalController extends Controller
             $packSummary = (clone $packBase)->selectRaw("
                 SUM(CASE WHEN COALESCE(p.atasan_reviewed_st, false) = false THEN 1 ELSE 0 END) as total_item,
                 SUM(CASE WHEN COALESCE(p.atasan_reviewed_st, false) = false AND p.verif_status = 'REVISI' THEN 1 ELSE 0 END) as total_revisi,
+                COALESCE(SUM(CASE WHEN COALESCE(p.atasan_reviewed_st, false) = false AND p.verif_status = 'VERIFIED' THEN COALESCE(p.selisih_karton, 0) ELSE 0 END), 0) as net_selisih_ktn,
                 SUM(CASE WHEN COALESCE(p.atasan_reviewed_st, false) = true THEN 1 ELSE 0 END) as total_reviewed
             ")->first();
 
             $totalItem += (int) ($packSummary->total_item ?? 0);
             $totalRevisi += (int) ($packSummary->total_revisi ?? 0);
             $totalReviewed += (int) ($packSummary->total_reviewed ?? 0);
+            $netSelisihKtn = (float) ($packSummary->net_selisih_ktn ?? 0);
 
             $rawPacks = (clone $packBase)
                 ->leftJoin('dat_pakai_hdr as pk', 'pk.pakai_id', '=', 'p.pakai_id')
@@ -502,11 +505,12 @@ class PoApprovalController extends Controller
         }
 
         return [
-            'rows'           => $rows,
-            'total_item'     => $totalItem,
-            'total_revisi'   => $totalRevisi,
-            'total_reviewed' => $totalReviewed,
-            'net_selisih_kg' => round((float) ($summary->net_selisih_kg ?? 0), 2),
+            'rows'            => $rows,
+            'total_item'      => $totalItem,
+            'total_revisi'    => $totalRevisi,
+            'total_reviewed'  => $totalReviewed,
+            'net_selisih_kg'  => round((float) ($summary->net_selisih_kg ?? 0), 2),
+            'net_selisih_ktn' => round($netSelisihKtn, 2),
         ];
     }
 

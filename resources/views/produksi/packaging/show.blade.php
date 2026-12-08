@@ -121,31 +121,6 @@
                     </button>
                 @endif
             </div>
-        @elseif($header->isVerified())
-            @php $selisihKtn = (float) ($header->selisih_karton ?? 0); @endphp
-            <div class="no-print" style="margin-bottom: 1rem; padding: 0.8rem 1.1rem; border-radius: 10px; border: 1px solid {{ abs($selisihKtn) > 0.0001 ? '#fecaca' : '#a7f3d0' }}; background: {{ abs($selisihKtn) > 0.0001 ? '#fef2f2' : '#ecfdf5' }}; font-size: 0.82rem; color: {{ abs($selisihKtn) > 0.0001 ? '#991b1b' : '#065f46' }};">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                    <div>
-                        <strong>✓ Terverifikasi Masuk Gudang FG:</strong>
-                        Setor Packing <strong>{{ number_format((float) $header->hasil_karton_qty, 0, ',', '.') }} Ktn</strong>
-                        &rarr; Terima Gudang <strong>{{ number_format((float) ($header->qty_terima_gudang ?? $header->hasil_karton_qty), 0, ',', '.') }} Ktn</strong>
-                        @if(abs($selisihKtn) > 0.0001)
-                            <span style="font-weight: 800; color: {{ $selisihKtn < 0 ? '#dc2626' : '#0369a1' }};">(Selisih: {{ $selisihKtn > 0 ? '+' : '' }}{{ number_format($selisihKtn, 0, ',', '.') }} Ktn)</span>
-                        @endif
-                    </div>
-                    @if(!empty($header->verif_by))
-                        <span style="font-size: 0.75rem; opacity: 0.85;">Dicek oleh: <strong>{{ $header->verif_by }}</strong>{{ $header->verif_at ? ' • ' . $header->verif_at->format('d/m/Y H:i') : '' }}</span>
-                    @endif
-                </div>
-                @if(!empty($header->verif_catatan))
-                    <div style="margin-top: 0.25rem;"><strong>Catatan Gudang:</strong> {{ $header->verif_catatan }}</div>
-                @endif
-                @if(!empty($header->atasan_reviewed_st))
-                    <div style="margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px dashed rgba(0,0,0,0.12); color: #047857;">
-                        <strong>Ditinjau Atasan ({{ $header->atasan_reviewed_by }}):</strong> {{ $header->atasan_catatan ?: 'Sudah ditinjau.' }}
-                    </div>
-                @endif
-            </div>
         @endif
     @endif
 
@@ -184,13 +159,13 @@
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                 </div>
             </div>
-            <div class="executive-stat-subtext">
-                Kemasan retail ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Karton)
+            <div class="executive-stat-subtext" style="display: block; line-height: 1.45;">
+                <div>Kemasan retail ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Karton)</div>
                 @if($header->tarik_pack_lalu_qty > 0)
-                    &bull; <span style="color: #047857; font-weight: 700;">(+{{ number_format($header->tarik_pack_lalu_qty, 0) }} Pack dari Sisa Kemas Lalu)</span>
+                    <div style="color: #166534; font-weight: 600; margin-top: 2px;">Pakai {{ number_format($header->tarik_pack_lalu_qty, 0) }} Pack sisa shift lalu</div>
                 @endif
                 @if($header->hasil_pack_qty > 0)
-                    &bull; <strong style="color: #0369a1;">+{{ number_format($header->hasil_pack_qty, 0) }} Pack Sisa (Tersimpan ke Buffer)</strong>
+                    <div style="color: #0369a1; font-weight: 600; margin-top: 2px;">+{{ number_format($header->hasil_pack_qty, 0) }} Pack sisa (tersimpan ke buffer)</div>
                 @endif
             </div>
         </div>
@@ -397,9 +372,49 @@
                             {{ $header->gudang?->gudang_nm ?? 'Gudang Hasil Produksi (FG)' }}
                         </td>
                     </tr>
+                    @php
+                        $bumbuShowList = $header->details->filter(fn($d) => strtoupper((string) $d->kategori_bahan) === 'BUMBU' && (float) $d->qty_aktual > 0);
+                    @endphp
                     <tr>
-                        <td class="label-col">Petugas Pencatat</td>
-                        <td class="value-col" style="font-weight: 600;">{{ $header->created_by ?? 'Operator Packing' }}</td>
+                        <td class="label-col">Proses Pengemasan</td>
+                        <td class="value-col">
+                            @if($bumbuShowList->isNotEmpty())
+                                <span style="display: inline-block; font-size: 0.72rem; background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 999px; font-weight: 700;">
+                                    Packaging + Seasoning
+                                </span>
+                                <span style="font-size: 0.76rem; color: #475569; margin-left: 0.35rem;">
+                                    ({{ $bumbuShowList->map(fn($b) => ($b->barang?->barang_nm ?? 'Bumbu') . ' ' . number_format((float) $b->qty_aktual, 1, ',', '.') . ' kg')->implode(', ') }})
+                                </span>
+                            @else
+                                <span style="font-weight: 600; color: #475569;">Packaging (Non-Seasoning)</span>
+                            @endif
+                        </td>
+                    </tr>
+                    @if((float) ($header->tarik_pack_lalu_qty ?? 0) > 0)
+                        @php
+                            $rolloverLog = \App\Models\Produksi\DatPackagingBufferLog::where('pack_id', $header->pack_id)
+                                ->where('tipe_transaksi', 'OUT')
+                                ->where('deleted_st', false)
+                                ->first();
+                        @endphp
+                        <tr>
+                            <td class="label-col">Sisa Pack Lalu Digabung</td>
+                            <td class="value-col">
+                                <strong style="color: #0f172a;">{{ number_format((float) $header->tarik_pack_lalu_qty, 0, ',', '.') }} Pack</strong>
+                                @if($rolloverLog && !empty($rolloverLog->keterangan_txt))
+                                    <span style="font-size: 0.75rem; color: #64748b; display: block; margin-top: 2px;">{{ $rolloverLog->keterangan_txt }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endif
+                    <tr>
+                        <td class="label-col">Dicatat Oleh</td>
+                        <td class="value-col" style="font-weight: 600;">
+                            {{ $header->created_by ?? 'Operator Packing' }}
+                            @if($header->created_at)
+                                <span style="font-weight: 500; color: #64748b; margin-left: 0.35rem;">({{ $header->created_at->format('d/m/Y H:i') }})</span>
+                            @endif
+                        </td>
                     </tr>
                 </table>
             </div>
@@ -419,18 +434,24 @@
             </span>
         </div>
         <div style="overflow-x: auto;">
+            @php
+                $qtyTerimaShow = $header->isVerified() ? (float) ($header->qty_terima_gudang ?? $header->hasil_karton_qty) : null;
+                $selisihShow = $header->isVerified() ? (float) ($header->selisih_karton ?? 0) : null;
+            @endphp
             <table class="table-enterprise">
                 <thead>
                     <tr>
                         <th style="width: 45px; text-align: center;">No</th>
-                        <th style="width: 140px;">Kode Produk</th>
+                        <th style="width: 115px;">Kode Produk</th>
                         <th>Nama Produk Jadi</th>
-                        <th style="width: 140px; text-align: center;">No. Batch FG</th>
-                        <th style="width: 130px; text-align: center;">Kedaluwarsa (Exp)</th>
-                        <th style="width: 190px;">Gudang Simpan</th>
-                        <th style="width: 130px; text-align: right;">Hasil (Karton)</th>
-                        <th style="width: 100px; text-align: right;">Isi / Ktn</th>
-                        <th style="width: 140px; text-align: right;">Total Hasil (Pcs)</th>
+                        <th style="width: 115px; text-align: center;">No. Batch FG</th>
+                        <th style="width: 110px; text-align: center;">Kedaluwarsa</th>
+                        <th style="width: 165px;">Gudang Simpan</th>
+                        <th style="width: 105px; text-align: right;">Setor Packing</th>
+                        <th style="width: 105px; text-align: right;">Terima Gudang</th>
+                        <th style="width: 100px; text-align: right;">Selisih</th>
+                        <th style="width: 85px; text-align: right;">Isi / Ktn</th>
+                        <th style="width: 115px; text-align: right;">Total (Pcs)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -452,7 +473,27 @@
                             {{ $header->gudang?->gudang_nm ?? 'Gudang Hasil Produksi' }}
                         </td>
                         <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
-                            {{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Karton
+                            {{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Ktn
+                        </td>
+                        <td style="text-align: right; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;">
+                            @if($qtyTerimaShow !== null)
+                                {{ number_format($qtyTerimaShow, 0, ',', '.') }} Ktn
+                            @else
+                                <span style="color: #94a3b8; font-weight: 500; font-size: 0.78rem;">Menunggu Verif</span>
+                            @endif
+                        </td>
+                        <td style="text-align: right; font-weight: 800; font-variant-numeric: tabular-nums;">
+                            @if($selisihShow !== null)
+                                @if(abs($selisihShow) > 0.0001)
+                                    <span style="color: {{ $selisihShow < 0 ? '#dc2626' : '#0369a1' }};">
+                                        {{ $selisihShow > 0 ? '+' : '' }}{{ number_format($selisihShow, 0, ',', '.') }} Ktn
+                                    </span>
+                                @else
+                                    <span style="color: #166534; font-weight: 600;">0 Ktn</span>
+                                @endif
+                            @else
+                                <span style="color: #94a3b8; font-weight: 500;">-</span>
+                            @endif
                         </td>
                         <td style="text-align: right; color: #64748b; font-variant-numeric: tabular-nums;">
                             {{ number_format($header->isi_per_karton_pcs, 0) }} Pcs
@@ -468,7 +509,19 @@
                             Total Barang Jadi Siap Jual:
                         </td>
                         <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-weight: 800; font-variant-numeric: tabular-nums;">
-                            {{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Karton
+                            {{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Ktn
+                        </td>
+                        <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-weight: 800; font-variant-numeric: tabular-nums;">
+                            {{ $qtyTerimaShow !== null ? number_format($qtyTerimaShow, 0, ',', '.') . ' Ktn' : '-' }}
+                        </td>
+                        <td style="padding: 0.75rem 1rem; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums;">
+                            @if($selisihShow !== null)
+                                <span style="color: {{ $selisihShow < 0 ? '#dc2626' : ($selisihShow > 0 ? '#0369a1' : '#166534') }};">
+                                    {{ $selisihShow > 0 ? '+' : '' }}{{ number_format($selisihShow, 0, ',', '.') }} Ktn
+                                </span>
+                            @else
+                                <span style="color: #94a3b8;">-</span>
+                            @endif
                         </td>
                         <td style="padding: 0.75rem 1rem; text-align: right; color: #64748b; font-size: 0.8rem;">
                             -
@@ -477,6 +530,32 @@
                             {{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs
                         </td>
                     </tr>
+                    @if($header->isVerified())
+                        <tr style="background: #ffffff; border-top: 1px solid #e2e8f0; font-weight: 500;">
+                            <td colspan="11" style="padding: 0.75rem 1rem; font-size: 0.8rem; color: #334155;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                        <span style="font-size: 0.72rem; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
+                                            Terverifikasi Gudang FG
+                                        </span>
+                                        @if(!empty($header->verif_catatan))
+                                            <span><strong style="color: #0f172a;">Catatan Gudang:</strong> {{ $header->verif_catatan }}</span>
+                                        @endif
+                                    </div>
+                                    @if(!empty($header->verif_by))
+                                        <span style="font-size: 0.75rem; color: #64748b;">
+                                            Diverifikasi oleh <strong style="color: #0f172a;">{{ $header->verif_by }}</strong>{{ $header->verif_at ? ' • ' . $header->verif_at->format('d/m/Y H:i') : '' }}
+                                        </span>
+                                    @endif
+                                </div>
+                                @if(!empty($header->atasan_reviewed_st))
+                                    <div style="margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px dashed #e2e8f0; color: #166534; font-size: 0.78rem;">
+                                        <strong>Ditinjau Atasan ({{ $header->atasan_reviewed_by }}):</strong> {{ $header->atasan_catatan ?: 'Sudah ditinjau.' }}
+                                    </div>
+                                @endif
+                            </td>
+                        </tr>
+                    @endif
                 </tfoot>
             </table>
         </div>
@@ -485,6 +564,29 @@
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     {{-- TABEL 2: RINCIAN KONSUMSI BAHAN BAKU & MATERIAL KEMASAN            --}}
     {{-- ═════════════════════════════════════════════════════════════════ --}}
+    @php
+        $bppbQtyMap = [];
+        if ($header->pakai_id) {
+            $bppbDtls = \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $header->pakai_id)
+                ->where('deleted_st', false)
+                ->get(['barang_id', 'qty_keluar']);
+            foreach ($bppbDtls as $bd) {
+                $bid = (int) $bd->barang_id;
+                $bppbQtyMap[$bid] = ($bppbQtyMap[$bid] ?? 0) + (float) $bd->qty_keluar;
+            }
+        }
+
+        $bufferSisaMap = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
+            $bufLogs = \App\Models\Produksi\DatPackagingMaterialBufferLog::where('pack_id', $header->pack_id)
+                ->where('tipe_transaksi', 'OUT_PACK')
+                ->orderBy('buffer_log_id')
+                ->get(['barang_id', 'saldo_akhir']);
+            foreach ($bufLogs as $bl) {
+                $bufferSisaMap[(int) $bl->barang_id] = (float) $bl->saldo_akhir;
+            }
+        }
+    @endphp
     <div class="card-enterprise" style="margin-bottom: 1.5rem;">
         <div class="card-enterprise-header">
             <div class="card-enterprise-title">
@@ -499,21 +601,22 @@
                 <thead>
                     <tr>
                         <th style="width: 45px; text-align: center;">No</th>
-                        <th style="width: 130px;">Kode Bahan</th>
+                        <th style="width: 125px;">Kode Bahan</th>
                         <th>Nama Bahan &amp; Spesifikasi</th>
-                        <th style="width: 140px; text-align: center;">No. Batch</th>
-                        <th style="width: 195px;">Asal SPK / Sumber</th>
-                        <th style="width: 110px; text-align: right;">Standar BOM</th>
-                        <th style="width: 120px; text-align: right;">Aktual Terpakai</th>
-                        <th style="width: 70px; text-align: center;">Satuan</th>
-                        <th style="width: 110px; text-align: right;">Afkir / Reject</th>
+                        <th style="width: 135px; text-align: center;">No. Batch</th>
+                        <th style="width: 175px;">Asal SPK / Sumber</th>
+                        <th style="width: 115px; text-align: right;">Keluar Gudang</th>
+                        <th style="width: 115px; text-align: right;">Aktual Terpakai</th>
+                        <th style="width: 115px; text-align: right;">Sisa Ruang Kemas</th>
+                        <th style="width: 68px; text-align: center;">Satuan</th>
+                        <th style="width: 105px; text-align: right;">Afkir / Reject</th>
                     </tr>
                 </thead>
                 <tbody>
                     {{-- ── SECTION A: BAHAN CURAH LANGSUNG (WIP) ── --}}
                     <tr class="cost-group-header">
-                        <td colspan="9" style="padding: 0.55rem 1rem; font-weight: 700; color: #1e293b; letter-spacing: 0.025em;">
-                            A. BAHAN CURAH (WIP - KERIPIK MATANG)
+                        <td colspan="10" style="background: #f1f5f9; border-left: 3px solid #0f172a; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 0.55rem 1rem; font-size: 0.76rem; font-weight: 800; color: #0f172a; letter-spacing: 0.03em; text-transform: uppercase;">
+                            A. Bahan Curah (WIP &mdash; Keripik Matang)
                         </td>
                     </tr>
                     @php $itemCounter = 1; @endphp
@@ -552,10 +655,13 @@
                                 @endif
                             </td>
                             <td style="text-align: right; color: #64748b; font-variant-numeric: tabular-nums;">
-                                {{ number_format($wip->qty_standar, 2, ',', '.') }}
+                                {{ number_format($bppbQtyMap[(int) $wip->barang_id] ?? $wip->qty_standar, 2, ',', '.') }}
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                 {{ number_format($wip->qty_aktual, 2, ',', '.') }}
+                            </td>
+                            <td style="text-align: right; color: #94a3b8; font-variant-numeric: tabular-nums;">
+                                -
                             </td>
                             <td style="text-align: center; color: #475569; font-weight: 600;">
                                 {{ $wip->satuan_cd }}
@@ -566,18 +672,24 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" style="text-align: center; color: #94a3b8; padding: 1rem;">Tidak ada data bahan curah tercatat.</td>
+                            <td colspan="10" style="text-align: center; color: #94a3b8; padding: 1rem;">Tidak ada data bahan curah tercatat.</td>
                         </tr>
                     @endforelse
 
                     {{-- ── SECTION B: TAHAP PEMBUMBUAN (SEASONING TABUR) JIKA ADA ── --}}
                     @if($bumbuItems->count() > 0)
                         <tr class="cost-group-header">
-                            <td colspan="9" style="padding: 0.55rem 1rem; font-weight: 700; color: #1e293b; letter-spacing: 0.025em;">
-                                B. TAHAP PEMBUMBUAN (BUMBU TABUR)
+                            <td colspan="10" style="background: #f1f5f9; border-left: 3px solid #0f172a; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 0.55rem 1rem; font-size: 0.76rem; font-weight: 800; color: #0f172a; letter-spacing: 0.03em; text-transform: uppercase;">
+                                B. Pembumbuan (Seasoning)
                             </td>
                         </tr>
                         @foreach($bumbuItems as $bmb)
+                            @php
+                                $bmbKeluar = $bppbQtyMap[(int) $bmb->barang_id] ?? (float) $bmb->qty_standar;
+                                $bmbSisa = array_key_exists((int) $bmb->barang_id, $bufferSisaMap)
+                                    ? $bufferSisaMap[(int) $bmb->barang_id]
+                                    : max(0, round($bmbKeluar - (float) $bmb->qty_aktual, 4));
+                            @endphp
                             <tr>
                                 <td style="text-align: center; color: #64748b; font-weight: 600;">{{ $itemCounter++ }}</td>
                                 <td style="font-family: monospace; font-weight: 600; color: #334155;">
@@ -592,11 +704,14 @@
                                 <td>
                                     <span style="color: #64748b; font-size: 0.8rem;">Gudang Bahan Baku</span>
                                 </td>
-                                <td style="text-align: right; color: #64748b; font-variant-numeric: tabular-nums;">
-                                    {{ number_format($bmb->qty_standar, 2, ',', '.') }}
+                                <td style="text-align: right; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums;">
+                                    {{ number_format($bmbKeluar, 2, ',', '.') }}
                                 </td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                     {{ number_format($bmb->qty_aktual, 2, ',', '.') }}
+                                </td>
+                                <td style="text-align: right; font-weight: 700; color: {{ $bmbSisa > 0 ? '#0369a1' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                                    {{ number_format($bmbSisa, 2, ',', '.') }}
                                 </td>
                                 <td style="text-align: center; color: #475569; font-weight: 600;">
                                     {{ $bmb->satuan_cd }}
@@ -610,8 +725,8 @@
 
                     {{-- ── SECTION C / B: MATERIAL KEMASAN & PEMBANTU ── --}}
                     <tr class="cost-group-header">
-                        <td colspan="9" style="padding: 0.55rem 1rem; font-weight: 700; color: #1e293b; letter-spacing: 0.025em;">
-                            {{ $bumbuItems->count() > 0 ? 'C.' : 'B.' }} MATERIAL KEMASAN &amp; BAHAN PEMBANTU
+                        <td colspan="10" style="background: #f1f5f9; border-left: 3px solid #0f172a; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 0.55rem 1rem; font-size: 0.76rem; font-weight: 800; color: #0f172a; letter-spacing: 0.03em; text-transform: uppercase;">
+                            {{ $bumbuItems->count() > 0 ? 'C.' : 'B.' }} Material Kemasan &amp; Bahan Pembantu
                         </td>
                     </tr>
                     @forelse($kemasanItems as $kem)
@@ -642,11 +757,20 @@
                             <td>
                                 <span style="color: #64748b; font-size: 0.8rem;">Gudang Bahan Kemas</span>
                             </td>
-                            <td style="text-align: right; color: #64748b; font-variant-numeric: tabular-nums;">
-                                {{ number_format($kem->qty_standar, 2, ',', '.') }}
+                            @php
+                                $kemKeluar = $bppbQtyMap[(int) $kem->barang_id] ?? (float) $kem->qty_standar;
+                                $kemSisa = array_key_exists((int) $kem->barang_id, $bufferSisaMap)
+                                    ? $bufferSisaMap[(int) $kem->barang_id]
+                                    : max(0, round($kemKeluar - (float) $kem->qty_aktual, 4));
+                            @endphp
+                            <td style="text-align: right; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums;">
+                                {{ number_format($kemKeluar, 2, ',', '.') }}
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                 {{ number_format($kem->qty_aktual, 2, ',', '.') }}
+                            </td>
+                            <td style="text-align: right; font-weight: 700; color: {{ $kemSisa > 0 ? '#0369a1' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                                {{ number_format($kemSisa, 2, ',', '.') }}
                             </td>
                             <td style="text-align: center; color: #475569; font-weight: 600;">
                                 {{ $kem->satuan_cd }}
@@ -665,7 +789,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" style="text-align: center; color: #94a3b8; padding: 1rem;">Tidak ada pemakaian bahan kemas tercatat.</td>
+                            <td colspan="10" style="text-align: center; color: #94a3b8; padding: 1rem;">Tidak ada pemakaian bahan kemas tercatat.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -677,16 +801,29 @@
                         <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-weight: 800; font-size: 0.95rem; font-variant-numeric: tabular-nums;">
                             {{ number_format($totalWipKg, 2, ',', '.') }}
                         </td>
+                        <td style="text-align: right; color: #94a3b8;">-</td>
                         <td style="text-align: center; color: #475569; font-weight: 600;">kg</td>
                         <td style="text-align: right; color: #94a3b8;">-</td>
                     </tr>
                     @if($bumbuItems->count() > 0)
+                        @php
+                            $totalBumbuSisa = $bumbuItems->sum(function ($bmb) use ($bppbQtyMap, $bufferSisaMap) {
+                                if (array_key_exists((int) $bmb->barang_id, $bufferSisaMap)) {
+                                    return $bufferSisaMap[(int) $bmb->barang_id];
+                                }
+                                $keluar = $bppbQtyMap[(int) $bmb->barang_id] ?? (float) $bmb->qty_standar;
+                                return max(0, round($keluar - (float) $bmb->qty_aktual, 4));
+                            });
+                        @endphp
                         <tr>
                             <td colspan="6" style="padding: 0.5rem 1rem; text-align: right; font-size: 0.8rem; color: #475569; text-transform: uppercase;">
                                 Total Bumbu Tabur (Seasoning):
                             </td>
                             <td style="padding: 0.5rem 1rem; text-align: right; color: #0f172a; font-weight: 800; font-size: 0.95rem; font-variant-numeric: tabular-nums;">
                                 {{ number_format($bumbuItems->sum('qty_aktual'), 2, ',', '.') }}
+                            </td>
+                            <td style="padding: 0.5rem 1rem; text-align: right; color: {{ $totalBumbuSisa > 0 ? '#0369a1' : '#94a3b8' }}; font-weight: 800; font-size: 0.9rem; font-variant-numeric: tabular-nums;">
+                                {{ number_format($totalBumbuSisa, 2, ',', '.') }}
                             </td>
                             <td style="text-align: center; color: #475569; font-weight: 600;">kg</td>
                             <td style="text-align: right; color: #94a3b8;">-</td>
@@ -697,7 +834,7 @@
                             <td colspan="6" style="padding: 0.5rem 1rem; text-align: right; font-size: 0.8rem; color: #b91c1c; text-transform: uppercase;">
                                 Total Kemasan Afkir / Rusak:
                             </td>
-                            <td colspan="3" style="padding: 0.5rem 1rem; text-align: left; font-size: 0.8rem; color: #b91c1c; font-weight: 700;">
+                            <td colspan="4" style="padding: 0.5rem 1rem; text-align: left; font-size: 0.8rem; color: #b91c1c; font-weight: 700;">
                                 @php
                                     $afkirParts = [];
                                     if ($dusAfkir > 0) $afkirParts[] = 'Dus: ' . number_format($dusAfkir, 0) . ' lbr';
@@ -769,43 +906,61 @@
             </div>
             <button type="button" onclick="closeModalVerifPackaging()" style="background: none; border: none; font-size: 1.25rem; color: #64748b; cursor: pointer;">&times;</button>
         </div>
-        <form action="{{ route('produksi.packaging.verifikasi', $header->pack_id) }}" method="POST" style="padding: 1.15rem 1.25rem;">
+        <form id="formVerifPackaging" action="{{ route('produksi.packaging.verifikasi', $header->pack_id) }}" method="POST" style="padding: 1.15rem 1.25rem;">
             @csrf
             <input type="hidden" name="aksi" id="verifPackAksi" value="VERIFIED">
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
-                <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 0.3rem;">Setoran Packing (Terkunci)</label>
-                    <input type="text" value="{{ number_format((float) $header->hasil_karton_qty, 0, ',', '.') }} Karton" class="form-control" readonly style="background: #f8fafc; font-weight: 700; color: #334155;">
+            {{-- STEP 1: INPUT QTY TERIMA & CATATAN --}}
+            <div id="verifPackStep1">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 0.3rem;">Setoran Packing (Terkunci)</label>
+                        <input type="text" value="{{ number_format((float) $header->hasil_karton_qty, 0, ',', '.') }} Karton" class="form-control" readonly style="background: #f8fafc; font-weight: 700; color: #334155;">
+                    </div>
+                    <div>
+                        <label for="verifPackQtyTerima" style="display: block; font-size: 0.75rem; font-weight: 700; color: #0f172a; margin-bottom: 0.3rem;">Qty Terima Fisik (Karton) <span style="color:#dc2626;">*</span></label>
+                        <input type="number" step="0.01" min="0" name="qty_terima" id="verifPackQtyTerima" value="{{ (float) $header->hasil_karton_qty }}" oninput="updateVerifPackSelisih()" class="form-control" required style="font-weight: 800;">
+                    </div>
                 </div>
-                <div>
-                    <label for="verifPackQtyTerima" style="display: block; font-size: 0.75rem; font-weight: 700; color: #0f172a; margin-bottom: 0.3rem;">Qty Terima Fisik (Karton) <span style="color:#dc2626;">*</span></label>
-                    <input type="number" step="0.01" min="0" name="qty_terima" id="verifPackQtyTerima" value="{{ (float) $header->hasil_karton_qty }}" oninput="updateVerifPackSelisih()" class="form-control" required style="font-weight: 800;">
+
+                <div id="verifPackSelisihBox" style="margin-bottom: 0.85rem; padding: 0.55rem 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.78rem; color: #475569;">
+                    Selisih: <strong id="verifPackSelisihVal" style="color: #166534;">0 Karton (Sesuai)</strong>
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <label for="verifPackCatatan" style="display: block; font-size: 0.75rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Catatan Gudang (Wajib diisi jika selisih / minta cek ulang)</label>
+                    <textarea name="catatan" id="verifPackCatatan" rows="2" class="form-control" placeholder="Contoh: Kurang 2 karton saat hitung fisik di palet, atau dus penyok...">{{ old('catatan', $header->verif_catatan) }}</textarea>
+                    <div id="verifPackCatatanErr" style="display: none; margin-top: 0.3rem; font-size: 0.74rem; color: #dc2626; font-weight: 600;"></div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    @if($header->isRevisi())
+                        <button type="button" onclick="goVerifPackStep2('PENDING')" class="btn btn-secondary" style="font-size: 0.78rem; font-weight: 700;">
+                            Batalkan Cek Ulang
+                        </button>
+                    @else
+                        <button type="button" onclick="goVerifPackStep2('REVISI')" class="btn btn-secondary" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.78rem; font-weight: 700;">
+                            Minta Cek Ulang (Revisi)
+                        </button>
+                    @endif
+                    <button type="button" onclick="goVerifPackStep2('VERIFIED')" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.82rem; font-weight: 700;">
+                        Verifikasi &amp; Masuk Stok FG
+                    </button>
                 </div>
             </div>
 
-            <div id="verifPackSelisihBox" style="margin-bottom: 0.85rem; padding: 0.55rem 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.78rem; color: #475569;">
-                Selisih: <strong id="verifPackSelisihVal" style="color: #047857;">0 Karton (Sesuai)</strong>
-            </div>
-
-            <div style="margin-bottom: 1rem;">
-                <label for="verifPackCatatan" style="display: block; font-size: 0.75rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Catatan Gudang (Wajib diisi jika selisih / minta cek ulang)</label>
-                <textarea name="catatan" id="verifPackCatatan" rows="2" class="form-control" placeholder="Contoh: Kurang 2 karton saat hitung fisik di palet, atau dus penyok...">{{ old('catatan', $header->verif_catatan) }}</textarea>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                @if($header->isRevisi())
-                    <button type="submit" onclick="document.getElementById('verifPackAksi').value='PENDING'" class="btn btn-secondary" style="font-size: 0.78rem; font-weight: 700;">
-                        Batalkan Cek Ulang
+            {{-- STEP 2: KONFIRMASI ULANG DI DALAM MODAL YANG SAMA (TIDAK BERTUMPUK) --}}
+            <div id="verifPackStep2" style="display: none;">
+                <div id="verifPackConfirmBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.9rem; font-size: 0.8rem; color: #334155; line-height: 1.55;"></div>
+                <p id="verifPackConfirmQuestion" style="margin: 0 0 1rem 0; font-size: 0.82rem; color: #475569; line-height: 1.45;"></p>
+                <div style="display: flex; justify-content: flex-end; gap: 0.55rem;">
+                    <button type="button" onclick="backVerifPackStep1()" class="btn btn-secondary" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 700;">
+                        Kembali / Ubah
                     </button>
-                @else
-                    <button type="submit" onclick="document.getElementById('verifPackAksi').value='REVISI'" class="btn btn-secondary" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.78rem; font-weight: 700;">
-                        Minta Cek Ulang (Revisi)
+                    <button type="submit" id="btnVerifPackFinalSubmit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.82rem; font-weight: 700;">
+                        Ya, Konfirmasi &amp; Simpan
                     </button>
-                @endif
-                <button type="submit" onclick="document.getElementById('verifPackAksi').value='VERIFIED'" class="btn btn-primary" style="background: #059669; border-color: #059669; font-size: 0.82rem; font-weight: 700;">
-                    ✓ Verifikasi &amp; Masuk Stok FG
-                </button>
+                </div>
             </div>
         </form>
     </div>
@@ -823,11 +978,19 @@
         function openModalVerifPackaging() {
             const m = document.getElementById('modalVerifPackaging');
             if (m) m.style.display = 'flex';
+            backVerifPackStep1();
             updateVerifPackSelisih();
         }
         function closeModalVerifPackaging() {
             const m = document.getElementById('modalVerifPackaging');
             if (m) m.style.display = 'none';
+            backVerifPackStep1();
+        }
+        function backVerifPackStep1() {
+            const s1 = document.getElementById('verifPackStep1');
+            const s2 = document.getElementById('verifPackStep2');
+            if (s1) s1.style.display = 'block';
+            if (s2) s2.style.display = 'none';
         }
         function updateVerifPackSelisih() {
             const setor = {{ (float) $header->hasil_karton_qty }};
@@ -838,11 +1001,110 @@
             const diff = Math.round((terima - setor) * 100) / 100;
             if (Math.abs(diff) <= 0.0001) {
                 out.textContent = '0 Karton (Sesuai)';
-                out.style.color = '#047857';
+                out.style.color = '#166534';
             } else {
                 out.textContent = `${diff > 0 ? '+' : ''}${diff.toLocaleString('id-ID', { maximumFractionDigits: 2 })} Karton`;
-                out.style.color = diff < 0 ? '#dc2626' : '#0284c7';
+                out.style.color = diff < 0 ? '#dc2626' : '#0369a1';
             }
+        }
+        function goVerifPackStep2(aksi) {
+            const setor = {{ (float) $header->hasil_karton_qty }};
+            const qtyInput = document.getElementById('verifPackQtyTerima');
+            const catInput = document.getElementById('verifPackCatatan');
+            const errEl = document.getElementById('verifPackCatatanErr');
+            const aksiInput = document.getElementById('verifPackAksi');
+            const terima = parseFloat(qtyInput?.value || 0);
+            const diff = Math.round((terima - setor) * 100) / 100;
+            const catatan = (catInput?.value || '').trim();
+
+            if (errEl) errEl.style.display = 'none';
+
+            if (aksi === 'VERIFIED' && (!Number.isFinite(terima) || terima < 0)) {
+                qtyInput?.focus();
+                return;
+            }
+            if ((aksi === 'REVISI' || (aksi === 'VERIFIED' && Math.abs(diff) > 0.0001)) && catatan === '') {
+                if (errEl) {
+                    errEl.textContent = aksi === 'REVISI'
+                        ? 'Catatan gudang wajib diisi saat meminta cek ulang.'
+                        : 'Catatan gudang wajib diisi karena terdapat selisih jumlah karton.';
+                    errEl.style.display = 'block';
+                }
+                catInput?.focus();
+                return;
+            }
+
+            if (aksiInput) aksiInput.value = aksi;
+
+            const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const fmt = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+            const box = document.getElementById('verifPackConfirmBox');
+            const qEl = document.getElementById('verifPackConfirmQuestion');
+            const btnFinal = document.getElementById('btnVerifPackFinalSubmit');
+
+            if (aksi === 'REVISI') {
+                if (box) {
+                    box.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
+                            <span style="color:#64748b;">Aksi</span>
+                            <strong style="color:#b91c1c;">Minta Cek Ulang (Revisi)</strong>
+                        </div>
+                        <div style="color:#64748b;">Catatan ke Operator:</div>
+                        <div style="color:#0f172a;font-weight:600;margin-top:2px;">${esc(catatan)}</div>
+                    `;
+                }
+                if (qEl) qEl.textContent = 'Stok FG belum akan ditambahkan sampai dokumen diverifikasi ulang. Lanjutkan?';
+                if (btnFinal) {
+                    btnFinal.textContent = 'Ya, Minta Cek Ulang';
+                    btnFinal.style.background = '#b91c1c';
+                    btnFinal.style.borderColor = '#b91c1c';
+                }
+            } else if (aksi === 'PENDING') {
+                if (box) {
+                    box.innerHTML = `<div>Status dokumen akan dikembalikan ke <strong>Menunggu Verifikasi Gudang</strong>.</div>`;
+                }
+                if (qEl) qEl.textContent = 'Lanjutkan membatalkan status cek ulang?';
+                if (btnFinal) {
+                    btnFinal.textContent = 'Ya, Batalkan Cek Ulang';
+                    btnFinal.style.background = '#0f172a';
+                    btnFinal.style.borderColor = '#0f172a';
+                }
+            } else {
+                const diffStr = Math.abs(diff) <= 0.0001
+                    ? '<strong style="color:#166534;">0 Karton (Sesuai)</strong>'
+                    : `<strong style="color:${diff < 0 ? '#dc2626' : '#0369a1'};">${diff > 0 ? '+' : ''}${fmt(diff)} Karton</strong>`;
+                const catRow = catatan
+                    ? `<div style="margin-top:0.4rem;padding-top:0.4rem;border-top:1px dashed #cbd5e1;"><span style="color:#64748b;">Catatan:</span> <span style="color:#0f172a;">${esc(catatan)}</span></div>`
+                    : '';
+                if (box) {
+                    box.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
+                            <span style="color:#64748b;">Setoran Packing</span>
+                            <strong style="color:#0f172a;">${fmt(setor)} Karton</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
+                            <span style="color:#64748b;">Qty Masuk Stok FG</span>
+                            <strong style="color:#0f172a;">${fmt(terima)} Karton</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:#64748b;">Selisih</span>
+                            ${diffStr}
+                        </div>
+                        ${catRow}
+                    `;
+                }
+                if (qEl) qEl.textContent = Math.abs(diff) > 0.0001
+                    ? 'Stok Gudang FG akan bertambah sesuai Qty Terima dan selisih otomatis tercatat ke Portal Atasan. Yakin lanjutkan?'
+                    : 'Stok Gudang FG akan bertambah dan status BPPB terkait otomatis selesai. Yakin lanjutkan?';
+                if (btnFinal) {
+                    btnFinal.textContent = 'Ya, Verifikasi & Masuk Stok';
+                    btnFinal.style.background = '#0f172a';
+                    btnFinal.style.borderColor = '#0f172a';
+                }
+            }
+
+            document.getElementById('verifPackStep1').style.display = 'none';
+            document.getElementById('verifPackStep2').style.display = 'block';
         }
     </script>
     <script src="{{ asset('js/produksi/packaging/packaging-show.js') }}?v={{ filemtime(public_path('js/produksi/packaging/packaging-show.js')) }}"></script>

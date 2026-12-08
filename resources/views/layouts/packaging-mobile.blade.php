@@ -32,7 +32,7 @@
 
     {{-- KONTEN UTAMA --}}
     <main class="pkg-mobile-container">
-        @if (session('success'))
+        @if (session('success') && !request()->routeIs('produksi.packaging.mobile'))
             <div class="pkg-alert pkg-alert-success">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <div>{{ session('success') }}</div>

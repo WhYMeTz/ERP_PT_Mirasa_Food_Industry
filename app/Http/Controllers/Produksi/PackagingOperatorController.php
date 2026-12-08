@@ -196,6 +196,8 @@ class PackagingOperatorController extends Controller
             'shift'                        => 'required|string',
             'pakai_id'                     => 'nullable|exists:dat_pakai_hdr,pakai_id',
             'operator_nama'                => 'required|string|max:150',
+            'jumlah_personil'              => 'required|integer|min:1',
+            'jumlah_mesin'                 => 'required|integer|min:1',
             'output_id'                    => 'nullable|exists:dat_produksi_dtl,output_id',
             'wip_barang_id'                => 'nullable|exists:mst_barang,barang_id',
             'produksi_id'                  => 'nullable|exists:dat_produksi_hdr,produksi_id',
@@ -240,8 +242,21 @@ class PackagingOperatorController extends Controller
 
             $this->operatorService->markAsProcessed($laporan->laporan_id, $packHdr->pack_id, $user);
 
-            return redirect()->route('produksi.packaging.mobile.show', $laporan->laporan_id)
-                ->with('success', "Setoran Pengemasan {$packHdr->pack_no} ({$laporan->laporan_no}) berhasil dicatat dan dikirim ke antrean Verifikasi Gudang FG!");
+            $barangJadiNm = MstBarang::where('barang_id', $laporan->barang_jadi_id)->value('barang_nm') ?? 'Produk FG';
+            $hasilText = number_format((float) $laporan->hasil_karton_qty, 0, ',', '.') . ' ' . ($laporan->satuan_hasil ?: 'KARTON');
+            if ((float) ($laporan->hasil_pack_qty ?? 0) > 0) {
+                $hasilText .= ' (+' . number_format((float) $laporan->hasil_pack_qty, 0, ',', '.') . ' Pack sisa)';
+            }
+
+            return redirect()->route('produksi.packaging.mobile')
+                ->with('success', "Setoran {$packHdr->pack_no} ({$barangJadiNm} — {$hasilText}) berhasil dicatat.")
+                ->with('saved_pack_ticket', [
+                    'laporan_id' => $laporan->laporan_id,
+                    'laporan_no' => $laporan->laporan_no,
+                    'pack_no'    => $packHdr->pack_no,
+                    'barang_nm'  => $barangJadiNm,
+                    'hasil_text' => $hasilText,
+                ]);
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()

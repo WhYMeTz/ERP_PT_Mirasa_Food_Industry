@@ -212,12 +212,12 @@
 
 {{-- POPUP KONFIRMASI SIMPAN HASIL PRODUKSI --}}
 <div id="modalConfirmSaveProd" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-    <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
-        <div style="padding: 1rem 1.15rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+    <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
+        <div style="padding: 1rem 1.15rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-shrink: 0;">
             <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #0f172a;">Konfirmasi Simpan Hasil Produksi</h3>
             <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #64748b;">Pastikan data timbangan sudah sesuai sebelum dikirim ke gudang.</p>
         </div>
-        <div style="padding: 1rem 1.15rem; font-size: 0.84rem; color: #334155; line-height: 1.5;">
+        <div style="padding: 1rem 1.15rem; font-size: 0.84rem; color: #334155; line-height: 1.5; overflow-y: auto;">
             <div id="confirmProdSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; margin-bottom: 0.75rem; font-size: 0.8rem;"></div>
             <p style="margin: 0; color: #475569; font-size: 0.82rem;">Apakah Anda yakin data hasil produksi ini sudah benar dan siap disimpan?</p>
         </div>

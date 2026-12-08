@@ -68,6 +68,18 @@
                   ->orWhere('d.verif_status', 'REVISI');
             })
             ->count();
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('dat_packaging_hdr', 'selisih_karton')) {
+            $selisihProduksiCount += \Illuminate\Support\Facades\DB::table('dat_packaging_hdr as p')
+                ->where('p.deleted_st', false)
+                ->where('p.status_cd', '!=', 'VOID')
+                ->whereRaw('COALESCE(p.atasan_reviewed_st, false) = false')
+                ->where(function ($q) {
+                    $q->whereRaw('ABS(COALESCE(p.selisih_karton, 0)) > 0.0001')
+                      ->orWhere('p.verif_status', 'REVISI');
+                })
+                ->count();
+        }
         
         $recentPos = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
             ->latest('created_at')
@@ -247,9 +259,9 @@
                         <a href="{{ route('gudang.po.approval_center.selisih_produksi_page') }}" 
                            data-nav="selisih_produksi"
                            class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.selisih_produksi_page') ? 'active' : '' }}" 
-                           data-tooltip="Selisih Produksi vs Gudang">
+                           data-tooltip="Selisih Serah Terima (WIP &amp; FG)">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
-                            <span class="sidebar-hide-on-collapse">Selisih Produksi ↔ Gudang</span>
+                            <span class="sidebar-hide-on-collapse">Selisih Serah Terima</span>
                             @if($selisihProduksiCount > 0)
                                 <span class="macos-circle-badge red" id="sidebarSelisihBadge">{{ $selisihProduksiCount }}</span>
                             @endif

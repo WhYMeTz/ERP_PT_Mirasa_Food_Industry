@@ -538,10 +538,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/packaging/hpp/packaging-data/{id}', [PackagingController::class, 'getPackagingDataForHpp'])->name('packaging.hpp.packaging-data');
         Route::post('/packaging/hpp/store', [PackagingController::class, 'storeHpp'])->name('packaging.hpp.store')->middleware('role:produksi_create');
         Route::get('/packaging/ajax-bom-preview', [PackagingController::class, 'ajaxBomPreview'])->name('packaging.ajax-bom-preview');
-        Route::get('/packaging/ajax-buffer-status', [PackagingController::class, 'ajaxBufferStatus'])->name('packaging.ajax-buffer-status');
         Route::get('/packaging/ajax-produksi-details', [PackagingController::class, 'ajaxProduksiDetails'])->name('packaging.ajax-produksi-details');
         Route::get('/packaging/ajax-pakai-details', [PackagingController::class, 'ajaxPakaiDetails'])->name('packaging.ajax-pakai-details');
         Route::get('/packaging', [PackagingController::class, 'index'])->name('packaging.index');
+        Route::get('/packaging/export-excel', [PackagingController::class, 'exportExcel'])->name('packaging.export-excel');
+        Route::get('/packaging/download-template', [PackagingController::class, 'downloadTemplate'])->name('packaging.download-template');
+        Route::post('/packaging/import-excel', [PackagingController::class, 'importExcel'])->name('packaging.import-excel')->middleware('role:produksi_create');
         Route::get('/packaging/rekap', [PackagingController::class, 'rekap'])->name('packaging.rekap');
         Route::get('/packaging/export-rekap-excel', [PackagingController::class, 'exportRekapExcel'])->name('packaging.export-rekap-excel');
         Route::get('/packaging/export-rekap-pdf', [PackagingController::class, 'exportRekapPdf'])->name('packaging.export-rekap-pdf');
@@ -568,6 +570,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/packaging/ajax-unprocessed-laporan', [PackagingOperatorController::class, 'ajaxUnprocessed'])->name('packaging.ajax-unprocessed-laporan');
         Route::get('/packaging/ajax-match-bppb', [PackagingController::class, 'ajaxMatchBppb'])->name('packaging.ajax-match-bppb');
         Route::get('/packaging/ajax-material-buffer', [PackagingController::class, 'ajaxMaterialBuffer'])->name('packaging.ajax-material-buffer');
+        Route::get('/packaging/ajax-buffer-status', [PackagingController::class, 'ajaxBufferStatus'])->name('packaging.ajax-buffer-status');
     });
 
     // Quality Control (QC) Inbound Bahan Baku (Mobile-First / Google Form Style)

@@ -45,29 +45,46 @@
             </div>
         </div>
 
-        {{-- Nama Leader / Operator --}}
+        {{-- Nama Leader / Operator (Ketik-Langsung Autocomplete) --}}
+        @php
+            $oldKarId = old('karyawan_id');
+            $oldKarObj = $oldKarId ? $karyawanList->firstWhere('karyawan_id', (int) $oldKarId) : null;
+            $oldKarLabel = $oldKarObj ? ($oldKarObj->karyawan_nm . ' (' . ($oldKarObj->nik ?: 'Operator') . ')') : '';
+            $oldKarNama = $oldKarObj ? $oldKarObj->karyawan_nm : old('operator_nama', '');
+        @endphp
         <div class="pkg-form-group">
-            <label class="pkg-label" for="karyawan_id">Nama Leader / Operator Kemas <span class="pkg-label-req">*</span></label>
-            <select id="karyawan_id" name="karyawan_id" class="pkg-select" required onchange="document.getElementById('operator_nama').value = this.options[this.selectedIndex]?.dataset?.nama || ''">
-                <option value="">-- Pilih dari Daftar Karyawan --</option>
-                @foreach ($karyawanList as $k)
-                    <option value="{{ $k->karyawan_id }}" data-nama="{{ $k->karyawan_nm }}" {{ old('karyawan_id') == $k->karyawan_id ? 'selected' : '' }}>
-                        {{ $k->karyawan_nm }} ({{ $k->nik ?: 'Operator' }})
-                    </option>
-                @endforeach
-            </select>
-            <input type="hidden" id="operator_nama" name="operator_nama" value="{{ old('operator_nama', Auth::user()->name ?? '') }}">
+            <label class="pkg-label" for="karyawan_search">Nama Leader / Operator Kemas <span class="pkg-label-req">*</span></label>
+            <div class="pkg-ac-wrap" style="position: relative;">
+                <input type="hidden" id="karyawan_id" name="karyawan_id" value="{{ $oldKarId }}">
+                <input type="hidden" id="operator_nama" name="operator_nama" value="{{ $oldKarNama }}">
+                <input type="text"
+                    id="karyawan_search"
+                    class="pkg-input"
+                    autocomplete="off"
+                    placeholder="Ketik nama / kode karyawan (misal: ahmad, KRY)..."
+                    value="{{ $oldKarLabel }}"
+                    onfocus="showMobileKarAc()"
+                    oninput="filterMobileKarAc(this.value)"
+                    style="padding-right: 2.25rem;"
+                    required>
+                <button type="button"
+                    id="btnClearMobileKar"
+                    onclick="clearMobileKarAc()"
+                    aria-label="Hapus pilihan karyawan"
+                    style="display: {{ $oldKarLabel ? 'flex' : 'none' }}; position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: none; background: #f1f5f9; color: #64748b; border-radius: 999px; font-size: 1rem; line-height: 1; align-items: center; justify-content: center; cursor: pointer;">&times;</button>
+                <div id="karAcList" style="display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14); max-height: 230px; overflow-y: auto; z-index: 65;"></div>
+            </div>
         </div>
 
         {{-- Personil & Mesin --}}
         <div class="pkg-grid-2">
             <div class="pkg-form-group">
-                <label class="pkg-label" for="jumlah_personil">Jumlah Personil (Org)</label>
-                <input type="number" id="jumlah_personil" name="jumlah_personil" class="pkg-input" min="1" value="{{ old('jumlah_personil', 5) }}" required>
+                <label class="pkg-label" for="jumlah_personil">Jumlah Personil (Org) <span class="pkg-label-req">*</span></label>
+                <input type="number" id="jumlah_personil" name="jumlah_personil" class="pkg-input" min="1" inputmode="numeric" placeholder="Misal: 5" value="{{ old('jumlah_personil') }}" required>
             </div>
             <div class="pkg-form-group">
-                <label class="pkg-label" for="jumlah_mesin">Mesin Aktif (Unit)</label>
-                <input type="number" id="jumlah_mesin" name="jumlah_mesin" class="pkg-input" min="1" value="{{ old('jumlah_mesin', 2) }}" required>
+                <label class="pkg-label" for="jumlah_mesin">Mesin Aktif (Unit) <span class="pkg-label-req">*</span></label>
+                <input type="number" id="jumlah_mesin" name="jumlah_mesin" class="pkg-input" min="1" inputmode="numeric" placeholder="Misal: 2" value="{{ old('jumlah_mesin') }}" required>
             </div>
         </div>
 
@@ -118,18 +135,6 @@
             <span>Hasil Jadi Barang (FG)</span>
         </h2>
 
-        {{-- Alert Sisa Kemas Kemarin untuk Mobile --}}
-        <div id="mobileAlertBuffer" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.85rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-                <div style="font-size: 0.8rem; color: #166534;">
-                    Ada sisa <strong><span id="mobileBufferQty">0</span> pack</strong> shift kemarin
-                </div>
-                <button type="button" class="btn btn-sm" style="background: #059669; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: none; cursor: pointer;" onclick="pakaiBufferMobile()">
-                    Pakai
-                </button>
-            </div>
-        </div>
-
         {{-- Jumlah Hasil Jadi & Pilihan Satuan --}}
         <div class="pkg-form-group">
             <label class="pkg-label" for="hasil_karton_qty">Jumlah Hasil Jadi Utama <span class="pkg-label-req">*</span></label>
@@ -149,21 +154,26 @@
             </div>
         </div>
 
-        {{-- Sisa Pack Lalu yang Digabung (Rollover) --}}
-        <div class="pkg-form-group">
-            <label class="pkg-label" for="tarik_pack_lalu_qty">Pakai Sisa Pack Shift Kemarin (Jika Ada)</label>
+        {{-- Sisa Pack Lalu yang Digabung (Otomatis muncul hanya jika ada saldo sisa pack > 0) --}}
+        <div id="wrapTarikPackLalu" class="pkg-form-group" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
+                <label class="pkg-label" for="tarik_pack_lalu_qty" style="margin-bottom: 0;">Pakai Sisa Pack Shift Sebelumnya</label>
+                <button type="button" id="btnPakaiSemuaBuffer" onclick="pakaiBufferMobile()" style="background: #0f172a; color: #ffffff; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 6px; border: none; cursor: pointer;">
+                    Pakai Semua (<span id="mobileBufferQty">0</span>)
+                </button>
+            </div>
             <div class="pkg-input-suffix-wrapper">
-                <input type="number" step="any" min="0" id="tarik_pack_lalu_qty" name="tarik_pack_lalu_qty" class="pkg-input" placeholder="0" value="{{ old('tarik_pack_lalu_qty', 0) }}" style="padding-right: 55px;">
+                <input type="number" step="any" min="0" inputmode="decimal" id="tarik_pack_lalu_qty" name="tarik_pack_lalu_qty" class="pkg-input" placeholder="0" value="{{ old('tarik_pack_lalu_qty') }}" style="padding-right: 55px;">
                 <span class="pkg-input-suffix-muted">Pack</span>
             </div>
-            <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Isi jika ada sisa pack shift lalu yang digabung ke kardus shift ini.</small>
+            <small id="mobileBufferOriginText" style="color: #475569; font-size: 0.75rem; display: block; margin-top: 0.3rem; line-height: 1.4;"></small>
         </div>
 
         {{-- Sisa Pack / Eceran (Opsional) --}}
         <div class="pkg-form-group">
             <label class="pkg-label" for="hasil_pack_qty">Sisa Eceran Baru di Meja Kemas (Pack)</label>
             <div class="pkg-input-suffix-wrapper">
-                <input type="number" step="any" min="0" id="hasil_pack_qty" name="hasil_pack_qty" class="pkg-input" placeholder="0 jika pas kardus" value="{{ old('hasil_pack_qty', 0) }}" style="padding-right: 55px;">
+                <input type="number" step="any" min="0" inputmode="decimal" id="hasil_pack_qty" name="hasil_pack_qty" class="pkg-input" placeholder="0" value="{{ old('hasil_pack_qty') }}" style="padding-right: 55px;">
                 <span class="pkg-input-suffix-muted">Pack</span>
             </div>
             <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Sisa bungkus di luar kardus utuh (otomatis disimpan ke buffer).</small>
@@ -172,10 +182,15 @@
 
     {{-- SEKSI 3: SISA BAHAN & AFKIR (DINAMIS MENGIKUTI BPPB GUDANG — READ-ONLY BAHAN) --}}
     <div class="pkg-card-section" id="sectionSisaBahanAfkir">
-        <h2 class="pkg-section-title">
-            <span class="pkg-section-num">3</span>
-            <span>Sisa Bahan &amp; Afkir (Dari BPPB Gudang)</span>
-        </h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <h2 class="pkg-section-title" style="margin-bottom: 0;">
+                <span class="pkg-section-num">3</span>
+                <span>Sisa Bahan &amp; Afkir (Dari BPPB Gudang)</span>
+            </h2>
+            <span id="badgeSeasoningProcess" style="display: none; font-size: 0.7rem; font-weight: 700; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 999px; white-space: nowrap;">
+                Seasoning
+            </span>
+        </div>
 
         <p style="font-size: 0.78rem; color: #64748b; margin: 0 0 0.85rem 0; line-height: 1.45;">
             Bahan otomatis mengikuti BPPB dari Gudang. Isi <strong>Sisa</strong> hanya jika masih ada bahan tersisa di ruang kemas; biarkan <strong>0</strong> jika habis terpakai semua.
@@ -222,14 +237,43 @@
     </div>
 </form>
 
+{{-- POPUP SUKSES SIMPAN DATA (SERAGAM DENGAN MOBILE HASIL PRODUKSI) --}}
+@if (session('success'))
+@php $savedTicket = session('saved_pack_ticket'); @endphp
+<div id="modalSuccessSavePack" style="display: flex; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 16px; width: 100%; max-width: 390px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden; text-align: center;">
+        <div style="padding: 1.35rem 1.25rem 0.75rem; overflow-y: auto;">
+            <div style="width: 56px; height: 56px; margin: 0 auto 0.75rem; border-radius: 9999px; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center;">
+                <svg width="30" height="30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 style="margin: 0 0 0.4rem; font-size: 1.05rem; font-weight: 800; color: #0f172a;">Data Berhasil Disimpan!</h3>
+            <p style="margin: 0 0 0.85rem; font-size: 0.84rem; color: #334155; line-height: 1.5;">
+                {{ session('success') }}
+            </p>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.75rem; color: #475569;">
+                Status saat ini: <strong>Menunggu Verifikasi Gudang FG</strong>. Anda dapat memantau statusnya di tab <strong>Riwayat</strong>.
+            </div>
+        </div>
+        <div style="padding: 0.9rem 1.25rem 1.15rem; display: flex; gap: 0.6rem; flex-shrink: 0;">
+            <a href="{{ !empty($savedTicket['laporan_id']) ? route('produksi.packaging.mobile.show', $savedTicket['laporan_id']) : route('produksi.packaging.mobile.index') }}" style="flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.84rem; font-weight: 700; text-decoration: none;">
+                Lihat Bukti
+            </a>
+            <button type="button" onclick="document.getElementById('modalSuccessSavePack').style.display='none'" style="flex: 1; min-height: 44px; background: #0f172a; color: #fff; border: none; border-radius: 10px; font-size: 0.84rem; font-weight: 700; cursor: pointer;">
+                Input Lagi
+            </button>
+        </div>
+    </div>
+</div>
+@endif
+
 {{-- MODAL KONFIRMASI SIMPAN LAPORAN PENGEMASAN --}}
 <div id="modalConfirmSavePack" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-    <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
-        <div style="padding: 1rem 1.15rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+    <div style="background: #fff; border-radius: 14px; width: 100%; max-width: 400px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25); overflow: hidden;">
+        <div style="padding: 1rem 1.15rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-shrink: 0;">
             <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #0f172a;">Konfirmasi Simpan Pengemasan</h3>
             <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #64748b;">Pastikan jumlah hasil jadi &amp; sisa bahan sudah sesuai sebelum dikirim ke Gudang FG.</p>
         </div>
-        <div style="padding: 1rem 1.15rem; font-size: 0.84rem; color: #334155; line-height: 1.5;">
+        <div style="padding: 1rem 1.15rem; font-size: 0.84rem; color: #334155; line-height: 1.5; overflow-y: auto;">
             <div id="confirmPackSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; margin-bottom: 0.75rem; font-size: 0.8rem;"></div>
             <p style="margin: 0; color: #475569; font-size: 0.82rem;">Apakah Anda yakin data pengemasan ini sudah benar dan siap disimpan?</p>
         </div>
@@ -260,6 +304,95 @@
                 },
             @endforeach
         ];
+
+        const MOBILE_KAR_LIST = [
+            @foreach ($karyawanList as $k)
+                {
+                    id: {{ (int) $k->karyawan_id }},
+                    nm: @json($k->karyawan_nm),
+                    cd: @json($k->nik ?: 'Operator')
+                },
+            @endforeach
+        ];
+
+        function showMobileKarAc() {
+            const searchEl = document.getElementById('karyawan_search');
+            renderMobileKarAc(searchEl ? searchEl.value : '');
+        }
+
+        function filterMobileKarAc(query) {
+            const hiddenEl = document.getElementById('karyawan_id');
+            const namaEl = document.getElementById('operator_nama');
+            const clearBtn = document.getElementById('btnClearMobileKar');
+            if (clearBtn) clearBtn.style.display = (query || '').trim() ? 'flex' : 'none';
+
+            if (hiddenEl && hiddenEl.value !== '') {
+                hiddenEl.value = '';
+                if (namaEl) namaEl.value = '';
+                hiddenEl.dispatchEvent(new Event('change'));
+            }
+            renderMobileKarAc(query);
+        }
+
+        function renderMobileKarAc(query) {
+            const listEl = document.getElementById('karAcList');
+            if (!listEl) return;
+
+            const terms = (query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+            const matches = MOBILE_KAR_LIST.filter(k => {
+                if (terms.length === 0) return true;
+                const hay = (k.nm + ' ' + k.cd).toLowerCase();
+                return terms.every(t => hay.includes(t));
+            }).slice(0, 20);
+
+            if (matches.length === 0) {
+                listEl.innerHTML = '<div style="padding: 0.7rem 0.85rem; font-size: 0.82rem; color: #94a3b8;">Karyawan tidak ditemukan</div>';
+            } else {
+                listEl.innerHTML = matches.map(k =>
+                    `<div onclick="selectMobileKarAc(${k.id})" style="padding: 0.65rem 0.85rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 0.86rem; color: #0f172a; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                        <span style="font-weight: 600;">${escapeFgHtml(k.nm)}</span>
+                        <span style="font-size: 0.74rem; color: #64748b; font-family: monospace; white-space: nowrap;">${escapeFgHtml(k.cd)}</span>
+                    </div>`
+                ).join('');
+            }
+            listEl.style.display = 'block';
+        }
+
+        function selectMobileKarAc(karId) {
+            const item = MOBILE_KAR_LIST.find(k => k.id === Number(karId));
+            const hiddenEl = document.getElementById('karyawan_id');
+            const namaEl = document.getElementById('operator_nama');
+            const searchEl = document.getElementById('karyawan_search');
+            const listEl = document.getElementById('karAcList');
+            const clearBtn = document.getElementById('btnClearMobileKar');
+            if (!item || !hiddenEl || !searchEl) return;
+
+            hiddenEl.value = String(item.id);
+            if (namaEl) namaEl.value = item.nm;
+            searchEl.value = `${item.nm} (${item.cd})`;
+            if (listEl) listEl.style.display = 'none';
+            if (clearBtn) clearBtn.style.display = 'flex';
+
+            hiddenEl.dispatchEvent(new Event('change'));
+        }
+
+        function clearMobileKarAc() {
+            const hiddenEl = document.getElementById('karyawan_id');
+            const namaEl = document.getElementById('operator_nama');
+            const searchEl = document.getElementById('karyawan_search');
+            const clearBtn = document.getElementById('btnClearMobileKar');
+            if (searchEl) searchEl.value = '';
+            if (clearBtn) clearBtn.style.display = 'none';
+            if (hiddenEl && hiddenEl.value !== '') {
+                hiddenEl.value = '';
+                if (namaEl) namaEl.value = '';
+                hiddenEl.dispatchEvent(new Event('change'));
+            }
+            if (searchEl) {
+                searchEl.focus();
+                renderMobileKarAc('');
+            }
+        }
 
         const MOBILE_FG_LIST = [
             @foreach ($barangJadiList as $b)
@@ -354,8 +487,10 @@
 
         document.addEventListener('click', function(e) {
             if (!e.target.closest('.pkg-ac-wrap')) {
-                const listEl = document.getElementById('fgAcList');
-                if (listEl) listEl.style.display = 'none';
+                const fgListEl = document.getElementById('fgAcList');
+                if (fgListEl) fgListEl.style.display = 'none';
+                const karListEl = document.getElementById('karAcList');
+                if (karListEl) karListEl.style.display = 'none';
             }
         });
 
@@ -369,8 +504,7 @@
         function openConfirmSavePack() {
             const tgl = document.getElementById('tgl_kemas')?.value || '-';
             const shift = document.getElementById('inputShift')?.value || '-';
-            const karSel = document.getElementById('karyawan_id');
-            const operatorNm = karSel && karSel.selectedIndex > 0 ? karSel.options[karSel.selectedIndex].text.trim() : '-';
+            const operatorNm = document.getElementById('karyawan_search')?.value || document.getElementById('operator_nama')?.value || '-';
             const fgLabel = document.getElementById('barang_jadi_search')?.value || '-';
             const hasilQty = document.getElementById('hasil_karton_qty')?.value || '0';
             const satuan = document.getElementById('inputSatuanHasil')?.value || 'KARTON';
@@ -431,6 +565,17 @@
             if (formEl) {
                 formEl.addEventListener('submit', function(e) {
                     if (packSubmitConfirmed) return;
+                    const karHidden = document.getElementById('karyawan_id');
+                    const karSearch = document.getElementById('karyawan_search');
+                    if (karHidden && !karHidden.value) {
+                        e.preventDefault();
+                        if (karSearch) {
+                            karSearch.focus();
+                            renderMobileKarAc(karSearch.value);
+                        }
+                        alert('Pilih Nama Leader / Operator Kemas dari daftar rekomendasi terlebih dahulu.');
+                        return;
+                    }
                     const hiddenEl = document.getElementById('barang_jadi_id');
                     const searchEl = document.getElementById('barang_jadi_search');
                     if (hiddenEl && !hiddenEl.value) {
@@ -513,6 +658,8 @@
 
         function resetBppbMaterialsUi(message) {
             resetBppbMaterialHiddenInputs();
+            const badgeSeasoning = document.getElementById('badgeSeasoningProcess');
+            if (badgeSeasoning) badgeSeasoning.style.display = 'none';
             const container = document.getElementById('bppbMaterialsContainer');
             if (!container) return;
             container.innerHTML = `
@@ -659,6 +806,11 @@
             resetBppbMaterialHiddenInputs();
 
             const nonWipItems = (spk?.items || []).filter(it => String(it.kategori || '').toUpperCase() !== 'WIP');
+            const badgeSeasoning = document.getElementById('badgeSeasoningProcess');
+            if (badgeSeasoning) {
+                const hasBumbu = nonWipItems.some(it => String(it.kategori || '').toUpperCase() === 'BUMBU');
+                badgeSeasoning.style.display = hasBumbu ? 'inline-flex' : 'none';
+            }
             if (nonWipItems.length === 0) {
                 resetBppbMaterialsUi('Tidak ada bahan bumbu/kemasan pada BPPB ini (hanya curah WIP).');
                 return;
@@ -862,11 +1014,13 @@
             if (!btn) return;
             const tgl = (document.getElementById('tgl_kemas')?.value || '').trim();
             const karyawan = (document.getElementById('karyawan_id')?.value || '').trim();
+            const personil = parseInt(document.getElementById('jumlah_personil')?.value || '0', 10);
+            const mesin = parseInt(document.getElementById('jumlah_mesin')?.value || '0', 10);
             const fgId = (document.getElementById('barang_jadi_id')?.value || '').trim();
             const rawHasil = String(document.getElementById('hasil_karton_qty')?.value ?? '').replace(',', '.').trim();
             const hasilQty = parseFloat(rawHasil);
 
-            const isReady = tgl !== '' && karyawan !== '' && fgId !== '' && Number.isFinite(hasilQty) && hasilQty > 0;
+            const isReady = tgl !== '' && karyawan !== '' && personil >= 1 && mesin >= 1 && fgId !== '' && Number.isFinite(hasilQty) && hasilQty > 0;
             btn.disabled = !isReady;
         }
 
@@ -877,8 +1031,10 @@
             if (fgEl) fgEl.addEventListener('change', () => { matchMobilePackBppb(); updatePackagingSubmitState(); });
             const karEl = document.getElementById('karyawan_id');
             if (karEl) karEl.addEventListener('change', updatePackagingSubmitState);
-            const hasilEl = document.getElementById('hasil_karton_qty');
-            if (hasilEl) ['input', 'change', 'keyup'].forEach(evt => hasilEl.addEventListener(evt, updatePackagingSubmitState));
+            ['jumlah_personil', 'jumlah_mesin', 'hasil_karton_qty'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) ['input', 'change', 'keyup'].forEach(evt => el.addEventListener(evt, updatePackagingSubmitState));
+            });
             document.querySelectorAll('.pkg-shift-btn').forEach(btn => {
                 btn.addEventListener('click', () => setTimeout(matchMobilePackBppb, 60));
             });
@@ -887,5 +1043,5 @@
             matchMobilePackBppb();
         }
     </script>
-    <script src="{{ asset('js/produksi/packaging_operator/packaging-operator.js') }}"></script>
+    <script src="{{ asset('js/produksi/packaging_operator/packaging-operator.js') }}?v={{ filemtime(public_path('js/produksi/packaging_operator/packaging-operator.js')) }}"></script>
 @endpush

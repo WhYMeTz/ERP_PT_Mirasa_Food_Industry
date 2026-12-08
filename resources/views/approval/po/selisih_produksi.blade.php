@@ -1,6 +1,6 @@
 @extends('layouts.executive')
 
-@section('title', 'Monitoring Selisih Produksi vs Gudang - Portal Atasan')
+@section('title', 'Monitoring Selisih Serah Terima - Portal Atasan')
 
 @section('content')
 <style>
@@ -57,6 +57,54 @@
         font-weight: 800;
         margin-right: 0.45rem;
     }
+    .sp-note-textarea {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 64px;
+        resize: vertical;
+        border: 1.5px solid #94a3b8;
+        border-radius: 8px;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.82rem;
+        line-height: 1.45;
+        color: #0f172a;
+        background: #ffffff;
+        outline: none;
+        font-family: inherit;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sp-note-textarea::placeholder {
+        color: #64748b;
+    }
+    .sp-note-textarea:focus {
+        border-color: #0f172a;
+        box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+    .sp-btn-primary {
+        padding: 0.52rem 1.05rem;
+        border-radius: 8px;
+        border: 1px solid #0f172a;
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+    .sp-btn-primary:hover { background: #1e293b; }
+    .sp-btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .sp-btn-secondary {
+        padding: 0.52rem 1.05rem;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .sp-btn-secondary:hover { background: #f8fafc; border-color: #94a3b8; }
 </style>
 
 @php
@@ -64,6 +112,7 @@
     $spRevisi = $selisihProduksi['total_revisi'] ?? 0;
     $spReviewed = $selisihProduksi['total_reviewed'] ?? 0;
     $spNet = (float) ($selisihProduksi['net_selisih_kg'] ?? 0);
+    $spNetKtn = (float) ($selisihProduksi['net_selisih_ktn'] ?? 0);
 @endphp
 <div class="macos-dashboard-container anim-fade-up">
 
@@ -79,20 +128,28 @@
                 {{ $spTotal }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Item</span>
             </div>
             <div class="kpi-sub-text">
-                <span>Selisih produksi vs gudang yang belum ditinjau pimpinan</span>
+                <span>Selisih serah terima WIP &amp; FG ke gudang yang belum ditinjau</span>
             </div>
         </div>
 
         <div class="macos-kpi-card">
             <div class="kpi-top-row">
                 <span class="kpi-label">Netto Selisih Aktif</span>
-                <span class="kpi-chip neutral">Akumulasi</span>
+                <span class="kpi-chip neutral">WIP &amp; FG</span>
             </div>
-            <div class="kpi-value-big" id="execSelisihNet" style="color: {{ $spNet < 0 ? '#dc2626' : '#0f172a' }};">
-                {{ $spNet > 0 ? '+' : '' }}{{ number_format($spNet, 2, ',', '.') }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Qty</span>
+            <div class="kpi-value-big" id="execSelisihNet" style="display: flex; align-items: baseline; gap: 0.65rem; flex-wrap: wrap; font-size: 1.45rem;">
+                <span style="color: {{ $spNet < 0 ? '#dc2626' : '#0f172a' }};">
+                    {{ $spNet > 0 ? '+' : '' }}{{ number_format($spNet, fmod($spNet, 1) === 0.0 ? 0 : 2, ',', '.') }}
+                    <span style="font-size: 0.85rem; font-weight: 600; color: #71717a;">Kg</span>
+                </span>
+                <span style="font-size: 1rem; font-weight: 400; color: #cbd5e1;">|</span>
+                <span style="color: {{ $spNetKtn < 0 ? '#dc2626' : '#0f172a' }};">
+                    {{ $spNetKtn > 0 ? '+' : '' }}{{ number_format($spNetKtn, fmod($spNetKtn, 1) === 0.0 ? 0 : 2, ',', '.') }}
+                    <span style="font-size: 0.85rem; font-weight: 600; color: #71717a;">Ktn</span>
+                </span>
             </div>
             <div class="kpi-sub-text">
-                <span>Selisih bersih item aktif yang belum ditinjau</span>
+                <span>Selisih bersih WIP (Kg) &amp; FG (Ktn) yang belum ditinjau</span>
             </div>
         </div>
 
@@ -126,10 +183,10 @@
     <div class="macos-content-section">
         <div style="margin-bottom: 0.85rem;">
             <div style="font-size: 1rem; font-weight: 700; color: #18181b;">
-                Monitoring &amp; Pelacakan Selisih
+                Monitoring &amp; Pelacakan Selisih Serah Terima
             </div>
             <div style="font-size: 0.8rem; color: #71717a; margin-top: 0.15rem;">
-                Bandingkan langsung penginput produksi vs penerima gudang beserta BPPB bahan bakunya. Klik <strong>Lacak</strong> untuk melihat kronologi lengkap dan menandai sudah ditinjau.
+                Bandingkan langsung setoran produksi (WIP) &amp; pengemasan (FG) vs penerimaan gudang beserta BPPB bahannya. Klik <strong>Lacak</strong> untuk melihat kronologi lengkap dan menandai sudah ditinjau.
             </div>
         </div>
 
@@ -166,8 +223,8 @@
                     <tr>
                         <th style="width: 11%; text-align: left;">Tanggal &amp; Lini</th>
                         <th style="width: 16%; text-align: left;">Dokumen &amp; BPPB</th>
-                        <th style="width: 14%; text-align: left;">Barang (WIP)</th>
-                        <th style="width: 12%; text-align: right;">Setor Produksi</th>
+                        <th style="width: 14%; text-align: left;">Barang (WIP / FG)</th>
+                        <th style="width: 12%; text-align: right;">Setor Lini</th>
                         <th style="width: 12%; text-align: right;">Terima Gudang</th>
                         <th style="width: 9%; text-align: right;">Selisih</th>
                         <th style="width: 19%; text-align: left;">Catatan Gudang</th>
@@ -211,9 +268,13 @@
                             </td>
                             <td style="text-align: left;">
                                 <div style="font-weight: 600; color: #18181b;">{{ $sr['barang_nm'] }}</div>
-                                @if(!empty($sr['barang_cd']))
-                                    <div style="font-size: 0.72rem; font-family: monospace; color: #71717a;">{{ $sr['barang_cd'] }}</div>
-                                @endif
+                                <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem; flex-wrap: wrap;">
+                                    @php $isPackRow = ($sr['source'] ?? 'PRODUKSI') === 'PACKAGING'; @endphp
+                                    <span style="font-size: 0.64rem; font-weight: 700; padding: 0.05rem 0.35rem; border-radius: 4px; letter-spacing: 0.02em; {{ $isPackRow ? 'background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;' : 'background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;' }}">{{ $isPackRow ? 'FG' : 'WIP' }}</span>
+                                    @if(!empty($sr['barang_cd']))
+                                        <span style="font-size: 0.72rem; font-family: monospace; color: #71717a;">{{ $sr['barang_cd'] }}</span>
+                                    @endif
+                                </div>
                             </td>
                             <td style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;">
                                 <div style="font-weight: 700; color: #18181b;">{{ number_format((float) $sr['qty_setor'], fmod((float) $sr['qty_setor'], 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $sr['satuan'] }}</div>
@@ -279,14 +340,19 @@
             <button type="button" onclick="closeLacakModal()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: #64748b;">&times;</button>
         </div>
         <div id="lacakBody" style="padding: 1.15rem 1.25rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.85rem; background: #f8fafc;"></div>
-        <div id="lacakFooter" style="padding: 0.85rem 1.25rem; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-            <div id="lacakReviewActionWrap" style="display: flex; align-items: center; gap: 0.5rem; flex: 1; flex-wrap: wrap;">
-                <input type="text" id="lacakAtasanCatatan" placeholder="Catatan pimpinan (opsional)..." style="flex: 1; min-width: 200px; height: 36px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 0.7rem; font-size: 0.8rem;">
-                <button type="button" id="btnTandaiDitinjau" onclick="submitTandaiDitinjau()" style="padding: 0.48rem 0.95rem; border-radius: 6px; border: 1px solid #059669; background: #059669; color: #fff; font-size: 0.8rem; font-weight: 700; cursor: pointer;">
-                    ✓ Tandai Sudah Ditinjau
+        <div id="lacakFooter" style="padding: 1rem 1.25rem; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 0.75rem;">
+            <div id="lacakReviewNoteWrap" style="display: flex; flex-direction: column; gap: 0.35rem;">
+                <label for="lacakAtasanCatatan" style="font-size: 0.78rem; font-weight: 700; color: #0f172a;">
+                    Catatan Tinjauan Pimpinan <span style="font-weight: 500; color: #64748b;">(Opsional)</span>
+                </label>
+                <textarea id="lacakAtasanCatatan" rows="2" class="sp-note-textarea" placeholder="Tulis catatan atau arahan tindak lanjut pimpinan terkait selisih ini..."></textarea>
+            </div>
+            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                <button type="button" onclick="closeLacakModal()" class="sp-btn-secondary">Tutup</button>
+                <button type="button" id="btnTandaiDitinjau" onclick="submitTandaiDitinjau()" class="sp-btn-primary">
+                    Tandai Sudah Ditinjau
                 </button>
             </div>
-            <button type="button" onclick="closeLacakModal()" style="padding: 0.48rem 1.05rem; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #fff; font-size: 0.8rem; font-weight: 700; cursor: pointer;">Tutup</button>
         </div>
     </div>
 </div>
@@ -356,14 +422,21 @@
                 ? 'Perlu Cek Ulang'
                 : `${selVal > 0 ? '+' : ''}${fmtNum(selVal)} ${sr.satuan}`;
 
+            const liniLabel = sr.lini
+                ? (String(sr.lini).toLowerCase().startsWith('lini ') ? sr.lini : `Lini ${sr.lini}`)
+                : '-';
             document.getElementById('lacakSubtitle').textContent =
-                `${sr.produksi_no} • ${sr.pabrik_cd} • Shift ${sr.shift_cd} • Lini ${sr.lini} • Batch: ${sr.batch_no} • Gudang: ${sr.gudang_nm}`;
+                `${sr.produksi_no} • ${sr.pabrik_cd} • Shift ${sr.shift_cd} • ${liniLabel} • Batch: ${sr.batch_no} • Gudang: ${sr.gudang_nm}`;
 
-            const reviewWrap = document.getElementById('lacakReviewActionWrap');
+            const reviewNoteWrap = document.getElementById('lacakReviewNoteWrap');
+            const btnReview = document.getElementById('btnTandaiDitinjau');
             const catatanInp = document.getElementById('lacakAtasanCatatan');
             if (catatanInp) catatanInp.value = '';
-            if (reviewWrap) {
-                reviewWrap.style.display = sr.atasan_reviewed ? 'none' : 'flex';
+            if (reviewNoteWrap) {
+                reviewNoteWrap.style.display = sr.atasan_reviewed ? 'none' : 'flex';
+            }
+            if (btnReview) {
+                btnReview.style.display = sr.atasan_reviewed ? 'none' : 'inline-flex';
             }
 
             const bppbHtml = sr.pakai_no
@@ -466,8 +539,9 @@
                         <div>Qty Terima Gudang: <strong>${sr.qty_terima !== null ? fmtNum(sr.qty_terima) + ' ' + esc(sr.satuan) : '-'}</strong></div>
                         <div>Selisih: <strong style="color:${isRev ? '#b45309' : (selVal < 0 ? '#dc2626' : '#0369a1')};">${esc(selTxt)}</strong></div>
                     </div>
-                    <div style="margin-top:0.45rem;font-size:0.78rem;color:#0f172a;background:#fffbeb;padding:0.45rem 0.65rem;border-radius:6px;border:1px solid #fde68a;">
-                        <strong>Catatan Gudang:</strong> ${sr.verif_catatan ? esc(sr.verif_catatan) : '<span style="color:#64748b;">Tidak ada catatan tambahan.</span>'}
+                    <div style="margin-top:0.55rem;background:#fffbeb;padding:0.6rem 0.8rem;border-radius:8px;border:1px solid #fcd34d;border-left:3px solid #d97706;">
+                        <div style="font-size:0.7rem;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.2rem;">Catatan Gudang</div>
+                        <div style="font-size:0.82rem;color:#0f172a;line-height:1.45;">${sr.verif_catatan ? esc(sr.verif_catatan) : '<span style="color:#64748b;">Tidak ada catatan tambahan.</span>'}</div>
                     </div>
                     ${atasanStatusHtml}
                 </div>
@@ -531,6 +605,7 @@
                     const revisi = Number(d.total_revisi || 0);
                     const reviewed = Number(d.total_reviewed || 0);
                     const net = Number(d.net_selisih_kg || 0);
+                    const netKtn = Number(d.net_selisih_ktn || 0);
 
                     const chip = document.getElementById('execSelisihChip');
                     const val = document.getElementById('execSelisihVal');
@@ -550,8 +625,9 @@
                         val.innerHTML = `${total} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Item</span>`;
                     }
                     if (netEl) {
-                        netEl.style.color = net < 0 ? '#dc2626' : '#0f172a';
-                        netEl.innerHTML = `${net > 0 ? '+' : ''}${fmtNum(net)} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Qty</span>`;
+                        const wipCol = net < 0 ? '#dc2626' : '#0f172a';
+                        const fgCol = netKtn < 0 ? '#dc2626' : '#0f172a';
+                        netEl.innerHTML = `<span style="color:${wipCol};">${net > 0 ? '+' : ''}${fmtNum(net)} <span style="font-size:0.85rem;font-weight:600;color:#71717a;">Kg</span></span><span style="font-size:1rem;font-weight:400;color:#cbd5e1;">|</span><span style="color:${fgCol};">${netKtn > 0 ? '+' : ''}${fmtNum(netKtn)} <span style="font-size:0.85rem;font-weight:600;color:#71717a;">Ktn</span></span>`;
                     }
                     if (revEl) {
                         revEl.style.color = revisi > 0 ? '#b45309' : '#0f172a';
@@ -583,7 +659,7 @@
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = '✓ Tandai Sudah Ditinjau';
+                    btn.textContent = 'Tandai Sudah Ditinjau';
                 }
             }
         };

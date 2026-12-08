@@ -36,12 +36,15 @@ class PackagingController extends Controller
         $filters = [
             'search'         => $request->input('search'),
             'pack_tgl'       => $request->input('pack_tgl'),
+            'tgl_dari'       => $request->input('tgl_dari'),
+            'tgl_sampai'     => $request->input('tgl_sampai'),
             'barang_jadi_id' => $request->input('barang_jadi_id'),
             'status_cd'      => $request->input('status_cd'),
         ];
 
         $dataList = $this->packagingService->getAllPaginated(15, $filters);
         $metrics = $this->packagingService->getMetrics($filters);
+        $statusCounts = $this->packagingService->getStatusCounts($filters);
 
         // Ambil daftar barang jadi aktif untuk filter (Khusus FG)
         $barangJadiList = MstBarang::active()
@@ -49,7 +52,7 @@ class PackagingController extends Controller
             ->orderBy('barang_nm')
             ->get(['barang_id', 'barang_cd', 'barang_nm']);
 
-        return view('produksi.packaging.index', compact('dataList', 'metrics', 'filters', 'barangJadiList'));
+        return view('produksi.packaging.index', compact('dataList', 'metrics', 'statusCounts', 'filters', 'barangJadiList'));
     }
 
     /**
@@ -1579,6 +1582,98 @@ class PackagingController extends Controller
             return redirect()->route('produksi.packaging.rekap')->with('success', $msg);
         } catch (Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Gagal memfinalkan HPP Pengemasan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Export daftar Riwayat Pengemasan Barang Jadi (FG) ke Excel (.xlsx).
+     */
+    public function exportExcel(Request $request): StreamedResponse
+    {
+        $filters = [
+            'search'         => $request->input('search'),
+            'pack_tgl'       => $request->input('pack_tgl'),
+            'tgl_dari'       => $request->input('tgl_dari'),
+            'tgl_sampai'     => $request->input('tgl_sampai'),
+            'barang_jadi_id' => $request->input('barang_jadi_id'),
+            'status_cd'      => $request->input('status_cd'),
+        ];
+
+        $query = \App\Models\Produksi\DatPackagingHdr::with(['barangJadi', 'gudang', 'details.barang'])
+            ->where('deleted_st', false);
+
+        if (!empty($filters['search'])) {
+            $s = $filters['search'];
+            $query->where(function ($q) use ($s) {
+                $q->where('pack_no', 'ILIKE', "%{$s}%")
+                  ->orWhere('batch_no', 'ILIKE', "%{$s}%")
+                  ->orWhereHas('barangJadi', fn($b) => $b->where('barang_nm', 'ILIKE', "%{$s}%")->orWhere('barang_cd', 'ILIKE', "%{$s}%"))
+                  ->orWhereHas('details.barang', fn($d) => $d->where('barang_nm', 'ILIKE', "%{$s}%")->orWhere('barang_cd', 'ILIKE', "%{$s}%"))
+                  ->orWhereHas('produksi', fn($p) => $p->where('produksi_no', 'ILIKE', "%{$s}%"));
+            });
+        }
+        if (!empty($filters['pack_tgl'])) {
+            $query->whereDate('pack_tgl', $filters['pack_tgl']);
+        }
+        if (!empty($filters['tgl_dari'])) {
+            $query->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $query->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
+        }
+        if (!empty($filters['barang_jadi_id'])) {
+            $query->where('barang_jadi_id', (int) $filters['barang_jadi_id']);
+        }
+        if (!empty($filters['status_cd'])) {
+            if ($filters['status_cd'] === 'REVISI') {
+                $query->where('verif_status', 'REVISI');
+            } else {
+                $query->where('status_cd', $filters['status_cd']);
+            }
+        }
+
+        $items = $query->orderByDesc('pack_tgl')->orderByDesc('pack_id')->get();
+        $printedBy = auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->name ?? 'Admin');
+        $printedAt = Carbon::now()->format('d/m/Y H:i');
+
+        $exporter = new \App\Exports\Produksi\PackagingExport($items, $filters, $printedBy, $printedAt);
+        return $exporter->download('Riwayat_Pengemasan_FG_' . date('Ymd_His') . '.xlsx');
+    }
+
+    /**
+     * Download template Excel (.xlsx) untuk Import Riwayat Pengemasan FG.
+     */
+    public function downloadTemplate(): StreamedResponse
+    {
+        return (new \App\Exports\Produksi\PackagingTemplate())->download();
+    }
+
+    /**
+     * Proses upload & import file Excel Riwayat Pengemasan FG.
+     */
+    public function importExcel(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'import_file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+        ], [
+            'import_file.required' => 'File Excel wajib dipilih.',
+            'import_file.mimes'    => 'Format file harus .xlsx atau .xls.',
+            'import_file.max'      => 'Ukuran file maksimal 5 MB.',
+        ]);
+
+        try {
+            $importer = app(\App\Imports\Produksi\PackagingImport::class);
+            $importer->import($request->file('import_file'));
+
+            $msg = "Import selesai: {$importer->successCount} dokumen berhasil, {$importer->errorCount} gagal.";
+            if ($importer->errorCount > 0) {
+                $errors = collect($importer->results)->where('status', 'error')->pluck('message')->implode(' | ');
+                return redirect()->route('produksi.packaging.index')->with('warning', $msg . ' Detail: ' . $errors);
+            }
+
+            return redirect()->route('produksi.packaging.index')->with('success', $msg);
+        } catch (Exception $e) {
+            return redirect()->route('produksi.packaging.index')->with('error', 'Import gagal: ' . $e->getMessage());
         }
     }
 }

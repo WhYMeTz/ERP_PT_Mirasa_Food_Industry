@@ -96,14 +96,23 @@
             </div>
 
             {{-- 2. Date Meta & Hand-Drawn Sunrise Sketch (Collapsible) --}}
+            @php
+                $weather = app(\App\Services\Common\WeatherService::class)->getCurrentWeather();
+            @endphp
             <div class="macos-header-card sidebar-hide-on-collapse">
                 <div class="macos-date-col">
                     <div class="macos-day-title">{{ now()->translatedFormat('l') }}</div>
                     <div class="macos-full-date">{{ now()->translatedFormat('M d, Y') }}</div>
-                    <div class="macos-weather-tag">
-                        <span>Pabrik Mirasa</span>
-                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-                        <span>28°C</span>
+                    <div class="macos-weather-tag" title="{{ $weather['label'] }}{{ $weather['is_live'] ? ' • Live' : '' }}">
+                        <span>{{ $weather['location'] }}</span>
+                        @if($weather['condition'] === 'clear')
+                            <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                        @elseif($weather['condition'] === 'rain' || $weather['condition'] === 'storm')
+                            <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0018 7h-1.26A8 8 0 104 15.25"/></svg>
+                        @else
+                            <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z"/></svg>
+                        @endif
+                        <span>{{ $weather['temp'] }}°C</span>
                     </div>
                 </div>
 

@@ -1438,6 +1438,12 @@ class PackagingController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->input('barang_jadi_id') : null;
+        $pabrikFilter = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
+        $pabrikFilter = in_array($pabrikFilter, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $shiftFilter = strtoupper(trim((string) $request->input('shift', 'ALL')));
+        if (!in_array($shiftFilter, ['A', 'B'], true)) {
+            $shiftFilter = 'ALL';
+        }
 
         $monthsList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1450,10 +1456,13 @@ class PackagingController extends Controller
         $report = null;
         $yearlyReport = null;
 
+        $pabrikArg = $pabrikFilter;
+        $shiftArg = $shiftFilter === 'ALL' ? null : $shiftFilter;
+
         if ($mode === 'bulanan') {
-            $yearlyReport = $this->packagingService->getYearlyReport($year, $barangJadiId);
+            $yearlyReport = $this->packagingService->getYearlyReport($year, $barangJadiId, $pabrikArg, $shiftArg);
         } else {
-            $report = $this->packagingService->getMonthlyReport($year, $month, $barangJadiId);
+            $report = $this->packagingService->getMonthlyReport($year, $month, $barangJadiId, $pabrikArg, $shiftArg);
         }
 
         $barangJadiList = MstBarang::active()
@@ -1474,6 +1483,8 @@ class PackagingController extends Controller
             'yearlyReport',
             'barangJadiList',
             'barangJadiId',
+            'pabrikFilter',
+            'shiftFilter',
             'tarifs'
         ));
     }
@@ -1486,6 +1497,9 @@ class PackagingController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->input('barang_jadi_id') : null;
+        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
+        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $monthsList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1497,7 +1511,13 @@ class PackagingController extends Controller
         $printedBy = auth()->user()?->username ?? 'Admin';
         $printedAt = Carbon::now()->format('d/m/Y H:i');
 
-        $report = $this->packagingService->getMonthlyReport($year, $month, $barangJadiId);
+        $report = $this->packagingService->getMonthlyReport(
+            $year,
+            $month,
+            $barangJadiId,
+            $pabrik,
+            in_array($shift, ['A', 'B'], true) ? $shift : null
+        );
         $exporter = new RekapHppPackagingExport($report, $year, $month, $monthName, $printedBy, $printedAt);
         return $exporter->download("Rekap_HPP_Packaging_{$monthName}_{$year}.xlsx");
     }
@@ -1510,6 +1530,9 @@ class PackagingController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->input('barang_jadi_id') : null;
+        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
+        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $monthsList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1518,7 +1541,13 @@ class PackagingController extends Controller
         ];
         $monthName = $monthsList[$month] ?? 'Januari';
 
-        $report = $this->packagingService->getMonthlyReport($year, $month, $barangJadiId);
+        $report = $this->packagingService->getMonthlyReport(
+            $year,
+            $month,
+            $barangJadiId,
+            $pabrik,
+            in_array($shift, ['A', 'B'], true) ? $shift : null
+        );
         $pdf = Pdf::loadView('produksi.pdf.rekap-hpp-packaging', compact('report', 'year', 'month', 'monthName'))
             ->setPaper('legal', 'landscape');
         return $pdf->stream("Rekap_HPP_Packaging_{$monthName}_{$year}.pdf");

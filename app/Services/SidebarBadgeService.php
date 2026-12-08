@@ -42,6 +42,18 @@ class SidebarBadgeService
             ->whereNull('jurnal_id')
             ->count();
 
+        $hppProduksiPending = DatProduksiHdr::where('deleted_st', false)
+            ->whereRaw('COALESCE(cng_nilai, 0) <= 0')
+            ->whereRaw('COALESCE(tk_total_nilai, 0) <= 0')
+            ->whereRaw("COALESCE(catatan_txt, '') NOT LIKE '%[HPP FINAL%'")
+            ->whereRaw("COALESCE(catatan_txt, '') NOT LIKE '%HPP Finance%'")
+            ->count();
+
+        $hppPackagingPending = DatPackagingHdr::where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
+            ->where('is_hpp_final', false)
+            ->count();
+
         return [
             'po_pending_approval' => DatPoHdr::where('deleted_st', false)
                 ->where('status_cd', 'PENDING_APPROVAL')
@@ -65,10 +77,7 @@ class SidebarBadgeService
             'kemas_operator_submitted' => DatPackagingHdr::where('deleted_st', false)
                 ->where('status_cd', 'PENDING_VERIF')
                 ->count(),
-            'hpp_pending' => DatPackagingHdr::where('deleted_st', false)
-                ->where('status_cd', 'POSTED')
-                ->where('is_hpp_final', false)
-                ->count(),
+            'hpp_pending' => $hppProduksiPending + $hppPackagingPending,
             'so_pending_ship' => DatSoHdr::where('deleted_st', false)
                 ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
                 ->count(),

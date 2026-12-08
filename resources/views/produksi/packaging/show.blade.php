@@ -726,7 +726,7 @@
                     {{-- ── SECTION C / B: MATERIAL KEMASAN & PEMBANTU ── --}}
                     <tr class="cost-group-header">
                         <td colspan="10" style="background: #f1f5f9; border-left: 3px solid #0f172a; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 0.55rem 1rem; font-size: 0.76rem; font-weight: 800; color: #0f172a; letter-spacing: 0.03em; text-transform: uppercase;">
-                            {{ $bumbuItems->count() > 0 ? 'C.' : 'B.' }} Material Kemasan &amp; Bahan Pembantu
+                            {{ $bumbuItems->count() > 0 ? 'C.' : 'B.' }} Material Kemasan &amp; Bahan Penolong
                         </td>
                     </tr>
                     @forelse($kemasanItems as $kem)

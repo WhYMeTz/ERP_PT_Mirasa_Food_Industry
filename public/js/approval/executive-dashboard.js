@@ -133,7 +133,8 @@
 
         const urlObj = new URL(url, window.location.origin);
         const targetPath = urlObj.pathname.replace(/\/$/, '');
-        const isPoRoute = targetPath.includes('/gudang/po/approval-center') || (targetPath.includes('/gudang/po/') && targetPath.includes('/review'));
+        const isSelisihRoute = targetPath.includes('/selisih-produksi-gudang');
+        const isPoRoute = !isSelisihRoute && (targetPath === '/gudang/po/approval-center' || (targetPath.includes('/gudang/po/') && targetPath.includes('/review')));
 
         // Update all macOS sidebar nav items
         execSidebar.querySelectorAll('.macos-nav-item, .sidebar-link').forEach(item => {

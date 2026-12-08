@@ -6,6 +6,7 @@ use App\Models\Gudang\DatPakaiDtl;
 use App\Models\Gudang\DatPakaiHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\MasterData\MstBarang;
+use App\Models\MasterData\MstGudang;
 use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
 use Exception;
@@ -30,7 +31,7 @@ class PemakaianService
         ?string $startDate = null,
         ?string $endDate = null
     ): LengthAwarePaginator {
-        $query = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
+        $query = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'targetBarangJadi', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
             ->where('deleted_st', false);
 
         if (is_array($gudangId)) {
@@ -213,7 +214,7 @@ class PemakaianService
      */
     public function getById(int $id): DatPakaiHdr
     {
-        $hdr = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
+        $hdr = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'targetBarangJadi', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
             ->where('pakai_id', $id)
             ->firstOrFail();
 
@@ -337,12 +338,17 @@ class PemakaianService
                 throw new Exception("Minimal harus ada 1 item barang yang dikeluarkan.");
             }
 
+            $gudangId = (int) $data['gudang_id'];
+            $gudangTujuanId = !empty($data['gudang_tujuan_id']) ? (int) $data['gudang_tujuan_id'] : null;
+            $tujuanPemakaian = !empty($data['tujuan_pemakaian']) ? trim($data['tujuan_pemakaian']) : 'PRODUKSI';
+            $lokasiPabrik = $this->resolveLokasiPabrik($gudangTujuanId, $data['lokasi_pabrik'] ?? null);
+
             $pakaiTgl = $data['pakai_tgl'] ?? date('Y-m-d');
-            $pakaiNo = !empty($data['pakai_no']) ? trim($data['pakai_no']) : $this->codeGenerator->generatePakaiNo($pakaiTgl);
+            $pakaiNo = !empty($data['pakai_no']) ? trim($data['pakai_no']) : $this->codeGenerator->generatePakaiNo($pakaiTgl, null, $lokasiPabrik);
 
             // Lapisan Keamanan Ekstra Backend: Cek duplikasi nomor dokumen BPPB
             if (DatPakaiHdr::where('pakai_no', $pakaiNo)->exists()) {
-                $newPakaiNo = $this->codeGenerator->generatePakaiNo($pakaiTgl);
+                $newPakaiNo = $this->codeGenerator->generatePakaiNo($pakaiTgl, null, $lokasiPabrik);
                 if ($newPakaiNo !== $pakaiNo && !DatPakaiHdr::where('pakai_no', $newPakaiNo)->exists()) {
                     $pakaiNo = $newPakaiNo;
                 } else {
@@ -350,24 +356,21 @@ class PemakaianService
                 }
             }
 
-            $gudangId = (int) $data['gudang_id'];
-            $gudangTujuanId = !empty($data['gudang_tujuan_id']) ? (int) $data['gudang_tujuan_id'] : null;
-            $tujuanPemakaian = !empty($data['tujuan_pemakaian']) ? trim($data['tujuan_pemakaian']) : 'PRODUKSI';
-            $lokasiPabrik = !empty($data['lokasi_pabrik']) ? strtoupper(trim($data['lokasi_pabrik'])) : null;
-            if ($lokasiPabrik && !in_array($lokasiPabrik, ['MFI', 'BMB'])) {
-                $lokasiPabrik = in_array($lokasiPabrik, ['TIMUR', 'CV-BMB', 'BAHTERA']) ? 'BMB' : 'MFI';
-            }
+            $tujuanUpper = strtoupper($tujuanPemakaian);
+            $isPackTujuan = str_contains($tujuanUpper, 'PACKAGING') || str_contains($tujuanUpper, 'PENGEMASAN') || str_contains($tujuanUpper, 'PACKING');
+            $targetBarangJadiId = ($isPackTujuan && !empty($data['target_barang_jadi_id'])) ? (int) $data['target_barang_jadi_id'] : null;
 
             // 1. Simpan Header Pengeluaran sebagai DRAFT
             $header = DatPakaiHdr::create([
-                'pakai_no'         => $pakaiNo,
-                'pakai_tgl'        => $data['pakai_tgl'] ?? date('Y-m-d'),
-                'shift_cd'         => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : 'A',
-                'gudang_id'        => $gudangId,
-                'gudang_tujuan_id' => $gudangTujuanId,
-                'lokasi_pabrik'    => $lokasiPabrik,
-                'produksi_id'      => !empty($data['produksi_id']) ? (int) $data['produksi_id'] : null,
-                'tujuan_pemakaian' => $tujuanPemakaian,
+                'pakai_no'              => $pakaiNo,
+                'pakai_tgl'             => $data['pakai_tgl'] ?? date('Y-m-d'),
+                'shift_cd'              => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : 'A',
+                'gudang_id'             => $gudangId,
+                'gudang_tujuan_id'      => $gudangTujuanId,
+                'lokasi_pabrik'         => $lokasiPabrik,
+                'produksi_id'           => !empty($data['produksi_id']) ? (int) $data['produksi_id'] : null,
+                'target_barang_jadi_id' => $targetBarangJadiId,
+                'tujuan_pemakaian'      => $tujuanPemakaian,
                 'catatan_txt'      => $data['catatan_txt'] ?? null,
                 'status_st'        => 'DRAFT',
             ]);
@@ -451,6 +454,25 @@ class PemakaianService
                     "Pengeluaran ({$tujuanPemakaian}) - " . ($keteranganDetail ?: $tujuanPemakaian),
                     $gradeCd
                 );
+
+                // 3. Jika BPPB Lini Packaging & bukan WIP, catat masuk ke Buffer Bahan Ruang Kemas (Floor Stock)
+                if ($isPackTujuan) {
+                    $brgBuf = MstBarang::with(['jenisBarang', 'satuanDasar'])->find($barangId);
+                    $jCd = strtoupper((string) ($brgBuf?->jenisBarang?->jenis_barang_cd ?? ''));
+                    $bCd = strtoupper((string) ($brgBuf?->barang_cd ?? ''));
+                    if ($jCd !== 'WIP' && !str_starts_with($bCd, 'WIP')) {
+                        \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                            $barangId,
+                            'IN_BPPB',
+                            $qtyKeluar,
+                            (string) ($header->pakai_tgl ? $header->pakai_tgl->format('Y-m-d') : date('Y-m-d')),
+                            $header->pakai_id,
+                            null,
+                            $brgBuf?->satuanDasar?->satuan_cd ?? 'PCS',
+                            "Masuk ruang kemas dari BPPB {$header->pakai_no}"
+                        );
+                    }
+                }
             }
 
             return $header->fresh(['details.barang']);
@@ -498,14 +520,25 @@ class PemakaianService
             $gudangTujuanId = array_key_exists('gudang_tujuan_id', $data)
                 ? (!empty($data['gudang_tujuan_id']) ? (int) $data['gudang_tujuan_id'] : null)
                 : $header->gudang_tujuan_id;
+            $lokasiPabrik = $this->resolveLokasiPabrik($gudangTujuanId, $data['lokasi_pabrik'] ?? $header->lokasi_pabrik);
+
+            $tujuanUpper = strtoupper($tujuanPemakaian);
+            $isPackTujuan = str_contains($tujuanUpper, 'PACKAGING') || str_contains($tujuanUpper, 'PENGEMASAN') || str_contains($tujuanUpper, 'PACKING');
+            $targetBarangJadiId = $isPackTujuan
+                ? (array_key_exists('target_barang_jadi_id', $data)
+                    ? (!empty($data['target_barang_jadi_id']) ? (int) $data['target_barang_jadi_id'] : null)
+                    : $header->target_barang_jadi_id)
+                : null;
 
             $headerUpdateData = [
-                'pakai_tgl'          => $data['pakai_tgl'] ?? $header->pakai_tgl,
-                'shift_cd'           => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : $header->shift_cd,
-                'gudang_id'          => $gudangId,
-                'gudang_tujuan_id'   => $gudangTujuanId,
-                'produksi_id'        => !empty($data['produksi_id']) ? (int) $data['produksi_id'] : null,
-                'tujuan_pemakaian'   => $tujuanPemakaian,
+                'pakai_tgl'             => $data['pakai_tgl'] ?? $header->pakai_tgl,
+                'shift_cd'              => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : $header->shift_cd,
+                'gudang_id'             => $gudangId,
+                'gudang_tujuan_id'      => $gudangTujuanId,
+                'lokasi_pabrik'         => $lokasiPabrik,
+                'produksi_id'           => !empty($data['produksi_id']) ? (int) $data['produksi_id'] : null,
+                'target_barang_jadi_id' => $targetBarangJadiId,
+                'tujuan_pemakaian'      => $tujuanPemakaian,
                 'catatan_txt'        => $data['catatan_txt'] ?? $header->catatan_txt,
                 'catatan_verifikasi' => $catatanVerifikasi ?? $header->catatan_verifikasi,
                 'updated_by'         => $actor,
@@ -754,6 +787,7 @@ class PemakaianService
             }
 
             // Kembalikan stok fisik untuk seluruh item yang dibatalkan (Stock Reversal)
+            $wasPackTujuan = $header->isPackagingTujuan();
             foreach ($header->details as $dtl) {
                 if ((float) $dtl->qty_keluar > 0) {
                     $this->stokService->addStock(
@@ -767,6 +801,23 @@ class PemakaianService
                         (float) $dtl->harga_satuan,
                         $dtl->grade_cd
                     );
+                    if ($wasPackTujuan) {
+                        $brgBuf = MstBarang::with(['jenisBarang', 'satuanDasar'])->find($dtl->barang_id);
+                        $jCd = strtoupper((string) ($brgBuf?->jenisBarang?->jenis_barang_cd ?? ''));
+                        $bCd = strtoupper((string) ($brgBuf?->barang_cd ?? ''));
+                        if ($jCd !== 'WIP' && !str_starts_with($bCd, 'WIP')) {
+                            \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                                (int) $dtl->barang_id,
+                                'VOID_OUT',
+                                (float) $dtl->qty_keluar,
+                                now()->format('Y-m-d'),
+                                $header->pakai_id,
+                                null,
+                                $brgBuf?->satuanDasar?->satuan_cd ?? 'PCS',
+                                "Pembatalan BPPB {$header->pakai_no}"
+                            );
+                        }
+                    }
                 }
             }
 
@@ -779,5 +830,30 @@ class PemakaianService
 
             return true;
         });
+    }
+
+    /**
+     * Tentukan kode lokasi_pabrik (MFI / BMB) secara konsisten dari gudang_tujuan_id.
+     */
+    protected function resolveLokasiPabrik(?int $gudangTujuanId, ?string $fallbackLokasi = null): string
+    {
+        if (!empty($gudangTujuanId)) {
+            $gdgTujuan = MstGudang::find($gudangTujuanId);
+            if ($gdgTujuan) {
+                $cd = strtoupper((string) ($gdgTujuan->gudang_cd ?? ''));
+                $nm = strtoupper((string) ($gdgTujuan->gudang_nm ?? ''));
+                if (str_contains($cd, 'BMB') || str_contains($nm, 'BAHTERA') || str_contains($cd, 'TIMUR') || str_contains($nm, 'TIMUR')) {
+                    return 'BMB';
+                }
+                return 'MFI';
+            }
+        }
+
+        $norm = strtoupper(trim((string) $fallbackLokasi));
+        if (in_array($norm, ['BMB', 'TIMUR', 'CV-BMB', 'BAHTERA'], true)) {
+            return 'BMB';
+        }
+
+        return 'MFI';
     }
 }

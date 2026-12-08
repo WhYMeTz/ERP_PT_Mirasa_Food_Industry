@@ -16,6 +16,43 @@
         return el ? el.value : '';
     }
 
+    function isPackagingMode() {
+        const tujuanInput = document.getElementById('tujuan_pemakaian');
+        const tujuanUpper = (tujuanInput ? tujuanInput.value : '').toUpperCase();
+        return tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+    }
+
+    function syncPackagingModeRows(isPack) {
+        document.querySelectorAll('[data-mode-cat="WIP"]').forEach(el => {
+            el.style.display = isPack ? '' : 'none';
+        });
+        document.querySelectorAll('[data-mode-cat="BAHAN_BAKU"]').forEach(el => {
+            el.style.display = isPack ? 'none' : '';
+        });
+
+        document.querySelectorAll('#itemsBody tr').forEach(row => {
+            const sel = row.querySelector('.barang-select');
+            if (!sel) return;
+            const currentVal = sel.value || '';
+            const activeChip = row.querySelector('.cat-pill-group .btn-chip.active');
+            let activeCat = '';
+            if (activeChip) {
+                const onclickStr = activeChip.getAttribute('onclick') || '';
+                const m = onclickStr.match(/setRowCategory\(this,\s*'([^']*)'\)/);
+                if (m) activeCat = m[1];
+                if ((isPack && activeCat === 'BAHAN_BAKU') || (!isPack && activeCat === 'WIP')) {
+                    activeCat = '';
+                    row.querySelectorAll('.cat-pill-group .btn-chip').forEach(c => c.classList.remove('active'));
+                    row.querySelector('.cat-pill-group .btn-chip')?.classList.add('active');
+                }
+            }
+            sel.innerHTML = renderBarangOptions(currentVal, activeCat);
+            if (currentVal && !sel.querySelector(`option[value="${currentVal}"]`)) {
+                sel.value = '';
+            }
+        });
+    }
+
     function updateSidebarInfo() {
         const gdgSelect = document.getElementById('gudang_id');
         const sideGdg = document.getElementById('sideGudangName');
@@ -33,9 +70,37 @@
         if (sideTujuan && tujuanInput) {
             sideTujuan.innerText = tujuanInput.value ? tujuanInput.value : '- Belum Diisi -';
         }
+
+        const statusBadge = document.getElementById('pemakaianStatusBadge');
+        const targetFgWrap = document.getElementById('targetFgWrapper');
+        const targetFgSel = document.getElementById('target_barang_jadi_id');
+        if (tujuanInput) {
+            const tujuanUpper = (tujuanInput.value || '').toUpperCase();
+            const isPack = tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+            if (statusBadge) {
+                statusBadge.textContent = isPack ? '📦 PROSES PACKAGING' : '🏭 PROSES PRODUKSI';
+                statusBadge.style.background = isPack ? '#e0f2fe' : '#fef3c7';
+                statusBadge.style.color = isPack ? '#0369a1' : '#92400e';
+                statusBadge.style.borderColor = isPack ? '#bae6fd' : '#fde68a';
+            }
+            if (targetFgWrap) {
+                targetFgWrap.style.display = isPack ? 'flex' : 'none';
+            }
+            if (targetFgSel) {
+                targetFgSel.required = isPack;
+                if (!isPack) targetFgSel.value = '';
+            }
+            syncPackagingModeRows(isPack);
+        }
     }
 
     function onGudangTujuanChanged(selectEl) {
+        const opt = selectEl && selectEl.options ? selectEl.options[selectEl.selectedIndex] : null;
+        const pabrik = (opt && opt.dataset && opt.dataset.pabrik) ? opt.dataset.pabrik : 'MFI';
+        const elPabrik = document.getElementById('lokasi_pabrik');
+        if (elPabrik) {
+            elPabrik.value = pabrik;
+        }
         updateSidebarInfo();
     }
     window.onGudangTujuanChanged = onGudangTujuanChanged;
@@ -56,11 +121,14 @@
     }
 
     function renderBarangOptions(selectedBarangId = '', categoryFilter = '') {
-        const filtered = categoryFilter 
+        const isPack = isPackagingMode();
+        const filtered = categoryFilter
             ? BARANG_LIST.filter(b => b.kategori_kelompok === categoryFilter)
-            : BARANG_LIST;
+            : BARANG_LIST.filter(b => isPack ? b.kategori_kelompok !== 'BAHAN_BAKU' : b.kategori_kelompok !== 'WIP');
 
-        let html = '<option value="">-- Pilih Bahan Produksi --</option>';
+        let html = isPack
+            ? '<option value="">-- Pilih WIP / Kemasan / Bumbu --</option>'
+            : '<option value="">-- Pilih Bahan Produksi --</option>';
 
         if (categoryFilter) {
             filtered.forEach(b => {
@@ -70,17 +138,23 @@
                 html += `<option value="${b.barang_id}" data-harga="${harga}" data-satuan="${b.satuan_dasar?.satuan_nm || ''}" data-kategori="${b.kategori_kelompok}" ${isSelected}>[${b.barang_cd}] ${b.barang_nm} (${jenis})</option>`;
             });
         } else {
-            const groups = {
-                'BAHAN_BAKU': { label: 'Bahan Baku (Singkong, Ubi, Berko, Opak)', items: [] },
-                'BAHAN_PENOLONG': { label: 'Bahan Penolong & Bumbu (Minyak, Bumbu, dll)', items: [] },
-                'KEMASAN': { label: 'Kemasan & Packaging (Karton, Plastik, Lakban)', items: [] },
-            };
+            const groups = isPack
+                ? {
+                    'WIP': { label: 'Keripik Curah (WIP)', items: [] },
+                    'KEMASAN': { label: 'Kemasan & Packaging (Karton, Plastik, Lakban)', items: [] },
+                    'BAHAN_PENOLONG': { label: 'Bumbu & Bahan Penolong', items: [] },
+                }
+                : {
+                    'BAHAN_BAKU': { label: 'Bahan Baku (Singkong, Ubi, Opak, Puyur)', items: [] },
+                    'BAHAN_PENOLONG': { label: 'Bahan Penolong & Bumbu (Minyak, Bumbu, dll)', items: [] },
+                    'KEMASAN': { label: 'Kemasan & Packaging (Karton, Plastik, Lakban)', items: [] },
+                };
 
             filtered.forEach(b => {
                 const grp = b.kategori_kelompok || 'BAHAN_PENOLONG';
                 if (groups[grp]) {
                     groups[grp].items.push(b);
-                } else {
+                } else if (groups['BAHAN_PENOLONG']) {
                     groups['BAHAN_PENOLONG'].items.push(b);
                 }
             });
@@ -184,7 +258,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="cat-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;">
                     <button type="button" class="btn-chip ${initialCategory === '' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, '')">Semua</button>
-                    <button type="button" class="btn-chip ${initialCategory === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
+                    <button type="button" data-mode-cat="WIP" style="display:${isPackagingMode() ? '' : 'none'};" class="btn-chip ${initialCategory === 'WIP' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'WIP')">WIP</button>
+                    <button type="button" data-mode-cat="BAHAN_BAKU" style="display:${isPackagingMode() ? 'none' : ''};" class="btn-chip ${initialCategory === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
                     <button type="button" class="btn-chip ${initialCategory === 'BAHAN_PENOLONG' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_PENOLONG')">Bumbu / Penolong</button>
                     <button type="button" class="btn-chip ${initialCategory === 'KEMASAN' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'KEMASAN')">Kemasan</button>
                 </div>
@@ -444,7 +519,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="cat-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;">
                     <button type="button" class="btn-chip ${itemCat === '' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, '')">Semua</button>
-                    <button type="button" class="btn-chip ${itemCat === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
+                    <button type="button" data-mode-cat="WIP" style="display:${isPackagingMode() ? '' : 'none'};" class="btn-chip ${itemCat === 'WIP' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'WIP')">WIP</button>
+                    <button type="button" data-mode-cat="BAHAN_BAKU" style="display:${isPackagingMode() ? 'none' : ''};" class="btn-chip ${itemCat === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
                     <button type="button" class="btn-chip ${itemCat === 'BAHAN_PENOLONG' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_PENOLONG')">Bumbu / Penolong</button>
                     <button type="button" class="btn-chip ${itemCat === 'KEMASAN' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'KEMASAN')">Kemasan</button>
                 </div>

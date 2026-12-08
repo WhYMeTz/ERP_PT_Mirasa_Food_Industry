@@ -167,6 +167,22 @@
                     <input type="hidden" id="jumlah_personil" name="jumlah_personil" value="{{ old('jumlah_personil', $selectedLaporan?->jumlah_personil ?? 0) }}">
                     <input type="hidden" id="total_biaya_tenaga_kerja" name="total_biaya_tenaga_kerja" value="{{ old('total_biaya_tenaga_kerja', 0) }}">
                 </div>
+
+                {{-- Referensi BPPB Lini Packaging (Gudang) — 1 BPPB dapat dipakai banyak produk FG dalam 1 shift --}}
+                <div style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px dashed #e2e8f0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.45rem;">
+                        <label style="font-size: 0.8rem; font-weight: 700; color: #334155; margin: 0;">
+                            Referensi BPPB Lini Packaging (Gudang)
+                        </label>
+                        <span style="font-size: 0.72rem; color: #64748b;">
+                            1 BPPB Lini Packaging boleh dipakai beberapa produk FG &bull; Roll/Lakban/Bumbu bersisa bersifat <em>Floor Stock</em>
+                        </span>
+                    </div>
+                    <input type="hidden" name="pakai_id" id="packaging_pakai_id" value="{{ old('pakai_id') }}">
+                    <div id="packagingAutoBppbCard" style="border-radius: 8px; padding: 0.65rem 0.85rem; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 0.78rem; color: #475569;">
+                        Memeriksa BPPB Lini Packaging dari Gudang untuk tanggal &amp; shift ini...
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1933,7 +1949,121 @@
                 if (unitTotalLbl) unitTotalLbl.textContent = 'Roll';
             }
             onSegelAtasBawahChange();
+
+            // Auto-Match BPPB Lini Packaging dari Gudang (berdasarkan Tanggal & Shift)
+            initPackagingBppbAutoMatch();
         });
+
+        async function matchPackagingBppb() {
+            const card = document.getElementById('packagingAutoBppbCard');
+            const hid = document.getElementById('packaging_pakai_id');
+            const tgl = document.getElementById('pack_tgl')?.value || '';
+            const shift = document.getElementById('inputShift')?.value || '';
+            const fgId = document.getElementById('barang_jadi_id')?.value || '';
+            if (!card || !hid) return;
+
+            if (!tgl) {
+                hid.value = '';
+                card.style.background = '#f8fafc';
+                card.style.borderColor = '#cbd5e1';
+                card.style.color = '#475569';
+                card.innerHTML = 'Pilih tanggal pelaksanaan untuk mencocokkan BPPB Lini Packaging dari Gudang.';
+                return;
+            }
+
+            try {
+                const url = `{{ route('produksi.packaging.ajax-match-bppb') }}?tanggal=${encodeURIComponent(tgl)}&shift=${encodeURIComponent(shift)}&barang_jadi_id=${encodeURIComponent(fgId)}`;
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const json = await res.json();
+                const list = Array.isArray(json.matched) ? json.matched : [];
+
+                if (list.length === 0) {
+                    hid.value = '';
+                    card.style.background = '#fffbeb';
+                    card.style.borderColor = '#fde68a';
+                    card.style.color = '#92400e';
+                    card.innerHTML = `Belum ada BPPB Lini Packaging dari Gudang untuk <strong>${tgl}</strong> (Shift ${shift || '-'}). Pengemasan tetap dapat dicatat (menggunakan stok gudang/floor stock), atau minta Admin Gudang membuat BPPB Lini Packaging terlebih dahulu.`;
+                    return;
+                }
+
+                const exactMatch = list.find(x => x.is_exact_match);
+                const prevVal = hid.value;
+                const chosen = exactMatch || list.find(x => String(x.pakai_id) === String(prevVal)) || list[0];
+                hid.value = chosen.pakai_id;
+
+                const renderItems = (items) => {
+                    if (!Array.isArray(items) || items.length === 0) return '<span style="color:#64748b;">Tidak ada rincian bahan.</span>';
+                    return items.map(it => `<span style="display:inline-block;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:1px 6px;margin:2px 4px 2px 0;font-size:0.72rem;color:#334155;">${it.nama}: <strong>${it.qty} ${it.sat}</strong></span>`).join('');
+                };
+
+                const renderScopePill = (pk) => {
+                    if (pk.is_exact_match) {
+                        return `<span style="font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe;">🎯 Khusus Produk Ini</span>`;
+                    }
+                    if (pk.target_barang_nm) {
+                        return `<span style="font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">🎯 ${pk.target_barang_nm}</span>`;
+                    }
+                    return `<span style="font-size:0.68rem;font-weight:600;padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;">Umum / Lintas Produk</span>`;
+                };
+
+                if (list.length === 1) {
+                    card.style.background = '#ecfdf5';
+                    card.style.borderColor = '#a7f3d0';
+                    card.style.color = '#065f46';
+                    card.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                            <strong>Terhubung ke BPPB Gudang: ${chosen.pakai_no}</strong>
+                            <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                                ${renderScopePill(chosen)}
+                                <span style="font-size:0.7rem;font-weight:700;padding:1px 7px;border-radius:999px;background:#fff;border:1px solid #a7f3d0;color:#047857;">Shift ${chosen.shift_cd} &bull; ${chosen.tujuan_pemakaian}</span>
+                            </div>
+                        </div>
+                        <div>${renderItems(chosen.items)}</div>
+                    `;
+                } else {
+                    card.style.background = '#ecfdf5';
+                    card.style.borderColor = '#a7f3d0';
+                    card.style.color = '#065f46';
+                    card.innerHTML = `
+                        <div style="font-weight:700;margin-bottom:0.35rem;">Ditemukan ${list.length} BPPB Lini Packaging (pilih referensi BPPB):</div>
+                        <div style="display:flex;flex-direction:column;gap:0.35rem;">
+                            ${list.map(pk => `
+                                <label style="display:block;background:#fff;border:1px solid ${pk.is_exact_match ? '#93c5fd' : '#d1fae5'};border-radius:6px;padding:0.45rem 0.65rem;cursor:pointer;color:#0f172a;">
+                                    <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;font-weight:700;margin-bottom:0.2rem;">
+                                        <input type="radio" name="packaging_bppb_pick" value="${pk.pakai_id}" ${String(pk.pakai_id) === String(chosen.pakai_id) ? 'checked' : ''} onchange="document.getElementById('packaging_pakai_id').value=this.value">
+                                        <span>${pk.pakai_no}</span>
+                                        ${renderScopePill(pk)}
+                                        <span style="margin-left:auto;font-size:0.7rem;color:#64748b;">Shift ${pk.shift_cd} &bull; ${pk.tujuan_pemakaian}</span>
+                                    </div>
+                                    <div style="padding-left:1.15rem;">${renderItems(pk.items)}</div>
+                                </label>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+            } catch (e) {
+                card.style.background = '#f8fafc';
+                card.style.borderColor = '#cbd5e1';
+                card.style.color = '#64748b';
+                card.innerHTML = 'Tidak dapat memuat daftar BPPB Lini Packaging saat ini.';
+            }
+        }
+
+        function initPackagingBppbAutoMatch() {
+            const tglEl = document.getElementById('pack_tgl');
+            if (tglEl) {
+                tglEl.addEventListener('change', matchPackagingBppb);
+            }
+            const fgEl = document.getElementById('barang_jadi_id');
+            if (fgEl) {
+                fgEl.addEventListener('change', matchPackagingBppb);
+            }
+            const btnA = document.getElementById('btnWebShiftA');
+            const btnB = document.getElementById('btnWebShiftB');
+            if (btnA) btnA.addEventListener('click', () => setTimeout(matchPackagingBppb, 50));
+            if (btnB) btnB.addEventListener('click', () => setTimeout(matchPackagingBppb, 50));
+            matchPackagingBppb();
+        }
     </script>
     <script src="{{ asset('js/produksi/packaging/packaging-create.js') }}?v={{ filemtime(public_path('js/produksi/packaging/packaging-create.js')) }}"></script>
 @endpush

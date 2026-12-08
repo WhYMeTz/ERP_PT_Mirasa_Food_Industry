@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'weather' => [
+        'provider' => env('WEATHER_PROVIDER', 'openweathermap'),
+        'api_key' => env('WEATHER_API_KEY'),
+        'lat' => env('WEATHER_LAT', -7.4706),
+        'lon' => env('WEATHER_LON', 110.2178),
+        'label' => env('WEATHER_LOCATION_LABEL', 'Pabrik Mirasa'),
+    ],
+
 ];

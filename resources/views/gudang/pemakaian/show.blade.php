@@ -79,19 +79,17 @@
     <div>
         <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
             <span>{{ $pakai->pakai_no }}</span>
-            <span class="badge" style="background: #fee2e2; color: #991b1b; font-size: 0.85rem;">🏭 {{ $pakai->tujuan_pemakaian }}</span>
+            <span class="badge" style="background: #fee2e2; color: #991b1b; font-size: 0.85rem;">{{ $pakai->isPackagingTujuan() ? '📦' : '🏭' }} {{ $pakai->tujuan_pemakaian }}</span>
+            @if($pakai->targetBarangJadi)
+                <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 0.82rem; font-weight: 700;">🎯 Produk FG: {{ $pakai->targetBarangJadi->barang_nm }}</span>
+            @endif
             @if($pakai->gudangTujuan)
                 <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.85rem;">🏬 Lokasi: {{ $pakai->gudangTujuan->gudang_nm }}</span>
             @endif
-            @if($pakai->isSelesaiProduksi())
-                <span class="badge" style="background: #d1fae5; color: #065f46; font-size: 0.8rem; border: 1px solid #a7f3d0; font-weight: 700; padding: 0.25rem 0.65rem;">
-                    ✓ SELESAI PRODUKSI
-                </span>
-            @else
-                <span class="badge" style="background: #fef3c7; color: #92400e; font-size: 0.8rem; border: 1px solid #fde68a; font-weight: 700; padding: 0.25rem 0.65rem;">
-                    🏭 PROSES PRODUKSI
-                </span>
-            @endif
+            @php $pakaiBadge = $pakai->status_badge; @endphp
+            <span class="badge" style="background: {{ $pakaiBadge['bg'] }}; color: {{ $pakaiBadge['color'] }}; font-size: 0.8rem; border: 1px solid {{ $pakaiBadge['border'] }}; font-weight: 700; padding: 0.25rem 0.65rem;">
+                {{ $pakaiBadge['icon'] }} {{ $pakaiBadge['label'] }}
+            </span>
         </h1>
         <p style="color: #64748b; font-size: 0.875rem;">
             Dokumen pengeluaran bahan dari <strong>{{ $pakai->gudang?->gudang_nm }}</strong>
@@ -146,12 +144,12 @@
         <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
             <div style="display: flex; align-items: center; gap: 0.85rem;">
                 <div style="width: 44px; height: 44px; border-radius: 50%; background: #fef3c7; color: #b45309; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; border: 1px solid #fde68a;">
-                    🏭
+                    {{ $pakaiBadge['icon'] }}
                 </div>
                 <div>
-                    <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #92400e;">Status Dokumen: PROSES PRODUKSI (Stok Fisik Telah Dipotong)</h4>
+                    <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #92400e;">Status Dokumen: {{ $pakai->status_label }} (Stok Fisik Telah Dipotong)</h4>
                     <p style="margin: 0.2rem 0 0; font-size: 0.825rem; color: #b45309; line-height: 1.45;">
-                        Bahan telah dikeluarkan dari gudang secara real-time dan saat ini sedang berada di lini kerja produksi. Dokumen akan otomatis berstatus <strong>SELESAI PRODUKSI</strong> begitu tim produksi mencatatkan lembar hasil olahan/kemasan.
+                        Bahan telah dikeluarkan dari gudang secara real-time dan saat ini sedang berada di lini kerja {{ $pakai->isPackagingTujuan() ? 'packaging' : 'produksi' }}. Dokumen akan otomatis berstatus <strong>{{ $pakai->isPackagingTujuan() ? 'SELESAI PACKAGING' : 'SELESAI PRODUKSI' }}</strong> begitu tim {{ $pakai->isPackagingTujuan() ? 'packaging' : 'produksi' }} mencatatkan lembar hasil olahan/kemasan.
                     </p>
                 </div>
             </div>

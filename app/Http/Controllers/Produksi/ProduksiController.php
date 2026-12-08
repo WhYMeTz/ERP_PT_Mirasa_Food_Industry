@@ -1627,8 +1627,12 @@ class ProduksiController extends Controller
                       ->orWhereHas('gudangTujuan', fn($g) => $g->where('gudang_cd', 'ILIKE', '%BMB%')->orWhere('gudang_nm', 'ILIKE', '%BAHTERA%'))
                       ->orWhere('pakai_no', 'ILIKE', '%BMB%');
                 } else {
-                    $q->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])
-                      ->orWhereNull('lokasi_pabrik');
+                    $q->where(function ($sub) {
+                        $sub->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])
+                            ->orWhereNull('lokasi_pabrik');
+                    })
+                    ->whereDoesntHave('gudangTujuan', fn($g) => $g->where('gudang_cd', 'ILIKE', '%BMB%')->orWhere('gudang_nm', 'ILIKE', '%BAHTERA%'))
+                    ->where('pakai_no', 'NOT ILIKE', '%BMB%');
                 }
             })
             ->orderByDesc('pakai_id')

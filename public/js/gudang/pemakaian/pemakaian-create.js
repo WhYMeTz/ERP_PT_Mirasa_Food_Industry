@@ -16,6 +16,43 @@
         return el ? el.value : '';
     }
 
+    function isPackagingMode() {
+        const tujuanInput = document.getElementById('tujuan_pemakaian');
+        const tujuanUpper = (tujuanInput ? tujuanInput.value : '').toUpperCase();
+        return tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+    }
+
+    function syncPackagingModeRows(isPack) {
+        document.querySelectorAll('[data-mode-cat="WIP"]').forEach(el => {
+            el.style.display = isPack ? '' : 'none';
+        });
+        document.querySelectorAll('[data-mode-cat="BAHAN_BAKU"]').forEach(el => {
+            el.style.display = isPack ? 'none' : '';
+        });
+
+        document.querySelectorAll('#itemsBody tr').forEach(row => {
+            const sel = row.querySelector('.barang-select');
+            if (!sel) return;
+            const currentVal = sel.value || '';
+            const activeChip = row.querySelector('.cat-pill-group .btn-chip.active');
+            let activeCat = '';
+            if (activeChip) {
+                const onclickStr = activeChip.getAttribute('onclick') || '';
+                const m = onclickStr.match(/setRowCategory\(this,\s*'([^']*)'\)/);
+                if (m) activeCat = m[1];
+                if ((isPack && activeCat === 'BAHAN_BAKU') || (!isPack && activeCat === 'WIP')) {
+                    activeCat = '';
+                    row.querySelectorAll('.cat-pill-group .btn-chip').forEach(c => c.classList.remove('active'));
+                    row.querySelector('.cat-pill-group .btn-chip')?.classList.add('active');
+                }
+            }
+            sel.innerHTML = renderBarangOptions(currentVal, activeCat);
+            if (currentVal && !sel.querySelector(`option[value="${currentVal}"]`)) {
+                sel.value = '';
+            }
+        });
+    }
+
     // Helper: Update badge sidebar / ringkasan dokumen
     function updateSidebarInfo() {
         const gdgSelect = document.getElementById('gudang_id');
@@ -34,10 +71,42 @@
         if (sideTujuan && tujuanInput) {
             sideTujuan.innerText = tujuanInput.value ? tujuanInput.value : '- Belum Diisi -';
         }
+
+        const statusBadge = document.getElementById('pemakaianStatusBadge');
+        const targetFgWrap = document.getElementById('targetFgWrapper');
+        const targetFgSel = document.getElementById('target_barang_jadi_id');
+        if (tujuanInput) {
+            const tujuanUpper = (tujuanInput.value || '').toUpperCase();
+            const isPack = tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+            if (statusBadge) {
+                statusBadge.textContent = isPack ? '📦 PROSES PACKAGING' : '🏭 PROSES PRODUKSI';
+                statusBadge.style.background = isPack ? '#e0f2fe' : '#fef3c7';
+                statusBadge.style.color = isPack ? '#0369a1' : '#92400e';
+                statusBadge.style.borderColor = isPack ? '#bae6fd' : '#fde68a';
+            }
+            if (targetFgWrap) {
+                targetFgWrap.style.display = isPack ? 'flex' : 'none';
+            }
+            if (targetFgSel) {
+                targetFgSel.required = isPack;
+                if (!isPack) targetFgSel.value = '';
+            }
+            syncPackagingModeRows(isPack);
+        }
     }
     window.updateSidebarInfo = updateSidebarInfo;
 
     function onGudangTujuanChanged(selectEl) {
+        const opt = selectEl && selectEl.options ? selectEl.options[selectEl.selectedIndex] : null;
+        const pabrik = (opt && opt.dataset && opt.dataset.pabrik) ? opt.dataset.pabrik : 'MFI';
+        const elPabrik = document.getElementById('lokasi_pabrik');
+        const prevPabrik = elPabrik ? elPabrik.value : '';
+        if (elPabrik) {
+            elPabrik.value = pabrik;
+        }
+        if (opt && opt.value && pabrik !== prevPabrik && typeof window.onLokasiPabrikChanged === 'function') {
+            window.onLokasiPabrikChanged(pabrik);
+        }
         updateSidebarInfo();
     }
     window.onGudangTujuanChanged = onGudangTujuanChanged;
@@ -59,13 +128,16 @@
         });
     }
 
-    // Render options dropdown barang
+    // Render options dropdown barang (dinamis: Produksi WIP vs Lini Packaging)
     function renderBarangOptions(selectedBarangId = '', categoryFilter = '') {
-        const filtered = categoryFilter 
+        const isPack = isPackagingMode();
+        const filtered = categoryFilter
             ? BARANG_LIST.filter(b => b.kategori_kelompok === categoryFilter)
-            : BARANG_LIST;
+            : BARANG_LIST.filter(b => isPack ? b.kategori_kelompok !== 'BAHAN_BAKU' : b.kategori_kelompok !== 'WIP');
 
-        let html = '<option value="">-- Pilih Bahan Produksi --</option>';
+        let html = isPack
+            ? '<option value="">-- Pilih WIP / Kemasan / Bumbu --</option>'
+            : '<option value="">-- Pilih Bahan Produksi --</option>';
 
         if (categoryFilter) {
             filtered.forEach(b => {
@@ -75,17 +147,23 @@
                 html += `<option value="${b.barang_id}" data-harga="${harga}" data-satuan="${b.satuan_dasar?.satuan_nm || ''}" data-kategori="${b.kategori_kelompok}" ${isSelected}>[${b.barang_cd}] ${b.barang_nm} (${jenis})</option>`;
             });
         } else {
-            const groups = {
-                'BAHAN_BAKU': { label: 'Bahan Baku (Singkong, Ubi, Berko, Opak)', items: [] },
-                'BAHAN_PENOLONG': { label: 'Bahan Penolong & Bumbu (Minyak, Bumbu, dll)', items: [] },
-                'KEMASAN': { label: 'Kemasan & Packaging (Karton, Plastik, Lakban)', items: [] },
-            };
+            const groups = isPack
+                ? {
+                    'WIP': { label: 'Keripik Curah (WIP)', items: [] },
+                    'KEMASAN': { label: 'Kemasan & Packaging (Karton, Plastik, Lakban)', items: [] },
+                    'BAHAN_PENOLONG': { label: 'Bumbu & Bahan Penolong', items: [] },
+                }
+                : {
+                    'BAHAN_BAKU': { label: 'Bahan Baku (Singkong, Ubi, Opak, Puyur)', items: [] },
+                    'BAHAN_PENOLONG': { label: 'Bahan Penolong & Bumbu (Minyak, Bumbu, dll)', items: [] },
+                    'KEMASAN': { label: 'Kemasan & Packaging (Karton, Plastik, Lakban)', items: [] },
+                };
 
             filtered.forEach(b => {
                 const grp = b.kategori_kelompok || 'BAHAN_PENOLONG';
                 if (groups[grp]) {
                     groups[grp].items.push(b);
-                } else {
+                } else if (groups['BAHAN_PENOLONG']) {
                     groups['BAHAN_PENOLONG'].items.push(b);
                 }
             });
@@ -195,7 +273,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="cat-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
                     <button type="button" class="btn-chip ${initialCategory === '' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, '')">Semua</button>
-                    <button type="button" class="btn-chip ${initialCategory === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
+                    <button type="button" data-mode-cat="WIP" style="display:${isPackagingMode() ? '' : 'none'};" class="btn-chip ${initialCategory === 'WIP' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'WIP')">WIP</button>
+                    <button type="button" data-mode-cat="BAHAN_BAKU" style="display:${isPackagingMode() ? 'none' : ''};" class="btn-chip ${initialCategory === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
                     <button type="button" class="btn-chip ${initialCategory === 'BAHAN_PENOLONG' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_PENOLONG')">Bumbu / Penolong</button>
                     <button type="button" class="btn-chip ${initialCategory === 'KEMASAN' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'KEMASAN')">Kemasan</button>
                 </div>
@@ -631,7 +710,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="cat-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;">
                     <button type="button" class="btn-chip ${itemCat === '' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, '')">Semua</button>
-                    <button type="button" class="btn-chip ${itemCat === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
+                    <button type="button" data-mode-cat="WIP" style="display:${isPackagingMode() ? '' : 'none'};" class="btn-chip ${itemCat === 'WIP' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'WIP')">WIP</button>
+                    <button type="button" data-mode-cat="BAHAN_BAKU" style="display:${isPackagingMode() ? 'none' : ''};" class="btn-chip ${itemCat === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
                     <button type="button" class="btn-chip ${itemCat === 'BAHAN_PENOLONG' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_PENOLONG')">Bumbu / Penolong</button>
                     <button type="button" class="btn-chip ${itemCat === 'KEMASAN' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'KEMASAN')">Kemasan</button>
                 </div>
@@ -801,7 +881,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="cat-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;">
                     <button type="button" class="btn-chip ${itemCat === '' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, '')">Semua</button>
-                    <button type="button" class="btn-chip ${itemCat === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
+                    <button type="button" data-mode-cat="WIP" style="display:${isPackagingMode() ? '' : 'none'};" class="btn-chip ${itemCat === 'WIP' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'WIP')">WIP</button>
+                    <button type="button" data-mode-cat="BAHAN_BAKU" style="display:${isPackagingMode() ? 'none' : ''};" class="btn-chip ${itemCat === 'BAHAN_BAKU' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_BAKU')">Bahan Baku</button>
                     <button type="button" class="btn-chip ${itemCat === 'BAHAN_PENOLONG' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'BAHAN_PENOLONG')">Bumbu / Penolong</button>
                     <button type="button" class="btn-chip ${itemCat === 'KEMASAN' ? 'active' : ''}" onclick="window.pemakaianApp.setRowCategory(this, 'KEMASAN')">Kemasan</button>
                 </div>
@@ -2933,6 +3014,129 @@
      */
     let isSubmitting = false;
     let submitSafetyTimeout = null;
+    let duplicateBppbConfirmed = false;
+
+    function escapeHtmlSafe(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function openDuplicateWarningModal(matches) {
+        const modal = document.getElementById('modalWarningDuplicatePemakaian');
+        const listEl = document.getElementById('mwdMatchesList');
+        const summaryEl = document.getElementById('mwdSummaryText');
+        if (!modal || !listEl) return;
+
+        if (summaryEl) {
+            summaryEl.textContent = `Ditemukan ${matches.length} dokumen BPPB aktif dengan tanggal, shift, dan tujuan yang sama:`;
+        }
+
+        listEl.innerHTML = matches.map(m => {
+            const targetHtml = m.target_barang_nm
+                ? `<div style="font-size: 0.78rem; color: #0369a1; font-weight: 600; margin-top: 2px;">Produk FG: ${escapeHtmlSafe(m.target_barang_nm)}</div>`
+                : '';
+
+            const itemsHtml = (m.items || []).map(it => {
+                const qtyFmt = Number(it.qty || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+                return `<span style="display: inline-block; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 6px; font-size: 0.74rem; color: #334155;">${escapeHtmlSafe(it.barang_nm)} <strong>${qtyFmt} ${escapeHtmlSafe(it.satuan)}</strong></span>`;
+            }).join(' ');
+
+            const extraCount = (m.total_items || 0) - (m.items || []).length;
+            const moreHtml = extraCount > 0
+                ? `<span style="font-size: 0.73rem; color: #64748b;">+${extraCount} bahan lainnya</span>`
+                : '';
+
+            return `
+                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.9rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                        <div>
+                            <a href="${escapeHtmlSafe(m.show_url)}" target="_blank" rel="noopener" style="font-family: monospace; font-weight: 800; font-size: 0.92rem; color: #0f172a; text-decoration: underline;">
+                                ${escapeHtmlSafe(m.pakai_no)}
+                            </a>
+                            <span style="margin-left: 0.4rem; font-size: 0.72rem; font-weight: 700; color: #475569; background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">
+                                ${escapeHtmlSafe(m.status_label)}
+                            </span>
+                            ${targetHtml}
+                        </div>
+                        <div style="text-align: right; font-size: 0.74rem; color: #64748b; white-space: nowrap;">
+                            <div>Shift ${escapeHtmlSafe(m.shift_cd)} &bull; ${escapeHtmlSafe(m.lokasi_pabrik)}</div>
+                            <div>Input ${escapeHtmlSafe(m.created_at)} oleh ${escapeHtmlSafe(m.created_by)}</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 0.45rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
+                        ${itemsHtml} ${moreHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        modal.style.display = 'flex';
+    }
+
+    function closeDuplicateWarningModal() {
+        const modal = document.getElementById('modalWarningDuplicatePemakaian');
+        if (modal) modal.style.display = 'none';
+    }
+
+    async function checkDuplicateBppbBeforeSubmit(form) {
+        const checkUrl = window.appConfig?.checkDuplicateUrl;
+        if (!checkUrl) {
+            duplicateBppbConfirmed = true;
+            setSubmittingState(true, 'Menyimpan BPPB...');
+            clearFormDraft();
+            form.submit();
+            return;
+        }
+
+        const pakaiTgl = document.getElementById('pakai_tgl')?.value || '';
+        const shiftCd = document.getElementById('shift_cd')?.value || '';
+        const lokasiPabrik = document.getElementById('lokasi_pabrik')?.value || '';
+        const gudangTujuanId = document.getElementById('gudang_tujuan_id')?.value || '';
+        const tujuanPemakaian = document.getElementById('tujuan_pemakaian')?.value || '';
+        const targetBarangJadiId = document.getElementById('target_barang_jadi_id')?.value || '';
+
+        const params = new URLSearchParams({
+            pakai_tgl: pakaiTgl,
+            shift_cd: shiftCd,
+            lokasi_pabrik: lokasiPabrik,
+            gudang_tujuan_id: gudangTujuanId,
+            tujuan_pemakaian: tujuanPemakaian,
+            target_barang_jadi_id: targetBarangJadiId,
+        });
+
+        setSubmittingState(true, 'Memeriksa duplikat...');
+
+        try {
+            const resp = await fetch(`${checkUrl}?${params.toString()}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            if (!resp.ok) {
+                throw new Error('Duplicate check HTTP ' + resp.status);
+            }
+
+            const data = await resp.json();
+            if (data && data.exists && Array.isArray(data.matches) && data.matches.length > 0) {
+                setSubmittingState(false);
+                openDuplicateWarningModal(data.matches);
+                return;
+            }
+        } catch (err) {
+            console.warn('Gagal memeriksa duplikat BPPB, melanjutkan penyimpanan:', err);
+        }
+
+        duplicateBppbConfirmed = true;
+        setSubmittingState(true, 'Menyimpan BPPB...');
+        clearFormDraft();
+        form.submit();
+    }
 
     function setSubmittingState(isSubmittingNow, customText = 'Menyimpan BPPB...') {
         isSubmitting = isSubmittingNow;
@@ -3061,6 +3265,24 @@
 
         const form = document.getElementById('pemakaianForm');
         if (form) {
+            ['pakai_tgl', 'shift_cd', 'gudang_tujuan_id', 'tujuan_pemakaian', 'target_barang_jadi_id'].forEach(fieldId => {
+                document.getElementById(fieldId)?.addEventListener('change', () => {
+                    duplicateBppbConfirmed = false;
+                });
+            });
+
+            const btnConfirmDuplicate = document.getElementById('btnConfirmSubmitDuplicate');
+            if (btnConfirmDuplicate) {
+                btnConfirmDuplicate.addEventListener('click', () => {
+                    if (isSubmitting) return;
+                    closeDuplicateWarningModal();
+                    duplicateBppbConfirmed = true;
+                    setSubmittingState(true, 'Menyimpan BPPB...');
+                    clearFormDraft();
+                    form.submit();
+                });
+            }
+
             form.addEventListener('submit', function(e) {
                 if (isSubmitting) {
                     e.preventDefault();
@@ -3072,6 +3294,13 @@
                     e.preventDefault();
                     e.stopPropagation();
                     setSubmittingState(false);
+                    return false;
+                }
+
+                if (!duplicateBppbConfirmed && window.appConfig?.checkDuplicateUrl) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    checkDuplicateBppbBeforeSubmit(form);
                     return false;
                 }
 
@@ -3139,6 +3368,7 @@
         restoreFormDraft,
         clearFormDraft,
         closePreviousMonthModal,
+        closeDuplicateWarningModal,
         fillMaxQtyForRow,
         updateSisaStokCell,
         autoSplitFifoStrict,

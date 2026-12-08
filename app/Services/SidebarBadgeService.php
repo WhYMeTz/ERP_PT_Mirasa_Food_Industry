@@ -62,8 +62,8 @@ class SidebarBadgeService
             'wip_pending' => DatProduksiHdr::where('deleted_st', false)
                 ->whereIn('status_cd', ['DRAFT', 'PENDING_VERIF', 'PARTIAL_VERIF'])
                 ->count(),
-            'kemas_operator_submitted' => DatLaporanKemasOperator::where('deleted_st', false)
-                ->where('status_cd', 'SUBMITTED')
+            'kemas_operator_submitted' => DatPackagingHdr::where('deleted_st', false)
+                ->where('status_cd', 'PENDING_VERIF')
                 ->count(),
             'hpp_pending' => DatPackagingHdr::where('deleted_st', false)
                 ->where('status_cd', 'POSTED')

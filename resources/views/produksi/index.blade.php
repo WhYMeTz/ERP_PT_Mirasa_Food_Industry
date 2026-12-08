@@ -18,7 +18,8 @@
     </div>
 
     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-        <a href="{{ route('produksi.export-hasil', request()->all()) }}" 
+        <a id="btnExportHasilExcel"
+           href="{{ route('produksi.export-hasil', request()->all()) }}" 
            class="btn-pill-outline" 
            title="Download data hasil produksi format Excel (.xlsx)">
             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -235,10 +236,7 @@
                 <input type="date" name="tgl_dari" id="filterTglDari" class="po-date-control" value="{{ request('tgl_dari') }}" title="Tanggal Dari">
                 <input type="date" name="tgl_sampai" id="filterTglSampai" class="po-date-control" value="{{ request('tgl_sampai') }}" title="Tanggal Sampai">
 
-                <button type="submit" class="btn-po-filter">Filter</button>
-                @if($hasAnyFilter)
-                    <a href="{{ route('produksi.index', ['pabrik' => $pabrikFilter ?? 'ALL']) }}" class="btn-po-reset">Reset</a>
-                @endif
+                <a href="{{ route('produksi.index', ['pabrik' => $pabrikFilter ?? 'ALL']) }}" class="btn-po-reset">Reset</a>
             </form>
         </div>
     </div>
@@ -262,12 +260,22 @@
                 dari.value = '{{ $monthStartStr }}';
                 sampai.value = '{{ $monthEndStr }}';
             }
-            if (val !== 'custom') form.submit();
+            if (val !== 'custom') {
+                if (typeof window.runProduksiLiveSearch === 'function') {
+                    window.runProduksiLiveSearch();
+                } else {
+                    form.submit();
+                }
+            }
         }
 
         (function () {
             const searchInput = document.getElementById('produksiSearchInput');
             const filterForm = document.getElementById('produksiFilterForm');
+            const tglDari = document.getElementById('filterTglDari');
+            const tglSampai = document.getElementById('filterTglSampai');
+            const exportBtn = document.getElementById('btnExportHasilExcel');
+            const baseExportUrl = @json(route('produksi.export-hasil'));
             if (!searchInput || !filterForm) return;
 
             let debounceTimer = null;
@@ -285,7 +293,11 @@
                 for (const [k, v] of [...params.entries()]) {
                     if (v === '') params.delete(k);
                 }
-                const targetUrl = filterForm.getAttribute('action') + (params.toString() ? ('?' + params.toString()) : '');
+                const qs = params.toString();
+                const targetUrl = filterForm.getAttribute('action') + (qs ? ('?' + qs) : '');
+                if (exportBtn) {
+                    exportBtn.href = qs ? (baseExportUrl + '?' + qs) : baseExportUrl;
+                }
 
                 tableCard.style.opacity = '0.55';
                 tableCard.style.transition = 'opacity 0.15s ease';
@@ -311,9 +323,17 @@
                 }
             }
 
+            window.runProduksiLiveSearch = runLiveSearch;
+
             searchInput.addEventListener('input', function () {
                 clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(runLiveSearch, 350);
+                debounceTimer = setTimeout(runLiveSearch, 250);
+            });
+            if (tglDari) tglDari.addEventListener('change', runLiveSearch);
+            if (tglSampai) tglSampai.addEventListener('change', runLiveSearch);
+            filterForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                runLiveSearch();
             });
         })();
     </script>

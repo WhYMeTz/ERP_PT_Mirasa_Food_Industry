@@ -462,9 +462,9 @@
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                 </div>
             </div>
-            <div class="executive-stat-subtext">
+            <div class="executive-stat-subtext" style="display: block; line-height: 1.45;">
                 @if($isKupas)
-                    Singkong Kupas &bull; Setara Kulitan: <strong style="color: #0f172a;">{{ number_format($produksi->kulitan_qty ?: ($produksi->singkong_qty / 0.711), 0, ',', '.') }} kg</strong> (÷ 71,1%)
+                    Singkong Kupas &bull; Setara Kulitan: <strong style="color: #0f172a; white-space: nowrap;">{{ number_format($produksi->kulitan_qty ?: ($produksi->singkong_qty / 0.711), 0, ',', '.') }} kg</strong> <span style="white-space: nowrap;">(÷ 71,1%)</span>
                 @else
                     Bahan Baku Singkong Kulit
                 @endif

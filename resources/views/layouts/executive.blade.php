@@ -49,6 +49,7 @@
             ->selectRaw('barang_id, SUM(sisa_qty) as total_sisa')
             ->groupBy('barang_id');
         $lowStockCount = \App\Models\MasterData\MstBarang::active()
+            ->whereHas('jenisBarang', fn ($q) => $q->whereNotIn('jenis_barang_cd', ['WIP', 'FG']))
             ->leftJoinSub($subBatch, 's', 'mst_barang.barang_id', '=', 's.barang_id')
             ->whereRaw('COALESCE(s.total_sisa, 0) > 0 AND COALESCE(s.total_sisa, 0) <= mst_barang.batas_minimum_qty')
             ->count();
@@ -244,12 +245,12 @@
                 </div>
                 <ul class="macos-nav-group">
                     <li>
-                        <a href="{{ route('gudang.stok.index', ['status' => 'menipis']) }}" 
-                           data-nav="stok_menipis"
-                           class="macos-nav-item {{ (request()->routeIs('gudang.stok.*') && request('status') === 'menipis') ? 'active' : '' }}" 
-                           data-tooltip="Stok Kritis Gudang">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                            <span class="sidebar-hide-on-collapse">Stok Kritis Gudang</span>
+                        <a href="{{ route('gudang.po.approval_center.stok_bahan') }}"
+                           data-nav="stok_bahan"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.stok_bahan') ? 'active' : '' }}"
+                           data-tooltip="Stok Bahan Gudang">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            <span class="sidebar-hide-on-collapse">Stok Bahan Gudang</span>
                             @if($lowStockCount > 0)
                                 <span class="macos-circle-badge amber">{{ $lowStockCount }}</span>
                             @endif

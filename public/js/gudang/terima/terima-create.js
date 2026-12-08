@@ -1041,8 +1041,10 @@ if (formTerimaElem) {
             return false;
         }
 
-        // Kunci tombol simpan untuk mencegah double-submit
-        lockTerimaSubmitButtons();
+        // Kunci tombol HANYA jika tidak ada listener lain yang menahan submit (mis. modal konfirmasi)
+        setTimeout(function () {
+            if (!e.defaultPrevented) lockTerimaSubmitButtons();
+        }, 0);
     });
 
     // Reset style error saat user mulai mengetik atau mengubah field
@@ -1957,7 +1959,13 @@ function openPreviousMonthModal(options) {
     if (elContent) elContent.innerHTML = options.contentHtml || '';
     if (elQuestion) elQuestion.textContent = options.question || 'Apakah Anda yakin ingin melanjutkan penyimpanan?';
 
-    modal.style.display = 'flex';
+    // Pastikan modal benar-benar tampil di atas halaman
+    document.body.appendChild(modal);
+    Object.assign(modal.style, {
+        display: 'flex', position: 'fixed', top: '0', left: '0', right: '0', bottom: '0',
+        zIndex: '99999', opacity: '1', visibility: 'visible', pointerEvents: 'auto',
+        alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.5)'
+    });
 }
 
 function closePreviousMonthModal() {
@@ -2481,8 +2489,11 @@ function initTerimaDraftAutoSave() {
             e.preventDefault();
             return false;
         }
-        isTerimaSubmitting = true;
-        clearTerimaCreateDraft();
+        setTimeout(function () {
+            if (e.defaultPrevented) return; // submit ditahan, draft jangan dihapus
+            isTerimaSubmitting = true;
+            clearTerimaCreateDraft();
+        }, 0);
     });
 
     // Tangani navigasi kembali (bfcache)
@@ -2511,3 +2522,231 @@ if (document.readyState === 'loading') {
 } else {
     initAllTerimaWorkstationFeatures();
 }
+
+
+// ==========================================================================
+// PENCARIAN BARANG DENGAN KETIK (COMBOBOX)
+// ==========================================================================
+/**
+ * Pencarian barang dengan ketik (combobox) untuk form Penerimaan Barang.
+ * <select class="item-barang"> asli tetap dipakai untuk submit & event onchange,
+ * hanya disembunyikan secara visual. Tanpa library tambahan.
+ */
+(function () {
+    'use strict';
+
+    const container = document.getElementById('terimaItemsContainer');
+    if (!container) return;
+
+    const combos = new Map(); // select -> { wrap, input }
+    let active = null;        // { select, input, items, index }
+
+    const style = document.createElement('style');
+    style.textContent = `
+        .barang-combo { position: relative; width: 100%; }
+        .barang-combo-input { width: 100%; box-sizing: border-box; }
+        .barang-combo-list { position: fixed; z-index: 2000; background: #fff; border: 1.5px solid #cbd5e1;
+            border-radius: 6px; box-shadow: 0 10px 25px -5px rgba(0,0,0,.15); max-height: 280px; overflow-y: auto; display: none; }
+        .barang-combo-group { padding: 6px 10px 3px; font-size: .68rem; font-weight: 800; color: #64748b; background: #f8fafc; }
+        .barang-combo-item { padding: 6px 12px; font-size: .8rem; color: #0f172a; cursor: pointer; }
+        .barang-combo-item small { color: #64748b; margin-left: 6px; }
+        .barang-combo-item.is-active { background: #e0f2fe; }
+        .barang-combo-empty { padding: 10px 12px; font-size: .8rem; color: #94a3b8; }
+    `;
+    document.head.appendChild(style);
+
+    const list = document.createElement('div');
+    list.className = 'barang-combo-list';
+    list.setAttribute('role', 'listbox');
+    document.body.appendChild(list);
+    // Cegah input kehilangan fokus saat list diklik / di-scroll
+    list.addEventListener('mousedown', e => e.preventDefault());
+
+    function labelOf(option) {
+        if (!option || !option.value) return '';
+        const nm = option.dataset.nm || option.textContent.trim();
+        return option.dataset.cd ? `${nm} (${option.dataset.cd})` : nm;
+    }
+
+    function sync(select) {
+        const combo = combos.get(select);
+        if (!combo || document.activeElement === combo.input) return;
+        const label = labelOf(select.options[select.selectedIndex]);
+        if (combo.input.value !== label) combo.input.value = label;
+    }
+
+    // Menghormati filter kategori (Semua / Bahan Baku / Bumbu / Kemasan)
+    function isVisible(option) {
+        const nodes = [option, option.parentElement];
+        return nodes.every(n => n.tagName === 'SELECT' || (!n.hidden && !n.disabled && n.style.display !== 'none'));
+    }
+
+    function position() {
+        if (!active) return;
+        const r = active.input.getBoundingClientRect();
+        const below = window.innerHeight - r.bottom - 8;
+        const openUp = below < 200 && r.top > below;
+        list.style.left = r.left + 'px';
+        list.style.width = Math.max(r.width, 340) + 'px';
+        list.style.maxHeight = Math.min(280, openUp ? r.top - 8 : below) + 'px';
+        list.style.top = openUp ? 'auto' : (r.bottom + 3) + 'px';
+        list.style.bottom = openUp ? (window.innerHeight - r.top + 3) + 'px' : 'auto';
+    }
+
+    function render(query) {
+        const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+        let lastGroup = null;
+        list.textContent = '';
+        active.items = [];
+
+        Array.from(active.select.options).forEach(option => {
+            if (!option.value || !isVisible(option)) return;
+            const haystack = `${option.dataset.nm || option.textContent} ${option.dataset.cd || ''}`.toLowerCase();
+            if (!words.every(w => haystack.includes(w))) return;
+
+            const group = option.parentElement.tagName === 'OPTGROUP' ? option.parentElement.label : '';
+            if (group && group !== lastGroup) {
+                const head = document.createElement('div');
+                head.className = 'barang-combo-group';
+                head.textContent = group;
+                list.appendChild(head);
+                lastGroup = group;
+            }
+
+            const el = document.createElement('div');
+            el.className = 'barang-combo-item';
+            el.setAttribute('role', 'option');
+            el.textContent = option.dataset.nm || option.textContent.trim();
+            const meta = document.createElement('small');
+            meta.textContent = [option.dataset.cd, option.dataset.satuan].filter(Boolean).join(' · ');
+            el.appendChild(meta);
+            el.addEventListener('click', () => choose(option));
+            list.appendChild(el);
+            active.items.push({ el, option });
+        });
+
+        if (!active.items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'barang-combo-empty';
+            empty.textContent = 'Barang tidak ditemukan';
+            list.appendChild(empty);
+        }
+        highlight(0);
+    }
+
+    function highlight(index) {
+        const items = active.items;
+        if (!items.length) { active.index = -1; return; }
+        active.index = (index + items.length) % items.length;
+        items.forEach((it, i) => it.el.classList.toggle('is-active', i === active.index));
+        items[active.index].el.scrollIntoView({ block: 'nearest' });
+    }
+
+    function open(select, input, query) {
+        active = { select, input, items: [], index: -1 };
+        list.style.display = 'block';
+        position();
+        render(query);
+    }
+
+    function close() {
+        list.style.display = 'none';
+        active = null;
+    }
+
+    function setValue(select, value) {
+        if (select.value === value) return;
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function choose(option) {
+        const { select, input } = active;
+        input.value = labelOf(option);
+        close();
+        setValue(select, option.value);
+        // Lanjut ke nomor batch
+        const batch = select.closest('tr')?.querySelector('.item-batch');
+        if (batch) batch.focus();
+    }
+
+    function enhance(select) {
+        if (combos.has(select)) return;
+        // Buang sisa combobox jika baris dibuat dengan meng-clone baris lain
+        select.parentElement.querySelectorAll('.barang-combo').forEach(el => el.remove());
+
+        const wrap = document.createElement('div');
+        wrap.className = 'barang-combo';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control barang-combo-input';
+        input.placeholder = 'Ketik nama / kode barang...';
+        input.autocomplete = 'off';
+        input.setAttribute('role', 'combobox');
+        wrap.appendChild(input);
+        select.after(wrap);
+        combos.set(select, { wrap, input });
+
+        // Bukan display:none, agar validasi "required" browser tetap jalan
+        select.style.cssText = 'position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;';
+        select.tabIndex = -1;
+        select.focus = () => input.focus();
+        select.addEventListener('focus', () => input.focus());
+        select.addEventListener('invalid', () => input.focus());
+        select.addEventListener('change', () => sync(select));
+
+        let typed = false; // true hanya jika user sendiri mengubah teks
+        input.addEventListener('focus', () => { typed = false; input.select(); open(select, input, ''); });
+        input.addEventListener('click', () => { if (!active) open(select, input, ''); });
+        input.addEventListener('input', () => {
+            typed = true;
+            if (!active) open(select, input, input.value);
+            else render(input.value);
+        });
+        input.addEventListener('keydown', e => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!active) open(select, input, '');
+                else highlight(active.index + (e.key === 'ArrowDown' ? 1 : -1));
+            } else if (e.key === 'Enter') {
+                // Enter tidak boleh men-submit form; saat list terbuka = pilih barang
+                e.preventDefault();
+                if (active && active.index >= 0) choose(active.items[active.index].option);
+            } else if (e.key === 'Escape') {
+                close();
+            } else if (e.key === 'Tab' && active && input.value && active.index >= 0
+                && input.value !== labelOf(select.options[select.selectedIndex])) {
+                const option = active.items[active.index].option;
+                input.value = labelOf(option);
+                close();
+                setValue(select, option.value);
+            }
+        });
+        input.addEventListener('blur', () => {
+            close();
+            if (typed && !input.value.trim()) setValue(select, '');
+            setTimeout(() => sync(select), 0);
+        });
+
+        // Teruskan tanda merah validasi ke kotak ketik
+        new MutationObserver(() => {
+            input.classList.toggle('terima-input-error', select.classList.contains('terima-input-error'));
+        }).observe(select, { attributes: true, attributeFilter: ['class'] });
+
+        sync(select);
+        // addTerimaRow() memfokuskan select sebelum combobox sempat dibuat
+        if (document.activeElement === select) input.focus();
+    }
+
+    function scan() {
+        container.querySelectorAll('select.item-barang').forEach(enhance);
+        combos.forEach((_, select) => { if (!select.isConnected) combos.delete(select); });
+    }
+
+    scan();
+    new MutationObserver(scan).observe(container, { childList: true, subtree: true });
+    // Nilai yang diisi lewat script (pulihkan draf, tarik QC) tidak memicu event
+    setInterval(() => combos.forEach((_, select) => sync(select)), 400);
+    window.addEventListener('scroll', position, true);
+    window.addEventListener('resize', position);
+})();

@@ -287,6 +287,8 @@ Route::middleware('auth')->group(function () {
 
     // Modul Transaksi Gudang (Inbound, Outbound & Inventory Engine)
     Route::prefix('gudang')->name('gudang.')->group(function () {
+        Route::get('po/approval-center/stok-bahan', [\App\Http\Controllers\Gudang\ApprovalStokController::class, 'index'])
+            ->name('po.approval_center.stok_bahan');
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');

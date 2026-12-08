@@ -20,7 +20,9 @@ class PayrollController extends Controller
     {
         $periode = $this->periode($request);
 
-        $data = $svc->daftar($periode, $request->query('q'));
+        $belumGaji = $request->boolean('belum_gaji');
+        $data = $svc->daftar($periode, $request->query('q'), $belumGaji);
+        $data['belumGaji'] = $belumGaji;
         // status pengiriman WhatsApp terakhir per karyawan (kunci: NIK)
         $data['statusWa'] = TrxSlipWa::where('periode', $periode)->orderBy('id')->get()->groupBy('nik')->map(fn ($g) => $g->last());
 

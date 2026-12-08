@@ -12,7 +12,8 @@
         <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a;">Master Data Customer</h1>
         <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem;">Kelola data klien B2B, mitra pembeli seperti PT Indofood, dan jaringan distributor.</p>
     </div>
-    <div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem;">
+        @include('master_data.customer.partials.import-export')
         @if (Auth::user()?->canCreateMasterCustomer())
             <button type="button" onclick="openModal('modalTambahCustomer')" class="btn btn-primary">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -174,6 +175,7 @@
 @include('master_data.customer.partials.modal-create')
 @include('master_data.customer.partials.modal-edit')
 @include('master_data.customer.partials.modal-delete')
+@include('master_data.customer.partials.modal-import')
 
 @push('scripts')
 <script>

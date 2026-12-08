@@ -19,6 +19,11 @@ class UpdateSupplierRequest extends FormRequest
         $supplierId = $supplierParam instanceof MstSupplier ? $supplierParam->supplier_id : $supplierParam;
 
         return [
+            'cp_nm' => ['nullable', 'string', 'max:100'],
+            'npwp_no' => ['nullable', 'string', 'max:30'],
+            'bank_nm' => ['nullable', 'string', 'max:50'],
+            'rekening_no' => ['nullable', 'string', 'max:40'],
+            'kota_nm' => ['nullable', 'string', 'max:100'],
             'supplier_cd' => [
                 'required',
                 'string',

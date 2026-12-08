@@ -38,7 +38,7 @@ class PayrollService
         return $status->every(fn ($s) => $s === 'dibayar') ? 'dibayar' : 'final';
     }
 
-    public function daftar(string $periode, ?string $cari = null): array
+    public function daftar(string $periode, ?string $cari = null, bool $belumGaji = false): array
     {
         [$awal, $akhir] = self::rentang($periode);
         $status   = $this->statusPeriode($periode);
@@ -61,6 +61,11 @@ class PayrollService
         if (filled($cari)) {
             $c = mb_strtolower(trim($cari));
             $rows = $rows->filter(fn ($r) => str_contains(mb_strtolower($r['nama'] . ' ' . $r['id_absen'] . ' ' . ($r['nik'] ?? '')), $c))->values();
+        }
+
+        // Filter: hanya yang gaji hariannya belum diisi (ringkasan di atas tetap menghitung semua karyawan)
+        if ($belumGaji) {
+            $rows = $rows->where('siap', false)->values();
         }
 
         return compact('status', 'terkunci', 'rows', 'ringkasan', 'awal', 'akhir');

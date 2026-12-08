@@ -142,7 +142,7 @@
                 <li>{{ $ringkasan['tanpa_jadwal'] }} baris absensi berstatus "Tanpa jadwal". <a href="{{ $absensiUrl }}&status=Tanpa jadwal">Lihat di Absensi</a></li>
             @endif
             @if ($ringkasan['tanpa_gaji'] > 0)
-                <li>{{ $ringkasan['tanpa_gaji'] }} karyawan belum diisi gaji harian. Klik "Atur Komponen" pada baris yang bertanda "Belum diisi".</li>
+                <li>{{ $ringkasan['tanpa_gaji'] }} karyawan belum diisi gaji harian. <a href="{{ route('manajemen.payroll.index', ['periode' => $periode, 'belum_gaji' => 1]) }}">Tampilkan daftarnya</a>, lalu klik "Atur Komponen" pada tiap baris.</li>
             @endif
         </ul>
     </div>
@@ -154,7 +154,7 @@
         <input type="hidden" name="periode" value="{{ $periode }}">
         <input type="text" name="q" value="{{ request('q') }}" class="fp-input fp-input-search" placeholder="Cari ID Absen / NIK / Nama">
         <button type="submit" class="fp-btn fp-btn-primary">Cari</button>
-        @if (request()->filled('q'))
+        @if (request()->filled('q') || $belumGaji)
             <a href="{{ route('manajemen.payroll.index', ['periode' => $periode]) }}" class="fp-btn fp-btn-soft">Reset</a>
         @endif
         <span style="margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap">
@@ -249,7 +249,13 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="12" class="fp-empty">Belum ada data absensi pada {{ $namaPeriode }}. Hitung absensi periode ini di menu <b>Absensi Karyawan</b> terlebih dahulu.</td></tr>
+                    <tr><td colspan="12" class="fp-empty">
+                        @if ($belumGaji)
+                            Semua karyawan sudah diisi gaji hariannya.
+                        @else
+                            Belum ada data absensi pada {{ $namaPeriode }}. Hitung absensi periode ini di menu <b>Absensi Karyawan</b> terlebih dahulu.
+                        @endif
+                    </td></tr>
                 @endforelse
             </tbody>
         </table>

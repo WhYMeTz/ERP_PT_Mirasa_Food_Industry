@@ -14,7 +14,7 @@
     $f4 = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, ',', '.'), '0'), ',') ?: '0';
     $d  = \Carbon\Carbon::parse($tanggal)->locale('id');
     $pilihan = ['' => 'Semua', 'langsung' => 'Total Langsung', 'Langsung IFM' => 'IFM', 'Langsung Manual' => 'Manual',
-                'Langsung Packing' => 'Packing', 'Tidak Langsung' => 'Tidak Langsung', 'Lainnya' => 'Lainnya'];
+                'Langsung Packing' => 'Packing', 'Langsung Rengginang' => 'Rengginang', 'Tidak Langsung' => 'Tidak Langsung', 'Lainnya' => 'Lainnya'];
 @endphp
 
 <div class="fp-head">

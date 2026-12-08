@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  */
 class PayrollHarianService
 {
-    public const LANGSUNG = ['Langsung IFM', 'Langsung Manual', 'Langsung Packing'];
+    public const LANGSUNG = ['Langsung IFM', 'Langsung Manual', 'Langsung Packing', 'Langsung Rengginang'];
     public const TIDAK    = 'Tidak Langsung';
     
 

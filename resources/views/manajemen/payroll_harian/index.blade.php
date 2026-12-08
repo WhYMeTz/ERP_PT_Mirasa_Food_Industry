@@ -61,7 +61,7 @@
     <div class="fp-stat">
         <div class="fp-stat-label" style="color:#0d9488">Kelompok Langsung</div>
         <div class="fp-stat-value" style="font-size:24px">{{ $rp($ringkasan['langsung']) }}</div>
-        <div class="fp-stat-note">IFM, Manual, Packing</div>
+        <div class="fp-stat-note">IFM, Manual, Packing, Rengginang</div>
     </div>
     <div class="fp-stat">
         <div class="fp-stat-label" style="color:#7c3aed">Tidak Langsung (Overhead)</div>
@@ -84,6 +84,7 @@
                     <th class="ph-h-ifm">Langsung - IFM</th>
                     <th class="ph-h-manual">Langsung - Manual</th>
                     <th class="ph-h-packing">Langsung - Packing</th>
+                    <th class="ph-h-rengginang">Langsung - Rengginang</th>
                     <th class="ph-h-total">Total Kelompok Langsung</th>
                     <th class="ph-h-tidak">Tidak Langsung (Overhead)</th>
                     <th>Total Semua</th>
@@ -98,7 +99,7 @@
                             <b>{{ $d->format('d-m-Y') }}</b>
                             <div class="ph-sub">{{ $d->translatedFormat('l') }}</div>
                         </td>
-                        @foreach (['Langsung IFM', 'Langsung Manual', 'Langsung Packing'] as $k)
+                        @foreach (\App\Services\Manajemen\PayrollHarianService::LANGSUNG as $k)
                             <td>{!! $sel($h['kel'][$k], $h['tanggal'], $k) !!}</td>
                         @endforeach
                         <td class="ph-total-col">{!! $sel($h['langsung'], $h['tanggal'], 'langsung') !!}</td>
@@ -117,13 +118,13 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="fp-empty">Belum ada data absensi bergaji pada {{ $namaPeriode }}.</td>
+                        <td colspan="9" class="fp-empty">Belum ada data absensi bergaji pada {{ $namaPeriode }}.</td>
                     </tr>
                 @endforelse
                 @if (count($hari) > 0)
                     <tr class="ph-total-row">
                         <td>TOTAL {{ strtoupper($namaPeriode) }}</td>
-                        @foreach (['Langsung IFM', 'Langsung Manual', 'Langsung Packing'] as $k)
+                        @foreach (\App\Services\Manajemen\PayrollHarianService::LANGSUNG as $k)
                             <td>{!! $sel($total['kel'][$k]) !!}</td>
                         @endforeach
                         <td>{!! $sel($total['langsung']) !!}</td>

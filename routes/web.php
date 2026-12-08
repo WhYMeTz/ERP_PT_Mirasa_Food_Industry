@@ -59,6 +59,8 @@ use App\Http\Controllers\Manajemen\KodeShiftController;
 use App\Http\Controllers\Manajemen\MultiPayrollController;
 use App\Http\Controllers\Manajemen\WhatsAppWebhookController;
 use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\MasterData\SupplierImportExportController;
+use App\Http\Controllers\MasterData\CustomerImportExportController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -189,12 +191,24 @@ Route::middleware('auth')->group(function () {
 
     // Master Supplier
     Route::resource('master-jenis-supplier', JenisSupplierController::class)->names('master.jenis_supplier');
+    Route::middleware('role:SUPERADMIN,PURCHASING')->group(function () {
+        Route::get('master-supplier/export', [SupplierImportExportController::class, 'export']);
+        Route::get('master-supplier/template', [SupplierImportExportController::class, 'template']);
+        Route::post('master-supplier/import', [SupplierImportExportController::class, 'import']);
+    });
+
     Route::resource('master-supplier', SupplierController::class)
         ->names('master.supplier')
         ->middleware('role:SUPERADMIN,PURCHASING');
+    Route::post('master-supplier/jenis', [SupplierController::class, 'storeJenis'])
+        ->middleware('role:SUPERADMIN,PURCHASING');
 
     // Master Customer
+    Route::get('master-customer/export', [CustomerImportExportController::class, 'export']);
+    Route::get('master-customer/template', [CustomerImportExportController::class, 'template']);
+    Route::post('master-customer/import', [CustomerImportExportController::class, 'import']);
     Route::resource('master-customer', CustomerController::class)->names('master.customer');
+    
 
     // Master Karyawan
     // Rute Master data karyawan

@@ -286,8 +286,9 @@ class AbsensiService
     }
     private static function istirahatBawaan(MstKodeShift $s, Carbon $tgl): float
     {
+        // Jumat memakai istirahat default (1 jam) seperti hari biasa; istirahat_jumat di Kode Shift tidak dipakai lagi.
+        // Hanya Sabtu yang punya istirahat khusus.
         $khusus = match ($tgl->dayOfWeek) {
-            Carbon::FRIDAY   => $s->istirahat_jumat,
             Carbon::SATURDAY => $s->istirahat_sabtu,
             default          => null,
         };

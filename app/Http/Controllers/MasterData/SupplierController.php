@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\StoreJenisSupplierRequest;
+use App\Models\MasterData\MstJenisSupplier;
+use App\Models\MasterData\MstSupplier;
 use App\Http\Requests\MasterData\StoreSupplierRequest;
 use App\Http\Requests\MasterData\UpdateSupplierRequest;
 use App\Services\Common\CodeGeneratorService;
@@ -26,7 +29,9 @@ class SupplierController extends Controller
         $perPage = (int) $request->input('per_page', 15);
         $search = $request->input('search');
 
-        $suppliers = $this->supplierService->getAllPaginated($perPage, $search);
+        $suppliers = $this->supplierService->getAllPaginated($perPage, $search, $request->only(['jenis', 'kota', 'top']));
+        $kotaList = MstSupplier::active()->whereNotNull('kota_nm')->distinct()->orderBy('kota_nm')->pluck('kota_nm');
+        $topList = MstSupplier::active()->whereNotNull('top_hari')->distinct()->orderBy('top_hari')->pluck('top_hari');
         $jenisSupplierList = $this->jenisSupplierService->getAllActive();
         $nextSupplierCode = $this->codeGeneratorService->generateSupplierCode();
 
@@ -39,7 +44,7 @@ class SupplierController extends Controller
             ]);
         }
 
-        return view('master_data.supplier.index', compact('suppliers', 'search', 'jenisSupplierList', 'nextSupplierCode'));
+        return view('master_data.supplier.index', compact('suppliers', 'search', 'jenisSupplierList', 'nextSupplierCode', 'kotaList', 'topList'));
     }
 
     public function store(StoreSupplierRequest $request): RedirectResponse|JsonResponse
@@ -59,6 +64,15 @@ class SupplierController extends Controller
         return redirect()
             ->route('master.supplier.index')
             ->with('success', 'Data supplier berhasil disimpan.');
+    }
+
+    public function storeJenis(StoreJenisSupplierRequest $request): JsonResponse
+    {
+        abort_unless($request->user()->canCreateMasterSupplier() || $request->user()->canEditMasterSupplier(), 403, 'Anda tidak memiliki hak akses untuk menambah jenis supplier.');
+
+        $jenis = MstJenisSupplier::create($request->validated() + ['active_st' => true, 'deleted_st' => false]);
+
+        return response()->json(['status' => 'success', 'data' => $jenis], 201);
     }
 
     public function update(UpdateSupplierRequest $request, int $id): RedirectResponse|JsonResponse

@@ -3,6 +3,7 @@
 namespace App\Services\MasterData;
 
 use App\Models\MasterData\MstCustomer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,11 @@ use Illuminate\Support\Facades\DB;
 class CustomerService
 {
     public function getAllPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    {
+        return $this->filteredQuery($search)->orderBy('customer_id', 'asc')->paginate($perPage);
+    }
+
+    public function filteredQuery(?string $search = null): Builder
     {
         $query = MstCustomer::active();
 
@@ -25,7 +31,7 @@ class CustomerService
             });
         }
 
-        return $query->orderBy('customer_id', 'asc')->paginate($perPage);
+        return $query;
     }
 
     public function getById(int $id): MstCustomer

@@ -28,22 +28,6 @@
                 </p>
             </div>
         </div>
-
-        {{-- Switcher Pilihan Input HPP: Dapur (WIP Curah) vs Pengemasan (FG) --}}
-        <div style="margin-top: 1rem; background: #f1f5f9; padding: 4px; border-radius: 8px; display: inline-flex; border: 1.5px solid #e2e8f0; gap: 4px;">
-            <a href="{{ route('produksi.hpp.create') }}" 
-               style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 700; text-decoration: none; background: #ffffff; color: #0284c7; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #bae6fd;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                <span>1. HPP Olahan Dapur (Curah WIP)</span>
-            </a>
-            <a href="{{ route('produksi.packaging.hpp.create') }}" 
-               style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 600; text-decoration: none; color: #64748b; background: transparent; transition: all 0.15s ease;"
-               onmouseover="this.style.color='#059669'; this.style.background='#f8fafc';"
-               onmouseout="this.style.color='#64748b'; this.style.background='transparent';">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                <span>2. HPP Pengemasan (Barang Jadi FG)</span>
-            </a>
-        </div>
     </div>
 
     @if(session('warning'))
@@ -137,11 +121,11 @@
                             </div>
                             <div class="spk-param-item">
                                 <span class="spk-param-label">Total Hasil Olahan WIP</span>
-                                <span class="spk-param-value" id="pvWipQty" style="color: #059669;">0 kg</span>
+                                <span class="spk-param-value" id="pvWipQty" style="color: #0f172a;">0 kg</span>
                             </div>
                             <div class="spk-param-item">
                                 <span class="spk-param-label">Rendemen Penggorengan</span>
-                                <span class="spk-param-value" id="pvRendemen" style="color: #0284c7;">0,00 %</span>
+                                <span class="spk-param-value" id="pvRendemen" style="color: #0f172a;">0,00 %</span>
                             </div>
                         </div>
                     </div>
@@ -199,7 +183,7 @@
                     <div class="spk-loading-spinner">
                         <svg class="spin-svg" width="22" height="22" viewBox="0 0 24 24" fill="none">
                             <circle cx="12" cy="12" r="10" stroke="#cbd5e1" stroke-width="3"></circle>
-                            <path fill="#059669" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            <path fill="#0f172a" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
                     </div>
                     <div class="spk-loading-content">
@@ -234,7 +218,7 @@
                             <span style="font-size: 0.75rem; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.55rem; border-radius: 4px; font-weight: 600;">
                                 Sesuai Dokumen Gudang (Read-Only)
                             </span>
-                            <span id="badgeTotalBahanNilaiHpp" style="font-size: 0.75rem; font-weight: 700; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.2rem 0.6rem; border-radius: 4px;">
+                            <span id="badgeTotalBahanNilaiHpp" style="font-size: 0.75rem; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.6rem; border-radius: 4px;">
                                 <span id="lblBppbTotal">Total: Rp 0</span>
                             </span>
                         </div>
@@ -245,14 +229,14 @@
                         <table class="table-pemakaian" style="width: 100%; border-collapse: collapse; font-size: 0.875rem; table-layout: fixed;" id="tableBppbHpp">
                             <thead>
                                 <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1; color: #334155; font-weight: 700; font-size: 0.825rem; text-transform: uppercase; letter-spacing: 0.03em;">
-                                    <th style="padding: 0.75rem 0.5rem; width: 5%; text-align: center; vertical-align: middle;">No</th>
-                                    <th style="padding: 0.75rem 0.5rem; width: 14%; text-align: center; vertical-align: middle;">Kategori</th>
-                                    <th style="padding: 0.75rem 0.5rem; width: 13%; text-align: center; vertical-align: middle;">Kode Barang</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 22%; text-align: left; vertical-align: middle;">Nama Bahan Baku</th>
-                                    <th style="padding: 0.75rem 0.5rem; width: 12%; text-align: center; vertical-align: middle;">Batch Gudang</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 11%; text-align: right; vertical-align: middle;">Qty Keluar</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 11%; text-align: right; vertical-align: middle;">Harga Satuan</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 12%; text-align: right; vertical-align: middle;">Subtotal Nilai</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 4%; text-align: center; vertical-align: middle;">No</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 15%; text-align: center; vertical-align: middle;">Kategori</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Kode Barang</th>
+                                    <th style="padding: 0.75rem 0.85rem; width: 21%; text-align: left; vertical-align: middle;">Nama Bahan Baku</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Batch Gudang</th>
+                                    <th style="padding: 0.75rem 0.85rem; width: 14%; text-align: right; vertical-align: middle; white-space: nowrap;">Qty Keluar</th>
+                                    <th style="padding: 0.75rem 0.85rem; width: 11%; text-align: right; vertical-align: middle; white-space: nowrap;">Harga Satuan</th>
+                                    <th style="padding: 0.75rem 0.85rem; width: 13%; text-align: right; vertical-align: middle; white-space: nowrap;">Subtotal Nilai</th>
                                 </tr>
                             </thead>
                             <tbody id="pemakaianTableBody">
@@ -267,13 +251,13 @@
                                     <td colspan="5" style="padding: 0.85rem 1rem; text-align: right; vertical-align: middle; color: #1e293b; font-size: 0.875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                                         Total Akumulasi Bahan Terpakai:
                                     </td>
-                                    <td id="tfootTotalBppbQty" style="padding: 0.85rem 0.85rem; text-align: right; vertical-align: middle; color: #0284c7; font-size: 0.925rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                                    <td id="tfootTotalBppbQty" style="padding: 0.85rem 0.85rem; text-align: right; vertical-align: middle; color: #0f172a; font-size: 0.925rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                                         0,00 KG
                                     </td>
                                     <td style="padding: 0.85rem 0.5rem; text-align: center; vertical-align: middle; color: #64748b; font-size: 0.85rem; font-weight: 600; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                                         Estimasi
                                     </td>
-                                    <td id="lblSubtotalPemakaian" style="padding: 0.85rem 0.85rem; text-align: right; vertical-align: middle; color: #0284c7; font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                                    <td id="lblSubtotalPemakaian" style="padding: 0.85rem 0.85rem; text-align: right; vertical-align: middle; color: #0f172a; font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                                         Rp 0
                                     </td>
                                 </tr>

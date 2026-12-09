@@ -118,8 +118,10 @@
         const items = cfg.outputItems || [];
         const item = items.find(it => String(it.output_id) === String(outId));
         const input = document.getElementById('input_adj_output_' + outId);
-        if (input && item) {
-            input.value = parseFloat(item.qty_kg).toFixed(2);
+        const hppInput = document.getElementById('input_adj_hpp_' + outId);
+        if (item) {
+            if (input) input.value = parseFloat(item.qty_kg).toFixed(2);
+            if (hppInput && item.hpp_satuan !== undefined) hppInput.value = parseFloat(item.hpp_satuan).toFixed(2);
             recalculateHppSimulation();
         }
     }
@@ -164,7 +166,7 @@
             }
         });
 
-        // 2. Reset Output WIP Items
+        // 2. Reset Output WIP Items (Qty & HPP Satuan)
         const items = cfg.outputItems || [];
         document.querySelectorAll('.adj-calc-output-qty').forEach(input => {
             const outId = input.getAttribute('data-out-id');
@@ -175,6 +177,13 @@
                 }
             } else if (input.id === 'input_adj_total_wip_qty') {
                 input.value = parseFloat(cfg.totalWipQty || 0).toFixed(2);
+            }
+        });
+        document.querySelectorAll('.adj-calc-output-hpp').forEach(input => {
+            const outId = input.getAttribute('data-out-id');
+            const item = items.find(it => String(it.output_id) === String(outId));
+            if (item && item.hpp_satuan !== undefined) {
+                input.value = parseFloat(item.hpp_satuan).toFixed(2);
             }
         });
 
@@ -233,8 +242,10 @@
         let deltaTotal = 0;
         let changedCount = 0;
 
-        // --- A. KOREKSI KUANTITAS OUTPUT HASIL PRODUKSI (WIP) ---
+        // --- A. KOREKSI KUANTITAS & HPP SATUAN OUTPUT HASIL PRODUKSI (WIP) ---
         let newTotalWip = 0;
+        let totalAlokasiHpp = 0;
+        let hppExplicitChanged = false;
         const outputInputs = document.querySelectorAll('.adj-calc-output-qty[data-out-id]');
         const singleWipInput = document.getElementById('input_adj_total_wip_qty');
         const items = cfg.outputItems || [];
@@ -247,7 +258,19 @@
                 const initialQty = item ? parseFloat(item.qty_kg) : newQty;
                 const deltaOut = newQty - initialQty;
 
+                const hppInput = document.getElementById('input_adj_hpp_' + outId);
+                const newHppRow = hppInput ? (parseFloat(hppInput.value) || 0) : (item ? parseFloat(item.hpp_satuan || 0) : 0);
+                const initialHppRow = item ? parseFloat(item.hpp_satuan || 0) : newHppRow;
+                const deltaHppRow = newHppRow - initialHppRow;
+                const rowAlokasi = Math.round(newQty * newHppRow);
+
                 newTotalWip += newQty;
+                totalAlokasiHpp += rowAlokasi;
+
+                const alokasiLbl = document.getElementById('lbl_adj_alokasi_' + outId);
+                if (alokasiLbl) {
+                    alokasiLbl.textContent = 'Rp ' + formatRupiahWhole(rowAlokasi);
+                }
 
                 const badge = document.getElementById('badge_delta_output_' + outId);
                 const resetBtn = document.getElementById('btn_reset_output_' + outId);
@@ -259,18 +282,26 @@
                     } else if (deltaOut < -0.001) {
                         badge.className = 'adj-variance-badge adj-variance-down';
                         badge.textContent = '-' + formatQty(Math.abs(deltaOut), 2) + ' Kg';
+                    } else if (Math.abs(deltaHppRow) > 0.01) {
+                        badge.className = deltaHppRow > 0 ? 'adj-variance-badge adj-variance-up' : 'adj-variance-badge adj-variance-down';
+                        badge.textContent = (deltaHppRow > 0 ? '+' : '-') + 'Rp ' + formatRupiahWhole(Math.abs(deltaHppRow));
                     } else {
                         badge.className = 'adj-variance-badge adj-variance-zero';
                         badge.textContent = '0 Kg';
                     }
                 }
 
+                const rowChanged = Math.abs(deltaOut) > 0.001 || Math.abs(deltaHppRow) > 0.01;
                 if (resetBtn) {
-                    resetBtn.style.display = Math.abs(deltaOut) > 0.001 ? 'inline-flex' : 'none';
+                    resetBtn.style.display = rowChanged ? 'inline-flex' : 'none';
                 }
 
                 if (Math.abs(deltaOut) > 0.001) {
                     changedCount++;
+                }
+                if (Math.abs(deltaHppRow) > 0.01) {
+                    changedCount++;
+                    hppExplicitChanged = true;
                 }
             });
         } else if (singleWipInput) {
@@ -480,9 +511,37 @@
 
         // --- E. KALKULASI TOTAL BIAYA & HPP PER KG BARU ---
         const biayaBaru = Math.round((biayaAwal + deltaTotal) * 100) / 100;
+        window._adjLastBiayaBaru = biayaBaru;
         const hppBaru = newTotalWip > 0 ? Math.round((biayaBaru / newTotalWip) * 100) / 100 : 0;
         const deltaHpp = Math.round((hppBaru - hppAwal) * 100) / 100;
         const totalValuasiDampak = Math.round(deltaHpp * newTotalWip);
+
+        // Update Ringkasan Balance Alokasi HPP per Varian
+        const alokasiTotalEl = document.getElementById('summaryTotalAlokasiHppText');
+        const alokasiBalanceBadge = document.getElementById('summaryAlokasiBalanceBadge');
+        const alokasiTolerance = Math.max(100, outputInputs.length * 25);
+        const alokasiSelisih = Math.round(totalAlokasiHpp - biayaBaru);
+        window._adjHppExplicitChanged = hppExplicitChanged;
+        window._adjHppSelisih = alokasiSelisih;
+        window._adjHppTolerance = alokasiTolerance;
+
+        if (alokasiTotalEl) {
+            alokasiTotalEl.textContent = 'Rp ' + formatRupiahWhole(totalAlokasiHpp);
+        }
+        if (alokasiBalanceBadge && outputInputs.length > 0) {
+            if (Math.abs(alokasiSelisih) <= alokasiTolerance) {
+                alokasiBalanceBadge.style.background = '#ecfdf5';
+                alokasiBalanceBadge.style.color = '#059669';
+                alokasiBalanceBadge.style.borderColor = '#a7f3d0';
+                alokasiBalanceBadge.textContent = '✓ Balance';
+            } else {
+                alokasiBalanceBadge.style.background = '#fef2f2';
+                alokasiBalanceBadge.style.color = '#dc2626';
+                alokasiBalanceBadge.style.borderColor = '#fecaca';
+                const sign = alokasiSelisih > 0 ? '+' : '-';
+                alokasiBalanceBadge.textContent = 'Selisih ' + sign + 'Rp ' + formatRupiahWhole(Math.abs(alokasiSelisih));
+            }
+        }
 
         // Update panel ringkasan eksekutif & tabel footer
         const hppEl = document.getElementById('simulasiHppBaruText');
@@ -579,9 +638,25 @@
             input.addEventListener('change', recalculateHppSimulation);
         });
 
-        // Event input real-time untuk kuantitas output hasil produksi
+        // Event input real-time untuk kuantitas & HPP satuan output hasil produksi
         document.querySelectorAll('.adj-calc-output-qty').forEach(input => {
             input.addEventListener('input', recalculateHppSimulation);
+            input.addEventListener('change', recalculateHppSimulation);
+        });
+        document.querySelectorAll('.adj-calc-output-hpp').forEach(input => {
+            input.addEventListener('focus', function () {
+                if (this.value === '0') this.value = '';
+            });
+            input.addEventListener('input', function () {
+                if (/^0+\d/.test(this.value)) {
+                    this.value = this.value.replace(/^0+(?=\d)/, '');
+                }
+                recalculateHppSimulation();
+            });
+            input.addEventListener('blur', function () {
+                if (this.value.trim() === '') this.value = '0';
+                recalculateHppSimulation();
+            });
             input.addEventListener('change', recalculateHppSimulation);
         });
 
@@ -610,36 +685,254 @@
         // Trigger kalkulasi awal untuk konsistensi nilai awal
         recalculateHppSimulation();
 
-        // Validasi Submit Form
+        // Validasi & Konfirmasi Submit Form
         const form = document.getElementById('formAdjustHppWorksheet');
+        let isConfirmedAdjustSubmit = false;
+
+        window.closeConfirmAdjustModal = function () {
+            const modal = document.getElementById('modalConfirmAdjustHpp');
+            if (modal) modal.style.display = 'none';
+        };
+
+        window.proceedConfirmAdjustSubmit = function () {
+            if (!form) return;
+            const confirmBtn = document.getElementById('btnConfirmAdjustSubmit');
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = 'Menyimpan...';
+            }
+            const submitBtn = document.getElementById('btnSubmitAdjust');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `
+                    <svg class="animate-spin" width="16" height="16" fill="none" viewBox="0 0 24 24" style="margin-right: 6px; display: inline-block;">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>Menyimpan Berita Acara...</span>
+                `;
+            }
+            isConfirmedAdjustSubmit = true;
+            form.submit();
+        };
+
+        const confirmModalEl = document.getElementById('modalConfirmAdjustHpp');
+        if (confirmModalEl) {
+            confirmModalEl.addEventListener('click', function (ev) {
+                if (ev.target === confirmModalEl) window.closeConfirmAdjustModal();
+            });
+            document.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Escape' && confirmModalEl.style.display === 'flex') {
+                    window.closeConfirmAdjustModal();
+                }
+            });
+        }
+
+        // Helper Validasi Inline & Toast (Identik dengan Penerimaan Barang)
+        function clearAdjFieldError(el) {
+            if (!el) return;
+            el.classList.remove('po-input-error');
+            if (el.nextElementSibling && el.nextElementSibling.classList.contains('po-field-error-msg')) {
+                el.nextElementSibling.remove();
+            }
+        }
+
+        function applyAdjFieldError(el, message) {
+            if (!el) return;
+            el.classList.add('po-input-error');
+            let msgEl = el.nextElementSibling;
+            if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+                msgEl = document.createElement('div');
+                msgEl.className = 'po-field-error-msg';
+                el.insertAdjacentElement('afterend', msgEl);
+            }
+            msgEl.textContent = message;
+
+            const clearHandler = function () {
+                clearAdjFieldError(el);
+                el.removeEventListener('input', clearHandler);
+                el.removeEventListener('change', clearHandler);
+            };
+            el.addEventListener('input', clearHandler);
+            el.addEventListener('change', clearHandler);
+        }
+
+        function showAdjValidationToast(errors) {
+            if (typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: 'error',
+                    title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+                    items: errors,
+                    duration: 7000
+                });
+            } else {
+                alert(errors.join('\n'));
+            }
+        }
+
         if (form) {
             form.addEventListener('submit', function (e) {
+                if (isConfirmedAdjustSubmit) return true;
+
                 const alasanInput = document.getElementById('alasan_txt');
+                clearAdjFieldError(alasanInput);
+
+                const errors = [];
+                const fieldsToMark = [];
                 const alasanVal = alasanInput ? alasanInput.value.trim() : '';
 
-                if (alasanVal.length < 5) {
-                    e.preventDefault();
-                    alert('Mohon isi Alasan Penyesuaian / Dasar Dokumen minimal 5 karakter untuk kelengkapan audit trail akuntansi.');
+                if (alasanVal.length === 0) {
+                    const msg = 'Alasan Penyesuaian / Dasar Otorisasi wajib diisi.';
+                    errors.push(msg);
                     if (alasanInput) {
-                        alasanInput.focus();
+                        applyAdjFieldError(alasanInput, msg);
+                        fieldsToMark.push(alasanInput);
+                    }
+                } else if (alasanVal.length < 5) {
+                    const msg = 'Alasan Penyesuaian / Dasar Otorisasi wajib diisi minimal 5 karakter.';
+                    errors.push(msg);
+                    if (alasanInput) {
+                        applyAdjFieldError(alasanInput, msg);
+                        fieldsToMark.push(alasanInput);
+                    }
+                }
+
+                if (errors.length > 0) {
+                    e.preventDefault();
+                    showAdjValidationToast(errors);
+                    if (fieldsToMark.length > 0) {
+                        try {
+                            fieldsToMark[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            fieldsToMark[0].focus();
+                        } catch (err) {}
                     }
                     return false;
                 }
 
-                const submitBtn = document.getElementById('btnSubmitAdjust');
-                if (submitBtn) {
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = `
-                        <svg class="animate-spin" width="16" height="16" fill="none" viewBox="0 0 24 24" style="margin-right: 6px; display: inline-block;">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <span>Menyimpan Berita Acara...</span>
-                    `;
+                // Tampilkan modal konfirmasi sebelum submit resmi (dengan peringatan opsional jika HPP belum Balance)
+                e.preventDefault();
+                const countTxt = document.getElementById('adjCountBadge')?.textContent || '0 Parameter Diubah';
+                const totalBiayaTxt = document.getElementById('simulasiTotalBiayaBaruText')?.textContent || 'Rp 0';
+                const totalAlokasiTxt = document.getElementById('summaryTotalAlokasiHppText')?.textContent || totalBiayaTxt;
+                const hppBaruTxt = document.getElementById('simulasiHppBaruText')?.textContent || 'Rp 0';
+
+                const elCount = document.getElementById('confirmAdjChangedCount');
+                const elTotal = document.getElementById('confirmAdjTotalBiaya');
+                const elAlokasi = document.getElementById('confirmAdjTotalAlokasi');
+                const elHpp = document.getElementById('confirmAdjHppPerKg');
+                const selisihRow = document.getElementById('confirmAdjSelisihRow');
+                const selisihVal = document.getElementById('confirmAdjSelisihVal');
+                const warnTxt = document.getElementById('confirmAdjBalanceWarningText');
+                const cancelBtn = document.getElementById('btnCancelConfirmAdjust');
+                const confirmBtn = document.getElementById('btnConfirmAdjustSubmit');
+
+                if (elCount) elCount.textContent = countTxt;
+                if (elTotal) elTotal.textContent = totalBiayaTxt;
+                if (elAlokasi) elAlokasi.textContent = totalAlokasiTxt;
+                if (elHpp) elHpp.textContent = hppBaruTxt + ' / kg';
+
+                const isUnbalanced = window._adjHppExplicitChanged && Math.abs(window._adjHppSelisih || 0) > (window._adjHppTolerance || 100);
+                if (isUnbalanced) {
+                    const sign = (window._adjHppSelisih || 0) > 0 ? '+' : '-';
+                    if (selisihRow) selisihRow.style.display = 'flex';
+                    if (selisihVal) selisihVal.textContent = sign + 'Rp ' + formatRupiahWhole(Math.abs(window._adjHppSelisih));
+                    if (warnTxt) {
+                        warnTxt.textContent = 'Alokasi HPP memiliki selisih terhadap total biaya. Anda dapat kembali untuk menyeimbangkan, atau tetap melanjutkan penyimpanan sesuai nilai yang diinput.';
+                    }
+                    if (cancelBtn) cancelBtn.textContent = 'Kembali & Periksa';
+                    if (confirmBtn) confirmBtn.textContent = 'Tetap Simpan';
+                } else {
+                    if (selisihRow) selisihRow.style.display = 'none';
+                    if (warnTxt) {
+                        warnTxt.textContent = 'Perubahan akan memperbarui Lembar HPP dan Kartu Stok Batch Gudang secara otomatis.';
+                    }
+                    if (cancelBtn) cancelBtn.textContent = 'Batal';
+                    if (confirmBtn) confirmBtn.textContent = 'Simpan & Terapkan';
                 }
+
+                if (confirmModalEl) {
+                    confirmModalEl.style.display = 'flex';
+                }
+                return false;
             });
         }
     });
+    // Helper Toolbar Alokasi HPP Satuan pada Halaman Adjustment
+    function getAdjOutputRowsData() {
+        const rows = Array.from(document.querySelectorAll('.adj-output-row[data-out-id]'));
+        return rows.map(tr => {
+            const outId = tr.getAttribute('data-out-id');
+            const isKw2 = tr.getAttribute('data-is-kw2') === '1';
+            const isAfkir = tr.getAttribute('data-is-afkir') === '1';
+            const qtyInput = document.getElementById('input_adj_output_' + outId);
+            const hppInput = document.getElementById('input_adj_hpp_' + outId);
+            return {
+                outId,
+                isKw2,
+                isAfkir,
+                qty: qtyInput ? (parseFloat(qtyInput.value) || 0) : 0,
+                hppInput,
+            };
+        });
+    }
+
+    window.adjApplyBagiRata = function () {
+        const items = getAdjOutputRowsData();
+        const totalBiaya = window._adjLastBiayaBaru || 0;
+        const totalQty = items.reduce((s, it) => s + it.qty, 0);
+        if (totalQty <= 0 || totalBiaya <= 0) return;
+        const avgHpp = Math.round((totalBiaya / totalQty) * 100) / 100;
+        items.forEach(it => {
+            if (it.hppInput) it.hppInput.value = avgHpp;
+        });
+        recalculateHppSimulation();
+    };
+
+    window.adjApplyHitungSisa = function () {
+        const items = getAdjOutputRowsData();
+        const totalBiaya = window._adjLastBiayaBaru || 0;
+        const utama = items.filter(it => !it.isKw2);
+        const kw2 = items.filter(it => it.isKw2);
+        const utamaQty = utama.reduce((s, it) => s + it.qty, 0);
+        if (utamaQty <= 0 || totalBiaya <= 0) return;
+        const kw2Nilai = kw2.reduce((s, it) => {
+            const h = it.isAfkir ? 0 : (parseFloat(it.hppInput?.value) || 0);
+            if (it.hppInput && it.isAfkir) it.hppInput.value = 0;
+            return s + Math.round(it.qty * h);
+        }, 0);
+        const sisaBiaya = Math.max(0, totalBiaya - kw2Nilai);
+        const utamaHpp = Math.round((sisaBiaya / utamaQty) * 100) / 100;
+        utama.forEach(it => {
+            if (it.hppInput) it.hppInput.value = utamaHpp;
+        });
+        recalculateHppSimulation();
+    };
+
+    window.adjApplyRasioUtama = function () {
+        const items = getAdjOutputRowsData();
+        const totalBiaya = window._adjLastBiayaBaru || 0;
+        const factor = Math.max(1, parseFloat(document.getElementById('adjFactorMultiplier')?.value) || 2.5);
+        const utama = items.filter(it => !it.isKw2);
+        const kw2 = items.filter(it => it.isKw2 && !it.isAfkir);
+        const afkir = items.filter(it => it.isAfkir);
+        const utamaQty = utama.reduce((s, it) => s + it.qty, 0);
+        const kw2Qty = kw2.reduce((s, it) => s + it.qty, 0);
+        if (utamaQty <= 0 || totalBiaya <= 0) return;
+
+        afkir.forEach(it => { if (it.hppInput) it.hppInput.value = 0; });
+
+        const weightedKg = (utamaQty * factor) + kw2Qty;
+        const baseKw2 = weightedKg > 0 ? (totalBiaya / weightedKg) : 0;
+        const kw2Hpp = Math.round(baseKw2 * 100) / 100;
+        const utamaHpp = kw2Qty > 0
+            ? Math.round((baseKw2 * factor) * 100) / 100
+            : Math.round((totalBiaya / utamaQty) * 100) / 100;
+
+        kw2.forEach(it => { if (it.hppInput) it.hppInput.value = kw2Hpp; });
+        utama.forEach(it => { if (it.hppInput) it.hppInput.value = utamaHpp; });
+        recalculateHppSimulation();
+    };
+
     // Helper template alasan cepat untuk memudahkan staf audit dan operasional
     window.setAdjTemplate = function (type) {
         const textarea = document.getElementById('alasan_txt');
@@ -658,6 +951,10 @@
 
         if (templateText) {
             textarea.value = templateText;
+            textarea.classList.remove('po-input-error');
+            if (textarea.nextElementSibling && textarea.nextElementSibling.classList.contains('po-field-error-msg')) {
+                textarea.nextElementSibling.remove();
+            }
             textarea.focus();
         }
     };

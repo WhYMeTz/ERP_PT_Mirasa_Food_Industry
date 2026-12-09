@@ -4,6 +4,33 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-show.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-show.css')) }}">
+    <style>
+        .pkg-print-only { display: none; }
+        @media print {
+            @page { size: A4 portrait; margin: 0 !important; }
+            html, body, main, .main-content, .content-wrapper, .page-content, .app-main { background: #ffffff !important; color: #000000 !important; font-family: 'Helvetica', 'Arial', sans-serif !important; font-size: 8.5pt !important; line-height: 1.35 !important; margin: 0 !important; padding: 0 !important; padding-top: 0 !important; margin-top: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            header, nav, footer, .sidebar, .topbar, .app-header, .main-navbar, .no-print, .pkg-web-view { display: none !important; }
+            .pkg-print-only { display: block !important; width: 100% !important; box-sizing: border-box !important; margin: 0 !important; padding: 5mm 10mm 16mm 10mm !important; color: #000000 !important; font-family: 'Helvetica', 'Arial', sans-serif !important; }
+            .pkg-print-only table.pkg-kop-table, .pkg-print-only table.pkg-kop-table > tbody > tr > td { border: none !important; }
+            .packaging-show-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+            .pkg-kop-divider { border-top: 2.5px solid #000000; border-bottom: 1px solid #000000; height: 2px; box-sizing: content-box !important; margin: 4px 0 8px 0; }
+            .pkg-doc-banner { text-align: center; margin-bottom: 10px; }
+            .pkg-doc-title { font-size: 11.5pt; font-weight: 800; letter-spacing: 0.6px; color: #000000; text-transform: uppercase; border-bottom: 1.5px solid #000000; display: inline-block; padding-bottom: 2px; }
+            .pkg-print-meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8pt; }
+            .pkg-print-meta td { border: 1px solid #94a3b8; padding: 3.5px 6px; vertical-align: top; }
+            .pkg-print-meta .pm-lbl { width: 18%; background: #f8fafc; font-weight: 700; color: #0f172a; }
+            .pkg-print-meta .pm-val { width: 32%; color: #000000; }
+            .pkg-print-sec-title { font-size: 8.5pt; font-weight: 800; color: #000000; text-transform: uppercase; margin: 10px 0 4px 0; letter-spacing: 0.2px; }
+            .pkg-print-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; margin-bottom: 8px; }
+            .pkg-print-table th { border: 1px solid #000000; background: #f1f5f9; color: #000000; font-weight: 700; padding: 4px 5px; text-align: left; }
+            .pkg-print-table td { border: 1px solid #000000; padding: 3.5px 5px; color: #000000; vertical-align: top; }
+            .pkg-print-table tfoot td { background: #f8fafc; font-weight: 700; }
+            .pkg-print-ttd { width: 100%; margin-top: 22px; margin-bottom: 18px; border-collapse: collapse; page-break-inside: avoid; }
+            .pkg-print-ttd td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 6px; border: none; }
+            .pkg-ttd-box { border: 1px dashed #64748b; border-radius: 5px; padding: 8px 10px; background: #ffffff; }
+            .pkg-print-footer { position: fixed; bottom: 8mm; left: 10mm; right: 10mm; border-top: 1px solid #cbd5e1; padding-top: 4px; font-size: 7pt; color: #94a3b8; display: flex; justify-content: space-between; background: #ffffff; }
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -40,22 +67,242 @@
     @endphp
 
     {{-- ═════════════════════════════════════════════════════════════════ --}}
-    {{-- KOP SURAT RESMI CETAK GUDANG & OPERASIONAL (PRINT-ONLY)            --}}
+    {{-- DOKUMEN CETAK RESMI (STANDAR HACCP / ISO SAMA DENGAN PRODUKSI)    --}}
     {{-- ═════════════════════════════════════════════════════════════════ --}}
-    <div class="print-only" style="margin-bottom: 1.5rem; border-bottom: 2px solid #0f172a; padding-bottom: 0.75rem;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0;">PT. MIRASA FOOD INDUSTRY</h2>
-                <p style="font-size: 0.75rem; color: #475569; margin: 0.2rem 0 0 0;">
-                    Pabrik Pengolahan F&amp;B Singkong &bull; Jl. Munggur No. 2 Ambartawang, Magelang
-                </p>
-            </div>
-            <div style="text-align: right;">
-                <strong style="font-size: 1.05rem; color: #059669; display: block;">SURAT BUKTI HASIL PENGEMASAN &amp; SERAH TERIMA GUDANG FG</strong>
-                <span style="font-family: monospace; font-size: 0.9rem; font-weight: 700;">{{ $header->pack_no }}</span>
-            </div>
+    @php
+        $printStatusLabel = $header->status_cd === 'VOID'
+            ? 'DIBATALKAN (VOID)'
+            : (($header->verif_status ?? '') === 'REVISI'
+                ? 'PERLU CEK ULANG'
+                : ($header->status_cd === 'PENDING_VERIF' ? 'MENUNGGU GUDANG FG' : 'TERVERIFIKASI GUDANG FG'));
+        $printSelisihKtn = $header->qty_terima_gudang !== null ? (float) ($header->selisih_karton ?? 0) : null;
+        $printLeaderName = $header->karyawan?->karyawan_nm ?: ($header->operator_nama ?: ($header->created_by ?: 'Operator Kemas'));
+    @endphp
+    <div class="pkg-print-only">
+        {{-- KOP RESMI PT MIRASA FOOD INDUSTRY --}}
+        <table class="pkg-kop-table" style="width: 100%; border-collapse: collapse; margin-bottom: 4px;">
+            <tr>
+                <td style="width: 75px; vertical-align: middle; text-align: center; padding-right: 12px;">
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo Cap Payung" style="width: 48px; height: auto; display: block; margin: 0 auto 3px auto;">
+                    <div style="font-family: Arial, Helvetica, sans-serif; font-size: 5pt; font-weight: 800; color: #dc2626; letter-spacing: 0.3px; text-align: center; white-space: nowrap;">ENAK &bull; GURIH &bull; LEZAT</div>
+                </td>
+                <td style="vertical-align: middle; text-align: left; padding: 0;">
+                    <div style="font-size: 13pt; font-weight: 800; color: #000000; letter-spacing: 0.5px; font-family: 'Arial', sans-serif; line-height: 1.25; margin-bottom: 2px;">PT. MIRASA FOOD INDUSTRY</div>
+                    <div style="font-size: 7.5pt; font-weight: 700; color: #0f172a; line-height: 1.25; margin-bottom: 1px;">Pabrik Pengolahan Aneka Keripik Singkong &amp; Makanan Ringan</div>
+                    <div style="font-size: 7pt; color: #334155; line-height: 1.25; margin-bottom: 1px;">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang, Jawa Tengah 56512</div>
+                    <div style="font-size: 6.8pt; color: #475569; line-height: 1.25;">Telp: (0293) 3288554, 3288556 &bull; Email: mirasa_food@yahoo.co.id</div>
+                </td>
+                <td style="width: 255px; text-align: right; vertical-align: middle;">
+                    <table style="width: 100%; border: 1.5px solid #000000; border-collapse: collapse; font-size: 6.8pt; background: #ffffff;">
+                        <tr>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; width: 72px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">No. Dokumen</td>
+                            <td style="border: 1px solid #000000; padding: 3px 4px; width: 14px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-family: monospace; font-weight: bold; white-space: nowrap; text-align: left;">{{ $header->pack_no }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">Tgl. Kemas</td>
+                            <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">{{ $header->pack_tgl ? \Carbon\Carbon::parse($header->pack_tgl)->format('d/m/Y') : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">Shift Kerja</td>
+                            <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">Shift {{ $header->shift ?: '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">Status</td>
+                            <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; white-space: nowrap; text-align: left;">{{ $printStatusLabel }}</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <div class="pkg-kop-divider"></div>
+
+        <div class="pkg-doc-banner">
+            <div class="pkg-doc-title">BUKTI HASIL PENGEMASAN &amp; SERAH TERIMA GUDANG FG</div>
+        </div>
+
+        {{-- INFORMASI PARAMETER DOKUMEN --}}
+        <table class="pkg-print-meta">
+            <tr>
+                <td class="pm-lbl">Produk Jadi (FG)</td>
+                <td class="pm-val"><strong>{{ $header->barangJadi?->barang_nm ?? '-' }}</strong> ({{ $header->barangJadi?->barang_cd ?? '-' }})</td>
+                <td class="pm-lbl">Batch FG &amp; Exp</td>
+                <td class="pm-val"><strong style="font-family: monospace;">{{ $header->batch_no ?: '-' }}</strong> (Exp: {{ $expDate }})</td>
+            </tr>
+            <tr>
+                <td class="pm-lbl">Gudang Tujuan FG</td>
+                <td class="pm-val"><strong>{{ $header->gudang?->gudang_nm ?? 'Gudang FG' }}</strong></td>
+                <td class="pm-lbl">Dokumen BPPB / SPK</td>
+                <td class="pm-val">
+                    {{ $header->pemakaianBahan?->pakai_no ?: '-' }}
+                    @if($header->produksi)
+                        &bull; SPK: {{ $header->produksi->produksi_no }}
+                    @endif
+                </td>
+            </tr>
+            <tr>
+                <td class="pm-lbl">Leader &amp; Tim Kemas</td>
+                <td class="pm-val">
+                    <strong>{{ $printLeaderName }}</strong>
+                    @if($header->jumlah_tenaga_kerja || $header->jumlah_mesin_aktif)
+                        ({{ $header->jumlah_tenaga_kerja ?? 0 }} Org &bull; {{ $header->jumlah_mesin_aktif ?? 0 }} Mesin)
+                    @endif
+                </td>
+                <td class="pm-lbl">Proses Pengemasan</td>
+                <td class="pm-val">{{ $bumbuItems->isNotEmpty() ? 'Packaging + Seasoning' : 'Packaging (Non-Seasoning)' }}</td>
+            </tr>
+            @if(!empty($cleanCatatan) || !empty($header->verif_catatan))
+            <tr>
+                <td class="pm-lbl">Catatan</td>
+                <td class="pm-val" colspan="3">
+                    @if(!empty($cleanCatatan))
+                        <div>Operasional: {{ $cleanCatatan }}</div>
+                    @endif
+                    @if(!empty($header->verif_catatan))
+                        <div><strong>Catatan Gudang FG:</strong> {{ $header->verif_catatan }}</div>
+                    @endif
+                </td>
+            </tr>
+            @endif
+        </table>
+
+        {{-- TABEL 1: HASIL PENGEMASAN PRODUK JADI (FG) --}}
+        <div class="pkg-print-sec-title">1. Hasil Pengemasan Produk Jadi (Finished Goods)</div>
+        <table class="pkg-print-table">
+            <thead>
+                <tr>
+                    <th style="width: 28px; text-align: center;">No</th>
+                    <th style="width: 85px;">Kode Produk</th>
+                    <th>Nama Produk Jadi</th>
+                    <th style="width: 72px; text-align: center;">Batch FG</th>
+                    <th style="width: 68px; text-align: center;">Exp Date</th>
+                    <th style="width: 65px; text-align: right;">Setor</th>
+                    <th style="width: 65px; text-align: right;">Terima</th>
+                    <th style="width: 58px; text-align: right;">Selisih</th>
+                    <th style="width: 55px; text-align: center;">Isi/Ktn</th>
+                    <th style="width: 65px; text-align: right;">Total Pcs</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="text-align: center;">1</td>
+                    <td style="font-family: monospace;">{{ $header->barangJadi?->barang_cd ?? '-' }}</td>
+                    <td><strong>{{ $header->barangJadi?->barang_nm ?? '-' }}</strong></td>
+                    <td style="text-align: center; font-family: monospace;">{{ $header->batch_no ?: '-' }}</td>
+                    <td style="text-align: center;">{{ $expDate }}</td>
+                    <td style="text-align: right; font-weight: 700;">{{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Ktn</td>
+                    <td style="text-align: right; font-weight: 700;">{{ $header->qty_terima_gudang !== null ? number_format((float) $header->qty_terima_gudang, 0, ',', '.') . ' Ktn' : '-' }}</td>
+                    <td style="text-align: right; font-weight: 700;">
+                        @if($printSelisihKtn !== null)
+                            {{ abs($printSelisihKtn) > 0.0001 ? (($printSelisihKtn > 0 ? '+' : '') . number_format($printSelisihKtn, 0, ',', '.') . ' Ktn') : '0 Ktn' }}
+                        @else
+                            -
+                        @endif
+                    </td>
+                    <td style="text-align: center;">{{ number_format($header->isi_per_karton_pcs, 0, ',', '.') }} Pcs</td>
+                    <td style="text-align: right; font-weight: 700;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="5" style="text-align: right;">TOTAL BARANG JADI SIAP JUAL:</td>
+                    <td style="text-align: right;">{{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Ktn</td>
+                    <td style="text-align: right;">{{ $header->qty_terima_gudang !== null ? number_format((float) $header->qty_terima_gudang, 0, ',', '.') . ' Ktn' : '-' }}</td>
+                    <td style="text-align: right;">
+                        @if($printSelisihKtn !== null)
+                            {{ abs($printSelisihKtn) > 0.0001 ? (($printSelisihKtn > 0 ? '+' : '') . number_format($printSelisihKtn, 0, ',', '.') . ' Ktn') : '0 Ktn' }}
+                        @else
+                            -
+                        @endif
+                    </td>
+                    <td style="text-align: center;">-</td>
+                    <td style="text-align: right;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        {{-- TABEL 2: RINCIAN KONSUMSI BAHAN WIP, BUMBU & KEMASAN --}}
+        <div class="pkg-print-sec-title">2. Rincian Konsumsi Bahan WIP, Bumbu &amp; Material Kemasan</div>
+        <table class="pkg-print-table">
+            <thead>
+                <tr>
+                    <th style="width: 28px; text-align: center;">No</th>
+                    <th style="width: 90px;">Kode Bahan</th>
+                    <th>Nama Bahan &amp; Material</th>
+                    <th style="width: 85px;">Kategori</th>
+                    <th style="width: 82px; text-align: center;">No. Batch</th>
+                    <th style="width: 78px; text-align: right;">Terpakai</th>
+                    <th style="width: 55px; text-align: center;">Satuan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @php $pRowNo = 1; @endphp
+                @foreach($header->details as $dtl)
+                    @php
+                        $katU = strtoupper((string) ($dtl->kategori_bahan ?? 'KEMASAN'));
+                        $katLabel = $katU === 'WIP' ? 'WIP Curah' : ($katU === 'BUMBU' ? 'Bumbu Tabur' : 'Kemasan / Penolong');
+                        $satCd = $dtl->barang?->satuanDasar?->satuan_cd ?? ($katU === 'WIP' || $katU === 'BUMBU' ? 'KG' : 'PCS');
+                    @endphp
+                    <tr>
+                        <td style="text-align: center;">{{ $pRowNo++ }}</td>
+                        <td style="font-family: monospace;">{{ $dtl->barang?->barang_cd ?? '-' }}</td>
+                        <td>{{ $dtl->barang?->barang_nm ?? '-' }}</td>
+                        <td>{{ $katLabel }}</td>
+                        <td style="text-align: center; font-family: monospace;">{{ $dtl->batch_no ?: '-' }}</td>
+                        <td style="text-align: right; font-weight: 700;">{{ number_format((float) $dtl->qty_aktual, fmod((float) $dtl->qty_aktual, 1) === 0.0 ? 0 : 2, ',', '.') }}</td>
+                        <td style="text-align: center;">{{ strtoupper($satCd) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        {{-- KOLOM TANDA TANGAN RESMI --}}
+        <table class="pkg-print-ttd">
+            <tr>
+                <td>
+                    <div class="pkg-ttd-box">
+                        <div style="font-size: 7.5pt; color: #334155;">Diserahkan oleh:</div>
+                        <div style="font-size: 8.5pt; font-weight: bold; color: #000000; margin-top: 2px;">Leader / Operator Kemas</div>
+                        <div style="height: 46px;"></div>
+                        <div style="border-bottom: 1px solid #475569; width: 85%; margin: 0 auto;"></div>
+                        <div style="font-size: 7.5pt; color: #334155; margin-top: 4px;">{{ $printLeaderName }}</div>
+                    </div>
+                </td>
+                <td>
+                    <div class="pkg-ttd-box">
+                        <div style="font-size: 7.5pt; color: #334155;">Diterima &amp; Diverifikasi oleh:</div>
+                        <div style="font-size: 8.5pt; font-weight: bold; color: #000000; margin-top: 2px;">Petugas Gudang FG</div>
+                        <div style="height: 46px;"></div>
+                        <div style="border-bottom: 1px solid #475569; width: 85%; margin: 0 auto;"></div>
+                        <div style="font-size: 7.5pt; color: #334155; margin-top: 4px;">{{ $header->verif_by ?: '( ....................................... )' }}</div>
+                    </div>
+                </td>
+                <td>
+                    <div class="pkg-ttd-box">
+                        <div style="font-size: 7.5pt; color: #334155;">Mengetahui &amp; Menyetujui:</div>
+                        <div style="font-size: 8.5pt; font-weight: bold; color: #000000; margin-top: 2px;">Kepala Produksi</div>
+                        <div style="height: 46px;"></div>
+                        <div style="border-bottom: 1px solid #475569; width: 85%; margin: 0 auto;"></div>
+                        <div style="font-size: 7.5pt; color: #64748b; margin-top: 4px;">( ....................................... )</div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <div class="pkg-print-footer">
+            <span>Dicetak pada: {{ now()->translatedFormat('d F Y H:i') }} WIB | Oleh: {{ Auth::user()->name ?? 'Operator' }}</span>
+            <span>Dokumen Resmi PT Mirasa Food Industry - Bukti Hasil Pengemasan FG</span>
         </div>
     </div>
+
+    {{-- ═════════════════════════════════════════════════════════════════ --}}
+    {{-- TAMPILAN WEB DASHBOARD INTERAKTIF (TIDAK IKUT TERCETAK)           --}}
+    {{-- ═════════════════════════════════════════════════════════════════ --}}
+    <div class="pkg-web-view no-print">
 
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT)                            --}}
@@ -83,7 +330,7 @@
                 @if($header->shift)
                     <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-weight: 700;">Shift {{ $header->shift }}</span>
                 @endif
-                <span style="font-size: 0.75rem; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 1px solid #bae6fd; padding: 0.2rem 0.6rem; border-radius: 4px;">
+                <span style="font-size: 0.75rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.6rem; border-radius: 9999px;">
                     {{ $header->gudang?->gudang_nm ?? 'Gudang Barang Jadi' }}
                 </span>
             </div>
@@ -96,7 +343,7 @@
             </button>
 
             @if($header->status_cd !== 'VOID' && Auth::user()->canCreatePackaging())
-                <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="btn btn-danger" style="font-size: 0.85rem; padding: 0.5rem 0.95rem; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.4rem;">
+                <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="btn btn-danger" style="font-size: 0.82rem; padding: 0.48rem 1.05rem; font-weight: 600; border-radius: 9999px; display: inline-flex; align-items: center; gap: 0.4rem;">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Batalkan (Void)</span>
                 </button>
@@ -133,11 +380,11 @@
             <div class="executive-stat-card-header">
                 <div>
                     <span class="executive-stat-label">Hasil Kemas Siap Jual</span>
-                    <div class="executive-stat-value" style="color: #059669;">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($header->hasil_karton_qty, 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Karton</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #ecfdf5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
@@ -151,21 +398,21 @@
             <div class="executive-stat-card-header">
                 <div>
                     <span class="executive-stat-label">Hasil Kemas Eceran</span>
-                    <div class="executive-stat-value" style="color: #0284c7;">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Pcs</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                 </div>
             </div>
             <div class="executive-stat-subtext" style="display: block; line-height: 1.45;">
                 <div>Kemasan retail ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Karton)</div>
                 @if($header->tarik_pack_lalu_qty > 0)
-                    <div style="color: #166534; font-weight: 600; margin-top: 2px;">Pakai {{ number_format($header->tarik_pack_lalu_qty, 0) }} Pack sisa shift lalu</div>
+                    <div style="color: #334155; font-weight: 600; margin-top: 2px;">Pakai {{ number_format($header->tarik_pack_lalu_qty, 0) }} Pack sisa shift lalu</div>
                 @endif
                 @if($header->hasil_pack_qty > 0)
-                    <div style="color: #0369a1; font-weight: 600; margin-top: 2px;">+{{ number_format($header->hasil_pack_qty, 0) }} Pack sisa (tersimpan ke buffer)</div>
+                    <div style="color: #334155; font-weight: 600; margin-top: 2px;">+{{ number_format($header->hasil_pack_qty, 0) }} Pack sisa (tersimpan ke buffer)</div>
                 @endif
             </div>
         </div>
@@ -175,11 +422,11 @@
             <div class="executive-stat-card-header">
                 <div>
                     <span class="executive-stat-label">Curah WIP Terpakai</span>
-                    <div class="executive-stat-value" style="color: #d97706;">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($totalWipKg, 1, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #fffbeb; color: #d97706;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                 </div>
             </div>
@@ -194,10 +441,10 @@
                 <div>
                     <span class="executive-stat-label">Alur Pergudangan</span>
                     <div class="executive-stat-value" style="font-size: 0.85rem; color: #334155; line-height: 1.35; margin-top: 0.2rem;">
-                        <div style="font-weight: 700; color: #0284c7;">
+                        <div style="font-weight: 600; color: #475569;">
                             Asal: {{ $header->gudangAsal?->gudang_nm ?? 'Gudang Bahan Kemasan' }}
                         </div>
-                        <div style="font-weight: 700; color: #059669; margin-top: 2px;">
+                        <div style="font-weight: 700; color: #0f172a; margin-top: 2px;">
                             Tujuan: {{ $header->gudang?->gudang_nm ?? 'Gudang Hasil Produksi' }}
                         </div>
                     </div>
@@ -220,10 +467,10 @@
         <div class="card-enterprise" style="margin-bottom: 0;">
             <div class="card-enterprise-header">
                 <div class="card-enterprise-title">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Parameter Operasional Pengemasan</span>
                 </div>
-                <span class="cat-badge cat-kemasan">
+                <span style="font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.18rem 0.55rem; border-radius: 4px;">
                     SOP Pengemasan FG
                 </span>
             </div>
@@ -238,14 +485,14 @@
                         <td class="value-col">
                             <span class="badge" style="background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; font-weight: 700; font-size: 0.75rem; padding: 2px 6px;">Shift {{ $header->shift ?? 'A' }}</span>
                             <span style="font-weight: 600; color: #334155; margin-left: 0.25rem;">
-                                Leader: <strong style="color: #0284c7;">{{ $header->karyawan?->karyawan_nm ?: ($header->operator_nama ?: '-') }}</strong>
+                                Leader: <strong style="color: #0f172a;">{{ $header->karyawan?->karyawan_nm ?: ($header->operator_nama ?: '-') }}</strong>
                             </span>
                             <span style="font-size: 0.725rem; color: #64748b; margin-left: 0.25rem;">({{ $header->jumlah_personil ?: 5 }} Org &bull; {{ $header->jumlah_mesin ?: 2 }} Lini Mesin)</span>
                         </td>
                     </tr>
                     <tr>
                         <td class="label-col">Target Produk Jadi (FG)</td>
-                        <td class="value-col" style="font-weight: 700; color: #0284c7;">
+                        <td class="value-col" style="font-weight: 700; color: #0f172a;">
                             {{ $header->barangJadi?->barang_nm ?? '-' }}
                             <span style="font-size: 0.75rem; color: #64748b; font-weight: 600;">({{ $header->barangJadi?->barang_cd ?? '-' }})</span>
                         </td>
@@ -255,7 +502,7 @@
                         <td class="value-col">
                             {{ $header->bom?->bom_nm ?? 'Tanpa BOM / Manual' }}
                             @if($header->bom)
-                                <span style="font-size: 0.725rem; color: #059669; font-weight: 700;">[{{ $header->bom->bom_no }}]</span>
+                                <span style="font-size: 0.725rem; color: #475569; font-weight: 700;">[{{ $header->bom->bom_no }}]</span>
                             @endif
                         </td>
                     </tr>
@@ -263,7 +510,7 @@
                     <tr>
                         <td class="label-col">Tiket Asal Produksi (SPK)</td>
                         <td class="value-col">
-                            <a href="{{ route('produksi.show', $header->produksi_id) }}" style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; color: #059669; font-weight: 700;" title="Buka Detail SPK Produksi">
+                            <a href="{{ route('produksi.show', $header->produksi_id) }}" style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; color: #0284c7; font-weight: 700;" title="Buka Detail SPK Produksi">
                                 <span>{{ $header->produksi->produksi_no }}</span>
                                 <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                             </a>
@@ -279,7 +526,7 @@
                                 <span>{{ $header->pemakaian->pakai_no }}</span>
                                 <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                             </a>
-                            <span style="font-size: 0.725rem; color: #059669; font-weight: 600; margin-left: 0.25rem;">(Auto BPPB Gudang)</span>
+                            <span style="font-size: 0.725rem; color: #64748b; font-weight: 600; margin-left: 0.25rem;">(Auto BPPB Gudang)</span>
                         </td>
                     </tr>
                     @endif
@@ -319,7 +566,7 @@
         <div class="card-enterprise" style="margin-bottom: 0;">
             <div class="card-enterprise-header">
                 <div class="card-enterprise-title">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #059669;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                     <span>Identitas Batch &amp; Alur Gudang</span>
                 </div>
                 <span class="badge-batch-pill">
@@ -330,13 +577,13 @@
                 <table class="spec-table">
                     <tr>
                         <td class="label-col">No. Dokumen Kemas</td>
-                        <td class="value-col" style="font-family: monospace; font-weight: 700; color: #0284c7;">
+                        <td class="value-col" style="font-family: monospace; font-weight: 700; color: #0f172a;">
                             {{ $header->pack_no }}
                         </td>
                     </tr>
                     <tr>
                         <td class="label-col">No. Batch Persediaan FG</td>
-                        <td class="value-col" style="font-family: monospace; font-weight: 700; color: #059669; font-size: 0.95rem;">
+                        <td class="value-col" style="font-family: monospace; font-weight: 700; color: #0f172a; font-size: 0.95rem;">
                             {{ $header->batch_no ?: '-' }}
                         </td>
                     </tr>
@@ -348,7 +595,7 @@
                     </tr>
                     <tr>
                         <td class="label-col">Masa Kedaluwarsa (Exp)</td>
-                        <td class="value-col" style="color: #059669; font-weight: 700;">
+                        <td class="value-col" style="color: #0f172a; font-weight: 700;">
                             {{ $expDate }}
                         </td>
                     </tr>
@@ -850,48 +1097,7 @@
         </div>
     </div>
 
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    {{-- BARIS 4: LEMBAR PENGESAHAN & TANDA TANGAN SERAH TERIMA FISIK       --}}
-    {{-- (KHUSUS CETAK PDF / PRINT-ONLY, TIDAK TAMPIL DI SCREEN DETAIL)     --}}
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    <div class="signatures-grid print-only">
-        <div class="sign-box">
-            <span class="sign-role">Diserahkan Oleh,</span>
-            <div style="height: 48px;"></div>
-            <div>
-                <span class="sign-name">{{ $header->karyawan?->karyawan_nm ?: ($header->operator_nama ?: ($header->created_by ?: 'Operator Kemas')) }}</span>
-                <div class="sign-sub">Leader / Operator Kemas</div>
-            </div>
-        </div>
-
-        <div class="sign-box">
-            <span class="sign-role">Diperiksa Oleh,</span>
-            <div style="height: 48px;"></div>
-            <div>
-                <span class="sign-name">Supervisor Packing &amp; QC</span>
-                <div class="sign-sub">Kendali Mutu Lapangan</div>
-            </div>
-        </div>
-
-        <div class="sign-box">
-            <span class="sign-role">Diterima Oleh,</span>
-            <div style="height: 48px;"></div>
-            <div>
-                <span class="sign-name">{{ $header->verif_by ?: 'Kepala Gudang FG' }}</span>
-                <div class="sign-sub">Penerimaan Barang Jadi</div>
-            </div>
-        </div>
-
-        <div class="sign-box">
-            <span class="sign-role">Mengetahui,</span>
-            <div style="height: 48px;"></div>
-            <div>
-                <span class="sign-name">Manager Operasional</span>
-                <div class="sign-sub">Pabrik PT Mirasa</div>
-            </div>
-        </div>
-    </div>
-
+    </div> {{-- /.pkg-web-view --}}
 
 </div>
 

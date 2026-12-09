@@ -97,7 +97,11 @@
             // Exclude review/detail page and links on review page from SPA interception
             // so page-specific styles, scripts, and print/modal handlers always load cleanly
             const linkUrl = new URL(link.href, window.location.origin);
-            if (linkUrl.pathname.includes('/review') || window.location.pathname.includes('/review') || linkUrl.pathname.includes('/selisih-produksi-gudang') || window.location.pathname.includes('/selisih-produksi-gudang')) {
+            if (
+                linkUrl.pathname.includes('/review') || window.location.pathname.includes('/review') ||
+                linkUrl.pathname.includes('/selisih-produksi-gudang') || window.location.pathname.includes('/selisih-produksi-gudang') ||
+                linkUrl.pathname.includes('/hasil-produksi') || window.location.pathname.includes('/hasil-produksi')
+            ) {
                 return; // Full browser navigation
             }
 

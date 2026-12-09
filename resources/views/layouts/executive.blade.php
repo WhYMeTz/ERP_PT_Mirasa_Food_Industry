@@ -129,31 +129,69 @@
                     </div>
                 </div>
 
-                {{-- Sketch Sunrise Illustration (Hand-drawn style matching screenshot) --}}
-                <div class="macos-sketch-col" title="Selamat Pagi dari Mirasa">
-                    <svg width="68" height="42" viewBox="0 0 100 60" fill="none" stroke="#27272a" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-                        <!-- Birds in sky -->
-                        <path d="M12 12 Q16 9 20 12 Q24 9 28 12" />
-                        <path d="M74 8 Q78 5 82 8 Q86 5 90 8" />
-                        <path d="M82 14 Q85 12 88 14 Q91 12 94 14" />
-                        <!-- Sun Rays -->
-                        <line x1="28" y1="28" x2="18" y2="24" stroke-dasharray="1 2.5" />
-                        <line x1="34" y1="20" x2="26" y2="12" stroke-dasharray="1 2.5" />
-                        <line x1="43" y1="15" x2="39" y2="6" stroke-dasharray="1 2.5" />
-                        <line x1="53" y1="13" x2="53" y2="4" stroke-dasharray="1 2.5" />
-                        <line x1="63" y1="15" x2="67" y2="6" stroke-dasharray="1 2.5" />
-                        <line x1="72" y1="20" x2="80" y2="12" stroke-dasharray="1 2.5" />
-                        <line x1="78" y1="28" x2="88" y2="24" stroke-dasharray="1 2.5" />
-                        <!-- Sun Half Circle with fine hatch -->
-                        <path d="M35 34 A 18 18 0 0 1 71 34" fill="#27272a" fill-opacity="0.12" />
-                        <path d="M33 34 A 20 20 0 0 1 73 34" stroke-width="1.3" />
-                        <!-- Ocean Horizon & Ripples -->
-                        <line x1="8" y1="34" x2="96" y2="34" stroke-width="1.5" />
-                        <line x1="16" y1="38" x2="90" y2="38" stroke-dasharray="4 3" />
-                        <line x1="24" y1="42" x2="82" y2="42" stroke-dasharray="5 4" />
-                        <line x1="32" y1="46" x2="74" y2="46" stroke-dasharray="3 3" />
-                        <line x1="42" y1="50" x2="64" y2="50" stroke-dasharray="2 3" />
-                    </svg>
+                {{-- Dynamic Hand-Drawn Weather Sketch matching live WeatherService condition --}}
+                <div class="macos-sketch-col" title="{{ $weather['label'] }} • {{ $weather['location'] }}">
+                    @if($weather['condition'] === 'storm')
+                        <svg width="68" height="44" viewBox="0 -6 100 66" fill="none" stroke="#27272a" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+                            <!-- Storm Cloud -->
+                            <path d="M26 32 H74 A11 11 0 0 0 72 11 A16 16 0 0 0 41 9 A12 12 0 0 0 26 32 Z" fill="#27272a" fill-opacity="0.1" />
+                            <!-- Lightning Bolt -->
+                            <path d="M52 28 L46 40 H53 L48 52" stroke-width="1.5" />
+                            <!-- Slanted Rain Streaks -->
+                            <line x1="34" y1="37" x2="30" y2="46" stroke-dasharray="2 2.5" />
+                            <line x1="63" y1="37" x2="59" y2="46" stroke-dasharray="2 2.5" />
+                            <line x1="72" y1="37" x2="68" y2="45" stroke-dasharray="2 2.5" />
+                        </svg>
+                    @elseif($weather['condition'] === 'rain')
+                        <svg width="68" height="44" viewBox="0 -6 100 66" fill="none" stroke="#27272a" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+                            <!-- Rain Cloud -->
+                            <path d="M26 31 H74 A11 11 0 0 0 72 10 A16 16 0 0 0 41 8 A12 12 0 0 0 26 31 Z" fill="#27272a" fill-opacity="0.09" />
+                            <!-- Falling Raindrops -->
+                            <line x1="34" y1="36" x2="30" y2="46" stroke-dasharray="3 2.5" />
+                            <line x1="44" y1="37" x2="40" y2="49" stroke-dasharray="3 2.5" />
+                            <line x1="54" y1="36" x2="50" y2="47" stroke-dasharray="3 2.5" />
+                            <line x1="64" y1="37" x2="60" y2="49" stroke-dasharray="3 2.5" />
+                            <line x1="73" y1="36" x2="69" y2="45" stroke-dasharray="3 2.5" />
+                            <!-- Ground Ripples -->
+                            <line x1="22" y1="53" x2="78" y2="53" stroke-dasharray="4 4" stroke-opacity="0.55" />
+                        </svg>
+                    @elseif($weather['condition'] === 'cloudy')
+                        <svg width="68" height="44" viewBox="0 -6 100 66" fill="none" stroke="#27272a" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+                            <!-- Peeking Sun -->
+                            <path d="M64 22 A11 11 0 1 1 78 30" fill="#27272a" fill-opacity="0.08" />
+                            <line x1="72" y1="7" x2="72" y2="3" stroke-dasharray="1.5 2" />
+                            <line x1="84" y1="12" x2="88" y2="9" stroke-dasharray="1.5 2" />
+                            <line x1="89" y1="23" x2="94" y2="23" stroke-dasharray="1.5 2" />
+                            <!-- Layered Cloud -->
+                            <path d="M22 42 H70 A10 10 0 0 0 68 23 A15 15 0 0 0 39 20 A11 11 0 0 0 22 42 Z" fill="#ffffff" />
+                            <path d="M22 42 H70 A10 10 0 0 0 68 23 A15 15 0 0 0 39 20 A11 11 0 0 0 22 42 Z" fill="#27272a" fill-opacity="0.08" />
+                            <line x1="16" y1="49" x2="82" y2="49" stroke-dasharray="4 4" stroke-opacity="0.45" />
+                        </svg>
+                    @else
+                        <svg width="68" height="42" viewBox="0 0 100 60" fill="none" stroke="#27272a" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                            <!-- Birds in sky -->
+                            <path d="M12 12 Q16 9 20 12 Q24 9 28 12" />
+                            <path d="M74 8 Q78 5 82 8 Q86 5 90 8" />
+                            <path d="M82 14 Q85 12 88 14 Q91 12 94 14" />
+                            <!-- Sun Rays -->
+                            <line x1="28" y1="28" x2="18" y2="24" stroke-dasharray="1 2.5" />
+                            <line x1="34" y1="20" x2="26" y2="12" stroke-dasharray="1 2.5" />
+                            <line x1="43" y1="15" x2="39" y2="6" stroke-dasharray="1 2.5" />
+                            <line x1="53" y1="13" x2="53" y2="4" stroke-dasharray="1 2.5" />
+                            <line x1="63" y1="15" x2="67" y2="6" stroke-dasharray="1 2.5" />
+                            <line x1="72" y1="20" x2="80" y2="12" stroke-dasharray="1 2.5" />
+                            <line x1="78" y1="28" x2="88" y2="24" stroke-dasharray="1 2.5" />
+                            <!-- Sun Half Circle with fine hatch -->
+                            <path d="M35 34 A 18 18 0 0 1 71 34" fill="#27272a" fill-opacity="0.12" />
+                            <path d="M33 34 A 20 20 0 0 1 73 34" stroke-width="1.3" />
+                            <!-- Ocean Horizon & Ripples -->
+                            <line x1="8" y1="34" x2="96" y2="34" stroke-width="1.5" />
+                            <line x1="16" y1="38" x2="90" y2="38" stroke-dasharray="4 3" />
+                            <line x1="24" y1="42" x2="82" y2="42" stroke-dasharray="5 4" />
+                            <line x1="32" y1="46" x2="74" y2="46" stroke-dasharray="3 3" />
+                            <line x1="42" y1="50" x2="64" y2="50" stroke-dasharray="2 3" />
+                        </svg>
+                    @endif
                 </div>
             </div>
 
@@ -257,6 +295,15 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('gudang.po.approval_center.hasil_produksi') }}"
+                           data-nav="hasil_produksi"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.hasil_produksi*') ? 'active' : '' }}"
+                           data-tooltip="Hasil Produksi (WIP &amp; FG)">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 3v18h18M7 16v-4m4 4V8m4 8v-6m4 6V5"/></svg>
+                            <span class="sidebar-hide-on-collapse">Hasil Produksi</span>
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('gudang.po.approval_center.selisih_produksi_page') }}" 
                            data-nav="selisih_produksi"
                            class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.selisih_produksi_page') ? 'active' : '' }}" 
@@ -348,29 +395,18 @@
             <div id="macosProgressBar" class="macos-top-progress-bar"></div>
 
             <div id="execContentArea">
-                {{-- TOP NAV SEARCH BAR (MATCHING SCREENSHOT) --}}
+                {{-- TOP NAV SEARCH BAR --}}
+                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page'))
                 <div class="top-nav-search-bar">
-                    @unless(request()->routeIs('gudang.po.approval_center.selisih_produksi_page'))
-                        <div class="search-box-wrap">
-                            <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                            <input type="text" 
-                                   id="execPoSearch" 
-                                   class="search-input-macos" 
-                                   placeholder="Search file, supplier, or PO number...">
-                        </div>
-                    @else
-                        <div></div>
-                    @endunless
-
-                    <div class="top-nav-right-actions">
-                        <button type="button" class="btn-macos-bell" title="Notifikasi Persetujuan">
-                            <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                            @if($pendingCount > 0)
-                                <span class="notif-bubble-dot"></span>
-                            @endif
-                        </button>
+                    <div class="search-box-wrap">
+                        <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="text" 
+                               id="execPoSearch" 
+                               class="search-input-macos" 
+                               placeholder="Search file, supplier, or PO number...">
                     </div>
                 </div>
+                @endif
 
                 {{-- YIELD CONTENT --}}
                 @yield('content')
@@ -381,6 +417,7 @@
     </div>
 
     <!-- Executive JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="{{ asset('js/approval/executive-dashboard.js') }}?v={{ filemtime(public_path('js/approval/executive-dashboard.js')) }}"></script>
     @stack('scripts')
 </body>

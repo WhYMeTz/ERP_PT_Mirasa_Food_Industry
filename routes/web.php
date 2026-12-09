@@ -289,6 +289,14 @@ Route::middleware('auth')->group(function () {
     Route::prefix('gudang')->name('gudang.')->group(function () {
         Route::get('po/approval-center/stok-bahan', [\App\Http\Controllers\Gudang\ApprovalStokController::class, 'index'])
             ->name('po.approval_center.stok_bahan');
+        Route::get('po/approval-center/hasil-produksi', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'index'])
+            ->name('po.approval_center.hasil_produksi');
+        Route::get('po/approval-center/hasil-produksi/wip/{id}', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'showWip'])
+            ->name('po.approval_center.hasil_produksi_wip_show')
+            ->whereNumber('id');
+        Route::get('po/approval-center/hasil-produksi/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'showFg'])
+            ->name('po.approval_center.hasil_produksi_fg_show')
+            ->whereNumber('id');
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');

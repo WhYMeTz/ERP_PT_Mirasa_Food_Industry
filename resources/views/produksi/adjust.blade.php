@@ -47,7 +47,7 @@
             </a>
             <div class="adjust-title-wrap">
                 <h1 class="adjust-title">Adjustment HPP</h1>
-                <span class="badge" style="background: #e0f2fe; color: #0284c7; font-weight: 700; border: 1px solid #bae6fd;">{{ $produksi->produksi_no }}</span>
+                <span class="badge" style="background: #f1f5f9; color: #0f172a; font-weight: 700; border: 1px solid #cbd5e1;">{{ $produksi->produksi_no }}</span>
                 <span class="badge-version">v{{ $produksi->version_no ?? 1 }}</span>
             </div>
         </div>
@@ -75,7 +75,7 @@
     <div class="card-enterprise">
         <div class="card-enterprise-header">
             <div class="card-enterprise-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Parameter Dokumen Produksi</span>
             </div>
             <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -114,55 +114,89 @@
                 </div>
                 <div class="adjust-param-item">
                     <span class="param-label">Total Output Barang Jadi (WIP)</span>
-                    <span class="param-value" style="font-weight: 800; color: #0284c7;">{{ number_format((float) $produksi->total_wip_qty, 2, ',', '.') }} Kg</span>
+                    <span class="param-value" style="font-weight: 800; color: #0f172a;">{{ number_format((float) $produksi->total_wip_qty, 2, ',', '.') }} Kg</span>
                 </div>
             </div>
         </div>
     </div>
 
     {{-- 4. LEMBAR KERJA KOMPONEN BIAYA (FULL-WIDTH - BEBAS SCROLL KANAN-KIRI) --}}
-    <form id="formAdjustHppWorksheet" action="{{ route('produksi.adjust-hpp', $produksi->produksi_id) }}" method="POST">
+    <form id="formAdjustHppWorksheet" action="{{ route('produksi.adjust-hpp', $produksi->produksi_id) }}" method="POST" novalidate>
         @csrf
 
-        {{-- KARTU KOREKSI KUANTITAS OUTPUT HASIL PRODUKSI (WIP) --}}
+        {{-- KARTU KOREKSI KUANTITAS & HPP SATUAN OUTPUT HASIL PRODUKSI (WIP) --}}
         <div class="adj-output-card">
             <div class="adj-output-header">
                 <div class="adj-output-title">
-                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #059669;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
-                    <span>Koreksi Hasil Timbangan WIP (Output Produksi)</span>
+                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                    <span>Koreksi Hasil Timbangan &amp; HPP Satuan WIP (Output Produksi)</span>
                 </div>
                 <div style="font-size: 0.775rem; color: #64748b; font-weight: 600;">
-                    Koreksi timbangan fisik hasil jadi kerupuk mentah (WIP) yang mempengaruhi pembagi HPP/Kg &amp; Rendemen
+                    Koreksi timbangan fisik maupun alokasi HPP satuan (Rp/kg) per varian WIP
                 </div>
             </div>
             @if($produksi->outputs && $produksi->outputs->isNotEmpty())
+                @if($produksi->outputs->count() > 1)
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; padding: 0.65rem 1.25rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                            <button type="button" onclick="adjApplyBagiRata()" style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.7rem; font-size: 0.775rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">
+                                Bagi Rata Sesuai Berat
+                            </button>
+                            <button type="button" onclick="adjApplyHitungSisa()" style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.7rem; font-size: 0.775rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">
+                                Hitung Sisa ke Utama
+                            </button>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.775rem; color: #475569;">
+                            <span>Rasio Produk Utama =</span>
+                            <input type="number" step="0.1" min="1" id="adjFactorMultiplier" value="2.5" style="width: 62px; padding: 0.3rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.8rem; font-weight: 700; color: #0f172a; text-align: center; background: #ffffff;">
+                            <span>&times; KW 2 (Berko / Lengket / Remahan)</span>
+                            <button type="button" onclick="adjApplyRasioUtama()" style="padding: 0.35rem 0.8rem; font-size: 0.775rem; font-weight: 700; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; border-radius: 6px; cursor: pointer;">
+                                Terapkan
+                            </button>
+                        </div>
+                    </div>
+                @endif
                 <div style="overflow-x: auto;">
                     <table class="adj-output-table">
                         <thead>
                             <tr>
-                                <th style="width: 28%; text-align: left;">Varian Output WIP</th>
-                                <th style="width: 16%; text-align: center;">Nomor Batch</th>
-                                <th style="width: 16%; text-align: right;">Kuantitas Awal (Kg)</th>
-                                <th style="width: 20%; text-align: right;">Kuantitas Koreksi (Kg)</th>
-                                <th style="width: 14%; text-align: right;">Selisih Output</th>
-                                <th style="width: 6%; text-align: center;">Aksi</th>
+                                <th style="width: 22%; text-align: left;">Varian Output WIP</th>
+                                <th style="width: 11%; text-align: center;">Nomor Batch</th>
+                                <th style="width: 11%; text-align: right;">Qty Awal</th>
+                                <th style="width: 15%; text-align: right;">Qty Koreksi (Kg)</th>
+                                <th style="width: 17%; text-align: right;">HPP Satuan (Rp/kg)</th>
+                                <th style="width: 13%; text-align: right;">Total Alokasi (Rp)</th>
+                                <th style="width: 7%; text-align: right;">Selisih</th>
+                                <th style="width: 4%; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($produksi->outputs as $out)
-                                <tr class="adj-output-row">
+                                @php
+                                    $outCdUp = strtoupper($out->barang?->barang_cd ?? $out->kategori_output ?? '');
+                                    $outNmUp = strtoupper($out->barang?->barang_nm ?? '');
+                                    $isAfkirOut = str_contains($outCdUp, 'AFK') || str_contains($outNmUp, 'AFKIR');
+                                    $isKw2Out = $isAfkirOut
+                                        || str_contains($outCdUp, 'BRK') || str_contains($outNmUp, 'BERKO')
+                                        || str_contains($outCdUp, 'LGT') || str_contains($outNmUp, 'LENGKET')
+                                        || str_contains($outCdUp, 'RMH') || str_contains($outNmUp, 'REMAHAN')
+                                        || strtoupper((string) ($out->grade_cd ?? '')) === 'KW2';
+                                    $hppAwalRow = round((float) ($out->hpp_satuan ?? 0), 2);
+                                    $totalAlokasiRow = round((float) $out->qty_kg * $hppAwalRow);
+                                @endphp
+                                <tr class="adj-output-row" data-out-id="{{ $out->output_id }}" data-is-kw2="{{ $isKw2Out ? '1' : '0' }}" data-is-afkir="{{ $isAfkirOut ? '1' : '0' }}">
                                     <td>
                                         <div style="font-weight: 700; color: #0f172a;">{{ $out->barang?->barang_nm ?? $out->kategori_output }}</div>
                                         <div style="font-size: 0.725rem; color: #64748b; font-family: ui-monospace, monospace;">{{ $out->barang?->barang_cd ?? 'WIP' }} &bull; {{ $out->kategori_output }}</div>
                                     </td>
-                                    <td style="text-align: center; font-family: ui-monospace, monospace; font-weight: 700;">
+                                    <td style="text-align: center; font-family: ui-monospace, monospace; font-weight: 700; white-space: nowrap;">
                                         @if(in_array($out->batch_no, ['BELUM TERBIT', 'PENDING']))
                                             <span style="display: inline-block; padding: 0.15rem 0.5rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 4px; font-size: 0.725rem; font-weight: 700;">BELUM TERBIT</span>
                                         @else
-                                            <span style="color: #0284c7;">{{ $out->batch_no ?: '-' }}</span>
+                                            <span style="color: #334155;">{{ $out->batch_no ?: '-' }}</span>
                                         @endif
                                     </td>
-                                    <td style="text-align: right; font-weight: 600; color: #64748b; font-family: ui-monospace, monospace;">
+                                    <td style="text-align: right; font-weight: 600; color: #64748b; font-family: ui-monospace, monospace; white-space: nowrap;">
                                         {{ number_format((float) $out->qty_kg, 2, ',', '.') }} Kg
                                     </td>
                                     <td>
@@ -177,13 +211,29 @@
                                             <span class="adj-qty-suffix">Kg</span>
                                         </div>
                                     </td>
-                                    <td style="text-align: right;">
+                                    <td>
+                                        <div class="adj-input-wrap" style="margin-left: auto; max-width: 170px;">
+                                            <span class="adj-input-prefix">Rp</span>
+                                            <input type="number" step="0.01" min="0"
+                                                   name="output_items[{{ $out->output_id }}][hpp_satuan]"
+                                                   id="input_adj_hpp_{{ $out->output_id }}"
+                                                   data-out-id="{{ $out->output_id }}"
+                                                   value="{{ $hppAwalRow }}"
+                                                   class="adj-calc-output-hpp"
+                                                   style="width: 100%; border: none; outline: none; text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; padding: 0.4rem 0.5rem; background: transparent;"
+                                                   title="Koreksi HPP Satuan (Rp/kg) {{ $out->barang?->barang_nm ?? $out->kategori_output }}">
+                                        </div>
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap;" id="lbl_adj_alokasi_{{ $out->output_id }}">
+                                        Rp {{ number_format($totalAlokasiRow, 0, ',', '.') }}
+                                    </td>
+                                    <td style="text-align: right; white-space: nowrap;">
                                         <span id="badge_delta_output_{{ $out->output_id }}" class="adj-variance-badge adj-variance-zero">0 Kg</span>
                                     </td>
                                     <td style="text-align: center;">
                                         <button type="button" id="btn_reset_output_{{ $out->output_id }}" 
                                                 onclick="resetAdjOutputField('{{ $out->output_id }}')" 
-                                                class="btn-adj-reset" title="Kembalikan ke kuantitas awal" style="display: none;">
+                                                class="btn-adj-reset" title="Kembalikan kuantitas & HPP satuan ke nilai awal" style="display: none;">
                                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                         </button>
                                     </td>
@@ -222,9 +272,16 @@
                     </div>
                     <div>
                         <span style="color: #64748b;">Estimasi Output Baru:</span>
-                        <strong id="summaryTotalWipBaruText" style="color: #0284c7; margin-left: 0.25rem;">{{ number_format((float) $produksi->total_wip_qty, 2, ',', '.') }} Kg</strong>
+                        <strong id="summaryTotalWipBaruText" style="color: #0f172a; margin-left: 0.25rem;">{{ number_format((float) $produksi->total_wip_qty, 2, ',', '.') }} Kg</strong>
                         <span id="summaryDeltaWipBadge" class="adj-variance-badge adj-variance-zero" style="margin-left: 0.35rem; font-size: 0.7rem;">0 Kg</span>
                     </div>
+                    @if($produksi->outputs && $produksi->outputs->isNotEmpty())
+                        <div>
+                            <span style="color: #64748b;">Total Alokasi HPP:</span>
+                            <strong id="summaryTotalAlokasiHppText" style="color: #0f172a; margin-left: 0.25rem;">Rp {{ number_format((float) $produksi->total_biaya_produksi, 0, ',', '.') }}</strong>
+                            <span id="summaryAlokasiBalanceBadge" class="adj-variance-badge" style="margin-left: 0.35rem; font-size: 0.7rem; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">&check; Balance</span>
+                        </div>
+                    @endif
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                     <div class="adj-rendemen-pill">
@@ -959,7 +1016,7 @@
                                 <span id="simulasiSelisihHppBadge" class="adj-variance-badge adj-variance-zero" style="margin-left: 0.5rem; font-size: 0.725rem;">Selisih: Rp 0,00 / kg</span>
                             </div>
                             <div style="margin-top: 0.35rem; font-size: 0.75rem; color: #64748b; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                                <span>Output WIP: <strong id="simulasiWipFooter" style="color: #0284c7;">{{ number_format((float) $produksi->total_wip_qty, 2, ',', '.') }} Kg</strong></span>
+                                <span>Output WIP: <strong id="simulasiWipFooter" style="color: #0f172a;">{{ number_format((float) $produksi->total_wip_qty, 2, ',', '.') }} Kg</strong></span>
                                 <span>&bull;</span>
                                 <span>Rendemen: <strong id="simulasiRendemenFooter" style="color: #059669;">{{ number_format((float) $produksi->rendemen_persen, 2, ',', '.') }}%</strong></span>
                             </div>
@@ -983,7 +1040,7 @@
         <div class="adjust-auth-card">
             <div class="adjust-auth-header">
                 <div class="adjust-auth-title">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Otorisasi &amp; Berita Acara Akuntansi</span>
                 </div>
                 <span style="font-size: 0.775rem; color: #64748b;">Standar Audit Trail Biaya Manufaktur PT Mirasa Food Industry</span>
@@ -1013,7 +1070,7 @@
             <div class="adjust-submit-bar">
                 <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
                     <div style="font-size: 0.825rem; color: #475569; display: flex; align-items: center; gap: 0.5rem;">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span>Perubahan akan otomatis menyelaraskan kartu stok batch gudang simpan &amp; mencatat Berita Acara resmi.</span>
                     </div>
                     <span id="adjCountBadge" class="adj-status-chip">0 Komponen Diubah</span>
@@ -1033,7 +1090,7 @@
     <div class="adjust-audit-card">
         <div class="adjust-audit-header">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <h3 class="adjust-audit-title">Riwayat Berita Acara Penyesuaian Dokumen Ini</h3>
             </div>
             <span style="font-size: 0.8rem; color: #64748b; font-weight: 600;">
@@ -1139,15 +1196,69 @@
 
 {{-- MODAL DIALOG AMBIL BATCH GUDANG LAIN (UNIVERSAL MULTI-BARANG) --}}
 @include('produksi.partials.modal-alokasi-batch-material')
+
+{{-- MODAL KONFIRMASI SIMPAN BERITA ACARA ADJUSTMENT HPP --}}
+<div id="modalConfirmAdjustHpp" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(2px); align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; max-width: 440px; width: 100%; box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.24); overflow: hidden;">
+        <div style="padding: 1.1rem 1.25rem 0.9rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid #f1f5f9;">
+            <div>
+                <h3 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">Konfirmasi Penyesuaian HPP</h3>
+                <div style="margin-top: 0.2rem; font-size: 0.775rem; color: #64748b; display: flex; align-items: center; gap: 0.4rem;">
+                    <span style="font-family: ui-monospace, monospace; font-weight: 600; color: #334155;">{{ $produksi->produksi_no }}</span>
+                    <span>&middot;</span>
+                    <span id="confirmAdjChangedCount">0 Parameter Diubah</span>
+                </div>
+            </div>
+            <button type="button" onclick="closeConfirmAdjustModal()" aria-label="Tutup" style="background: transparent; border: none; border-radius: 6px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: #64748b; cursor: pointer; font-size: 1.15rem; line-height: 1; flex-shrink: 0;">&times;</button>
+        </div>
+
+        <div style="padding: 0.25rem 1.25rem 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.825rem;">
+                <span style="color: #64748b;">Total Biaya Produksi</span>
+                <strong id="confirmAdjTotalBiaya" style="color: #0f172a; font-variant-numeric: tabular-nums;">Rp 0</strong>
+            </div>
+            <div id="confirmAdjTotalAlokasiRow" style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.825rem;">
+                <span style="color: #64748b;">Total Alokasi HPP</span>
+                <strong id="confirmAdjTotalAlokasi" style="color: #0f172a; font-variant-numeric: tabular-nums;">Rp 0</strong>
+            </div>
+            <div id="confirmAdjSelisihRow" style="display: none; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.825rem;">
+                <span style="color: #64748b; display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <span>Selisih Alokasi</span>
+                    <span style="font-size: 0.68rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 0.08rem 0.4rem; border-radius: 4px;">Belum Seimbang</span>
+                </span>
+                <strong id="confirmAdjSelisihVal" style="color: #0f172a; font-variant-numeric: tabular-nums;">Rp 0</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; font-size: 0.825rem;">
+                <span style="color: #64748b;">Estimasi HPP / Kg</span>
+                <strong id="confirmAdjHppPerKg" style="color: #0f172a; font-variant-numeric: tabular-nums;">Rp 0 / kg</strong>
+            </div>
+
+            <div id="confirmAdjNoteBox" style="margin-top: 0.65rem; padding: 0.65rem 0.8rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.775rem; color: #475569; line-height: 1.45; display: flex; align-items: flex-start; gap: 0.5rem;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a; flex-shrink: 0; margin-top: 1px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span id="confirmAdjBalanceWarningText">Perubahan akan memperbarui Lembar HPP dan Kartu Stok Batch Gudang secara otomatis.</span>
+            </div>
+        </div>
+
+        <div style="padding: 0.85rem 1.25rem; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-end; gap: 0.5rem; background: #ffffff;">
+            <button type="button" id="btnCancelConfirmAdjust" onclick="closeConfirmAdjustModal()" style="padding: 0.48rem 0.95rem; font-size: 0.8125rem; font-weight: 600; color: #334155; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer;">
+                Batal
+            </button>
+            <button type="button" id="btnConfirmAdjustSubmit" onclick="proceedConfirmAdjustSubmit()" style="padding: 0.48rem 1.05rem; font-size: 0.8125rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; border-radius: 6px; cursor: pointer;">
+                Simpan &amp; Terapkan
+            </button>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
     @php
         $adjOutputItems = $produksi->outputs->map(function($o) {
             return [
-                'output_id' => $o->output_id,
-                'qty_kg'    => (float) $o->qty_kg,
-                'barang_nm' => $o->barang?->barang_nm ?? $o->kategori_output,
+                'output_id'  => $o->output_id,
+                'qty_kg'     => (float) $o->qty_kg,
+                'hpp_satuan' => round((float) ($o->hpp_satuan ?? 0), 2),
+                'barang_nm'  => $o->barang?->barang_nm ?? $o->kategori_output,
             ];
         })->values()->all();
     @endphp

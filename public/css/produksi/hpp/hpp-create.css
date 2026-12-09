@@ -1719,3 +1719,161 @@
     font-size: 0.875rem;
     margin-bottom: 1.25rem;
 }
+
+
+/* =========================================================================
+   MONOKROM OBSIDIAN SLATE THEME HARMONIZATION (HPP CREATE WIP & FG)
+   ========================================================================= */
+.hpp-step-badge,
+.hpp-step-badge.green,
+.hpp-step-badge.blue,
+.hpp-step-badge.amber,
+.hpp-step-badge.purple {
+    background: #0f172a !important;
+    color: #ffffff !important;
+}
+.hpp-section-card.highlight,
+.hpp-section-card.is-summary {
+    border-color: #cbd5e1 !important;
+}
+.hpp-form-control:focus,
+.hpp-select:focus,
+.hpp-input:focus {
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08) !important;
+}
+.btn-save-hpp,
+.btn-submit-hpp {
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+.btn-save-hpp:hover,
+.btn-submit-hpp:hover {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    box-shadow: none !important;
+}
+.hpp-stat-box.highlight,
+.hpp-summary-box,
+.hpp-total-box,
+.bppb-badge-pabrik,
+.badge-mfi,
+.badge-bmb {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+.hpp-stat-box .stat-value,
+.hpp-total-value,
+.hpp-subtotal-val {
+    color: #0f172a !important;
+}
+.hpp-card-highlight {
+    border-color: #cbd5e1 !important;
+}
+.hpp-card-highlight .hpp-step-badge {
+    background: #0f172a !important;
+}
+.cost-qty-badge,
+.btn-edit-tarif {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+.btn-edit-tarif:hover {
+    background: #e2e8f0 !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+}
+.btn-sync-kurs,
+.btn-sync-tk {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+.btn-sync-kurs:hover,
+.btn-sync-tk:hover {
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+}
+.btn-link-bi {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0284c7 !important;
+}
+.btn-link-bi:hover {
+    background: #f8fafc !important;
+    border-color: #0284c7 !important;
+    color: #0369a1 !important;
+}
+.btkl-badge-prod {
+    color: #0f172a !important;
+}
+.cng-result-banner,
+.labor-result-banner {
+    background: #f8fafc !important;
+    border: 1.5px solid #cbd5e1 !important;
+}
+.cng-res-label,
+.labor-res-label,
+.cng-value-text,
+.labor-value-text,
+.banner-total-value {
+    color: #0f172a !important;
+}
+.cng-res-formula,
+.labor-res-formula {
+    color: #64748b !important;
+}
+.hpp-input:focus,
+.hpp-input-sm:focus,
+.input-factor:focus,
+.select-target-baris:focus,
+.input-table-hpp:focus,
+.hpp-textarea:focus {
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08) !important;
+}
+.alokasi-info-strip {
+    background: #f8fafc !important;
+    border-left: 3px solid #0f172a !important;
+    color: #334155 !important;
+}
+.alokasi-info-strip svg {
+    color: #0f172a !important;
+}
+.btn-mode-rata,
+.btn-mode-sisa {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+.btn-mode-rata:hover,
+.btn-mode-sisa:hover {
+    background: #f8fafc !important;
+    border-color: #0f172a !important;
+    color: #0f172a !important;
+}
+.btn-apply-diferensiasi {
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+}
+.btn-apply-diferensiasi:hover {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+.badge-grade.badge-kw1 {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+}
+.badge-grade.badge-kw2 {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border: 1px solid #cbd5e1 !important;
+}

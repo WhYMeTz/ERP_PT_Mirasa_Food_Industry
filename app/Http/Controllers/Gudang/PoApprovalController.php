@@ -333,6 +333,7 @@ class PoApprovalController extends Controller
                     'produksi_id'      => (int) $r->produksi_id,
                     'produksi_no'      => $r->produksi_no,
                     'produksi_tgl'     => $r->produksi_tgl ? Carbon::parse($r->produksi_tgl)->format('d/m/Y') : '-',
+                    'produksi_tgl_iso' => $r->produksi_tgl ? Carbon::parse($r->produksi_tgl)->format('Y-m-d') : '',
                     'shift_cd'         => $r->shift_cd ?: '-',
                     'pabrik_cd'        => $pabrikCd,
                     'lini'             => trim(str_ireplace('PRODUKSI', '', (string) ($r->lini_produksi ?? ''))) ?: '-',

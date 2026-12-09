@@ -556,7 +556,7 @@ class ProduksiController extends Controller
         ]);
 
         try {
-            $userId = Auth::user()?->username ?? 'FINANCE';
+            $userId = Auth::user()?->name ?: (Auth::user()?->username ?: 'FINANCE');
             $produksi = $this->produksiService->saveHppCalculation((int) $validated['produksi_id'], $request->all(), $userId);
 
             $tglFmt = Carbon::parse($produksi->produksi_tgl)->format('d/m/Y');
@@ -577,7 +577,7 @@ class ProduksiController extends Controller
             'produksi_tgl'                => 'required|date',
             'gudang_id'                   => 'required|exists:mst_gudang,gudang_id',
             'lini_produksi'               => 'required|string|max:100',
-            'lokasi_pabrik'               => 'nullable|string|in:MFI,BMB,BARAT,TIMUR,mfi,bmb,barat,timur',
+            'lokasi_pabrik'               => 'nullable|string|max:50',
             'bf_aktif_count'              => 'nullable|integer|min:0|max:100',
             'shift_cd'                    => 'nullable|string|in:A,B,a,b',
             'jam_produksi'                => 'nullable|string|max:10',
@@ -949,10 +949,11 @@ class ProduksiController extends Controller
         $request->validate([
             'alasan_txt'                  => 'required|string|min:5',
 
-            // Output WIP Kuantitas (Hasil Timbangan Fisik)
+            // Output WIP Kuantitas & HPP Satuan (Hasil Timbangan Fisik)
             'total_wip_qty'               => 'nullable|numeric|min:0',
             'output_items'                => 'nullable|array',
             'output_items.*.qty_kg'       => 'nullable|numeric|min:0',
+            'output_items.*.hpp_satuan'   => 'nullable|numeric|min:0',
 
             // Bahan Baku Langsung (BBL) - Kuantitas & Nilai
             'singkong_qty'                => 'nullable|numeric|min:0',
@@ -1711,7 +1712,7 @@ class ProduksiController extends Controller
             'produksi_tgl'              => 'required|date',
             'gudang_id'                 => 'required|exists:mst_gudang,gudang_id',
             'lini_produksi'             => 'required|string|max:100',
-            'lokasi_pabrik'             => 'required|string|in:MFI,BMB,BARAT,TIMUR,mfi,bmb,barat,timur',
+            'lokasi_pabrik'             => 'required|string|max:50',
             'shift_cd'                  => 'required|string|in:A,B,a,b',
             'pakai_id'                  => 'required|exists:dat_pakai_hdr,pakai_id',
             'catatan'                   => 'nullable|string|max:500',

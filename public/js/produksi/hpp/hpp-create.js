@@ -13,6 +13,34 @@ const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el
 const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
 
 document.addEventListener('DOMContentLoaded', function () {
+    // Hilangkan angka 0 otomatis saat fokus/ketik pada input angka agar tidak menjadi "04"
+    document.addEventListener('focusin', function (e) {
+        const el = e.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
+            if (el.value === '0') {
+                el.value = '';
+            }
+        }
+    });
+
+    document.addEventListener('input', function (e) {
+        const el = e.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
+            if (/^0+\d/.test(el.value)) {
+                el.value = el.value.replace(/^0+(?=\d)/, '');
+            }
+        }
+    });
+
+    document.addEventListener('focusout', function (e) {
+        const el = e.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
+            if (el.value.trim() === '') {
+                el.value = '0';
+            }
+        }
+    });
+
     const selectedId = window.appConfig?.selectedProduksiId;
     if (selectedId) {
         const sel = document.getElementById('produksi_id');
@@ -293,13 +321,13 @@ function renderSameDayNotice(data) {
             actionBtn = `<a href="/produksi/hpp/${item.produksi_id}" target="_blank" style="font-size: 0.72rem; color: #0284c7; text-decoration: none; margin-left: 0.5rem; font-weight: 700;">Lihat Lembar &rarr;</a>`;
         } else {
             statusBadge = `<span style="background: #fffbeb; color: #92400e; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; border: 1px solid #fde68a;">Belum Dihitung</span>`;
-            actionBtn = `<button type="button" onclick="switchSelectedSpk(${item.produksi_id})" style="font-size: 0.72rem; font-weight: 700; color: #0284c7; background: #ffffff; border: 1.5px solid #0284c7; padding: 3px 10px; border-radius: 4px; cursor: pointer; margin-left: 0.5rem;" title="Beralih ke dokumen ini untuk menghitung HPP">Hitung HPP Dokumen Ini &rarr;</button>`;
+            actionBtn = `<button type="button" onclick="switchSelectedSpk(${item.produksi_id})" style="font-size: 0.72rem; font-weight: 700; color: #0f172a; background: #ffffff; border: 1.5px solid #0f172a; padding: 3px 10px; border-radius: 6px; cursor: pointer; margin-left: 0.5rem;" title="Beralih ke dokumen ini untuk menghitung HPP">Hitung HPP Dokumen Ini &rarr;</button>`;
         }
 
         const isBmbItem = ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR'].includes(String(item.lokasi_pabrik || '').toUpperCase());
         const pabrikBadge = isBmbItem
             ? `<span style="font-size: 0.65rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 1px 6px; border-radius: 3px; font-weight: 800;">BMB</span>`
-            : `<span style="font-size: 0.65rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 1px 6px; border-radius: 3px; font-weight: 800;">MFI</span>`;
+            : `<span style="font-size: 0.65rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; font-weight: 700;">MFI</span>`;
 
         rowsHtml += `
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: ${isCurrent ? '#f0fdf4' : '#ffffff'}; padding: 0.45rem 0.75rem; border-radius: 6px; border: 1px solid ${isCurrent ? '#86efac' : '#e2e8f0'}; font-size: 0.775rem;">
@@ -307,7 +335,7 @@ function renderSameDayNotice(data) {
                     ${pabrikBadge}
                     <strong style="color: #0f172a;">Shift ${item.shift_cd || 'A'} &bull; ${item.lini_produksi || 'Lini Manual'}</strong>
                     <span style="color: #64748b; font-family: monospace;">(${item.produksi_no || '-'})</span>
-                    <span style="color: #059669; font-weight: 700;">${(item.total_wip_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg WIP</span>
+                    <span style="color: #0f172a; font-weight: 700;">${(item.total_wip_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg WIP</span>
                 </div>
                 <div style="display: flex; align-items: center; white-space: nowrap;">
                     ${statusBadge}
@@ -443,12 +471,12 @@ function renderDokumenSpkTable(dokumenList) {
 
         const isBmb = ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR'].includes(String(item.lokasi_pabrik || '').toUpperCase());
         const pabrikBadge = isBmb
-            ? `<span style="font-size: 0.65rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 2px 6px; border-radius: 4px; font-weight: 800;">BMB</span>`
-            : `<span style="font-size: 0.65rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 2px 6px; border-radius: 4px; font-weight: 800;">MFI</span>`;
+            ? `<span style="font-size: 0.65rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px; font-weight: 700;">BMB</span>`
+            : `<span style="font-size: 0.65rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px; font-weight: 700;">MFI</span>`;
 
         html += `
             <tr style="border-bottom: 1px solid #f1f5f9;">
-                <td style="padding: 0.55rem 0.6rem; font-weight: 700; font-family: monospace; color: #0284c7;">
+                <td style="padding: 0.55rem 0.6rem; font-weight: 700; font-family: monospace; color: #0f172a;">
                     ${item.produksi_no || '-'}
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: normal; font-family: sans-serif;">Shift ${item.shift_cd || 'A'} &bull; ${item.lini_produksi || 'Lini Manual'}</div>
                 </td>
@@ -461,10 +489,10 @@ function renderDokumenSpkTable(dokumenList) {
                 <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 600; color: #0f172a;">
                     Rp ${(item.bppb_nilai || 0).toLocaleString('id-ID')}
                 </td>
-                <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 700; color: #059669;">
+                <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 700; color: #0f172a;">
                     ${(item.wip_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg
                 </td>
-                <td style="padding: 0.55rem 0.6rem; text-align: center; font-weight: 700; color: #0284c7;">
+                <td style="padding: 0.55rem 0.6rem; text-align: center; font-weight: 700; color: #0f172a;">
                     ${item.proporsi_persen || 0}%
                 </td>
             </tr>
@@ -478,8 +506,8 @@ function renderDokumenSpkTable(dokumenList) {
             <tr>
                 <td colspan="3" style="padding: 0.6rem; text-align: right; font-weight: 800; color: #1e293b;">TOTAL KONSOLIDASI HARIAN:</td>
                 <td style="padding: 0.6rem; text-align: right; font-weight: 800; color: #0f172a;">Rp ${totalBppb.toLocaleString('id-ID')}</td>
-                <td style="padding: 0.6rem; text-align: right; font-weight: 900; color: #059669;">${totalWip.toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg</td>
-                <td style="padding: 0.6rem; text-align: center; font-weight: 800; color: #0284c7;">100%</td>
+                <td style="padding: 0.6rem; text-align: right; font-weight: 900; color: #0f172a;">${totalWip.toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg</td>
+                <td style="padding: 0.6rem; text-align: center; font-weight: 800; color: #0f172a;">100%</td>
             </tr>
         `;
     }
@@ -532,7 +560,7 @@ function updateCngSplitInputs(forceProportional = false) {
         html += `
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: #ffffff; padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid #e2e8f0;">
                 <div style="display: flex; align-items: center; gap: 0.4rem; min-width: 170px;">
-                    <span style="font-size: 0.7rem; background: ${isBmb ? '#ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;' : '#e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'} padding: 1px 5px; border-radius: 3px; font-weight: 800;">
+                    <span style="font-size: 0.7rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; font-weight: 700;">
                         ${isBmb ? 'BMB' : 'MFI'}
                     </span>
                     <strong style="font-size: 0.775rem; color: #0f172a;">${item.pabrik_nm}</strong>
@@ -549,7 +577,7 @@ function updateCngSplitInputs(forceProportional = false) {
                            style="width: 100px; height: 30px; font-family: monospace; font-size: 0.8rem; font-weight: 700; text-align: right; border: 1.5px solid #cbd5e1; border-radius: 4px; padding: 2px 6px;" 
                            title="Ketik manual MMBTU jika ingin mengubah alokasi untuk pabrik ini">
                     <span style="font-size: 0.75rem; font-weight: 600; color: #475569;">MMBTU</span>
-                    <span id="cng_split_rp_${item.produksi_id}" style="font-size: 0.75rem; font-weight: 700; color: #059669; min-width: 110px; text-align: right;">
+                    <span id="cng_split_rp_${item.produksi_id}" style="font-size: 0.75rem; font-weight: 700; color: #0f172a; min-width: 110px; text-align: right;">
                         &approx; Rp ${estRp.toLocaleString('id-ID')}
                     </span>
                 </div>
@@ -733,8 +761,8 @@ function renderPemakaianTableOnly() {
         const isBmbRow = ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR'].includes(String(item.lokasi_pabrik || '').toUpperCase());
         const pabrikBadge = item.lokasi_pabrik ? (
             isBmbRow
-                ? `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #faf5ff; color: #7e22ce; border: 1px solid #d8b4fe; margin-right: 6px; flex-shrink: 0;">BMB</span>`
-                : `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; margin-right: 6px; flex-shrink: 0;">MFI</span>`
+                ? `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-right: 6px; flex-shrink: 0;">BMB</span>`
+                : `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-right: 6px; flex-shrink: 0;">MFI</span>`
         ) : '';
         const spkSubtitle = (isMultiDoc && item.produksi_no)
             ? `<div style="font-size: 0.72rem; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin-top: 3px; font-weight: 500;">Ref SPK: ${item.produksi_no}</div>`
@@ -759,13 +787,13 @@ function renderPemakaianTableOnly() {
                 ${spkSubtitle}
             </td>
             <td style="padding: 0.75rem 0.5rem; text-align: center; vertical-align: middle; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.batch_no || '-'}</td>
-            <td style="padding: 0.75rem 0.85rem; text-align: right; vertical-align: middle; font-weight: 700; color: #0284c7; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
+            <td style="padding: 0.75rem 0.85rem; text-align: right; vertical-align: middle; font-weight: 700; color: #0f172a; font-size: 0.925rem; font-variant-numeric: tabular-nums; white-space: nowrap;">
                 ${formatNum(itemQty)} <span style="font-weight: 500; font-size: 0.775rem; color: #64748b;">${item.satuan_cd || 'KG'}</span>
             </td>
-            <td style="padding: 0.75rem 0.85rem; text-align: right; vertical-align: middle; font-size: 0.875rem; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums;" id="bppb_cell_harga_${idx}">
+            <td style="padding: 0.75rem 0.85rem; text-align: right; vertical-align: middle; font-size: 0.875rem; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;" id="bppb_cell_harga_${idx}">
                 Rp ${formatRp(item.harga_satuan)}
             </td>
-            <td style="padding: 0.75rem 0.85rem; text-align: right; vertical-align: middle; font-weight: 800; color: #0f172a; font-size: 0.925rem; font-variant-numeric: tabular-nums;">
+            <td style="padding: 0.75rem 0.85rem; text-align: right; vertical-align: middle; font-weight: 800; color: #0f172a; font-size: 0.925rem; font-variant-numeric: tabular-nums; white-space: nowrap;">
                 Rp ${formatRp(itemVal)}
             </td>
         `;
@@ -1026,8 +1054,8 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
         const isBmbRow = ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR'].includes(String(item.lokasi_pabrik || '').toUpperCase());
         const pabrikBadge = item.lokasi_pabrik ? (
             isBmbRow
-                ? `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #faf5ff; color: #7e22ce; border: 1px solid #d8b4fe; margin-right: 4px;">BMB</span>`
-                : `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; margin-right: 4px;">MFI</span>`
+                ? `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-right: 4px;">BMB</span>`
+                : `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-right: 4px;">MFI</span>`
         ) : '';
         const spkRef = item.produksi_no ? `<span style="font-size: 0.675rem; color: #94a3b8; font-family: monospace;">(${item.produksi_no})</span>` : '';
 

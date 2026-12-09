@@ -264,7 +264,7 @@ class HutangController extends Controller
                     'supplier_alamat'     => $hutang->supplier?->alamat_txt ?: '-',
                     'supplier_telp'       => $hutang->supplier?->telepon_txt ?: '-',
                     'no_faktur_supplier'  => $hutang->no_faktur_supplier ?: '— (Tanpa No Faktur)',
-                    'po_nomor'            => $hutang->po_nomor ?: '-',
+                    'po_nomor'            => $hutang->po_no ?: '-',
                     'gudang_nm'           => $hutang->gudang?->gudang_nm ?: 'Gudang Utama',
                     'tgl_tagihan'         => $hutang->tgl_tagihan ? Carbon::parse($hutang->tgl_tagihan)->format('d M Y') : '-',
                     'tgl_jatuh_tempo'     => $hutang->tgl_jatuh_tempo ? Carbon::parse($hutang->tgl_jatuh_tempo)->format('d M Y') : '-',

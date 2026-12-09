@@ -6,9 +6,11 @@ let unbilledGrnData = [];
 let selectedGrnIds = new Set();
 let preselectedTerimaIds = [];
 let hasAppliedPreselectedGrn = false;
+let isGrnPanelCollapsed = false;
 let currentSupplierTab = 'siap_tagih'; // 'siap_tagih' | 'semua'
-let currentDateFilter = 'all'; // 'all' | '7days' | 'month'
+let currentDateFilter = 'all'; // 'all' | 'today' | '7days' | 'month'
 let currentSupplierTopHari = 14;
+let lastMixedGrnWarningKey = '';
 
 function parseDecimal(val) {
     if (typeof val === 'number') return val;
@@ -28,6 +30,8 @@ document.addEventListener('DOMContentLoaded', function () {
             .map(id => parseInt(id, 10))
             .filter(id => !isNaN(id) && id > 0);
     }
+
+    syncHeaderTaxLabel();
 
     const selectedSupplierId = document.getElementById('selectedSupplierIdInput')?.value;
     if (selectedSupplierId) {
@@ -389,14 +393,135 @@ function syncActivePillBadge(supplierId) {
    GRN LOADER & COMPACT TABLE SELECTION
    ======================================================== */
 
+function calculateGrnEstimateNominal(grn) {
+    let estimasi = parseFloat(grn.total_tagihan || 0);
+    if (estimasi > 0) return estimasi;
+
+    let subtotalBruto = 0;
+    let diskon = 0;
+    let ppn = 0;
+    (grn.details || []).forEach(d => {
+        const q = (typeof d.netto_qty !== 'undefined') ? parseFloat(d.netto_qty) : parseFloat(d.terima_qty || 0);
+        const h = parseFloat(d.harga_satuan || d.harga_nominal || (d.po_detail ? d.po_detail.harga_nominal : 0) || 0);
+        const disc = (typeof d.diskon_total !== 'undefined') ? parseFloat(d.diskon_total) : parseFloat(d.diskon_nominal || 0);
+        const p = (typeof d.ppn_total !== 'undefined') ? parseFloat(d.ppn_total) : parseFloat(d.ppn_nominal || 0);
+
+        subtotalBruto += (q * h);
+        diskon += disc;
+        ppn += p;
+    });
+    const potonganGlobal = parseFloat(grn.potongan_global || grn.potongan_nominal || 0);
+    return Math.max(0, (subtotalBruto - diskon - potonganGlobal) + ppn);
+}
+
+function getGrnTaxDiscountKey(grn) {
+    return `${grn.po_pajak_id || 'NONE'}|${Number(grn.po_diskon_persen || 0).toFixed(4)}`;
+}
+
+function getGrnTaxDiscountLabel(grn) {
+    let pajakLabel = (grn.details && grn.details[0] && grn.details[0].pajak_cd)
+        ? String(grn.details[0].pajak_cd).trim()
+        : '';
+
+    if (!pajakLabel && grn.po_pajak_id && window.appConfig && Array.isArray(window.appConfig.pajakList)) {
+        const found = window.appConfig.pajakList.find(p => String(p.pajak_id) === String(grn.po_pajak_id));
+        if (found) {
+            pajakLabel = found.pajak_cd || found.pajak_nm || '';
+        }
+    }
+
+    if (!pajakLabel) {
+        pajakLabel = 'Non-Pajak';
+    }
+
+    const disc = Number(grn.po_diskon_persen || 0);
+    if (disc > 0) {
+        const discText = Number(disc.toFixed(2));
+        return `${pajakLabel} · Disk ${discText}%`;
+    }
+    return pajakLabel;
+}
+
+function getActiveTaxDiscountKey() {
+    if (selectedGrnIds.size === 0) return null;
+    const firstSelected = unbilledGrnData.find(grn => selectedGrnIds.has(grn.terima_id));
+    return firstSelected ? getGrnTaxDiscountKey(firstSelected) : null;
+}
+
+window.toggleGrnPanel = function (forceCollapsed) {
+    const bodyEl = document.getElementById('grnPanelBody');
+    const summaryEl = document.getElementById('grnCollapsedSummary');
+    const toggleBtn = document.getElementById('btnToggleGrnPanel');
+
+    if (typeof forceCollapsed === 'boolean') {
+        isGrnPanelCollapsed = forceCollapsed;
+    } else {
+        isGrnPanelCollapsed = !isGrnPanelCollapsed;
+    }
+
+    if (bodyEl) {
+        bodyEl.hidden = isGrnPanelCollapsed;
+    }
+    if (summaryEl) {
+        summaryEl.hidden = !isGrnPanelCollapsed;
+    }
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('is-collapsed', isGrnPanelCollapsed);
+        const labelSpan = toggleBtn.querySelector('span');
+        if (labelSpan) {
+            labelSpan.textContent = isGrnPanelCollapsed ? 'Tampilkan Daftar' : 'Lipat Daftar';
+        }
+    }
+
+    updateGrnCollapsedSummary();
+};
+
+function updateGrnCollapsedSummary() {
+    const mainEl = document.getElementById('grnSummaryMain');
+    const metaEl = document.getElementById('grnSummaryMeta');
+    if (!mainEl || !metaEl) return;
+
+    const selectedGrns = unbilledGrnData.filter(grn => selectedGrnIds.has(grn.terima_id));
+    const selectedCount = selectedGrns.length;
+    const totalCount = unbilledGrnData.length;
+    const otherCount = Math.max(0, totalCount - selectedCount);
+
+    if (selectedCount === 0) {
+        mainEl.textContent = 'Belum ada GRN dipilih';
+    } else {
+        let totalEst = 0;
+        const docNos = [];
+        selectedGrns.forEach(grn => {
+            totalEst += calculateGrnEstimateNominal(grn);
+            if (grn.terima_no) docNos.push(grn.terima_no);
+        });
+        const previewDocs = docNos.length > 2
+            ? `${docNos.slice(0, 2).join(', ')} (+${docNos.length - 2} lainnya)`
+            : docNos.join(', ');
+        mainEl.textContent = `${selectedCount} GRN dipilih: ${previewDocs} · Rp ${Math.round(totalEst).toLocaleString('id-ID')}`;
+    }
+
+    if (totalCount === 0) {
+        metaEl.textContent = '';
+    } else if (otherCount > 0) {
+        metaEl.textContent = `${otherCount} GRN lain tersedia`;
+    } else {
+        metaEl.textContent = `Semua GRN (${totalCount}) sudah dipilih`;
+    }
+}
+
 function loadUnbilledGrn(supplierId) {
     const loading = document.getElementById('grnLoadingIndicator');
     const emptyState = document.getElementById('grnEmptyState');
     const toolbar = document.getElementById('grnToolbar');
     const tableWrapper = document.getElementById('grnTableWrapper');
     const statusBar = document.getElementById('grnStatusBar');
+    const toggleBtn = document.getElementById('btnToggleGrnPanel');
 
     if (!supplierId) {
+        unbilledGrnData = [];
+        if (toggleBtn) toggleBtn.style.display = 'none';
+        toggleGrnPanel(false);
         if (toolbar) toolbar.style.display = 'none';
         if (tableWrapper) tableWrapper.style.display = 'none';
         if (statusBar) statusBar.style.display = 'none';
@@ -414,6 +539,8 @@ function loadUnbilledGrn(supplierId) {
     if (toolbar) toolbar.style.display = 'none';
     if (tableWrapper) tableWrapper.style.display = 'none';
     if (statusBar) statusBar.style.display = 'none';
+    if (toggleBtn) toggleBtn.style.display = 'none';
+    toggleGrnPanel(false);
 
     fetch(`${window.appConfig.baseUrl}/keuangan/hutang/ajax-unbilled-grn?supplier_id=${supplierId}`)
         .then(res => res.json())
@@ -438,7 +565,9 @@ function loadUnbilledGrn(supplierId) {
                     if (tableWrapper) tableWrapper.style.display = 'block';
                     if (statusBar) statusBar.style.display = 'flex';
                     if (emptyState) emptyState.style.display = 'none';
+                    if (toggleBtn) toggleBtn.style.display = 'inline-flex';
 
+                    let appliedPreselectNow = false;
                     if (!hasAppliedPreselectedGrn && preselectedTerimaIds.length > 0) {
                         hasAppliedPreselectedGrn = true;
                         const availableIds = new Set(res.data.map(grn => parseInt(grn.terima_id, 10)));
@@ -447,15 +576,19 @@ function loadUnbilledGrn(supplierId) {
                                 selectedGrnIds.add(id);
                             }
                         });
+                        appliedPreselectNow = selectedGrnIds.size > 0;
                     }
 
                     renderGrnTable(res.data);
                     updateGrnStatusBar();
+                    toggleGrnPanel(appliedPreselectNow);
                 } else {
                     unbilledGrnData = [];
                     if (toolbar) toolbar.style.display = 'none';
                     if (tableWrapper) tableWrapper.style.display = 'none';
                     if (statusBar) statusBar.style.display = 'none';
+                    if (toggleBtn) toggleBtn.style.display = 'none';
+                    toggleGrnPanel(false);
                     if (emptyState) {
                         emptyState.textContent = 'Semua penerimaan barang (GRN) dari supplier ini sudah dibuatkan invoice tagihan.';
                         emptyState.style.display = 'block';
@@ -477,34 +610,17 @@ function renderGrnTable(grnList) {
     const tbody = document.getElementById('grnTbodyContainer');
     if (!tbody) return;
 
+    const activeKey = getActiveTaxDiscountKey();
     let html = '';
+
     grnList.forEach(grn => {
         const isChecked = selectedGrnIds.has(grn.terima_id);
         const tgl = grn.terima_tgl ? new Date(grn.terima_tgl).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
         const sjNo = grn.suratjalan_no || grn.surat_jalan_no || '-';
 
-        // Hitung estimasi nominal & preview komoditas
-        let estimasiGrnNominal = parseFloat(grn.total_tagihan || 0);
+        const estimasiGrnNominal = calculateGrnEstimateNominal(grn);
         let komoditasNames = [];
         let totalNettoKg = parseFloat(grn.timbangan_netto_kg || 0);
-
-        if (estimasiGrnNominal <= 0) {
-            let subtotalBrutoCalc = 0;
-            let diskonCalc = 0;
-            let ppnCalc = 0;
-            (grn.details || []).forEach(d => {
-                const q = (typeof d.netto_qty !== 'undefined') ? parseFloat(d.netto_qty) : parseFloat(d.terima_qty || 0);
-                const h = parseFloat(d.harga_satuan || d.harga_nominal || (d.po_detail ? d.po_detail.harga_nominal : 0) || 0);
-                const disc = (typeof d.diskon_total !== 'undefined') ? parseFloat(d.diskon_total) : parseFloat(d.diskon_nominal || 0);
-                const ppn = (typeof d.ppn_total !== 'undefined') ? parseFloat(d.ppn_total) : parseFloat(d.ppn_nominal || 0);
-
-                subtotalBrutoCalc += (q * h);
-                diskonCalc += disc;
-                ppnCalc += ppn;
-            });
-            const potonganGlobal = parseFloat(grn.potongan_global || grn.potongan_nominal || 0);
-            estimasiGrnNominal = Math.max(0, (subtotalBrutoCalc - diskonCalc - potonganGlobal) + ppnCalc);
-        }
 
         (grn.details || []).forEach(d => {
             const q = (typeof d.netto_qty !== 'undefined') ? parseFloat(d.netto_qty) : parseFloat(d.terima_qty || 0);
@@ -518,18 +634,25 @@ function renderGrnTable(grnList) {
         });
 
         const komoditasSummary = komoditasNames.join(', ');
+        const taxDiscKey = getGrnTaxDiscountKey(grn);
+        const taxDiscLabel = getGrnTaxDiscountLabel(grn);
+        const isLocked = Boolean(activeKey && !isChecked && taxDiscKey !== activeKey);
+        const lockedBadgeHtml = isLocked
+            ? `<span class="grn-locked-badge" title="Tidak dapat digabung karena jenis pajak atau diskon PO berbeda">Beda Pajak/Diskon</span>`
+            : '';
 
         html += `
-            <tr class="grn-row ${isChecked ? 'selected' : ''}" 
+            <tr class="grn-row ${isChecked ? 'selected' : ''} ${isLocked ? 'grn-row-locked' : ''}" 
                 data-id="${grn.terima_id}"
                 data-date="${grn.terima_tgl || ''}"
                 data-search="${(grn.terima_no + ' ' + sjNo + ' ' + komoditasSummary).toLowerCase()}"
-                onclick="toggleSelectGrn(${grn.terima_id})">
+                ${isLocked ? 'title="Tidak dapat digabung karena jenis pajak atau diskon PO berbeda"' : `onclick="toggleSelectGrn(${grn.terima_id})"`}>
                 <td style="padding: 0.6rem 0.65rem; text-align: center;">
                     <input type="checkbox" 
                            id="chk_grn_${grn.terima_id}" 
                            class="grn-row-checkbox ws-checkbox"
                            ${isChecked ? 'checked' : ''} 
+                           ${isLocked ? 'disabled' : ''}
                            onclick="event.stopPropagation(); toggleSelectGrn(${grn.terima_id})">
                 </td>
                 <td style="padding: 0.6rem 0.65rem;">
@@ -547,8 +670,12 @@ function renderGrnTable(grnList) {
                     <div style="font-weight: 600; color: #0f172a; font-size: 0.8rem;">
                         ${komoditasSummary}
                     </div>
-                    <div style="font-size: 0.7rem; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums;">
-                        ${totalNettoKg > 0 ? parseFloat(totalNettoKg).toLocaleString('id-ID') + ' KG' : (grn.details || []).length + ' Item'}
+                    <div class="grn-meta-row">
+                        <span style="font-size: 0.7rem; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums;">
+                            ${totalNettoKg > 0 ? parseFloat(totalNettoKg).toLocaleString('id-ID') + ' KG' : (grn.details || []).length + ' Item'}
+                        </span>
+                        <span class="grn-tax-disc-pill">${taxDiscLabel}</span>
+                        ${lockedBadgeHtml}
                     </div>
                 </td>
                 <td style="padding: 0.6rem 0.65rem; text-align: right; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; color: #0f172a; font-size: 0.825rem;">
@@ -560,6 +687,46 @@ function renderGrnTable(grnList) {
 
     tbody.innerHTML = html;
     filterGrnList();
+    updateGrnCollapsedSummary();
+}
+
+function getTodayYmd() {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function matchGrnFilter(dateStr, searchData, searchVal, period, now, todayYmd) {
+    let matchDate = true;
+    if (period === 'today') {
+        const rowYmd = String(dateStr || '').slice(0, 10);
+        matchDate = Boolean(rowYmd && rowYmd === todayYmd);
+    } else if (period === '7days' && dateStr) {
+        const rowDate = new Date(dateStr);
+        const diffDays = (now - rowDate) / (1000 * 60 * 60 * 24);
+        matchDate = (diffDays <= 7 && diffDays >= -1);
+    } else if (period === 'month' && dateStr) {
+        const rowDate = new Date(dateStr);
+        matchDate = (rowDate.getMonth() === now.getMonth() && rowDate.getFullYear() === now.getFullYear());
+    }
+
+    const matchSearch = (!searchVal || String(searchData || '').includes(searchVal));
+    return matchSearch && matchDate;
+}
+
+function getFilteredGrnList() {
+    const searchVal = (document.getElementById('grnSearchInput')?.value || '').toLowerCase().trim();
+    const now = new Date();
+    const todayYmd = getTodayYmd();
+
+    return unbilledGrnData.filter(grn => {
+        const sjNo = grn.suratjalan_no || grn.surat_jalan_no || '-';
+        const komoditasNames = (grn.details || []).map(d => d.barang ? d.barang.barang_nm : 'Barang');
+        const searchData = `${grn.terima_no} ${sjNo} ${komoditasNames.join(', ')}`.toLowerCase();
+        return matchGrnFilter(grn.terima_tgl || '', searchData, searchVal, currentDateFilter, now, todayYmd);
+    });
 }
 
 /**
@@ -569,24 +736,14 @@ window.filterGrnList = function () {
     const searchVal = (document.getElementById('grnSearchInput')?.value || '').toLowerCase().trim();
     const rows = document.querySelectorAll('#grnTbodyContainer .grn-row');
     const now = new Date();
+    const todayYmd = getTodayYmd();
     let visibleCount = 0;
 
     rows.forEach(row => {
         const searchData = row.getAttribute('data-search') || '';
         const dateStr = row.getAttribute('data-date') || '';
-        const rowDate = dateStr ? new Date(dateStr) : null;
 
-        let matchDate = true;
-        if (currentDateFilter === '7days' && rowDate) {
-            const diffDays = (now - rowDate) / (1000 * 60 * 60 * 24);
-            matchDate = (diffDays <= 7 && diffDays >= -1);
-        } else if (currentDateFilter === 'month' && rowDate) {
-            matchDate = (rowDate.getMonth() === now.getMonth() && rowDate.getFullYear() === now.getFullYear());
-        }
-
-        const matchSearch = (!searchVal || searchData.includes(searchVal));
-
-        if (matchSearch && matchDate) {
+        if (matchGrnFilter(dateStr, searchData, searchVal, currentDateFilter, now, todayYmd)) {
             row.style.display = '';
             visibleCount++;
         } else {
@@ -615,41 +772,50 @@ window.toggleSelectGrn = function (terimaId) {
     if (selectedGrnIds.has(terimaId)) {
         selectedGrnIds.delete(terimaId);
     } else {
+        const activeKey = getActiveTaxDiscountKey();
+        const targetGrn = unbilledGrnData.find(g => g.terima_id === terimaId);
+        if (activeKey && targetGrn && getGrnTaxDiscountKey(targetGrn) !== activeKey) {
+            return;
+        }
         selectedGrnIds.add(terimaId);
     }
 
-    // Update row visual
-    const row = document.querySelector(`.grn-row[data-id="${terimaId}"]`);
-    const chk = document.getElementById(`chk_grn_${terimaId}`);
-    if (row && chk) {
-        const isChecked = selectedGrnIds.has(terimaId);
-        chk.checked = isChecked;
-        row.classList.toggle('selected', isChecked);
-    }
-
+    renderGrnTable(unbilledGrnData);
     updateGrnStatusBar();
+    updateGrnCollapsedSummary();
     rebuildItemsTable();
 };
 
 /**
- * Pilih Semua GRN yang saat ini tampak
+ * Pilih Semua GRN yang saat ini tampak (hanya yang cocok pajak & diskon PO)
  */
 window.selectAllGrn = function () {
-    const visibleRows = document.querySelectorAll('#grnTbodyContainer .grn-row:not([style*="display: none"])');
-    visibleRows.forEach(row => {
-        const id = parseInt(row.getAttribute('data-id'));
-        if (id) {
-            selectedGrnIds.add(id);
-            const chk = document.getElementById(`chk_grn_${id}`);
-            if (chk) chk.checked = true;
-            row.classList.add('selected');
+    const filteredGrnList = getFilteredGrnList();
+    if (filteredGrnList.length === 0) return;
+
+    const activeKey = getActiveTaxDiscountKey() || getGrnTaxDiscountKey(filteredGrnList[0]);
+    let skippedCount = 0;
+
+    filteredGrnList.forEach(grn => {
+        if (getGrnTaxDiscountKey(grn) === activeKey) {
+            selectedGrnIds.add(grn.terima_id);
+        } else {
+            skippedCount++;
         }
     });
 
-    const masterCheck = document.getElementById('headerMasterCheck');
-    if (masterCheck) masterCheck.checked = true;
+    if (skippedCount > 0 && typeof window.showErpToast === 'function') {
+        window.showErpToast({
+            type: 'info',
+            title: 'Sebagian GRN Dilewati',
+            message: `${skippedCount} GRN tidak dicentang karena jenis pajak atau diskon PO berbeda.`,
+            duration: 5000
+        });
+    }
 
+    renderGrnTable(unbilledGrnData);
     updateGrnStatusBar();
+    updateGrnCollapsedSummary();
     rebuildItemsTable();
 };
 
@@ -658,16 +824,13 @@ window.selectAllGrn = function () {
  */
 window.clearAllGrn = function () {
     selectedGrnIds.clear();
-    document.querySelectorAll('#grnTbodyContainer .grn-row').forEach(row => {
-        row.classList.remove('selected');
-        const chk = row.querySelector('.grn-row-checkbox');
-        if (chk) chk.checked = false;
-    });
 
     const masterCheck = document.getElementById('headerMasterCheck');
     if (masterCheck) masterCheck.checked = false;
 
+    renderGrnTable(unbilledGrnData);
     updateGrnStatusBar();
+    updateGrnCollapsedSummary();
     rebuildItemsTable();
 };
 
@@ -692,20 +855,7 @@ function updateGrnStatusBar() {
     let totalEst = 0;
     unbilledGrnData.forEach(g => {
         if (selectedGrnIds.has(g.terima_id)) {
-            let grnVal = parseFloat(g.total_tagihan || 0);
-            if (grnVal <= 0) {
-                let subB = 0, disc = 0, ppn = 0;
-                (g.details || []).forEach(d => {
-                    const q = (typeof d.netto_qty !== 'undefined') ? parseFloat(d.netto_qty) : parseFloat(d.terima_qty || 0);
-                    const h = parseFloat(d.harga_satuan || d.harga_nominal || (d.po_detail ? d.po_detail.harga_nominal : 0) || 0);
-                    subB += (q * h);
-                    disc += (typeof d.diskon_total !== 'undefined') ? parseFloat(d.diskon_total) : parseFloat(d.diskon_nominal || 0);
-                    ppn += (typeof d.ppn_total !== 'undefined') ? parseFloat(d.ppn_total) : parseFloat(d.ppn_nominal || 0);
-                });
-                const pot = parseFloat(g.potongan_global || g.potongan_nominal || 0);
-                grnVal = Math.max(0, (subB - disc - pot) + ppn);
-            }
-            totalEst += grnVal;
+            totalEst += calculateGrnEstimateNominal(g);
         }
     });
 
@@ -715,13 +865,13 @@ function updateGrnStatusBar() {
     // Update master check status
     const visibleRows = document.querySelectorAll('#grnTbodyContainer .grn-row:not([style*="display: none"])');
     const masterCheck = document.getElementById('headerMasterCheck');
-    if (masterCheck && visibleRows.length > 0) {
-        let allVisibleChecked = true;
-        visibleRows.forEach(r => {
-            const id = parseInt(r.getAttribute('data-id'));
-            if (!selectedGrnIds.has(id)) allVisibleChecked = false;
-        });
-        masterCheck.checked = allVisibleChecked;
+    if (masterCheck) {
+        const selectableRows = Array.from(visibleRows).filter(r => !r.classList.contains('grn-row-locked'));
+        if (selectableRows.length > 0 && selectedGrnIds.size > 0) {
+            masterCheck.checked = selectableRows.every(r => selectedGrnIds.has(parseInt(r.getAttribute('data-id'), 10)));
+        } else {
+            masterCheck.checked = false;
+        }
     }
 }
 
@@ -729,8 +879,43 @@ function updateGrnStatusBar() {
    SKEMA PAJAK PPN & TAX CALCULATION (IDENTIK PO PEMBELIAN)
    ======================================================== */
 
-window.onHeaderTaxInclusiveToggle = function (el) {
-    const isChecked = el ? el.checked : false;
+function syncHeaderTaxLabel() {
+    const lbl = document.getElementById('labelHeaderTaxInc');
+    if (!lbl) return;
+
+    const globalPajakSelect = document.getElementById('global_pajak_id');
+    if (!globalPajakSelect || globalPajakSelect.selectedIndex < 0) {
+        lbl.textContent = 'Harga Termasuk Pajak';
+        return;
+    }
+
+    const selectedOpt = globalPajakSelect.options[globalPajakSelect.selectedIndex];
+    if (!selectedOpt || !selectedOpt.value || selectedOpt.value === 'NON_PPN') {
+        lbl.textContent = 'Harga Termasuk Pajak';
+        return;
+    }
+
+    const sifat = (selectedOpt.dataset.sifat || '').toUpperCase();
+    const text = (selectedOpt.text || '').toUpperCase();
+    const tarif = parseFloat(selectedOpt.dataset.tarif) || 0;
+
+    if (tarif === 0) {
+        lbl.textContent = 'Harga Termasuk Pajak';
+    } else if (sifat === 'POTONG' || text.includes('PPH')) {
+        lbl.textContent = 'Harga Termasuk PPh';
+    } else if (sifat === 'TAMBAH' || text.includes('PPN')) {
+        lbl.textContent = 'Harga Termasuk PPN';
+    } else {
+        lbl.textContent = 'Harga Termasuk Pajak';
+    }
+}
+
+window.onHeaderTaxInclusiveToggle = function (headerCheckbox) {
+    const isChecked = headerCheckbox ? headerCheckbox.checked : false;
+    if (headerCheckbox) {
+        headerCheckbox.indeterminate = false;
+    }
+
     const badge = document.getElementById('badgeTaxMode');
     if (badge) {
         badge.textContent = isChecked ? 'Gross' : 'Net';
@@ -738,21 +923,123 @@ window.onHeaderTaxInclusiveToggle = function (el) {
         badge.style.color = isChecked ? '#ffffff' : '#334155';
     }
 
-    // Sinkronisasi ke seluruh checkbox baris
-    document.querySelectorAll('.item-include-tax').forEach(cb => {
-        cb.checked = isChecked;
+    // Sinkronisasi ke seluruh input & tombol pill include pajak baris
+    document.querySelectorAll('#itemsTableBody .item-include-tax').forEach(inp => {
+        inp.value = isChecked ? '1' : '0';
     });
 
-    document.querySelectorAll('.item-calc-row').forEach(row => {
-        updateRowPpnState(row, false);
+    document.querySelectorAll('#itemsTableBody .btn-row-tax-pill').forEach(btn => {
+        btn.classList.toggle('is-included', isChecked);
+        btn.textContent = isChecked ? 'Inc' : 'Exc';
     });
+
+    recalculateTotals();
+};
+
+window.onRowTaxInclusiveChange = function () {
+    const headerCheckbox = document.getElementById('is_harga_termasuk_pajak');
+    const badge = document.getElementById('badgeTaxMode');
+    const rowInputs = document.querySelectorAll('#itemsTableBody .item-include-tax');
+    const total = rowInputs.length;
+
+    if (total === 0) {
+        if (headerCheckbox) {
+            headerCheckbox.indeterminate = false;
+        }
+        const isChecked = headerCheckbox ? headerCheckbox.checked : false;
+        if (badge) {
+            badge.textContent = isChecked ? 'Gross' : 'Net';
+            badge.style.background = isChecked ? '#0f172a' : '#e2e8f0';
+            badge.style.color = isChecked ? '#ffffff' : '#334155';
+        }
+        return;
+    }
+
+    let includedCount = 0;
+    rowInputs.forEach(inp => {
+        if (inp.value === '1') {
+            includedCount++;
+        }
+    });
+
+    if (includedCount === total) {
+        if (headerCheckbox) {
+            headerCheckbox.checked = true;
+            headerCheckbox.indeterminate = false;
+        }
+        if (badge) {
+            badge.textContent = 'Gross';
+            badge.style.background = '#0f172a';
+            badge.style.color = '#ffffff';
+        }
+    } else if (includedCount === 0) {
+        if (headerCheckbox) {
+            headerCheckbox.checked = false;
+            headerCheckbox.indeterminate = false;
+        }
+        if (badge) {
+            badge.textContent = 'Net';
+            badge.style.background = '#e2e8f0';
+            badge.style.color = '#334155';
+        }
+    } else {
+        if (headerCheckbox) {
+            headerCheckbox.checked = false;
+            headerCheckbox.indeterminate = true;
+        }
+        if (badge) {
+            badge.textContent = 'Campur';
+            badge.style.background = '#f1f5f9';
+            badge.style.color = '#0f172a';
+        }
+    }
+};
+
+window.toggleRowTaxInclude = function (btn) {
+    const cell = btn.closest('td');
+    const hiddenInput = cell ? cell.querySelector('.item-include-tax') : null;
+    if (!hiddenInput) return;
+
+    const nextIncluded = hiddenInput.value !== '1';
+    hiddenInput.value = nextIncluded ? '1' : '0';
+    btn.classList.toggle('is-included', nextIncluded);
+    btn.textContent = nextIncluded ? 'Inc' : 'Exc';
+
+    onRowTaxInclusiveChange();
     recalculateTotals();
 };
 
 window.onHeaderPajakChange = function (selectEl) {
+    syncHeaderTaxLabel();
     recalculateTotals();
 };
 window.applyGlobalTaxToAllRows = window.onHeaderPajakChange;
+
+function joinWithinLimit(items, maxLen = 100) {
+    const list = Array.from(items).map(v => String(v || '').trim()).filter(Boolean);
+    if (list.length === 0) return '';
+    const full = list.join(', ');
+    if (full.length <= maxLen) return full;
+
+    let result = '';
+    for (let i = 0; i < list.length; i++) {
+        const remainingAfter = list.length - 1 - i;
+        const suffixAfter = remainingAfter > 0 ? ` (+${remainingAfter} lainnya)` : '';
+        const candidate = result ? `${result}, ${list[i]}` : list[i];
+
+        if (candidate.length + suffixAfter.length <= maxLen) {
+            result = candidate;
+        } else {
+            if (!result) {
+                const sliceLen = Math.max(0, maxLen - suffixAfter.length);
+                return list[0].slice(0, sliceLen) + suffixAfter;
+            }
+            const remaining = list.length - i;
+            return `${result} (+${remaining} lainnya)`;
+        }
+    }
+    return result.slice(0, maxLen);
+}
 
 function syncHeaderDocumentRefs() {
     const poInput = document.getElementById('noPoInput');
@@ -774,11 +1061,11 @@ function syncHeaderDocumentRefs() {
     });
 
     if (poInput) {
-        poInput.value = Array.from(poSet).join(', ');
+        poInput.value = joinWithinLimit(poSet, 100);
     }
 
     if (sjInput) {
-        const autoSj = Array.from(sjSet).join(', ');
+        const autoSj = joinWithinLimit(sjSet, 100);
         const prevAuto = sjInput.dataset.autoVal || '';
         if (sjInput.value.trim() === '' || sjInput.value === prevAuto) {
             sjInput.value = autoSj;
@@ -794,9 +1081,10 @@ function rebuildItemsTable() {
     syncHeaderDocumentRefs();
 
     if (selectedGrnIds.size === 0) {
+        lastMixedGrnWarningKey = '';
         tbody.innerHTML = `
             <tr id="emptyItemsRow">
-                <td colspan="6" style="padding: 2.5rem 1rem; text-align: center; color: #94a3b8; font-size: 0.825rem;">
+                <td colspan="7" style="padding: 2.5rem 1rem; text-align: center; color: #94a3b8; font-size: 0.825rem;">
                     Centang salah satu atau beberapa Surat Jalan / GRN di atas untuk memuat rincian tagihan.
                 </td>
             </tr>
@@ -806,6 +1094,8 @@ function rebuildItemsTable() {
             tonaseInput.value = 0;
         }
         calculateOngkirFromTonase();
+        syncHeaderTaxLabel();
+        onRowTaxInclusiveChange();
         recalculateTotals();
         return;
     }
@@ -867,6 +1157,39 @@ function rebuildItemsTable() {
         }
     });
 
+    // Cek peringatan jika >= 2 GRN dicentang berasal dari PO dengan pajak atau diskon berbeda
+    if (selectedGrnIds.size >= 2) {
+        const selectedGrns = unbilledGrnData.filter(grn => selectedGrnIds.has(grn.terima_id));
+        const pajakIds = new Set();
+        const diskonValues = new Set();
+
+        selectedGrns.forEach(grn => {
+            if (grn.po_pajak_id !== null && grn.po_pajak_id !== undefined && String(grn.po_pajak_id).trim() !== '') {
+                pajakIds.add(String(grn.po_pajak_id).trim());
+            }
+            diskonValues.add(parseFloat(grn.po_diskon_persen || 0).toFixed(4));
+        });
+
+        if (pajakIds.size > 1 || diskonValues.size > 1) {
+            const comboKey = Array.from(selectedGrnIds).sort((a, b) => a - b).join(',');
+            if (lastMixedGrnWarningKey !== comboKey) {
+                lastMixedGrnWarningKey = comboKey;
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'warning',
+                        title: 'Perhatian Gabungan GRN',
+                        message: 'GRN yang dipilih berasal dari PO dengan jenis pajak atau diskon berbeda. Periksa kembali pajak & diskon pada ringkasan faktur.',
+                        duration: 6500
+                    });
+                }
+            }
+        } else {
+            lastMixedGrnWarningKey = '';
+        }
+    } else {
+        lastMixedGrnWarningKey = '';
+    }
+
     // 1. Sinkronisasi Pajak (PPN / PPh / Non PPN) dari PO
     const globalPajakSelect = document.getElementById('global_pajak_id');
     if (globalPajakSelect && hasPoData) {
@@ -875,18 +1198,13 @@ function rebuildItemsTable() {
         } else {
             globalPajakSelect.value = 'NON_PPN';
         }
-        if (typeof onHeaderPajakChange === 'function') {
-            onHeaderPajakChange(globalPajakSelect);
-        }
     }
+    syncHeaderTaxLabel();
 
     // 2. Sinkronisasi Status Harga Termasuk Pajak (Include vs Net) dari PO
     const incCheckbox = document.getElementById('is_harga_termasuk_pajak');
     if (incCheckbox && hasPoData && anyPoExplicit) {
         incCheckbox.checked = anyPoInclude;
-        if (typeof onHeaderTaxInclusiveToggle === 'function') {
-            onHeaderTaxInclusiveToggle(incCheckbox);
-        }
     }
 
     // 3. Auto-isi Diskon Global jika berasal dari PO
@@ -943,13 +1261,22 @@ function rebuildItemsTable() {
                 0
             );
 
-            const isItemInclude = typeof dtl.is_harga_termasuk_pajak !== 'undefined'
-                ? Boolean(dtl.is_harga_termasuk_pajak)
-                : Boolean(anyPoInclude || document.getElementById('is_harga_termasuk_pajak')?.checked);
+            const isItemInclude = (typeof dtl.is_harga_termasuk_pajak !== 'undefined' && dtl.is_harga_termasuk_pajak !== null)
+                ? (dtl.is_harga_termasuk_pajak === true || dtl.is_harga_termasuk_pajak === 1 || dtl.is_harga_termasuk_pajak === '1')
+                : ((typeof grn.po_is_harga_termasuk_pajak !== 'undefined' && grn.po_is_harga_termasuk_pajak !== null)
+                    ? (grn.po_is_harga_termasuk_pajak === true || grn.po_is_harga_termasuk_pajak === 1 || grn.po_is_harga_termasuk_pajak === '1')
+                    : Boolean(document.getElementById('is_harga_termasuk_pajak')?.checked));
 
-            const poBadgeHtml = dtl.po_no 
-                ? `<span style="background: #f1f5f9; color: #334155; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; margin-right: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">PO: ${dtl.po_no}</span>`
+            const poNo = dtl.po_no || grn.po_no || '';
+            const grnNo = grn.terima_no || (grn.terima_id ? `#${grn.terima_id}` : '');
+            const poBadgeHtml = poNo
+                ? `<span style="background: #f1f5f9; color: #475569; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">PO: ${poNo}</span>`
                 : '';
+            const grnBadgeHtml = grnNo
+                ? `<span style="background: #f1f5f9; color: #475569; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">GRN: ${grnNo}</span>`
+                : '';
+
+            const escapedBarangNm = String(barangNm).replace(/"/g, '&quot;');
 
             html += `
                 <tr class="item-calc-row item-row" data-index="${rowIndex}">
@@ -960,15 +1287,12 @@ function rebuildItemsTable() {
                         <input type="hidden" name="items[${rowIndex}][terima_id]" value="${grn.terima_id}">
                         <input type="hidden" name="items[${rowIndex}][terima_dtl_id]" value="${dtl.terimadtl_id || ''}">
                         <input type="hidden" name="items[${rowIndex}][barang_id]" value="${dtl.barang_id || ''}">
-                        <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem; display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
+                        <input type="hidden" name="items[${rowIndex}][deskripsi]" value="${escapedBarangNm}">
+                        <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
                             ${poBadgeHtml}
+                            ${grnBadgeHtml}
                             <span>${barangNm}</span>
                         </div>
-                        <input type="text" 
-                               name="items[${rowIndex}][deskripsi]" 
-                               value="${barangNm}" 
-                               class="po-field-input" 
-                               style="font-size: 0.74rem; height: 28px; min-height: 28px; padding: 2px 8px; margin-top: 4px; font-weight: 500;">
                     </td>
                     <td style="width: 90px; text-align: center;">
                         <span style="font-weight: 600; color: #334155; font-size: 0.75rem; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 4px; display: inline-block;">
@@ -976,16 +1300,17 @@ function rebuildItemsTable() {
                         </span>
                         <input type="hidden" name="items[${rowIndex}][satuan]" value="${satuan}">
                     </td>
-                    <td style="width: 135px; text-align: right;">
+                    <td class="ws-col-qty" style="text-align: right;">
                         <input type="number" 
                                step="0.0001" 
                                min="0.0001" 
                                name="items[${rowIndex}][qty]" 
                                value="${qty}" 
-                               class="po-field-input calc-trigger input-qty item-qty ws-num-input" 
+                               readonly
+                               class="po-field-input calc-trigger input-qty item-qty ws-num-input input-readonly-grn" 
                                style="font-size: 0.8rem; height: 32px; min-height: 32px;">
                     </td>
-                    <td style="width: 175px; text-align: right;">
+                    <td class="ws-col-price" style="text-align: right;">
                         <input type="number" 
                                step="any" 
                                min="0" 
@@ -993,16 +1318,6 @@ function rebuildItemsTable() {
                                value="${harga}" 
                                class="po-field-input calc-trigger input-harga item-harga ws-num-input" 
                                style="font-size: 0.8rem; height: 32px; min-height: 32px;">
-                        <label style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 0.68rem; color: #475569; margin-top: 4px; cursor: pointer; user-select: none;" title="Centang jika harga satuan barang ini sudah termasuk PPN (Gross / Include)">
-                            <input type="hidden" name="items[${rowIndex}][is_harga_termasuk_pajak]" value="0">
-                            <input type="checkbox" 
-                                   name="items[${rowIndex}][is_harga_termasuk_pajak]" 
-                                   value="1" 
-                                   class="item-include-tax calc-trigger" 
-                                   ${isItemInclude ? 'checked' : ''} 
-                                   style="accent-color: #0f172a; width: 12px; height: 12px; cursor: pointer;">
-                            <span style="font-weight: 600;">Termasuk (Inc)</span>
-                        </label>
                         <input type="hidden" name="items[${rowIndex}][ppn_nominal]" class="input-ppn" value="0">
                         <input type="hidden" name="items[${rowIndex}][dpp_nominal]" class="input-dpp" value="0">
                         <input type="hidden" name="items[${rowIndex}][diskon_nominal]" class="input-diskon-nominal" value="0">
@@ -1011,7 +1326,11 @@ function rebuildItemsTable() {
                         <input type="hidden" name="items[${rowIndex}][pajak_id]" class="input-pajak-id" value="${dtl.pajak_id || ''}">
                         <input type="hidden" name="items[${rowIndex}][ppn_tipe]" class="input-ppn-tipe" value="${dtl.ppn_tipe || ''}">
                     </td>
-                    <td style="width: 165px; text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums;" class="cell-netto row-subtotal">
+                    <td class="ws-col-tax text-center">
+                        <input type="hidden" class="item-include-tax" name="items[${rowIndex}][is_harga_termasuk_pajak]" value="${isItemInclude ? '1' : '0'}">
+                        <button type="button" class="btn-row-tax-pill ${isItemInclude ? 'is-included' : ''}" onclick="toggleRowTaxInclude(this)" title="Klik untuk ubah status Include/Exclude pajak item ini">${isItemInclude ? 'Inc' : 'Exc'}</button>
+                    </td>
+                    <td class="ws-col-netto cell-netto row-subtotal" style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums;">
                         Rp 0
                     </td>
                 </tr>
@@ -1059,6 +1378,8 @@ function rebuildItemsTable() {
     }
 
     calculateOngkirFromTonase();
+
+    onRowTaxInclusiveChange();
     recalculateTotals();
 }
 
@@ -1249,7 +1570,9 @@ function recalculateTotals() {
 
     let totalDpp = 0;
     let totalPpn = 0;
+    let totalPpnAbs = 0;
     let totalNetto = 0;
+    let includedRowCount = 0;
 
     rows.forEach(row => {
         const qty = parseDecimal(row.querySelector('.input-qty')?.value);
@@ -1265,8 +1588,12 @@ function recalculateTotals() {
 
         const grossRowTotal = Math.max(0, (qty * rowHargaNetto) - rowPotongan);
 
-        const rowIncCheck = row.querySelector('.item-include-tax');
-        const rowIsInc = rowIncCheck ? rowIncCheck.checked : isHeaderInc;
+        const rowIncEl = row.querySelector('.item-include-tax');
+        const rowIsInc = rowIncEl ? (rowIncEl.value === '1') : isHeaderInc;
+
+        if (rowIsInc) {
+            includedRowCount++;
+        }
 
         let rowDpp = 0;
         let rowPpn = 0;
@@ -1276,13 +1603,19 @@ function recalculateTotals() {
             rowDpp = grossRowTotal;
             rowPpn = 0;
             rowNetto = grossRowTotal;
-        } else if (rowIsInc && sifat !== 'POTONG') {
-            rowDpp = Math.round((grossRowTotal / (1 + (tarif / 100))) * 100) / 100;
-            rowPpn = Math.round(grossRowTotal - rowDpp);
-            rowNetto = grossRowTotal;
+        } else if (rowIsInc) {
+            if (sifat === 'POTONG') {
+                rowDpp = grossRowTotal;
+                rowPpn = Math.round((rowDpp * (tarif / 100)) * 10000) / 10000;
+                rowNetto = grossRowTotal;
+            } else {
+                rowDpp = Math.round((grossRowTotal / (1 + tarif / 100)) * 10000) / 10000;
+                rowPpn = Math.round((grossRowTotal - rowDpp) * 10000) / 10000;
+                rowNetto = grossRowTotal;
+            }
         } else {
             rowDpp = grossRowTotal;
-            rowPpn = Math.round(rowDpp * (tarif / 100));
+            rowPpn = Math.round((rowDpp * (tarif / 100)) * 10000) / 10000;
             rowNetto = (sifat === 'POTONG') ? Math.max(0, rowDpp - rowPpn) : (rowDpp + rowPpn);
         }
 
@@ -1308,6 +1641,7 @@ function recalculateTotals() {
 
         totalDpp += rowDpp;
         totalPpn += (sifat === 'POTONG' ? -rowPpn : rowPpn);
+        totalPpnAbs += rowPpn;
         totalNetto += rowNetto;
     });
 
@@ -1348,10 +1682,17 @@ function recalculateTotals() {
     if (elDpp) elDpp.textContent = 'Rp ' + Math.round(totalDpp).toLocaleString('id-ID');
 
     if (elPpn) {
-        if (tarif <= 0 || opt?.value === 'NON_PPN' || totalPpn === 0) {
+        const allRowInclude = rows.length > 0 && includedRowCount === rows.length;
+        const someRowInclude = includedRowCount > 0 && includedRowCount < rows.length;
+
+        if (tarif <= 0 || opt?.value === 'NON_PPN' || totalPpnAbs === 0) {
             elPpn.textContent = 'Rp 0';
+        } else if (allRowInclude || (rows.length === 0 && isHeaderInc)) {
+            elPpn.innerHTML = 'Rp ' + Math.round(totalPpnAbs).toLocaleString('id-ID') + ' <small style="color: #64748b; font-size: 0.7rem; font-weight: 600;">(Termasuk)</small>';
+        } else if (someRowInclude) {
+            elPpn.innerHTML = 'Rp ' + Math.round(totalPpnAbs).toLocaleString('id-ID') + ' <small style="color: #64748b; font-size: 0.7rem; font-weight: 600;">(Sebagian Termasuk)</small>';
         } else {
-            elPpn.textContent = (sifat === 'POTONG' ? '- Rp ' : '+ Rp ') + Math.round(Math.abs(totalPpn)).toLocaleString('id-ID');
+            elPpn.textContent = (sifat === 'POTONG' ? '- Rp ' : '+ Rp ') + Math.round(totalPpnAbs).toLocaleString('id-ID');
         }
     }
 

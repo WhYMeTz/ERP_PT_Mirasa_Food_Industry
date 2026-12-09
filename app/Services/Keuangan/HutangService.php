@@ -356,15 +356,21 @@ class HutangService
                         }
                     }
 
-                    // Hitung DPP & PPN Nominal akurat
-                    $dpp = max(0, $subtotal - $diskonTotal - $potonganItem);
+                    // Hitung DPP & PPN Nominal akurat (identik PoService)
+                    $grossRow = max(0, $subtotal - $diskonTotal - $potonganItem);
+                    $dpp = $grossRow;
                     $ppnNominal = 0;
-                    if ($isInclude && $taxSifat !== 'POTONG' && $taxTarif > 0) {
-                        $effectiveRate = 1 + ($taxTarif / 100);
-                        $dpp = round(($subtotal - $diskonTotal - $potonganItem) / $effectiveRate, 2);
-                        $ppnNominal = round(($subtotal - $diskonTotal - $potonganItem) - $dpp, 2);
+                    if ($isInclude && $taxTarif > 0) {
+                        if ($taxSifat === 'POTONG') {
+                            $dpp = $grossRow;
+                            $ppnNominal = round($dpp * ($taxTarif / 100), 4);
+                        } else {
+                            $effectiveRate = 1 + ($taxTarif / 100);
+                            $dpp = round($grossRow / $effectiveRate, 4);
+                            $ppnNominal = round($grossRow - $dpp, 4);
+                        }
                     } elseif ($taxTarif > 0) {
-                        $ppnNominal = round($dpp * ($taxTarif / 100), 2);
+                        $ppnNominal = round($dpp * ($taxTarif / 100), 4);
                     }
 
                     // Catat tonase jika satuan KG
@@ -556,19 +562,27 @@ class HutangService
                     $ppn = max(0, (float)$item['ppn_nominal']);
                     $dpp = (isset($item['dpp_nominal']) && is_numeric($item['dpp_nominal']))
                         ? max(0, (float)$item['dpp_nominal'])
-                        : ($isInc ? max(0, $nilaiBersih - $ppn) : $nilaiBersih);
-                    if ($sifatPajak === 'POTONG') {
+                        : ($isInc && $sifatPajak !== 'POTONG' ? max(0, $nilaiBersih - $ppn) : $nilaiBersih);
+                    if ($isInc && $cleanPpn !== 'NON_PPN') {
+                        $netto = $nilaiBersih;
+                    } elseif ($sifatPajak === 'POTONG') {
                         $netto = max(0, $dpp - $ppn);
                     } else {
-                        $netto = $isInc ? $nilaiBersih : ($dpp + $ppn);
+                        $netto = $dpp + $ppn;
                     }
-                } elseif ($isInc && $cleanPpn !== 'NON_PPN' && $sifatPajak !== 'POTONG') {
-                    $dpp = round($nilaiBersih / (1 + $rate), 2);
-                    $ppn = round($nilaiBersih - $dpp, 2);
-                    $netto = $nilaiBersih;
+                } elseif ($isInc && $cleanPpn !== 'NON_PPN' && ($taxTarif > 0 || $cleanPpn === 'PPN_11' || $cleanPpn === 'PPN11' || $sifatPajak === 'POTONG')) {
+                    if ($sifatPajak === 'POTONG') {
+                        $dpp = $nilaiBersih;
+                        $ppn = round($dpp * $rate, 4);
+                        $netto = $nilaiBersih;
+                    } else {
+                        $dpp = round($nilaiBersih / (1 + $rate), 4);
+                        $ppn = round($nilaiBersih - $dpp, 4);
+                        $netto = $nilaiBersih;
+                    }
                 } elseif ($cleanPpn === 'PPN_11' || $cleanPpn === 'PPN11' || $sifatPajak === 'POTONG' || $taxTarif > 0) {
                     $dpp = $nilaiBersih;
-                    $ppn = round($dpp * $rate, 2);
+                    $ppn = round($dpp * $rate, 4);
                     $netto = ($sifatPajak === 'POTONG') ? max(0, $dpp - $ppn) : ($dpp + $ppn);
                 } else {
                     $ppnTipe = 'NON_PPN';

@@ -190,7 +190,7 @@
     </div>
 
     {{-- 3. CARD 2: PILIH GRN YANG DITAGIHKAN --}}
-    <div class="ws-card">
+    <div class="ws-card grn-selection-card">
         <div class="ws-card-header">
             <div>
                 <h2 class="ws-card-title">Pilih Penerimaan Barang (GRN) yang Ditagihkan</h2>
@@ -199,59 +199,78 @@
             <div class="ws-btn-group">
                 <button type="button" class="ws-btn-outline-sm" onclick="selectAllGrn()">Pilih Semua</button>
                 <button type="button" class="ws-btn-outline-sm" onclick="clearAllGrn()">Batal Pilih</button>
+                <button type="button" id="btnToggleGrnPanel" class="ws-btn-outline-sm ws-btn-toggle-grn" onclick="toggleGrnPanel()" style="display: none;">
+                    <span>Lipat Daftar</span>
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                </button>
             </div>
         </div>
 
-        <div class="grn-toolbar" id="grnToolbar" style="display: none;">
-            <div class="grn-search-wrap">
-                <input type="text"
-                       id="grnSearchInput"
-                       class="po-field-input grn-search-input"
-                       placeholder="Cari No. GRN, Surat Jalan, atau Komoditas..."
-                       oninput="filterGrnList()">
+        <div id="grnCollapsedSummary" class="grn-collapsed-summary" hidden>
+            <div class="grn-summary-info">
+                <div id="grnSummaryMain" class="grn-summary-main">Belum ada GRN dipilih</div>
+                <div id="grnSummaryMeta" class="grn-summary-meta"></div>
+            </div>
+            <button type="button" class="ws-btn-outline-sm" onclick="toggleGrnPanel(false)">
+                Ubah / Gabung GRN
+            </button>
+        </div>
+
+        <div id="grnPanelBody">
+            <div class="grn-toolbar" id="grnToolbar" style="display: none;">
+                <div class="grn-search-wrap">
+                    <input type="text"
+                           id="grnSearchInput"
+                           class="po-field-input grn-search-input"
+                           placeholder="Cari No. GRN, Surat Jalan, atau Komoditas..."
+                           oninput="filterGrnList()">
+                </div>
+
+                <div class="grn-filter-group">
+                    <span class="grn-filter-label">Periode:</span>
+                    <button type="button" class="grn-date-filter-btn active" data-filter="all" data-period="all" onclick="filterGrnByDate('all', this)">Semua</button>
+                    <button type="button" class="grn-date-filter-btn" data-filter="today" data-period="today" onclick="filterGrnByDate('today', this)">Hari Ini</button>
+                    <button type="button" class="grn-date-filter-btn" data-filter="7days" data-period="7days" onclick="filterGrnByDate('7days', this)">7 Hari</button>
+                    <button type="button" class="grn-date-filter-btn" data-filter="month" data-period="month" onclick="filterGrnByDate('month', this)">Bulan Ini</button>
+                </div>
             </div>
 
-            <div class="grn-filter-group">
-                <span class="grn-filter-label">Periode:</span>
-                <button type="button" class="grn-date-filter-btn active" data-filter="all" onclick="filterGrnByDate('all', this)">Semua</button>
-                <button type="button" class="grn-date-filter-btn" data-filter="7days" onclick="filterGrnByDate('7days', this)">7 Hari</button>
-                <button type="button" class="grn-date-filter-btn" data-filter="month" onclick="filterGrnByDate('month', this)">Bulan Ini</button>
+            <div id="grnLoadingIndicator" class="grn-loading-box" style="display: none;">
+                Mengambil data penerimaan barang...
             </div>
-        </div>
 
-        <div id="grnLoadingIndicator" class="grn-loading-box" style="display: none;">
-            Mengambil data penerimaan barang...
-        </div>
-
-        <div id="grnEmptyState" class="grn-empty-box">
-            Silakan pilih mitra supplier di atas terlebih dahulu untuk menampilkan daftar GRN yang belum ditagihkan.
-        </div>
-
-        <div id="grnTableWrapper" class="grn-table-wrapper" style="display: none;">
-            <table class="ws-grn-table">
-                <thead>
-                    <tr>
-                        <th class="ws-col-check">
-                            <input type="checkbox" id="headerMasterCheck" class="ws-checkbox" onchange="toggleMasterCheck(this)">
-                        </th>
-                        <th class="ws-col-doc">No. Dokumen (GRN / SJ)</th>
-                        <th class="ws-col-date">Tanggal Masuk</th>
-                        <th>Komoditas &amp; Fisik</th>
-                        <th class="ws-col-amount">Estimasi Nilai</th>
-                    </tr>
-                </thead>
-                <tbody id="grnTbodyContainer">
-                    {{-- Rendered via JS --}}
-                </tbody>
-            </table>
-        </div>
-
-        <div id="grnStatusBar" class="grn-status-bar" style="display: none;">
-            <div>
-                Menampilkan <strong id="grnShownCount">0</strong> penerimaan barang
+            <div id="grnEmptyState" class="grn-empty-box">
+                Silakan pilih mitra supplier di atas terlebih dahulu untuk menampilkan daftar GRN yang belum ditagihkan.
             </div>
-            <div>
-                <strong id="grnSelectedCount">0</strong> GRN dipilih &bull; Total Estimasi: <strong id="grnSelectedTotal">Rp 0</strong>
+
+            <div id="grnTableWrapper" class="grn-table-wrapper" style="display: none;">
+                <table class="ws-grn-table">
+                    <thead>
+                        <tr>
+                            <th class="ws-col-check">
+                                <input type="checkbox" id="headerMasterCheck" class="ws-checkbox" onchange="toggleMasterCheck(this)">
+                            </th>
+                            <th class="ws-col-doc">No. Dokumen (GRN / SJ)</th>
+                            <th class="ws-col-date">Tanggal Masuk</th>
+                            <th>Komoditas &amp; Fisik</th>
+                            <th class="ws-col-amount">Estimasi Nilai</th>
+                        </tr>
+                    </thead>
+                    <tbody id="grnTbodyContainer">
+                        {{-- Rendered via JS --}}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="grnStatusBar" class="grn-status-bar" style="display: none;">
+                <div>
+                    Menampilkan <strong id="grnShownCount">0</strong> penerimaan barang
+                </div>
+                <div>
+                    <strong id="grnSelectedCount">0</strong> GRN dipilih &bull; Total Estimasi: <strong id="grnSelectedTotal">Rp 0</strong>
+                </div>
             </div>
         </div>
     </div>
@@ -273,7 +292,7 @@
                        class="ws-checkbox"
                        {{ old('is_harga_termasuk_pajak') ? 'checked' : '' }}
                        onchange="onHeaderTaxInclusiveToggle(this)">
-                <span>Harga Termasuk PPN</span>
+                <span id="labelHeaderTaxInc">Harga Termasuk Pajak</span>
                 <span class="ws-tax-mode-badge" id="badgeTaxMode">Net</span>
             </label>
         </div>
@@ -287,12 +306,13 @@
                         <th class="ws-col-satuan">Satuan</th>
                         <th class="ws-col-qty">Kuantitas Netto <span class="ws-req">*</span></th>
                         <th class="ws-col-price">Harga Satuan (Rp) <span class="ws-req">*</span></th>
+                        <th class="ws-col-tax text-center">Pajak</th>
                         <th class="ws-col-netto">Total Netto (Rp)</th>
                     </tr>
                 </thead>
                 <tbody id="itemsTableBody">
                     <tr id="emptyItemsRow">
-                        <td colspan="6" class="ws-empty-items-cell">
+                        <td colspan="7" class="ws-empty-items-cell">
                             Centang salah satu atau beberapa Surat Jalan / GRN di atas untuk memuat rincian tagihan.
                         </td>
                     </tr>

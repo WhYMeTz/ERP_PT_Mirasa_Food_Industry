@@ -193,11 +193,16 @@ let hutangSearchDebounceTimer = null;
 /**
  * Muat ulang tabel & pagination Faktur Pembelian via AJAX tanpa reload halaman
  */
-async function loadHutangTableAjax(targetUrl, pushHistory = true) {
+async function loadHutangTableAjax(targetUrl, updateHistory = true) {
     const tableSection = document.getElementById('hutangTableSection');
     const totalCountEl = document.getElementById('hutangTotalDocCount');
+    const searchInput = document.getElementById('filterSearchHutang');
 
     if (!tableSection || !targetUrl) return;
+
+    const wasSearchFocused = Boolean(searchInput && document.activeElement === searchInput);
+    const selStart = wasSearchFocused ? searchInput.selectionStart : null;
+    const selEnd = wasSearchFocused ? searchInput.selectionEnd : null;
 
     // Tutup dropdown aksi yang mungkin terbuka
     document.querySelectorAll('.action-dropdown-menu').forEach(menu => {
@@ -213,11 +218,17 @@ async function loadHutangTableAjax(targetUrl, pushHistory = true) {
     hutangAjaxController = new AbortController();
     const currentController = hutangAjaxController;
 
+    const fetchUrl = new URL(targetUrl, window.location.origin);
+    fetchUrl.searchParams.set('ajax', '1');
+
+    const displayUrl = new URL(targetUrl, window.location.origin);
+    displayUrl.searchParams.delete('ajax');
+
     tableSection.style.opacity = '0.55';
     tableSection.style.pointerEvents = 'none';
 
     try {
-        const response = await fetch(targetUrl, {
+        const response = await fetch(fetchUrl.toString(), {
             headers: {
                 'X-Requested-With': 'XMLHttpRequest',
                 'Accept': 'application/json'
@@ -241,15 +252,24 @@ async function loadHutangTableAjax(targetUrl, pushHistory = true) {
             modeFakturCountEl.textContent = data.total;
         }
 
-        if (pushHistory) {
-            window.history.pushState({}, '', targetUrl);
+        if (updateHistory && window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState({}, '', displayUrl.toString());
+        }
+
+        if (wasSearchFocused && searchInput) {
+            if (document.activeElement !== searchInput) {
+                searchInput.focus({ preventScroll: true });
+            }
+            if (selStart !== null && selEnd !== null && typeof searchInput.setSelectionRange === 'function') {
+                searchInput.setSelectionRange(selStart, selEnd);
+            }
         }
     } catch (err) {
         if (err.name === 'AbortError') {
             return;
         }
         console.error('Gagal memuat data faktur via AJAX:', err);
-        window.location.href = targetUrl;
+        window.location.href = displayUrl.toString();
     } finally {
         if (hutangAjaxController === currentController) {
             tableSection.style.opacity = '';
@@ -377,14 +397,14 @@ function initHutangAjaxFilter() {
         });
     });
 
-    // 4. Debounce 350ms pada kotak pencarian
+    // 4. Debounce 300ms pada kotak pencarian
     if (searchInput) {
         searchInput.addEventListener('input', function () {
             syncResetButtonVisibility();
             clearTimeout(hutangSearchDebounceTimer);
             hutangSearchDebounceTimer = setTimeout(function () {
                 loadHutangTableAjax(buildFilterUrl());
-            }, 350);
+            }, 300);
         });
     }
 

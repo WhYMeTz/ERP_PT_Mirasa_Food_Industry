@@ -10,14 +10,139 @@ use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
 use App\Models\Keuangan\DatKasKeluarHdr;
 use App\Models\Keuangan\DatKasMasukHdr;
-use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoHdr;
-use App\Models\Produksi\DatLaporanKemasOperator;
-use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
+use App\Services\Gudang\QcInboundService;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class SidebarBadgeService
 {
+    /**
+     * Ambil daftar antrean dokumen yang siap diterima oleh Gudang (Tab "Perlu Diterima").
+     * Terdiri dari:
+     * 1. Tiket QC siap gudang (status SIAP_GUDANG / PASSED / DITERIMA_PARSIAL dengan sisa > 0).
+     * 2. PO aktif (APPROVED / OPEN / ORDERED / PARTIAL) yang tidak sedang memiliki tiket QC siap gudang
+     *    dan masih memiliki sisa kuantitas pesan_qty - terima_qty > 0.0001.
+     */
+    public static function getPendingReceiveQueue(?array $allowedGudangIds = null): Collection
+    {
+        if (is_array($allowedGudangIds) && empty($allowedGudangIds)) {
+            return collect();
+        }
+
+        $allowedSet = $allowedGudangIds !== null
+            ? array_map('intval', $allowedGudangIds)
+            : null;
+
+        $qcTickets = collect(app(QcInboundService::class)->getSiapGudangTickets())
+            ->filter(function (array $ticket) use ($allowedSet) {
+                if ($allowedSet === null) {
+                    return true;
+                }
+                return in_array((int) ($ticket['gudang_id'] ?? 0), $allowedSet, true);
+            })
+            ->map(function (array $ticket) {
+                return [
+                    'type'         => 'QC',
+                    'qc_id'        => (int) $ticket['qc_id'],
+                    'po_id'        => !empty($ticket['po_id']) ? (int) $ticket['po_id'] : null,
+                    'qc_no'        => $ticket['qc_no'] ?? '-',
+                    'po_no'        => $ticket['po_no'] ?? 'Non-PO',
+                    'sj_no'        => $ticket['surat_jalan_supplier'] ?? null,
+                    'tgl'          => $ticket['tgl_periksa'] ?? '-',
+                    'tgl_raw'      => $ticket['tgl_periksa_raw'] ?? '',
+                    'supplier_nm'  => $ticket['supplier_nm'] ?? '-',
+                    'gudang_id'    => !empty($ticket['gudang_id']) ? (int) $ticket['gudang_id'] : null,
+                    'gudang_nm'    => $ticket['gudang_nm'] ?? '-',
+                    'item_summary' => !empty($ticket['item_summary']) ? $ticket['item_summary'] : '-',
+                    'sisa_qty'     => (float) ($ticket['sisa_belum_grn'] ?? 0),
+                    'satuan'       => $ticket['satuan'] ?? 'Kg',
+                    'is_parsial'   => (bool) ($ticket['is_parsial'] ?? false),
+                ];
+            })
+            ->values();
+
+        $qcPoIds = $qcTickets->pluck('po_id')->filter()->unique()->values()->all();
+
+        $poQuery = DatPoHdr::with(['supplier', 'gudang', 'details.barang.satuanDasar'])
+            ->where('deleted_st', false)
+            ->whereIn('status_cd', ['APPROVED', 'OPEN', 'ORDERED', 'PARTIAL']);
+
+        if (!empty($qcPoIds)) {
+            $poQuery->whereNotIn('po_id', $qcPoIds);
+        }
+
+        if ($allowedSet !== null) {
+            $poQuery->whereIn('gudang_id', $allowedSet);
+        }
+
+        $poItems = $poQuery->orderBy('po_tgl', 'desc')
+            ->orderBy('po_id', 'desc')
+            ->get()
+            ->map(function (DatPoHdr $po) {
+                $remainingDetails = $po->details->filter(function ($d) {
+                    if ($d->deleted_st) {
+                        return false;
+                    }
+                    return ((float) $d->pesan_qty - (float) $d->terima_qty) > 0.0001;
+                });
+
+                if ($remainingDetails->isEmpty()) {
+                    return null;
+                }
+
+                $sisaQty = (float) $remainingDetails->sum(
+                    fn ($d) => max(0.0, (float) $d->pesan_qty - (float) $d->terima_qty)
+                );
+
+                if ($sisaQty <= 0.0001) {
+                    return null;
+                }
+
+                $itemSummary = $remainingDetails
+                    ->map(fn ($d) => $d->barang?->barang_nm)
+                    ->filter()
+                    ->unique()
+                    ->implode(', ');
+
+                $satuans = $remainingDetails
+                    ->map(fn ($d) => $d->barang?->satuanDasar?->satuan_nm)
+                    ->filter()
+                    ->unique();
+
+                $satuan = $satuans->count() === 1
+                    ? (string) $satuans->first()
+                    : ($satuans->isNotEmpty() ? 'Unit' : '-');
+
+                $hasReceivedAny = $po->details->contains(
+                    fn ($d) => !$d->deleted_st && (float) $d->terima_qty > 0.0001
+                );
+
+                return [
+                    'type'         => 'PO',
+                    'qc_id'        => null,
+                    'po_id'        => (int) $po->po_id,
+                    'qc_no'        => null,
+                    'po_no'        => $po->po_no ?? '-',
+                    'sj_no'        => null,
+                    'tgl'          => $po->po_tgl ? Carbon::parse($po->po_tgl)->format('d/m/Y') : '-',
+                    'tgl_raw'      => $po->po_tgl ? Carbon::parse($po->po_tgl)->format('Y-m-d') : '',
+                    'supplier_nm'  => $po->supplier?->supplier_nm ?? '-',
+                    'gudang_id'    => !empty($po->gudang_id) ? (int) $po->gudang_id : null,
+                    'gudang_nm'    => $po->gudang?->gudang_nm ?? '-',
+                    'item_summary' => $itemSummary !== '' ? $itemSummary : '-',
+                    'sisa_qty'     => $sisaQty,
+                    'satuan'       => $satuan,
+                    'is_parsial'   => $po->status_cd === 'PARTIAL' || $hasReceivedAny,
+                ];
+            })
+            ->filter()
+            ->values();
+
+        return $qcTickets->merge($poItems)->values();
+    }
+
     /**
      * Hitung seluruh antrean dokumen yang belum selesai untuk badge sidebar.
      */
@@ -42,46 +167,32 @@ class SidebarBadgeService
             ->whereNull('jurnal_id')
             ->count();
 
+        $grnPendingQueue = self::getPendingReceiveQueue()->count();
+
         return [
             'po_pending_approval' => DatPoHdr::where('deleted_st', false)
                 ->where('status_cd', 'PENDING_APPROVAL')
+                ->count(),
+            'po_revision' => DatPoHdr::where('deleted_st', false)
+                ->where('status_cd', 'REVISION')
                 ->count(),
             'unbilled_grn' => DatTerimaHdr::where('deleted_st', false)
                 ->where('status_cd', 'COMPLETED')
                 ->whereNotIn('terima_id', $billedTerimaIds)
                 ->count(),
             'qc_pending' => DatQcInboundHdr::where('deleted_st', false)
-                ->where(fn ($q) => $q->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED'])->orWhere('status_uji_goreng', 'MENUNGGU_LAB'))
+                ->where('status_uji_goreng', 'MENUNGGU_LAB')
                 ->count(),
-            'grn_pending_po' => DatPoHdr::where('deleted_st', false)
-                ->whereIn('status_cd', ['APPROVED', 'ORDERED', 'PARTIAL'])
-                ->count(),
+            'grn_pending_queue' => $grnPendingQueue,
             'spk_draft' => DatPakaiHdr::where('deleted_st', false)
                 ->where('status_st', 'DRAFT')
                 ->count(),
             'wip_pending' => DatProduksiHdr::where('deleted_st', false)
                 ->whereIn('status_cd', ['DRAFT', 'PENDING_VERIF', 'PARTIAL_VERIF'])
                 ->count(),
-            'kemas_operator_submitted' => DatLaporanKemasOperator::where('deleted_st', false)
-                ->where('status_cd', 'SUBMITTED')
-                ->count(),
-            'hpp_pending' => DatPackagingHdr::where('deleted_st', false)
-                ->where('status_cd', 'POSTED')
-                ->where('is_hpp_final', false)
-                ->count(),
             'so_pending_ship' => DatSoHdr::where('deleted_st', false)
                 ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
                 ->count(),
-            'piutang_unpaid' => DatFakturHdr::where('deleted_st', false)
-                ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
-                ->count(),
-            'hutang_unpaid' => DatHutangHdr::where('deleted_st', false)
-                ->where('status_cd', '!=', 'DIBATALKAN')
-                ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
-                ->count(),
-            'bkk_draft_jurnal' => $bkkDraftJurnal,
-            'bkm_draft_jurnal' => $bkmDraftJurnal,
-            'faktur_draft_jurnal' => $fakturDraftJurnal,
             'total_pending_jurnal' => $bkkDraftJurnal + $bkmDraftJurnal + $fakturDraftJurnal,
         ];
     }

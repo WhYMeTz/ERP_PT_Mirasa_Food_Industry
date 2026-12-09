@@ -99,6 +99,11 @@
                                     <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.2rem;">
                                         {{ $satuan }}
                                     </span>
+                                    @if (!empty($row->stock_found))
+                                        <div class="terima-item-stock-sub">
+                                            Terpakai: {{ number_format((float) ($row->stock_terpakai_qty ?? 0), 2, ',', '.') }} {{ $satuan }} &middot; Sisa: {{ number_format((float) ($row->stock_sisa_qty ?? 0), 2, ',', '.') }} {{ $satuan }}
+                                        </div>
+                                    @endif
                                     @if ($totalItemReject > 0)
                                         <div style="margin-top: 0.25rem;">
                                             @if ($qcId)
@@ -165,7 +170,7 @@
                                         @endif
                                         @if (Auth::user()?->canEditTerima())
                                             @php
-                                                $isItemLocked = $row->header?->isLockedByStockUsage();
+                                                $isItemLocked = $row->header?->precomputed_locked_by_stock ?? $row->header?->isLockedByStockUsage();
                                             @endphp
                                             @if ($isItemLocked)
                                                 <a href="{{ route('gudang.terima.show', $row->header?->terima_id) }}#locked" class="action-dropdown-item" style="color: #64748b;" title="Dokumen terkunci: Sebagian/seluruh bahan baku telah digunakan di lini produksi">
@@ -232,29 +237,42 @@
                                     {{ $dataList->firstItem() + $index }}
                                 </td>
                                 <td>
-                                    <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-                                        <a href="{{ route('gudang.terima.show', $item->terima_id) }}" class="terima-link-no">
-                                            {{ $item->terima_no }}
-                                        </a>
-                                        @if ($totalHdrReject > 0)
-                                            @if ($qcId)
-                                                <button type="button" 
-                                                        onclick="openBeritaAcaraModal('{{ $qcId }}', '{{ $qcNo }}')"
-                                                        class="badge-reject-btn"
-                                                        title="Buka Berita Acara Penolakan">
-                                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                                                    <span>Reject ({{ number_format($totalHdrReject, 0, ',', '.') }})</span>
-                                                </button>
-                                            @else
-                                                <span class="badge-reject-tag" title="Ada penolakan barang">
-                                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                                                    <span>Reject ({{ number_format($totalHdrReject, 0, ',', '.') }})</span>
-                                                </span>
-                                            @endif
-                                        @endif
-                                    </div>
-                                    <div class="terima-sj-text">
-                                        SJ: {{ $item->suratjalan_no ?: '-' }}
+                                    <div class="terima-no-wrap">
+                                        <button type="button"
+                                                class="terima-expand-btn"
+                                                onclick="toggleTerimaRow('row-terima-items-{{ $item->terima_id }}', this)"
+                                                title="Rincian pemakaian stok per batch"
+                                                aria-expanded="false">
+                                            <svg class="chevron-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/>
+                                            </svg>
+                                        </button>
+                                        <div style="min-width: 0; flex: 1;">
+                                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                                <a href="{{ route('gudang.terima.show', $item->terima_id) }}" class="terima-link-no">
+                                                    {{ $item->terima_no }}
+                                                </a>
+                                                @if ($totalHdrReject > 0)
+                                                    @if ($qcId)
+                                                        <button type="button" 
+                                                                onclick="openBeritaAcaraModal('{{ $qcId }}', '{{ $qcNo }}')"
+                                                                class="badge-reject-btn"
+                                                                title="Buka Berita Acara Penolakan">
+                                                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                                            <span>Reject ({{ number_format($totalHdrReject, 0, ',', '.') }})</span>
+                                                        </button>
+                                                    @else
+                                                        <span class="badge-reject-tag" title="Ada penolakan barang">
+                                                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                                            <span>Reject ({{ number_format($totalHdrReject, 0, ',', '.') }})</span>
+                                                        </span>
+                                                    @endif
+                                                @endif
+                                            </div>
+                                            <div class="terima-sj-text">
+                                                SJ: {{ $item->suratjalan_no ?: '-' }}
+                                            </div>
+                                        </div>
                                     </div>
                                 </td>
                                 <td>
@@ -352,6 +370,22 @@
                                     <div class="terima-netto-sub">
                                         {{ $satuanUtama }} Netto Bersih
                                     </div>
+                                    @php
+                                        $stockStatus = $item->stock_usage_status ?? 'UTUH';
+                                        $stockStatusLabel = match ($stockStatus) {
+                                            'HABIS' => 'Stok Habis',
+                                            'PARSIAL' => 'Terpakai Sebagian',
+                                            default => 'Stok Utuh',
+                                        };
+                                        $stockStatusClass = match ($stockStatus) {
+                                            'HABIS' => 'is-habis',
+                                            'PARSIAL' => 'is-parsial',
+                                            default => 'is-utuh',
+                                        };
+                                    @endphp
+                                    <div style="margin-top: 0.3rem;">
+                                        <span class="terima-stock-pill {{ $stockStatusClass }}">{{ $stockStatusLabel }}</span>
+                                    </div>
                                     @if ($totalHdrReject > 0)
                                         <span class="terima-afkir-pill">
                                             Afkir: {{ number_format($totalHdrReject, 0, ',', '.') }} {{ $satuanUtama }}
@@ -392,7 +426,7 @@
                                         @endif
                                         @if (Auth::user()?->canEditTerima())
                                             @php
-                                                $isHdrLocked = $item->isLockedByStockUsage();
+                                                $isHdrLocked = $item->precomputed_locked_by_stock ?? $item->isLockedByStockUsage();
                                             @endphp
                                             @if ($isHdrLocked)
                                                 <a href="{{ route('gudang.terima.show', $item->terima_id) }}#locked" class="action-dropdown-item" style="color: #64748b;" title="Dokumen terkunci: Sebagian/seluruh bahan baku telah digunakan di lini produksi">
@@ -413,6 +447,80 @@
                                                 <span>Hapus Dokumen</span>
                                             </button>
                                         @endif
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr id="row-terima-items-{{ $item->terima_id }}" class="terima-sub-row" style="display: none;">
+                                <td colspan="9" class="terima-sub-cell">
+                                    <div class="terima-sub-container">
+                                        <div class="terima-sub-header">
+                                            <span class="terima-sub-title">Rincian Batch &amp; Pemakaian Stok ({{ $item->details->count() }} Item)</span>
+                                            <a href="{{ route('gudang.terima.show', $item->terima_id) }}" class="terima-sub-detail-link">Buka detail dokumen &rarr;</a>
+                                        </div>
+                                        <table class="terima-sub-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Bahan Baku &amp; Grade</th>
+                                                    <th>No. Batch</th>
+                                                    <th style="text-align: right;">Masuk Netto</th>
+                                                    <th style="text-align: right;">Dipakai</th>
+                                                    <th style="text-align: right;">Sisa Stok</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse ($item->details as $dtl)
+                                                    @php
+                                                        $dtlGrade = strtoupper(trim((string) $dtl->grade_cd));
+                                                        $dtlIsNon = in_array($dtlGrade, ['NON-GRADE', 'NON_GRADE', 'NON GRADE']) || ($dtl->barang && !$dtl->barang->hasGrade());
+                                                        $dtlNetto = max(0, (float) $dtl->terima_qty - (float) ($dtl->reject_qty ?? 0));
+                                                        $dtlSatuan = $dtl->barang?->satuanDasar?->satuan_nm ?? ($satuanUtama ?? 'KG');
+                                                        $dtlFound = !empty($dtl->stock_found);
+                                                        $dtlTerpakai = (float) ($dtl->stock_terpakai_qty ?? 0);
+                                                        $dtlSisa = (float) ($dtl->stock_sisa_qty ?? 0);
+                                                    @endphp
+                                                    <tr>
+                                                        <td>
+                                                            <span class="terima-sub-item-name">{{ $dtl->barang?->barang_nm ?? '-' }}</span>
+                                                            @if ($dtlIsNon)
+                                                                <span class="terima-grade-pill terima-grade-none terima-grade-pill-mini">Non-Grade</span>
+                                                            @elseif ($dtlGrade === 'B')
+                                                                <span class="terima-grade-pill terima-grade-b terima-grade-pill-mini">Grade B</span>
+                                                            @elseif ($dtlGrade === 'REJECT')
+                                                                <span class="terima-grade-pill terima-grade-reject terima-grade-pill-mini">Afkir</span>
+                                                            @elseif ($dtlGrade)
+                                                                <span class="terima-grade-pill terima-grade-a terima-grade-pill-mini">Grade {{ $dtlGrade }}</span>
+                                                            @else
+                                                                <span class="terima-grade-pill terima-grade-none terima-grade-pill-mini">Non-Grade</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            <span class="terima-sub-batch">{{ $dtl->batch_no ?: '-' }}</span>
+                                                        </td>
+                                                        <td style="text-align: right;">
+                                                            <span class="terima-sub-num">{{ number_format($dtlNetto, 2, ',', '.') }} {{ $dtlSatuan }}</span>
+                                                        </td>
+                                                        <td style="text-align: right;">
+                                                            @if ($dtlFound)
+                                                                <span class="terima-sub-num {{ $dtlTerpakai > 0 ? 'is-used' : '' }}">{{ number_format($dtlTerpakai, 2, ',', '.') }} {{ $dtlSatuan }}</span>
+                                                            @else
+                                                                <span class="terima-sub-num is-empty">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td style="text-align: right;">
+                                                            @if ($dtlFound)
+                                                                <span class="terima-sub-num {{ $dtlSisa <= 0 ? 'is-empty' : '' }}">{{ number_format($dtlSisa, 2, ',', '.') }} {{ $dtlSatuan }}</span>
+                                                            @else
+                                                                <span class="terima-sub-num is-empty">-</span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="5" style="text-align: center; color: #94a3b8;">Tidak ada rincian item.</td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
                                     </div>
                                 </td>
                             </tr>

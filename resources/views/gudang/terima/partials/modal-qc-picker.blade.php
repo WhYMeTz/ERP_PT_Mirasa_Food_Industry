@@ -152,7 +152,7 @@
                         <th style="text-align: left; min-width: 220px;">Supplier &amp; Dokumen PO</th>
                         <th style="text-align: left; min-width: 200px;">Komoditas &amp; Mutu</th>
                         <th style="width: 145px; text-align: left;">Armada &amp; Sopir</th>
-                        <th style="width: 135px; text-align: right;">Tonase Netto</th>
+                        <th style="width: 155px; text-align: right;">Sisa Qty (Netto)</th>
                         <th style="width: 95px; text-align: center;">Aksi</th>
                     </tr>
                 </thead>

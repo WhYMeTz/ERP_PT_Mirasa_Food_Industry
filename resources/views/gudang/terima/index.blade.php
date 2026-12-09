@@ -108,23 +108,46 @@
             {{-- Row 1: View Switcher Tabs & Total Counter --}}
             <div class="terima-tabs-row">
                 <div class="terima-switcher-pills">
-                    <a href="{{ route('gudang.terima.index', array_merge(request()->query(), ['view' => 'header'])) }}" 
-                       class="terima-switcher-tab {{ $viewType === 'header' ? 'active' : '' }}">
+                    <a href="{{ route('gudang.terima.index', ['view' => 'antrean']) }}"
+                       data-view="antrean"
+                       class="terima-switcher-tab terima-view-tab {{ $viewType === 'antrean' ? 'active' : '' }}">
+                        <span>Perlu Diterima</span>
+                        @if (($pendingReceiveCount ?? 0) > 0)
+                            <span class="terima-tab-badge" id="terimaQueueTabBadge">{{ $pendingReceiveCount }}</span>
+                        @endif
+                    </a>
+                    <a href="{{ route('gudang.terima.index', array_merge(request()->except(['page']), ['view' => 'header'])) }}"
+                       data-view="header"
+                       class="terima-switcher-tab terima-view-tab {{ $viewType === 'header' ? 'active' : '' }}">
                         Daftar Dokumen GRN
                     </a>
-                    <a href="{{ route('gudang.terima.index', array_merge(request()->query(), ['view' => 'item'])) }}" 
-                       class="terima-switcher-tab {{ $viewType === 'item' ? 'active' : '' }}">
+                    <a href="{{ route('gudang.terima.index', array_merge(request()->except(['page']), ['view' => 'item'])) }}"
+                       data-view="item"
+                       class="terima-switcher-tab terima-view-tab {{ $viewType === 'item' ? 'active' : '' }}">
                         Buku Rekap Bahan (Per Item)
                     </a>
                 </div>
 
                 <div class="terima-total-badge">
-                    Total: <strong id="terimaTotalBadgeCount">{{ number_format($dataList->total(), 0, ',', '.') }}</strong> {{ $viewType === 'item' ? 'baris item' : 'dokumen' }}
+                    Total: <strong id="terimaTotalBadgeCount">{{ number_format($viewType === 'antrean' ? ($pendingReceiveCount ?? 0) : ($dataList?->total() ?? 0), 0, ',', '.') }}</strong>
+                    <span id="terimaTotalBadgeUnit">
+                        @if ($viewType === 'antrean')
+                            antrean
+                        @elseif ($viewType === 'item')
+                            baris item
+                        @else
+                            dokumen
+                        @endif
+                    </span>
                 </div>
             </div>
 
-            {{-- Row 2: Search & Filter Form --}}
-            <form action="{{ route('gudang.terima.index') }}" method="GET" class="terima-filter-form">
+            {{-- Row 2: Search & Filter Form (untuk tab Daftar Dokumen GRN & Buku Rekap Bahan) --}}
+            <form action="{{ route('gudang.terima.index') }}"
+                  method="GET"
+                  id="terimaFilterForm"
+                  class="terima-filter-form"
+                  style="{{ $viewType === 'antrean' ? 'display: none;' : '' }}">
                 <input type="hidden" name="view" value="{{ $viewType }}">
                 <input type="hidden" name="per_page" value="{{ $perPage ?? 20 }}">
                 
@@ -135,8 +158,33 @@
                     <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari No GRN, SJ, supplier, batch, atau bahan..." class="terima-search-input">
                 </div>
 
-                <select name="gudang_id" class="terima-select-control" onchange="this.form.submit()">
-                    <option value="">-- Semua Gudang --</option>
+                <div class="terima-date-range-group">
+                    <input type="date"
+                           name="tgl_dari"
+                           value="{{ $filters['tgl_dari'] ?? '' }}"
+                           title="Tanggal Terima Dari"
+                           aria-label="Tanggal Terima Dari"
+                           class="terima-date-input">
+                    <span class="terima-date-sep">s/d</span>
+                    <input type="date"
+                           name="tgl_sampai"
+                           value="{{ $filters['tgl_sampai'] ?? '' }}"
+                           title="Tanggal Terima Sampai"
+                           aria-label="Tanggal Terima Sampai"
+                           class="terima-date-input">
+                </div>
+
+                <select name="supplier_id" class="terima-select-control">
+                    <option value="">Semua Supplier</option>
+                    @foreach (($suppliers ?? collect()) as $sup)
+                        <option value="{{ $sup->supplier_id }}" {{ ($filters['supplier_id'] ?? '') == $sup->supplier_id ? 'selected' : '' }}>
+                            {{ $sup->supplier_nm }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <select name="gudang_id" class="terima-select-control">
+                    <option value="">Semua Gudang</option>
                     @foreach ($gudangList as $gdg)
                         <option value="{{ $gdg->gudang_id }}" {{ ($gudangId == $gdg->gudang_id) ? 'selected' : '' }}>
                             {{ $gdg->display_name }}
@@ -144,21 +192,34 @@
                     @endforeach
                 </select>
 
+                <select name="sumber" class="terima-select-control">
+                    <option value="">Semua Sumber</option>
+                    <option value="po" {{ ($filters['sumber'] ?? '') === 'po' ? 'selected' : '' }}>Via PO</option>
+                    <option value="non_po" {{ ($filters['sumber'] ?? '') === 'non_po' ? 'selected' : '' }}>Non-PO</option>
+                </select>
+
                 <label class="filter-reject-label" title="Tampilkan hanya penerimaan dengan barang reject">
-                    <input type="checkbox" name="has_reject" value="1" {{ !empty($hasReject) ? 'checked' : '' }} onchange="this.form.submit()">
+                    <input type="checkbox" name="has_reject" value="1" {{ !empty($hasReject) ? 'checked' : '' }}>
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                     <span>Ada Reject</span>
                 </label>
 
-                <button type="submit" class="btn-terima-filter">Filter</button>
-                @if(!empty($search) || !empty($gudangId) || !empty($hasReject))
-                    <a href="{{ route('gudang.terima.index', ['view' => $viewType, 'per_page' => $perPage ?? 20]) }}" class="btn-terima-reset">Reset</a>
-                @endif
+                @php
+                    $hasActiveTerimaFilter = !empty($search) || !empty($gudangId) || !empty($hasReject) || !empty($filters['tgl_dari']) || !empty($filters['tgl_sampai']) || !empty($filters['supplier_id']) || !empty($filters['sumber']);
+                @endphp
+                <a href="{{ route('gudang.terima.index', ['view' => $viewType, 'per_page' => $perPage ?? 20]) }}"
+                   id="terimaResetFilterBtn"
+                   class="btn-terima-reset"
+                   style="{{ $hasActiveTerimaFilter ? '' : 'display: none;' }}">Reset</a>
             </form>
         </div>
 
         <div id="terimaTableWrapper" data-sig="{{ $initialSig ?? '' }}">
-            @include('gudang.terima.partials.table-content')
+            @if ($viewType === 'antrean')
+                @include('gudang.terima.partials.queue-content')
+            @else
+                @include('gudang.terima.partials.table-content')
+            @endif
         </div>
     </div>
 </div>

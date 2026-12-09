@@ -20,6 +20,9 @@
 
         {{-- Sisi Kanan: Navigasi Page Number & Quick Jump --}}
         <div class="terima-pagination-nav">
+            @php
+                $paginationQuery = request()->except(['ajax_refresh', 'sig', 'force_render']);
+            @endphp
             {{-- Tombol Sebelumnya (Prev) --}}
             @if ($dataList->onFirstPage())
                 <span class="terima-page-btn disabled" aria-disabled="true">
@@ -27,7 +30,7 @@
                     <span>Prev</span>
                 </span>
             @else
-                <a href="{{ $dataList->appends(request()->query())->previousPageUrl() }}" class="terima-page-btn" rel="prev">
+                <a href="{{ $dataList->appends($paginationQuery)->previousPageUrl() }}" class="terima-page-btn" rel="prev">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                     <span>Prev</span>
                 </a>
@@ -50,7 +53,7 @@
                 @endphp
 
                 @if ($start > 1)
-                    <a href="{{ $dataList->appends(request()->query())->url(1) }}" class="terima-page-number">1</a>
+                    <a href="{{ $dataList->appends($paginationQuery)->url(1) }}" class="terima-page-number">1</a>
                     @if ($start > 2)
                         <span class="terima-page-dots">&hellip;</span>
                     @endif
@@ -60,7 +63,7 @@
                     @if ($page == $currentPage)
                         <span class="terima-page-number active">{{ $page }}</span>
                     @else
-                        <a href="{{ $dataList->appends(request()->query())->url($page) }}" class="terima-page-number">{{ $page }}</a>
+                        <a href="{{ $dataList->appends($paginationQuery)->url($page) }}" class="terima-page-number">{{ $page }}</a>
                     @endif
                 @endfor
 
@@ -68,13 +71,13 @@
                     @if ($end < $lastPage - 1)
                         <span class="terima-page-dots">&hellip;</span>
                     @endif
-                    <a href="{{ $dataList->appends(request()->query())->url($lastPage) }}" class="terima-page-number">{{ $lastPage }}</a>
+                    <a href="{{ $dataList->appends($paginationQuery)->url($lastPage) }}" class="terima-page-number">{{ $lastPage }}</a>
                 @endif
             </div>
 
             {{-- Tombol Berikutnya (Next) --}}
             @if ($dataList->hasMorePages())
-                <a href="{{ $dataList->appends(request()->query())->nextPageUrl() }}" class="terima-page-btn" rel="next">
+                <a href="{{ $dataList->appends($paginationQuery)->nextPageUrl() }}" class="terima-page-btn" rel="next">
                     <span>Next</span>
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>

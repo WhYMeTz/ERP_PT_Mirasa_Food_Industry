@@ -8,6 +8,20 @@ let activeDropdownMenu = null;
 let activeTriggerButton = null;
 let lastHazardTriggerEl = null;
 
+function toggleTerimaRow(rowId, btn) {
+    const row = document.getElementById(rowId);
+    if (!row) return;
+
+    const isHidden = row.style.display === 'none' || row.style.display === '';
+    row.style.display = isHidden ? 'table-row' : 'none';
+
+    if (btn) {
+        btn.classList.toggle('is-open', isHidden);
+        btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+    }
+}
+window.toggleTerimaRow = toggleTerimaRow;
+
 function toggleSmartActionDropdown(button, event, menuId) {
     if (event) {
         event.stopPropagation();
@@ -254,13 +268,160 @@ window.toggleBeritaAcaraModalEdit = toggleBeritaAcaraModalEdit;
 window.resetBeritaAcaraModalIframe = resetBeritaAcaraModalIframe;
 
 /**
+ * Shared KPI & Badge Counter Updater
+ */
+function updateTerimaCounters(kpiCounts, totalCount, pendingPoCount, viewType) {
+    if (kpiCounts && typeof kpiCounts === 'object') {
+        Object.entries(kpiCounts).forEach(([key, val]) => {
+            const num = parseInt(val, 10) || 0;
+            const formatted = num.toLocaleString('id-ID');
+            document.querySelectorAll(`[data-terima-metric="${key}"]`).forEach((el) => {
+                el.textContent = formatted;
+            });
+        });
+    }
+
+    if (typeof totalCount === 'number') {
+        const totalEl = document.getElementById('terimaTotalBadgeCount');
+        if (totalEl) {
+            totalEl.textContent = totalCount.toLocaleString('id-ID');
+        }
+    }
+
+    if (viewType) {
+        const unitEl = document.getElementById('terimaTotalBadgeUnit');
+        if (unitEl) {
+            if (viewType === 'antrean') {
+                unitEl.textContent = 'antrean';
+            } else if (viewType === 'item') {
+                unitEl.textContent = 'baris item';
+            } else {
+                unitEl.textContent = 'dokumen';
+            }
+        }
+    }
+
+    if (typeof pendingPoCount === 'number') {
+        const count = parseInt(pendingPoCount, 10) || 0;
+        const targets = document.querySelectorAll('a.sb-tree-item[href*="/gudang/terima"]');
+        targets.forEach((link) => {
+            let badge = link.querySelector('.sb-badge');
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'sb-badge sb-badge-dark';
+                    link.appendChild(badge);
+                }
+                badge.textContent = String(count);
+            } else if (badge) {
+                badge.remove();
+            }
+        });
+
+        const queueTab = document.querySelector('a.terima-view-tab[data-view="antrean"], a.terima-switcher-tab[data-view="antrean"]');
+        if (queueTab) {
+            let tabBadge = document.getElementById('terimaQueueTabBadge');
+            if (count > 0) {
+                if (!tabBadge) {
+                    tabBadge = document.createElement('span');
+                    tabBadge.id = 'terimaQueueTabBadge';
+                    tabBadge.className = 'terima-tab-badge';
+                    queueTab.appendChild(tabBadge);
+                }
+                tabBadge.textContent = String(count);
+            } else if (tabBadge) {
+                tabBadge.remove();
+            }
+        }
+    }
+}
+
+let paginationFetchController = null;
+
+async function fetchTerimaTableByUrl(targetUrl) {
+    const wrapper = document.getElementById('terimaTableWrapper');
+    if (!wrapper || !targetUrl) return;
+
+    if (paginationFetchController) {
+        paginationFetchController.abort();
+    }
+    paginationFetchController = new AbortController();
+
+    const parsed = new URL(targetUrl, window.location.origin);
+    parsed.searchParams.delete('ajax_refresh');
+    parsed.searchParams.delete('sig');
+    parsed.searchParams.delete('force_render');
+
+    const cleanUrl = `${parsed.pathname}${parsed.search}`;
+    const fetchUrl = new URL(parsed.toString());
+    fetchUrl.searchParams.set('ajax_refresh', '1');
+
+    try {
+        const response = await fetch(fetchUrl.toString(), {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            signal: paginationFetchController.signal,
+            cache: 'no-store'
+        });
+
+        if (!response.ok) return;
+
+        const res = await response.json().catch(() => null);
+        if (!res) return;
+
+        closeAllActionDropdowns();
+
+        if (typeof res.html === 'string') {
+            wrapper.innerHTML = res.html;
+        }
+        if (res.sig) {
+            wrapper.setAttribute('data-sig', res.sig);
+        }
+
+        const activeView = res.view || parsed.searchParams.get('view') || 'header';
+        updateTerimaCounters(res.kpi_counts, res.total, res.grn_pending_po, activeView);
+        window.history.replaceState({}, '', cleanUrl);
+    } catch (err) {
+        if (err && err.name === 'AbortError') {
+            return;
+        }
+        window.location.href = cleanUrl;
+    }
+}
+
+function initTerimaPagination() {
+    const wrapper = document.getElementById('terimaTableWrapper');
+    if (!wrapper) return;
+
+    wrapper.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+            return;
+        }
+        const link = e.target ? e.target.closest('.terima-pagination-container a[href]') : null;
+        if (!link) return;
+
+        e.preventDefault();
+        fetchTerimaTableByUrl(link.href);
+    });
+}
+
+/**
  * Modern Pagination Handler for Penerimaan Barang (GRN)
  */
 function changeTerimaPerPage(size) {
     const url = new URL(window.location.href);
     url.searchParams.set('per_page', size);
     url.searchParams.set('page', '1');
-    window.location.href = url.toString();
+
+    const perPageInput = document.querySelector('.terima-filter-form input[name="per_page"]');
+    if (perPageInput) {
+        perPageInput.value = String(size);
+    }
+
+    fetchTerimaTableByUrl(url.toString());
 }
 
 function jumpToTerimaPage(maxPage) {
@@ -272,7 +433,7 @@ function jumpToTerimaPage(maxPage) {
 
     const url = new URL(window.location.href);
     url.searchParams.set('page', page);
-    window.location.href = url.toString();
+    fetchTerimaTableByUrl(url.toString());
 }
 
 window.changeTerimaPerPage = changeTerimaPerPage;
@@ -303,7 +464,8 @@ function initTerimaSmartAutoRefresh() {
         return Boolean(
             el.closest('.terima-filter-form') ||
             el.closest('.terima-control-bar') ||
-            el.closest('.terima-pagination-container')
+            el.closest('.terima-pagination-container') ||
+            el.closest('.terima-queue-toolbar')
         );
     }
 
@@ -357,6 +519,22 @@ function initTerimaSmartAutoRefresh() {
                 badge.remove();
             }
         });
+
+        const queueTab = document.querySelector('a.terima-switcher-tab[data-view="antrean"]');
+        if (queueTab) {
+            let tabBadge = document.getElementById('terimaQueueTabBadge');
+            if (count > 0) {
+                if (!tabBadge) {
+                    tabBadge = document.createElement('span');
+                    tabBadge.id = 'terimaQueueTabBadge';
+                    tabBadge.className = 'terima-tab-badge';
+                    queueTab.appendChild(tabBadge);
+                }
+                tabBadge.textContent = String(count);
+            } else if (tabBadge) {
+                tabBadge.remove();
+            }
+        }
     }
 
     function updateKpiCounters(kpiCounts, totalCount, pendingPoCount) {
@@ -389,9 +567,10 @@ function initTerimaSmartAutoRefresh() {
         activeController = new AbortController();
 
         try {
+            currentSig = wrapper.getAttribute('data-sig') || currentSig;
             const currentParams = new URLSearchParams(window.location.search);
             const query = new URLSearchParams();
-            ['search', 'gudang_id', 'has_reject', 'view', 'page', 'per_page'].forEach((key) => {
+            ['search', 'tgl_dari', 'tgl_sampai', 'supplier_id', 'gudang_id', 'sumber', 'has_reject', 'view', 'page', 'per_page'].forEach((key) => {
                 const val = currentParams.get(key);
                 if (val !== null && val !== '') {
                     query.set(key, val);
@@ -424,7 +603,43 @@ function initTerimaSmartAutoRefresh() {
             }
 
             if (typeof res.html === 'string') {
+                const expandedRowIds = Array.from(
+                    wrapper.querySelectorAll('tr[id^="row-terima-items-"]')
+                )
+                    .filter((row) => row.style.display === 'table-row')
+                    .map((row) => row.id);
+
+                const prevQueueSearchEl = document.getElementById('terimaQueueSearchInput');
+                const prevQueueSearch = prevQueueSearchEl ? prevQueueSearchEl.value : '';
+                const prevQueueSourceBtn = wrapper.querySelector('.terima-queue-source-btn.active');
+                const prevQueueSource = prevQueueSourceBtn ? (prevQueueSourceBtn.dataset.queueSource || 'ALL') : 'ALL';
+
                 wrapper.innerHTML = res.html;
+
+                const newQueueSearchEl = document.getElementById('terimaQueueSearchInput');
+                if (newQueueSearchEl && prevQueueSearch) {
+                    newQueueSearchEl.value = prevQueueSearch;
+                }
+                if (prevQueueSource !== 'ALL') {
+                    wrapper.querySelectorAll('.terima-queue-source-btn').forEach((btn) => {
+                        btn.classList.toggle('active', btn.dataset.queueSource === prevQueueSource);
+                    });
+                }
+                if (typeof window.applyTerimaQueueFilter === 'function') {
+                    window.applyTerimaQueueFilter();
+                }
+
+                expandedRowIds.forEach((rowId) => {
+                    const row = document.getElementById(rowId);
+                    if (row) {
+                        row.style.display = 'table-row';
+                        const toggleBtn = wrapper.querySelector(`button[onclick*="${rowId}"]`);
+                        if (toggleBtn) {
+                            toggleBtn.classList.add('is-open');
+                            toggleBtn.setAttribute('aria-expanded', 'true');
+                        }
+                    }
+                });
             }
 
             updateKpiCounters(res.kpi_counts, res.total, res.grn_pending_po);
@@ -473,11 +688,587 @@ function initTerimaSmartAutoRefresh() {
     startPolling();
 }
 
+/**
+ * =========================================================================
+ * LIVE AJAX FILTER & SEARCH (ZERO PAGE RELOAD, DEBOUNCED 300ms)
+ * =========================================================================
+ */
+function initTerimaLiveFilter() {
+    const form = document.querySelector('.terima-filter-form');
+    const wrapper = document.getElementById('terimaTableWrapper');
+    if (!form || !wrapper) return;
+
+    const searchInput = form.querySelector('input[name="search"]');
+    const filterFields = form.querySelectorAll(
+        'input[name="tgl_dari"], input[name="tgl_sampai"], select[name="supplier_id"], select[name="gudang_id"], select[name="sumber"], input[name="has_reject"]'
+    );
+    const resetBtn = document.getElementById('terimaResetFilterBtn');
+    const FILTER_KEYS = ['search', 'tgl_dari', 'tgl_sampai', 'supplier_id', 'gudang_id', 'sumber', 'has_reject'];
+    const DEBOUNCE_MS = 300;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    function buildQueryParams() {
+        const formData = new FormData(form);
+        const cleanParams = new URLSearchParams();
+
+        const viewVal = formData.get('view');
+        if (viewVal) {
+            cleanParams.set('view', String(viewVal));
+        }
+
+        const perPageVal = formData.get('per_page') || new URLSearchParams(window.location.search).get('per_page');
+        if (perPageVal) {
+            cleanParams.set('per_page', String(perPageVal));
+        }
+
+        let hasActiveFilter = false;
+        FILTER_KEYS.forEach((key) => {
+            const raw = formData.get(key);
+            const val = raw !== null ? String(raw).trim() : '';
+            if (val !== '') {
+                cleanParams.set(key, val);
+                hasActiveFilter = true;
+            }
+        });
+
+        return { cleanParams, hasActiveFilter };
+    }
+
+    function syncResetButton(hasActiveFilter) {
+        if (!resetBtn) return;
+        resetBtn.style.display = hasActiveFilter ? '' : 'none';
+    }
+
+    function updateCounters(kpiCounts, totalCount) {
+        updateTerimaCounters(kpiCounts, totalCount);
+    }
+
+    async function executeLiveFilter() {
+        if (activeController) {
+            activeController.abort();
+        }
+        activeController = new AbortController();
+
+        const { cleanParams, hasActiveFilter } = buildQueryParams();
+        const basePath = form.getAttribute('action') || window.location.pathname || '/gudang/terima';
+        const baseUrl = basePath.split('?')[0];
+
+        const cleanQuery = cleanParams.toString();
+        const cleanUrl = cleanQuery ? `${baseUrl}?${cleanQuery}` : baseUrl;
+
+        const fetchParams = new URLSearchParams(cleanParams);
+        fetchParams.set('ajax_refresh', '1');
+
+        const isSearchFocused = searchInput && document.activeElement === searchInput;
+        const selectionStart = isSearchFocused ? searchInput.selectionStart : null;
+        const selectionEnd = isSearchFocused ? searchInput.selectionEnd : null;
+
+        try {
+            const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                signal: activeController.signal,
+                cache: 'no-store'
+            });
+
+            if (!response.ok) return;
+
+            const res = await response.json().catch(() => null);
+            if (!res) return;
+
+            closeAllActionDropdowns();
+
+            if (typeof res.html === 'string') {
+                wrapper.innerHTML = res.html;
+            }
+
+            if (res.sig) {
+                wrapper.setAttribute('data-sig', res.sig);
+            }
+
+            updateCounters(res.kpi_counts, res.total);
+            syncResetButton(hasActiveFilter);
+            window.history.replaceState({}, '', cleanUrl);
+
+            if (isSearchFocused && searchInput && document.activeElement !== searchInput) {
+                searchInput.focus({ preventScroll: true });
+                if (selectionStart !== null && selectionEnd !== null) {
+                    try {
+                        searchInput.setSelectionRange(selectionStart, selectionEnd);
+                    } catch (_e) {
+                        // Abaikan jika tipe input tidak mendukung setSelectionRange
+                    }
+                }
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') {
+                return;
+            }
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+            }
+            debounceTimer = setTimeout(() => {
+                executeLiveFilter();
+            }, DEBOUNCE_MS);
+        });
+    }
+
+    filterFields.forEach((field) => {
+        field.addEventListener('change', function () {
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+            }
+            executeLiveFilter();
+        });
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+        }
+        executeLiveFilter();
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+            }
+            if (searchInput) searchInput.value = '';
+            filterFields.forEach((field) => {
+                if (field.type === 'checkbox') {
+                    field.checked = false;
+                } else {
+                    field.value = '';
+                }
+            });
+            executeLiveFilter();
+        });
+    }
+}
+window.initTerimaLiveFilter = initTerimaLiveFilter;
 window.initTerimaSmartAutoRefresh = initTerimaSmartAutoRefresh;
 
+/**
+ * =========================================================================
+ * AJAX VIEW TAB SWITCHER (ZERO PAGE RELOAD)
+ * =========================================================================
+ */
+function initTerimaViewTabs() {
+    const tabs = document.querySelectorAll('.terima-view-tab[data-view]');
+    const wrapper = document.getElementById('terimaTableWrapper');
+    if (!tabs.length || !wrapper) return;
+
+    const filterForm = document.querySelector('.terima-filter-form');
+    const viewInput = filterForm ? filterForm.querySelector('input[name="view"]') : null;
+    const resetBtn = document.getElementById('terimaResetFilterBtn');
+    const FILTER_KEYS = ['search', 'tgl_dari', 'tgl_sampai', 'supplier_id', 'gudang_id', 'sumber', 'has_reject'];
+
+    let tabSwitchController = null;
+
+    function buildTargetParams(targetView) {
+        const cleanParams = new URLSearchParams();
+        cleanParams.set('view', targetView);
+
+        if (targetView === 'antrean' || !filterForm) {
+            return cleanParams;
+        }
+
+        const formData = new FormData(filterForm);
+        const perPageVal = formData.get('per_page') || new URLSearchParams(window.location.search).get('per_page');
+        if (perPageVal) {
+            cleanParams.set('per_page', String(perPageVal));
+        }
+
+        FILTER_KEYS.forEach((key) => {
+            const raw = formData.get(key);
+            const val = raw !== null ? String(raw).trim() : '';
+            if (val !== '') {
+                cleanParams.set(key, val);
+            }
+        });
+
+        return cleanParams;
+    }
+
+    tabs.forEach((tab) => {
+        tab.addEventListener('click', async function (e) {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                return;
+            }
+
+            const targetView = tab.dataset.view;
+            if (!targetView || tab.classList.contains('active')) {
+                e.preventDefault();
+                return;
+            }
+
+            e.preventDefault();
+            closeAllActionDropdowns();
+
+            tabs.forEach((t) => {
+                t.classList.toggle('active', t === tab);
+            });
+
+            if (filterForm) {
+                filterForm.style.display = targetView === 'antrean' ? 'none' : '';
+            }
+            if (viewInput) {
+                viewInput.value = targetView;
+            }
+
+            const basePath = (filterForm && filterForm.getAttribute('action')) || window.location.pathname || '/gudang/terima';
+            const baseUrl = basePath.split('?')[0];
+            const cleanParams = buildTargetParams(targetView);
+            const targetUrl = `${baseUrl}?${cleanParams.toString()}`;
+
+            if (resetBtn && targetView !== 'antrean') {
+                const resetParams = new URLSearchParams({ view: targetView });
+                const perPageVal = cleanParams.get('per_page');
+                if (perPageVal) {
+                    resetParams.set('per_page', perPageVal);
+                }
+                resetBtn.href = `${baseUrl}?${resetParams.toString()}`;
+            }
+
+            window.history.replaceState({}, '', targetUrl);
+
+            if (tabSwitchController) {
+                tabSwitchController.abort();
+            }
+            tabSwitchController = new AbortController();
+
+            const fetchParams = new URLSearchParams(cleanParams);
+            fetchParams.set('ajax_refresh', '1');
+
+            try {
+                const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    signal: tabSwitchController.signal,
+                    cache: 'no-store'
+                });
+
+                if (!response.ok) return;
+
+                const res = await response.json().catch(() => null);
+                if (!res) return;
+
+                if (typeof res.html === 'string') {
+                    wrapper.innerHTML = res.html;
+                }
+
+                if (res.sig) {
+                    wrapper.setAttribute('data-sig', res.sig);
+                }
+
+                updateTerimaCounters(res.kpi_counts, res.total, res.grn_pending_po, targetView);
+
+                if (targetView === 'antrean' && typeof window.applyTerimaQueueFilter === 'function') {
+                    window.applyTerimaQueueFilter();
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') {
+                    return;
+                }
+                window.location.href = targetUrl;
+            }
+        });
+    });
+}
+window.initTerimaViewTabs = initTerimaViewTabs;
+
+/**
+ * =========================================================================
+ * FILTER CLIENT-SIDE, PAGINATION & DOUBLE-CLICK BARIS UNTUK TAB "PERLU DITERIMA"
+ * =========================================================================
+ */
+let terimaQueuePage = 1;
+let terimaQueuePerPage = 10;
+
+function renderTerimaQueuePagination(totalMatched, totalPages, startIdx, endIdx) {
+    const container = document.getElementById('terimaQueuePagination');
+    if (!container) return;
+
+    if (totalMatched === 0) {
+        container.style.display = 'none';
+        return;
+    }
+
+    container.style.display = '';
+
+    const firstEl = document.getElementById('terimaQueueFirstItem');
+    const lastEl = document.getElementById('terimaQueueLastItem');
+    const totalEl = document.getElementById('terimaQueueTotalItems');
+    const perPageSelect = document.getElementById('terimaQueuePerPage');
+    const prevBtn = document.getElementById('terimaQueuePrevBtn');
+    const nextBtn = document.getElementById('terimaQueueNextBtn');
+    const numbersEl = document.getElementById('terimaQueuePageNumbers');
+    const jumpWrap = document.getElementById('terimaQueuePageJump');
+    const jumpInput = document.getElementById('terimaQueueJumpInput');
+    const jumpTotal = document.getElementById('terimaQueueJumpTotal');
+
+    if (firstEl) firstEl.textContent = String(startIdx + 1);
+    if (lastEl) lastEl.textContent = String(endIdx);
+    if (totalEl) totalEl.textContent = totalMatched.toLocaleString('id-ID');
+    if (perPageSelect && perPageSelect.value !== String(terimaQueuePerPage)) {
+        perPageSelect.value = String(terimaQueuePerPage);
+    }
+
+    if (prevBtn) {
+        const isFirst = terimaQueuePage <= 1;
+        prevBtn.disabled = isFirst;
+        prevBtn.classList.toggle('disabled', isFirst);
+        prevBtn.setAttribute('aria-disabled', isFirst ? 'true' : 'false');
+    }
+
+    if (nextBtn) {
+        const isLast = terimaQueuePage >= totalPages;
+        nextBtn.disabled = isLast;
+        nextBtn.classList.toggle('disabled', isLast);
+        nextBtn.setAttribute('aria-disabled', isLast ? 'true' : 'false');
+    }
+
+    if (numbersEl) {
+        let start = Math.max(1, terimaQueuePage - 1);
+        let end = Math.min(totalPages, terimaQueuePage + 1);
+
+        if (terimaQueuePage <= 2) {
+            end = Math.min(totalPages, 4);
+        }
+        if (terimaQueuePage >= totalPages - 1) {
+            start = Math.max(1, totalPages - 3);
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        const appendPageBtn = (pageNum, isActive) => {
+            if (isActive) {
+                const span = document.createElement('span');
+                span.className = 'terima-page-number active';
+                span.textContent = String(pageNum);
+                fragment.appendChild(span);
+            } else {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'terima-page-number';
+                btn.dataset.queuePage = String(pageNum);
+                btn.textContent = String(pageNum);
+                fragment.appendChild(btn);
+            }
+        };
+
+        const appendDots = () => {
+            const dots = document.createElement('span');
+            dots.className = 'terima-page-dots';
+            dots.innerHTML = '&hellip;';
+            fragment.appendChild(dots);
+        };
+
+        if (start > 1) {
+            appendPageBtn(1, false);
+            if (start > 2) {
+                appendDots();
+            }
+        }
+
+        for (let page = start; page <= end; page++) {
+            appendPageBtn(page, page === terimaQueuePage);
+        }
+
+        if (end < totalPages) {
+            if (end < totalPages - 1) {
+                appendDots();
+            }
+            appendPageBtn(totalPages, false);
+        }
+
+        numbersEl.replaceChildren(fragment);
+    }
+
+    if (jumpWrap) {
+        if (totalPages > 1) {
+            jumpWrap.style.display = '';
+            if (jumpInput) {
+                jumpInput.max = String(totalPages);
+                jumpInput.value = String(terimaQueuePage);
+            }
+            if (jumpTotal) {
+                jumpTotal.textContent = `/ ${totalPages}`;
+            }
+        } else {
+            jumpWrap.style.display = 'none';
+        }
+    }
+}
+
+function applyTerimaQueueFilter() {
+    const wrapper = document.getElementById('terimaTableWrapper');
+    const tbody = document.getElementById('terimaQueueTableBody');
+    if (!wrapper || !tbody) return;
+
+    const searchInput = document.getElementById('terimaQueueSearchInput');
+    const activeSourceBtn = wrapper.querySelector('.terima-queue-source-btn.active');
+    const keyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    const sourceFilter = activeSourceBtn ? (activeSourceBtn.dataset.queueSource || 'ALL') : 'ALL';
+
+    const rows = Array.from(tbody.querySelectorAll('tr.terima-queue-row'));
+    const matchedRows = [];
+
+    rows.forEach((row) => {
+        const rowSource = row.dataset.source || '';
+        const rowSearch = row.dataset.search || '';
+        const matchSource = sourceFilter === 'ALL' || rowSource === sourceFilter;
+        const matchKeyword = keyword === '' || rowSearch.includes(keyword);
+
+        row.style.display = 'none';
+        if (matchSource && matchKeyword) {
+            matchedRows.push(row);
+        }
+    });
+
+    const totalMatched = matchedRows.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatched / terimaQueuePerPage));
+    if (terimaQueuePage > totalPages) {
+        terimaQueuePage = totalPages;
+    }
+    if (terimaQueuePage < 1) {
+        terimaQueuePage = 1;
+    }
+
+    const startIdx = (terimaQueuePage - 1) * terimaQueuePerPage;
+    const endIdx = Math.min(startIdx + terimaQueuePerPage, totalMatched);
+
+    matchedRows.slice(startIdx, endIdx).forEach((row) => {
+        row.style.display = '';
+    });
+
+    const emptyRow = document.getElementById('terimaQueueFilterEmpty');
+    if (emptyRow) {
+        emptyRow.style.display = totalMatched === 0 ? '' : 'none';
+    }
+
+    renderTerimaQueuePagination(totalMatched, totalPages, startIdx, endIdx);
+}
+
+function initTerimaQueueFilter() {
+    const wrapper = document.getElementById('terimaTableWrapper');
+    if (!wrapper) return;
+
+    wrapper.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'terimaQueueSearchInput') {
+            terimaQueuePage = 1;
+            applyTerimaQueueFilter();
+        }
+    });
+
+    wrapper.addEventListener('change', function (e) {
+        if (!e.target) return;
+        if (e.target.id === 'terimaQueuePerPage') {
+            const parsed = parseInt(e.target.value, 10);
+            terimaQueuePerPage = isNaN(parsed) || parsed < 1 ? 10 : parsed;
+            terimaQueuePage = 1;
+            applyTerimaQueueFilter();
+        } else if (e.target.id === 'terimaQueueJumpInput') {
+            const parsed = parseInt(e.target.value, 10);
+            terimaQueuePage = isNaN(parsed) || parsed < 1 ? 1 : parsed;
+            applyTerimaQueueFilter();
+        }
+    });
+
+    wrapper.addEventListener('keydown', function (e) {
+        if (e.target && e.target.id === 'terimaQueueJumpInput' && e.key === 'Enter') {
+            e.preventDefault();
+            const parsed = parseInt(e.target.value, 10);
+            terimaQueuePage = isNaN(parsed) || parsed < 1 ? 1 : parsed;
+            applyTerimaQueueFilter();
+        }
+    });
+
+    wrapper.addEventListener('click', function (e) {
+        const sourceBtn = e.target ? e.target.closest('.terima-queue-source-btn') : null;
+        if (sourceBtn) {
+            wrapper.querySelectorAll('.terima-queue-source-btn').forEach((b) => {
+                b.classList.remove('active');
+            });
+            sourceBtn.classList.add('active');
+            terimaQueuePage = 1;
+            applyTerimaQueueFilter();
+            return;
+        }
+
+        const prevBtn = e.target ? e.target.closest('#terimaQueuePrevBtn') : null;
+        if (prevBtn && !prevBtn.disabled) {
+            if (terimaQueuePage > 1) {
+                terimaQueuePage--;
+                applyTerimaQueueFilter();
+            }
+            return;
+        }
+
+        const nextBtn = e.target ? e.target.closest('#terimaQueueNextBtn') : null;
+        if (nextBtn && !nextBtn.disabled) {
+            terimaQueuePage++;
+            applyTerimaQueueFilter();
+            return;
+        }
+
+        const pageBtn = e.target ? e.target.closest('.terima-page-number[data-queue-page]') : null;
+        if (pageBtn) {
+            const targetPage = parseInt(pageBtn.dataset.queuePage, 10);
+            if (!isNaN(targetPage) && targetPage >= 1 && targetPage !== terimaQueuePage) {
+                terimaQueuePage = targetPage;
+                applyTerimaQueueFilter();
+            }
+        }
+    });
+
+    wrapper.addEventListener('dblclick', function (e) {
+        if (e.target && e.target.closest('a, button, input, select')) {
+            return;
+        }
+        const row = e.target ? e.target.closest('tr.terima-queue-row[data-create-url]') : null;
+        if (!row) return;
+        const url = row.dataset.createUrl;
+        if (url) {
+            window.location.href = url;
+        }
+    });
+
+    applyTerimaQueueFilter();
+}
+
+window.applyTerimaQueueFilter = applyTerimaQueueFilter;
+window.initTerimaQueueFilter = initTerimaQueueFilter;
+
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initTerimaSmartAutoRefresh);
+    document.addEventListener('DOMContentLoaded', function () {
+        initTerimaViewTabs();
+        initTerimaLiveFilter();
+        initTerimaQueueFilter();
+        initTerimaPagination();
+        initTerimaSmartAutoRefresh();
+    });
 } else {
+    initTerimaViewTabs();
+    initTerimaLiveFilter();
+    initTerimaQueueFilter();
+    initTerimaPagination();
     initTerimaSmartAutoRefresh();
 }
 

@@ -2,51 +2,16 @@
     <tr class="terima-row" data-index="__INDEX__" data-sisa="0">
         <td class="row-num" style="font-weight: 700; text-align: center; color: #475569; background: #f8fafc;">__NUM__</td>
         <td>
-            <select name="items[__INDEX__][barang_id]" class="form-control item-barang" onchange="updateTerimaSatuanAndBatch(this)" required>
-                <option value="">-- Pilih Barang (Bahan Baku / Penolong) --</option>
-                
-                <optgroup label="BAHAN BAKU (RAW MATERIAL)" class="grp-bb">
-                    @foreach($barangList->filter(fn($b) => in_array($b->jenisBarang?->jenis_barang_cd, ['RAW', 'BB'])) as $b)
-                        <option value="{{ $b->barang_id }}" 
-                                data-category="BB"
-                                data-cd="{{ $b->barang_cd }}" 
-                                data-nm="{{ $b->barang_nm }}"
-                                data-acronym="{{ app(\App\Services\Common\CodeGeneratorService::class)->extractBarangAcronym($b->barang_nm, $b->barang_cd) }}"
-                                data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}" 
-                                data-harga="{{ (float) ($b->harga_beli_standar ?? 0) }}">
-                            {{ $b->barang_nm }} ({{ $b->barang_cd }}) - Std: Rp {{ number_format((float) ($b->harga_beli_standar ?? 0), 0, ',', '.') }}/{{ $b->satuanDasar?->satuan_cd }}
-                        </option>
-                    @endforeach
-                </optgroup>
-
-                <optgroup label="BUMBU &amp; BAHAN PENOLONG" class="grp-bumbu">
-                    @foreach($barangList->filter(fn($b) => in_array($b->jenisBarang?->jenis_barang_cd, ['SUPP', 'BUMBU', 'BP']) && !preg_match('/(PLASTIK|KARTON|ROLL|LAKBAN|SARUNG|RAFIA)/i', $b->barang_nm)) as $b)
-                        <option value="{{ $b->barang_id }}" 
-                                data-category="BUMBU"
-                                data-cd="{{ $b->barang_cd }}" 
-                                data-nm="{{ $b->barang_nm }}"
-                                data-acronym="{{ app(\App\Services\Common\CodeGeneratorService::class)->extractBarangAcronym($b->barang_nm, $b->barang_cd) }}"
-                                data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}" 
-                                data-harga="{{ (float) ($b->harga_beli_standar ?? 0) }}">
-                            {{ $b->barang_nm }} ({{ $b->barang_cd }}) - Std: Rp {{ number_format((float) ($b->harga_beli_standar ?? 0), 0, ',', '.') }}/{{ $b->satuanDasar?->satuan_cd }}
-                        </option>
-                    @endforeach
-                </optgroup>
-
-                <optgroup label="BAHAN KEMASAN &amp; PACKAGING" class="grp-pack">
-                    @foreach($barangList->filter(fn($b) => in_array($b->jenisBarang?->jenis_barang_cd, ['PACK']) || (in_array($b->jenisBarang?->jenis_barang_cd, ['BP']) && preg_match('/(PLASTIK|KARTON|ROLL|LAKBAN|SARUNG|RAFIA)/i', $b->barang_nm))) as $b)
-                        <option value="{{ $b->barang_id }}" 
-                                data-category="PACK"
-                                data-cd="{{ $b->barang_cd }}" 
-                                data-nm="{{ $b->barang_nm }}"
-                                data-acronym="{{ app(\App\Services\Common\CodeGeneratorService::class)->extractBarangAcronym($b->barang_nm, $b->barang_cd) }}"
-                                data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}" 
-                                data-harga="{{ (float) ($b->harga_beli_standar ?? 0) }}">
-                            {{ $b->barang_nm }} ({{ $b->barang_cd }}) - Std: Rp {{ number_format((float) ($b->harga_beli_standar ?? 0), 0, ',', '.') }}/{{ $b->satuanDasar?->satuan_cd }}
-                        </option>
-                    @endforeach
-                </optgroup>
-            </select>
+            <div class="barang-combobox" data-combobox>
+                <input type="hidden" name="items[__INDEX__][barang_id]" class="item-barang-id" value="">
+                <div class="barang-combobox-input-wrap">
+                    <input type="text" class="form-control item-barang-search" value="" placeholder="Cari nama atau kode barang..." autocomplete="off">
+                    <button type="button" class="barang-combobox-toggle" tabindex="-1" aria-label="Buka daftar barang">
+                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                </div>
+                <div class="row-barang-hint" style="font-size: 0.68rem; margin-top: 2px; color: #64748b; display: none;"></div>
+            </div>
             <input type="hidden" name="items[__INDEX__][harga_nominal]" value="0" class="item-harga">
             <input type="hidden" name="items[__INDEX__][diskon_persen]" value="0" class="item-diskon">
             <input type="hidden" name="items[__INDEX__][potongan_nominal]" value="0" class="item-potongan">

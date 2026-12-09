@@ -137,80 +137,176 @@ class QcInboundService
      */
     public function getSiapGudangTickets(): array
     {
-        return DatQcInboundHdr::with([
-            'supplier', 
-            'gudang', 
-            'po', 
+        $tickets = DatQcInboundHdr::with([
+            'supplier',
+            'gudang',
+            'po.details',
             'details.barang.satuanDasar',
-            'pengujian2List.details.barang.satuanDasar'
+            'pengujian2List.details.barang.satuanDasar',
         ])
             ->where('deleted_st', false)
             ->whereNull('parent_qc_id')
             ->where(function ($q) {
-                $q->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED'])
+                $q->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED', 'DITERIMA_PARSIAL'])
                   ->orWhereHas('pengujian2List', function ($pq) {
-                      $pq->where('deleted_st', false)->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED']);
+                      $pq->where('deleted_st', false)
+                         ->whereIn('status_qc', ['SIAP_GUDANG', 'PASSED', 'DITERIMA_PARSIAL']);
                   });
             })
-            ->whereDoesntHave('terima', function ($q) {
-                $q->where('deleted_st', false);
-            })
             ->orderBy('tgl_periksa', 'desc')
-            ->get()
-            ->map(function ($h) {
-                $totalGross = (float) $h->details->sum('qty_timbang_gross');
-                $totalNetto = (float) $h->details->sum('qty_netto_lolos');
-                $totalReject = (float) $h->details->sum('qty_reject');
-                $totalRefraksi = (float) $h->details->sum('qty_refraksi');
-                $itemNames = $h->details->map(fn($d) => $d->barang?->barang_nm)->filter();
-                $hasP2 = $h->pengujian2List && $h->pengujian2List->isNotEmpty();
-                $p2Count = $h->pengujian2List ? $h->pengujian2List->count() : 0;
+            ->get();
 
-                if ($hasP2) {
-                    foreach ($h->pengujian2List as $p2) {
-                        $totalGross += (float) $p2->details->sum('qty_timbang_gross');
-                        $totalNetto += (float) $p2->details->sum('qty_netto_lolos');
-                        $totalReject += (float) $p2->details->sum('qty_reject');
-                        $totalRefraksi += (float) $p2->details->sum('qty_refraksi');
-                        $itemNames = $itemNames->merge($p2->details->map(fn($d) => $d->barang?->barang_nm)->filter());
-                    }
+        if ($tickets->isEmpty()) {
+            return [];
+        }
+
+        // Batch-query semua detail GRN aktif yang terhubung ke tiket-tiket ini (via qc_id atau qcdtl_id)
+        $allTicketIds = $tickets->pluck('qc_id')
+            ->merge($tickets->flatMap(fn($h) => $h->pengujian2List->pluck('qc_id')))
+            ->unique()->values()->all();
+
+        $allQcDtlIds = $tickets->flatMap(fn($h) => $h->details->pluck('qcdtl_id'))
+            ->merge($tickets->flatMap(fn($h) => $h->pengujian2List->flatMap(fn($p) => $p->details->pluck('qcdtl_id'))))
+            ->filter()->unique()->values()->all();
+
+        $activeTerimaDtls = \App\Models\Gudang\DatTerimaDtl::with('header:terima_id,qc_id,deleted_st')
+            ->where('deleted_st', false)
+            ->whereHas('header', function ($hq) use ($allTicketIds, $allQcDtlIds) {
+                $hq->where('deleted_st', false);
+            })
+            ->where(function ($q) use ($allTicketIds, $allQcDtlIds) {
+                $q->whereHas('header', fn($hq) => $hq->whereIn('qc_id', $allTicketIds));
+                if (!empty($allQcDtlIds)) {
+                    $q->orWhereIn('qcdtl_id', $allQcDtlIds);
+                }
+            })
+            ->get();
+
+        return $tickets->map(function ($h) use ($activeTerimaDtls) {
+            $totalGross = (float) $h->details->sum('qty_timbang_gross');
+            $totalNetto = (float) $h->details->sum('qty_netto_lolos');
+            $totalReject = (float) $h->details->sum('qty_reject');
+            $totalRefraksi = (float) $h->details->sum('qty_refraksi');
+            $itemNames = $h->details->map(fn($d) => $d->barang?->barang_nm)->filter();
+            $hasP2 = $h->pengujian2List && $h->pengujian2List->isNotEmpty();
+            $p2Count = $h->pengujian2List ? $h->pengujian2List->count() : 0;
+
+            $ticketIds = [$h->qc_id];
+            $qcDtlIds = $h->details->pluck('qcdtl_id')->filter()->all();
+
+            if ($hasP2) {
+                foreach ($h->pengujian2List as $p2) {
+                    $ticketIds[] = $p2->qc_id;
+                    $qcDtlIds = array_merge($qcDtlIds, $p2->details->pluck('qcdtl_id')->filter()->all());
+                    $totalGross += (float) $p2->details->sum('qty_timbang_gross');
+                    $totalNetto += (float) $p2->details->sum('qty_netto_lolos');
+                    $totalReject += (float) $p2->details->sum('qty_reject');
+                    $totalRefraksi += (float) $p2->details->sum('qty_refraksi');
+                    $itemNames = $itemNames->merge($p2->details->map(fn($d) => $d->barang?->barang_nm)->filter());
+                }
+            }
+
+            $matchedDtls = $activeTerimaDtls->filter(function ($d) use ($ticketIds, $qcDtlIds) {
+                $headerQcId = $d->header?->qc_id;
+                return ($headerQcId && in_array((int) $headerQcId, $ticketIds, true))
+                    || ($d->qcdtl_id && in_array((int) $d->qcdtl_id, $qcDtlIds, true));
+            });
+
+            $sudahTerimaNetto = (float) $matchedDtls->sum(fn($d) => max(0, (float) $d->terima_qty - (float) ($d->reject_qty ?? 0)));
+            $sudahRejectGrn = (float) $matchedDtls->sum(fn($d) => (float) ($d->reject_qty ?? 0));
+            $sudahGrnQty = $sudahTerimaNetto + $sudahRejectGrn;
+
+            $allDetails = collect($h->details);
+            if ($hasP2) {
+                foreach ($h->pengujian2List as $p2) {
+                    $allDetails = $allDetails->merge($p2->details);
+                }
+            }
+
+            $consumedByQcDtl = [];
+            $unlinkedConsumedByBarangGrade = [];
+            foreach ($matchedDtls as $tDtl) {
+                $consumed = max(0.0, (float) $tDtl->terima_qty - (float) ($tDtl->reject_qty ?? 0)) + (float) ($tDtl->reject_qty ?? 0);
+                if ($tDtl->qcdtl_id) {
+                    $consumedByQcDtl[(int) $tDtl->qcdtl_id] = ($consumedByQcDtl[(int) $tDtl->qcdtl_id] ?? 0.0) + $consumed;
+                } else {
+                    $bgKey = (int) $tDtl->barang_id . '_' . strtoupper(trim((string) ($tDtl->grade_cd ?? '')));
+                    $unlinkedConsumedByBarangGrade[$bgKey] = ($unlinkedConsumedByBarangGrade[$bgKey] ?? 0.0) + $consumed;
+                }
+            }
+
+            $poQuota = $this->buildPoRemainingQuota($h->po);
+            $sisaBelumGrn = 0.0;
+
+            foreach ($allDetails as $d) {
+                $nettoItem = (float) $d->qty_netto_lolos;
+                $sudahItem = (float) ($consumedByQcDtl[(int) $d->qcdtl_id] ?? 0.0);
+
+                $bgKey = (int) $d->barang_id . '_' . strtoupper(trim((string) ($d->grade_cd ?? '')));
+                if (!empty($unlinkedConsumedByBarangGrade[$bgKey])) {
+                    $alloc = min(max(0.0, $nettoItem - $sudahItem), $unlinkedConsumedByBarangGrade[$bgKey]);
+                    $sudahItem += $alloc;
+                    $unlinkedConsumedByBarangGrade[$bgKey] = max(0.0, $unlinkedConsumedByBarangGrade[$bgKey] - $alloc);
                 }
 
-                $grades = $h->details->pluck('grade_cd')
-                    ->merge($h->pengujian2List ? $h->pengujian2List->flatMap(fn($p) => $p->details->pluck('grade_cd')) : [])
-                    ->filter()->unique()->values()->all();
+                $sisaByQc = max(0.0, round($nettoItem - $sudahItem, 4));
+                $sisaItem = $h->po
+                    ? $this->capItemSisaByPoQuota(
+                        $sisaByQc,
+                        $d->podtl_id ? (int) $d->podtl_id : null,
+                        $d->barang_id ? (int) $d->barang_id : null,
+                        $poQuota
+                    )
+                    : $sisaByQc;
 
-                $itemSummary = $itemNames->unique()->implode(', ');
-                $itemCount = $h->details->count() + ($h->pengujian2List ? $h->pengujian2List->sum(fn($p2) => $p2->details->count()) : 0);
+                $sisaBelumGrn = round($sisaBelumGrn + $sisaItem, 4);
+            }
 
-                return [
-                    'qc_id'                 => $h->qc_id,
-                    'qc_no'                 => $h->qc_no,
-                    'kategori_barang'       => $h->kategori_barang ?? 'SINGKONG',
-                    'nama_jenis'            => $h->nama_jenis,
-                    'tahap_uji'             => $h->tahap_uji,
-                    'has_p2'                => $hasP2,
-                    'p2_count'              => $p2Count,
-                    'grades'                => $grades,
-                    'po_id'                 => $h->po_id,
-                    'po_no'                 => $h->po?->po_no ?? 'Non-PO',
-                    'supplier_id'           => $h->supplier_id,
-                    'supplier_nm'           => $h->supplier?->supplier_nm ?? '-',
-                    'gudang_id'             => $h->gudang_id,
-                    'gudang_nm'             => $h->gudang?->gudang_nm ?? '-',
-                    'surat_jalan_supplier'  => $h->surat_jalan_supplier,
-                    'plat_nomor_truk'       => $h->plat_nomor_truk ?: ($h->pengujian2List->first()?->plat_nomor_truk ?? '-'),
-                    'sopir_nama'            => $h->sopir_nama ?: ($h->pengujian2List->first()?->sopir_nama ?? '-'),
-                    'tgl_periksa'           => $h->tgl_periksa->format('d/m/Y H:i'),
-                    'tgl_periksa_raw'       => $h->tgl_periksa->format('Y-m-d'),
-                    'total_gross'           => (float) $totalGross,
-                    'total_netto'           => (float) $totalNetto,
-                    'total_reject'          => (float) $totalReject,
-                    'total_refraksi'        => (float) $totalRefraksi,
-                    'item_count'            => $itemCount,
-                    'item_summary'          => $itemSummary,
-                ];
-            })
+            if ($sisaBelumGrn <= 0.0001) {
+                return null;
+            }
+
+            $grades = $h->details->pluck('grade_cd')
+                ->merge($h->pengujian2List ? $h->pengujian2List->flatMap(fn($p) => $p->details->pluck('grade_cd')) : [])
+                ->filter()->unique()->values()->all();
+
+            $itemSummary = $itemNames->unique()->implode(', ');
+            $itemCount = $h->details->count() + ($h->pengujian2List ? $h->pengujian2List->sum(fn($p2) => $p2->details->count()) : 0);
+
+            return [
+                'qc_id'                 => $h->qc_id,
+                'qc_no'                 => $h->qc_no,
+                'status_qc'             => $h->status_qc,
+                'kategori_barang'       => $h->kategori_barang ?? 'SINGKONG',
+                'nama_jenis'            => $h->nama_jenis,
+                'tahap_uji'             => $h->tahap_uji,
+                'has_p2'                => $hasP2,
+                'p2_count'              => $p2Count,
+                'grades'                => $grades,
+                'po_id'                 => $h->po_id,
+                'po_no'                 => $h->po?->po_no ?? 'Non-PO',
+                'supplier_id'           => $h->supplier_id,
+                'supplier_nm'           => $h->supplier?->supplier_nm ?? '-',
+                'gudang_id'             => $h->gudang_id,
+                'gudang_nm'             => $h->gudang?->gudang_nm ?? '-',
+                'surat_jalan_supplier'  => $h->surat_jalan_supplier,
+                'plat_nomor_truk'       => $h->plat_nomor_truk ?: ($h->pengujian2List->first()?->plat_nomor_truk ?? '-'),
+                'sopir_nama'            => $h->sopir_nama ?: ($h->pengujian2List->first()?->sopir_nama ?? '-'),
+                'tgl_periksa'           => $h->tgl_periksa->format('d/m/Y H:i'),
+                'tgl_periksa_raw'       => $h->tgl_periksa->format('Y-m-d'),
+                'total_gross'           => (float) $totalGross,
+                'total_netto'           => (float) $totalNetto,
+                'sudah_grn_qty'         => (float) $sudahGrnQty,
+                'sisa_belum_grn'        => (float) $sisaBelumGrn,
+                'is_parsial'            => $sisaBelumGrn < ($totalNetto - 0.0001),
+                'total_reject'          => (float) $totalReject,
+                'total_refraksi'        => (float) $totalRefraksi,
+                'item_count'            => $itemCount,
+                'item_summary'          => $itemSummary,
+            ];
+        })
+            ->filter()
+            ->values()
             ->toArray();
     }
 
@@ -464,6 +560,70 @@ class QcInboundService
                 }
             }
         }
+
+        // Hitung kuantitas yang sudah masuk GRN aktif sebelumnya agar sisa_belum_grn akurat saat parsial
+        $ticketIds = collect([$qc->qc_id])
+            ->merge($qc->pengujian2List->pluck('qc_id'))
+            ->unique()->values()->all();
+        $allQcDtlIds = collect($rawItems)->pluck('qcdtl_id')->filter()->unique()->values()->all();
+
+        $activeTerimaDtls = \App\Models\Gudang\DatTerimaDtl::where('deleted_st', false)
+            ->whereHas('header', fn($hq) => $hq->where('deleted_st', false))
+            ->where(function ($q) use ($ticketIds, $allQcDtlIds) {
+                $q->whereHas('header', fn($hq) => $hq->whereIn('qc_id', $ticketIds));
+                if (!empty($allQcDtlIds)) {
+                    $q->orWhereIn('qcdtl_id', $allQcDtlIds);
+                }
+            })
+            ->get();
+
+        $consumedByQcDtl = [];
+        $unlinkedConsumedByBarangGrade = [];
+        foreach ($activeTerimaDtls as $tDtl) {
+            $consumed = max(0, (float) $tDtl->terima_qty - (float) ($tDtl->reject_qty ?? 0)) + (float) ($tDtl->reject_qty ?? 0);
+            if ($tDtl->qcdtl_id) {
+                $consumedByQcDtl[(int) $tDtl->qcdtl_id] = ($consumedByQcDtl[(int) $tDtl->qcdtl_id] ?? 0) + $consumed;
+            } else {
+                $key = (int) $tDtl->barang_id . '_' . strtoupper(trim((string) ($tDtl->grade_cd ?? '')));
+                $unlinkedConsumedByBarangGrade[$key] = ($unlinkedConsumedByBarangGrade[$key] ?? 0) + $consumed;
+            }
+        }
+
+        $poQuota = $this->buildPoRemainingQuota($qc->po);
+        $filteredItems = [];
+        foreach ($items as $item) {
+            $consumedQty = 0.0;
+            foreach (($item['qcdtl_ids'] ?? []) as $qId) {
+                $consumedQty += ($consumedByQcDtl[(int) $qId] ?? 0);
+            }
+            $bgKey = (int) $item['barang_id'] . '_' . strtoupper(trim((string) ($item['grade_cd'] ?? '')));
+            if (!empty($unlinkedConsumedByBarangGrade[$bgKey])) {
+                $consumedQty += $unlinkedConsumedByBarangGrade[$bgKey];
+                $unlinkedConsumedByBarangGrade[$bgKey] = 0;
+            }
+
+            $nettoAwal = (float) $item['netto_qty'];
+            $sisaByQc = max(0, round($nettoAwal - $consumedQty, 4));
+            $sisaBelumGrn = $qc->po
+                ? $this->capItemSisaByPoQuota(
+                    $sisaByQc,
+                    !empty($item['podtl_id']) ? (int) $item['podtl_id'] : null,
+                    !empty($item['barang_id']) ? (int) $item['barang_id'] : null,
+                    $poQuota
+                )
+                : $sisaByQc;
+
+            if ($sisaBelumGrn <= 0.0001) {
+                continue;
+            }
+
+            $item['netto_qty_awal'] = $nettoAwal;
+            $item['sudah_grn_qty'] = round($consumedQty, 4);
+            $item['netto_qty'] = $sisaBelumGrn;
+            $item['sisa_belum_grn'] = $sisaBelumGrn;
+            $filteredItems[] = $item;
+        }
+        $items = $filteredItems;
 
         $totalPabrik = (float) $qc->jumlah_di_pabrik + (float) $qc->pengujian2List->sum('jumlah_di_pabrik');
 
@@ -1007,14 +1167,18 @@ class QcInboundService
      *   Jika kuantitas lolos tiket = 0 -> status_qc: 'DITOLAK_TOTAL'
      *   Jika ada kuantitas lolos -> status_qc: 'DITERIMA_GUDANG'
      */
-    public function syncFromTerimaBarang(int $qcId, DatTerimaHdr $terima, array $submittedItems): void
+    /**
+     * Sinkronisasi status tiket QC dari seluruh GRN aktif (termasuk parsial dan penghapusan GRN).
+     * Tidak menimpa qty_netto_lolos hasil uji QC dan tidak menganggap sisa belum diterima sebagai reject.
+     */
+    public function syncFromTerimaBarang(int $qcId, ?DatTerimaHdr $terima = null, array $submittedItems = []): void
     {
         $qc = DatQcInboundHdr::with(['details', 'pengujian2List.details'])->find($qcId);
         if (!$qc) {
             return;
         }
 
-        // Jika $qc adalah tiket anak (Pengujian 2), arahkan ke induk agar seluruh siklus armada (Uji 1 & Uji 2) terkoreksi sinkron
+        // Jika $qc adalah tiket anak (Pengujian 2), arahkan ke induk agar seluruh siklus armada (Uji 1 & Uji 2) sinkron
         if ($qc->parent_qc_id) {
             $parent = DatQcInboundHdr::with(['details', 'pengujian2List.details'])->find($qc->parent_qc_id);
             if ($parent) {
@@ -1022,141 +1186,36 @@ class QcInboundService
             }
         }
 
-        // Petakan item yang dikirim dari form penerimaan berdasarkan qcdtl_id, qcdtl_ids, dan barang_id + grade
-        $submittedByQcDtl = [];
-        $allSubmittedQcDtlIds = [];
-        $submittedByBarangGrade = [];
-
-        foreach ($submittedItems as $item) {
-            $qcdtlId = !empty($item['qcdtl_id']) ? (int) $item['qcdtl_id'] : null;
-            if ($qcdtlId) {
-                $submittedByQcDtl[$qcdtlId] = $item;
-                $allSubmittedQcDtlIds[$qcdtlId] = $item;
-            }
-
-            if (!empty($item['qcdtl_ids'])) {
-                $ids = is_array($item['qcdtl_ids']) ? $item['qcdtl_ids'] : explode(',', (string) $item['qcdtl_ids']);
-                foreach ($ids as $sId) {
-                    $sIdInt = (int) trim($sId);
-                    if ($sIdInt > 0) {
-                        $allSubmittedQcDtlIds[$sIdInt] = $item;
-                    }
-                }
-            }
-
-            $bId = !empty($item['barang_id']) ? (int) $item['barang_id'] : null;
-            $grade = strtoupper(trim((string) ($item['grade_cd'] ?? '')));
-            if ($bId) {
-                $submittedByBarangGrade[$bId . '_' . $grade] = $item;
-                $submittedByBarangGrade[$bId] = $item;
-            }
-        }
-
-        // Kumpulkan semua tiket yang terlibat (Uji 1 induk + semua Uji 2 anak)
         $allTickets = collect([$qc])->merge($qc->pengujian2List);
+        $ticketIds = $allTickets->pluck('qc_id')->unique()->values()->all();
+        $allQcDtlIds = $allTickets->flatMap(fn($t) => $t->details->pluck('qcdtl_id'))
+            ->filter()->unique()->values()->all();
+
+        $activeTerimaDtls = \App\Models\Gudang\DatTerimaDtl::where('deleted_st', false)
+            ->whereHas('header', fn($hq) => $hq->where('deleted_st', false))
+            ->where(function ($q) use ($ticketIds, $allQcDtlIds) {
+                $q->whereHas('header', fn($hq) => $hq->whereIn('qc_id', $ticketIds));
+                if (!empty($allQcDtlIds)) {
+                    $q->orWhereIn('qcdtl_id', $allQcDtlIds);
+                }
+            })
+            ->get();
+
+        $totalLolosQc = (float) $allTickets->flatMap(fn($t) => $t->details)->sum('qty_netto_lolos');
+        $totalTerimaQty = (float) $activeTerimaDtls->sum(fn($d) => max(0, (float) $d->terima_qty - (float) ($d->reject_qty ?? 0)));
+        $totalRejectQty = (float) $activeTerimaDtls->sum(fn($d) => (float) ($d->reject_qty ?? 0));
+
+        if ($totalTerimaQty <= 0.0001 && $totalRejectQty <= 0.0001) {
+            $newStatus = 'SIAP_GUDANG';
+        } elseif ($totalLolosQc > 0 && ($totalTerimaQty + $totalRejectQty) >= ($totalLolosQc - 0.0001)) {
+            $newStatus = ($totalTerimaQty <= 0.0001 && $totalRejectQty > 0.0001) ? 'DITOLAK_TOTAL' : 'DITERIMA_GUDANG';
+        } else {
+            $newStatus = 'DITERIMA_PARSIAL';
+        }
 
         foreach ($allTickets as $ticket) {
-            $ticketNettoTotal = 0;
-            $ticketRejectTotal = 0;
-
-            foreach ($ticket->details as $dtl) {
-                $sub = $submittedByQcDtl[$dtl->qcdtl_id] 
-                    ?? ($allSubmittedQcDtlIds[$dtl->qcdtl_id] ?? null) 
-                    ?? ($submittedByBarangGrade[$dtl->barang_id . '_' . strtoupper(trim((string)$dtl->grade_cd))] ?? null) 
-                    ?? ($submittedByBarangGrade[$dtl->barang_id] ?? null);
-
-                if ($sub !== null) {
-                    // Item ada dalam input penerimaan barang
-                    $satuanNm = $dtl->barang?->satuanDasar?->satuan_nm ?? 'KG';
-
-                    // Cek apakah item form GRN ini merupakan gabungan beberapa detail QC (misal Uji 1 + Uji 2)
-                    $isMergedRow = !empty($sub['qcdtl_ids']) && (
-                        is_array($sub['qcdtl_ids']) 
-                            ? count($sub['qcdtl_ids']) > 1 
-                            : str_contains((string) $sub['qcdtl_ids'], ',')
-                    );
-
-                    if ($isMergedRow) {
-                        // Kuantitas detail tetap merefleksikan hasil uji lapangan masing-masing tiket
-                        $nettoLolosSync = (float) $dtl->qty_netto_lolos;
-                        $rQty = (float) $dtl->qty_reject;
-                    } else {
-                        $tQty = max(0, (float) ($sub['terima_qty'] ?? 0));
-                        $rQty = max(0, (float) ($sub['reject_qty'] ?? 0));
-
-                        // Jika rQty tidak diinput manual tetapi tQty < (gross - refraksi), hitung selisihnya otomatis sebagai reject
-                        $grossEst = (float) $dtl->qty_timbang_gross;
-                        $refraksiEst = (float) $dtl->qty_refraksi;
-                        $maxPossibleNetto = max(0, $grossEst - $refraksiEst);
-
-                        if ($rQty <= 0 && $maxPossibleNetto > 0 && $tQty < $maxPossibleNetto) {
-                            $rQty = round($maxPossibleNetto - $tQty, 4);
-                        }
-
-                        $nettoLolosSync = max(0, round($tQty - $rQty, 4));
-                        $dtl->qty_netto_lolos = $nettoLolosSync;
-                        $dtl->qty_reject = $rQty;
-                    }
-
-                    if ($nettoLolosSync <= 0) {
-                        $dtl->keputusan_qc = 'TOLAK_TOTAL';
-                        $catatanGdg = "Ditolak total oleh gudang ({$rQty} {$satuanNm} reject). Tidak masuk stok pabrik.";
-                    } elseif ($rQty > 0) {
-                        $dtl->keputusan_qc = 'REJECT_PARTIAL';
-                        $catatanGdg = "Diterima sebagian: {$nettoLolosSync} {$satuanNm}, ditolak: {$rQty} {$satuanNm} (Grade {$dtl->grade_cd}).";
-                    } else {
-                        $dtl->keputusan_qc = 'PASSED';
-                        $catatanGdg = "Diterima penuh ke gudang: {$nettoLolosSync} {$satuanNm}.";
-                    }
-
-                    // Bersihkan catatan lama dari rekonsiliasi sebelumnya agar tidak menumpuk
-                    $baseCatatan = preg_replace('/\s*\|\s*(Diterima|Ditolak).*$/', '', $dtl->catatan_dtl ?? '');
-                    $dtl->catatan_dtl = trim(($baseCatatan ? $baseCatatan . ' | ' : '') . $catatanGdg);
-                    $dtl->save();
-
-                    $ticketNettoTotal += $nettoLolosSync;
-                    $ticketRejectTotal += $rQty;
-                } else {
-                    // Item QC ini TIDAK disertakan dalam penerimaan barang (dihapus dari form GRN oleh petugas)
-                    // Maka seluruh muatan baris ini otomatis DITOLAK TOTAL
-                    $rejectedQty = (float) $dtl->qty_timbang_gross > 0 
-                        ? (float) $dtl->qty_timbang_gross 
-                        : (float) $dtl->qty_netto_lolos;
-
-                    $dtl->qty_netto_lolos = 0;
-                    $dtl->qty_reject = $rejectedQty;
-                    $dtl->keputusan_qc = 'TOLAK_TOTAL';
-
-                    $baseCatatan = preg_replace('/\s*\|\s*(Diterima|Ditolak).*$/', '', $dtl->catatan_dtl ?? '');
-                    $catatanGdg = "Ditolak total oleh gudang (baris dihapus dari penerimaan GRN).";
-                    $dtl->catatan_dtl = trim(($baseCatatan ? $baseCatatan . ' | ' : '') . $catatanGdg);
-                    $dtl->save();
-
-                    $ticketRejectTotal += $rejectedQty;
-                }
-            }
-
-            // Tentukan status akhir tiket header ini
-            if ($ticketNettoTotal <= 0) {
-                $ticket->status_qc = 'DITOLAK_TOTAL';
-                $ticket->jumlah_di_pabrik = 0;
-            } elseif ($ticketRejectTotal > 0) {
-                $ticket->status_qc = 'DITERIMA_PARSIAL';
-                $ticket->jumlah_di_pabrik = $ticketNettoTotal;
-            } else {
-                $ticket->status_qc = 'DITERIMA_GUDANG';
-                $ticket->jumlah_di_pabrik = $ticketNettoTotal;
-            }
+            $ticket->status_qc = $newStatus;
             $ticket->save();
-        }
-
-        // Evaluasi ulang tiket induk jika anak mengalami penolakan (parsial atau total)
-        if ($qc->pengujian2List->isNotEmpty()) {
-            $hasChildReject = $qc->pengujian2List->contains(fn($c) => in_array($c->status_qc, ['DITOLAK_TOTAL', 'DITERIMA_PARSIAL']));
-            if ($hasChildReject && $qc->status_qc === 'DITERIMA_GUDANG') {
-                $qc->status_qc = 'DITERIMA_PARSIAL';
-                $qc->save();
-            }
         }
     }
 
@@ -1634,5 +1693,68 @@ class QcInboundService
 
             return true;
         });
+    }
+
+    /**
+     * Membangun peta kuota sisa PO per podtl_id dan per barang_id.
+     */
+    private function buildPoRemainingQuota(?\App\Models\Gudang\DatPoHdr $po): array
+    {
+        if (!$po) {
+            return ['is_closed' => false, 'by_podtl' => [], 'by_barang' => []];
+        }
+
+        $statusPo = strtoupper(trim((string) ($po->status_cd ?? '')));
+        $isClosed = in_array($statusPo, ['COMPLETED', 'CLOSED', 'CANCELLED'], true);
+
+        $byPodtl = [];
+        $byBarang = [];
+
+        foreach ($po->details as $poDtl) {
+            $sisa = $isClosed ? 0.0 : max(0.0, round((float) $poDtl->pesan_qty - (float) $poDtl->terima_qty, 4));
+            $byPodtl[(int) $poDtl->podtl_id] = $sisa;
+
+            $bId = (int) $poDtl->barang_id;
+            $byBarang[$bId] = round(($byBarang[$bId] ?? 0.0) + $sisa, 4);
+        }
+
+        return [
+            'is_closed' => $isClosed,
+            'by_podtl'  => $byPodtl,
+            'by_barang' => $byBarang,
+        ];
+    }
+
+    /**
+     * Membatasi sisa item QC terhadap sisa kuota PO (berdasarkan podtl_id atau barang_id)
+     * dan mengurangi kuota tersisa agar akumulasi multi-baris tidak melebihi sisa PO.
+     */
+    private function capItemSisaByPoQuota(float $sisaByQc, ?int $podtlId, ?int $barangId, array &$poQuota): float
+    {
+        if ($sisaByQc <= 0.0001 || $poQuota['is_closed']) {
+            return 0.0;
+        }
+
+        if ($podtlId && array_key_exists($podtlId, $poQuota['by_podtl'])) {
+            $poSisa = $poQuota['by_podtl'][$podtlId];
+            $capped = min($sisaByQc, $poSisa);
+            $poQuota['by_podtl'][$podtlId] = max(0.0, round($poSisa - $capped, 4));
+
+            if ($barangId && array_key_exists($barangId, $poQuota['by_barang'])) {
+                $poQuota['by_barang'][$barangId] = max(0.0, round($poQuota['by_barang'][$barangId] - $capped, 4));
+            }
+
+            return round($capped, 4);
+        }
+
+        if ($barangId && array_key_exists($barangId, $poQuota['by_barang'])) {
+            $poSisa = $poQuota['by_barang'][$barangId];
+            $capped = min($sisaByQc, $poSisa);
+            $poQuota['by_barang'][$barangId] = max(0.0, round($poSisa - $capped, 4));
+
+            return round($capped, 4);
+        }
+
+        return round($sisaByQc, 4);
     }
 }

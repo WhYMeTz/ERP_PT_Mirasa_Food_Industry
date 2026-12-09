@@ -145,6 +145,11 @@ class DatQcInboundHdr extends Model
         return $this->hasOne(DatTerimaHdr::class, 'qc_id', 'qc_id');
     }
 
+    public function terimas(): HasMany
+    {
+        return $this->hasMany(DatTerimaHdr::class, 'qc_id', 'qc_id')->where('deleted_st', false);
+    }
+
     /**
      * Resolusi dokumen GRN lengkap:
      * 1. Cek langsung dari dat_terima_hdr.qc_id

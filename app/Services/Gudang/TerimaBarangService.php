@@ -4,6 +4,8 @@ namespace App\Services\Gudang;
 
 use App\Models\Gudang\DatPoDtl;
 use App\Models\Gudang\DatPoHdr;
+use App\Models\Gudang\DatStokBatch;
+use App\Models\Gudang\DatStokLedger;
 use App\Models\Gudang\DatTerimaDtl;
 use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Gudang\DatTerimaRevisiLog;
@@ -24,7 +26,16 @@ class TerimaBarangService
     /**
      * Mengambil riwayat penerimaan barang dengan pagination.
      */
-    public function getAllPaginated(int $perPage = 15, ?string $search = null, int|array|null $gudangId = null, bool $hasReject = false): LengthAwarePaginator
+    public function getAllPaginated(
+        int $perPage = 15,
+        ?string $search = null,
+        int|array|null $gudangId = null,
+        bool $hasReject = false,
+        ?string $tglDari = null,
+        ?string $tglSampai = null,
+        ?int $supplierId = null,
+        ?string $sumber = null
+    ): LengthAwarePaginator
     {
         $query = DatTerimaHdr::with(['supplier', 'gudang', 'po', 'details.barang.satuanDasar', 'qc.details'])
             ->where('deleted_st', false);
@@ -33,6 +44,24 @@ class TerimaBarangService
             $query->whereIn('gudang_id', $gudangId);
         } elseif ($gudangId !== null) {
             $query->where('gudang_id', $gudangId);
+        }
+
+        if (!empty($tglDari)) {
+            $query->whereDate('terima_tgl', '>=', $tglDari);
+        }
+
+        if (!empty($tglSampai)) {
+            $query->whereDate('terima_tgl', '<=', $tglSampai);
+        }
+
+        if (!empty($supplierId)) {
+            $query->where('supplier_id', $supplierId);
+        }
+
+        if ($sumber === 'po') {
+            $query->whereNotNull('po_id');
+        } elseif ($sumber === 'non_po') {
+            $query->whereNull('po_id');
         }
 
         if ($hasReject) {
@@ -51,6 +80,12 @@ class TerimaBarangService
                   ->orWhere('suratjalan_no', 'ILIKE', "%{$search}%")
                   ->orWhereHas('supplier', function ($sq) use ($search) {
                       $sq->where('supplier_nm', 'ILIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('details', function ($dq) use ($search) {
+                      $dq->where('batch_no', 'ILIKE', "%{$search}%")
+                         ->orWhereHas('barang', function ($bq) use ($search) {
+                             $bq->where('barang_nm', 'ILIKE', "%{$search}%");
+                         });
                   });
             });
         }
@@ -64,15 +99,38 @@ class TerimaBarangService
      * Mengambil daftar per-item barang masuk sesuai Sheet "Barang Masuk" di Excel operasional:
      * Kolom: Tanggal | Kode Batch | Kode Barang | Nama Barang | Jenis | Keterangan | Qty Masuk | Satuan | Harga Satuan | Total Harga
      */
-    public function getBarangMasukListPaginated(int $perPage = 25, ?string $search = null, int|array|null $gudangId = null, bool $hasReject = false): LengthAwarePaginator
+    public function getBarangMasukListPaginated(
+        int $perPage = 25,
+        ?string $search = null,
+        int|array|null $gudangId = null,
+        bool $hasReject = false,
+        ?string $tglDari = null,
+        ?string $tglSampai = null,
+        ?int $supplierId = null,
+        ?string $sumber = null
+    ): LengthAwarePaginator
     {
-        $query = DatTerimaDtl::with(['header.supplier', 'header.gudang', 'header.po', 'header.qc.details', 'barang.jenisBarang', 'barang.satuanDasar'])
-            ->whereHas('header', function ($q) use ($gudangId) {
+        $query = DatTerimaDtl::with(['header.supplier', 'header.gudang', 'header.po', 'header.qc.details', 'header.details.barang', 'barang.jenisBarang', 'barang.satuanDasar'])
+            ->whereHas('header', function ($q) use ($gudangId, $tglDari, $tglSampai, $supplierId, $sumber) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
                     $q->whereIn('gudang_id', $gudangId);
                 } elseif ($gudangId !== null) {
                     $q->where('gudang_id', $gudangId);
+                }
+                if (!empty($tglDari)) {
+                    $q->whereDate('terima_tgl', '>=', $tglDari);
+                }
+                if (!empty($tglSampai)) {
+                    $q->whereDate('terima_tgl', '<=', $tglSampai);
+                }
+                if (!empty($supplierId)) {
+                    $q->where('supplier_id', $supplierId);
+                }
+                if ($sumber === 'po') {
+                    $q->whereNotNull('po_id');
+                } elseif ($sumber === 'non_po') {
+                    $q->whereNull('po_id');
                 }
             });
 
@@ -104,6 +162,207 @@ class TerimaBarangService
         }
 
         return $query->orderBy('terimadtl_id', 'desc')->paginate($perPage);
+    }
+
+    /**
+     * Batch-preload status pemakaian stok & sisa stok batch untuk halaman aktif (bebas N+1 query).
+     * Mengembalikan signature string ringkas untuk deteksi perubahan pada Smart Auto-Refresh.
+     */
+    public function attachStockUsageSummary(LengthAwarePaginator $paginator, string $viewType = 'header'): string
+    {
+        $items = collect($paginator->items());
+        if ($items->isEmpty()) {
+            return '';
+        }
+
+        $headers = $viewType === 'item'
+            ? $items->map(fn ($row) => $row->header)->filter()->unique('terima_id')->values()
+            : $items;
+
+        $allDetails = collect();
+        foreach ($headers as $hdr) {
+            if ($hdr && $hdr->relationLoaded('details')) {
+                foreach ($hdr->details as $dtl) {
+                    $allDetails->push(['hdr' => $hdr, 'dtl' => $dtl]);
+                }
+            }
+        }
+
+        if ($viewType === 'item') {
+            foreach ($items as $row) {
+                if ($row->header && !$row->header->relationLoaded('details')) {
+                    $allDetails->push(['hdr' => $row->header, 'dtl' => $row]);
+                }
+            }
+        }
+
+        $gudangIds = [];
+        $barangIds = [];
+        $batchNos = [];
+
+        foreach ($allDetails as $pair) {
+            $gId = $pair['hdr']->gudang_id;
+            $bId = $pair['dtl']->barang_id;
+            $batch = trim((string) $pair['dtl']->batch_no);
+            if ($gId && $bId && $batch !== '') {
+                $gudangIds[$gId] = (int) $gId;
+                $barangIds[$bId] = (int) $bId;
+                $batchNos[$batch] = $batch;
+            }
+        }
+
+        $batchesByExactKey = [];
+        $batchesByBaseKey = [];
+        $outQtyByExactKey = [];
+        $outQtyByBaseKey = [];
+
+        if (!empty($gudangIds) && !empty($barangIds) && !empty($batchNos)) {
+            $batches = DatStokBatch::where('deleted_st', false)
+                ->whereIn('gudang_id', array_values($gudangIds))
+                ->whereIn('barang_id', array_values($barangIds))
+                ->whereIn('batch_no', array_values($batchNos))
+                ->get(['gudang_id', 'barang_id', 'batch_no', 'grade_cd', 'qty_awal', 'sisa_qty']);
+
+            foreach ($batches as $b) {
+                $normGrade = strtoupper(trim((string) $b->grade_cd));
+                $baseKey = $b->gudang_id . '|' . $b->barang_id . '|' . $b->batch_no;
+                $exactKey = $baseKey . '|' . $normGrade;
+                $batchesByExactKey[$exactKey] = $b;
+                if (!isset($batchesByBaseKey[$baseKey])) {
+                    $batchesByBaseKey[$baseKey] = $b;
+                }
+            }
+
+            $outLedgers = DatStokLedger::whereIn('gudang_id', array_values($gudangIds))
+                ->whereIn('barang_id', array_values($barangIds))
+                ->whereIn('batch_no', array_values($batchNos))
+                ->where('tipe_transaksi_cd', 'OUT')
+                ->where('keterangan_txt', 'NOT ILIKE', '%Rollback Edit%')
+                ->where('keterangan_txt', 'NOT ILIKE', '%Pembatalan%')
+                ->where('dokumen_no', 'NOT ILIKE', '%/GRN/%')
+                ->get(['gudang_id', 'barang_id', 'batch_no', 'grade_cd', 'qty']);
+
+            foreach ($outLedgers as $l) {
+                $normGrade = strtoupper(trim((string) $l->grade_cd));
+                $baseKey = $l->gudang_id . '|' . $l->barang_id . '|' . $l->batch_no;
+                $exactKey = $baseKey . '|' . $normGrade;
+                $absQty = abs((float) $l->qty);
+                $outQtyByExactKey[$exactKey] = ($outQtyByExactKey[$exactKey] ?? 0.0) + $absQty;
+                $outQtyByBaseKey[$baseKey] = ($outQtyByBaseKey[$baseKey] ?? 0.0) + $absQty;
+            }
+        }
+
+        $resolveBatch = function ($hdr, $dtl) use ($batchesByExactKey, $batchesByBaseKey, $outQtyByExactKey, $outQtyByBaseKey): array {
+            $gId = (int) ($hdr->gudang_id ?? 0);
+            $bId = (int) ($dtl->barang_id ?? 0);
+            $batchNo = trim((string) ($dtl->batch_no ?? ''));
+            $rawGrade = strtoupper(trim((string) ($dtl->grade_cd ?? '')));
+            if (in_array($rawGrade, ['NON_GRADE', 'NON GRADE'], true)) {
+                $rawGrade = 'NON-GRADE';
+            }
+
+            $baseKey = $gId . '|' . $bId . '|' . $batchNo;
+            $exactKey = $baseKey . '|' . $rawGrade;
+
+            $batch = null;
+            if ($gId && $bId && $batchNo !== '') {
+                $batch = $rawGrade !== ''
+                    ? ($batchesByExactKey[$exactKey] ?? $batchesByBaseKey[$baseKey] ?? null)
+                    : ($batchesByBaseKey[$baseKey] ?? null);
+            }
+
+            $realOutQty = ($gId && $bId && $batchNo !== '')
+                ? ($rawGrade !== ''
+                    ? (float) ($outQtyByExactKey[$exactKey] ?? 0.0)
+                    : (float) ($outQtyByBaseKey[$baseKey] ?? 0.0))
+                : 0.0;
+
+            $hasOut = $realOutQty > 0.0001;
+
+            if ($batch) {
+                $qtyAwal = (float) $batch->qty_awal;
+                $sisaQty = (float) $batch->sisa_qty;
+                $terpakaiQty = $realOutQty;
+                $found = true;
+            } else {
+                $qtyAwal = 0.0;
+                $sisaQty = 0.0;
+                $terpakaiQty = 0.0;
+                $found = false;
+            }
+
+            return [
+                'found'       => $found,
+                'qty_awal'    => $qtyAwal,
+                'sisa_qty'    => $sisaQty,
+                'terpakai_qty'=> $terpakaiQty,
+                'has_out'     => $hasOut,
+            ];
+        };
+
+        $sigParts = [];
+
+        foreach ($headers as $hdr) {
+            if (!$hdr) {
+                continue;
+            }
+
+            $nettoItemCount = 0;
+            $foundCount = 0;
+            $totalSisa = 0.0;
+            $totalTerpakai = 0.0;
+            $isLocked = false;
+
+            $dtlList = $hdr->relationLoaded('details') ? $hdr->details : collect();
+            foreach ($dtlList as $dtl) {
+                $info = $resolveBatch($hdr, $dtl);
+                $dtl->stock_found = $info['found'];
+                $dtl->stock_qty_awal = $info['qty_awal'];
+                $dtl->stock_sisa_qty = $info['sisa_qty'];
+                $dtl->stock_terpakai_qty = $info['terpakai_qty'];
+
+                $netto = max(0.0, (float) $dtl->terima_qty - (float) ($dtl->reject_qty ?? 0));
+                if ($netto > 0.0001) {
+                    $nettoItemCount++;
+                    if ($info['found']) {
+                        $foundCount++;
+                        $totalSisa += $info['sisa_qty'];
+                        $totalTerpakai += $info['terpakai_qty'];
+                    }
+                    if ($info['has_out'] || !$info['found'] || $info['sisa_qty'] < ($netto - 0.0001)) {
+                        $isLocked = true;
+                    }
+                }
+
+                $sigParts[] = $dtl->terimadtl_id . ':' . number_format($info['sisa_qty'], 4, '.', '') . ':' . number_format($info['terpakai_qty'], 4, '.', '');
+            }
+
+            if ($nettoItemCount > 0 && $foundCount === $nettoItemCount && $totalSisa <= 0.0001 && $totalTerpakai > 0.0001) {
+                $hdr->stock_usage_status = 'HABIS';
+            } elseif ($totalTerpakai > 0.0001) {
+                $hdr->stock_usage_status = 'PARSIAL';
+            } else {
+                $hdr->stock_usage_status = 'UTUH';
+            }
+
+            $hdr->precomputed_locked_by_stock = $isLocked;
+            $sigParts[] = 'H' . $hdr->terima_id . ':' . $hdr->stock_usage_status . ':' . ($isLocked ? '1' : '0');
+        }
+
+        if ($viewType === 'item') {
+            foreach ($items as $row) {
+                if (!isset($row->stock_found) && $row->header) {
+                    $info = $resolveBatch($row->header, $row);
+                    $row->stock_found = $info['found'];
+                    $row->stock_qty_awal = $info['qty_awal'];
+                    $row->stock_sisa_qty = $info['sisa_qty'];
+                    $row->stock_terpakai_qty = $info['terpakai_qty'];
+                    $sigParts[] = $row->terimadtl_id . ':' . number_format($info['sisa_qty'], 4, '.', '') . ':' . number_format($info['terpakai_qty'], 4, '.', '');
+                }
+            }
+        }
+
+        return md5(implode('|', $sigParts));
     }
 
     /**
@@ -1115,7 +1374,7 @@ class TerimaBarangService
                     } elseif ($adaYangDiterima) {
                         $poHdr->status_cd = 'PARTIAL';
                     } else {
-                        $poHdr->status_cd = 'OPEN';
+                        $poHdr->status_cd = 'APPROVED';
                     }
                     $poHdr->save();
                 }
@@ -1262,18 +1521,13 @@ class TerimaBarangService
                     } elseif ($adaYangDiterima) {
                         $poHdr->status_cd = 'PARTIAL';
                     } else {
-                        $poHdr->status_cd = 'OPEN';
+                        $poHdr->status_cd = 'APPROVED';
                     }
                     $poHdr->save();
                 }
             }
 
-            // 4. Kembalikan status tiket QC jika penerimaan berasal dari tiket QC
-            if (!empty($terima->qc_id)) {
-                app(\App\Services\Gudang\QcInboundService::class)->revertProcessed((int) $terima->qc_id);
-            }
-
-            // 5. Cek & Batalkan Tagihan Hutang (AP) terkait jika belum dibayarkan
+            // 4. Cek & Batalkan Tagihan Hutang (AP) terkait jika belum dibayarkan
             $hutangDtls = \App\Models\Keuangan\DatHutangDtl::where('deleted_st', false)
                 ->where('terima_id', $terima->terima_id)
                 ->get();
@@ -1288,9 +1542,14 @@ class TerimaBarangService
                 }
             }
 
-            // 6. Tandai dokumen penerimaan sebagai terhapus (soft delete)
+            // 5. Tandai dokumen penerimaan sebagai terhapus (soft delete) sebelum sinkronisasi ulang QC
             $terima->deleted_st = true;
             $terima->save();
+
+            // 6. Sinkronisasi ulang status dan sisa qty tiket QC jika penerimaan berasal dari tiket QC
+            if (!empty($terima->qc_id)) {
+                app(\App\Services\Gudang\QcInboundService::class)->syncFromTerimaBarang((int) $terima->qc_id, $terima, []);
+            }
 
             return true;
         });

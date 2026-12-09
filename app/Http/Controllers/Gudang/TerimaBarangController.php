@@ -11,6 +11,7 @@ use App\Models\MasterData\MstSupplier;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\PoService;
 use App\Services\Gudang\TerimaBarangService;
+use App\Services\SidebarBadgeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Exports\Gudang\TerimaBarangExport;
 use App\Exports\Gudang\TerimaBarangTemplate;
@@ -34,11 +35,31 @@ class TerimaBarangController extends Controller
     {
         $perPage = (int) $request->input('per_page', 20);
         $search = $request->input('search');
-        $viewType = $request->input('view', 'header'); // Default: 'header' (Daftar Dokumen GRN) atau 'item' (Rekap Per Item)
 
         $user = auth()->user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
+
+        $pendingReceiveQueue = SidebarBadgeService::getPendingReceiveQueue(
+            ($user && $user->isSuperAdmin()) ? null : $allowedGudangIds
+        );
+        $pendingReceiveCount = $pendingReceiveQueue->count();
+
+        $hasFilter = $request->filled('search')
+            || $request->filled('gudang_id')
+            || $request->filled('supplier_id')
+            || $request->filled('sumber')
+            || $request->filled('tgl_dari')
+            || $request->filled('tgl_sampai')
+            || $request->boolean('has_reject')
+            || $request->filled('page');
+
+        if ($request->filled('view')) {
+            $requestedView = (string) $request->input('view');
+            $viewType = in_array($requestedView, ['antrean', 'header', 'item'], true) ? $requestedView : 'header';
+        } else {
+            $viewType = ($pendingReceiveCount > 0 && !$hasFilter) ? 'antrean' : 'header';
+        }
 
         $requestedGudangId = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
 
@@ -56,11 +77,36 @@ class TerimaBarangController extends Controller
         }
 
         $hasReject = $request->boolean('has_reject');
+        $tglDari = $request->input('tgl_dari');
+        $tglSampai = $request->input('tgl_sampai');
+        $supplierId = $request->input('supplier_id') ? (int) $request->input('supplier_id') : null;
+        $sumber = $request->input('sumber');
 
-        if ($viewType === 'header') {
-            $dataList = $this->terimaService->getAllPaginated($perPage, $search, $effectiveGudang, $hasReject);
+        if ($viewType === 'antrean') {
+            $dataList = null;
+            $stockSig = '';
+            $listSig = '';
+            $totalForView = $pendingReceiveCount;
         } else {
-            $dataList = $this->terimaService->getBarangMasukListPaginated($perPage, $search, $effectiveGudang, $hasReject);
+            if ($viewType === 'header') {
+                $dataList = $this->terimaService->getAllPaginated($perPage, $search, $effectiveGudang, $hasReject, $tglDari, $tglSampai, $supplierId, $sumber);
+            } else {
+                $dataList = $this->terimaService->getBarangMasukListPaginated($perPage, $search, $effectiveGudang, $hasReject, $tglDari, $tglSampai, $supplierId, $sumber);
+            }
+
+            $stockSig = $this->terimaService->attachStockUsageSummary($dataList, $viewType);
+            $idField = $viewType === 'item' ? 'terimadtl_id' : 'terima_id';
+            $statusList = $viewType === 'item'
+                ? $dataList->map(fn ($r) => $r->header?->status_cd ?? '')->implode(',')
+                : $dataList->pluck('status_cd')->implode(',');
+
+            $listSig = $dataList->total() . '|'
+                . $dataList->currentPage() . '|'
+                . $dataList->pluck($idField)->implode(',') . '|'
+                . $statusList . '|'
+                . $dataList->max('updated_dt') . '|'
+                . $stockSig;
+            $totalForView = $dataList->total();
         }
 
         // Hitung 4 Metrik Operasional Harian
@@ -86,41 +132,35 @@ class TerimaBarangController extends Controller
             'direct' => (int) ($rawCounts->direct_grn ?? 0),
         ];
 
-        $poAntreanCount = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
-            ->whereIn('status_cd', ['APPROVED', 'ORDERED', 'PARTIAL'])
-            ->count();
-
-        $idField = $viewType === 'item' ? 'terimadtl_id' : 'terima_id';
-        $statusList = $viewType === 'item'
-            ? $dataList->map(fn ($r) => $r->header?->status_cd ?? '')->implode(',')
-            : $dataList->pluck('status_cd')->implode(',');
-
+        $queueSig = md5(json_encode($pendingReceiveQueue->values()->all()));
         $sig = md5(
             json_encode($kpiCounts) . '|'
-            . $poAntreanCount . '|'
+            . $pendingReceiveCount . '|'
+            . $queueSig . '|'
             . $viewType . '|'
-            . $dataList->total() . '|'
-            . $dataList->currentPage() . '|'
-            . $dataList->pluck($idField)->implode(',') . '|'
-            . $statusList . '|'
-            . $dataList->max('updated_dt')
+            . $listSig
         );
 
         if ($request->boolean('ajax_refresh')) {
-            if ($request->input('sig') === $sig) {
+            if (!$request->boolean('force_render') && $request->filled('sig') && $request->input('sig') === $sig) {
                 return response()->json([
                     'changed' => false,
                     'sig'     => $sig,
                 ]);
             }
 
+            $html = $viewType === 'antrean'
+                ? view('gudang.terima.partials.queue-content', compact('pendingReceiveQueue', 'pendingReceiveCount'))->render()
+                : view('gudang.terima.partials.table-content', compact('dataList', 'viewType', 'perPage'))->render();
+
             return response()->json([
                 'changed'         => true,
+                'view'            => $viewType,
                 'sig'             => $sig,
-                'html'            => view('gudang.terima.partials.table-content', compact('dataList', 'viewType', 'perPage'))->render(),
+                'html'            => $html,
                 'kpi_counts'      => $kpiCounts,
-                'grn_pending_po'  => $poAntreanCount,
-                'total'           => $dataList->total(),
+                'grn_pending_po'  => $pendingReceiveCount,
+                'total'           => $totalForView,
             ]);
         }
 
@@ -128,14 +168,57 @@ class TerimaBarangController extends Controller
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Data penerimaan barang berhasil diambil.',
-                'data'    => $dataList,
+                'data'    => $viewType === 'antrean' ? $pendingReceiveQueue : $dataList,
                 'kpis'    => $kpiCounts,
             ]);
         }
 
         $initialSig = $sig;
+        $filters = [
+            'tgl_dari'    => $tglDari,
+            'tgl_sampai'  => $tglSampai,
+            'supplier_id' => $supplierId,
+            'sumber'      => $sumber,
+        ];
+        $suppliers = MstSupplier::active()->orderBy('supplier_nm')->get();
 
-        return view('gudang.terima.index', compact('dataList', 'gudangList', 'search', 'gudangId', 'viewType', 'kpiCounts', 'hasReject', 'perPage', 'initialSig'));
+        return view('gudang.terima.index', compact(
+            'dataList',
+            'pendingReceiveQueue',
+            'pendingReceiveCount',
+            'gudangList',
+            'suppliers',
+            'filters',
+            'search',
+            'gudangId',
+            'viewType',
+            'kpiCounts',
+            'hasReject',
+            'perPage',
+            'initialSig'
+        ));
+    }
+
+    /**
+     * Master data bersama untuk form Create & Edit Penerimaan Barang (GRN).
+     */
+    private function getTerimaFormMasterData(?int $includePoId = null): array
+    {
+        $supplierList = MstSupplier::active()->with('jenisSupplier')->orderBy('supplier_nm')->get();
+        $user = auth()->user();
+        $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $allowedGudangIds = ($user && $user->isSuperAdmin()) ? null : ($user ? $user->getAllowedGudangIds() : []);
+        $barangList = MstBarang::active()->bahanBaku()->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->get();
+        $openPoList = $this->poService->getOpenPoList(null, $allowedGudangIds);
+
+        if ($includePoId && !$openPoList->contains('po_id', $includePoId)) {
+            $currentPo = \App\Models\Gudang\DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])->find($includePoId);
+            if ($currentPo) {
+                $openPoList->push($currentPo);
+            }
+        }
+
+        return compact('supplierList', 'gudangList', 'barangList', 'openPoList');
     }
 
     public function create(Request $request): View
@@ -153,22 +236,19 @@ class TerimaBarangController extends Controller
             }
         }
 
-        $supplierList = MstSupplier::active()->with('jenisSupplier')->orderBy('supplier_nm')->get();
-        $user = auth()->user();
-        $gudangList = $user ? $user->getAllowedGudangList() : collect();
-        $allowedGudangIds = ($user && $user->isSuperAdmin()) ? null : ($user ? $user->getAllowedGudangIds() : []);
-        $barangList = MstBarang::active()->bahanBaku()->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->get();
-        $openPoList = $this->poService->getOpenPoList(null, $allowedGudangIds);
+        $masterData = $this->getTerimaFormMasterData($selectedPo?->po_id);
         $nextTerimaNo = $this->codeGenerator->generateTerimaNo();
+        $isEdit = false;
+        $terima = null;
+        $stockUsage = null;
 
-        return view('gudang.terima.create', compact(
-            'supplierList',
-            'gudangList',
-            'barangList',
-            'openPoList',
+        return view('gudang.terima.form', array_merge($masterData, compact(
             'selectedPo',
-            'nextTerimaNo'
-        ));
+            'nextTerimaNo',
+            'isEdit',
+            'terima',
+            'stockUsage'
+        )));
     }
 
     public function store(StoreTerimaBarangRequest $request): RedirectResponse|JsonResponse
@@ -241,29 +321,18 @@ class TerimaBarangController extends Controller
                 ->with('error', "Dokumen penerimaan {$terima->terima_no} terkunci dan tidak dapat diubah: {$reasonText} Gunakan modul Penyesuaian Stok (Stock Adjustment) untuk mengoreksi selisih fisik riil.");
         }
 
-        $supplierList = MstSupplier::active()->with('jenisSupplier')->orderBy('supplier_nm')->get();
-        $user = auth()->user();
-        $gudangList = $user ? $user->getAllowedGudangList() : collect();
-        $allowedGudangIds = ($user && $user->isSuperAdmin()) ? null : ($user ? $user->getAllowedGudangIds() : []);
-        $barangList = MstBarang::active()->bahanBaku()->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->get();
-        $openPoList = $this->poService->getOpenPoList(null, $allowedGudangIds);
+        $masterData = $this->getTerimaFormMasterData($terima->po_id);
+        $isEdit = true;
+        $selectedPo = $terima->po;
+        $nextTerimaNo = $terima->terima_no;
 
-        // Sertakan PO saat ini jika bukan status OPEN agar dropdown tetap menampilkan PO-nya
-        if ($terima->po_id && !$openPoList->contains('po_id', $terima->po_id)) {
-            $currentPo = \App\Models\Gudang\DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])->find($terima->po_id);
-            if ($currentPo) {
-                $openPoList->push($currentPo);
-            }
-        }
-
-        return view('gudang.terima.edit', compact(
+        return view('gudang.terima.form', array_merge($masterData, compact(
             'terima',
-            'supplierList',
-            'gudangList',
-            'barangList',
-            'openPoList',
-            'stockUsage'
-        ));
+            'stockUsage',
+            'selectedPo',
+            'nextTerimaNo',
+            'isEdit'
+        )));
     }
 
     /**

@@ -32,11 +32,17 @@ class PoController extends Controller
         $perPage = (int) $request->input('per_page', 15);
         $search = $request->input('search');
         $status = $request->input('status');
+        $filters = [
+            'tgl_dari'    => $request->input('tgl_dari'),
+            'tgl_sampai'  => $request->input('tgl_sampai'),
+            'supplier_id' => $request->input('supplier_id'),
+            'gudang_id'   => $request->input('gudang_id'),
+        ];
 
         $user = Auth::user();
         $allowedGudangIds = ($user && $user->isSuperAdmin()) ? null : ($user ? $user->getAllowedGudangIds() : []);
 
-        $poList = $this->poService->getAllPaginated($perPage, $search, $status, $allowedGudangIds);
+        $poList = $this->poService->getAllPaginated($perPage, $search, $status, $allowedGudangIds, $filters);
 
         $rawCountsQuery = DatPoHdr::where('deleted_st', false);
         if (is_array($allowedGudangIds)) {
@@ -48,7 +54,7 @@ class PoController extends Controller
         $rawCounts = $rawCountsQuery->selectRaw("
                 COUNT(*) as all_count,
                 COUNT(CASE WHEN status_cd = 'PENDING_APPROVAL' THEN 1 END) as pending_approval_count,
-                COUNT(CASE WHEN status_cd = 'APPROVED' THEN 1 END) as approved_count,
+                COUNT(CASE WHEN status_cd IN ('APPROVED', 'OPEN') THEN 1 END) as approved_count,
                 COUNT(CASE WHEN status_cd = 'PARTIAL' THEN 1 END) as partial_count,
                 COUNT(CASE WHEN status_cd IN ('COMPLETED', 'CLOSED') THEN 1 END) as completed_count,
                 COUNT(CASE WHEN status_cd = 'REJECTED' THEN 1 END) as rejected_count,
@@ -117,10 +123,27 @@ class PoController extends Controller
 
         $initialSig = $sig;
 
-        return view('gudang.po.index', compact('poList', 'search', 'status', 'statusCounts', 'perPage', 'initialSig'));
+        $suppliers = MstSupplier::where('deleted_st', false)
+            ->where('active_st', true)
+            ->orderBy('supplier_nm')
+            ->get(['supplier_id', 'supplier_nm', 'supplier_cd']);
+
+        $gudangs = $user ? $user->getAllowedGudangList() : collect();
+
+        return view('gudang.po.index', compact(
+            'poList',
+            'search',
+            'status',
+            'statusCounts',
+            'perPage',
+            'initialSig',
+            'filters',
+            'suppliers',
+            'gudangs'
+        ));
     }
 
-    public function create(): View
+    private function getPoFormMasterData(): array
     {
         $user = Auth::user();
         $supplierList = MstSupplier::active()
@@ -131,7 +154,6 @@ class PoController extends Controller
             ->orderBy('jenis_supplier_nm')
             ->get();
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
-        $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
 
         // Aturan Global PROSES_GUDANG: PO hanya boleh memuat Bahan Baku & Bahan Penolong (bukan WIP atau FG)
         $barangList = MstBarang::active()
@@ -139,7 +161,6 @@ class PoController extends Controller
             ->with(['satuanDasar', 'jenisBarang'])
             ->orderBy('barang_nm')
             ->get();
-        $nextPoNo = $this->codeGenerator->generatePoNo();
 
         // Daftar Master Pajak Pembelian (PPN / PPh)
         $pajakList = MstPajak::active()
@@ -147,6 +168,70 @@ class PoController extends Controller
             ->orderBy('is_default', 'desc')
             ->orderBy('pajak_nm')
             ->get();
+
+        // Daftar Atasan (Approver) yang berhak menyetujui PO
+        $approverList = User::getPoApprovers();
+
+        $suppliersJson = $supplierList->map(function ($sup) {
+            return [
+                'id' => (int) $sup->supplier_id,
+                'code' => $sup->supplier_cd ?? '',
+                'name' => $sup->supplier_nm,
+                'category' => $sup->jenisSupplier?->jenis_supplier_cd ?? 'OTHER',
+                'categoryName' => $sup->jenisSupplier?->jenis_supplier_nm ?? 'Lainnya',
+                'contact' => $sup->kontak_no ?? '-',
+                'address' => $sup->alamat_txt ?? '',
+                'topHari' => $sup->top_hari ? (int) $sup->top_hari : 0,
+            ];
+        })->values()->all();
+
+        $barangsJson = $barangList->map(function ($b) {
+            $catCd = $b->jenisBarang?->jenis_barang_cd ?? '';
+            $isPack = in_array($catCd, ['PACK']) || (in_array($catCd, ['BP']) && preg_match('/(PLASTIK|KARTON|ROLL|LAKBAN|SARUNG|RAFIA)/i', $b->barang_nm));
+            $category = match (true) {
+                in_array($catCd, ['RAW', 'BB']) => 'BB',
+                $isPack => 'PACK',
+                in_array($catCd, ['SUPP', 'BUMBU', 'BP']) => 'BUMBU',
+                default => 'OTHER',
+            };
+
+            return [
+                'id' => (int) $b->barang_id,
+                'code' => $b->barang_cd ?? '',
+                'name' => $b->barang_nm,
+                'category' => $category,
+                'satuan' => $b->satuanDasar?->satuan_nm ?? ($b->satuanDasar?->satuan_cd ?? '-'),
+                'satuanCd' => $b->satuanDasar?->satuan_cd ?? '-',
+                'harga' => (float) ($b->harga_beli_standar ?? 0),
+            ];
+        })->values()->all();
+
+        $categoryCounts = [
+            'ALL' => count($barangsJson),
+            'BB' => collect($barangsJson)->where('category', 'BB')->count(),
+            'BUMBU' => collect($barangsJson)->where('category', 'BUMBU')->count(),
+            'PACK' => collect($barangsJson)->where('category', 'PACK')->count(),
+        ];
+
+        return compact(
+            'supplierList',
+            'jenisSupplierList',
+            'gudangList',
+            'barangList',
+            'pajakList',
+            'approverList',
+            'suppliersJson',
+            'barangsJson',
+            'categoryCounts'
+        );
+    }
+
+    public function create(Request $request): View
+    {
+        $user = Auth::user();
+        $master = $this->getPoFormMasterData();
+        $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
+        $nextPoNo = $this->codeGenerator->generatePoNo();
 
         // Cek penugasan lokasi gudang akun user yang login
         $assignedGudangId = count($allowedGudangIds) === 1 ? $allowedGudangIds[0] : null;
@@ -156,21 +241,28 @@ class PoController extends Controller
         $effectiveGudangForMin = ($user && $user->isSuperAdmin()) ? null : $allowedGudangIds;
         $belowMinimumList = $this->poService->getBarangBelowMinimum($effectiveGudangForMin);
 
-        // Daftar Atasan (Approver) yang berhak menyetujui PO
-        $approverList = User::getPoApprovers();
+        $duplicateFromId = $request->integer('duplicate_from');
+        $duplicatePo = null;
+        if ($duplicateFromId > 0) {
+            $duplicatePo = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
+                ->where('deleted_st', false)
+                ->find($duplicateFromId);
+        }
 
-        return view('gudang.po.create', compact(
-            'supplierList',
-            'jenisSupplierList',
-            'gudangList',
-            'barangList',
-            'pajakList',
-            'approverList',
+        $po = null;
+        $isEdit = false;
+        $hasAnyReceived = false;
+
+        return view('gudang.po.form', array_merge($master, compact(
+            'po',
+            'duplicatePo',
+            'isEdit',
+            'hasAnyReceived',
             'nextPoNo',
             'assignedGudangId',
             'isGudangLocked',
             'belowMinimumList'
-        ));
+        )));
     }
 
     public function store(StorePoRequest $request): RedirectResponse|JsonResponse
@@ -343,41 +435,23 @@ class PoController extends Controller
                 ->with('error', "Purchase Order {$po->po_no} dengan status {$po->status_cd} sudah selesai/ditutup dan tidak dapat diedit.");
         }
 
-        $supplierList = MstSupplier::active()
-            ->with('jenisSupplier')
-            ->orderBy('supplier_nm')
-            ->get();
-        $jenisSupplierList = MstJenisSupplier::active()
-            ->orderBy('jenis_supplier_nm')
-            ->get();
-        $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $master = $this->getPoFormMasterData();
+        $isEdit = true;
+        $hasAnyReceived = $po->details->contains(fn($dtl) => (float) $dtl->terima_qty > 0);
+        $assignedGudangId = null;
+        $isGudangLocked = $hasAnyReceived;
+        $nextPoNo = $po->po_no;
+        $belowMinimumList = collect();
 
-        // Bahan Baku & Bahan Penolong
-        $barangList = MstBarang::active()
-            ->bahanBaku()
-            ->with(['satuanDasar', 'jenisBarang'])
-            ->orderBy('barang_nm')
-            ->get();
-
-        // Daftar Master Pajak Pembelian (PPN / PPh)
-        $pajakList = MstPajak::active()
-            ->pembelian()
-            ->orderBy('is_default', 'desc')
-            ->orderBy('pajak_nm')
-            ->get();
-
-        // Daftar Atasan (Approver) yang berhak menyetujui PO
-        $approverList = User::getPoApprovers();
-
-        return view('gudang.po.edit', compact(
+        return view('gudang.po.form', array_merge($master, compact(
             'po',
-            'supplierList',
-            'jenisSupplierList',
-            'gudangList',
-            'barangList',
-            'pajakList',
-            'approverList'
-        ));
+            'isEdit',
+            'hasAnyReceived',
+            'nextPoNo',
+            'assignedGudangId',
+            'isGudangLocked',
+            'belowMinimumList'
+        )));
     }
 
     /**

@@ -103,7 +103,7 @@
                     </tr>
                 </thead>
                 <tbody id="safety_modal_tbody">
-                    {{-- Dinamis via po-create.js --}}
+                    {{-- Dinamis via po-form.js --}}
                 </tbody>
             </table>
         </div>

@@ -7,14 +7,14 @@
             </div>
             <div>
                 <h4 style="margin: 0; font-size: 1rem; font-weight: 700; color: #92400e;">Konfirmasi Batalkan PO</h4>
-                <p style="margin: 0.2rem 0 0 0; font-size: 0.775rem; color: #78350f;">Dokumen PO: <strong id="cancelModalPoNo">{{ $po->po_no }}</strong></p>
+                <p style="margin: 0.2rem 0 0 0; font-size: 0.775rem; color: #78350f;">Dokumen PO: <strong id="cancelModalPoNo">{{ $po->po_no ?? '-' }}</strong></p>
             </div>
         </div>
         <div style="padding: 1.25rem;">
             <p style="margin: 0; font-size: 0.85rem; color: #475569; line-height: 1.5;">
                 Apakah Anda yakin ingin membatalkan Purchase Order ini? Dokumen yang dibatalkan tidak dapat diproses untuk penerimaan barang.
             </p>
-            <form id="formCancelPo" action="{{ route('gudang.po.cancel', $po->po_id) }}" method="POST" style="margin-top: 1.25rem;">
+            <form id="formCancelPo" action="{{ isset($po) ? route('gudang.po.cancel', $po->po_id) : '#' }}" method="POST" style="margin-top: 1.25rem;">
                 @csrf
                 <div style="display: flex; justify-content: flex-end; gap: 0.65rem;">
                     <button type="button" class="btn-pill-outline" onclick="closeCancelPoModal()">
@@ -43,9 +43,9 @@
         </div>
         <div style="padding: 1.25rem;">
             <p style="margin: 0; font-size: 0.85rem; color: #475569; line-height: 1.5;">
-                <strong style="color: #991b1b;">PERINGATAN:</strong> Dokumen Purchase Order <strong id="deleteModalPoNo">{{ $po->po_no }}</strong> beserta seluruh relasi data rincian akan dihapus dari sistem. Tindakan ini <strong>tidak dapat dibatalkan</strong>.
+                <strong style="color: #991b1b;">PERINGATAN:</strong> Dokumen Purchase Order <strong id="deleteModalPoNo">{{ $po->po_no ?? '-' }}</strong> beserta seluruh relasi data rincian akan dihapus dari sistem. Tindakan ini <strong>tidak dapat dibatalkan</strong>.
             </p>
-            <form id="formDeletePo" action="{{ route('gudang.po.destroy', $po->po_id) }}" method="POST" style="margin-top: 1.25rem;">
+            <form id="formDeletePo" action="{{ isset($po) ? route('gudang.po.destroy', $po->po_id) : '#' }}" method="POST" style="margin-top: 1.25rem;">
                 @csrf
                 @method('DELETE')
                 <div style="display: flex; justify-content: flex-end; gap: 0.65rem;">

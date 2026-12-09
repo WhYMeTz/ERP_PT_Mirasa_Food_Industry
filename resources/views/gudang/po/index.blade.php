@@ -25,12 +25,14 @@
                 <span>Penerimaan (Inbound)</span>
             </a>
 
-            <a href="{{ route('gudang.po.create') }}" class="btn-pill-dark">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Buat PO Baru</span>
-            </a>
+            @if(Auth::user()?->canCreatePo())
+                <a href="{{ route('gudang.po.create') }}" class="btn-pill-dark">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Buat PO Baru</span>
+                </a>
+            @endif
         </div>
     </div>
 
@@ -157,6 +159,16 @@
                         <span>Selesai</span>
                         <span class="badge-count" data-po-tab-count="completed">{{ $statusCounts['completed'] ?? 0 }}</span>
                     </a>
+                    <a href="{{ route('gudang.po.index', ['status' => 'REVISION']) }}"
+                       class="po-status-tab {{ $currentStatus === 'REVISION' ? 'active' : '' }}">
+                        <span>Perlu Revisi</span>
+                        <span class="badge-count" data-po-tab-count="revision">{{ $statusCounts['revision'] ?? 0 }}</span>
+                    </a>
+                    <a href="{{ route('gudang.po.index', ['status' => 'REJECTED']) }}"
+                       class="po-status-tab {{ $currentStatus === 'REJECTED' ? 'active' : '' }}">
+                        <span>Ditolak</span>
+                        <span class="badge-count" data-po-tab-count="rejected">{{ $statusCounts['rejected'] ?? 0 }}</span>
+                    </a>
                 </div>
             </div>
 
@@ -171,11 +183,47 @@
                     <input type="text"
                            name="search"
                            value="{{ $search ?? '' }}"
-                           placeholder="Cari nomor PO atau nama supplier mitra..."
+                           placeholder="Cari No. PO, Supplier, atau Nama Barang..."
                            class="po-search-input">
                 </div>
 
-                <select name="status" class="po-select-control" onchange="this.form.submit()">
+                <div class="po-date-range-group">
+                    <input type="date"
+                           name="tgl_dari"
+                           value="{{ $filters['tgl_dari'] ?? '' }}"
+                           title="Tanggal PO Dari"
+                           aria-label="Tanggal PO Dari"
+                           class="po-date-input">
+                    <span class="po-date-sep">s/d</span>
+                    <input type="date"
+                           name="tgl_sampai"
+                           value="{{ $filters['tgl_sampai'] ?? '' }}"
+                           title="Tanggal PO Sampai"
+                           aria-label="Tanggal PO Sampai"
+                           class="po-date-input">
+                </div>
+
+                <select name="supplier_id" class="po-select-control">
+                    <option value="">Semua Supplier</option>
+                    @foreach(($suppliers ?? collect()) as $sup)
+                        <option value="{{ $sup->supplier_id }}" {{ ($filters['supplier_id'] ?? '') == $sup->supplier_id ? 'selected' : '' }}>
+                            {{ $sup->supplier_nm }}
+                        </option>
+                    @endforeach
+                </select>
+
+                @if(isset($gudangs) && $gudangs->count() > 1)
+                    <select name="gudang_id" class="po-select-control">
+                        <option value="">Semua Gudang</option>
+                        @foreach($gudangs as $gdg)
+                            <option value="{{ $gdg->gudang_id }}" {{ ($filters['gudang_id'] ?? '') == $gdg->gudang_id ? 'selected' : '' }}>
+                                {{ $gdg->gudang_nm }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
+
+                <select name="status" class="po-select-control">
                     <option value="">-- Status Spesifik --</option>
                     <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Approval</option>
                     <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi Atasan</option>
@@ -189,10 +237,13 @@
                     <option value="CANCELLED" {{ ($currentStatus == 'CANCELLED') ? 'selected' : '' }}>Dibatalkan</option>
                 </select>
 
-                <button type="submit" class="btn-po-filter">Filter</button>
-                @if(!empty($search) || !empty($currentStatus))
-                    <a href="{{ route('gudang.po.index') }}" class="btn-po-reset">Reset</a>
-                @endif
+                @php
+                    $hasActivePoFilter = !empty($search) || !empty($currentStatus) || !empty($filters['tgl_dari']) || !empty($filters['tgl_sampai']) || !empty($filters['supplier_id']) || !empty($filters['gudang_id']);
+                @endphp
+                <a href="{{ route('gudang.po.index') }}"
+                   id="poResetFilterBtn"
+                   class="btn-po-reset"
+                   style="{{ $hasActivePoFilter ? '' : 'display: none;' }}">Reset</a>
 
                 <div class="po-total-badge">
                     Total PO: <strong id="poTotalBadgeCount">{{ $poList->total() }}</strong> dokumen
@@ -217,6 +268,9 @@
 {{-- MODAL BATALKAN SISA & SELESAIKAN PO --}}
 @include('gudang.po.partials.modal-force-close')
 
+{{-- MODAL KONFIRMASI BATALKAN & HAPUS PO --}}
+@include('gudang.po.partials.modal-cancel-delete')
+
 </div>
 @endsection
 
@@ -228,76 +282,4 @@
     window.quickTerimaCreateRoute = "{{ route('gudang.terima.create') }}";
 </script>
 <script src="{{ asset('js/gudang/po/po-index.js') }}?v={{ file_exists(public_path('js/gudang/po/po-index.js')) ? filemtime(public_path('js/gudang/po/po-index.js')) : time() }}"></script>
-<script>
-    // Fallback registration jika browser mencache script lama
-    if (typeof window.openPoDetailModal !== 'function') {
-        window.openPoDetailModal = function(poId) {
-            const modal = document.getElementById('modalDetailPo');
-            const spinner = document.getElementById('poDetailLoadingSpinner');
-            const content = document.getElementById('poDetailContentBody');
-
-            if (!modal) return;
-            modal.style.display = 'flex';
-            document.body.style.overflow = 'hidden';
-
-            if (spinner) spinner.style.display = 'block';
-            if (content) content.style.display = 'none';
-
-            fetch('{{ url("gudang/po") }}/' + poId, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-            .then(res => res.json())
-            .then(result => {
-                if (result.status === 'success' && result.data && typeof renderPoDetail === 'function') {
-                    renderPoDetail(result.data);
-                } else if (result.status === 'success' && result.data) {
-                    location.reload(true);
-                }
-            })
-            .catch(err => {
-                alert('Gagal memuat detail dokumen PO: ' + err.message);
-                if (modal) modal.style.display = 'none';
-                document.body.style.overflow = '';
-            });
-        };
-    }
-
-    if (typeof window.openPoHaccpModal !== 'function') {
-        window.openPoHaccpModal = function(poId) {
-            const modal = document.getElementById('modalHaccpPo');
-            const spinner = document.getElementById('haccpLoadingSpinner');
-            const sheet = document.getElementById('haccpPaperSheet');
-
-            if (!modal) return;
-            modal.style.display = 'flex';
-            document.body.style.overflow = 'hidden';
-
-            if (spinner) spinner.style.display = 'block';
-            if (sheet) sheet.style.display = 'none';
-
-            fetch('{{ url("gudang/po") }}/' + poId, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-            .then(res => res.json())
-            .then(result => {
-                if (result.status === 'success' && result.data && typeof renderPoHaccpSheet === 'function') {
-                    renderPoHaccpSheet(result.data);
-                } else if (result.status === 'success' && result.data) {
-                    location.reload(true);
-                }
-            })
-            .catch(err => {
-                alert('Gagal memuat dokumen form HACCP: ' + err.message);
-                if (modal) modal.style.display = 'none';
-                document.body.style.overflow = '';
-            });
-        };
-    }
-</script>
 @endpush

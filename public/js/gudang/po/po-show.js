@@ -4,34 +4,6 @@
  * =========================================================================
  */
 
-function openQuickReceiveModal() {
-    const modal = document.getElementById('modalQuickReceive');
-    if (modal) {
-        modal.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-    }
-}
-
-function closeQuickReceiveModal() {
-    const modal = document.getElementById('modalQuickReceive');
-    if (modal) {
-        modal.style.display = 'none';
-        document.body.style.overflow = 'auto';
-    }
-}
-
-function fillAllSisa() {
-    document.querySelectorAll('.quick-terima-input').forEach(input => {
-        input.value = input.dataset.sisa || 0;
-    });
-}
-
-function clearAllInputs() {
-    document.querySelectorAll('.quick-terima-input').forEach(input => {
-        input.value = 0;
-    });
-}
-
 function openForceCloseModal(payload) {
     const modal = document.getElementById('modalForceClose');
     if (!modal) return;
@@ -44,9 +16,13 @@ function openForceCloseModal(payload) {
         const elSup = document.getElementById('mfcSupplier');
         if (elSup && payload.supplier_nm) elSup.textContent = payload.supplier_nm;
         const elTerima = document.getElementById('mfcTerimaQty');
-        if (elTerima && payload.total_terima !== undefined) elTerima.textContent = Number(payload.total_terima).toLocaleString('id-ID');
+        if (elTerima && payload.total_terima !== undefined) {
+            elTerima.textContent = Number(payload.total_terima).toLocaleString('id-ID');
+        }
         const elSisa = document.getElementById('mfcSisaQty');
-        if (elSisa && payload.total_sisa !== undefined) elSisa.textContent = Number(payload.total_sisa).toLocaleString('id-ID');
+        if (elSisa && payload.total_sisa !== undefined) {
+            elSisa.textContent = Number(payload.total_sisa).toLocaleString('id-ID');
+        }
     }
 
     const textarea = document.getElementById('closed_reason');
@@ -62,18 +38,24 @@ function closeForceCloseModal() {
     const modal = document.getElementById('modalForceClose');
     if (modal) {
         modal.style.display = 'none';
-        document.body.style.overflow = 'auto';
+        document.body.style.overflow = '';
     }
 }
+window.closeForceCloseModal = closeForceCloseModal;
 
 /**
  * Toggle dropdown Menu Aksi Dokumen PO dengan Smart Positioning
  */
+function closeShowActionMenu() {
+    const dropdown = document.getElementById('showActionMenuDropdown');
+    if (dropdown) dropdown.style.display = 'none';
+}
+
 function toggleShowActionMenu(event) {
     if (event) event.stopPropagation();
-    const btn = event.currentTarget;
+    const btn = event ? event.currentTarget : document.querySelector('.btn-action-trigger');
     const dropdown = document.getElementById('showActionMenuDropdown');
-    if (!dropdown) return;
+    if (!dropdown || !btn) return;
 
     const isOpen = dropdown.style.display === 'block';
     if (isOpen) {
@@ -88,7 +70,7 @@ function toggleShowActionMenu(event) {
 
     const rect = btn.getBoundingClientRect();
     const dropdownHeight = dropdown.offsetHeight || 260;
-    const dropdownWidth = dropdown.offsetWidth || 250;
+    const dropdownWidth = dropdown.offsetWidth || 245;
     const spaceBelow = window.innerHeight - rect.bottom;
 
     if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
@@ -103,102 +85,100 @@ function toggleShowActionMenu(event) {
 
     dropdown.style.visibility = 'visible';
 }
+window.toggleShowActionMenu = toggleShowActionMenu;
 
-document.addEventListener('DOMContentLoaded', function () {
-    // Escape key closes modals
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') {
-            closeQuickReceiveModal();
-            closeForceCloseModal();
-        }
-    });
+/**
+ * Segmented Pill Tabs (GRN / QC Inbound / Riwayat Revisi)
+ */
+function initPoShowTabs() {
+    const tabButtons = document.querySelectorAll('.po-tab-btn[data-tab-target]');
+    const tabPanels = document.querySelectorAll('.po-tab-panel[data-tab-panel]');
+    if (!tabButtons.length || !tabPanels.length) return;
 
-    // Validasi Kelengkapan Batch Fisik Supplier di Quick Receive Modal Show
-    const quickShowForm = document.getElementById('formQuickReceiveShow');
-    if (quickShowForm) {
-        quickShowForm.addEventListener('submit', function (e) {
-            const rows = document.querySelectorAll('#modalQuickReceive tbody tr');
-            let errorFound = false;
+    tabButtons.forEach((btn) => {
+        btn.addEventListener('click', function () {
+            const target = this.getAttribute('data-tab-target');
 
-            rows.forEach((row, idx) => {
-                if (errorFound) return;
-                const qtyInput = row.querySelector('.quick-terima-input');
-                const batchInput = row.querySelector('.quick-show-batch');
-                const qty = parseFloat(qtyInput ? qtyInput.value : 0) || 0;
-
-                if (qty > 0 && batchInput) {
-                    const batchVal = batchInput.value.trim();
-                    if (!batchVal || batchVal.endsWith('-')) {
-                        e.preventDefault();
-                        errorFound = true;
-                        batchInput.style.border = '2px solid #ef4444';
-                        batchInput.style.backgroundColor = '#fef2f2';
-                        batchInput.focus();
-                        const len = batchInput.value.length;
-                        batchInput.setSelectionRange(len, len);
-
-                        alert(`⚠️ Nomor Batch Fisik Supplier pada baris ke-${idx + 1} belum diisi lengkap!\n\nSilakan ketikkan kode lot / faktur yang tertera pada surat jalan atau kemasan supplier di belakang tanda strip.`);
-                    } else {
-                        batchInput.style.border = '';
-                        batchInput.style.backgroundColor = '';
-                    }
-                }
+            tabButtons.forEach((b) => {
+                b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
+            });
+            tabPanels.forEach((p) => {
+                p.classList.remove('active');
             });
 
-            if (errorFound) {
-                return false;
+            this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
+
+            const targetPanel = document.querySelector(`.po-tab-panel[data-tab-panel="${target}"]`);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
             }
         });
+    });
+}
 
-        document.addEventListener('input', function (e) {
-            if (e.target && e.target.classList.contains('quick-show-batch')) {
-                const val = e.target.value.trim();
-                if (val && !val.endsWith('-')) {
-                    e.target.style.border = '';
-                    e.target.style.backgroundColor = '';
-                }
-            }
-        });
-    }
+document.addEventListener('DOMContentLoaded', function () {
+    initPoShowTabs();
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeShowActionMenu();
+            closeForceCloseModal();
+            closePoHaccpModal();
+            closeKirimSupplierModal();
+            closeCancelPoModal();
+            closeDeletePoModal();
+        }
+    });
 });
 
-// Tutup dropdown saat scroll window atau resize
-window.addEventListener('scroll', function () {
-    const dropdown = document.getElementById('showActionMenuDropdown');
-    if (dropdown) dropdown.style.display = 'none';
-}, true);
+window.addEventListener('scroll', closeShowActionMenu, true);
+window.addEventListener('resize', closeShowActionMenu);
 
-window.addEventListener('resize', function () {
-    const dropdown = document.getElementById('showActionMenuDropdown');
-    if (dropdown) dropdown.style.display = 'none';
-});
-
-// Tutup dropdown saat klik di luar
 document.addEventListener('click', function (e) {
-    if (!e.target.closest('.show-dropdown-trigger') && !e.target.closest('.show-action-menu-dropdown')) {
-        const dropdown = document.getElementById('showActionMenuDropdown');
-        if (dropdown) dropdown.style.display = 'none';
+    if (!e.target.closest('.btn-action-trigger') && !e.target.closest('.show-action-menu-dropdown')) {
+        closeShowActionMenu();
     }
 });
 
 // =========================================================================
 // FITUR MODAL POPUP DOKUMEN FORM HACCP RESMI (SURAT PERMINTAAN BARANG)
 // =========================================================================
-let cachedPoHaccpData = {};
+const cachedPoHaccpData = {};
+let defaultHaccpSpinnerHtml = null;
+
+function showHaccpModalError(spinnerEl, message) {
+    if (!spinnerEl) return;
+    spinnerEl.style.display = 'block';
+    spinnerEl.innerHTML = `
+        <div style="max-width: 420px; margin: 0 auto; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 1.25rem; color: #991b1b; text-align: center;">
+            <strong style="display: block; font-size: 0.9rem; margin-bottom: 0.35rem;">Gagal Memuat Dokumen HACCP</strong>
+            <p style="margin: 0; font-size: 0.8rem; color: #b91c1c;">${message}</p>
+        </div>
+    `;
+}
 
 function openPoHaccpModal(poId) {
     const modal = document.getElementById('modalHaccpPo');
     const spinner = document.getElementById('haccpLoadingSpinner');
     const sheet = document.getElementById('haccpPaperSheet');
 
-    if (!modal) {
-        console.error('Modal #modalHaccpPo tidak ditemukan di DOM!');
-        return;
+    if (!modal) return;
+
+    if (spinner && defaultHaccpSpinnerHtml === null) {
+        defaultHaccpSpinnerHtml = spinner.innerHTML;
     }
+
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 
-    if (spinner) spinner.style.display = 'block';
+    if (spinner) {
+        if (defaultHaccpSpinnerHtml !== null) {
+            spinner.innerHTML = defaultHaccpSpinnerHtml;
+        }
+        spinner.style.display = 'block';
+    }
     if (sheet) sheet.style.display = 'none';
 
     if (cachedPoHaccpData[poId]) {
@@ -214,24 +194,21 @@ function openPoHaccpModal(poId) {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(async res => {
+    .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
         return data;
     })
-    .then(result => {
+    .then((result) => {
         if (result.status === 'success' && result.data) {
             cachedPoHaccpData[poId] = result.data;
             renderPoHaccpSheet(result.data);
         } else {
-            alert(result.message || 'Gagal memuat formulir dokumen HACCP.');
-            closePoHaccpModal();
+            showHaccpModalError(spinner, result.message || 'Gagal memuat formulir dokumen HACCP.');
         }
     })
-    .catch(err => {
-        console.error('Error memuat dokumen HACCP:', err);
-        alert('Gagal memuat dokumen HACCP: ' + err.message);
-        closePoHaccpModal();
+    .catch((err) => {
+        showHaccpModalError(spinner, err.message || 'Terjadi kesalahan saat memuat dokumen.');
     });
 }
 window.openPoHaccpModal = openPoHaccpModal;
@@ -272,7 +249,6 @@ function renderPoHaccpSheet(po) {
     const elTgl = document.getElementById('haccpSheetTgl');
     if (elTgl) elTgl.textContent = formatDateIndo(po.po_tgl);
 
-    // Supplier Box
     const sup = po.supplier || {};
     const elSupNm = document.getElementById('haccpSheetSupplierNm');
     const elSupAlamat = document.getElementById('haccpSheetSupplierAlamat');
@@ -284,12 +260,10 @@ function renderPoHaccpSheet(po) {
     if (elSupUp) elSupUp.textContent = sup.kontak_person || '-';
     if (elSupTelp) elSupTelp.textContent = sup.kontak_no || sup.telepon || sup.telepon_no || '-';
 
-    // Link Download PDF
     const baseUrl = (window.poConfig && window.poConfig.baseUrl) ? window.poConfig.baseUrl : '/gudang/po';
     const btnPdf = document.getElementById('btnHaccpDownloadPdf');
     if (btnPdf) btnPdf.href = `${baseUrl}/${po.po_id}/export-pdf`;
 
-    // Render Tabel Rincian Bahan
     const tbody = document.getElementById('haccpSheetItemsBody');
     if (!tbody) return;
     tbody.innerHTML = '';
@@ -329,7 +303,6 @@ function renderPoHaccpSheet(po) {
         tbody.appendChild(tr);
     });
 
-    // Baris kosong
     const emptyRows = Math.max(0, 6 - details.length);
     for (let i = 0; i < emptyRows; i++) {
         const trEmpty = document.createElement('tr');
@@ -345,14 +318,12 @@ function renderPoHaccpSheet(po) {
         tbody.appendChild(trEmpty);
     }
 
-    // Hitung Totals & PPN
     let ppn = parseFloat(po.ppn_nominal) || 0;
     if (ppn === 0 && (po.is_harga_termasuk_pajak || (po.catatan_txt && po.catatan_txt.toUpperCase().includes('PPN')))) {
         ppn = Math.round(subtotal * 0.11);
     }
     const grandTotal = parseFloat(po.total_tagihan) || (subtotal + ppn);
 
-    // Update Elements
     const elSub = document.getElementById('haccpSheetSubtotal');
     const elPpn = document.getElementById('haccpSheetPpn');
     const elGrand = document.getElementById('haccpSheetGrandTotal');
@@ -360,7 +331,6 @@ function renderPoHaccpSheet(po) {
     if (elPpn) elPpn.textContent = ppn.toLocaleString('id-ID');
     if (elGrand) elGrand.textContent = grandTotal.toLocaleString('id-ID');
 
-    // Note, TOP & Remark
     const elNoteEta = document.getElementById('haccpSheetNoteEta');
     const elCatatan = document.getElementById('haccpSheetCatatan');
     if (elNoteEta) {
@@ -435,6 +405,7 @@ function openKirimSupplierModal(poData) {
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 }
+window.openKirimSupplierModal = openKirimSupplierModal;
 
 function closeKirimSupplierModal() {
     const modal = document.getElementById('modalKirimSupplier');
@@ -443,8 +414,9 @@ function closeKirimSupplierModal() {
         document.body.style.overflow = '';
     }
 }
+window.closeKirimSupplierModal = closeKirimSupplierModal;
 
-function submitKirimSupplier(event) {
+function submitKirimSupplier() {
     const btn = document.getElementById('btnSubmitSendSupplier');
     if (btn) {
         btn.disabled = true;
@@ -454,6 +426,7 @@ function submitKirimSupplier(event) {
         `;
     }
 }
+window.submitKirimSupplier = submitKirimSupplier;
 
 /**
  * Modal Konfirmasi Batalkan PO
@@ -496,7 +469,3 @@ function closeDeletePoModal() {
     }
 }
 window.closeDeletePoModal = closeDeletePoModal;
-
-
-
-

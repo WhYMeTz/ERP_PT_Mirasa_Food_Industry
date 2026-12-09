@@ -19,34 +19,7 @@
                         $totalPesan = (float) $po->details->sum('pesan_qty');
                         $totalTerima = (float) $po->details->sum('terima_qty');
                         $totalSisa = (float) $po->total_sisa_qty;
-                        $canReceive = in_array($po->status_cd, ['APPROVED', 'PARTIAL']) && $totalSisa > 0;
-
-                        // Siapkan payload JSON aman untuk Quick Receive Modal
-                        $poPayload = [
-                            'po_id' => $po->po_id,
-                            'po_no' => $po->po_no,
-                            'supplier_id' => $po->supplier_id,
-                            'supplier_nm' => $po->supplier?->supplier_nm ?? '-',
-                            'gudang_id' => $po->gudang_id,
-                            'gudang_nm' => $po->gudang?->gudang_nm ?? '-',
-                            'items' => $po->details->map(function ($dtl) {
-                                $acronym = app(\App\Services\Common\CodeGeneratorService::class)->extractBarangAcronym(
-                                    $dtl->barang?->barang_nm,
-                                    $dtl->barang?->barang_cd
-                                );
-                                return [
-                                    'podtl_id'      => $dtl->podtl_id,
-                                    'barang_id'     => $dtl->barang_id,
-                                    'barang_nm'     => $dtl->barang?->barang_nm ?? '-',
-                                    'batch_prefix'  => ($acronym ?: 'BRG') . '-',
-                                    'satuan_nm'     => $dtl->barang?->satuanDasar?->satuan_nm ?? ($dtl->barang?->satuanDasar?->satuan_cd ?? '-'),
-                                    'pesan_qty'     => (float) $dtl->pesan_qty,
-                                    'terima_qty'    => (float) $dtl->terima_qty,
-                                    'sisa_qty'      => (float) $dtl->sisa_qty,
-                                    'harga_nominal' => (float) $dtl->harga_nominal,
-                                ];
-                            })->values(),
-                        ];
+                        $canReceive = in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL']) && $totalSisa > 0;
                     @endphp
                     <tr style="border-bottom: 1px solid #f1f5f9;">
                         <td style="text-align: center; color: #64748b; font-size: 0.85rem;">
@@ -89,9 +62,19 @@
                                 {{ \Carbon\Carbon::parse($po->po_tgl)->format('d/m/Y') }}
                             </div>
                             @if ($po->tgl_estimasi_datang)
+                                @php
+                                    $etaDate = \Carbon\Carbon::parse($po->tgl_estimasi_datang)->startOfDay();
+                                    $isEtaLate = in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL']) && $etaDate->lt(now()->startOfDay());
+                                    $lateDays = $isEtaLate ? (int) $etaDate->diffInDays(now()->startOfDay()) : 0;
+                                @endphp
                                 <span class="po-table-eta">
-                                    ETA: {{ \Carbon\Carbon::parse($po->tgl_estimasi_datang)->format('d/m/Y') }}
+                                    ETA: {{ $etaDate->format('d/m/Y') }}
                                 </span>
+                                @if ($isEtaLate && $lateDays > 0)
+                                    <div>
+                                        <span class="po-eta-late-badge">Lewat ETA ({{ $lateDays }} hr)</span>
+                                    </div>
+                                @endif
                             @endif
                         </td>
                         <td>
@@ -127,7 +110,7 @@
                                             <span class="po-status-dot"></span>
                                             <span>Selesai (Batal Sisa)</span>
                                         </span>
-                                    @elseif ($po->status_cd == 'APPROVED')
+                                    @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN']))
                                         <span class="po-status-indicator po-status-approved">
                                             <span class="po-status-dot"></span>
                                             <span>Disetujui</span>
@@ -195,7 +178,7 @@
                                         @endif
                                     @elseif ($po->status_cd == 'PARTIAL')
                                         Masuk {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }}
-                                    @elseif ($po->status_cd == 'APPROVED')
+                                    @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN']))
                                         Menunggu kedatangan truk
                                     @elseif ($po->status_cd == 'CLOSED')
                                         Realisasi {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Sisa dibatalkan
@@ -232,7 +215,7 @@
                                             <span class="po-qc-dot" style="background: {{ $qcDotColor }};"></span>
                                             <span>{{ $qcInfo['short_label'] }} ({{ $qcInfo['count'] }})</span>
                                         </span>
-                                    @elseif (in_array($po->status_cd, ['APPROVED', 'PARTIAL']))
+                                    @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL']))
                                         <span class="po-qc-pill" title="Belum ada catatan inspeksi kedatangan oleh tim QC Lapangan">
                                             <span class="po-qc-dot" style="background: #94a3b8;"></span>
                                             <span>Belum Diuji QC</span>
@@ -303,7 +286,7 @@
                                 {{-- 2. KELOMPOK OPERASIONAL: APPROVAL, EMAIL SUPPLIER, TERIMA BARANG, BATAL SISA --}}
                                 @php
                                     $hasOperationalAction = ($po->status_cd == 'PENDING_APPROVAL')
-                                        || ($po->isApproved() || in_array($po->status_cd, ['APPROVED', 'PARTIAL', 'COMPLETED']))
+                                        || ($po->isApproved() || in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED']))
                                         || $canReceive
                                         || ($po->status_cd == 'PARTIAL' && $totalSisa > 0);
                                 @endphp
@@ -323,7 +306,7 @@
                                     @endif
 
                                     {{-- JIKA PO APPROVED: KIRIM KE SUPPLIER --}}
-                                    @if ($po->isApproved() || in_array($po->status_cd, ['APPROVED', 'PARTIAL', 'COMPLETED']))
+                                    @if ($po->isApproved() || in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED']))
                                         <button type="button" 
                                                 class="action-dropdown-item" 
                                                 onclick="closeAllActionDropdowns(); openKirimSupplierModal({{ json_encode($sendSupplierPayload) }})">
@@ -366,14 +349,22 @@
                                     @endif
                                 @endif
 
-                                {{-- 3. KELOMPOK MANAJEMEN: EDIT & HAPUS --}}
+                                {{-- 3. KELOMPOK MANAJEMEN: DUPLIKAT, EDIT & HAPUS --}}
                                 @php
+                                    $canDuplicate = (bool) Auth::user()?->canCreatePo();
                                     $canEdit = (Auth::user()?->isSuperAdmin() || Auth::user()?->canEditPo()) && (!in_array($po->status_cd, ['COMPLETED', 'CLOSED', 'CANCELLED']) || Auth::user()?->isSuperAdmin());
                                     $canDelete = (Auth::user()?->isSuperAdmin() || Auth::user()?->canDeletePo()) && ($totalTerima == 0 || Auth::user()?->isSuperAdmin());
                                 @endphp
 
-                                @if ($canEdit || $canDelete)
+                                @if ($canDuplicate || $canEdit || $canDelete)
                                     <div class="action-dropdown-divider"></div>
+
+                                    @if ($canDuplicate)
+                                        <a href="{{ route('gudang.po.create', ['duplicate_from' => $po->po_id]) }}" class="action-dropdown-item" title="Buat PO baru dengan menyalin item dari dokumen ini">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                            <span>Duplikat / Repeat Order</span>
+                                        </a>
+                                    @endif
 
                                     @if ($canEdit)
                                         <a href="{{ route('gudang.po.edit', $po->po_id) }}" class="action-dropdown-item" style="{{ $po->status_cd == 'REVISION' ? 'color: #1d4ed8; font-weight: 700;' : '' }}">
@@ -383,14 +374,12 @@
                                     @endif
 
                                     @if ($canDelete)
-                                        <form action="{{ route('gudang.po.destroy', $po->po_id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin MENGHAPUS dokumen Purchase Order {{ $po->po_no }}? Tindakan ini tidak dapat dibatalkan.')" style="margin: 0;">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="action-dropdown-item danger-item">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                                <span>Hapus PO</span>
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                class="action-dropdown-item danger-item"
+                                                onclick="closeAllActionDropdowns(); openDeletePoModal({{ $po->po_id }}, '{{ addslashes($po->po_no) }}', '{{ route('gudang.po.destroy', $po->po_id) }}')">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            <span>Hapus PO</span>
+                                        </button>
                                     @endif
                                 @endif
                             </div>

@@ -62,7 +62,7 @@ class PoService
     /**
      * Mengambil daftar PO dengan pagination dan filter pencarian.
      */
-    public function getAllPaginated(int $perPage = 15, ?string $search = null, ?string $status = null, int|array|null $gudangId = null): LengthAwarePaginator
+    public function getAllPaginated(int $perPage = 15, ?string $search = null, ?string $status = null, int|array|null $gudangId = null, array $filters = []): LengthAwarePaginator
     {
         $query = DatPoHdr::with(['supplier', 'gudang', 'approver', 'details.barang.satuanDasar', 'details.pajak', 'qcInbound.details'])
             ->where('deleted_st', false);
@@ -73,9 +73,42 @@ class PoService
             $query->where('gudang_id', $gudangId);
         }
 
+        if (!empty($filters['gudang_id'])) {
+            $filterGudangId = (int) $filters['gudang_id'];
+            if (is_array($gudangId)) {
+                if (in_array($filterGudangId, $gudangId, true)) {
+                    $query->where('gudang_id', $filterGudangId);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            } elseif ($gudangId !== null) {
+                if ($filterGudangId === (int) $gudangId) {
+                    $query->where('gudang_id', $filterGudangId);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            } else {
+                $query->where('gudang_id', $filterGudangId);
+            }
+        }
+
+        if (!empty($filters['supplier_id'])) {
+            $query->where('supplier_id', (int) $filters['supplier_id']);
+        }
+
+        if (!empty($filters['tgl_dari'])) {
+            $query->whereDate('po_tgl', '>=', $filters['tgl_dari']);
+        }
+
+        if (!empty($filters['tgl_sampai'])) {
+            $query->whereDate('po_tgl', '<=', $filters['tgl_sampai']);
+        }
+
         if (!empty($status)) {
             if ($status === 'COMPLETED_CLOSED') {
                 $query->whereIn('status_cd', ['COMPLETED', 'CLOSED']);
+            } elseif ($status === 'APPROVED') {
+                $query->whereIn('status_cd', ['APPROVED', 'OPEN']);
             } else {
                 $query->where('status_cd', $status);
             }
@@ -86,6 +119,10 @@ class PoService
                 $q->where('po_no', 'ILIKE', "%{$search}%")
                   ->orWhereHas('supplier', function ($sq) use ($search) {
                       $sq->where('supplier_nm', 'ILIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('details.barang', function ($bq) use ($search) {
+                      $bq->where('barang_nm', 'ILIKE', "%{$search}%")
+                         ->orWhere('barang_cd', 'ILIKE', "%{$search}%");
                   });
             });
         }
@@ -1255,7 +1292,7 @@ class PoService
     public function getOpenPoList(?int $supplierId = null, int|array|null $gudangId = null): Collection
     {
         $query = DatPoHdr::with(['supplier', 'gudang', 'details.barang.satuanDasar'])
-            ->whereIn('status_cd', ['APPROVED', 'PARTIAL'])
+            ->whereIn('status_cd', ['APPROVED', 'OPEN', 'PARTIAL'])
             ->where('deleted_st', false);
 
         if (is_array($gudangId)) {

@@ -34,27 +34,42 @@ class AbsensiService
         // standar mengikuti Kode Shift (mis. 7 jam), bukan jam pulang - jam masuk - istirahat
         $standar = $standarShift ?? (self::menit($jMasuk, $jPulang) / 60 - $istirahat);
 
-        // jam hadir di dalam jadwal: istirahat tidak dikurangkan, lembur tidak ikut
+        // jam hadir di dalam jadwal (kotor): istirahat belum dikurangkan, lembur tidak ikut
         $akhirHitung = $pulangBulat->gt($jPulang) ? $jPulang : $pulangBulat;
         $hadir       = max(0, self::menit($masukBulat, $akhirHitung) / 60);
 
-        // Lembur mengikuti jam bulat. Terlambat masuk TIDAK mengurangi lembur.
+        // Lembur mengikuti jam bulat setelah jam pulang jadwal. Terlambat masuk TIDAK mengurangi lembur.
+        $lemburBulat = max(0, self::menit($jPulang, $pulangBulat)) / 60;
+
+        // ISTIRAHAT memotong jam kerja.
+        // Standar shift sudah memperhitungkan istirahat bawaannya (lama jadwal - standar, mis. A: 8 - 7 = 1 jam).
+        // Istirahat di atas itu (mis. diubah di Jadwal, atau istirahat Jumat/Sabtu lebih panjang) dipotong dari
+        // lembur lebih dulu; kalau lembur tidak cukup, sisanya dipotong dari jam kerja.
+        $lamaJadwal      = self::menit($jMasuk, $jPulang) / 60;
+        $istDalamStandar = max(0, $lamaJadwal - $standar);
+        $istTambahan     = max(0, $istirahat - $istDalamStandar);
+        $potongLembur    = min($lemburBulat, $istTambahan);
+        $potongKerja     = $istTambahan - $potongLembur;
+        $lemburBersih    = $lemburBulat - $potongLembur;
+
+        // jam kerja bersih (sudah dikurangi istirahat), tidak pernah melebihi standar
+        $kerja = max(0, $hadir - $istDalamStandar - $potongKerja);
+
         // Kasus ragu: jam bulat naik (mis. 15:21 -> 15:30) padahal scan asli < MIN_LEMBUR_MENIT setelah jadwal.
         // Sistem tidak tahu apakah 21 menit itu bekerja, jadi lembur 0 sampai dikonfirmasi ($hitungLemburRagu = true).
-        $lemburBulat = max(0, self::menit($jPulang, $pulangBulat)) / 60;
-        $ragu        = $lemburBulat > 0 && self::menit($jPulang, $scanPulang) < self::MIN_LEMBUR_MENIT;
-        $lembur      = $ragu ? ($hitungLemburRagu === true ? $lemburBulat : 0) : $lemburBulat;
-        $potongan  = max(0, $standar - $hadir);
-        $kehadiran = $standar > 0 ? max(0, min(1, $hadir / $standar)) : 0;
+        $ragu      = $lemburBersih > 0 && self::menit($jPulang, $scanPulang) < self::MIN_LEMBUR_MENIT;
+        $lembur    = $ragu ? ($hitungLemburRagu === true ? $lemburBersih : 0) : $lemburBersih;
+        $potongan  = max(0, $standar - $kerja);
+        $kehadiran = $standar > 0 ? max(0, min(1, $kerja / $standar)) : 0;
 
         return [
             'masuk_bulat'  => $masukBulat,
             'pulang_bulat' => $pulangBulat,
             'standar_jam'  => round($standar, 2),
             'potongan_jam' => round($potongan, 2),
-            'total_jam'    => round($hadir, 2),
+            'total_jam'    => round($kerja, 2),
             'lembur_jam'   => round($lembur, 2),
-            'lembur_ragu'  => $ragu ? round($lemburBulat, 2) : 0,
+            'lembur_ragu'  => $ragu ? round($lemburBersih, 2) : 0,
             'kehadiran'    => round($kehadiran, 4),
         ];
     }
@@ -271,8 +286,9 @@ class AbsensiService
     }
     private static function istirahatBawaan(MstKodeShift $s, Carbon $tgl): float
     {
+        // Jumat memakai istirahat default (1 jam) seperti hari biasa; istirahat_jumat di Kode Shift tidak dipakai lagi.
+        // Hanya Sabtu yang punya istirahat khusus.
         $khusus = match ($tgl->dayOfWeek) {
-            Carbon::FRIDAY   => $s->istirahat_jumat,
             Carbon::SATURDAY => $s->istirahat_sabtu,
             default          => null,
         };

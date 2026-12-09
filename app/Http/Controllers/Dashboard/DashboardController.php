@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\MasterData\MstGudang;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,10 +33,15 @@ class DashboardController extends Controller
         if ($akhir->lt($awal)) { [$awal, $akhir] = [$akhir, $awal]; }
         if ($awal->diffInDays($akhir) > 366 * 5) { $awal = $akhir->copy()->subYears(5); }
 
-        $pabrik = strtoupper((string) $request->input('pabrik', ''));
-        if (!in_array($pabrik, ['BARAT', 'TIMUR'], true)) {
-            $pabrik = '';
-        }
+        // Daftar pabrik = Master Perusahaan (mst_gudang) aktif, dibatasi sesuai akses user
+        $daftarPabrik = MstGudang::active()
+            ->when(!$user->isSuperAdmin(), fn($q) => $q->whereIn('gudang_id', $user->getAllowedGudangIds()))
+            ->orderBy('gudang_nm')
+            ->get(['gudang_id', 'gudang_cd', 'gudang_nm']);
+
+        $pabrikId = (int) $request->input('pabrik', 0);
+        $pabrikDipilih = $daftarPabrik->firstWhere('gudang_id', $pabrikId);
+        $pabrikId = $pabrikDipilih ? (int) $pabrikDipilih->gudang_id : 0;
 
         // Rentang pendek (<= 62 hari) ditampilkan harian, selebihnya bulanan
         $harian = $awal->diffInDays($akhir) <= 62;
@@ -64,6 +70,7 @@ class DashboardController extends Controller
         if ($bolehBeli) {
             $rows = DB::table('dat_terima_hdr')
                 ->where('deleted_st', false)
+                ->when($pabrikId, fn($q) => $q->where('gudang_id', $pabrikId))
                 ->whereNotIn(DB::raw('UPPER(COALESCE(status_cd, \'\'))'), ['VOID', 'CANCELLED', 'BATAL'])
                 ->whereDate('terima_tgl', '>=', $awal->toDateString())
                 ->whereDate('terima_tgl', '<=', $akhir->toDateString())
@@ -106,10 +113,8 @@ class DashboardController extends Controller
                 ->where('deleted_st', false)
                 ->whereDate('produksi_tgl', '>=', $awal->toDateString())
                 ->whereDate('produksi_tgl', '<=', $akhir->toDateString());
-            if ($pabrik !== '') {
-                $pabrik === 'BARAT'
-                    ? $q->where(fn($w) => $w->where('lokasi_pabrik', 'BARAT')->orWhereNull('lokasi_pabrik'))
-                    : $q->where('lokasi_pabrik', 'TIMUR');
+            if ($pabrikId) {
+                $q->where('gudang_id', $pabrikId);
             }
 
             $rows = $q->selectRaw("to_char(produksi_tgl, '{$fmtSql}') as ym,
@@ -150,7 +155,9 @@ class DashboardController extends Controller
             'dari'       => $awal->toDateString(),
             'sampai'     => $akhir->toDateString(),
             'harian'     => $harian,
-            'pabrik'     => $pabrik,
+            'pabrik'     => $pabrikId,
+            'daftarPabrik' => $daftarPabrik,
+            'namaPabrik' => $pabrikDipilih?->gudang_nm,
             'periode'    => $awal->translatedFormat('d M Y') . ' – ' . $akhir->translatedFormat('d M Y'),
             'bolehBeli'  => $bolehBeli,
             'bolehJual'  => $bolehJual,

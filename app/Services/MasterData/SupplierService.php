@@ -3,15 +3,27 @@
 namespace App\Services\MasterData;
 
 use App\Models\MasterData\MstSupplier;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class SupplierService
 {
-    public function getAllPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    public function getAllPaginated(int $perPage = 15, ?string $search = null, array $filters = []): LengthAwarePaginator
+    {
+        return $this->filteredQuery($search, $filters)->orderBy('supplier_id', 'asc')->paginate($perPage);
+    }
+
+    public function filteredQuery(?string $search = null, array $filters = []): Builder
     {
         $query = MstSupplier::active()->with('jenisSupplier');
+
+        foreach (['jenis' => 'jenis_supplier_id', 'kota' => 'kota_nm', 'top' => 'top_hari'] as $key => $column) {
+            if (($filters[$key] ?? '') !== '') {
+                $query->where($column, $filters[$key]);
+            }
+        }
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -22,7 +34,7 @@ class SupplierService
             });
         }
 
-        return $query->orderBy('supplier_id', 'asc')->paginate($perPage);
+        return $query;
     }
 
     public function getById(int $id): MstSupplier

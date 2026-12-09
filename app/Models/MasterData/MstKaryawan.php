@@ -48,6 +48,7 @@ class MstKaryawan extends Model
         'LANGSUNG IFM'     => 'Langsung IFM',
         'LANGSUNG MANUAL'  => 'Langsung Manual',
         'LANGSUNG PACKING' => 'Langsung Packing',
+        'LANGSUNG RENGGINANG' => 'Langsung Rengginang',
         'TIDAK LANGSUNG'   => 'Tidak Langsung',
     ];
 

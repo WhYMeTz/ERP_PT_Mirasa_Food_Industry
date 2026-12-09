@@ -58,6 +58,16 @@ class DatPackagingHdr extends Model
         'jurnal_id',
         'catatan_txt',
         'status_cd',
+        'verif_status',
+        'qty_terima_gudang',
+        'selisih_karton',
+        'verif_by',
+        'verif_at',
+        'verif_catatan',
+        'atasan_reviewed_st',
+        'atasan_reviewed_by',
+        'atasan_reviewed_at',
+        'atasan_catatan',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -89,6 +99,11 @@ class DatPackagingHdr extends Model
         'hpp_per_pcs'              => 'decimal:4',
         'is_hpp_final'             => 'boolean',
         'hpp_finalized_at'         => 'datetime',
+        'qty_terima_gudang'        => 'decimal:4',
+        'selisih_karton'           => 'decimal:4',
+        'verif_at'                 => 'datetime',
+        'atasan_reviewed_st'       => 'boolean',
+        'atasan_reviewed_at'       => 'datetime',
         'deleted_st'               => 'boolean',
         'active_st'                => 'boolean',
         'version_no'               => 'integer',
@@ -248,6 +263,21 @@ class DatPackagingHdr extends Model
     public function isHppFinal(): bool
     {
         return (bool) ($this->is_hpp_final ?? false);
+    }
+
+    public function isVerified(): bool
+    {
+        return strtoupper((string) ($this->verif_status ?? '')) === 'VERIFIED' || $this->status_cd === 'POSTED';
+    }
+
+    public function isRevisi(): bool
+    {
+        return strtoupper((string) ($this->verif_status ?? '')) === 'REVISI';
+    }
+
+    public function isPendingVerif(): bool
+    {
+        return $this->status_cd === 'PENDING_VERIF' || (!$this->isVerified() && $this->status_cd !== 'VOID');
     }
 
     /**

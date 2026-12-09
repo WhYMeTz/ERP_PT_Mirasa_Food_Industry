@@ -20,31 +20,57 @@ document.addEventListener('DOMContentLoaded', function () {
  */
 function initBufferSyncMobile() {
     const barangSelect = document.getElementById('barang_jadi_id');
-    const alertBox = document.getElementById('mobileAlertBuffer');
+    const wrapBox = document.getElementById('wrapTarikPackLalu');
     const qtySpan = document.getElementById('mobileBufferQty');
+    const originText = document.getElementById('mobileBufferOriginText');
+    const tarikInput = document.getElementById('tarik_pack_lalu_qty');
+
+    function formatDateIndo(dateStr) {
+        if (!dateStr) return '';
+        const parts = String(dateStr).slice(0, 10).split('-');
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateStr;
+    }
 
     if (barangSelect) {
         function checkBuffer() {
             const bId = barangSelect.value;
             if (!bId) {
-                if (alertBox) alertBox.style.display = 'none';
+                if (wrapBox) wrapBox.style.display = 'none';
+                if (tarikInput) tarikInput.value = '';
                 return;
             }
             fetch(`/produksi/packaging/ajax-buffer-status?barang_jadi_id=${bId}`)
                 .then(r => r.json())
                 .then(res => {
-                    if (res.success && res.saldo_pack > 0) {
-                        if (qtySpan) qtySpan.textContent = Number(res.saldo_pack).toLocaleString('id-ID');
-                        if (alertBox) {
-                            alertBox.style.display = 'block';
-                            alertBox.dataset.saldo = res.saldo_pack;
+                    const saldo = Number(res.saldo_pack || 0);
+                    if (res.success && saldo > 0) {
+                        if (qtySpan) qtySpan.textContent = saldo.toLocaleString('id-ID');
+                        if (tarikInput) tarikInput.max = String(saldo);
+                        if (wrapBox) {
+                            wrapBox.style.display = 'block';
+                            wrapBox.dataset.saldo = String(saldo);
+                        }
+                        if (originText) {
+                            const originBits = [];
+                            if (res.last_pack_no) originBits.push(`<strong>${res.last_pack_no}</strong>`);
+                            if (res.last_pack_tgl) originBits.push(formatDateIndo(res.last_pack_tgl));
+                            if (res.last_shift) originBits.push(`Shift ${res.last_shift}`);
+                            const asalStr = originBits.length > 0 ? ` &bull; Asal: ${originBits.join(', ')}` : '';
+                            originText.innerHTML = `Tersedia: <strong>${saldo.toLocaleString('id-ID')} Pack</strong>${asalStr}`;
                         }
                     } else {
-                        if (alertBox) alertBox.style.display = 'none';
+                        if (wrapBox) {
+                            wrapBox.style.display = 'none';
+                            wrapBox.dataset.saldo = '0';
+                        }
+                        if (tarikInput) {
+                            tarikInput.value = '';
+                            tarikInput.removeAttribute('max');
+                        }
                     }
                 })
                 .catch(() => {
-                    if (alertBox) alertBox.style.display = 'none';
+                    if (wrapBox) wrapBox.style.display = 'none';
                 });
         }
 
@@ -54,12 +80,11 @@ function initBufferSyncMobile() {
 }
 
 window.pakaiBufferMobile = function() {
-    const alertBox = document.getElementById('mobileAlertBuffer');
+    const wrapBox = document.getElementById('wrapTarikPackLalu');
     const tarikInput = document.getElementById('tarik_pack_lalu_qty');
-    if (alertBox && tarikInput) {
-        const saldo = alertBox.dataset.saldo || 0;
+    if (wrapBox && tarikInput) {
+        const saldo = wrapBox.dataset.saldo || 0;
         tarikInput.value = saldo;
-        alertBox.style.display = 'none';
     }
 };
 
@@ -214,6 +239,10 @@ window.setLakbanSatuanMode = setLakbanSatuanMode;
  * Kalkulasi otomatis kebutuhan lakban dari jumlah karton (Mode CM)
  */
 function recalculateLakbanFromKarton() {
+    const lakbanBarangId = (document.getElementById('lakban_barang_id')?.value || '').trim();
+    if (!lakbanBarangId) {
+        return;
+    }
     const currentMode = document.getElementById('lakban_satuan_mode')?.value || 'CM';
     const hasilKarton = parseFloat(document.getElementById('hasil_karton_qty')?.value) || 0;
     const standarCm = parseFloat(document.getElementById('lakban_standar_cm')?.value) || 120;

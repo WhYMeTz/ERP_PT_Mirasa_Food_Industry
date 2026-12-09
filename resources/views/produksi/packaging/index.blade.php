@@ -3,39 +3,40 @@
 @section('title', 'Modul Pengemasan & HPP Barang Jadi (Packaging) - PT Mirasa Food Industry')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-index.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-index.css') }}?v={{ filemtime(public_path('css/produksi/produksi-index.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-index.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-index.css')) }}">
 @endpush
 
 @section('content')
 <div class="packaging-index-container">
-    {{-- Header Halaman (Identik dengan Hasil Barang Produksi & Buku Rekapitulasi) --}}
+    {{-- Header Halaman (Seragam dengan Pencatatan Hasil Produksi) --}}
     <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
         <div>
             <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">
                 Riwayat Pengemasan Barang Jadi (FG)
             </h1>
             <p style="margin: 0.25rem 0 0 0; font-size: 0.825rem; color: #64748b;">
-                Pencatatan konversi keripik curah (WIP) ke produk kemasan (FG), histori pengerjaan, dan mutasi stok gudang barang jadi.
+                Monitoring hasil pengemasan (FG) dari Form Packaging, verifikasi penerimaan gudang, dan histori konversi WIP.
             </p>
         </div>
 
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            {{-- Mode Input Mobile / Layar Sentuh: Cepat untuk Operator di Lantai Kemas --}}
-            <a href="{{ route('produksi.packaging.mobile') }}" 
-               class="btn-header-mobile" 
-               title="Buka formulir input cepat khusus smartphone / tablet di lantai kemas">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                <span>Mode Input HP / Tablet</span>
+            <a id="btnExportPackagingExcel"
+               href="{{ route('produksi.packaging.export-excel', request()->all()) }}"
+               class="btn-pill-outline"
+               title="Download data riwayat pengemasan format Excel (.xlsx)">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Export Excel</span>
             </a>
 
-            @if(Auth::user()->canCreateProduksi())
-                <a href="{{ route('produksi.packaging.create') }}" 
-                   class="btn-header-create" 
-                   title="Buka formulir input lengkap pengemasan Finished Goods desktop">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    <span>Catat Pengemasan Baru</span>
-                </a>
+            @if(Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging())
+                <button type="button"
+                        onclick="document.getElementById('modal-import-packaging').style.display='flex'"
+                        class="btn-pill-outline"
+                        title="Import data riwayat pengemasan dari berkas Excel">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span>Import Excel</span>
+                </button>
             @endif
         </div>
     </div>
@@ -55,7 +56,7 @@
                         {{ number_format($metrics['total_dokumen'], 0, ',', '.') }}
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
             </div>
@@ -75,7 +76,7 @@
                         {{ number_format($metrics['total_karton'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Karton</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #ecfdf5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
@@ -95,7 +96,7 @@
                         {{ number_format($metrics['total_wip_kg'] ?? 0, 1, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Kg</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #fef3c7; color: #d97706;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                 </div>
             </div>
@@ -108,14 +109,14 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #4f46e5;">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         Hasil Kemas (Eceran)
                     </span>
-                    <div class="executive-stat-value" style="color: #4f46e5;">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($metrics['total_pcs'] ?? 0, 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Pcs</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0e7ff; color: #4f46e5;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
@@ -125,70 +126,106 @@
         </div>
     </div>
 
-    {{-- Filter Toolbar (Sesuai Standar Produksi Index) --}}
-    <div class="card" style="margin-bottom: 1.25rem; padding: 1.15rem; background: #ffffff;">
-        <form method="GET" action="{{ route('produksi.packaging.index') }}">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; align-items: end;">
-                <div>
-                    <label class="filter-label" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Pencarian Dokumen / Batch</label>
-                    <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" 
-                           class="form-control" style="font-size: 0.825rem; height: 36px;" placeholder="No PCK, Batch, atau nama barang...">
-                </div>
-
-                <div>
-                    <label class="filter-label" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Tanggal Pengemasan</label>
-                    <input type="date" name="pack_tgl" value="{{ $filters['pack_tgl'] ?? '' }}" 
-                           class="form-control" style="font-size: 0.825rem; height: 36px;">
-                </div>
-
-                <div>
-                    <label class="filter-label" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Target Produk Jadi (FG)</label>
-                    <select name="barang_jadi_id" class="form-control" style="font-size: 0.825rem; height: 36px;">
-                        <option value="">-- Semua Produk Jadi --</option>
-                        @foreach($barangJadiList as $b)
-                            <option value="{{ $b->barang_id }}" {{ ($filters['barang_jadi_id'] ?? '') == $b->barang_id ? 'selected' : '' }}>
-                                {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="filter-label" style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">Status Dokumen</label>
-                    <select name="status_cd" class="form-control" style="font-size: 0.825rem; height: 36px;">
-                        <option value="">-- Semua Status --</option>
-                        <option value="POSTED" {{ ($filters['status_cd'] ?? '') === 'POSTED' ? 'selected' : '' }}>POSTED</option>
-                        <option value="VOID" {{ ($filters['status_cd'] ?? '') === 'VOID' ? 'selected' : '' }}>VOID (Batal)</option>
-                    </select>
-                </div>
-
-                <div style="display: flex; gap: 0.4rem;">
-                    <button type="submit" class="btn btn-primary" style="height: 36px; padding: 0 1rem; font-size: 0.825rem; flex: 1;">
-                        Filter
-                    </button>
-                    <a href="{{ route('produksi.packaging.index') }}" class="btn btn-secondary" style="height: 36px; padding: 0 0.85rem; font-size: 0.825rem; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;" title="Reset Filter">
-                        Reset
-                    </a>
+    {{-- Filter Toolbar (PO-Style Status Pills + Live Smart Search + Rentang Tanggal — Seragam dengan Hasil Produksi) --}}
+    @php
+        $sc = $statusCounts ?? ['ALL' => 0, 'PENDING_VERIF' => 0, 'REVISI' => 0, 'POSTED' => 0, 'VOID' => 0];
+        $curStatus = $filters['status_cd'] ?? '';
+        $todayStr = date('Y-m-d');
+        $sevenDaysAgoStr = date('Y-m-d', strtotime('-6 days'));
+        $monthStartStr = date('Y-m-01');
+        $monthEndStr = date('Y-m-t');
+        $fDari = $filters['tgl_dari'] ?? '';
+        $fSampai = $filters['tgl_sampai'] ?? '';
+        $curPeriode = 'all';
+        if ($fDari === $todayStr && $fSampai === $todayStr) {
+            $curPeriode = 'today';
+        } elseif ($fDari === $sevenDaysAgoStr && $fSampai === $todayStr) {
+            $curPeriode = '7d';
+        } elseif ($fDari === $monthStartStr && $fSampai === $monthEndStr) {
+            $curPeriode = 'month';
+        } elseif ($fDari !== '' || $fSampai !== '') {
+            $curPeriode = 'custom';
+        }
+        $baseStatusQuery = array_filter([
+            'search'     => $filters['search'] ?? null,
+            'tgl_dari'   => $fDari ?: null,
+            'tgl_sampai' => $fSampai ?: null,
+        ]);
+    @endphp
+    <div class="card" style="margin-bottom: 1.25rem; overflow: visible;">
+        <div class="po-control-bar" style="overflow: visible;">
+            {{-- Status Pills --}}
+            <div class="po-tabs-row">
+                <div class="po-status-pills" id="packagingStatusPills">
+                    @foreach([
+                        ['key' => '',              'label' => 'Semua',            'count' => $sc['ALL'] ?? 0,           'badgeClass' => ''],
+                        ['key' => 'PENDING_VERIF', 'label' => 'Belum Verifikasi', 'count' => $sc['PENDING_VERIF'] ?? 0, 'badgeClass' => (($sc['PENDING_VERIF'] ?? 0) > 0 ? 'badge-amber-alert' : 'badge-amber')],
+                        ['key' => 'REVISI',        'label' => 'Perlu Cek Ulang',  'count' => $sc['REVISI'] ?? 0,        'badgeClass' => (($sc['REVISI'] ?? 0) > 0 ? 'badge-red-alert' : '')],
+                        ['key' => 'POSTED',        'label' => 'Terverifikasi',    'count' => $sc['POSTED'] ?? 0,        'badgeClass' => ''],
+                    ] as $stPill)
+                        @php
+                            $isStActive = $curStatus === $stPill['key'];
+                            $pillParams = $stPill['key'] === '' ? $baseStatusQuery : array_merge($baseStatusQuery, ['status_cd' => $stPill['key']]);
+                        @endphp
+                        <a href="{{ route('produksi.packaging.index', $pillParams) }}"
+                           class="po-status-tab {{ $isStActive ? 'active' : '' }}">
+                            <span>{{ $stPill['label'] }}</span>
+                            <span class="badge-count {{ $stPill['badgeClass'] }}">{{ number_format((int) $stPill['count'], 0, ',', '.') }}</span>
+                        </a>
+                    @endforeach
                 </div>
             </div>
-        </form>
+
+            {{-- Filter Form Row --}}
+            <form method="GET" action="{{ route('produksi.packaging.index') }}" id="packagingFilterForm" class="po-filter-form">
+                <input type="hidden" id="pckFilterStatus" name="status_cd" value="{{ $curStatus }}">
+
+                <div class="po-search-wrapper pck-smart-search-wrap" style="position: relative;">
+                    <span class="po-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </span>
+                    <input type="text"
+                           id="pckSmartSearchInput"
+                           name="search"
+                           value="{{ $filters['search'] ?? '' }}"
+                           autocomplete="off"
+                           placeholder="Cari No. PCK, Batch, Produk FG, WIP, atau SPK..."
+                           class="po-search-input">
+                    <div id="pckSmartSearchList" style="display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 12px 24px rgba(15, 23, 42, 0.14); max-height: 240px; overflow-y: auto; z-index: 60;"></div>
+                </div>
+
+                <select class="po-select-control" id="pckQuickPeriode" onchange="applyPackagingQuickPeriode(this.value)" title="Periode Cepat">
+                    <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>
+                    <option value="today" {{ $curPeriode === 'today' ? 'selected' : '' }}>Hari Ini</option>
+                    <option value="7d" {{ $curPeriode === '7d' ? 'selected' : '' }}>7 Hari Terakhir</option>
+                    <option value="month" {{ $curPeriode === 'month' ? 'selected' : '' }}>Bulan Ini</option>
+                    @if($curPeriode === 'custom')
+                        <option value="custom" selected>Rentang Kustom</option>
+                    @endif
+                </select>
+
+                <input type="date" name="tgl_dari" id="pckFilterTglDari" class="po-date-control" value="{{ $fDari }}" title="Tanggal Dari">
+                <input type="date" name="tgl_sampai" id="pckFilterTglSampai" class="po-date-control" value="{{ $fSampai }}" title="Tanggal Sampai">
+
+                <a href="{{ route('produksi.packaging.index') }}" class="btn-po-reset">Reset</a>
+            </form>
+        </div>
     </div>
 
     {{-- TABEL DATA HASIL PENGEMASAN (IDENTIK DENGAN TABEL HASIL PRODUKSI) --}}
-    <div class="card" style="margin-bottom: 1.5rem; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
+    <div id="packagingTableWrapper" class="card" style="margin-bottom: 1.5rem; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
         <div style="overflow-x: auto;">
             <table class="table" style="width: 100%; border-collapse: collapse; margin: 0; font-size: 0.85rem;">
                 <thead style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
                     <tr>
-                        <th style="padding: 0.75rem 1rem; width: 145px; text-align: left;">NO DOKUMEN</th>
-                        <th style="padding: 0.75rem 0.85rem; width: 105px; text-align: left;">TANGGAL</th>
-                        <th style="padding: 0.75rem 0.85rem; width: 120px; text-align: left;">NO BATCH</th>
-                        <th style="padding: 0.75rem 0.85rem; min-width: 140px; text-align: left;">GUDANG SIMPAN</th>
-                        <th style="padding: 0.75rem 1rem; text-align: left;">PRODUK JADI (FG)</th>
-                        <th style="padding: 0.75rem 1rem; text-align: left;">WIP &amp; BAHAN TERPAKAI</th>
-                        <th style="padding: 0.75rem 1rem; text-align: left;">HASIL KEMAS</th>
-                        <th style="padding: 0.75rem 1rem; text-align: left; width: 135px;">DICATAT OLEH</th>
-                        <th style="padding: 0.75rem 1rem; text-align: center; width: 85px;">AKSI</th>
+                        <th style="padding: 0.75rem 0.75rem; width: 48px; text-align: center;">NO</th>
+                        <th style="padding: 0.75rem 1rem; min-width: 210px; text-align: left;">DOKUMEN &amp; TANGGAL</th>
+                        <th style="padding: 0.75rem 1rem; min-width: 195px; text-align: left;">PRODUK JADI (FG) &amp; GUDANG</th>
+                        <th style="padding: 0.75rem 1rem; min-width: 220px; text-align: left;">WIP &amp; BAHAN TERPAKAI</th>
+                        <th style="padding: 0.75rem 1rem; width: 155px; text-align: left;">HASIL KEMAS</th>
+                        <th style="padding: 0.75rem 1rem; text-align: center; width: 90px;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -196,67 +233,73 @@
                         @php
                             $menuId = 'actionMenu_' . $row->pack_id;
                             $isEven = ($index % 2 === 1);
-                            $rowBg = $isEven ? '#f1f5f9' : '#ffffff';
+                            $rowBg = $isEven ? '#f8fafc' : '#ffffff';
                             $wipList = $row->details->filter(fn($d) => strtoupper($d->kategori_bahan) === 'WIP');
+                            $bumbuList = $row->details->filter(fn($d) => strtoupper($d->kategori_bahan) === 'BUMBU' && (float) $d->qty_aktual > 0);
                             $isFinal = $row->isHppFinal();
                             $canCalc = $row->canCalculateHpp();
                         @endphp
                         <tr class="prod-main-row" style="background: {{ $rowBg }}; border-bottom: 1px solid #e2e8f0; transition: background 0.15s ease;">
-                            {{-- No Dokumen --}}
+                            {{-- 1. No --}}
+                            <td style="padding: 0.75rem 0.75rem; text-align: center; color: #64748b; font-size: 0.825rem; vertical-align: top;">
+                                {{ $dataList->firstItem() + $index }}
+                            </td>
+
+                            {{-- 2. Dokumen, Status, Tanggal & Batch --}}
                             <td style="padding: 0.75rem 1rem; vertical-align: top;">
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    <a href="{{ route('produksi.packaging.show', $row->pack_id) }}" style="font-weight: 700; color: {{ $row->status_cd === 'VOID' ? '#94a3b8; text-decoration: line-through;' : '#0284c7; text-decoration: none;' }} font-size: 0.85rem; display: inline-flex; align-items: center; gap: 4px;">
-                                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>{{ $row->pack_no }}</span>
+                                    <a href="{{ route('produksi.packaging.show', $row->pack_id) }}" style="font-weight: 700; color: {{ $row->status_cd === 'VOID' ? '#94a3b8; text-decoration: line-through;' : '#0f172a; text-decoration: none;' }} font-size: 0.86rem;">
+                                        {{ $row->pack_no }}
                                     </a>
                                     @if($row->status_cd === 'VOID')
-                                        <span style="font-size: 0.65rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                        <span style="font-size: 0.68rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
                                             VOID
+                                        </span>
+                                    @elseif(($row->verif_status ?? '') === 'REVISI')
+                                        <span style="font-size: 0.68rem; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                            Perlu Cek Ulang
+                                        </span>
+                                    @elseif($row->status_cd === 'PENDING_VERIF')
+                                        <span style="font-size: 0.68rem; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                            Menunggu Gudang
+                                        </span>
+                                    @else
+                                        <span style="font-size: 0.68rem; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                                            Terverifikasi
+                                        </span>
+                                    @endif
+                                    @if($bumbuList->isNotEmpty())
+                                        <span style="font-size: 0.68rem; background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="Proses Pengemasan + Pembumbuan (Seasoning)">
+                                            Seasoning
+                                        </span>
+                                    @endif
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.3rem; font-size: 0.76rem; color: #64748b;">
+                                    <span style="font-weight: 600; color: #475569;">{{ date('d/m/Y', strtotime($row->pack_tgl)) }}</span>
+                                    @if($row->shift)
+                                        <span>&bull; Shift {{ $row->shift }}</span>
+                                    @endif
+                                    @if($row->batch_no)
+                                        <span style="font-family: monospace; font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 6px; border-radius: 4px;">
+                                            Batch: {{ $row->batch_no }}
                                         </span>
                                     @endif
                                 </div>
                             </td>
 
-                            {{-- Tanggal --}}
-                            <td style="padding: 0.75rem 0.85rem; color: #334155; vertical-align: top; white-space: nowrap;">
-                                <div style="font-weight: 600;">
-                                    {{ date('d/m/Y', strtotime($row->pack_tgl)) }}
-                                </div>
-                            </td>
-
-                            {{-- No Batch / Lot --}}
-                            <td style="padding: 0.75rem 0.85rem; vertical-align: top;">
-                                @if($row->batch_no)
-                                    <span style="display: inline-block; font-family: monospace; font-size: 0.75rem; font-weight: 700; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 2px 7px; border-radius: 4px;">
-                                        {{ $row->batch_no }}
-                                    </span>
-                                @else
-                                    <span style="color: #94a3b8; font-size: 0.75rem;">-</span>
-                                @endif
-                            </td>
-
-                            {{-- Gudang Simpan --}}
-                            <td style="padding: 0.75rem 0.85rem; vertical-align: top;">
-                                <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem;">
-                                    {{ $row->gudang?->gudang_nm ?? 'Gudang FG' }}
-                                </div>
-                                @if($row->gudang?->gudang_cd)
-                                    <div style="font-size: 0.6875rem; color: #64748b; margin-top: 1px;">
-                                        Kode: {{ $row->gudang->gudang_cd }}
-                                    </div>
-                                @endif
-                            </td>
-
-                            {{-- Target Produk Jadi --}}
+                            {{-- 3. Produk Jadi (FG) & Gudang Simpan --}}
                             <td style="padding: 0.75rem 1rem; vertical-align: top;">
-                                <div style="font-weight: 700; color: #0f172a;">
+                                <div style="font-weight: 700; color: #0f172a; font-size: 0.85rem;">
                                     {{ $row->barangJadi?->barang_nm ?? '-' }}
                                 </div>
-                                <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">
-                                    Kode: {{ $row->barangJadi?->barang_cd ?? '-' }}
+                                <div style="font-size: 0.73rem; color: #64748b; margin-top: 2px;">
+                                    {{ $row->barangJadi?->barang_cd ?? '-' }}
                                     @if($row->isi_per_karton_pcs > 1)
                                         &bull; {{ number_format($row->isi_per_karton_pcs, 0) }} Pcs/Ktn
                                     @endif
+                                </div>
+                                <div style="font-size: 0.73rem; color: #475569; margin-top: 3px;">
+                                    {{ $row->gudang?->gudang_nm ?? 'Gudang FG' }}
                                 </div>
                             </td>
 
@@ -280,9 +323,17 @@
                                     <div style="font-size: 0.8rem; color: #94a3b8;">-</div>
                                 @endif
 
+                                @if($bumbuList->isNotEmpty())
+                                    @foreach($bumbuList as $bmb)
+                                        <div style="font-size: 0.74rem; color: #475569; margin-top: 2px;">
+                                            Seasoning: <strong style="color: #0f172a;">{{ $bmb->barang?->barang_nm ?? 'Bumbu' }}</strong> ({{ number_format($bmb->qty_aktual, 1, ',', '.') }} kg)
+                                        </div>
+                                    @endforeach
+                                @endif
+
                                 @if($row->produksi)
                                     <div style="margin-top: 0.25rem;">
-                                        <a href="{{ route('produksi.show', $row->produksi->produksi_id) }}" style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.65rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 0.1rem 0.4rem; border-radius: 4px; text-decoration: none; border: 1px solid #86efac;" title="Lihat Dokumen Hasil Masak Dapur">
+                                        <a href="{{ route('produksi.show', $row->produksi->produksi_id) }}" style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.68rem; font-weight: 700; color: #334155; background: #f8fafc; padding: 0.1rem 0.45rem; border-radius: 4px; text-decoration: none; border: 1px solid #cbd5e1;" title="Lihat Dokumen Hasil Masak Dapur">
                                             <span>SPK {{ $row->produksi->produksi_no }}</span>
                                             @if($row->produksi->shift)
                                                 <span>&bull; Shift {{ $row->produksi->shift }}</span>
@@ -296,28 +347,23 @@
 
                             {{-- Hasil Kemas --}}
                             <td style="padding: 0.75rem 1rem; text-align: left; vertical-align: top;">
-                                <div style="font-weight: 800; color: #059669; font-size: 0.9rem;">
+                                <div style="font-weight: 800; color: #0f172a; font-size: 0.9rem;">
                                     {{ number_format($row->hasil_karton_qty, 0, ',', '.') }} <span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Ktn</span>
                                 </div>
+                                @if($row->isVerified() && abs((float) ($row->selisih_karton ?? 0)) > 0.0001)
+                                    @php $selKtn = (float) $row->selisih_karton; @endphp
+                                    <div style="font-size: 0.7rem; font-weight: 700; color: {{ $selKtn < 0 ? '#dc2626' : '#334155' }}; margin-top: 2px;">
+                                        Terima: {{ number_format((float) $row->qty_terima_gudang, 0, ',', '.') }} ({{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }})
+                                    </div>
+                                @endif
                                 <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">
                                     {{ number_format($row->hasil_pcs_qty, 0, ',', '.') }} Pcs
                                     @if($row->hasil_pack_qty > 0)
-                                        <span style="color: #0284c7; font-weight: 700; display: block;" title="Sisa pack di ruang kemas (Buffer)">+{{ number_format($row->hasil_pack_qty, 0) }} Pack Sisa</span>
+                                        <span style="color: #475569; font-weight: 600; display: block;" title="Sisa pack di ruang kemas (Buffer)">+{{ number_format($row->hasil_pack_qty, 0) }} Pack Sisa</span>
                                     @endif
                                     @if($row->tarik_pack_lalu_qty > 0)
-                                        <span style="color: #15803d; font-weight: 600; font-size: 0.65rem; display: block;" title="Menggabungkan sisa pack sesi sebelumnya">(Pakai {{ number_format($row->tarik_pack_lalu_qty, 0) }} Pack lalu)</span>
+                                        <span style="color: #64748b; font-weight: 600; font-size: 0.65rem; display: block;" title="Menggabungkan sisa pack sesi sebelumnya">(Pakai {{ number_format($row->tarik_pack_lalu_qty, 0) }} Pack lalu)</span>
                                     @endif
-                                </div>
-                            </td>
-
-                            {{-- Otorisasi (Dicatat Oleh & Jam) --}}
-                            <td style="padding: 0.75rem 1rem; vertical-align: top;">
-                                <div style="font-weight: 700; color: #0f172a; font-size: 0.8rem; display: flex; align-items: center; gap: 0.35rem;">
-                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #64748b;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                    <span>{{ $row->created_by ?? 'System' }}</span>
-                                </div>
-                                <div style="font-size: 0.6875rem; color: #64748b; margin-top: 2px;">
-                                    {{ $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-' }}
                                 </div>
                             </td>
 
@@ -354,11 +400,11 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                            <td colspan="6" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
                                 <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
                                     <svg width="40" height="40" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #cbd5e1;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                                     <span style="font-weight: 600; font-size: 0.95rem; color: #64748b;">Belum ada dokumen pengemasan yang tercatat</span>
-                                    <span style="font-size: 0.8rem; color: #94a3b8;">Silakan klik tombol <strong>+ Catat Pengemasan Baru</strong> untuk mencatat proses kemas keripik curah ke barang jadi.</span>
+                                    <span style="font-size: 0.8rem; color: #94a3b8;">Data pengemasan akan otomatis muncul di sini setelah operator mengirim laporan melalui menu <strong>Form Packaging</strong>.</span>
                                 </div>
                             </td>
                         </tr>
@@ -382,8 +428,156 @@
 {{-- MODAL FINALISASI HPP & PERINGATAN HPP PRODUKSI --}}
 @include('produksi.packaging.partials.modal-finalize-hpp')
 @include('produksi.packaging.partials.modal-warning-prod-hpp')
+@include('produksi.packaging.partials.modal-import')
 @endsection
 
 @push('scripts')
+    <script>
+        function applyPackagingQuickPeriode(val) {
+            const dari = document.getElementById('pckFilterTglDari');
+            const sampai = document.getElementById('pckFilterTglSampai');
+            if (!dari || !sampai) return;
+            if (val === 'all') {
+                dari.value = '';
+                sampai.value = '';
+            } else if (val === 'today') {
+                dari.value = '{{ $todayStr }}';
+                sampai.value = '{{ $todayStr }}';
+            } else if (val === '7d') {
+                dari.value = '{{ $sevenDaysAgoStr }}';
+                sampai.value = '{{ $todayStr }}';
+            } else if (val === 'month') {
+                dari.value = '{{ $monthStartStr }}';
+                sampai.value = '{{ $monthEndStr }}';
+            }
+            if (val !== 'custom' && typeof window.runPackagingLiveFilter === 'function') {
+                window.runPackagingLiveFilter();
+            }
+        }
+
+        (function() {
+            const fgItems = [
+                @foreach($barangJadiList as $b)
+                    { nm: @json($b->barang_nm), cd: @json($b->barang_cd) },
+                @endforeach
+            ];
+
+            const inputEl = document.getElementById('pckSmartSearchInput');
+            const listEl = document.getElementById('pckSmartSearchList');
+            const tglDariEl = document.getElementById('pckFilterTglDari');
+            const tglSampaiEl = document.getElementById('pckFilterTglSampai');
+            const statusEl = document.getElementById('pckFilterStatus');
+            const formEl = document.getElementById('packagingFilterForm');
+            const tableWrap = document.getElementById('packagingTableWrapper');
+            const pillsWrap = document.getElementById('packagingStatusPills');
+            const exportBtn = document.getElementById('btnExportPackagingExcel');
+            const baseIndexUrl = @json(route('produksi.packaging.index'));
+            const baseExportUrl = @json(route('produksi.packaging.export-excel'));
+            if (!inputEl || !listEl || !tableWrap) return;
+
+            const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            let filterTimer = null;
+            let activeController = null;
+
+            async function runLiveFilter() {
+                const params = new URLSearchParams();
+                if (inputEl.value.trim() !== '') params.set('search', inputEl.value.trim());
+                if (tglDariEl && tglDariEl.value) params.set('tgl_dari', tglDariEl.value);
+                if (tglSampaiEl && tglSampaiEl.value) params.set('tgl_sampai', tglSampaiEl.value);
+                if (statusEl && statusEl.value) params.set('status_cd', statusEl.value);
+
+                const qs = params.toString();
+                const fetchUrl = qs ? `${baseIndexUrl}?${qs}` : baseIndexUrl;
+                if (exportBtn) {
+                    exportBtn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+                }
+                window.history.replaceState({}, '', fetchUrl);
+
+                if (activeController) activeController.abort();
+                activeController = new AbortController();
+
+                tableWrap.style.opacity = '0.55';
+                try {
+                    const res = await fetch(fetchUrl, {
+                        signal: activeController.signal,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    const html = await res.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const nextWrap = doc.getElementById('packagingTableWrapper');
+                    const nextPills = doc.getElementById('packagingStatusPills');
+                    if (nextWrap) tableWrap.innerHTML = nextWrap.innerHTML;
+                    if (pillsWrap && nextPills) pillsWrap.innerHTML = nextPills.innerHTML;
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        console.warn('Live filter packaging gagal:', err);
+                    }
+                } finally {
+                    tableWrap.style.opacity = '1';
+                }
+            }
+
+            window.runPackagingLiveFilter = runLiveFilter;
+
+            function scheduleLiveFilter() {
+                clearTimeout(filterTimer);
+                filterTimer = setTimeout(runLiveFilter, 250);
+            }
+
+            function renderSuggestions(query) {
+                const q = (query || '').trim();
+                const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+                const matches = fgItems.filter(it => {
+                    if (terms.length === 0) return true;
+                    const hay = (it.nm + ' ' + it.cd).toLowerCase();
+                    return terms.every(t => hay.includes(t));
+                }).slice(0, 10);
+
+                if (matches.length === 0) {
+                    listEl.style.display = 'none';
+                    return;
+                }
+
+                listEl.innerHTML = matches.map(it => `
+                    <div data-val="${esc(it.nm)}" style="padding: 0.55rem 0.8rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: #0f172a;">
+                        <span style="font-weight: 600;">${esc(it.nm)}</span>
+                        <span style="font-size: 0.72rem; color: #64748b; font-family: monospace; white-space: nowrap;">${esc(it.cd)}</span>
+                    </div>
+                `).join('');
+
+                listEl.querySelectorAll('[data-val]').forEach(el => {
+                    el.addEventListener('mouseenter', () => { el.style.background = '#f8fafc'; });
+                    el.addEventListener('mouseleave', () => { el.style.background = '#ffffff'; });
+                    el.addEventListener('click', () => {
+                        inputEl.value = el.getAttribute('data-val');
+                        listEl.style.display = 'none';
+                        runLiveFilter();
+                    });
+                });
+
+                listEl.style.display = 'block';
+            }
+
+            inputEl.addEventListener('focus', () => renderSuggestions(inputEl.value));
+            inputEl.addEventListener('input', () => {
+                renderSuggestions(inputEl.value);
+                scheduleLiveFilter();
+            });
+            if (tglDariEl) tglDariEl.addEventListener('change', runLiveFilter);
+            if (tglSampaiEl) tglSampaiEl.addEventListener('change', runLiveFilter);
+            if (formEl) {
+                formEl.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    listEl.style.display = 'none';
+                    runLiveFilter();
+                });
+            }
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.pck-smart-search-wrap')) {
+                    listEl.style.display = 'none';
+                }
+            });
+        })();
+    </script>
     <script src="{{ asset('js/produksi/packaging/packaging-index.js') }}"></script>
 @endpush

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/produksi/packaging_operator/packaging-operator.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/packaging_operator/packaging-operator.css') }}?v={{ filemtime(public_path('css/produksi/packaging_operator/packaging-operator.css')) }}">
     @stack('styles')
 </head>
 <body class="packaging-mobile-body">
@@ -27,39 +27,21 @@
                     </span>
                 </div>
             </a>
-
-            <div class="pkg-appbar-actions">
-                {{-- TOMBOL KE OFFICE HANYA MUNCUL UNTUK SUPERADMIN --}}
-                @if(Auth::check() && Auth::user()->isSuperAdmin())
-                    <a href="{{ route('produksi.packaging.index') }}" title="Masuk ke Web Office ERP" class="pkg-btn-office">
-                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                        <span>Office</span>
-                    </a>
-                @endif
-
-                <form action="{{ route('mobile.logout') }}" method="POST" style="margin: 0;">
-                    @csrf
-                    <button type="submit" title="Keluar / Ganti Shift" class="pkg-btn-logout">
-                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
         </div>
     </header>
 
     {{-- KONTEN UTAMA --}}
     <main class="pkg-mobile-container">
-        @if (session('success'))
+        @if (session('success') && !request()->routeIs('produksi.packaging.mobile'))
             <div class="pkg-alert pkg-alert-success">
-                <span>✅</span>
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <div>{{ session('success') }}</div>
             </div>
         @endif
 
         @if (session('error'))
             <div class="pkg-alert pkg-alert-error">
-                <span>⚠️</span>
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                 <div>{{ session('error') }}</div>
             </div>
         @endif

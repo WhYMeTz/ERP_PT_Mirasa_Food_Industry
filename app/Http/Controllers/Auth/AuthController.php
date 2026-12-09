@@ -17,7 +17,9 @@ class AuthController extends Controller
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->intended(route(Auth::user()->getDashboardRoute()));
+            /** @var \App\Models\User $user */
+                $user = Auth::user();
+                return redirect()->intended(route($user->getDashboardRoute()));
         }
 
         // Simpan halaman terakhir ke intended session agar saat relog tetap berada di halaman tersebut
@@ -59,6 +61,7 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             $user = Auth::user();
+            /** @var \App\Models\User $user */
             return redirect()->intended(route($user->getDashboardRoute()))
                 ->with('success', "Selamat datang, {$user->name}! Login berhasil sebagai {$user->role_cd}.");
         }
@@ -102,6 +105,7 @@ class AuthController extends Controller
     public function showMobileLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
+            /** @var \App\Models\User $user */
             $user = Auth::user();
             return redirect()->intended(route($user->getDashboardRoute()));
         }
@@ -153,6 +157,7 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials, $remember)) {
             $request->session()->regenerate();
+            /** @var \App\Models\User $user */
             $user = Auth::user();
 
             $targetRoute = $user->getDashboardRoute();

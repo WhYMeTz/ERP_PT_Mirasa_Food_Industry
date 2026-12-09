@@ -25,8 +25,10 @@ class KaryawanService
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
-                $q->where('nik', 'LIKE', "%{$search}%")
-                  ->orWhere('karyawan_nm', 'LIKE', "%{$search}%");
+                // ILIKE: PostgreSQL tidak peka huruf besar/kecil
+                $q->where('nik', 'ILIKE', "%{$search}%")
+                  ->orWhere('id_absensi', 'ILIKE', "%{$search}%")
+                  ->orWhere('karyawan_nm', 'ILIKE', "%{$search}%");
             });
         }
 
@@ -54,10 +56,12 @@ class KaryawanService
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
-                $q->where('nik', 'LIKE', "%{$search}%")
-                  ->orWhere('karyawan_nm', 'LIKE', "%{$search}%")
-                  ->orWhere('jabatan_nm', 'LIKE', "%{$search}%")
-                  ->orWhere('email', 'LIKE', "%{$search}%");
+                // ILIKE: PostgreSQL tidak peka huruf besar/kecil
+                $q->where('nik', 'ILIKE', "%{$search}%")
+                  ->orWhere('id_absensi', 'ILIKE', "%{$search}%")
+                  ->orWhere('karyawan_nm', 'ILIKE', "%{$search}%")
+                  ->orWhere('jabatan_nm', 'ILIKE', "%{$search}%")
+                  ->orWhere('email', 'ILIKE', "%{$search}%");
             });
         }
 

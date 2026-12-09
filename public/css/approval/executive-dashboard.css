@@ -288,35 +288,29 @@ body.executive-body {
     color: #09090b;
 }
 
-/* Circle Badge Count (Matching '5' in Screenshot) */
+/* Circle Badge Count (Monochrome Obsidian Slate) */
 .macos-circle-badge {
     margin-left: auto;
-    background: #e4e4e7;
-    color: #18181b;
+    background: #0f172a;
+    color: #ffffff;
     font-size: 0.6875rem;
     font-weight: 700;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    display: flex;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    line-height: 1;
 }
 
-.macos-circle-badge.blue {
-    background: #dbeafe;
-    color: #1d4ed8;
-}
-
-.macos-circle-badge.amber {
-    background: #fef3c7;
-    color: #b45309;
-}
-
+.macos-circle-badge.blue,
+.macos-circle-badge.amber,
 .macos-circle-badge.red {
-    background: #fee2e2;
-    color: #dc2626;
+    background: #0f172a;
+    color: #ffffff;
 }
 
 /* 5. Collapsible Section Headers with Chevron ⌵ */

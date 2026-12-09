@@ -53,6 +53,13 @@ class PackagingService
                   ->orWhereHas('barangJadi', function (Builder $bq) use ($search) {
                       $bq->where('barang_nm', 'ILIKE', "%{$search}%")
                          ->orWhere('barang_cd', 'ILIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('details.barang', function (Builder $dq) use ($search) {
+                      $dq->where('barang_nm', 'ILIKE', "%{$search}%")
+                         ->orWhere('barang_cd', 'ILIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('produksi', function (Builder $pq) use ($search) {
+                      $pq->where('produksi_no', 'ILIKE', "%{$search}%");
                   });
             });
         }
@@ -60,13 +67,23 @@ class PackagingService
         if (!empty($filters['pack_tgl'])) {
             $query->whereDate('pack_tgl', $filters['pack_tgl']);
         }
+        if (!empty($filters['tgl_dari'])) {
+            $query->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $query->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
+        }
 
         if (!empty($filters['barang_jadi_id'])) {
             $query->where('barang_jadi_id', $filters['barang_jadi_id']);
         }
 
         if (!empty($filters['status_cd'])) {
-            $query->where('status_cd', $filters['status_cd']);
+            if ($filters['status_cd'] === 'REVISI') {
+                $query->where('verif_status', 'REVISI')->where('status_cd', '!=', 'VOID');
+            } else {
+                $query->where('status_cd', $filters['status_cd']);
+            }
         }
 
         return $query->orderByDesc('pack_tgl')->orderByDesc('pack_id')->paginate($perPage);
@@ -82,12 +99,22 @@ class PackagingService
         if (!empty($filters['pack_tgl'])) {
             $base->whereDate('pack_tgl', $filters['pack_tgl']);
         }
+        if (!empty($filters['tgl_dari'])) {
+            $base->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $base->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
+        }
         if (!empty($filters['barang_jadi_id'])) {
             $base->where('barang_jadi_id', $filters['barang_jadi_id']);
         }
 
         $totalDokumen = (clone $base)->count();
-        $totalKarton = (float) (clone $base)->where('status_cd', 'POSTED')->sum('hasil_karton_qty');
+        $pendingVerif = (clone $base)->where('status_cd', 'PENDING_VERIF')->count();
+        $revisiCount = (clone $base)->where('verif_status', 'REVISI')->where('status_cd', '!=', 'VOID')->count();
+        $totalKarton = (float) (clone $base)->where('status_cd', 'POSTED')
+            ->selectRaw('COALESCE(SUM(COALESCE(qty_terima_gudang, hasil_karton_qty)), 0) as total_ktn')
+            ->value('total_ktn');
         $totalPcs = (float) (clone $base)->where('status_cd', 'POSTED')->sum('hasil_pcs_qty');
 
         $postedIds = (clone $base)->where('status_cd', 'POSTED')->pluck('pack_id');
@@ -101,11 +128,50 @@ class PackagingService
 
         return [
             'total_dokumen'        => $totalDokumen,
+            'pending_verif'        => $pendingVerif,
+            'revisi_count'         => $revisiCount,
             'total_karton'         => $totalKarton,
             'total_wip_kg'         => $totalWipKg,
             'total_pcs'            => $totalPcs,
             'total_biaya_produksi' => $totalBiaya,
             'rata_hpp_karton'      => $rataHppKarton,
+        ];
+    }
+
+    /**
+     * Menghitung jumlah dokumen per status untuk pill tabs di halaman Riwayat Pengemasan.
+     */
+    public function getStatusCounts(array $filters = []): array
+    {
+        $base = DatPackagingHdr::where('deleted_st', false);
+
+        if (!empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $base->where(function (Builder $q) use ($search) {
+                $q->where('pack_no', 'ILIKE', "%{$search}%")
+                  ->orWhere('batch_no', 'ILIKE', "%{$search}%")
+                  ->orWhere('catatan_txt', 'ILIKE', "%{$search}%")
+                  ->orWhereHas('barangJadi', fn(Builder $bq) => $bq->where('barang_nm', 'ILIKE', "%{$search}%")->orWhere('barang_cd', 'ILIKE', "%{$search}%"))
+                  ->orWhereHas('details.barang', fn(Builder $dq) => $dq->where('barang_nm', 'ILIKE', "%{$search}%")->orWhere('barang_cd', 'ILIKE', "%{$search}%"))
+                  ->orWhereHas('produksi', fn(Builder $pq) => $pq->where('produksi_no', 'ILIKE', "%{$search}%"));
+            });
+        }
+        if (!empty($filters['pack_tgl'])) {
+            $base->whereDate('pack_tgl', $filters['pack_tgl']);
+        }
+        if (!empty($filters['tgl_dari'])) {
+            $base->whereDate('pack_tgl', '>=', $filters['tgl_dari']);
+        }
+        if (!empty($filters['tgl_sampai'])) {
+            $base->whereDate('pack_tgl', '<=', $filters['tgl_sampai']);
+        }
+
+        return [
+            'ALL'           => (clone $base)->count(),
+            'PENDING_VERIF' => (clone $base)->where('status_cd', 'PENDING_VERIF')->where(fn($q) => $q->whereNull('verif_status')->orWhere('verif_status', '!=', 'REVISI'))->count(),
+            'REVISI'        => (clone $base)->where('verif_status', 'REVISI')->where('status_cd', '!=', 'VOID')->count(),
+            'POSTED'        => (clone $base)->where('status_cd', 'POSTED')->count(),
+            'VOID'          => (clone $base)->where('status_cd', 'VOID')->count(),
         ];
     }
 
@@ -569,6 +635,7 @@ class PackagingService
                 'barang_jadi_id'           => $barangJadiId,
                 'bom_id'                   => $bomId,
                 'produksi_id'              => $prodId,
+                'pakai_id'                 => $pakaiId,
                 'target_karton_qty'        => $targetKarton,
                 'hasil_karton_qty'         => $hasilKarton,
                 'hasil_pack_qty'           => $hasilPack,
@@ -594,7 +661,9 @@ class PackagingService
                 'hpp_finalized_at'         => null,
                 'hpp_finalized_by'         => null,
                 'catatan_txt'              => $data['catatan_txt'] ?? null,
-                'status_cd'                => 'POSTED',
+                'status_cd'                => 'PENDING_VERIF',
+                'verif_status'             => 'PENDING',
+                'selisih_karton'           => 0,
                 'created_by'               => $userName ?? auth()->user()?->name ?? 'System',
                 'updated_by'               => $userName ?? auth()->user()?->name ?? 'System',
             ]);
@@ -606,6 +675,18 @@ class PackagingService
             // (A) Jika ada penarikan sisa pack lalu untuk digabung ke kemas ini (OUT dari Buffer)
             if ($tarikPackLalu > 0) {
                 $runningSaldo = max(0, $runningSaldo - $tarikPackLalu);
+                $originParts = [];
+                if (!empty($bufferStatus['last_pack_no'])) {
+                    $originParts[] = $bufferStatus['last_pack_no'];
+                }
+                if (!empty($bufferStatus['last_pack_tgl'])) {
+                    $originParts[] = Carbon::parse($bufferStatus['last_pack_tgl'])->format('d/m/Y');
+                }
+                if (!empty($bufferStatus['last_shift'])) {
+                    $originParts[] = 'Shift ' . $bufferStatus['last_shift'];
+                }
+                $originSuffix = !empty($originParts) ? (' | Asal: ' . implode(', ', $originParts)) : '';
+
                 DatPackagingBufferLog::create([
                     'barang_jadi_id'   => $barangJadiId,
                     'pack_id'          => $header->pack_id,
@@ -613,7 +694,7 @@ class PackagingService
                     'tipe_transaksi'   => 'OUT',
                     'qty_pack'         => $tarikPackLalu,
                     'saldo_akhir_pack' => $runningSaldo,
-                    'keterangan_txt'   => "Digabungkan ke Pengemasan {$packNo} (Hasil Utama: {$hasilKarton} Karton)",
+                    'keterangan_txt'   => "Digabungkan ke Pengemasan {$packNo} (Hasil Utama: {$hasilKarton} Karton){$originSuffix}",
                     'created_by'       => $userName ?? auth()->user()?->name ?? 'System',
                     'updated_by'       => $userName ?? auth()->user()?->name ?? 'System',
                 ]);
@@ -636,6 +717,18 @@ class PackagingService
             }
 
             // 3. Simpan Detail Konsumsi & Eksekusi Pemotongan Stok Bahan Fisik (Outbound)
+            // Jika sudah tertaut ke BPPB Lini Packaging dari Gudang (pakai_id), bahan yang sudah dikeluarkan
+            // lewat BPPB maupun Floor Stock (Plastik Roll, Lakban, Bumbu) tidak dipotong ganda di sini.
+            $linkedPakaiBarangIds = [];
+            if (!empty($pakaiId)) {
+                $linkedPakaiBarangIds = \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
+                    ->where('deleted_st', false)
+                    ->pluck('barang_id')
+                    ->map(fn($v) => (int) $v)
+                    ->unique()
+                    ->all();
+            }
+
             foreach ($processedDetails as &$dtlData) {
                 // Tentukan gudang sumber bahan yang dipotong
                 $brgTarget = MstBarang::with('jenisBarang')->find($dtlData['barang_id']);
@@ -679,7 +772,57 @@ class PackagingService
                     'updated_by'     => $userName ?? auth()->user()?->name ?? 'System',
                 ]);
 
-                // Potong stok bahan terpakai
+                // Potong stok bahan terpakai (lewati jika sudah ditanggung BPPB Gudang / Floor Stock)
+                $isNonWip = strtoupper((string) ($dtlData['kategori_bahan'] ?? '')) !== 'WIP';
+                $skipStockDeduct = !empty($pakaiId) && (
+                    in_array((int) $dtlData['barang_id'], $linkedPakaiBarangIds, true)
+                    || $isNonWip
+                );
+
+                if ($skipStockDeduct) {
+                    if ($isNonWip && (float) $dtlData['qty_aktual'] > 0) {
+                        // Pastikan BPPB lama (yang dibuat sebelum tabel buffer ada) tercatat IN_BPPB dulu agar sisa tidak 0
+                        if (!empty($pakaiId) && \Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
+                            $hasInLog = \App\Models\Produksi\DatPackagingMaterialBufferLog::where('pakai_id', $pakaiId)
+                                ->where('barang_id', (int) $dtlData['barang_id'])
+                                ->where('tipe_transaksi', 'IN_BPPB')
+                                ->exists();
+                            if (!$hasInLog) {
+                                $bppbQty = (float) \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
+                                    ->where('barang_id', (int) $dtlData['barang_id'])
+                                    ->where('deleted_st', false)
+                                    ->sum('qty_keluar');
+                                if ($bppbQty > 0) {
+                                    \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                                        (int) $dtlData['barang_id'],
+                                        'IN_BPPB',
+                                        $bppbQty,
+                                        (string) $packTgl,
+                                        $pakaiId,
+                                        null,
+                                        $dtlData['satuan_cd'] ?? null,
+                                        "Sinkronisasi awal masuk ruang kemas dari BPPB #{$pakaiId}",
+                                        $userName
+                                    );
+                                }
+                            }
+                        }
+
+                        \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                            (int) $dtlData['barang_id'],
+                            'OUT_PACK',
+                            (float) $dtlData['qty_aktual'],
+                            (string) $packTgl,
+                            $pakaiId,
+                            $header->pack_id,
+                            $dtlData['satuan_cd'] ?? null,
+                            "Pemakaian {$packNo} ({$header->barangJadi?->barang_nm})",
+                            $userName
+                        );
+                    }
+                    continue;
+                }
+
                 $ket = "Konsumsi Pengemasan ({$packNo}): {$dtlData['qty_aktual']} {$dtlData['satuan_cd']} untuk {$hasilKarton} Karton {$header->barangJadi?->barang_nm}";
                 
                 try {
@@ -749,61 +892,147 @@ class PackagingService
                 }
             }
 
-            // 4. OTOMATIS TERCATAT DI MENU "GUDANG -> PEMAKAIAN BAHAN" (AUTO-ISSUANCE)
-            // Memudahkan operasional: Orang gudang tidak perlu input manual, dokumen pengeluaran otomatis terbit!
-            try {
-                $gudangAsalId = !empty($data['gudang_asal_id']) ? (int) $data['gudang_asal_id'] : $gudangId;
-                $gudangObj = MstGudang::find($gudangAsalId);
-                $lokasiPabrik = $gudangObj?->lokasi_pabrik ?? $gudangObj?->gudang_cd ?? 'MFI';
-                $pakaiNo = $this->codeGenerator->generatePakaiNo($packTgl, null, $lokasiPabrik);
-                $targetBarang = MstBarang::find($barangJadiId);
-                $targetBarangNm = $targetBarang?->barang_nm ?? 'BARANG JADI';
+            // 4. Fallback Auto-Issuance BPPB hanya jika belum ditautkan ke BPPB resmi dari Gudang
+            if (empty($pakaiId)) {
+                try {
+                    $gudangAsalId = !empty($data['gudang_asal_id']) ? (int) $data['gudang_asal_id'] : $gudangId;
+                    $gudangObj = MstGudang::find($gudangAsalId);
+                    $lokasiPabrik = $gudangObj?->lokasi_pabrik ?? $gudangObj?->gudang_cd ?? 'MFI';
+                    $pakaiNo = $this->codeGenerator->generatePakaiNo($packTgl, null, $lokasiPabrik);
+                    $targetBarang = MstBarang::find($barangJadiId);
+                    $targetBarangNm = $targetBarang?->barang_nm ?? 'BARANG JADI';
 
-                $pakaiHdr = \App\Models\Gudang\DatPakaiHdr::create([
-                    'pakai_no'         => $pakaiNo,
-                    'pakai_tgl'        => $packTgl,
-                    'gudang_id'        => $gudangAsalId,
-                    'produksi_id'      => $prodId,
-                    'tujuan_pemakaian' => 'PENGEMASAN ' . strtoupper($targetBarangNm),
-                    'catatan_txt'      => "Otomatis terbentuk dari Pengemasan No. {$packNo} ({$hasilKarton} Karton)",
-                    'created_by'       => $userName ?? auth()->user()?->name ?? 'System',
-                    'updated_by'       => $userName ?? auth()->user()?->name ?? 'System',
-                ]);
-
-                foreach ($processedDetails as $dtlData) {
-                    \App\Models\Gudang\DatPakaiDtl::create([
-                        'pakai_id'       => $pakaiHdr->pakai_id,
-                        'barang_id'      => $dtlData['barang_id'],
-                        'batch_no'       => $dtlData['batch_no'] ?: 'BATCH-DEF',
-                        'grade_cd'       => 'A',
-                        'qty_keluar'     => $dtlData['qty_aktual'],
-                        'harga_satuan'   => $dtlData['harga_satuan'],
-                        'total_harga'    => $dtlData['subtotal_nilai'],
-                        'keterangan_txt' => "Konsumsi Pengemasan {$packNo}: {$hasilKarton} Karton {$targetBarangNm}",
-                        'created_by'     => $userName ?? auth()->user()?->name ?? 'System',
-                        'updated_by'     => $userName ?? auth()->user()?->name ?? 'System',
+                    $pakaiHdr = \App\Models\Gudang\DatPakaiHdr::create([
+                        'pakai_no'         => $pakaiNo,
+                        'pakai_tgl'        => $packTgl,
+                        'shift_cd'         => strtoupper((string) ($data['shift'] ?? 'A')),
+                        'gudang_id'        => $gudangAsalId,
+                        'produksi_id'      => $prodId,
+                        'tujuan_pemakaian' => 'PENGEMASAN ' . strtoupper($targetBarangNm),
+                        'catatan_txt'      => "Otomatis terbentuk dari Pengemasan No. {$packNo} ({$hasilKarton} Karton)",
+                        'created_by'       => $userName ?? auth()->user()?->name ?? 'System',
+                        'updated_by'       => $userName ?? auth()->user()?->name ?? 'System',
                     ]);
-                }
 
-                $header->update(['pakai_id' => $pakaiHdr->pakai_id]);
-            } catch (Exception $e) {
-                // Log atau lanjutkan jika tabel gudang memiliki kendala non-fatal
+                    foreach ($processedDetails as $dtlData) {
+                        \App\Models\Gudang\DatPakaiDtl::create([
+                            'pakai_id'       => $pakaiHdr->pakai_id,
+                            'barang_id'      => $dtlData['barang_id'],
+                            'batch_no'       => $dtlData['batch_no'] ?: 'BATCH-DEF',
+                            'grade_cd'       => 'A',
+                            'qty_keluar'     => $dtlData['qty_aktual'],
+                            'harga_satuan'   => $dtlData['harga_satuan'],
+                            'total_harga'    => $dtlData['subtotal_nilai'],
+                            'keterangan_txt' => "Konsumsi Pengemasan {$packNo}: {$hasilKarton} Karton {$targetBarangNm}",
+                            'created_by'     => $userName ?? auth()->user()?->name ?? 'System',
+                            'updated_by'     => $userName ?? auth()->user()?->name ?? 'System',
+                        ]);
+                    }
+
+                    $header->update(['pakai_id' => $pakaiHdr->pakai_id]);
+                } catch (Exception $e) {
+                    // Log atau lanjutkan jika tabel gudang memiliki kendala non-fatal
+                }
             }
 
-            // 5. Tambah Stok Masuk Barang Jadi (FG) ke Gudang FG (Inbound)
-            $ketIn = "Hasil Pengemasan Barang Jadi ({$packNo}) - HPP Rp " . number_format($hppPerKarton, 0, ',', '.') . "/Karton";
-            $this->stokService->addStock(
-                gudangId: $gudangId,
-                barangId: $barangJadiId,
-                batchNo: $batchNo,
-                qty: $hasilKarton,
-                expiredTgl: $expiredTgl,
-                dokumenNo: $packNo,
-                keterangan: $ketIn,
-                hargaSatuan: $hppPerKarton
-            );
-
+            // 5. Stok Barang Jadi (FG) TIDAK langsung masuk di sini.
+            // Stok FG baru masuk ke Gudang FG setelah diverifikasi fisik oleh Admin Gudang (verifikasiPackaging).
             return $header;
+        });
+    }
+
+    /**
+     * Verifikasi penerimaan fisik Barang Jadi (FG) oleh Gudang FG.
+     * Mendukung aksi VERIFIED (dengan koreksi qty terima & pencatatan selisih), REVISI (cek ulang), dan PENDING (batal cek ulang).
+     */
+    public function verifikasiPackaging(int $packId, array $payload, string $verifierName): DatPackagingHdr
+    {
+        return DB::transaction(function () use ($packId, $payload, $verifierName) {
+            $header = DatPackagingHdr::with(['barangJadi', 'gudang'])
+                ->where('pack_id', $packId)
+                ->where('deleted_st', false)
+                ->firstOrFail();
+
+            if ($header->status_cd === 'VOID') {
+                throw new Exception("Dokumen pengemasan {$header->pack_no} sudah dibatalkan (VOID).");
+            }
+
+            if (strtoupper((string) ($header->verif_status ?? '')) === 'VERIFIED' && $header->status_cd === 'POSTED') {
+                throw new Exception("Dokumen pengemasan {$header->pack_no} sudah diverifikasi oleh gudang sebelumnya.");
+            }
+
+            $aksi = strtoupper((string) ($payload['aksi'] ?? 'VERIFIED'));
+            $catatan = isset($payload['catatan']) ? trim((string) $payload['catatan']) : null;
+
+            if ($aksi === 'REVISI') {
+                $header->verif_status = 'REVISI';
+                $header->status_cd = 'PENDING_VERIF';
+                $header->verif_by = $verifierName;
+                $header->verif_at = now();
+                $header->verif_catatan = $catatan ?: 'Diminta cek ulang jumlah karton oleh gudang FG.';
+                $header->updated_by = $verifierName;
+                $header->save();
+            } elseif ($aksi === 'PENDING') {
+                $header->verif_status = 'PENDING';
+                $header->status_cd = 'PENDING_VERIF';
+                $header->verif_by = null;
+                $header->verif_at = null;
+                $header->verif_catatan = null;
+                $header->updated_by = $verifierName;
+                $header->save();
+            } else {
+                $qtySetor = (float) $header->hasil_karton_qty;
+                $qtyTerima = array_key_exists('qty_terima', $payload) && $payload['qty_terima'] !== '' && $payload['qty_terima'] !== null
+                    ? (float) $payload['qty_terima']
+                    : $qtySetor;
+
+                if ($qtyTerima < 0) {
+                    throw new Exception('Qty terima gudang tidak boleh bernilai negatif.');
+                }
+
+                $selisih = round($qtyTerima - $qtySetor, 4);
+
+                $header->verif_status = 'VERIFIED';
+                $header->status_cd = 'POSTED';
+                $header->qty_terima_gudang = $qtyTerima;
+                $header->selisih_karton = $selisih;
+                $header->verif_by = $verifierName;
+                $header->verif_at = now();
+                $header->verif_catatan = $catatan;
+                $header->updated_by = $verifierName;
+                $header->save();
+
+                if ($qtyTerima > 0) {
+                    $ketIn = "Verifikasi Gudang FG ({$header->pack_no}) - HPP Rp " . number_format((float) $header->hpp_per_karton, 0, ',', '.') . "/Karton";
+                    $this->stokService->addStock(
+                        gudangId: (int) $header->gudang_id,
+                        barangId: (int) $header->barang_jadi_id,
+                        batchNo: (string) $header->batch_no,
+                        qty: $qtyTerima,
+                        expiredTgl: $header->expired_tgl ? Carbon::parse($header->expired_tgl)->toDateString() : null,
+                        dokumenNo: (string) $header->pack_no,
+                        keterangan: $ketIn,
+                        hargaSatuan: (float) $header->hpp_per_karton
+                    );
+                }
+
+                // Sinkronkan status BPPB Lini Packaging terkait agar otomatis berubah menjadi POSTED (Selesai Packaging)
+                if (!empty($header->pakai_id)) {
+                    $pakaiHdr = \App\Models\Gudang\DatPakaiHdr::where('pakai_id', $header->pakai_id)
+                        ->where('deleted_st', false)
+                        ->first();
+
+                    if ($pakaiHdr && strtoupper((string) ($pakaiHdr->status_st ?? 'DRAFT')) === 'DRAFT') {
+                        $pakaiHdr->status_st = 'POSTED';
+                        $pakaiHdr->posted_at = now();
+                        $pakaiHdr->posted_by = $verifierName;
+                        $pakaiHdr->updated_by = $verifierName;
+                        $pakaiHdr->save();
+                    }
+                }
+            }
+
+            return $header->fresh(['barangJadi.satuanDasar', 'gudang', 'pemakaian']);
         });
     }
 
@@ -933,23 +1162,57 @@ class PackagingService
                 $header->jurnal_id = null;
             }
 
-            // 1. Tarik kembali stok Barang Jadi (FG) yang sebelumnya ditambah
-            $ketVoidFg = "Pembatalan Pengemasan ({$header->pack_no}): {$reason}";
-            try {
-                $this->stokService->deductStock(
-                    gudangId: $header->gudang_id,
-                    barangId: $header->barang_jadi_id,
-                    batchNo: $header->batch_no,
-                    qty: (float) $header->hasil_karton_qty,
-                    dokumenNo: $header->pack_no,
-                    keterangan: $ketVoidFg
-                );
-            } catch (Exception $e) {
-                throw new Exception("Gagal membatalkan dokumen: Stok barang jadi telah terpakai atau tidak mencukupi untuk ditarik kembali ({$e->getMessage()}).");
+            // 1. Tarik kembali stok Barang Jadi (FG) hanya jika sudah pernah diverifikasi masuk stok gudang
+            if ($header->isVerified()) {
+                $qtyFgVoid = $header->qty_terima_gudang !== null
+                    ? (float) $header->qty_terima_gudang
+                    : (float) $header->hasil_karton_qty;
+                if ($qtyFgVoid > 0) {
+                    $ketVoidFg = "Pembatalan Pengemasan ({$header->pack_no}): {$reason}";
+                    try {
+                        $this->stokService->deductStock(
+                            gudangId: $header->gudang_id,
+                            barangId: $header->barang_jadi_id,
+                            batchNo: $header->batch_no,
+                            qty: $qtyFgVoid,
+                            dokumenNo: $header->pack_no,
+                            keterangan: $ketVoidFg
+                        );
+                    } catch (Exception $e) {
+                        throw new Exception("Gagal membatalkan dokumen: Stok barang jadi telah terpakai atau tidak mencukupi untuk ditarik kembali ({$e->getMessage()}).");
+                    }
+                }
             }
 
-            // 2. Kembalikan stok bahan & WIP yang sebelumnya dipotong
+            // 2. Kembalikan stok bahan & WIP yang sebelumnya dipotong langsung (lewati jika ditanggung BPPB resmi Gudang)
+            $pakaiHdr = $header->pakai_id ? \App\Models\Gudang\DatPakaiHdr::find($header->pakai_id) : null;
+            $isAutoCreatedPakai = $pakaiHdr && str_starts_with((string) ($pakaiHdr->catatan_txt ?? ''), 'Otomatis terbentuk dari Pengemasan');
+            $linkedPakaiBarangIds = (!$isAutoCreatedPakai && $pakaiHdr)
+                ? \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiHdr->pakai_id)->where('deleted_st', false)->pluck('barang_id')->map(fn($v) => (int) $v)->unique()->all()
+                : [];
+
             foreach ($header->details as $dtl) {
+                $isNonWip = strtoupper((string) ($dtl->kategori_bahan ?? '')) !== 'WIP';
+                $wasSkipped = (!$isAutoCreatedPakai && $pakaiHdr) && (
+                    in_array((int) $dtl->barang_id, $linkedPakaiBarangIds, true)
+                    || $isNonWip
+                );
+                if ($wasSkipped) {
+                    if ($isNonWip && (float) $dtl->qty_aktual > 0) {
+                        \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                            (int) $dtl->barang_id,
+                            'VOID_IN',
+                            (float) $dtl->qty_aktual,
+                            now()->format('Y-m-d'),
+                            $header->pakai_id,
+                            $header->pack_id,
+                            $dtl->satuan_cd ?? null,
+                            "Pembatalan Pengemasan {$header->pack_no}",
+                            $userName
+                        );
+                    }
+                    continue;
+                }
                 $ketVoidBahan = "Pengembalian Konsumsi Bahan Batal Packaging ({$header->pack_no})";
                 $this->stokService->addStock(
                     gudangId: $header->gudang_id,
@@ -963,20 +1226,18 @@ class PackagingService
                 );
             }
 
-            // 3. Batalkan Dokumen Pemakaian Gudang yang otomatis terbentuk
-            if ($header->pakai_id) {
-                $pakaiHdr = \App\Models\Gudang\DatPakaiHdr::find($header->pakai_id);
-                if ($pakaiHdr) {
-                    $pakaiHdr->update([
-                        'deleted_st'  => true,
-                        'catatan_txt' => trim($pakaiHdr->catatan_txt . "\n[DIBATALKAN PENGEMASAN]: " . $reason),
-                        'updated_by'  => $userName ?? auth()->user()?->name ?? 'System',
-                    ]);
-                    $pakaiHdr->details()->update([
-                        'deleted_st' => true,
-                        'updated_by' => $userName ?? auth()->user()?->name ?? 'System',
-                    ]);
-                }
+            // 3. Batalkan Dokumen Pemakaian Gudang HANYA jika otomatis terbentuk oleh pengemasan ini
+            // (Jangan hapus BPPB Lini Packaging resmi dari Gudang yang dipakai bersama oleh banyak produk!)
+            if ($isAutoCreatedPakai && $pakaiHdr) {
+                $pakaiHdr->update([
+                    'deleted_st'  => true,
+                    'catatan_txt' => trim($pakaiHdr->catatan_txt . "\n[DIBATALKAN PENGEMASAN]: " . $reason),
+                    'updated_by'  => $userName ?? auth()->user()?->name ?? 'System',
+                ]);
+                $pakaiHdr->details()->update([
+                    'deleted_st' => true,
+                    'updated_by' => $userName ?? auth()->user()?->name ?? 'System',
+                ]);
             }
 
             // 4. Balikkan mutasi buffer sisa pack jika dokumen kemas ini memiliki catatan sisa / tarikan pack
@@ -1031,7 +1292,7 @@ class PackagingService
     /**
      * Mengambil laporan bulanan konsolidasi HPP Pengemasan (Packaging) per Hari (1 s/d 31).
      */
-    public function getMonthlyReport(int $year, int $month, ?int $barangJadiId = null): array
+    public function getMonthlyReport(int $year, int $month, ?int $barangJadiId = null, ?string $pabrikFilter = null, ?string $shiftFilter = null): array
     {
         $startDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $endDate = Carbon::createFromDate($year, $month, 1)->endOfMonth();
@@ -1052,6 +1313,24 @@ class PackagingService
         }
 
         $records = $query->orderBy('pack_tgl', 'asc')->orderBy('pack_id', 'asc')->get();
+
+        $pabrikNorm = strtoupper(trim((string) ($pabrikFilter ?? '')));
+        if (in_array($pabrikNorm, ['MFI', 'BMB'], true)) {
+            $records = $records->filter(function ($r) use ($pabrikNorm) {
+                $gCd = strtoupper((string) ($r->gudang?->gudang_cd ?? ''));
+                $gNm = strtoupper((string) ($r->gudang?->gudang_nm ?? ''));
+                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
+                return $pabrikNorm === 'BMB' ? $isBmb : !$isBmb;
+            });
+        }
+
+        $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
+        if (in_array($shiftNorm, ['A', 'B'], true)) {
+            $records = $records->filter(function ($r) use ($shiftNorm) {
+                $sc = strtoupper(trim((string) ($r->shift ?? '')));
+                return $sc === $shiftNorm || str_contains($sc, $shiftNorm);
+            });
+        }
 
         $monthNames = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1558,9 +1837,9 @@ class PackagingService
     /**
      * Mengambil laporan tahunan konsolidasi HPP Pengemasan (Packaging) per Bulan (Januari s/d Desember).
      */
-    public function getYearlyReport(int $year, ?int $barangJadiId = null): array
+    public function getYearlyReport(int $year, ?int $barangJadiId = null, ?string $pabrikFilter = null, ?string $shiftFilter = null): array
     {
-        $query = DatPackagingHdr::with(['barangJadi'])
+        $query = DatPackagingHdr::with(['barangJadi', 'gudang'])
             ->whereYear('pack_tgl', $year)
             ->where('deleted_st', false)
             ->where('status_cd', 'POSTED');
@@ -1570,6 +1849,24 @@ class PackagingService
         }
 
         $allRecords = $query->orderBy('pack_tgl', 'asc')->get();
+
+        $pabrikNorm = strtoupper(trim((string) ($pabrikFilter ?? '')));
+        if (in_array($pabrikNorm, ['MFI', 'BMB'], true)) {
+            $allRecords = $allRecords->filter(function ($r) use ($pabrikNorm) {
+                $gCd = strtoupper((string) ($r->gudang?->gudang_cd ?? ''));
+                $gNm = strtoupper((string) ($r->gudang?->gudang_nm ?? ''));
+                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
+                return $pabrikNorm === 'BMB' ? $isBmb : !$isBmb;
+            });
+        }
+
+        $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
+        if (in_array($shiftNorm, ['A', 'B'], true)) {
+            $allRecords = $allRecords->filter(function ($r) use ($shiftNorm) {
+                $sc = strtoupper(trim((string) ($r->shift ?? '')));
+                return $sc === $shiftNorm || str_contains($sc, $shiftNorm);
+            });
+        }
 
         $monthNames = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1856,7 +2153,12 @@ class PackagingService
     {
         return DatPackagingHdr::with(['barangJadi.satuanDasar', 'gudang', 'produksi'])
             ->where('deleted_st', false)
-            ->where('status_cd', '!=', 'VOID')
+            ->where(function ($statusQ) use ($selectedPackId) {
+                $statusQ->where('status_cd', 'POSTED');
+                if ($selectedPackId) {
+                    $statusQ->orWhere('pack_id', $selectedPackId);
+                }
+            })
             ->where(function ($q) use ($selectedPackId) {
                 $q->where('is_hpp_final', false)
                   ->orWhereNull('hpp_per_karton')

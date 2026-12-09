@@ -14,6 +14,11 @@ class StoreSupplierRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'cp_nm' => ['nullable', 'string', 'max:100'],
+            'npwp_no' => ['nullable', 'string', 'max:30'],
+            'bank_nm' => ['nullable', 'string', 'max:50'],
+            'rekening_no' => ['nullable', 'string', 'max:40'],
+            'kota_nm' => ['nullable', 'string', 'max:100'],
             'supplier_cd' => [
                 'required',
                 'string',

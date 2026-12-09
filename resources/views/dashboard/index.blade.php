@@ -46,16 +46,17 @@
     <div class="dash-head">
         <div>
             <h1>Dashboard</h1>
-            <p>PT Mirasa Food Industry · Periode {{ $periode }}</p>
+            <p>{{ $namaPabrik ?? 'PT Mirasa Food Industry · Semua pabrik' }} · Periode {{ $periode }}</p>
         </div>
         <form method="GET" class="dash-filter" id="dashFilter">
             <label class="dash-lbl">Dari <input type="date" name="dari" value="{{ $dari }}" max="{{ now()->toDateString() }}"></label>
             <label class="dash-lbl">Sampai <input type="date" name="sampai" value="{{ $sampai }}"></label>
-            @if($bolehProd)
-            <select name="pabrik" title="Berlaku untuk Produksi & HPP">
+            @if($daftarPabrik->isNotEmpty())
+            <select name="pabrik" title="Berlaku untuk Pembelian, Produksi & HPP" onchange="this.form.submit()">
                 <option value="">Semua pabrik</option>
-                <option value="BARAT" @selected($pabrik === 'BARAT')>Pabrik Barat</option>
-                <option value="TIMUR" @selected($pabrik === 'TIMUR')>Pabrik Timur</option>
+                @foreach($daftarPabrik as $p)
+                    <option value="{{ $p->gudang_id }}" @selected((int) $pabrik === (int) $p->gudang_id)>{{ $p->gudang_nm }}</option>
+                @endforeach
             </select>
             @endif
             <button type="submit" class="dash-btn">Terapkan</button>
@@ -117,7 +118,7 @@
         @if($bolehJual)
         <div class="dash-panel">
             <h2>Penjualan {{ $harian ? 'per Hari' : 'per Bulan' }}</h2>
-            <div class="note">Omzet pesanan non-batal, dibedakan PO dan Penjualan Langsung.</div>
+            <div class="note">Omzet pesanan non-batal, dibedakan PO dan Penjualan Langsung. Selalu total semua pabrik (data penjualan belum tercatat per pabrik).</div>
             <div class="dash-chart"><canvas id="chJual"></canvas></div>
         </div>
         @endif

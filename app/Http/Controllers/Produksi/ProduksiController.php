@@ -56,9 +56,9 @@ class ProduksiController extends Controller
             ->get();
 
         $pabrikFilter = strtoupper((string) $request->input('pabrik', 'ALL'));
-        if (in_array($pabrikFilter, ['BARAT', 'MFI'])) {
+        if (in_array($pabrikFilter, ['BARAT', 'MFI'], true)) {
             $pabrikFilter = 'MFI';
-        } elseif (in_array($pabrikFilter, ['TIMUR', 'BMB'])) {
+        } elseif (in_array($pabrikFilter, ['TIMUR', 'BMB', 'CV-BMB', 'BAHTERA'], true)) {
             $pabrikFilter = 'BMB';
         } else {
             $pabrikFilter = 'ALL';
@@ -142,13 +142,21 @@ class ProduksiController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
 
-        $pabrikFilter = strtoupper((string) $request->input('pabrik', 'ALL'));
-        if (in_array($pabrikFilter, ['BARAT', 'MFI'])) {
-            $pabrikFilter = 'MFI';
-        } elseif (in_array($pabrikFilter, ['TIMUR', 'BMB'])) {
+        $pabrikFilter = strtoupper((string) $request->input('pabrik', 'MFI'));
+        if (in_array($pabrikFilter, ['TIMUR', 'BMB', 'CV-BMB', 'BAHTERA'], true)) {
             $pabrikFilter = 'BMB';
         } else {
-            $pabrikFilter = 'ALL';
+            $pabrikFilter = 'MFI';
+        }
+
+        $liniFilter = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        if (!in_array($liniFilter, ['IFM', 'MANUAL'], true)) {
+            $liniFilter = 'ALL';
+        }
+
+        $shiftFilter = strtoupper(trim((string) $request->input('shift', 'ALL')));
+        if (!in_array($shiftFilter, ['A', 'B'], true)) {
+            $shiftFilter = 'ALL';
         }
 
         $monthsList = [
@@ -162,10 +170,14 @@ class ProduksiController extends Controller
         $report = null;
         $yearlyReport = null;
 
+        $pabrikArg = $pabrikFilter;
+        $liniArg = $liniFilter === 'ALL' ? null : $liniFilter;
+        $shiftArg = $shiftFilter === 'ALL' ? null : $shiftFilter;
+
         if ($mode === 'bulanan') {
-            $yearlyReport = $this->produksiService->getYearlyReport($year);
+            $yearlyReport = $this->produksiService->getYearlyReport($year, $pabrikArg, $liniArg, $shiftArg);
         } else {
-            $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikFilter === 'ALL' ? null : $pabrikFilter);
+            $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikArg, $liniArg, $shiftArg);
         }
 
         $gudangList = MstGudang::where('deleted_st', false)
@@ -183,7 +195,9 @@ class ProduksiController extends Controller
             'report',
             'yearlyReport',
             'gudangList',
-            'pabrikFilter'
+            'pabrikFilter',
+            'liniFilter',
+            'shiftFilter'
         ));
     }
 
@@ -1090,8 +1104,18 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
+        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
+        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $lini = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
-        $report = $this->produksiService->getMonthlyReport($year, $month);
+        $report = $this->produksiService->getMonthlyReport(
+            $year,
+            $month,
+            $pabrik,
+            in_array($lini, ['IFM', 'MANUAL'], true) ? $lini : null,
+            in_array($shift, ['A', 'B'], true) ? $shift : null
+        );
 
         $monthsList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1114,8 +1138,18 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
+        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
+        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $lini = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
-        $report = $this->produksiService->getMonthlyReport($year, $month);
+        $report = $this->produksiService->getMonthlyReport(
+            $year,
+            $month,
+            $pabrik,
+            in_array($lini, ['IFM', 'MANUAL'], true) ? $lini : null,
+            in_array($shift, ['A', 'B'], true) ? $shift : null
+        );
 
         $monthsList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -1627,8 +1661,12 @@ class ProduksiController extends Controller
                       ->orWhereHas('gudangTujuan', fn($g) => $g->where('gudang_cd', 'ILIKE', '%BMB%')->orWhere('gudang_nm', 'ILIKE', '%BAHTERA%'))
                       ->orWhere('pakai_no', 'ILIKE', '%BMB%');
                 } else {
-                    $q->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])
-                      ->orWhereNull('lokasi_pabrik');
+                    $q->where(function ($sub) {
+                        $sub->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])
+                            ->orWhereNull('lokasi_pabrik');
+                    })
+                    ->whereDoesntHave('gudangTujuan', fn($g) => $g->where('gudang_cd', 'ILIKE', '%BMB%')->orWhere('gudang_nm', 'ILIKE', '%BAHTERA%'))
+                    ->where('pakai_no', 'NOT ILIKE', '%BMB%');
                 }
             })
             ->orderByDesc('pakai_id')

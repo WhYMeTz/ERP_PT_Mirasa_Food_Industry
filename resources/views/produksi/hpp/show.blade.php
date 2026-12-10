@@ -38,6 +38,8 @@
                     <a href="{{ route('keuangan.jurnal.index', ['search' => $produksi->jurnal->jurnal_no]) }}" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat detail Jurnal Umum Akuntansi">
                         <span>Jurnal: {{ $produksi->jurnal->jurnal_no }}</span>
                     </a>
+                @elseif($produksi->is_hpp_final)
+                    <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.04em;">HPP FINAL</span>
                 @else
                     <span style="background: #fefce8; border: 1px solid #fde047; color: #a16207; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.04em;">DRAFT ESTIMASI</span>
                 @endif
@@ -57,6 +59,10 @@
                     <span>Beri Nomor Batch</span>
                 </button>
             @endif
+            <a href="{{ route('produksi.hpp.terpadu', $produksi->produksi_id) }}" class="btn-print-doc" style="text-decoration: none;" title="Lihat alur HPP terpadu dari bahan baku hingga barang jadi (FG)">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Rincian HPP Terpadu</span>
+            </a>
             <button type="button" onclick="window.print()" class="btn-print-doc">
                 <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Lembar HPP</span>
@@ -86,9 +92,41 @@
                 ? Carbon\Carbon::parse($produksi->produksi_tgl)->addMonths(6)->format('d/m/Y')
                 : Carbon\Carbon::parse($produksi->produksi_tgl)->addYear()->subDay()->format('d/m/Y'));
 
-        $subtotalBahan = (float) ($produksi->total_bahan_nilai ?: ($produksi->singkong_nilai + $produksi->minyak_nilai + $produksi->bumbu_nilai));
+        $subtotalBahan = (float) ($produksi->singkong_nilai + $produksi->minyak_nilai + $produksi->bumbu_nilai);
         $subtotalKemasan = (float) ($produksi->karton_baru_nilai + $produksi->karton_bekas_nilai + $produksi->plastik_hd_nilai + $produksi->lakban_besar_nilai + $produksi->lakban_kecil_nilai + $produksi->tali_rafia_nilai);
         $subtotalEnergiBtkl = (float) ($produksi->cng_nilai + $produksi->tk_total_nilai);
+
+        // Fallback kuantitas fisik dari detail BPPB jika kolom header masih 0 padahal nominal > 0
+        $dispMinyakSawitQty = (float) ($produksi->minyak_sawit_qty ?? 0);
+        $dispMinyakKelapaQty = (float) ($produksi->minyak_kelapa_qty ?? 0);
+        $dispPlastikHdQty = (float) ($produksi->plastik_hd_qty ?? 0);
+        $dispPlastikHdUnit = 'Lbr';
+        if ($produksi->pemakaianBahan && $produksi->pemakaianBahan->details) {
+            foreach ($produksi->pemakaianBahan->details as $pDtl) {
+                $pNmUp = strtoupper((string) ($pDtl->barang?->barang_nm ?? ''));
+                $pQtyVal = (float) ($pDtl->qty_keluar ?? 0);
+                $pSatCd = (string) ($pDtl->barang?->satuan?->satuan_cd ?? $pDtl->satuan_cd ?? '');
+                if ($dispMinyakSawitQty <= 0 && str_contains($pNmUp, 'MINYAK') && !str_contains($pNmUp, 'KELAPA')) {
+                    $dispMinyakSawitQty += $pQtyVal;
+                } elseif ($dispMinyakKelapaQty <= 0 && str_contains($pNmUp, 'MINYAK') && str_contains($pNmUp, 'KELAPA')) {
+                    $dispMinyakKelapaQty += $pQtyVal;
+                } elseif ($dispPlastikHdQty <= 0 && str_contains($pNmUp, 'PLASTIK')) {
+                    $dispPlastikHdQty += $pQtyVal;
+                    if ($pSatCd !== '') {
+                        $dispPlastikHdUnit = ucfirst(strtolower($pSatCd));
+                    }
+                }
+            }
+        }
+        $dispTotalMinyakQty = $dispMinyakSawitQty + $dispMinyakKelapaQty;
+        $dispMinyakRasio = (float) ($produksi->minyak_rasio_persen ?? 0);
+        if ($dispMinyakRasio <= 0 && $dispTotalMinyakQty > 0 && (float) $produksi->total_wip_qty > 0) {
+            $dispMinyakRasio = round(($dispTotalMinyakQty / (float) $produksi->total_wip_qty) * 100, 2);
+        }
+        $dispCngNm3 = (float) ($produksi->cng_m3 ?? $produksi->cng_nm3 ?? 0);
+        if ($dispCngNm3 <= 0 && (float) ($produksi->cng_mmbtu ?? 0) > 0) {
+            $dispCngNm3 = round((float) $produksi->cng_mmbtu * 27.92, 1);
+        }
 
         $totBiaya = (float) $produksi->total_biaya_produksi;
         $totBiayaDirect = (float) ($subtotalBahan + $subtotalKemasan + $subtotalEnergiBtkl);
@@ -109,7 +147,7 @@
                     <span>Lini Produksi Hari Ini ({{ Carbon\Carbon::parse($produksi->produksi_tgl)->format('d/m/Y') }}):</span>
                 </div>
                 <div class="line-split-badge-info">
-                    <span>Lini IFM &amp; Lini Manual &bull; Klik Tab untuk Beralih Rincian Lini</span>
+                    <span>Klik kartu untuk beralih shift / lini</span>
                 </div>
             </div>
 
@@ -217,8 +255,16 @@
 
         {{-- METRIK 3: RENDEMEN PENGGORENGAN (SESUAI JENIS BAHAN MASUK) --}}
         @php
-            $isKupas = (strtoupper($produksi->singkong_tipe ?? '') === 'KUPAS') 
-                || ((float)$produksi->kupasan_qty > 0 && abs((float)$produksi->singkong_qty - (float)$produksi->kupasan_qty) < 0.1);
+            $singkongTipeHpp = strtoupper((string) ($produksi->singkong_tipe ?? ''));
+            $sQtyHpp = (float) ($produksi->singkong_qty ?? 0);
+            $kltQtyHpp = (float) ($produksi->kulitan_qty ?? 0);
+            $kpsQtyHpp = (float) ($produksi->kupasan_qty ?? 0);
+            $isCampur = ($singkongTipeHpp === 'CAMPUR')
+                || ($kltQtyHpp > 0 && $kpsQtyHpp > 0 && $sQtyHpp > 0 && abs($sQtyHpp - $kltQtyHpp) > 0.5 && abs($sQtyHpp - $kpsQtyHpp) > 0.5);
+            $isKupas = !$isCampur && (
+                $singkongTipeHpp === 'KUPAS'
+                || ($kpsQtyHpp > 0 && abs($sQtyHpp - $kpsQtyHpp) < 0.1)
+            );
 
             $rKulit = $produksi->rendemen_kulit_persen;
             $rKupas = $produksi->rendemen_kupas_persen;
@@ -242,7 +288,7 @@
             <div class="executive-stat-card-header">
                 <div>
                     <span class="executive-stat-label" style="color: #64748b;">
-                        {{ $isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit' }}
+                        {{ $isCampur ? 'Rendemen Setara Kulit (Campur)' : ($isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit') }}
                     </span>
                     <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($activeRendemen, 2, ',', '.') }}%
@@ -259,7 +305,9 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                @if($isKupas)
+                @if($isCampur)
+                    <span>Target Kulit: &ge;33% &bull; Setara Kupas: <strong>{{ number_format($rKupas, 2, ',', '.') }}%</strong> (Std: 44–45%)</span>
+                @elseif($isKupas)
                     <span>Target: 44–45% &bull; Setara Rendemen Kulit: <strong>{{ number_format($rKulit, 2, ',', '.') }}%</strong> (Std: &ge;33%)</span>
                 @else
                     <span>Target Standar: <strong>&ge; 33%</strong></span>
@@ -342,17 +390,22 @@
                         $isCampuran = count($gradeGroups) > 1;
                     @endphp
                     <tr>
-                        <td class="label-col">Input Singkong Masuk</td>
-                        <td class="value-col">
-                            <span style="font-weight: 700;">{{ number_format($produksi->singkong_qty, 0, ',', '.') }} kg</span>
-                            @if($produksi->singkong_tipe === 'KUPAS' || (float)$produksi->kupasan_qty > 0)
-                                <span style="font-size: 0.75rem; font-weight: 600; color: #0369a1; margin-left: 0.35rem;">
-                                    (Singkong Kupas &rarr; Setara Kulitan: {{ number_format($produksi->kulitan_qty ?: ($produksi->singkong_qty / 0.711), 0, ',', '.') }} kg / faktor 71,1%)
+                        <td class="label-col" style="vertical-align: top;">Input Singkong Masuk</td>
+                        <td class="value-col" style="vertical-align: top;">
+                            <div style="font-weight: 700; color: #0f172a;">
+                                {{ number_format($produksi->singkong_qty, 0, ',', '.') }} kg
+                                <span style="font-size: 0.75rem; font-weight: 500; color: #64748b; margin-left: 0.25rem;">
+                                    ({{ $isCampur ? 'Campur' : ($isKupas ? 'Singkong Kupas' : 'Singkong Kulit') }})
                                 </span>
-                            @else
-                                <span style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-left: 0.35rem;">
-                                    (Singkong Kulit)
-                                </span>
+                            </div>
+                            @if($isCampur)
+                                <div style="font-size: 0.73rem; color: #64748b; margin-top: 2px;">
+                                    Setara Kulit: {{ number_format($kltQtyHpp, 0, ',', '.') }} kg &bull; Setara Kupas: {{ number_format($kltQtyHpp > 0 ? ($kltQtyHpp * 0.711) : $kpsQtyHpp, 0, ',', '.') }} kg
+                                </div>
+                            @elseif($isKupas)
+                                <div style="font-size: 0.73rem; color: #64748b; margin-top: 2px;">
+                                    Setara Kulitan: {{ number_format($produksi->kulitan_qty ?: ($produksi->singkong_qty / 0.711), 0, ',', '.') }} kg (faktor 71,1%)
+                                </div>
                             @endif
                         </td>
                     </tr>
@@ -361,7 +414,7 @@
                         <td class="label-col">Dokumen Bahan Baku (BPPB)</td>
                         <td class="value-col">
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                                <a href="{{ route('gudang.pemakaian.show', $produksi->pakai_id) }}" style="color: #0f172a; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat Dokumen Pengeluaran Gudang (BPPB)">
+                                <a href="{{ route('gudang.pemakaian.show', $produksi->pakai_id) }}" style="color: #0284c7; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;" title="Lihat Dokumen Pengeluaran Gudang (BPPB)">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                     <span>{{ $produksi->pemakaianBahan->pakai_no }}</span>
                                 </a>
@@ -382,12 +435,10 @@
                         <td class="value-col">
                             <span style="font-weight: 700; color: #0f172a;">{{ number_format($hppBerkoQty, 2, ',', '.') }} kg</span>
                             @if($produksi->berko_persen > 0)
-                                <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.25rem;">({{ number_format($produksi->berko_persen, 1, ',', '.') }}%)</span>
+                                <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.2rem;">({{ number_format($produksi->berko_persen, 1, ',', '.') }}%)</span>
                             @endif
                             @if($hppLengketQty > 0)
-                                <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
-                                    Lengket: {{ number_format($hppLengketQty, 2, ',', '.') }} kg
-                                </div>
+                                <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.35rem;">&bull; Lengket: {{ number_format($hppLengketQty, 2, ',', '.') }} kg</span>
                             @endif
                         </td>
                     </tr>
@@ -478,10 +529,14 @@
                 <span>Kalkulasi Biaya Manufaktur</span>
                 <span class="prod-tab-badge">Rp {{ number_format($produksi->total_biaya_produksi, 0, ',', '.') }}</span>
             </button>
+            @php
+                $visibleAdjLogs = $produksi->visibleAdjustmentLogs();
+                $visibleAdjCount = $visibleAdjLogs ? $visibleAdjLogs->count() : 0;
+            @endphp
             <button type="button" class="prod-tab-btn" data-tab="audit" onclick="switchProdTab('audit', event)">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span>Riwayat Adjustment &amp; Audit</span>
-                <span class="prod-tab-badge">v{{ $produksi->version_no ?? 1 }}</span>
+                <span class="prod-tab-badge">{{ $visibleAdjCount }} Revisi</span>
             </button>
         </div>
 
@@ -639,7 +694,7 @@
         <div id="pane-biaya" class="prod-tab-pane">
             <div class="prod-tab-pane-header">
                 <div class="prod-tab-pane-title">
-                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                     <span>Kalkulasi Komponen Biaya Manufaktur</span>
                 </div>
                 <span style="font-size: 0.775rem; color: #64748b; font-weight: 600;">
@@ -666,14 +721,14 @@
                 <div class="cost-distribution-header">
                     <span class="cost-dist-title">Distribusi Biaya Operasional per Kg WIP (HPP: Rp {{ number_format($produksi->hpp_per_kg, 2, ',', '.') }} / kg)</span>
                 </div>
-                <div class="cost-dist-bar-track">
-                    <div class="cost-dist-segment seg-bahan" style="width: {{ $pctBahan }}%;" title="Bahan Baku: {{ number_format($pctBahan, 1) }}%"></div>
-                    <div class="cost-dist-segment seg-kemasan" style="width: {{ $pctKemasan }}%;" title="Kemasan: {{ number_format($pctKemasan, 1) }}%"></div>
-                    <div class="cost-dist-segment seg-energi" style="width: {{ $pctEnergiBtkl }}%;" title="Energi & BTKL: {{ number_format($pctEnergiBtkl, 1) }}%"></div>
+                <div class="cost-dist-bar-track" style="background: #f1f5f9;">
+                    <div class="cost-dist-segment" style="width: {{ $pctBahan }}%; background: #059669; {{ $pctBahan > 0 ? 'min-width: 6px;' : '' }}" title="Bahan Baku: {{ number_format($pctBahan, 1) }}%"></div>
+                    <div class="cost-dist-segment" style="width: {{ $pctKemasan }}%; background: #0284c7; {{ $pctKemasan > 0 ? 'min-width: 6px;' : '' }}" title="Kemasan: {{ number_format($pctKemasan, 1) }}%"></div>
+                    <div class="cost-dist-segment" style="width: {{ $pctEnergiBtkl }}%; background: #d97706; {{ $pctEnergiBtkl > 0 ? 'min-width: 6px;' : '' }}" title="Energi & BTKL: {{ number_format($pctEnergiBtkl, 1) }}%"></div>
                 </div>
                 <div class="cost-dist-legend-grid">
                     <div class="cost-legend-item">
-                        <span class="cost-legend-dot seg-bahan"></span>
+                        <span class="cost-legend-dot" style="background: #059669;"></span>
                         <div>
                             <span class="cost-legend-label">Bahan Baku Langsung</span>
                             <div class="cost-legend-value">
@@ -683,7 +738,7 @@
                         </div>
                     </div>
                     <div class="cost-legend-item">
-                        <span class="cost-legend-dot seg-kemasan"></span>
+                        <span class="cost-legend-dot" style="background: #0284c7;"></span>
                         <div>
                             <span class="cost-legend-label">Material Kemasan</span>
                             <div class="cost-legend-value">
@@ -693,7 +748,7 @@
                         </div>
                     </div>
                     <div class="cost-legend-item">
-                        <span class="cost-legend-dot seg-energi"></span>
+                        <span class="cost-legend-dot" style="background: #d97706;"></span>
                         <div>
                             <span class="cost-legend-label">Energi &amp; Upah BTKL</span>
                             <div class="cost-legend-value">
@@ -705,6 +760,7 @@
                 </div>
             </div>
 
+            @php $costRowNo = 0; @endphp
             <div style="border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03); margin-top: 1rem;">
                 <div style="overflow-x: auto;">
                     <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; table-layout: fixed;">
@@ -725,18 +781,18 @@
                                 </td>
                             </tr>
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">1</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>Singkong Mentah</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['singkong']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['singkong']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['singkong']) }}</span>
                                     @endif
                                     @if(!empty($gradeGroups))
                                         @if($isCampuran)
-                                            <span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 0.675rem; font-weight: 800; padding: 0.15rem 0.45rem; border-radius: 4px; vertical-align: middle; margin-left: 0.35rem;">CAMPURAN (MIX)</span>
+                                            <span style="display: inline-block; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; font-size: 0.675rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; vertical-align: middle; margin-left: 0.3rem;">CAMPURAN</span>
                                         @else
                                             @foreach($gradeGroups as $gName => $gQty)
-                                                <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 4px; vertical-align: middle; margin-left: 0.35rem;">{{ $gName }}</span>
+                                                <span style="display: inline-block; background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 4px; vertical-align: middle; margin-left: 0.3rem;">{{ $gName }}</span>
                                             @endforeach
                                         @endif
                                     @endif
@@ -760,52 +816,62 @@
                                     Rp {{ number_format($produksi->singkong_nilai, 0, ',', '.') }}
                                 </td>
                             </tr>
+                            @if($dispMinyakSawitQty > 0 || (float) $produksi->minyak_nilai > 0)
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">2</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>Minyak Goreng Sawit</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['minyak']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['minyak']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['minyak']) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
-                                    {{ number_format($produksi->minyak_sawit_qty, 1, ',', '.') }} kg
-                                    <span style="font-size: 0.725rem; color: #0284c7; margin-left: 0.35rem; font-weight: 600;">(Rasio: {{ number_format($produksi->minyak_rasio_persen, 2, ',', '.') }}%)</span>
+                                    @if($dispMinyakSawitQty > 0)
+                                        {{ number_format($dispMinyakSawitQty, 1, ',', '.') }} kg
+                                        @if($dispMinyakRasio > 0)
+                                            <span style="font-size: 0.725rem; color: #64748b; margin-left: 0.35rem; font-weight: 600;">(Rasio: {{ number_format($dispMinyakRasio, 2, ',', '.') }}%)</span>
+                                        @endif
+                                    @else
+                                        <span style="color: #64748b;">Sesuai BPPB</span>
+                                    @endif
                                 </td>
                                 <td style="text-align: right; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #475569; font-variant-numeric: tabular-nums;">
-                                    {{ $produksi->minyak_sawit_qty > 0 ? 'Rp ' . number_format($produksi->minyak_nilai / $produksi->minyak_sawit_qty, 0, ',', '.') . ' / kg' : '-' }}
+                                    {{ $dispMinyakSawitQty > 0 ? 'Rp ' . number_format($produksi->minyak_nilai / $dispMinyakSawitQty, 0, ',', '.') . ' / kg' : '-' }}
                                 </td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; padding: 0.65rem 0.85rem; font-variant-numeric: tabular-nums;">
                                     Rp {{ number_format($produksi->minyak_nilai, 0, ',', '.') }}
                                 </td>
                             </tr>
-                            @if((float)($produksi->minyak_kelapa_qty ?? 0) > 0)
+                            @endif
+                            @if($dispMinyakKelapaQty > 0)
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">-</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">Minyak Goreng Kelapa (Barco)</td>
-                                <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">{{ number_format($produksi->minyak_kelapa_qty, 1, ',', '.') }} kg</td>
+                                <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">{{ number_format($dispMinyakKelapaQty, 1, ',', '.') }} kg</td>
                                 <td style="text-align: right; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #475569;">-</td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; padding: 0.65rem 0.85rem;">-</td>
                             </tr>
                             @endif
+                            @if((float) $produksi->bumbu_nilai > 0 || (float) ($produksi->bumbu_qty ?? 0) > 0)
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">3</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>Bumbu &amp; Perenyah</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['bumbu']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['bumbu']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['bumbu']) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
-                                    Garam, bumbu racik &amp; bahan perenyah
+                                    Garam, bumbu racik &amp; bahan perenyah {{ (float) ($produksi->bumbu_qty ?? 0) > 0 ? '(' . number_format($produksi->bumbu_qty, 1, ',', '.') . ' kg)' : '' }}
                                 </td>
                                 <td style="text-align: right; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #64748b; font-size: 0.775rem;">
-                                    Sesuai BPPB
+                                    {{ (float) ($produksi->bumbu_qty ?? 0) > 0 ? 'Rp ' . number_format($produksi->bumbu_nilai / $produksi->bumbu_qty, 0, ',', '.') . ' / kg' : 'Sesuai BPPB' }}
                                 </td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; padding: 0.65rem 0.85rem; font-variant-numeric: tabular-nums;">
                                     Rp {{ number_format($produksi->bumbu_nilai, 0, ',', '.') }}
                                 </td>
                             </tr>
+                            @endif
                             <tr style="background: #f8fafc; font-weight: 700; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
                                 <td colspan="4" style="text-align: right; padding: 0.65rem 0.85rem; color: #047857; font-size: 0.8rem; letter-spacing: 0.02em; border-right: 1px solid #e2e8f0;">
                                     SUBTOTAL BAHAN BAKU LANGSUNG:
@@ -821,12 +887,15 @@
                                     B. BIAYA KEMASAN &amp; MATERIAL PACKING (PACKAGING MATERIALS)
                                 </td>
                             </tr>
+                            @php $kemasanShownCount = 0; @endphp
+                            @if((float) ($produksi->karton_baru_nilai ?? 0) > 0 || (float) ($produksi->karton_baru_qty ?? 0) > 0)
+                            @php $kemasanShownCount++; @endphp
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">4</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>{{ $isIfm ? 'Karton Baru IFM' : 'Karton Baru' }}</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['karton_baru']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['karton_baru']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['karton_baru']) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
@@ -839,12 +908,15 @@
                                     Rp {{ number_format($produksi->karton_baru_nilai, 0, ',', '.') }}
                                 </td>
                             </tr>
+                            @endif
+                            @if((float) ($produksi->karton_bekas_nilai ?? 0) > 0 || (float) ($produksi->karton_bekas_qty ?? 0) > 0)
+                            @php $kemasanShownCount++; @endphp
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">5</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>{{ $isIfm ? 'Karton Puteran IFM' : 'Karton Reject / Rusak (Ex-IFM)' }}</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['karton_bekas']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['karton_bekas']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['karton_bekas']) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
@@ -857,35 +929,40 @@
                                     Rp {{ number_format($produksi->karton_bekas_nilai, 0, ',', '.') }}
                                 </td>
                             </tr>
+                            @endif
+                            @if((float) ($produksi->plastik_hd_nilai ?? 0) > 0 || $dispPlastikHdQty > 0)
+                            @php $kemasanShownCount++; @endphp
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">6</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>Plastik HD 90x100</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['plastik_hd']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['plastik_hd']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['plastik_hd']) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
-                                    Plastik inner pelindung karton {{ (float) ($produksi->plastik_hd_qty ?? 0) > 0 ? '(' . number_format($produksi->plastik_hd_qty, 0, ',', '.') . ' Lbr)' : '' }}
+                                    Plastik inner pelindung karton {{ $dispPlastikHdQty > 0 ? '(' . number_format($dispPlastikHdQty, 0, ',', '.') . ' ' . $dispPlastikHdUnit . ')' : '' }}
                                 </td>
                                 <td style="text-align: right; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #475569; font-variant-numeric: tabular-nums;">
-                                    {{ ((float)($produksi->plastik_hd_qty ?? 0) > 0 && $produksi->plastik_hd_nilai > 0) ? 'Rp ' . number_format($produksi->plastik_hd_nilai / $produksi->plastik_hd_qty, 0, ',', '.') : '-' }}
+                                    {{ ($dispPlastikHdQty > 0 && $produksi->plastik_hd_nilai > 0) ? 'Rp ' . number_format($produksi->plastik_hd_nilai / $dispPlastikHdQty, 0, ',', '.') : '-' }}
                                 </td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; padding: 0.65rem 0.85rem; font-variant-numeric: tabular-nums;">
                                     Rp {{ number_format($produksi->plastik_hd_nilai, 0, ',', '.') }}
                                 </td>
                             </tr>
+                            @endif
                             @php
                                 $lakbanLots = array_unique(array_merge($produksi->bahan_baku_batch_map['lakban_besar'] ?? [], $produksi->bahan_baku_batch_map['lakban_kecil'] ?? []));
                                 $totLakbanNilai = $produksi->lakban_besar_nilai + $produksi->lakban_kecil_nilai;
                             @endphp
                             @if($totLakbanNilai > 0 || (float)($produksi->lakban_besar_qty ?? 0) > 0)
+                            @php $kemasanShownCount++; @endphp
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">7</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>Lakban Besar &amp; Kecil</span>
                                     @if(!empty($lakbanLots))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $lakbanLots) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $lakbanLots) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">Isolasi perekat penutup karton</td>
@@ -894,17 +971,23 @@
                             </tr>
                             @endif
                             @if((float)($produksi->tali_rafia_nilai ?? 0) > 0 || (float)($produksi->tali_rafia_qty ?? 0) > 0)
+                            @php $kemasanShownCount++; @endphp
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0;">8</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     <span>Tali Rafia</span>
                                     @if(!empty($produksi->bahan_baku_batch_map['tali_rafia']))
-                                        <span class="chip-batch-badge" style="font-size: 0.68rem; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['tali_rafia']) }}</span>
+                                        <span style="display: inline-block; font-size: 0.68rem; font-family: ui-monospace, monospace; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; vertical-align: middle;">Batch: {{ implode(', ', $produksi->bahan_baku_batch_map['tali_rafia']) }}</span>
                                     @endif
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">Pengikat packing karton</td>
                                 <td style="text-align: right; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #475569;">-</td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; padding: 0.65rem 0.85rem; font-variant-numeric: tabular-nums;">Rp {{ number_format($produksi->tali_rafia_nilai, 0, ',', '.') }}</td>
+                            </tr>
+                            @endif
+                            @if($kemasanShownCount === 0)
+                            <tr style="border-bottom: 1px solid #e2e8f0;">
+                                <td colspan="5" style="padding: 0.65rem 0.85rem; color: #94a3b8; font-style: italic; font-size: 0.8rem;">Tidak ada pemakaian material kemasan pada shift ini.</td>
                             </tr>
                             @endif
                             <tr style="background: #f8fafc; font-weight: 700; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
@@ -923,19 +1006,19 @@
                                 </td>
                             </tr>
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">9</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     Gas Alam (CNG)
                                 </td>
                                 <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
-                                    <div><strong>{{ number_format($produksi->cng_mmbtu, 3, ',', '.') }} MMBTU</strong> (Volume: {{ number_format($produksi->cng_m3, 1, ',', '.') }} Nm³)</div>
+                                    <div><strong>{{ number_format($produksi->cng_mmbtu, 3, ',', '.') }} MMBTU</strong> <span style="color: #64748b;">(Volume: {{ number_format($dispCngNm3, 1, ',', '.') }} Nm³)</span></div>
                                     @if(($produksi->cng_kurs_jisdor ?? 0) > 0 || ($produksi->cng_tarif_usd ?? 0) > 0)
                                         <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.25rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                                             @if(($produksi->cng_tarif_usd ?? 0) > 0)
-                                                <span style="background: #f1f5f9; padding: 0.1rem 0.35rem; border-radius: 3px; border: 1px solid #e2e8f0;">Kontrak: ${{ number_format($produksi->cng_tarif_usd, 2, ',', '.') }}/MMBTU</span>
+                                                <span style="background: #f8fafc; color: #334155; padding: 0.1rem 0.4rem; border-radius: 4px; border: 1px solid #e2e8f0;">Kontrak: ${{ number_format($produksi->cng_tarif_usd, 2, ',', '.') }}/MMBTU</span>
                                             @endif
                                             @if(($produksi->cng_kurs_jisdor ?? 0) > 0)
-                                                <span style="background: #ecfdf5; color: #047857; padding: 0.1rem 0.35rem; border-radius: 3px; border: 1px solid #a7f3d0; font-weight: 600;">JISDOR: Rp {{ number_format($produksi->cng_kurs_jisdor, 0, ',', '.') }}/$</span>
+                                                <span style="background: #f8fafc; color: #334155; padding: 0.1rem 0.4rem; border-radius: 4px; border: 1px solid #e2e8f0; font-weight: 600;">JISDOR: Rp {{ number_format($produksi->cng_kurs_jisdor, 0, ',', '.') }}/$</span>
                                             @endif
                                         </div>
                                     @endif
@@ -948,7 +1031,7 @@
                                 </td>
                             </tr>
                             <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">10</td>
+                                <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ ++$costRowNo }}</td>
                                 <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                     Upah Tenaga Kerja Langsung (BTKL)
                                 </td>
@@ -990,193 +1073,205 @@
         <div id="pane-audit" class="prod-tab-pane">
             <div class="prod-tab-pane-header">
                 <div class="prod-tab-pane-title">
-                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #64748b;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Riwayat Adjustment &amp; Audit Trail HPP</span>
-                    <span class="badge-version">
-                        v{{ $produksi->version_no ?? 1 }}
+                    <span class="badge-version" style="background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">
+                        {{ $visibleAdjCount }} Revisi
                     </span>
-                    <span style="font-size: 0.72rem; font-weight: 700; color: #065f46; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 0.15rem 0.5rem; border-radius: 4px; font-family: ui-monospace, monospace;">
+                    <span style="font-size: 0.72rem; font-weight: 600; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; padding: 0.15rem 0.5rem; border-radius: 4px; font-family: ui-monospace, monospace;">
                         Batch WIP: {{ $produksi->batch_wip_no ?: Carbon\Carbon::parse($produksi->produksi_tgl)->format('d m Y') }}
                     </span>
                     @if($produksi->pemakaianBahan)
-                        <span style="font-size: 0.72rem; font-weight: 700; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.15rem 0.5rem; border-radius: 4px; font-family: ui-monospace, monospace;">
+                        <span style="font-size: 0.72rem; font-weight: 600; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; padding: 0.15rem 0.5rem; border-radius: 4px; font-family: ui-monospace, monospace;">
                             BPPB: {{ $produksi->pemakaianBahan->pakai_no }}
                         </span>
                     @endif
                 </div>
-                <span style="font-size: 0.775rem; color: #64748b; font-weight: 600;">
+                <span style="font-size: 0.775rem; color: #64748b; font-weight: 500;">
                     Catatan audit revisi nilai kalkulasi biaya produksi harian
                 </span>
             </div>
 
             <div style="overflow-x: auto;">
-                <table class="table-enterprise">
+                <table class="table-enterprise" style="width: 100%; border-collapse: collapse;">
                     <thead>
-                        <tr>
-                            <th rowspan="2" style="width: 135px; vertical-align: middle;">No. Berita Acara</th>
-                            <th rowspan="2" style="width: 105px; vertical-align: middle;">Tanggal</th>
-                            <th rowspan="2" style="width: 105px; vertical-align: middle;">Komponen</th>
-                            <th rowspan="2" style="width: 190px; vertical-align: middle;">Perubahan Biaya Total</th>
-                            <th colspan="3" class="audit-col-header-group">Harga Pokok Produksi (HPP / Kg)</th>
-                            <th rowspan="2" style="vertical-align: middle;">Alasan &amp; Rincian Perubahan</th>
-                            <th rowspan="2" style="width: 135px; vertical-align: middle;">Operator</th>
-                        </tr>
-                        <tr>
-                            <th class="audit-sub-th th-awal" style="width: 140px; text-align: right;">HPP Awal (Sebelum)</th>
-                            <th class="audit-sub-th th-akhir" style="width: 140px; text-align: right;">HPP Akhir (Revisi)</th>
-                            <th class="audit-sub-th th-selisih" style="width: 130px; text-align: right;">Selisih Dampak</th>
+                        <tr style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0;">
+                            <th style="width: 16%; padding: 0.7rem 0.9rem; text-align: left; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">No. Berita Acara &amp; Waktu</th>
+                            <th style="width: 9%; padding: 0.7rem 0.6rem; text-align: center; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">Komponen</th>
+                            <th style="width: 18%; padding: 0.7rem 0.75rem; text-align: right; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">Perubahan Biaya Total</th>
+                            <th style="width: 18%; padding: 0.7rem 0.75rem; text-align: right; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">HPP / Kg (Revisi)</th>
+                            <th style="width: 17%; padding: 0.7rem 0.75rem; text-align: left; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">Alasan Penyesuaian</th>
+                            <th style="width: 12%; padding: 0.7rem 0.75rem; text-align: left; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">Operator</th>
+                            <th style="width: 10%; padding: 0.7rem 0.9rem; text-align: center; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">Rincian</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($produksi->visibleAdjustmentLogs() as $log)
+                        @forelse($produksi->visibleAdjustmentLogs() as $logIdx => $log)
                             @php
-                                $isNaik = (float) $log->selisih_hpp > 0;
-                                $isTurun = (float) $log->selisih_hpp < 0;
-                                $isBiayaNaik = (float) $log->selisih_biaya >= 0;
-
-                                $kategori = strtoupper(trim($log->kategori_komponen ?? ''));
-                                $badgeClass = match($kategori) {
-                                    'KEMASAN' => 'badge-komp-kemasan',
-                                    'BBL' => 'badge-komp-bbl',
-                                    'UTILITAS' => 'badge-komp-utilitas',
-                                    'TK' => 'badge-komp-tk',
-                                    default => 'badge-komp-default'
-                                };
+                                $selisihHpp = (float) ($log->selisih_hpp ?? 0);
+                                $selisihBiaya = (float) ($log->selisih_biaya ?? 0);
+                                $isHppNaik = $selisihHpp > 0.005;
+                                $isHppTurun = $selisihHpp < -0.005;
+                                $isBiayaNaik = $selisihBiaya > 0.5;
+                                $isBiayaTurun = $selisihBiaya < -0.5;
 
                                 $alasanText = $log->alasan_txt ?? '-';
-                                // Bersihkan tag [Ref: ...] jika ada pada data lama
                                 $cleanAlasan = trim(preg_replace('/\[Ref:\s*[^\]]+\]\s*/i', '', $alasanText));
                                 if (empty($cleanAlasan)) {
                                     $cleanAlasan = $alasanText;
                                 }
-                            @endphp
-                            <tr>
-                                <td>
-                                    <div class="audit-doc-badge">
-                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>{{ $log->adj_no }}</span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="audit-date-box">
-                                        <span class="audit-date-main">{{ Carbon\Carbon::parse($log->adj_tgl)->format('d/m/Y') }}</span>
-                                        <span class="audit-date-time">{{ $log->created_at?->format('H:i') }} WIB</span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="badge-audit-komponen {{ $badgeClass }}">
-                                        {{ $log->kategori_komponen }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="audit-val-card" style="min-width: 175px;">
-                                        <div class="audit-val-row">
-                                            <span class="audit-val-lbl">Sebelum:</span>
-                                            <span class="audit-val-before">Rp {{ number_format($log->total_biaya_sebelum, 0, ',', '.') }}</span>
-                                        </div>
-                                        <div class="audit-val-row">
-                                            <span class="audit-val-lbl">Sesudah:</span>
-                                            <span class="audit-val-after">Rp {{ number_format($log->total_biaya_sesudah, 0, ',', '.') }}</span>
-                                        </div>
-                                        <div class="audit-val-badge {{ $isBiayaNaik ? 'badge-diff-plus' : 'badge-diff-minus' }}">
-                                            {{ $isBiayaNaik ? '▲ +' : '▼ -' }}Rp {{ number_format(abs($log->selisih_biaya), 0, ',', '.') }}
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="audit-cell-hpp-awal">
-                                    Rp {{ number_format($log->hpp_sebelum, 2, ',', '.') }}
-                                </td>
-                                <td class="audit-cell-hpp-akhir">
-                                    Rp {{ number_format($log->hpp_sesudah, 2, ',', '.') }}
-                                </td>
-                                <td class="audit-cell-selisih">
-                                    <span class="audit-selisih-pill {{ $isNaik ? 'pill-naik' : ($isTurun ? 'pill-turun' : 'pill-netral') }}">
-                                        {{ $isNaik ? '▲ +' : ($isTurun ? '▼ -' : '') }}Rp {{ number_format(abs($log->selisih_hpp), 2, ',', '.') }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="audit-reason-title">{{ $cleanAlasan }}</div>
-                                    @if(!empty($log->perubahan_field_json))
-                                        <div class="audit-details-panel">
-                                            <div class="audit-details-caption">Rincian Perubahan Item:</div>
-                                            <div class="audit-details-list">
-                                                @foreach($log->perubahan_field_json as $fKey => $fVal)
-                                                    @php
-                                                        $isStock = isset($fVal['type']) && $fVal['type'] === 'STOCK_DEDUCTION';
-                                                        $isQty = isset($fVal['type']) && $fVal['type'] === 'QUANTITY';
-                                                        $oldVal = (float)($fVal['old'] ?? 0);
-                                                        $newVal = (float)($fVal['new'] ?? 0);
-                                                        $delta = $newVal - $oldVal;
 
-                                                        $fKeyLower = strtolower($fKey);
-                                                        $batchMap = $produksi->bahan_baku_batch_map ?? [];
-                                                        $matchedBatches = [];
-                                                        if (str_contains($fKeyLower, 'singkong')) {
-                                                            $matchedBatches = $batchMap['singkong'] ?? [];
-                                                        } elseif (str_contains($fKeyLower, 'minyak')) {
-                                                            $matchedBatches = $batchMap['minyak'] ?? [];
-                                                        } elseif (str_contains($fKeyLower, 'bumbu')) {
-                                                            $matchedBatches = $batchMap['bumbu'] ?? [];
-                                                        } elseif (str_contains($fKeyLower, 'karton_baru')) {
-                                                            $matchedBatches = $batchMap['karton_baru'] ?? [];
-                                                        } elseif (str_contains($fKeyLower, 'karton_bekas')) {
-                                                            $matchedBatches = $batchMap['karton_bekas'] ?? [];
-                                                        } elseif (str_contains($fKeyLower, 'plastik')) {
-                                                            $matchedBatches = $batchMap['plastik_hd'] ?? [];
-                                                        } elseif (str_contains($fKeyLower, 'lakban')) {
-                                                            $matchedBatches = array_merge($batchMap['lakban_besar'] ?? [], $batchMap['lakban_kecil'] ?? []);
-                                                        } elseif (str_contains($fKeyLower, 'rafia')) {
-                                                            $matchedBatches = $batchMap['tali_rafia'] ?? [];
-                                                        }
-                                                    @endphp
-                                                    @if($isStock)
-                                                        <div class="audit-change-chip" style="background: #f0fdf4; border-color: #86efac; color: #166534;">
-                                                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                                                            <span class="chip-name"><strong>{{ $fVal['label'] ?? $fKey }}</strong>:</span>
-                                                            <span class="chip-new" style="color: #15803d; font-weight: 700;">{{ $fVal['new'] }}</span>
-                                                        </div>
-                                                    @else
-                                                        <div class="audit-change-chip">
-                                                            <span class="chip-name">{{ $fVal['label'] ?? $fKey }}</span>
-                                                            @if(!empty($matchedBatches))
-                                                                <span class="chip-batch-badge" title="No. Batch Bahan Baku Pemakaian">
-                                                                    Batch: {{ implode(', ', $matchedBatches) }}
-                                                                </span>
-                                                            @endif
-                                                            <span class="chip-old">
-                                                                {{ $isQty ? number_format($oldVal, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($oldVal, 0, ',', '.') }}
-                                                            </span>
-                                                            <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #94a3b8;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                                                            <span class="chip-new">
-                                                                {{ $isQty ? number_format($newVal, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($newVal, 0, ',', '.') }}
-                                                            </span>
-                                                            @if($delta != 0)
-                                                                <span class="chip-delta {{ $delta > 0 ? 'pos' : 'neg' }}">
-                                                                    ({{ $delta > 0 ? '+' : '' }}{{ $isQty ? number_format($delta, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($delta, 0, ',', '.') }})
-                                                                </span>
-                                                            @endif
-                                                        </div>
-                                                    @endif
-                                                @endforeach
-                                            </div>
+                                $filteredChanges = [];
+                                if (!empty($log->perubahan_field_json) && is_array($log->perubahan_field_json)) {
+                                    foreach ($log->perubahan_field_json as $fKey => $fVal) {
+                                        $isStock = isset($fVal['type']) && $fVal['type'] === 'STOCK_DEDUCTION';
+                                        $isQtyItem = isset($fVal['type']) && $fVal['type'] === 'QUANTITY';
+                                        $oldV = (float) ($fVal['old'] ?? 0);
+                                        $newV = (float) ($fVal['new'] ?? 0);
+                                        $minDiff = $isQtyItem ? 0.01 : 1.0;
+                                        if ($isStock || abs($newV - $oldV) >= $minDiff) {
+                                            $filteredChanges[$fKey] = $fVal;
+                                        }
+                                    }
+                                }
+                                $detailRowId = 'audit-item-detail-' . ($log->adj_id ?? $logIdx);
+                            @endphp
+                            <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 0.85rem 0.9rem; vertical-align: middle;">
+                                    <div style="font-family: ui-monospace, monospace; font-size: 0.8rem; font-weight: 700; color: #0f172a; white-space: nowrap;">{{ $log->adj_no }}</div>
+                                    <div style="margin-top: 0.18rem; font-size: 0.72rem; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                                        {{ Carbon\Carbon::parse($log->adj_tgl)->format('d/m/Y') }} &bull; {{ $log->created_at?->format('H:i') }} WIB
+                                    </div>
+                                </td>
+                                <td style="padding: 0.85rem 0.6rem; text-align: center; vertical-align: middle;">
+                                    <span style="display: inline-block; font-size: 0.7rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 0.15rem 0.5rem; border-radius: 4px;">
+                                        {{ $log->kategori_komponen ?: 'MULTI' }}
+                                    </span>
+                                </td>
+                                <td style="padding: 0.85rem 0.75rem; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums;">
+                                    <div style="font-size: 0.84rem; font-weight: 700; color: #0f172a; white-space: nowrap;">
+                                        Rp {{ number_format($log->total_biaya_sesudah, 0, ',', '.') }}
+                                    </div>
+                                    @if($isBiayaNaik || $isBiayaTurun)
+                                        <div style="font-size: 0.71rem; color: #64748b; margin-top: 0.12rem;">
+                                            Dari Rp {{ number_format($log->total_biaya_sebelum, 0, ',', '.') }}
+                                            (<span style="font-weight: 700; color: {{ $isBiayaNaik ? '#b91c1c' : '#047857' }};">{{ $isBiayaNaik ? '+' : '-' }}Rp {{ number_format(abs($selisihBiaya), 0, ',', '.') }}</span>)
                                         </div>
+                                    @else
+                                        <div style="font-size: 0.71rem; color: #94a3b8; margin-top: 0.12rem;">Tidak berubah</div>
                                     @endif
                                 </td>
-                                <td>
-                                    <div class="audit-operator-box">
-                                        <div class="audit-operator-avatar">
-                                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                <td style="padding: 0.85rem 0.75rem; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums;">
+                                    <div style="font-size: 0.84rem; font-weight: 700; color: #0f172a; white-space: nowrap;">
+                                        Rp {{ number_format($log->hpp_sesudah, 2, ',', '.') }}
+                                    </div>
+                                    @if($isHppNaik || $isHppTurun)
+                                        <div style="font-size: 0.71rem; color: #64748b; margin-top: 0.12rem;">
+                                            Dari Rp {{ number_format($log->hpp_sebelum, 2, ',', '.') }}
+                                            (<span style="font-weight: 700; color: {{ $isHppNaik ? '#b91c1c' : '#047857' }};">{{ $isHppNaik ? '+' : '-' }}Rp {{ number_format(abs($selisihHpp), 2, ',', '.') }}</span>)
                                         </div>
-                                        <div>
-                                            <div class="audit-operator-name">{{ $log->created_by ?? 'System' }}</div>
-                                            <div class="audit-operator-sub">{{ $log->role_cd ? str_replace('_', ' ', $log->role_cd) : 'Petugas Revisi' }}</div>
-                                        </div>
+                                    @else
+                                        <div style="font-size: 0.71rem; color: #94a3b8; margin-top: 0.12rem;">Tidak berubah</div>
+                                    @endif
+                                </td>
+                                <td style="padding: 0.85rem 0.75rem; vertical-align: middle;">
+                                    <div style="font-size: 0.8125rem; font-weight: 600; color: #0f172a; line-height: 1.4;">
+                                        {{ $cleanAlasan }}
                                     </div>
                                 </td>
+                                <td style="padding: 0.85rem 0.75rem; vertical-align: middle;">
+                                    <div style="font-size: 0.79rem; font-weight: 600; color: #0f172a;">{{ $log->created_by ?? 'System' }}</div>
+                                    <div style="font-size: 0.69rem; color: #64748b; margin-top: 0.1rem;">{{ $log->role_cd ? str_replace('_', ' ', $log->role_cd) : 'Petugas Revisi' }}</div>
+                                </td>
+                                <td style="padding: 0.85rem 0.9rem; text-align: center; vertical-align: middle;">
+                                    @if(!empty($filteredChanges))
+                                        <button type="button"
+                                                onclick="(function(btn){ var row = document.getElementById('{{ $detailRowId }}'); if (!row) return; var open = row.style.display === 'table-row'; row.style.display = open ? 'none' : 'table-row'; btn.style.background = open ? '#ffffff' : '#0f172a'; btn.style.color = open ? '#0f172a' : '#ffffff'; btn.style.borderColor = open ? '#cbd5e1' : '#0f172a'; var svg = btn.querySelector('svg'); if (svg) svg.style.transform = open ? 'rotate(0deg)' : 'rotate(180deg)'; })(this)"
+                                                style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.32rem 0.65rem; font-size: 0.75rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;">
+                                            <span>{{ count($filteredChanges) }} Item</span>
+                                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="transition: transform 0.15s ease;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </button>
+                                    @else
+                                        <span style="font-size: 0.75rem; color: #94a3b8;">&mdash;</span>
+                                    @endif
+                                </td>
                             </tr>
+                            @if(!empty($filteredChanges))
+                                <tr id="{{ $detailRowId }}" style="display: none; background: #f8fafc; border-bottom: 1.5px solid #e2e8f0;">
+                                    <td colspan="7" style="padding: 0.75rem 1rem 0.9rem 1rem;">
+                                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;">
+                                            <table style="width: 100%; border-collapse: collapse; font-size: 0.79rem;">
+                                                <thead>
+                                                    <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.03em;">
+                                                        <th style="padding: 0.45rem 0.85rem; text-align: left; font-weight: 700; width: 44%;">Rincian Item yang Disesuaikan ({{ count($filteredChanges) }})</th>
+                                                        <th style="padding: 0.45rem 0.85rem; text-align: right; font-weight: 700; width: 19%;">Nilai Sebelum</th>
+                                                        <th style="padding: 0.45rem 0.85rem; text-align: right; font-weight: 700; width: 19%;">Nilai Sesudah</th>
+                                                        <th style="padding: 0.45rem 0.85rem; text-align: right; font-weight: 700; width: 18%;">Selisih</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($filteredChanges as $fKey => $fVal)
+                                                        @php
+                                                            $isStock = isset($fVal['type']) && $fVal['type'] === 'STOCK_DEDUCTION';
+                                                            $isQty = isset($fVal['type']) && $fVal['type'] === 'QUANTITY';
+                                                            $oldVal = (float) ($fVal['old'] ?? 0);
+                                                            $newVal = (float) ($fVal['new'] ?? 0);
+                                                            $delta = $newVal - $oldVal;
+
+                                                            $fKeyLower = strtolower($fKey);
+                                                            $batchMap = $produksi->bahan_baku_batch_map ?? [];
+                                                            $matchedBatches = [];
+                                                            if (str_contains($fKeyLower, 'singkong')) {
+                                                                $matchedBatches = $batchMap['singkong'] ?? [];
+                                                            } elseif (str_contains($fKeyLower, 'minyak')) {
+                                                                $matchedBatches = $batchMap['minyak'] ?? [];
+                                                            } elseif (str_contains($fKeyLower, 'bumbu')) {
+                                                                $matchedBatches = $batchMap['bumbu'] ?? [];
+                                                            } elseif (str_contains($fKeyLower, 'karton_baru')) {
+                                                                $matchedBatches = $batchMap['karton_baru'] ?? [];
+                                                            } elseif (str_contains($fKeyLower, 'karton_bekas')) {
+                                                                $matchedBatches = $batchMap['karton_bekas'] ?? [];
+                                                            } elseif (str_contains($fKeyLower, 'plastik')) {
+                                                                $matchedBatches = $batchMap['plastik_hd'] ?? [];
+                                                            } elseif (str_contains($fKeyLower, 'lakban')) {
+                                                                $matchedBatches = array_merge($batchMap['lakban_besar'] ?? [], $batchMap['lakban_kecil'] ?? []);
+                                                            } elseif (str_contains($fKeyLower, 'rafia')) {
+                                                                $matchedBatches = $batchMap['tali_rafia'] ?? [];
+                                                            }
+                                                        @endphp
+                                                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                                                            <td style="padding: 0.5rem 0.85rem; color: #0f172a; font-weight: 600;">
+                                                                <span>{{ $fVal['label'] ?? $fKey }}</span>
+                                                                @if(!empty($matchedBatches))
+                                                                    <span style="margin-left: 0.4rem; font-size: 0.69rem; font-family: ui-monospace, monospace; color: #64748b; font-weight: 500;">(Batch: {{ implode(', ', $matchedBatches) }})</span>
+                                                                @endif
+                                                            </td>
+                                                            @if($isStock)
+                                                                <td colspan="3" style="padding: 0.5rem 0.85rem; text-align: right; color: #334155; font-weight: 600;">
+                                                                    {{ $fVal['new'] }}
+                                                                </td>
+                                                            @else
+                                                                <td style="padding: 0.5rem 0.85rem; text-align: right; color: #64748b; font-variant-numeric: tabular-nums;">
+                                                                    {{ $isQty ? number_format($oldVal, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($oldVal, 0, ',', '.') }}
+                                                                </td>
+                                                                <td style="padding: 0.5rem 0.85rem; text-align: right; color: #0f172a; font-weight: 700; font-variant-numeric: tabular-nums;">
+                                                                    {{ $isQty ? number_format($newVal, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($newVal, 0, ',', '.') }}
+                                                                </td>
+                                                                <td style="padding: 0.5rem 0.85rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ $delta > 0 ? '#b91c1c' : '#047857' }};">
+                                                                    {{ $delta > 0 ? '+' : '-' }}{{ $isQty ? number_format(abs($delta), 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format(abs($delta), 0, ',', '.') }}
+                                                                </td>
+                                                            @endif
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
                         @empty
                             <tr>
-                                <td colspan="9" style="padding: 2.5rem 1rem; text-align: center; color: #94a3b8;">
+                                <td colspan="7" style="padding: 2.5rem 1rem; text-align: center; color: #94a3b8;">
                                     <div style="font-weight: 700; color: #64748b; font-size: 0.9rem;">Belum Ada Riwayat Penyesuaian</div>
                                     <div style="font-size: 0.775rem; margin-top: 0.25rem;">Tidak ada catatan penyesuaian yang sesuai dengan hak akses peran akun Anda.</div>
                                 </td>

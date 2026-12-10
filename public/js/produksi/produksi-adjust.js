@@ -397,7 +397,10 @@
         }
 
         // --- C. LIVE SIMULASI RENDEMEN SINGKONG (%) ---
-        const rendemenBaru = (currentSingkongQty > 0) ? ((newTotalWip / currentSingkongQty) * 100) : rendemenAwal;
+        const kulitanQtyAwal = parseFloat(cfg.kulitanQtyAwal) || 0;
+        const rasioKulit = (kulitanQtyAwal > 0 && singkongQtyAwal > 0) ? (kulitanQtyAwal / singkongQtyAwal) : 1;
+        const effectiveSingkongForRendemen = currentSingkongQty > 0 ? (currentSingkongQty * rasioKulit) : 0;
+        const rendemenBaru = (effectiveSingkongForRendemen > 0) ? ((newTotalWip / effectiveSingkongForRendemen) * 100) : rendemenAwal;
         const summaryRendemenBaruText = document.getElementById('summaryRendemenBaruText');
         const simulasiRendemenFooter = document.getElementById('simulasiRendemenFooter');
         if (summaryRendemenBaruText) {

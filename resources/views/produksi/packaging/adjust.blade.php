@@ -3,7 +3,7 @@
 @section('title', 'Adjustment HPP - ' . $header->pack_no)
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-adjust.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-adjust.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-adjust.css') }}?v={{ filemtime(public_path('css/produksi/produksi-adjust.css')) }}">
 @endpush
 
 @section('content')
@@ -12,20 +12,20 @@
     $kemasanItems = $header->details->filter(fn($d) => strtoupper($d->kategori_bahan) !== 'WIP');
     $countWip = $wipItems->count();
     $countKemasan = $kemasanItems->count();
-    $totalKomponen = $countWip + $countKemasan + 2; // +1 Tenaga Kerja Kemas + 1 Overhead
+    $totalKomponen = $countWip + $countKemasan + 1; // +1 Tenaga Kerja Kemas (Tanpa FOH)
 @endphp
 
 <div class="adjust-container">
     {{-- 1. BREADCRUMBS & TOP HEADER --}}
     <div class="adjust-header">
         <div>
-            <a href="{{ route('produksi.packaging.show', $header->pack_id) }}" class="btn-back-link">
+            <a href="{{ route('produksi.packaging.show-hpp', $header->pack_id) }}" class="btn-back-link">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Detail Lembar Pengemasan</span>
+                <span>Kembali ke Lembar HPP Pengemasan</span>
             </a>
             <div class="adjust-title-wrap">
                 <h1 class="adjust-title">Adjustment HPP</h1>
-                <span class="badge" style="background: #e0f2fe; color: #0284c7; font-weight: 700; border: 1px solid #bae6fd;">{{ $header->pack_no }}</span>
+                <span class="badge" style="background: #f1f5f9; color: #0f172a; font-weight: 700; border: 1px solid #cbd5e1;">{{ $header->pack_no }}</span>
                 <span class="badge-version">v{{ $header->version_no ?? 1 }}</span>
             </div>
         </div>
@@ -36,6 +36,39 @@
             </button>
         </div>
     </div>
+
+    {{-- 1B. SWITCHER RINGKAS PRODUK DIKEMAS HARI INI (Hanya tampil jika di tanggal & entitas yang sama ada >1 dokumen) --}}
+    @if(isset($sameDatePackaging) && $sameDatePackaging->count() > 1)
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 1rem; margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <span>Produk Lain Dikemas ({{ \Carbon\Carbon::parse($header->pack_tgl)->format('d/m/Y') }}):</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                @foreach($sameDatePackaging as $pItem)
+                    @php
+                        $isActivePack = (int) $pItem->pack_id === (int) $header->pack_id;
+                        $prodNm = $pItem->barangJadi?->barang_nm ?? 'Produk FG';
+                    @endphp
+                    @if($isActivePack)
+                        <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #0f172a; color: #ffffff; font-size: 0.75rem; font-weight: 700; border: 1px solid #0f172a;">
+                            <span>{{ $prodNm }}</span>
+                            <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #cbd5e1;">#{{ $pItem->pack_no }}</span>
+                        </span>
+                    @else
+                        <a href="{{ route('produksi.packaging.adjust', $pItem->pack_id) }}"
+                           style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #f8fafc; color: #334155; font-size: 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; text-decoration: none; transition: all 0.15s;"
+                           onmouseover="this.style.background='#f1f5f9'; this.style.borderColor='#94a3b8';"
+                           onmouseout="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';"
+                           title="Beralih ke Adjustment {{ $prodNm }} ({{ $pItem->pack_no }})">
+                            <span>{{ $prodNm }}</span>
+                            <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #64748b;">#{{ $pItem->pack_no }}</span>
+                        </a>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    @endif
 
     {{-- 2. NOTIFIKASI ERROR / SUKSES --}}
     @if(session('error'))
@@ -53,11 +86,11 @@
     <div class="card-enterprise">
         <div class="card-enterprise-header">
             <div class="card-enterprise-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Parameter Dokumen Pengemasan &amp; Persediaan FG</span>
             </div>
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span class="badge" style="background: #e0f2fe; color: #0284c7; font-weight: 700; border: 1px solid #bae6fd; font-size: 0.775rem;">
+                <span class="badge" style="background: #f1f5f9; color: #0f172a; font-weight: 700; border: 1px solid #cbd5e1; font-size: 0.775rem;">
                     Batch FG: {{ $header->batch_no ?: '-' }}
                 </span>
             </div>
@@ -82,7 +115,7 @@
                 </div>
                 <div class="adjust-param-item">
                     <span class="param-label">Total Hasil Kemas Siap Jual</span>
-                    <span class="param-value" style="font-weight: 800; color: #0284c7;">
+                    <span class="param-value" style="font-weight: 800; color: #0f172a;">
                         {{ number_format((float) $header->hasil_karton_qty, 0, ',', '.') }} Karton
                         <span style="font-size: 0.775rem; color: #64748b; font-weight: 600;">({{ number_format((float) $header->hasil_pcs_qty, 0, ',', '.') }} Pcs &bull; {{ number_format((float) $header->isi_per_karton_pcs, 0) }} pcs/ktn)</span>
                     </span>
@@ -109,7 +142,6 @@
                     <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('WIP', this)">Bahan Curah WIP ({{ $countWip }})</button>
                     <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('KEMASAN', this)">Kemasan &amp; Dus ({{ $countKemasan }})</button>
                     <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('LABOR', this)">Tenaga Kerja Kemas (1)</button>
-                    <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('OVERHEAD', this)">Overhead &amp; Lainnya (1)</button>
                 </div>
             </div>
 
@@ -336,64 +368,8 @@
                         <td></td>
                     </tr>
 
-                    {{-- GRUP 4: BIAYA OVERHEAD PABRIK & LAINNYA (FOH) --}}
-                    <tr class="adj-group-row" data-group-header="OVERHEAD">
-                        <td colspan="6">
-                            <div class="adj-group-header-flex">
-                                <div class="adj-group-header-left">
-                                    <span class="adj-group-num">4</span>
-                                    <span class="adj-group-name">BIAYA OVERHEAD PABRIK &amp; UTILITAS (FOH)</span>
-                                </div>
-                                <span class="adj-group-badge">1 Komponen Biaya</span>
-                            </div>
-                        </td>
-                    </tr>
-                    @php
-                        $subAwalLain = round((float) $header->total_biaya_lain);
-                    @endphp
-                    <tr class="adj-item-row" data-group="OVERHEAD">
-                        <td>
-                            <div class="adj-item-title">Biaya Lain-Lain &amp; Overhead Pengemasan</div>
-                            <div class="adj-item-code">FOH &bull; Listrik Sealer, Pemeliharaan &amp; Utilitas Kemas</div>
-                        </td>
-                        <td class="adj-item-spec">Alokasi Biaya Tidak Langsung</td>
-                        <td class="adj-item-current">Rp {{ number_format($subAwalLain, 0, ',', '.') }}</td>
-                        <td>
-                            <div class="adj-input-wrap">
-                                <span class="adj-input-prefix">Rp</span>
-                                <input type="number" step="1" min="0" 
-                                       name="total_biaya_lain" 
-                                       id="input_adj_total_biaya_lain" 
-                                       data-key="total_biaya_lain" 
-                                       data-group="OVERHEAD" 
-                                       value="{{ $subAwalLain }}" 
-                                       class="adj-calc-input">
-                            </div>
-                        </td>
-                        <td><span id="badge_delta_total_biaya_lain" class="adj-variance-badge adj-variance-zero">Rp 0</span></td>
-                        <td style="text-align: center;">
-                            <button type="button" id="btn_reset_total_biaya_lain" 
-                                    onclick="resetAdjField('total_biaya_lain')" 
-                                    class="btn-adj-reset" title="Kembalikan ke nilai awal" style="display: none;">
-                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                            </button>
-                        </td>
-                    </tr>
-                    <tr class="adj-group-subtotal-row" data-group-subtotal="OVERHEAD">
-                        <td colspan="2">
-                            <span class="adj-subtotal-label">Subtotal Biaya Overhead / Lain-Lain</span>
-                        </td>
-                        <td class="adj-subtotal-awal">
-                            Rp {{ number_format((float) $header->total_biaya_lain, 0, ',', '.') }}
-                        </td>
-                        <td class="adj-subtotal-new">
-                            <span id="subtotal_overhead_text">Rp {{ number_format((float) $header->total_biaya_lain, 0, ',', '.') }}</span>
-                        </td>
-                        <td style="text-align: right;">
-                            <span id="subtotal_overhead_delta" class="adj-variance-badge adj-variance-zero">Rp 0</span>
-                        </td>
-                        <td></td>
-                    </tr>
+                    {{-- Hidden input FOH/Lain-Lain agar kompatibel tanpa ditampilkan di UI (Standar Tanpa FOH) --}}
+                    <input type="hidden" name="total_biaya_lain" value="{{ round((float) $header->total_biaya_lain) }}">
                 </tbody>
 
                 <tfoot>
@@ -408,7 +384,7 @@
                             </div>
                             <div class="adj-tfoot-hpp-box" style="margin-top: 0.2rem;">
                                 <span>Estimasi HPP/Pcs Baru:</span>
-                                <strong id="simulasiHppPcsBaruText" class="adj-tfoot-hpp-val" style="color: #0284c7;">Rp {{ number_format((float) $header->hpp_per_pcs, 0, ',', '.') }}</strong>
+                                <strong id="simulasiHppPcsBaruText" class="adj-tfoot-hpp-val">Rp {{ number_format((float) $header->hpp_per_pcs, 0, ',', '.') }}</strong>
                                 <span style="color: #64748b; font-size: 0.75rem;">/ Pcs</span>
                                 <span id="simulasiSelisihHppPcsBadge" class="adj-variance-badge adj-variance-zero" style="margin-left: 0.5rem; font-size: 0.725rem;">Selisih: Rp 0 / pcs</span>
                             </div>
@@ -428,31 +404,31 @@
             </table>
         </div>
 
-        {{-- 5. OTORISASI & BERITA ACARA AKUNTANSI (KARTU BAWAH TABEL IDENTIK DENGAN PRODUKSI) --}}
+        {{-- 5. OTORISASI & BERITA ACARA AKUNTANSI (IDENTIK DENGAN ADJUSTMENT PRODUKSI) --}}
         <div class="adjust-auth-card">
             <div class="adjust-auth-header">
                 <div class="adjust-auth-title">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Otorisasi &amp; Berita Acara Akuntansi</span>
                 </div>
                 <span style="font-size: 0.775rem; color: #64748b;">Standar Audit Trail Biaya Manufaktur PT Mirasa Food Industry</span>
             </div>
 
             <div class="adjust-auth-grid">
-                {{-- KOLOM 1: NOMOR REFERENSI --}}
-                <div class="form-group">
-                    <label for="no_referensi_txt" class="adjust-form-label">
-                        No. Referensi Faktur / Memo Fisik <span style="font-weight: normal; color: #94a3b8;">(Opsional)</span>
-                    </label>
-                    <input type="text" name="no_referensi_txt" id="no_referensi_txt" class="adjust-form-input" placeholder="Contoh: MEMO-ACC-202610-004 / INV-10928" value="{{ old('no_referensi_txt') }}">
-                    <div class="adjust-form-hint">Digunakan untuk mereferensikan dokumen tagihan fisik revisi atau memo pimpinan.</div>
-                </div>
-
-                {{-- KOLOM 2: ALASAN PENYESUAIAN --}}
-                <div class="form-group">
-                    <label for="alasan_txt" class="adjust-form-label">
-                        Alasan Penyesuaian / Dasar Otorisasi <span style="color: #dc2626;">*</span>
-                    </label>
+                {{-- ALASAN PENYESUAIAN FULL WIDTH --}}
+                <div class="form-group" style="width: 100%;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.35rem;">
+                        <label for="alasan_txt" class="adjust-form-label" style="margin-bottom: 0;">
+                            Alasan Penyesuaian / Dasar Otorisasi <span style="color: #dc2626;">*</span>
+                        </label>
+                        <div class="adj-quick-templates">
+                            <span class="adj-quick-label">Template Cepat:</span>
+                            <button type="button" class="btn-quick-chip" onclick="setAdjPackTemplate('kemasan')">Koreksi Harga Kemasan</button>
+                            <button type="button" class="btn-quick-chip" onclick="setAdjPackTemplate('upah')">Koreksi Upah Packing</button>
+                            <button type="button" class="btn-quick-chip" onclick="setAdjPackTemplate('wip')">Koreksi Biaya WIP</button>
+                            <button type="button" class="btn-quick-chip" onclick="setAdjPackTemplate('faktur')">Faktur/Nota Riil</button>
+                        </div>
+                    </div>
                     <textarea name="alasan_txt" id="alasan_txt" rows="3" required class="adjust-form-textarea" placeholder="Tuliskan alasan penyesuaian biaya secara lengkap dan objektif (wajib minimal 5 karakter untuk audit akuntansi)...">{{ old('alasan_txt') }}</textarea>
                     <div class="adjust-form-hint">Wajib diisi sesuai Standar Operasional Prosedur (SOP) Pengendalian Mutu &amp; Akuntansi Biaya.</div>
                 </div>
@@ -462,7 +438,7 @@
             <div class="adjust-submit-bar">
                 <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
                     <div style="font-size: 0.825rem; color: #475569; display: flex; align-items: center; gap: 0.5rem;">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span>Perubahan akan otomatis menyelaraskan kartu stok batch gudang simpan &amp; mencatat Berita Acara resmi.</span>
                     </div>
                     <span id="adjCountBadge" class="adj-status-chip">0 Komponen Diubah</span>
@@ -482,7 +458,7 @@
     <div class="adjust-audit-card">
         <div class="adjust-audit-header">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0f172a;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <h3 class="adjust-audit-title">Riwayat Berita Acara Penyesuaian Dokumen Ini</h3>
             </div>
             <span style="font-size: 0.8rem; color: #64748b; font-weight: 600;">

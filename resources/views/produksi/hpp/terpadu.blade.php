@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Lembar Rincian HPP Terpadu - SPK #' . $produksi->produksi_no)
+@section('title', 'Lembar Rincian HPP Terpadu - ' . $produksi->produksi_no)
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-terpadu.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-terpadu.css')) }}">
@@ -31,8 +31,8 @@
                 </p>
             </div>
             <div style="text-align: right;">
-                <strong style="font-size: 0.95rem; color: #059669; display: block; text-transform: uppercase;">Lembar Rincian HPP Terpadu (Produksi &amp; Pengemasan)</strong>
-                <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700;">No. SPK: {{ $produksi->produksi_no }}</span>
+                <strong style="font-size: 0.95rem; color: #0f172a; display: block; text-transform: uppercase;">Lembar Rincian HPP Terpadu (Produksi &amp; Pengemasan)</strong>
+                <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700;">No. Dokumen: {{ $produksi->produksi_no }}</span>
             </div>
         </div>
     </div>
@@ -62,11 +62,11 @@
         <div class="terpadu-identity-main">
             <div>
                 <h1 class="terpadu-spk-title" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                    <span>SPK #{{ $produksi->produksi_no }}</span>
+                    <span>{{ $produksi->produksi_no }}</span>
                     @if($isBmb)
-                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #faf5ff; color: #7e22ce; border: 1px solid #d8b4fe;">CV Bahtera Mandiri Bersama (BMB)</span>
+                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">CV Bahtera Mandiri Bersama (BMB)</span>
                     @else
-                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">PT Mirasa Food Industry (MFI)</span>
+                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">PT Mirasa Food Industry (MFI)</span>
                     @endif
                     <span class="terpadu-badge {{ $isShiftB ? 'badge-shift-b' : 'badge-shift-a' }}">Shift {{ $produksi->shift_cd }}</span>
                     <span class="terpadu-badge {{ $isIfm ? 'badge-lini-ifm' : 'badge-lini-manual' }}">{{ $produksi->lini_produksi }}</span>
@@ -81,7 +81,7 @@
                     </span>
                     <span class="terpadu-meta-divider">&bull;</span>
                     <span class="terpadu-meta-item">
-                        <strong>Nomor Batch WIP:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0284c7;">{{ $produksi->batch_wip_no ?: 'BELUM TERBIT' }}</code>
+                        <strong>Nomor Batch WIP:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $produksi->batch_wip_no ?: 'BELUM TERBIT' }}</code>
                     </span>
                     @if($produksi->operator_nama)
                         <span class="terpadu-meta-divider">&bull;</span>
@@ -114,7 +114,7 @@
                 <div class="terpadu-switcher-header">
                     <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.04em;">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                        <span>Lini &amp; SPK Lain Hari Ini ({{ $tglCarbon->format('d/m/Y') }}):</span>
+                        <span>Lini &amp; Dokumen Lain Hari Ini ({{ $tglCarbon->format('d/m/Y') }}):</span>
                     </div>
                     <span style="font-size: 0.7rem; color: #64748b; background: #f8fafc; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid #e2e8f0;">
                         Klik kartu untuk beralih lembar HPP terpadu
@@ -176,30 +176,45 @@
         @endif
     </div>
 
-    {{-- EXECUTIVE METRICS RIBBON (Single unified horizontal bar) --}}
+    {{-- EXECUTIVE METRICS RIBBON (Multi-Level Cost Rollup Standar Odoo/SAP — Tanpa Hitung Ganda WIP) --}}
     <div class="terpadu-executive-ribbon">
         <div class="terpadu-metric-cell">
-            <span class="terpadu-metric-caption">1. Biaya Produksi</span>
+            <span class="terpadu-metric-caption">1. Biaya Pengolahan (WIP)</span>
             <span class="terpadu-metric-value">Rp {{ number_format($total_dapur_nilai, 0, ',', '.') }}</span>
             <span class="terpadu-metric-sub">Output: <strong>{{ number_format($total_wip_kg_produced, 2, ',', '.') }} Kg</strong> Curah</span>
         </div>
 
         <div class="terpadu-metric-cell">
-            <span class="terpadu-metric-caption">2. Biaya Kemas Barang Jadi</span>
-            <span class="terpadu-metric-value">Rp {{ number_format($total_biaya_kemas_kumulatif, 0, ',', '.') }}</span>
-            <span class="terpadu-metric-sub">Realisasi: <strong>{{ number_format($total_hasil_karton_kumulatif, 0, ',', '.') }} Karton</strong> ({{ number_format($total_hasil_pcs_kumulatif, 0, ',', '.') }} Pcs)</span>
+            <span class="terpadu-metric-caption">2. Tambahan Biaya Kemas</span>
+            <span class="terpadu-metric-value">Rp {{ number_format($total_biaya_tambahan_kemas ?? 0, 0, ',', '.') }}</span>
+            <span class="terpadu-metric-sub">Kemasan &amp; Upah Packing ({{ count($packaging_branches) }} Dokumen)</span>
         </div>
 
         <div class="terpadu-metric-cell highlight-pabrik">
-            <span class="terpadu-metric-caption">Grand Total Biaya Pabrik</span>
-            <span class="terpadu-metric-value" style="color: #059669;">Rp {{ number_format($grand_total_biaya_pabrik, 0, ',', '.') }}</span>
-            <span class="terpadu-metric-sub">Total biaya produksi &amp; pengemasan</span>
+            @if(count($packaging_branches) > 0)
+                <span class="terpadu-metric-caption">3. Total HPP Barang Jadi (FG)</span>
+                <span class="terpadu-metric-value" style="color: #0f172a;">Rp {{ number_format($total_biaya_kemas_kumulatif, 0, ',', '.') }}</span>
+                <span class="terpadu-metric-sub">
+                    <strong>{{ number_format($total_hasil_karton_kumulatif, 0, ',', '.') }} Karton</strong> ({{ number_format($total_hasil_pcs_kumulatif, 0, ',', '.') }} Pcs)
+                    @if(($total_sisa_wip_nilai ?? 0) > 0)
+                        &bull; Sisa WIP: Rp {{ number_format($total_sisa_wip_nilai, 0, ',', '.') }}
+                    @endif
+                </span>
+            @else
+                <span class="terpadu-metric-caption">3. Total Biaya Pabrik</span>
+                <span class="terpadu-metric-value" style="color: #0f172a;">Rp {{ number_format($grand_total_biaya_pabrik, 0, ',', '.') }}</span>
+                <span class="terpadu-metric-sub">100% masih tersimpan di Gudang WIP</span>
+            @endif
         </div>
 
         @php
-            $isKupasTerpadu = ($singkong_tipe ?? '') === 'KUPAS';
-            $activeRendemenTerpadu = $isKupasTerpadu ? ($rendemen_kupas_persen ?? 0) : $rendemen_persen;
-            $rendemenColorTerpadu = $isKupasTerpadu 
+            $sTipeTerpadu = strtoupper((string) ($singkong_tipe ?? 'KULIT'));
+            $isKupasTerpadu = $sTipeTerpadu === 'KUPAS';
+            $isCampurTerpadu = $sTipeTerpadu === 'CAMPUR';
+            $rKulitTerpadu = (float) ($rendemen_kulit_persen ?? $rendemen_persen ?? 0);
+            $rKupasTerpadu = (float) ($rendemen_kupas_persen ?? 0);
+            $activeRendemenTerpadu = $isKupasTerpadu ? $rKupasTerpadu : $rKulitTerpadu;
+            $rendemenColorTerpadu = $isKupasTerpadu
                 ? ($activeRendemenTerpadu >= 44 ? '#059669' : ($activeRendemenTerpadu >= 40 ? '#d97706' : '#dc2626'))
                 : ($activeRendemenTerpadu >= 33 ? '#059669' : ($activeRendemenTerpadu >= 30 ? '#d97706' : '#dc2626'));
         @endphp
@@ -207,10 +222,16 @@
             <span class="terpadu-metric-caption">Rasio Rendemen</span>
             <span class="terpadu-metric-value" style="color: {{ $rendemenColorTerpadu }};">
                 {{ number_format($activeRendemenTerpadu, 2, ',', '.') }}%
-                <small style="font-size: 0.7rem; font-weight: 600; color: #64748b;">({{ $isKupasTerpadu ? 'Kupas' : 'Kulit' }})</small>
+                <small style="font-size: 0.7rem; font-weight: 600; color: #64748b;">({{ $isCampurTerpadu ? 'Setara Kulit' : ($isKupasTerpadu ? 'Kupas' : 'Kulit') }})</small>
             </span>
             <span class="terpadu-metric-sub">
-                Target: {{ $isKupasTerpadu ? '44% - 45% (Setara Kulitan: ' . number_format($rendemen_persen, 2, ',', '.') . '%)' : '≥ 33.0%' }}
+                @if($isCampurTerpadu)
+                    Campur &bull; Setara Kupas: {{ number_format($rKupasTerpadu, 2, ',', '.') }}%
+                @elseif($isKupasTerpadu)
+                    Target: 44–45% &bull; Setara Kulit: {{ number_format($rKulitTerpadu, 2, ',', '.') }}%
+                @else
+                    Target Standar: &ge; 33,0%
+                @endif
             </span>
         </div>
     </div>
@@ -226,7 +247,7 @@
             </div>
             @if($produksi->pemakaianBahan)
                 <span style="font-size: 0.75rem; color: #475569; font-weight: 600;">
-                    BPPB Gudang: <strong style="font-family: monospace; color: #0284c7;">#{{ $produksi->pemakaianBahan->pakai_no }}</strong>
+                    BPPB Gudang: <strong style="font-family: monospace; color: #0f172a;">#{{ $produksi->pemakaianBahan->pakai_no }}</strong>
                 </span>
             @endif
         </div>
@@ -245,7 +266,10 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($bahan_baku_items as $bItem)
+                    @php
+                        $activeBahanItems = collect($bahan_baku_items)->filter(fn($b) => (float) ($b['subtotal'] ?? 0) > 0)->values();
+                    @endphp
+                    @forelse($activeBahanItems as $bItem)
                         <tr>
                             <td>
                                 <strong style="color: #0f172a;">{{ $bItem['barang_nm'] }}</strong>
@@ -274,33 +298,32 @@
                     @endforelse
                 </tbody>
                 <tfoot>
-                    <tr>
-                        <td colspan="5" class="text-right" style="color: #475569;">Total Biaya Bahan Baku Mentah:</td>
-                        <td class="text-right num-val" style="color: #0f172a; font-size: 0.9rem;">
+                    <tr style="background: #f8fafc;">
+                        <td colspan="5" class="text-right" style="color: #475569; font-weight: 600;">Subtotal Bahan Baku &amp; Penolong:</td>
+                        <td class="text-right num-val" style="color: #0f172a; font-weight: 700;">
                             Rp {{ number_format($total_bahan_nilai, 0, ',', '.') }}
+                        </td>
+                    </tr>
+                    <tr style="background: #ffffff;">
+                        <td colspan="5" class="text-right" style="color: #475569; font-weight: 500;">(+) Biaya Energi Gas CNG:</td>
+                        <td class="text-right num-val" style="color: #334155; font-weight: 600;">
+                            Rp {{ number_format($cng_nilai, 0, ',', '.') }}
+                        </td>
+                    </tr>
+                    <tr style="background: #ffffff;">
+                        <td colspan="5" class="text-right" style="color: #475569; font-weight: 500;">(+) Biaya Tenaga Kerja Langsung (BTKL):</td>
+                        <td class="text-right num-val" style="color: #334155; font-weight: 600;">
+                            Rp {{ number_format($upah_dapur_nilai, 0, ',', '.') }}
+                        </td>
+                    </tr>
+                    <tr style="background: #f8fafc; border-top: 1px solid #cbd5e1;">
+                        <td colspan="5" class="text-right" style="color: #0f172a; font-weight: 800;">TOTAL BIAYA PENGOLAHAN (TAHAP 1 — WIP):</td>
+                        <td class="text-right num-val" style="color: #0f172a; font-weight: 800; font-size: 0.95rem;">
+                            Rp {{ number_format($total_dapur_nilai, 0, ',', '.') }}
                         </td>
                     </tr>
                 </tfoot>
             </table>
-
-            {{-- Ribbon Biaya Operasional Masak (Gas CNG & Upah Regu) --}}
-            <div class="terpadu-utilities-bar">
-                <div class="util-item">
-                    <span class="util-label">Gas CNG</span>
-                    <span class="util-value">Rp {{ number_format($cng_nilai, 0, ',', '.') }}</span>
-                    <span class="util-sub">Berdasarkan pemakaian m³</span>
-                </div>
-                <div class="util-item">
-                    <span class="util-label">Biaya Tenaga Kerja</span>
-                    <span class="util-value">Rp {{ number_format($upah_dapur_nilai, 0, ',', '.') }}</span>
-                    <span class="util-sub">Tarif regu shift</span>
-                </div>
-                <div class="util-item" style="border-left: 2px solid #0284c7; padding-left: 0.75rem;">
-                    <span class="util-label" style="color: #0284c7;">Total Biaya Produksi</span>
-                    <span class="util-value" style="color: #0284c7;">Rp {{ number_format($total_dapur_nilai, 0, ',', '.') }}</span>
-                    <span class="util-sub">Bahan mentah + Gas CNG + Upah</span>
-                </div>
-            </div>
 
             {{-- Hasil Timbangan Curah Masak (WIP Outputs) --}}
             <div class="terpadu-sub-title">
@@ -328,7 +351,7 @@
                                 <span style="font-size: 0.7rem; color: #64748b; display: block; text-transform: capitalize;">Kategori: {{ $outItem['kategori_output'] }}</span>
                             </td>
                             <td>
-                                <code style="font-size: 0.75rem; font-weight: 700; color: #0284c7;">{{ $outItem['batch_no'] }}</code>
+                                <code style="font-size: 0.75rem; font-weight: 700; color: #0f172a;">{{ $outItem['batch_no'] }}</code>
                             </td>
                             <td class="text-right num-val" style="font-size: 0.875rem;">
                                 {{ number_format($outItem['qty_kg'], 2, ',', '.') }} kg
@@ -336,7 +359,7 @@
                             <td class="text-right num-val">
                                 {{ number_format($rendemen_persen, 2, ',', '.') }}%
                             </td>
-                            <td class="text-right num-val" style="color: #059669; font-weight: 700;">
+                            <td class="text-right num-val" style="color: #0f172a; font-weight: 700;">
                                 Rp {{ number_format($outItem['hpp_per_kg'], 2, ',', '.') }}
                             </td>
                             <td class="text-right num-val" style="font-weight: 700;">
@@ -375,7 +398,7 @@
                 <span>Realisasi Pengemasan Barang Jadi (Finish Goods / FG)</span>
             </div>
             @if(count($packagingBranches) > 0)
-                <span style="font-size: 0.75rem; color: #059669; font-weight: 700;">
+                <span style="font-size: 0.75rem; color: #334155; font-weight: 700;">
                     {{ count($packagingBranches) }} Dokumen Kemas Terhubung
                 </span>
             @endif
@@ -436,13 +459,13 @@
                                     Rp {{ number_format($branch['total_biaya_produksi'], 0, ',', '.') }}
                                 </td>
                                 <td class="text-right num-val">
-                                    <strong style="color: #059669;">{{ number_format($branch['hasil_karton_qty'], 0, ',', '.') }}</strong> ktn
+                                    <strong style="color: #0f172a;">{{ number_format($branch['hasil_karton_qty'], 0, ',', '.') }}</strong> ktn
                                     <span style="font-size: 0.7rem; color: #64748b; display: block;">{{ number_format($branch['hasil_pcs_qty'], 0, ',', '.') }} pcs</span>
                                 </td>
-                                <td class="text-right num-val" style="font-weight: 800; color: #0284c7;">
+                                <td class="text-right num-val" style="font-weight: 800; color: #0f172a;">
                                     Rp {{ number_format($branch['hpp_per_karton'], 0, ',', '.') }}
                                 </td>
-                                <td class="text-right num-val" style="font-weight: 800; color: #059669;">
+                                <td class="text-right num-val" style="font-weight: 800; color: #334155;">
                                     Rp {{ number_format($branch['hpp_per_pcs'], 2, ',', '.') }}
                                 </td>
                                 <td class="text-center no-print">
@@ -531,7 +554,7 @@
                             <td class="text-right num-val" style="font-size: 0.875rem; color: #0f172a;">
                                 Rp {{ number_format($total_biaya_kemas_kumulatif, 0, ',', '.') }}
                             </td>
-                            <td class="text-right num-val" style="font-size: 0.875rem; color: #059669;">
+                            <td class="text-right num-val" style="font-size: 0.875rem; color: #0f172a;">
                                 {{ number_format($total_hasil_karton_kumulatif, 0, ',', '.') }} ktn
                             </td>
                             <td colspan="3"></td>
@@ -545,13 +568,9 @@
                         <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                     </div>
                     <h3 style="font-size: 0.95rem; font-weight: 700; color: #1e293b; margin: 0 0 0.35rem;">Belum Ada Realisasi Pengemasan</h3>
-                    <p style="font-size: 0.775rem; color: #64748b; margin: 0 0 1rem; max-width: 480px; margin-inline: auto;">
-                        Hasil produksi SPK ini belum dibuatkan lembar pengemasan barang jadi (Finish Goods). Seluruh timbangan curah saat ini tersimpan di Gudang WIP.
+                    <p style="font-size: 0.775rem; color: #64748b; margin: 0; max-width: 480px; margin-inline: auto;">
+                        Hasil produksi ini belum dibuatkan lembar pengemasan barang jadi (Finish Goods). Seluruh timbangan curah saat ini tersimpan di Gudang WIP.
                     </p>
-                    <a href="{{ route('produksi.packaging.create') }}" class="btn-kemas-quick">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                        <span>Buat Lembar Pengemasan</span>
-                    </a>
                 </div>
             @endif
 
@@ -565,25 +584,19 @@
                     @php
                         $estVal = $unp['remaining_kg'] * $unp['hpp_per_kg'];
                     @endphp
-                    <div class="terpadu-transit-strip">
+                    <div class="terpadu-transit-strip" style="background: #f8fafc; border: 1px solid #e2e8f0;">
                         <div class="terpadu-transit-info">
-                            <div class="terpadu-transit-icon">
+                            <div class="terpadu-transit-icon" style="background: #f1f5f9; border-color: #cbd5e1; color: #475569;">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2"/></svg>
                             </div>
                             <div>
-                                <strong style="font-size: 0.8125rem; color: #92400e; display: block;">
+                                <strong style="font-size: 0.8125rem; color: #0f172a; display: block;">
                                     Sisa Curah WIP Belum Dikemas: {{ $unp['barang_nm'] }}
                                 </strong>
-                                <span style="font-size: 0.735rem; color: #78350f;">
-                                    Tersisa <strong>{{ number_format($unp['remaining_kg'], 2, ',', '.') }} kg</strong> (Nilai: <strong>Rp {{ number_format($estVal, 0, ',', '.') }}</strong>) tersimpan di Gudang WIP (Batch: {{ $unp['batch_no'] }}).
+                                <span style="font-size: 0.735rem; color: #475569;">
+                                    Tersisa <strong style="color: #0f172a;">{{ number_format($unp['remaining_kg'], 2, ',', '.') }} kg</strong> (Nilai: <strong style="color: #0f172a;">Rp {{ number_format($estVal, 0, ',', '.') }}</strong>) tersimpan di Gudang WIP (Batch: {{ $unp['batch_no'] }}).
                                 </span>
                             </div>
-                        </div>
-                        <div>
-                            <a href="{{ route('produksi.packaging.create') }}" class="btn-kemas-quick no-print">
-                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                                <span>Kemas Sisa Curah Ini</span>
-                            </a>
                         </div>
                     </div>
                 @endforeach
@@ -623,9 +636,9 @@
 
         if (row.style.display === 'none' || row.style.display === '') {
             row.style.display = 'table-row';
-            btn.style.background = '#0284c7';
+            btn.style.background = '#0f172a';
             btn.style.color = '#ffffff';
-            btn.style.borderColor = '#0284c7';
+            btn.style.borderColor = '#0f172a';
         } else {
             row.style.display = 'none';
             btn.style.background = '';

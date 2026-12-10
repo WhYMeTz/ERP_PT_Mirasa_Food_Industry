@@ -59,6 +59,41 @@
         </div>
     </div>
 
+    {{-- 1B. SWITCHER RINGKAS SHIFT / LINI (Hanya tampil jika di tanggal & entitas yang sama ada >1 dokumen) --}}
+    @if(isset($sameDateProductions) && $sameDateProductions->count() > 1)
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 1rem; margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span>Shift / Lini Lain ({{ \Carbon\Carbon::parse($produksi->produksi_tgl)->format('d/m/Y') }}):</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                @foreach($sameDateProductions as $pItem)
+                    @php
+                        $isActiveAdj = (int) $pItem->produksi_id === (int) $produksi->produksi_id;
+                        $rawU = strtoupper($pItem->lini_produksi ?? '');
+                        $isIfmItem = str_contains($rawU, 'IFM') || str_contains($rawU, 'IFL') || str_contains($rawU, 'INDOFOOD');
+                        $pillLabel = ($isIfmItem ? 'Lini IFM' : 'Lini Manual') . ' • Shift ' . strtoupper($pItem->shift_cd ?: 'A');
+                    @endphp
+                    @if($isActiveAdj)
+                        <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #0f172a; color: #ffffff; font-size: 0.75rem; font-weight: 700; border: 1px solid #0f172a;">
+                            <span>{{ $pillLabel }}</span>
+                            <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #cbd5e1;">#{{ $pItem->produksi_no }}</span>
+                        </span>
+                    @else
+                        <a href="{{ route('produksi.adjust', $pItem->produksi_id) }}"
+                           style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #f8fafc; color: #334155; font-size: 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; text-decoration: none; transition: all 0.15s;"
+                           onmouseover="this.style.background='#f1f5f9'; this.style.borderColor='#94a3b8';"
+                           onmouseout="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';"
+                           title="Beralih ke Adjustment {{ $pItem->produksi_no }}">
+                            <span>{{ $pillLabel }}</span>
+                            <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #64748b;">#{{ $pItem->produksi_no }}</span>
+                        </a>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- 2. NOTIFIKASI ERROR / SUKSES --}}
     @if(session('error'))
         <div class="alert alert-danger" style="margin-bottom: 1.25rem;">
@@ -1270,6 +1305,7 @@
             totalBiayaAwal: {{ (float) $produksi->total_biaya_produksi }},
             hppAwal: {{ (float) $produksi->hpp_per_kg }},
             singkongQtyAwal: {{ (float) ($produksi->singkong_qty ?? 0) }},
+            kulitanQtyAwal: {{ (float) ($produksi->kulitan_qty ?? 0) }},
             minyakQtyAwal: {{ (float) ($produksi->minyak_sawit_qty + $produksi->minyak_kelapa_qty) }},
             bumbuQtyAwal: {{ (float) ($produksi->bumbu_qty ?? 0) }},
             kartonBaruQtyAwal: {{ (float) ($produksi->karton_baru_qty ?? 0) }},

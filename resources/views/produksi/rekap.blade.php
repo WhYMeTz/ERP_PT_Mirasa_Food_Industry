@@ -291,9 +291,9 @@
                     @if($hasKulit && $hasKupas)
                         Kulit: <strong>{{ number_format($rKulit, 1, ',', '.') }}%</strong> &bull; Kupas: <strong>{{ number_format($rKupas, 1, ',', '.') }}%</strong>
                     @elseif($hasKulit)
-                        Rasio output WIP terhadap bahan baku utama
+                        Rasio output WIP terhadap singkong kulit
                     @else
-                        Setara kupas: <strong>{{ number_format($rKupas, 1, ',', '.') }}%</strong>
+                        Setara kulit: <strong>{{ number_format(round($rKupas * 0.711, 2), 2, ',', '.') }}%</strong> (Singkong Kupas)
                     @endif
                 @elseif($finalizedCount > 0)
                     Rasio output WIP terhadap bahan baku utama

@@ -724,15 +724,15 @@
 }
 
 .btn-accordion-toggle:hover {
-    background: #f0fdf4;
-    color: #059669;
-    border-color: #059669;
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #0f172a;
 }
 
 .btn-accordion-toggle.active {
-    background: #059669;
+    background: #0f172a;
     color: #ffffff;
-    border-color: #059669;
+    border-color: #0f172a;
 }
 
 .btn-accordion-toggle svg {

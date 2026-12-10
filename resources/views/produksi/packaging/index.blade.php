@@ -433,10 +433,74 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if($dataList->hasPages())
-            <div style="padding: 1rem 1.25rem; border-top: 1px solid #f1f5f9;">
-                {{ $dataList->appends($filters)->links() }}
+        {{-- Pagination (Model Modern Monokrom Seragam Portal Pimpinan & Hasil Produksi) --}}
+        @if($dataList->total() > 0)
+            @php
+                $curPerPage = (int) ($perPage ?? request('per_page', 10));
+                $baseQuery = request()->except(['page', 'per_page']);
+                $curPage = $dataList->currentPage();
+                $lastPg = $dataList->lastPage();
+                $pgStart = max(1, $curPage - 1);
+                $pgEnd = min($lastPg, $curPage + 1);
+                if ($curPage <= 2) {
+                    $pgEnd = min($lastPg, 4);
+                }
+                if ($curPage >= $lastPg - 1) {
+                    $pgStart = max(1, $lastPg - 3);
+                }
+            @endphp
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding: 0.85rem 1.25rem; background: #ffffff; border-top: 1px solid #e2e8f0;">
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; font-size: 0.8125rem; color: #64748b;">
+                    <span>
+                        Menampilkan <strong style="color: #0f172a;">{{ $dataList->firstItem() ?? 0 }}&ndash;{{ $dataList->lastItem() ?? 0 }}</strong> dari <strong style="color: #0f172a;">{{ number_format($dataList->total(), 0, ',', '.') }}</strong> dokumen
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                        <span>Baris:</span>
+                        <select aria-label="Jumlah baris per halaman" onchange="window.location.href = this.value" style="height: 30px; padding: 0 0.55rem; font-size: 0.8rem; font-weight: 700; color: #0f172a; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 7px; cursor: pointer; outline: none;">
+                            @foreach ([10, 25, 50] as $optPerPage)
+                                <option value="{{ request()->url() . '?' . http_build_query(array_merge($baseQuery, ['per_page' => $optPerPage, 'page' => 1])) }}" {{ $curPerPage === $optPerPage ? 'selected' : '' }}>
+                                    {{ $optPerPage }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </span>
+                </div>
+
+                <div style="display: inline-flex; align-items: center; gap: 0.3rem;">
+                    @if ($dataList->onFirstPage())
+                        <span aria-disabled="true" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #f1f5f9; background: #ffffff; color: #cbd5e1; font-size: 0.85rem; cursor: not-allowed;">&lsaquo;</span>
+                    @else
+                        <a href="{{ $dataList->appends(request()->query())->previousPageUrl() }}" rel="prev" aria-label="Sebelumnya" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.85rem; text-decoration: none;">&lsaquo;</a>
+                    @endif
+
+                    @if ($pgStart > 1)
+                        <a href="{{ $dataList->appends(request()->query())->url(1) }}" style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.8rem; font-weight: 600; text-decoration: none;">1</a>
+                        @if ($pgStart > 2)
+                            <span style="padding: 0 0.25rem; color: #94a3b8; font-size: 0.8rem;">&hellip;</span>
+                        @endif
+                    @endif
+
+                    @for ($pg = $pgStart; $pg <= $pgEnd; $pg++)
+                        @if ($pg == $curPage)
+                            <span style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #0f172a; background: #0f172a; color: #ffffff; font-size: 0.8rem; font-weight: 700;">{{ $pg }}</span>
+                        @else
+                            <a href="{{ $dataList->appends(request()->query())->url($pg) }}" style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.8rem; font-weight: 600; text-decoration: none;">{{ $pg }}</a>
+                        @endif
+                    @endfor
+
+                    @if ($pgEnd < $lastPg)
+                        @if ($pgEnd < $lastPg - 1)
+                            <span style="padding: 0 0.25rem; color: #94a3b8; font-size: 0.8rem;">&hellip;</span>
+                        @endif
+                        <a href="{{ $dataList->appends(request()->query())->url($lastPg) }}" style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.8rem; font-weight: 600; text-decoration: none;">{{ $lastPg }}</a>
+                    @endif
+
+                    @if ($dataList->hasMorePages())
+                        <a href="{{ $dataList->appends(request()->query())->nextPageUrl() }}" rel="next" aria-label="Berikutnya" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.85rem; text-decoration: none;">&rsaquo;</a>
+                    @else
+                        <span aria-disabled="true" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #f1f5f9; background: #ffffff; color: #cbd5e1; font-size: 0.85rem; cursor: not-allowed;">&rsaquo;</span>
+                    @endif
+                </div>
             </div>
         @endif
     </div>

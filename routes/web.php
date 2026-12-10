@@ -297,6 +297,14 @@ Route::middleware('auth')->group(function () {
         Route::get('po/approval-center/hasil-produksi/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'showFg'])
             ->name('po.approval_center.hasil_produksi_fg_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/hpp', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'index'])
+            ->name('po.approval_center.hpp');
+        Route::get('po/approval-center/hpp/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'show'])
+            ->name('po.approval_center.hpp_show')
+            ->whereNumber('id');
+        Route::get('po/approval-center/hpp/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'showFg'])
+            ->name('po.approval_center.hpp_fg_show')
+            ->whereNumber('id');
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');

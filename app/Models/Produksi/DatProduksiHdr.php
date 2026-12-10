@@ -259,9 +259,9 @@ class DatProduksiHdr extends Model
      */
     public function getRendemenKupasPersenAttribute(): float
     {
+        $kulit = (float) ($this->kulitan_qty ?: $this->singkong_qty);
         $kupas = (float) $this->kupasan_qty;
-        if ($kupas <= 0) {
-            $kulit = (float) ($this->kulitan_qty ?: $this->singkong_qty);
+        if ($kupas <= 0 || ($kulit > 0 && abs($kupas - ($kulit * 0.711)) > 1.0)) {
             $kupas = $kulit > 0 ? round($kulit * 0.711, 4) : 0;
         }
         $wip = (float) $this->total_wip_qty;

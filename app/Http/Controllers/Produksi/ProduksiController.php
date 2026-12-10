@@ -78,7 +78,11 @@ class ProduksiController extends Controller
             'status'     => $request->input('status'),
             'pabrik'     => $pabrikFilter,
         ];
-        $produksiList = $this->produksiService->getDokumenProduksiList($filters, 15);
+        $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+        $produksiList = $this->produksiService->getDokumenProduksiList($filters, $perPage);
 
         // Hitung total dokumen per lokasi produksi untuk counter tab
         $countTotalAll = DatProduksiHdr::where('deleted_st', false)->count();
@@ -127,7 +131,8 @@ class ProduksiController extends Controller
             'countTotalBmb',
             'countTotalBarat',
             'countTotalTimur',
-            'creatorMap'
+            'creatorMap',
+            'perPage'
         ));
     }
 
@@ -793,13 +798,22 @@ class ProduksiController extends Controller
     {
         $produksi = $this->produksiService->getById($id);
 
-        // Ambil seluruh dokumen produksi pada tanggal yang sama untuk Tab Switcher Split View per Lini
+        // Ambil seluruh dokumen produksi pada tanggal & entitas pabrik yang sama untuk Tab Switcher
+        $currentPabrikCd = strtoupper(trim((string) ($produksi->lokasi_pabrik ?? 'MFI')));
+        $currentIsBmb = in_array($currentPabrikCd, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+
         $sameDateProductions = DatProduksiHdr::whereDate('produksi_tgl', $produksi->produksi_tgl)
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'VOID')
             ->orderBy('shift_cd', 'asc')
             ->orderBy('produksi_id', 'asc')
-            ->get();
+            ->get()
+            ->filter(function ($item) use ($currentIsBmb) {
+                $p = strtoupper(trim((string) ($item->lokasi_pabrik ?? 'MFI')));
+                $isBmb = in_array($p, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+                return $isBmb === $currentIsBmb;
+            })
+            ->values();
 
         return view('produksi.hpp.show', compact('produksi', 'sameDateProductions'));
     }
@@ -915,7 +929,24 @@ class ProduksiController extends Controller
 
         $availableSingkongBatches = $availableBatchesMap['singkong'];
 
-        return view('produksi.adjust', compact('produksi', 'availableBatchesMap', 'availableSingkongBatches'));
+        // Ambil dokumen produksi lain pada tanggal & entitas pabrik yang sama untuk Switcher Shift/Lini
+        $currentPabrikCd = strtoupper(trim((string) ($produksi->lokasi_pabrik ?? 'MFI')));
+        $currentIsBmb = in_array($currentPabrikCd, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+
+        $sameDateProductions = DatProduksiHdr::whereDate('produksi_tgl', $produksi->produksi_tgl)
+            ->where('deleted_st', false)
+            ->where('status_cd', '!=', 'VOID')
+            ->orderBy('shift_cd', 'asc')
+            ->orderBy('produksi_id', 'asc')
+            ->get()
+            ->filter(function ($item) use ($currentIsBmb) {
+                $p = strtoupper(trim((string) ($item->lokasi_pabrik ?? 'MFI')));
+                $isBmb = in_array($p, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
+                return $isBmb === $currentIsBmb;
+            })
+            ->values();
+
+        return view('produksi.adjust', compact('produksi', 'availableBatchesMap', 'availableSingkongBatches', 'sameDateProductions'));
     }
 
     /**

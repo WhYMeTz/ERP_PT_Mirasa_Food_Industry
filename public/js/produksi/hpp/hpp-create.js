@@ -1766,7 +1766,7 @@ function applyRasioProdukUtama() {
         return;
     }
 
-    const factor = parseFloat(document.getElementById('factorMultiplier')?.value) || 2.5;
+    const factor = Math.max(1, parseFloat(document.getElementById('factorMultiplier')?.value) || 2.5);
     const targetSelect = document.getElementById('targetMultiplierRow')?.value || 'all_kw2';
 
     const classifiedItems = [];
@@ -1778,16 +1778,18 @@ function applyRasioProdukUtama() {
         const outId = tr.getAttribute('data-output-id');
         const input = document.getElementById(`input_hpp_${outId}`);
 
+        const isAfkir = grade.includes('AFKIR') || text.includes('AFKIR');
         const isBerkoLengket = grade.includes('LENGKET') || text.includes('LENGKET') || grade.includes('LGT');
         const isRemahan = grade.includes('REMAHAN') || text.includes('REMAHAN') || grade.includes('RMH');
         const isBerkoBiasa = (grade.includes('BERKO') || text.includes('BERKO') || grade.includes('BRK')) && !isBerkoLengket;
-        const isKw2 = isBerkoLengket || isRemahan || isBerkoBiasa || grade.includes('KW2') || grade.includes('BS');
+        const isKw2 = isAfkir || isBerkoLengket || isRemahan || isBerkoBiasa || grade.includes('KW2') || grade.includes('BS');
 
         classifiedItems.push({
             tr,
             outId,
             qty,
             input,
+            isAfkir,
             isKw2,
             isBerkoBiasa,
             isBerkoLengket,
@@ -1803,24 +1805,48 @@ function applyRasioProdukUtama() {
         return;
     }
 
-    const totalUtamaKg = utamaItems.reduce((acc, it) => acc + it.qty, 0);
+    const isTargetedKw2 = (it) => {
+        if (it.isAfkir) return false;
+        if (targetSelect === 'berko_only') return it.isBerkoBiasa;
+        if (targetSelect === 'lengket_only') return it.isBerkoLengket;
+        if (targetSelect === 'remahan_only') return it.isRemahan;
+        return true; // all_kw2
+    };
 
-    // KETENTUAN UTAMA:
-    // Nilai Berko dan Remahan (produk sampingan/afkir) sifatnya adalah INPUTAN USER.
-    // Nilai inputan ini TIDAK BOLEH DIRUBAH ketika dikali 2,5 (kecuali jika tombol Bagi Rata yang ditekan).
-    // Pertahankan 100% nilai inputan yang ada pada seluruh baris KW 2 (Berko, Remahan, dll).
-    let totalKw2Nilai = 0;
-    kw2Items.forEach(it => {
-        const curHpp = parseFloat(it.input?.value) || 0;
+    const targetedKw2Items = kw2Items.filter(isTargetedKw2);
+    const fixedKw2Items = kw2Items.filter(it => !isTargetedKw2(it));
+
+    // Pertahankan nilai baris KW2 non-target (dan pastikan AFKIR = Rp 0)
+    let totalFixedKw2Nilai = 0;
+    fixedKw2Items.forEach(it => {
+        const curHpp = it.isAfkir ? 0 : (parseFloat(it.input?.value) || 0);
+        if (it.input && it.isAfkir) it.input.value = 0;
         const itemNilai = Math.round(it.qty * curHpp);
-        totalKw2Nilai += itemNilai;
+        totalFixedKw2Nilai += itemNilai;
         const lbl = document.getElementById(`lbl_nilai_${it.outId}`);
         if (lbl) lbl.textContent = `Rp ${formatRp(itemNilai)}`;
     });
 
-    // Seluruh sisa biaya shift dialokasikan ke Produk Utama (KS ASIN SAWIT) agar total 100% seimbang (Balance)
-    const sisaBiayaUtama = Math.max(0, totalBiaya - totalKw2Nilai);
-    const utamaHpp = totalUtamaKg > 0 ? Math.round((sisaBiayaUtama / totalUtamaKg) * 100) / 100 : 0;
+    const biayaUntukRasio = Math.max(0, totalBiaya - totalFixedKw2Nilai);
+    const totalUtamaKg = utamaItems.reduce((acc, it) => acc + it.qty, 0);
+    const totalTargetedKw2Kg = targetedKw2Items.reduce((acc, it) => acc + it.qty, 0);
+
+    // Hitung HPP berbasis bobot rasio: Utama = factor × KW2
+    const totalWeightedKg = (totalUtamaKg * factor) + totalTargetedKw2Kg;
+    const baseKw2Hpp = totalWeightedKg > 0 ? (biayaUntukRasio / totalWeightedKg) : 0;
+    const kw2Hpp = Math.round(baseKw2Hpp * 100) / 100;
+    const utamaHpp = totalTargetedKw2Kg > 0
+        ? Math.round((baseKw2Hpp * factor) * 100) / 100
+        : (totalUtamaKg > 0 ? Math.round((biayaUntukRasio / totalUtamaKg) * 100) / 100 : 0);
+
+    targetedKw2Items.forEach(it => {
+        if (it.input) {
+            it.input.value = kw2Hpp;
+            const itemNilai = Math.round(it.qty * kw2Hpp);
+            const lbl = document.getElementById(`lbl_nilai_${it.outId}`);
+            if (lbl) lbl.textContent = `Rp ${formatRp(itemNilai)}`;
+        }
+    });
 
     utamaItems.forEach(it => {
         if (it.input) {

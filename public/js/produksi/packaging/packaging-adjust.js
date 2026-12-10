@@ -185,18 +185,12 @@
             updateDeltaBadge(subtotalLaborDelta, deltaLabor);
         }
 
-        // 4. Update Subtotal Overhead
+        // 4. Overhead (hidden / dipertahankan dari nilai awal jika ada data lama)
         const overheadAwal = parseFloat(cfg.totalOverheadAwal) || 0;
-        const deltaOverhead = Math.round(subtotalOverhead - overheadAwal);
-        const subtotalOverheadText = document.getElementById('subtotal_overhead_text');
-        const subtotalOverheadDelta = document.getElementById('subtotal_overhead_delta');
-        if (subtotalOverheadText) subtotalOverheadText.textContent = 'Rp ' + formatRupiahWhole(Math.round(subtotalOverhead));
-        if (subtotalOverheadDelta) {
-            updateDeltaBadge(subtotalOverheadDelta, deltaOverhead);
-        }
+        const effectiveOverhead = document.getElementById('input_adj_total_biaya_lain') ? subtotalOverhead : overheadAwal;
 
         // 5. Total Biaya & Net Variance
-        const totalBiayaBaru = Math.round(subtotalWip + subtotalKms + subtotalLabor + subtotalOverhead);
+        const totalBiayaBaru = Math.round(subtotalWip + subtotalKms + subtotalLabor + effectiveOverhead);
         const netSelisihBiaya = totalBiayaBaru - Math.round(totalBiayaAwal);
 
         const totalBiayaBaruEl = document.getElementById('simulasiTotalBiayaBaruText');
@@ -257,9 +251,9 @@
                 countBadge.style.color = '#b45309';
                 countBadge.style.borderColor = '#fde68a';
             } else {
-                countBadge.style.background = '#e0f2fe';
-                countBadge.style.color = '#0369a1';
-                countBadge.style.borderColor = '#bae6fd';
+                countBadge.style.background = '#f1f5f9';
+                countBadge.style.color = '#475569';
+                countBadge.style.borderColor = '#e2e8f0';
             }
         }
 
@@ -288,12 +282,36 @@
     }
 
     /**
+     * Template Cepat Alasan Penyesuaian Pengemasan
+     */
+    function setAdjPackTemplate(type) {
+        const textarea = document.getElementById('alasan_txt');
+        if (!textarea) return;
+        const templates = {
+            kemasan: 'Koreksi harga satuan bahan kemasan (karton/plastik/bumbu) sesuai nota pembelian riil gudang.',
+            upah: 'Koreksi alokasi upah tenaga kerja langsung packing (BTKL) sesuai daftar hadir dan realisasi shift.',
+            wip: 'Penyesuaian nilai keripik curah (WIP) mengikuti revisi HPP produksi asal batch terkait.',
+            faktur: 'Penyesuaian nilai biaya pengemasan berdasarkan verifikasi faktur/nota riil bagian keuangan.'
+        };
+        if (templates[type]) {
+            textarea.value = templates[type];
+            textarea.focus();
+        }
+    }
+    window.setAdjPackTemplate = setAdjPackTemplate;
+
+    /**
      * Inisialisasi Event Listeners saat DOM Ready
      */
     document.addEventListener('DOMContentLoaded', function () {
-        // Event input pada seluruh field kalkulasi
+        // Event input pada seluruh field kalkulasi + pembersihan nol di depan (04 -> 4)
         document.querySelectorAll('.adj-calc-input').forEach(input => {
-            input.addEventListener('input', recalculateHppSimulation);
+            input.addEventListener('input', function () {
+                if (this.value && /^0\d+/.test(this.value)) {
+                    this.value = this.value.replace(/^0+/, '') || '0';
+                }
+                recalculateHppSimulation();
+            });
             input.addEventListener('change', recalculateHppSimulation);
         });
 

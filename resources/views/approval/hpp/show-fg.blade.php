@@ -1,0 +1,238 @@
+@extends('layouts.executive')
+
+@section('title', 'Detail HPP Pengemasan - ' . $header->pack_no)
+
+@section('content')
+<link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-terpadu.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-terpadu.css')) }}">
+<style>
+    .terpadu-grid-table th { text-align: left !important; }
+    .terpadu-grid-table th.text-right, .terpadu-grid-table td.text-right { text-align: right !important; }
+    .terpadu-grid-table th.text-center, .terpadu-grid-table td.text-center { text-align: center !important; }
+</style>
+
+@php
+    $tglCarbon = Carbon\Carbon::parse($header->pack_tgl)->locale('id');
+    $pabrikParam = $isBmb ? 'BMB' : 'MFI';
+    $pabrikLabel = $isBmb ? 'CV Bahtera Mandiri Bersama (BMB)' : 'PT Mirasa Food Industry (MFI)';
+
+    $totBiaya = (float) $header->total_biaya_produksi;
+    $biayaWip = (float) $header->total_biaya_wip;
+    $biayaKemasan = (float) $header->total_biaya_kemasan;
+    $biayaBtkl = (float) $header->total_biaya_tenaga_kerja;
+
+    $wipItems = $header->details->filter(fn($d) => strtoupper($d->kategori_bahan) === 'WIP');
+    $kemasanItems = $header->details->filter(fn($d) => strtoupper($d->kategori_bahan) !== 'WIP');
+@endphp
+
+<div class="terpadu-container" style="max-width: 100%; padding: 0;">
+    {{-- BARIS NAVIGASI & AKSI (NO-PRINT) --}}
+    <div class="terpadu-nav-row no-print">
+        <div>
+            <a href="{{ route('gudang.po.approval_center.hpp', ['pabrik' => $pabrikParam, 'tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month]) }}" class="btn-terpadu-back">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span>Kembali ke Laporan HPP Terpadu</span>
+            </a>
+        </div>
+        <div class="terpadu-actions-group">
+            @if($header->produksi_id)
+                <a href="{{ route('gudang.po.approval_center.hpp_show', $header->produksi_id) }}" class="btn-terpadu-print" style="text-decoration: none;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Lihat HPP Terpadu Asal</span>
+                </a>
+            @endif
+            <button type="button" onclick="window.print()" class="btn-terpadu-print">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Cetak Laporan</span>
+            </button>
+        </div>
+    </div>
+
+    {{-- IDENTITY & METADATA BANNER --}}
+    <div class="terpadu-identity-card">
+        <div class="terpadu-identity-main">
+            <div>
+                <h1 class="terpadu-spk-title" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span>{{ $header->pack_no }}</span>
+                    <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">{{ $pabrikLabel }}</span>
+                    <span class="terpadu-badge">Shift {{ strtoupper($header->shift ?: 'A') }}</span>
+                    <span class="terpadu-badge">Pengemasan FG</span>
+                </h1>
+                <div class="terpadu-meta-row">
+                    <span class="terpadu-meta-item"><strong>Tanggal Kemas:</strong> {{ $tglCarbon->translatedFormat('l, d F Y') }}</span>
+                    <span class="terpadu-meta-divider">&bull;</span>
+                    <span class="terpadu-meta-item"><strong>Produk Jadi:</strong> {{ $header->barangJadi?->barang_nm ?? '-' }}</span>
+                    <span class="terpadu-meta-divider">&bull;</span>
+                    <span class="terpadu-meta-item"><strong>Batch FG:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $header->batch_no ?: '-' }}</code></span>
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <span style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.25rem;">Status HPP</span>
+                @if($header->isHppFinal())
+                    <span class="status-pill success">
+                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        <span>HPP Final</span>
+                    </span>
+                @else
+                    <span class="status-pill warning"><span>Belum Final</span></span>
+                @endif
+            </div>
+        </div>
+
+        {{-- SWITCHER PRODUK DIKEMAS HARI YANG SAMA --}}
+        @if(isset($sameDatePackaging) && $sameDatePackaging->count() > 1)
+            <div class="terpadu-switcher-bar no-print">
+                <div class="terpadu-switcher-header">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.04em;">
+                        <span>Produk Dikemas Hari Ini ({{ $tglCarbon->format('d/m/Y') }}):</span>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                    @foreach($sameDatePackaging as $pItem)
+                        @php $isAct = (int) $pItem->pack_id === (int) $header->pack_id; @endphp
+                        @if($isAct)
+                            <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #0f172a; color: #ffffff; font-size: 0.75rem; font-weight: 700;">
+                                <span>{{ $pItem->barangJadi?->barang_nm ?? 'Produk FG' }}</span>
+                                <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #cbd5e1;">#{{ $pItem->pack_no }}</span>
+                            </span>
+                        @else
+                            <a href="{{ route('gudang.po.approval_center.hpp_fg_show', $pItem->pack_id) }}" style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #f8fafc; color: #334155; font-size: 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; text-decoration: none;">
+                                <span>{{ $pItem->barangJadi?->barang_nm ?? 'Produk FG' }}</span>
+                                <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #64748b;">#{{ $pItem->pack_no }}</span>
+                            </a>
+                        @endif
+                    @endforeach
+                </div>
+            </div>
+        @endif
+    </div>
+
+    {{-- 4 KPI RINGKASAN --}}
+    <div class="terpadu-executive-ribbon">
+        <div class="terpadu-metric-cell">
+            <span class="terpadu-metric-caption">Total Biaya Pengemasan</span>
+            <span class="terpadu-metric-value">Rp {{ number_format($totBiaya, 0, ',', '.') }}</span>
+            <span class="terpadu-metric-sub">Akumulasi WIP, Kemasan &amp; Upah Packing</span>
+        </div>
+        <div class="terpadu-metric-cell">
+            <span class="terpadu-metric-caption">Total Output Barang Jadi</span>
+            <span class="terpadu-metric-value">{{ number_format($header->hasil_karton_qty, 0, ',', '.') }} Ktn</span>
+            <span class="terpadu-metric-sub"><strong>{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} pcs/ktn)</span>
+        </div>
+        <div class="terpadu-metric-cell">
+            <span class="terpadu-metric-caption">HPP per Karton</span>
+            <span class="terpadu-metric-value">Rp {{ number_format($header->hpp_per_karton, 0, ',', '.') }}</span>
+            <span class="terpadu-metric-sub">Harga pokok per karton siap jual</span>
+        </div>
+        <div class="terpadu-metric-cell">
+            <span class="terpadu-metric-caption">HPP per Pcs</span>
+            <span class="terpadu-metric-value">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</span>
+            <span class="terpadu-metric-sub">Setara harga pokok eceran per bungkus</span>
+        </div>
+    </div>
+
+    {{-- RINCIAN KOMPONEN BIAYA PENGEMASAN --}}
+    <div class="terpadu-sheet">
+        <div class="terpadu-sheet-header">
+            <div class="terpadu-sheet-title">
+                <span class="terpadu-sheet-badge badge-phase-2">Rincian</span>
+                <span>Struktur Biaya Pengemasan Barang Jadi (FG)</span>
+            </div>
+        </div>
+        <div class="terpadu-sheet-body">
+            <table class="terpadu-grid-table">
+                <thead>
+                    <tr>
+                        <th style="width: 34%;">Komponen Biaya</th>
+                        <th style="width: 16%;">Kategori</th>
+                        <th style="width: 14%;">Batch</th>
+                        <th style="width: 12%;" class="text-right">Qty Terpakai</th>
+                        <th style="width: 12%;" class="text-right">Harga Satuan</th>
+                        <th style="width: 12%;" class="text-right">Subtotal (Rp)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($wipItems as $wip)
+                        <tr>
+                            <td><strong style="color: #0f172a;">{{ $wip->barang?->barang_nm ?? 'Keripik Curah WIP' }}</strong></td>
+                            <td style="color: #475569;">Keripik Curah (WIP)</td>
+                            <td><code style="font-size: 0.72rem; color: #475569;">{{ $wip->batch_no ?: '-' }}</code></td>
+                            <td class="text-right num-val">{{ number_format($wip->qty_aktual, 2, ',', '.') }} {{ $wip->satuan_cd }}</td>
+                            <td class="text-right num-val">Rp {{ number_format($wip->harga_satuan, 0, ',', '.') }}</td>
+                            <td class="text-right num-val"><strong>Rp {{ number_format($wip->subtotal_nilai, 0, ',', '.') }}</strong></td>
+                        </tr>
+                    @endforeach
+                    @foreach($kemasanItems as $kem)
+                        <tr>
+                            <td><strong style="color: #0f172a;">{{ $kem->barang?->barang_nm ?? 'Bahan Kemas' }}</strong></td>
+                            <td style="color: #475569;">{{ strtoupper($kem->kategori_bahan) === 'BUMBU' ? 'Bumbu' : 'Bahan Kemas' }}</td>
+                            <td><code style="font-size: 0.72rem; color: #475569;">{{ $kem->batch_no ?: '-' }}</code></td>
+                            <td class="text-right num-val">{{ number_format($kem->qty_aktual, 2, ',', '.') }} {{ $kem->satuan_cd }}</td>
+                            <td class="text-right num-val">Rp {{ number_format($kem->harga_satuan, 0, ',', '.') }}</td>
+                            <td class="text-right num-val"><strong>Rp {{ number_format($kem->subtotal_nilai, 0, ',', '.') }}</strong></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" class="text-right" style="color: #475569;">Subtotal Bahan Curah (WIP):</td>
+                        <td class="text-right num-val">Rp {{ number_format($biayaWip, 0, ',', '.') }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="5" class="text-right" style="color: #475569;">(+) Subtotal Bahan Kemasan &amp; Bumbu:</td>
+                        <td class="text-right num-val">Rp {{ number_format($biayaKemasan, 0, ',', '.') }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="5" class="text-right" style="color: #475569;">(+) Upah Tenaga Kerja Packing ({{ $header->jumlah_personil ?: 0 }} Org):</td>
+                        <td class="text-right num-val">Rp {{ number_format($biayaBtkl, 0, ',', '.') }}</td>
+                    </tr>
+                    <tr style="background: #f8fafc; border-top: 1px solid #cbd5e1;">
+                        <td colspan="5" class="text-right" style="font-weight: 800; color: #0f172a;">= TOTAL HPP BARANG JADI (FG):</td>
+                        <td class="text-right num-val" style="font-weight: 800; color: #0f172a;">Rp {{ number_format($totBiaya, 0, ',', '.') }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    {{-- RIWAYAT REVISI / ADJUSTMENT (JIKA ADA) --}}
+    @if(isset($adjustmentLogs) && $adjustmentLogs->count() > 0)
+        <div class="terpadu-sheet">
+            <div class="terpadu-sheet-header">
+                <div class="terpadu-sheet-title">
+                    <span class="terpadu-sheet-badge badge-phase-1">Audit</span>
+                    <span>Riwayat Revisi / Adjustment HPP ({{ $adjustmentLogs->count() }} Revisi)</span>
+                </div>
+            </div>
+            <div class="terpadu-sheet-body">
+                <table class="terpadu-grid-table">
+                    <thead>
+                        <tr>
+                            <th>No. Berita Acara</th>
+                            <th>Komponen</th>
+                            <th class="text-right">Biaya Total Revisi</th>
+                            <th class="text-right">HPP / Karton Revisi</th>
+                            <th>Alasan Penyesuaian</th>
+                            <th>Operator</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($adjustmentLogs as $log)
+                            <tr>
+                                <td>
+                                    <strong style="font-family: monospace; color: #0f172a;">{{ $log->adj_no }}</strong>
+                                    <span style="display: block; font-size: 0.68rem; color: #64748b;">{{ \Carbon\Carbon::parse($log->adj_tgl)->format('d/m/Y') }}</span>
+                                </td>
+                                <td><span class="terpadu-badge">{{ $log->kategori_komponen ?: 'MULTI' }}</span></td>
+                                <td class="text-right num-val"><strong>Rp {{ number_format($log->total_biaya_sesudah, 0, ',', '.') }}</strong></td>
+                                <td class="text-right num-val"><strong>Rp {{ number_format($log->hpp_karton_sesudah, 0, ',', '.') }}</strong></td>
+                                <td style="color: #334155;">{{ $log->alasan_txt }}</td>
+                                <td style="color: #475569; font-weight: 600;">{{ $log->created_by ?? 'System' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+</div>
+@endsection

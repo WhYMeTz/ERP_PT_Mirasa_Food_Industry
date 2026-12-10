@@ -608,72 +608,72 @@
                 </table>
             </div>
 
-            {{-- PAGINASI TABEL DOKUMEN (SERAGAM DENGAN PO - MONOKROM HITAM) --}}
+            {{-- PAGINASI TABEL DOKUMEN (MODEL MODERN MONOKROM SERAGAM PORTAL PIMPINAN) --}}
             @if ($produksiList->total() > 0)
-                <div class="po-pagination-container">
-                    <div class="po-pagination-info">
-                        Menampilkan <strong>{{ $produksiList->firstItem() ?? 0 }}</strong> &ndash; <strong>{{ $produksiList->lastItem() ?? 0 }}</strong> dari total <strong>{{ number_format($produksiList->total(), 0, ',', '.') }}</strong> dokumen produksi
+                @php
+                    $curPerPage = (int) ($perPage ?? request('per_page', 10));
+                    $baseQuery = request()->except(['page', 'per_page']);
+                    $curPage = $produksiList->currentPage();
+                    $lastPg = $produksiList->lastPage();
+                    $pgStart = max(1, $curPage - 1);
+                    $pgEnd = min($lastPg, $curPage + 1);
+                    if ($curPage <= 2) {
+                        $pgEnd = min($lastPg, 4);
+                    }
+                    if ($curPage >= $lastPg - 1) {
+                        $pgStart = max(1, $lastPg - 3);
+                    }
+                @endphp
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding: 0.85rem 1.25rem; background: #ffffff; border-top: 1px solid #e2e8f0;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; font-size: 0.8125rem; color: #64748b;">
+                        <span>
+                            Menampilkan <strong style="color: #0f172a;">{{ $produksiList->firstItem() ?? 0 }}&ndash;{{ $produksiList->lastItem() ?? 0 }}</strong> dari <strong style="color: #0f172a;">{{ number_format($produksiList->total(), 0, ',', '.') }}</strong> dokumen
+                        </span>
+                        <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <span>Baris:</span>
+                            <select aria-label="Jumlah baris per halaman" onchange="window.location.href = this.value" style="height: 30px; padding: 0 0.55rem; font-size: 0.8rem; font-weight: 700; color: #0f172a; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 7px; cursor: pointer; outline: none;">
+                                @foreach ([10, 25, 50] as $optPerPage)
+                                    <option value="{{ request()->url() . '?' . http_build_query(array_merge($baseQuery, ['per_page' => $optPerPage, 'page' => 1])) }}" {{ $curPerPage === $optPerPage ? 'selected' : '' }}>
+                                        {{ $optPerPage }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </span>
                     </div>
-                    <div class="po-pagination-nav">
+
+                    <div style="display: inline-flex; align-items: center; gap: 0.3rem;">
                         @if ($produksiList->onFirstPage())
-                            <span class="po-page-btn disabled" aria-disabled="true">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                                <span>Prev</span>
-                            </span>
+                            <span aria-disabled="true" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #f1f5f9; background: #ffffff; color: #cbd5e1; font-size: 0.85rem; cursor: not-allowed;">&lsaquo;</span>
                         @else
-                            <a href="{{ $produksiList->appends(request()->query())->previousPageUrl() }}" class="po-page-btn" rel="prev">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                                <span>Prev</span>
-                            </a>
+                            <a href="{{ $produksiList->appends(request()->query())->previousPageUrl() }}" rel="prev" aria-label="Sebelumnya" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.85rem; text-decoration: none;">&lsaquo;</a>
                         @endif
 
-                        <div class="po-page-numbers">
-                            @php
-                                $curPage = $produksiList->currentPage();
-                                $lastPg = $produksiList->lastPage();
-                                $pgStart = max(1, $curPage - 1);
-                                $pgEnd = min($lastPg, $curPage + 1);
-                                if ($curPage <= 2) {
-                                    $pgEnd = min($lastPg, 4);
-                                }
-                                if ($curPage >= $lastPg - 1) {
-                                    $pgStart = max(1, $lastPg - 3);
-                                }
-                            @endphp
-
-                            @if ($pgStart > 1)
-                                <a href="{{ $produksiList->appends(request()->query())->url(1) }}" class="po-page-number">1</a>
-                                @if ($pgStart > 2)
-                                    <span class="po-page-dots">&hellip;</span>
-                                @endif
+                        @if ($pgStart > 1)
+                            <a href="{{ $produksiList->appends(request()->query())->url(1) }}" style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.8rem; font-weight: 600; text-decoration: none;">1</a>
+                            @if ($pgStart > 2)
+                                <span style="padding: 0 0.25rem; color: #94a3b8; font-size: 0.8rem;">&hellip;</span>
                             @endif
+                        @endif
 
-                            @for ($pg = $pgStart; $pg <= $pgEnd; $pg++)
-                                @if ($pg == $curPage)
-                                    <span class="po-page-number active">{{ $pg }}</span>
-                                @else
-                                    <a href="{{ $produksiList->appends(request()->query())->url($pg) }}" class="po-page-number">{{ $pg }}</a>
-                                @endif
-                            @endfor
-
-                            @if ($pgEnd < $lastPg)
-                                @if ($pgEnd < $lastPg - 1)
-                                    <span class="po-page-dots">&hellip;</span>
-                                @endif
-                                <a href="{{ $produksiList->appends(request()->query())->url($lastPg) }}" class="po-page-number">{{ $lastPg }}</a>
+                        @for ($pg = $pgStart; $pg <= $pgEnd; $pg++)
+                            @if ($pg == $curPage)
+                                <span style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #0f172a; background: #0f172a; color: #ffffff; font-size: 0.8rem; font-weight: 700;">{{ $pg }}</span>
+                            @else
+                                <a href="{{ $produksiList->appends(request()->query())->url($pg) }}" style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.8rem; font-weight: 600; text-decoration: none;">{{ $pg }}</a>
                             @endif
-                        </div>
+                        @endfor
+
+                        @if ($pgEnd < $lastPg)
+                            @if ($pgEnd < $lastPg - 1)
+                                <span style="padding: 0 0.25rem; color: #94a3b8; font-size: 0.8rem;">&hellip;</span>
+                            @endif
+                            <a href="{{ $produksiList->appends(request()->query())->url($lastPg) }}" style="min-width: 30px; height: 30px; padding: 0 0.45rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.8rem; font-weight: 600; text-decoration: none;">{{ $lastPg }}</a>
+                        @endif
 
                         @if ($produksiList->hasMorePages())
-                            <a href="{{ $produksiList->appends(request()->query())->nextPageUrl() }}" class="po-page-btn" rel="next">
-                                <span>Next</span>
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </a>
+                            <a href="{{ $produksiList->appends(request()->query())->nextPageUrl() }}" rel="next" aria-label="Berikutnya" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 0.85rem; text-decoration: none;">&rsaquo;</a>
                         @else
-                            <span class="po-page-btn disabled" aria-disabled="true">
-                                <span>Next</span>
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </span>
+                            <span aria-disabled="true" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid #f1f5f9; background: #ffffff; color: #cbd5e1; font-size: 0.85rem; cursor: not-allowed;">&rsaquo;</span>
                         @endif
                     </div>
                 </div>

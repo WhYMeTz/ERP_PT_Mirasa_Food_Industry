@@ -42,7 +42,11 @@ class PackagingController extends Controller
             'status_cd'      => $request->input('status_cd'),
         ];
 
-        $dataList = $this->packagingService->getAllPaginated(15, $filters);
+        $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+        $dataList = $this->packagingService->getAllPaginated($perPage, $filters);
         $metrics = $this->packagingService->getMetrics($filters);
         $statusCounts = $this->packagingService->getStatusCounts($filters);
 
@@ -52,7 +56,7 @@ class PackagingController extends Controller
             ->orderBy('barang_nm')
             ->get(['barang_id', 'barang_cd', 'barang_nm']);
 
-        return view('produksi.packaging.index', compact('dataList', 'metrics', 'statusCounts', 'filters', 'barangJadiList'));
+        return view('produksi.packaging.index', compact('dataList', 'metrics', 'statusCounts', 'filters', 'barangJadiList', 'perPage'));
     }
 
     /**
@@ -1119,13 +1123,24 @@ class PackagingController extends Controller
             'jurnal.details.coa',
         ])->findOrFail($id);
 
-        // Ambil seluruh dokumen pengemasan pada tanggal yang sama untuk Tab Switcher Split View
-        $sameDatePackaging = DatPackagingHdr::with(['barangJadi'])
+        // Ambil seluruh dokumen pengemasan pada tanggal & entitas pabrik yang sama untuk Tab Switcher
+        $currGdCd = strtoupper((string) ($header->gudang?->gudang_cd ?? ''));
+        $currGdNm = strtoupper((string) ($header->gudang?->gudang_nm ?? ''));
+        $currentIsBmb = str_contains($currGdCd, 'BMB') || str_contains($currGdNm, 'BAHTERA');
+
+        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang'])
             ->whereDate('pack_tgl', $header->pack_tgl)
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'VOID')
             ->orderBy('pack_id', 'asc')
-            ->get();
+            ->get()
+            ->filter(function ($item) use ($currentIsBmb) {
+                $gCd = strtoupper((string) ($item->gudang?->gudang_cd ?? ''));
+                $gNm = strtoupper((string) ($item->gudang?->gudang_nm ?? ''));
+                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
+                return $isBmb === $currentIsBmb;
+            })
+            ->values();
 
         return view('produksi.packaging.show-hpp', compact('header', 'sameDatePackaging'));
     }
@@ -1157,18 +1172,29 @@ class PackagingController extends Controller
             'adjustmentLogs'
         ])->findOrFail($id);
 
-        if ($header->isHppFinal()) {
+        if ($header->status_cd === 'VOID') {
             return redirect()->route('produksi.packaging.rekap')
-                ->with('error', "Dokumen {$header->pack_no} telah berstatus HPP FINAL dan terkunci. Penyesuaian HPP hanya dapat dilakukan sebelum status final.");
+                ->with('error', "Dokumen {$header->pack_no} berstatus VOID (dibatalkan) dan tidak dapat dilakukan penyesuaian HPP.");
         }
 
-        // Ambil seluruh dokumen pengemasan pada tanggal yang sama untuk Tab Switcher Split View
-        $sameDatePackaging = DatPackagingHdr::with(['barangJadi'])
+        // Ambil seluruh dokumen pengemasan pada tanggal & entitas pabrik yang sama untuk Tab Switcher
+        $currGdCd = strtoupper((string) ($header->gudang?->gudang_cd ?? ''));
+        $currGdNm = strtoupper((string) ($header->gudang?->gudang_nm ?? ''));
+        $currentIsBmb = str_contains($currGdCd, 'BMB') || str_contains($currGdNm, 'BAHTERA');
+
+        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang'])
             ->whereDate('pack_tgl', $header->pack_tgl)
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'VOID')
             ->orderBy('pack_id', 'asc')
-            ->get();
+            ->get()
+            ->filter(function ($item) use ($currentIsBmb) {
+                $gCd = strtoupper((string) ($item->gudang?->gudang_cd ?? ''));
+                $gNm = strtoupper((string) ($item->gudang?->gudang_nm ?? ''));
+                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
+                return $isBmb === $currentIsBmb;
+            })
+            ->values();
 
         return view('produksi.packaging.adjust', compact('header', 'sameDatePackaging'));
     }
@@ -1194,9 +1220,9 @@ class PackagingController extends Controller
 
         try {
             $targetHeader = DatPackagingHdr::findOrFail($id);
-            if ($targetHeader->isHppFinal()) {
+            if ($targetHeader->status_cd === 'VOID') {
                 return redirect()->route('produksi.packaging.rekap')
-                    ->with('error', "Dokumen {$targetHeader->pack_no} telah berstatus HPP FINAL dan terkunci. Penyesuaian HPP tidak dapat diproses.");
+                    ->with('error', "Dokumen {$targetHeader->pack_no} berstatus VOID (dibatalkan) dan tidak dapat dilakukan penyesuaian HPP.");
             }
 
             $user = Auth::user()?->name ?? (Auth::user()?->username ?? 'SYSTEM');
@@ -1204,7 +1230,7 @@ class PackagingController extends Controller
 
             $msg = "Adjustment HPP Pengemasan {$log->adj_no} berhasil disimpan.";
 
-            return redirect()->route('produksi.packaging.show', $id)->with('success', $msg);
+            return redirect()->route('produksi.packaging.show-hpp', $id)->with('success', $msg);
         } catch (Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Gagal melakukan adjustment HPP: ' . $e->getMessage());
         }
@@ -1466,7 +1492,7 @@ class PackagingController extends Controller
         }
 
         $barangJadiList = MstBarang::active()
-            ->whereHas('jenisBarang', fn($q) => $q->whereIn('jenis_barang_cd', ['FG', 'WIP']))
+            ->whereHas('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->orderBy('barang_nm')
             ->get(['barang_id', 'barang_cd', 'barang_nm']);
 

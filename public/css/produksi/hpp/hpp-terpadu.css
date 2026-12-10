@@ -197,14 +197,10 @@
     transform: none;
 }
 
-.terpadu-switch-card.card-mfi.active {
-    border-color: #3b82f6;
-    background: #eff6ff;
-}
-
+.terpadu-switch-card.card-mfi.active,
 .terpadu-switch-card.card-bmb.active {
-    border-color: #a855f7;
-    background: #faf5ff;
+    border-color: #0f172a;
+    background: #ffffff;
 }
 
 .switch-card-top {
@@ -231,25 +227,20 @@
     letter-spacing: 0.02em;
 }
 
-.badge-mfi {
-    background: #dbeafe;
-    color: #1e40af;
-    border: 1px solid #bfdbfe;
-}
-
+.badge-mfi,
 .badge-bmb {
-    background: #f3e8ff;
-    color: #6b21a8;
-    border: 1px solid #e9d5ff;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
 }
 
 .switch-card-active-label {
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 700;
     padding: 0.15rem 0.45rem;
     border-radius: 4px;
     text-transform: uppercase;
-    background: #059669;
+    background: #0f172a;
     color: #ffffff;
     letter-spacing: 0.03em;
 }
@@ -285,40 +276,47 @@
 
 /* 3. Executive Metrics Ribbon (Single unified horizontal bar) */
 .terpadu-executive-ribbon {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-    overflow: hidden;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0.9rem !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin-bottom: 1.15rem !important;
+    box-shadow: none !important;
+    overflow: visible !important;
 }
 
-@media (max-width: 992px) {
+@media (max-width: 1100px) {
     .terpadu-executive-ribbon {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
 
-@media (max-width: 576px) {
+@media (max-width: 640px) {
     .terpadu-executive-ribbon {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr !important;
     }
 }
 
 .terpadu-metric-cell {
-    padding: 0.9rem 1.25rem;
-    border-right: 1px solid #f1f5f9;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    padding: 0.95rem 1.15rem !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
 
 .terpadu-metric-cell:last-child {
-    border-right: none;
+    border-right: 1px solid #e2e8f0 !important;
 }
 
 .terpadu-metric-cell.highlight-pabrik {
-    background: #f8fafc;
-    border-left: 2px solid #059669;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
 }
 
 .terpadu-metric-caption {
@@ -689,7 +687,6 @@
 
     .terpadu-sheet,
     .terpadu-identity-card,
-    .terpadu-executive-ribbon,
     .terpadu-utilities-bar {
         box-shadow: none !important;
         border: 1px solid #94a3b8 !important;
@@ -710,4 +707,64 @@
     .packaging-detail-row {
         display: table-row !important;
     }
+}
+
+/* =========================================================
+   MONOKROM OBSIDIAN SLATE OVERRIDES (Lembar HPP Terpadu)
+   ========================================================= */
+.badge-shift-a,
+.badge-shift-b,
+.badge-lini-manual,
+.badge-lini-ifm,
+.badge-phase-1,
+.badge-phase-2,
+.status-pill.info {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+}
+
+.terpadu-metric-cell.highlight-pabrik {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.terpadu-switch-card.active {
+    border-color: #0f172a !important;
+}
+
+.terpadu-switch-card.active .switch-card-badge,
+.switch-card-badge {
+    background: #0f172a !important;
+    color: #ffffff !important;
+}
+
+.terpadu-switch-card:hover .switch-card-hint {
+    color: #0f172a !important;
+}
+
+.btn-terpadu-primary,
+.btn-expand-pack.active {
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #ffffff !important;
+}
+
+.terpadu-grid-table .num-val {
+    white-space: nowrap;
+}
+
+.terpadu-grid-table th,
+.terpadu-grid-table td {
+    padding: 0.55rem 0.45rem !important;
+    font-size: 0.775rem;
+}
+
+.terpadu-grid-table th {
+    font-size: 0.68rem !important;
+    white-space: nowrap;
+}
+
+.terpadu-sheet-body {
+    overflow-x: visible;
 }

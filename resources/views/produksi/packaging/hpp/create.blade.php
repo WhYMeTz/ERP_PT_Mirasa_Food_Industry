@@ -29,22 +29,6 @@
                 </p>
             </div>
         </div>
-
-        {{-- Switcher Pilihan Input HPP: Dapur (WIP Curah) vs Pengemasan (FG) --}}
-        <div style="margin-top: 1rem; background: #f1f5f9; padding: 4px; border-radius: 8px; display: inline-flex; border: 1.5px solid #e2e8f0; gap: 4px;">
-            <a href="{{ route('produksi.hpp.create') }}" 
-               style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 600; text-decoration: none; color: #64748b; background: transparent; transition: all 0.15s ease;"
-               onmouseover="this.style.color='#0284c7'; this.style.background='#f8fafc';"
-               onmouseout="this.style.color='#64748b'; this.style.background='transparent';">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                <span>1. HPP Olahan Dapur (Curah WIP)</span>
-            </a>
-            <a href="{{ route('produksi.packaging.hpp.create') }}" 
-               style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 700; text-decoration: none; background: #ffffff; color: #059669; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #a7f3d0;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                <span>2. HPP Pengemasan (Barang Jadi FG)</span>
-            </a>
-        </div>
     </div>
 
     @if(session('error'))
@@ -105,7 +89,7 @@
                     <div class="spk-loading-spinner">
                         <svg class="spin-svg" width="22" height="22" viewBox="0 0 24 24" fill="none">
                             <circle cx="12" cy="12" r="10" stroke="#cbd5e1" stroke-width="3"></circle>
-                            <path fill="#059669" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            <path fill="#0f172a" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
                     </div>
                     <div class="spk-loading-content">
@@ -125,7 +109,7 @@
                     <div class="spk-param-grid">
                         <div class="spk-param-item">
                             <span class="spk-param-label">No. Dokumen Kemas</span>
-                            <span class="spk-param-value font-mono" id="pvPackNo" style="color: #0284c7;">-</span>
+                            <span class="spk-param-value font-mono" id="pvPackNo" style="color: #0f172a;">-</span>
                         </div>
                         <div class="spk-param-item">
                             <span class="spk-param-label">Tanggal Pelaksanaan</span>
@@ -141,11 +125,11 @@
                         </div>
                         <div class="spk-param-item">
                             <span class="spk-param-label">No. Batch FG</span>
-                            <span class="spk-param-value font-mono" id="pvBatchNo" style="color: #0369a1;">-</span>
+                            <span class="spk-param-value font-mono" id="pvBatchNo" style="color: #0f172a;">-</span>
                         </div>
                         <div class="spk-param-item">
                             <span class="spk-param-label">Hasil Kemas Utama</span>
-                            <span class="spk-param-value" id="pvHasilKarton" style="color: #059669; font-weight: 800;">0 Karton</span>
+                            <span class="spk-param-value" id="pvHasilKarton" style="color: #0f172a; font-weight: 800;">0 Karton</span>
                         </div>
                     </div>
                 </div>
@@ -285,7 +269,7 @@
 
                         <div class="spk-param-item" style="margin-top: 0.25rem;">
                             <span class="spk-param-label">Shift Kerja Kemas</span>
-                            <span class="spk-param-value" id="dispShiftKemas" style="font-weight: 700; color: #0284c7;">Shift A</span>
+                            <span class="spk-param-value" id="dispShiftKemas" style="font-weight: 700; color: #0f172a;">Shift A</span>
                         </div>
 
                         <div class="spk-param-item">
@@ -415,14 +399,14 @@
 
                     <div class="hpp-stat-box pck-summary-highlight">
                         <span class="stat-label" style="color: #065f46; font-weight: 800;">HPP RIIL PER KARTON</span>
-                        <span class="stat-value" id="statHppKarton" style="color: #059669;">Rp 0</span>
-                        <span class="stat-meta" id="statHppKartonMeta" style="color: #047857; font-weight: 600;">Standar Dus Siap Distribusi</span>
+                        <span class="stat-value" id="statHppKarton" style="color: #0f172a;">Rp 0</span>
+                        <span class="stat-meta" id="statHppKartonMeta" style="color: #64748b; font-weight: 600;">Standar Dus Siap Distribusi</span>
                     </div>
 
-                    <div class="hpp-stat-box pck-summary-highlight-pcs" style="background: #f0fdf4; border: 1.5px solid #10b981; border-radius: 8px; padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
-                        <span class="stat-label" style="color: #047857; font-weight: 800;">HPP RIIL PER PCS</span>
-                        <span class="stat-value" id="statHppPcs" style="color: #047857; font-size: 1.25rem; font-weight: 800;">Rp 0</span>
-                        <span class="stat-meta" id="statHppPcsMeta" style="color: #059669; font-weight: 600;">Kemasan Eceran / Bungkus</span>
+                    <div class="hpp-stat-box pck-summary-highlight-pcs" style="background: #f8fafc; border: 1.5px solid #0f172a; border-radius: 8px; padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
+                        <span class="stat-label" style="color: #475569; font-weight: 800;">HPP RIIL PER PCS</span>
+                        <span class="stat-value" id="statHppPcs" style="color: #0f172a; font-size: 1.25rem; font-weight: 800;">Rp 0</span>
+                        <span class="stat-meta" id="statHppPcsMeta" style="color: #64748b; font-weight: 600;">Kemasan Eceran / Bungkus</span>
                     </div>
                 </div>
 
@@ -438,7 +422,7 @@
                     <a href="{{ route('produksi.packaging.rekap') }}" class="btn-hpp-secondary">
                         Batal
                     </a>
-                    <button type="submit" id="btnSubmitHpp" class="btn btn-primary" style="background: #059669; border-color: #059669; font-weight: 800; padding: 0.65rem 1.75rem; font-size: 0.925rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 2px 4px rgba(5,150,105,0.25);" disabled>
+                    <button type="submit" id="btnSubmitHpp" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; padding: 0.65rem 1.75rem; font-size: 0.925rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.45rem;" disabled>
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Simpan &amp; Finalkan Lembar HPP Kemas</span>
                     </button>

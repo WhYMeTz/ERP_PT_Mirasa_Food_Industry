@@ -18,13 +18,27 @@
         .qc-brand-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
         .qc-top-actions { flex-shrink: 0; gap: 0.35rem; }
         .btn-mode-web-mob {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
             width: auto !important;
-            padding: 0 0.55rem !important;
-            font-size: 0.72rem !important;
+            height: 32px !important;
+            padding: 0 0.7rem !important;
+            font-size: 0.74rem !important;
             font-weight: 700 !important;
+            color: #0f172a !important;
+            background: #f8fafc !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 9999px !important;
             text-decoration: none !important;
             white-space: nowrap !important;
-            gap: 0.25rem;
+            gap: 0.3rem;
+            transition: all 0.15s ease;
+        }
+        .btn-mode-web-mob:hover {
+            background: #0f172a !important;
+            color: #ffffff !important;
+            border-color: #0f172a !important;
         }
         @media (max-width: 400px) {
             .qc-brand-title span:first-child { font-size: 0.88rem; }
@@ -51,6 +65,15 @@
                     </span>
                 </div>
             </a>
+
+            @if (Auth::user()?->isSuperAdmin() || Auth::user()?->canDo('produksi_view'))
+                <div class="qc-top-actions">
+                    <a href="{{ route('produksi.index') }}" class="btn-mode-web-mob" title="Buka Mode Tampilan Web ERP Desktop">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        <span>Mode Web</span>
+                    </a>
+                </div>
+            @endif
         </div>
     </header>
 

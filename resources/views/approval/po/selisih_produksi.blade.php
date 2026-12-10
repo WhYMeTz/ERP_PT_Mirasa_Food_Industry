@@ -4,18 +4,214 @@
 
 @section('content')
 <style>
-    .sp-btn-lacak {
-        padding: 0.36rem 0.85rem;
+    /* ODOO / ENTERPRISE ERP CONTROL PANEL */
+    .sp-exec-header {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
         border-radius: 8px;
-        border: 1px solid #18181b;
-        background: #18181b;
+        margin-bottom: 1rem;
+        overflow: visible;
+    }
+    .sp-exec-header-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        padding: 0.7rem 1rem;
+    }
+    .sp-header-left {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+    .sp-hero-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #111827;
+        letter-spacing: -0.01em;
+    }
+    .sp-hero-sub {
+        font-size: 0.82rem;
+        font-weight: 500;
+        color: #6b7280;
+    }
+    .sp-hero-sub::before {
+        content: '/';
+        margin-right: 0.5rem;
+        color: #d1d5db;
+    }
+    .sp-hero-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+    .sp-pabrik-switch {
+        display: inline-flex;
+        background: #ffffff;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        padding: 0;
+        gap: 0;
+        overflow: hidden;
+    }
+    .sp-pabrik-btn {
+        height: 30px;
+        padding: 0 0.75rem;
+        border: none;
+        border-right: 1px solid #e5e7eb;
+        border-radius: 0;
+        background: transparent;
+        color: #374151;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.12s ease;
+        white-space: nowrap;
+    }
+    .sp-pabrik-btn:last-child { border-right: none; }
+    .sp-pabrik-btn:hover { color: #111827; background: #f9fafb; }
+    .sp-pabrik-btn.active {
+        background: #111827;
+        color: #ffffff;
+        font-weight: 600;
+    }
+    .sp-exec-header .sp-date-trigger {
+        height: 32px;
+        background: #ffffff;
+        border: 1px solid #d1d5db;
+        color: #111827;
+        border-radius: 6px;
+        padding: 0 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+    .sp-exec-header .sp-date-trigger:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
+    }
+    .sp-exec-header .sp-date-trigger.is-active {
+        background: #f9fafb;
+        border-color: #111827;
+        color: #111827;
+    }
+    .sp-exec-header-tabs {
+        display: flex;
+        align-items: center;
+        padding: 0 1rem;
+        border-top: 1px solid #f1f5f9;
+        background: #fafafa;
+        border-radius: 0 0 8px 8px;
+    }
+    #spTypePills {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        flex-wrap: wrap;
+    }
+    #spTypePills .btn-tab-pill {
+        padding: 0.55rem 0.75rem;
+        border: none;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        margin-bottom: -1px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: #6b7280;
+        background: transparent;
+        transition: color 0.12s ease, border-color 0.12s ease;
+    }
+    #spTypePills .btn-tab-pill:hover {
+        color: #111827;
+        background: transparent;
+    }
+    #spTypePills .btn-tab-pill.active {
+        background: transparent;
+        color: #111827;
+        font-weight: 700;
+        border-bottom-color: #111827;
+    }
+    .sp-kpi-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-bottom: 1.15rem;
+    }
+    @media (max-width: 1100px) { .sp-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .sp-kpi-row { grid-template-columns: 1fr; } }
+    .sp-table-search {
+        position: relative;
+        width: 245px;
+        max-width: 100%;
+    }
+    .sp-table-search svg {
+        position: absolute;
+        left: 0.7rem;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+    .sp-table-search input {
+        width: 100%;
+        box-sizing: border-box;
+        height: 34px;
+        padding: 0 0.75rem 0 2.1rem;
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 0.8rem;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sp-table-search input:focus {
+        border-color: #0f172a;
+        box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+    }
+    .sp-btn-lacak {
+        padding: 0.42rem 0.9rem;
+        border-radius: 8px;
+        border: 1px solid #0f172a;
+        background: #0f172a;
         color: #ffffff;
         font-size: 0.775rem;
-        font-weight: 600;
+        font-weight: 700;
         cursor: pointer;
         transition: background 0.15s ease;
     }
-    .sp-btn-lacak:hover { background: #27272a; }
+    .sp-btn-lacak:hover { background: #1e293b; }
+    .sp-table-clean thead th {
+        background: #f8fafc !important;
+        color: #64748b !important;
+        font-size: 0.7rem !important;
+        font-weight: 700 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 0.7rem 0.9rem !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+        white-space: nowrap;
+    }
+    .sp-table-clean tbody td {
+        padding: 0.9rem 0.9rem !important;
+        vertical-align: top !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .sp-table-clean tbody tr.sp-data-row:hover td {
+        background: #f8fafc;
+    }
+    .sp-selisih-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.22rem 0.6rem;
+        border-radius: 9999px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
     .sp-select {
         height: 34px;
         max-width: 225px;
@@ -32,6 +228,255 @@
         transition: border-color 0.2s ease;
     }
     .sp-select:focus { border-color: #18181b; }
+    .sp-date-popover-wrap {
+        position: relative;
+        display: inline-flex;
+    }
+    .sp-date-trigger {
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0 0.72rem;
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #18181b;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+    }
+    .sp-date-trigger:hover {
+        border-color: #cbd5e1;
+        background: #f8fafc;
+    }
+    .sp-date-trigger.is-active {
+        border-color: #0f172a;
+        background: #f8fafc;
+        color: #0f172a;
+        font-weight: 600;
+    }
+    .sp-date-trigger-clear {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 9999px;
+        background: #e2e8f0;
+        color: #334155;
+        font-size: 0.72rem;
+        line-height: 1;
+        margin-left: 0.1rem;
+        transition: all 0.15s ease;
+    }
+    .sp-date-trigger.is-active .sp-date-trigger-clear { display: inline-flex; }
+    .sp-date-trigger-clear:hover { background: #0f172a; color: #ffffff; }
+    .sp-date-popover {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        width: 452px;
+        box-sizing: border-box;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+        z-index: 90;
+    }
+    .sp-date-popover *, .sp-date-popover *::before, .sp-date-popover *::after {
+        box-sizing: border-box;
+    }
+    .sp-date-popover.open { display: block; }
+    .sp-dp-body {
+        display: flex;
+        min-height: 256px;
+    }
+    .sp-dp-sidebar {
+        width: 148px;
+        flex-shrink: 0;
+        background: #f8fafc;
+        border-right: 1px solid #e2e8f0;
+        padding: 0.65rem 0.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .sp-dp-preset {
+        width: 100%;
+        text-align: left;
+        padding: 0.44rem 0.65rem;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: #475569;
+        font-size: 0.78rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.12s ease;
+    }
+    .sp-dp-preset:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+    .sp-dp-preset.active {
+        background: #0f172a;
+        color: #ffffff;
+        font-weight: 600;
+    }
+    .sp-dp-calendar {
+        flex: 1;
+        padding: 0.75rem 0.9rem;
+        display: flex;
+        flex-direction: column;
+    }
+    .sp-dp-cal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.65rem;
+    }
+    .sp-dp-cal-title {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #0f172a;
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+        padding: 0.22rem 0.55rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        transition: background 0.12s ease;
+    }
+    .sp-dp-cal-title:hover {
+        background: #f1f5f9;
+    }
+    .sp-dp-grid-12 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.4rem;
+        padding-top: 0.35rem;
+    }
+    .sp-dp-cell-lg {
+        height: 40px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: #1e293b;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.12s ease;
+    }
+    .sp-dp-cell-lg:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+    .sp-dp-cell-lg.is-current {
+        background: #0f172a;
+        color: #ffffff;
+        font-weight: 700;
+    }
+    .sp-dp-nav-btn {
+        width: 26px;
+        height: 26px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.12s ease;
+    }
+    .sp-dp-nav-btn:hover {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+    .sp-dp-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        margin-bottom: 0.25rem;
+    }
+    .sp-dp-weekdays span {
+        text-align: center;
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #94a3b8;
+        padding: 0.2rem 0;
+    }
+    .sp-dp-days {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        row-gap: 2px;
+    }
+    .sp-dp-day {
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #1e293b;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        border-radius: 6px;
+        position: relative;
+        transition: background 0.1s ease, color 0.1s ease;
+    }
+    .sp-dp-day:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+    .sp-dp-day.is-outside {
+        color: #cbd5e1;
+    }
+    .sp-dp-day.is-today {
+        font-weight: 800;
+        box-shadow: inset 0 0 0 1px #94a3b8;
+    }
+    .sp-dp-day.in-range {
+        background: #f1f5f9;
+        color: #0f172a;
+        border-radius: 0;
+    }
+    .sp-dp-day.is-start,
+    .sp-dp-day.is-end {
+        background: #0f172a !important;
+        color: #ffffff !important;
+        font-weight: 700;
+        box-shadow: none;
+    }
+    .sp-dp-day.is-start { border-radius: 6px 0 0 6px; }
+    .sp-dp-day.is-end { border-radius: 0 6px 6px 0; }
+    .sp-dp-day.is-start.is-end { border-radius: 6px; }
+    .sp-dp-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.6rem 0.9rem;
+        border-top: 1px solid #e2e8f0;
+        background: #ffffff;
+        gap: 0.5rem;
+    }
+    .sp-dp-range-summary {
+        font-size: 0.74rem;
+        color: #475569;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
     .sp-search-box input {
         width: 235px;
     }
@@ -116,7 +561,83 @@
 @endphp
 <div class="macos-dashboard-container anim-fade-up">
 
-    <div class="macos-metrics-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    {{-- MATTE OBSIDIAN SOLID HEADER --}}
+    <div class="sp-exec-header">
+        <div class="sp-exec-header-top">
+            <div class="sp-header-left">
+                <span class="sp-hero-title">Selisih Serah Terima</span>
+                <span class="sp-hero-sub">Produksi WIP &amp; Pengemasan FG</span>
+            </div>
+
+            <div class="sp-hero-controls">
+                <input type="hidden" id="spPabrikFilter" value="ALL">
+                <div class="sp-pabrik-switch" id="spPabrikSwitch" role="group" aria-label="Pilih Perusahaan">
+                    <button type="button" class="sp-pabrik-btn active" data-pabrik="ALL" onclick="setSpPabrikFilter('ALL', this)">Semua</button>
+                    @foreach ($perusahaans ?? [] as $p)
+                        @php $pCode = strtoupper((string) $p->gudang_cd); @endphp
+                        <button type="button" class="sp-pabrik-btn" data-pabrik="{{ $pCode }}" onclick="setSpPabrikFilter('{{ $pCode }}', this)" title="{{ $p->gudang_nm }}">{{ $pCode }}</button>
+                    @endforeach
+                </div>
+
+                <div class="sp-date-popover-wrap" id="spDatePopoverWrap">
+                    <input type="hidden" id="spDateFrom" value="">
+                    <input type="hidden" id="spDateTo" value="">
+                    <button type="button" id="spDateTrigger" class="sp-date-trigger" onclick="toggleSpDatePopover(event)">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span id="spDateTriggerLabel">Semua Tanggal</span>
+                        <span class="sp-date-trigger-clear" onclick="clearSpDateInline(event)" title="Reset tanggal">&times;</span>
+                    </button>
+                    <div id="spDatePopover" class="sp-date-popover" onclick="event.stopPropagation()">
+                        <div class="sp-dp-body">
+                            <div class="sp-dp-sidebar">
+                                <button type="button" class="sp-dp-preset active" data-preset="ALL" onclick="applySpDatePreset('ALL')">Semua Tanggal</button>
+                                <button type="button" class="sp-dp-preset" data-preset="TODAY" onclick="applySpDatePreset('TODAY')">Hari Ini</button>
+                                <button type="button" class="sp-dp-preset" data-preset="7D" onclick="applySpDatePreset('7D')">7 Hari Terakhir</button>
+                                <button type="button" class="sp-dp-preset" data-preset="30D" onclick="applySpDatePreset('30D')">30 Hari Terakhir</button>
+                                <button type="button" class="sp-dp-preset" data-preset="MONTH" onclick="applySpDatePreset('MONTH')">Bulan Ini</button>
+                                <button type="button" class="sp-dp-preset" data-preset="LAST_MONTH" onclick="applySpDatePreset('LAST_MONTH')">Bulan Lalu</button>
+                            </div>
+                            <div class="sp-dp-calendar">
+                                <div class="sp-dp-cal-head">
+                                    <button type="button" class="sp-dp-nav-btn" onclick="shiftSpCalNav(-1)" title="Sebelumnya">&lsaquo;</button>
+                                    <button type="button" id="spCalMonthTitle" class="sp-dp-cal-title" onclick="cycleSpCalView()" title="Klik untuk pilih bulan / tahun">-</button>
+                                    <button type="button" class="sp-dp-nav-btn" onclick="shiftSpCalNav(1)" title="Berikutnya">&rsaquo;</button>
+                                </div>
+                                <div id="spCalWeekdays" class="sp-dp-weekdays">
+                                    <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                                </div>
+                                <div id="spCalDays" class="sp-dp-days"></div>
+                            </div>
+                        </div>
+                        <div class="sp-dp-footer">
+                            <span id="spDpSummary" class="sp-dp-range-summary">Semua periode</span>
+                            <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                <button type="button" onclick="applySpDatePreset('ALL')" style="background: none; border: none; color: #64748b; font-size: 0.76rem; font-weight: 600; cursor: pointer; padding: 0.25rem 0.4rem;">Reset</button>
+                                <button type="button" onclick="commitSpDatePicker()" style="padding: 0.36rem 0.85rem; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #ffffff; font-size: 0.76rem; font-weight: 700; cursor: pointer;">Terapkan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sp-exec-header-tabs">
+            <div id="spTypePills">
+                <button type="button" class="btn-tab-pill active" data-type="UNREVIEWED" onclick="setSpTypeFilter('UNREVIEWED', this)">Belum Ditinjau</button>
+                <button type="button" class="btn-tab-pill" data-type="MINUS" onclick="setSpTypeFilter('MINUS', this)">Selisih Minus</button>
+                <button type="button" class="btn-tab-pill" data-type="PLUS" onclick="setSpTypeFilter('PLUS', this)">Selisih Plus</button>
+                <button type="button" class="btn-tab-pill" data-type="REVISI" onclick="setSpTypeFilter('REVISI', this)">Perlu Cek Ulang</button>
+                <button type="button" class="btn-tab-pill" data-type="REVIEWED" onclick="setSpTypeFilter('REVIEWED', this)">Sudah Ditinjau</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sp-kpi-row">
         <div class="macos-kpi-card" id="execSelisihCard">
             <div class="kpi-top-row">
                 <span class="kpi-label">Belum Ditinjau</span>
@@ -128,7 +649,7 @@
                 {{ $spTotal }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Item</span>
             </div>
             <div class="kpi-sub-text">
-                <span>Selisih serah terima WIP &amp; FG ke gudang yang belum ditinjau</span>
+                <span>WIP &amp; FG belum dicek pimpinan</span>
             </div>
         </div>
 
@@ -149,7 +670,7 @@
                 </span>
             </div>
             <div class="kpi-sub-text">
-                <span>Selisih bersih WIP (Kg) &amp; FG (Ktn) yang belum ditinjau</span>
+                <span>Total selisih WIP (Kg) &amp; FG (Ktn)</span>
             </div>
         </div>
 
@@ -162,7 +683,7 @@
                 {{ $spRevisi }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Item</span>
             </div>
             <div class="kpi-sub-text">
-                <span>Menunggu pengecekan ulang timbangan produksi</span>
+                <span>Menunggu hitung ulang lini</span>
             </div>
         </div>
 
@@ -175,59 +696,47 @@
                 {{ $spReviewed }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Item</span>
             </div>
             <div class="kpi-sub-text">
-                <span>Riwayat selisih yang telah dicek oleh pimpinan</span>
+                <span>Selisih selesai dicek pimpinan</span>
             </div>
         </div>
     </div>
 
     <div class="macos-content-section">
-        <div style="margin-bottom: 0.85rem;">
-            <div style="font-size: 1rem; font-weight: 700; color: #18181b;">
-                Monitoring &amp; Pelacakan Selisih Serah Terima
-            </div>
-            <div style="font-size: 0.8rem; color: #71717a; margin-top: 0.15rem;">
-                Bandingkan langsung setoran produksi (WIP) &amp; pengemasan (FG) vs penerimaan gudang beserta BPPB bahannya. Klik <strong>Lacak</strong> untuk melihat kronologi lengkap dan menandai sudah ditinjau.
-            </div>
-        </div>
-
-        <div class="your-file-toolbar">
-            <div class="file-toolbar-left-tabs" id="spTypePills">
-                <button type="button" class="btn-tab-pill active" data-type="UNREVIEWED" onclick="setSpTypeFilter('UNREVIEWED', this)">Belum Ditinjau</button>
-                <button type="button" class="btn-tab-pill" data-type="MINUS" onclick="setSpTypeFilter('MINUS', this)">Selisih Minus</button>
-                <button type="button" class="btn-tab-pill" data-type="PLUS" onclick="setSpTypeFilter('PLUS', this)">Selisih Plus</button>
-                <button type="button" class="btn-tab-pill" data-type="REVISI" onclick="setSpTypeFilter('REVISI', this)">Perlu Cek Ulang</button>
-                <button type="button" class="btn-tab-pill" data-type="REVIEWED" onclick="setSpTypeFilter('REVIEWED', this)">Sudah Ditinjau</button>
-            </div>
-            <div class="file-toolbar-right-actions">
-                <select id="spSourceFilter" class="sp-select" onchange="filterSpRows()">
-                    <option value="ALL">Semua Lini (WIP &amp; FG)</option>
-                    <option value="PRODUKSI">Produksi WIP (IFM &amp; Manual)</option>
-                    <option value="PACKAGING">Lini Packaging (FG)</option>
-                </select>
-                <select id="spPabrikFilter" class="sp-select" onchange="filterSpRows()">
-                    <option value="ALL">Semua Perusahaan</option>
-                    @foreach ($perusahaans ?? [] as $p)
-                        <option value="{{ strtoupper($p->gudang_cd) }}">{{ $p->gudang_cd }} - {{ $p->gudang_nm }}</option>
-                    @endforeach
-                </select>
-                <div class="table-search-box sp-search-box">
-                    <svg width="14" height="14" fill="none" stroke="#94a3b8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="text" id="spSearchInput" placeholder="Cari produksi, BPPB, barang..." oninput="filterSpRows()">
+        <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
+            <div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
+                    Daftar Pelacakan Selisih Serah Terima
+                </div>
+                <div style="font-size: 0.78rem; color: #64748b; margin-top: 0.1rem;">
+                    Klik <strong>Lacak</strong> untuk melihat kronologi lengkap &amp; menandai sudah ditinjau.
                 </div>
             </div>
+            <div class="file-toolbar-right-actions">
+                <div class="sp-table-search">
+                    <svg width="14" height="14" fill="none" stroke="#64748b" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="text" id="spSearchInput" placeholder="Cari dokumen, BPPB, barang..." oninput="filterSpRows()">
+                </div>
+                <select id="spSourceFilter" class="sp-select" onchange="filterSpRows()">
+                    <option value="ALL">Semua Proses (WIP &amp; FG)</option>
+                    <option value="PRODUKSI">Produksi Olahan (WIP)</option>
+                    <option value="PACKAGING">Pengemasan Jadi (FG)</option>
+                </select>
+            </div>
         </div>
 
-        <div class="file-table-container" style="overflow-x: auto;">
-            <table class="macos-file-table">
+        <div class="file-table-container" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+            <table class="macos-file-table sp-table-clean">
                 <thead>
                     <tr>
-                        <th style="width: 11%; text-align: left;">Tanggal &amp; Lini</th>
-                        <th style="width: 16%; text-align: left;">Dokumen &amp; BPPB</th>
-                        <th style="width: 14%; text-align: left;">Barang (WIP / FG)</th>
-                        <th style="width: 12%; text-align: right;">Setor Lini</th>
-                        <th style="width: 12%; text-align: right;">Terima Gudang</th>
-                        <th style="width: 9%; text-align: right;">Selisih</th>
-                        <th style="width: 19%; text-align: left;">Catatan Gudang</th>
+                        <th style="width: 12%; text-align: left;">Tanggal &amp; Lini</th>
+                        <th style="width: 17%; text-align: left;">Dokumen &amp; BPPB</th>
+                        <th style="width: 15%; text-align: left;">Barang (WIP / FG)</th>
+                        <th style="width: 11%; text-align: right;">Setor Lini</th>
+                        <th style="width: 11%; text-align: right;">Terima Gudang</th>
+                        <th style="width: 10%; text-align: center;">Selisih</th>
+                        <th style="width: 17%; text-align: left; padding-left: 1.15rem !important;">Catatan Gudang</th>
                         <th style="width: 7%; text-align: center;">Aksi</th>
                     </tr>
                 </thead>
@@ -237,12 +746,15 @@
                             $isRev = ($sr['verif_status'] ?? '') === 'REVISI';
                             $isReviewed = !empty($sr['atasan_reviewed']);
                             $selVal = (float) ($sr['selisih'] ?? 0);
-                            $searchHay = strtolower($sr['produksi_no'] . ' ' . $sr['pakai_no'] . ' ' . $sr['barang_nm'] . ' ' . $sr['barang_cd'] . ' ' . $sr['prod_by'] . ' ' . $sr['verif_by'] . ' ' . $sr['lini']);
+                            $rowIsoDate = (string) ($sr['produksi_tgl_iso'] ?? '');
+                            $rowMonth = strlen($rowIsoDate) >= 7 ? substr($rowIsoDate, 0, 7) : '';
+                            $searchHay = strtolower(($sr['produksi_tgl'] ?? '') . ' ' . $sr['produksi_no'] . ' ' . $sr['pakai_no'] . ' ' . $sr['barang_nm'] . ' ' . $sr['barang_cd'] . ' ' . $sr['prod_by'] . ' ' . $sr['verif_by'] . ' ' . $sr['lini']);
                         @endphp
                         <tr class="file-row sp-data-row"
                             data-source="{{ $sr['source'] ?? 'PRODUKSI' }}"
                             data-output-id="{{ $sr['output_id'] }}"
                             data-pabrik="{{ $sr['pabrik_cd'] }}"
+                            data-date="{{ $rowIsoDate }}"
                             data-selisih="{{ $selVal }}"
                             data-revisi="{{ $isRev ? '1' : '0' }}"
                             data-reviewed="{{ $isReviewed ? '1' : '0' }}"
@@ -255,8 +767,8 @@
                             </td>
                             <td style="white-space: nowrap; text-align: left;">
                                 <div>
-                                    <span style="font-weight: 700; color: #18181b;">{{ $sr['produksi_no'] }}</span>
-                                    <span style="font-size: 0.68rem; font-weight: 700; padding: 0.08rem 0.38rem; border-radius: 4px; background: {{ $sr['pabrik_cd'] === 'BMB' ? '#ede9fe' : '#e0f2fe' }}; color: {{ $sr['pabrik_cd'] === 'BMB' ? '#6d28d9' : '#0369a1' }}; margin-left: 0.25rem;">{{ $sr['pabrik_cd'] }}</span>
+                                    <span style="font-weight: 700; color: #0f172a;">{{ $sr['produksi_no'] }}</span>
+                                    <span style="font-size: 0.66rem; font-weight: 700; padding: 0.08rem 0.4rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-left: 0.25rem;">{{ $sr['pabrik_cd'] }}</span>
                                 </div>
                                 <div style="font-size: 0.72rem; color: #71717a; margin-top: 0.15rem;">
                                     @if(!empty($sr['pakai_no']))
@@ -292,14 +804,21 @@
                                     <div style="font-size: 0.7rem; color: #71717a;">Cek: {{ $sr['verif_by'] }}</div>
                                 @endif
                             </td>
-                            <td style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; color: {{ $isRev ? '#b45309' : ($selVal < 0 ? '#dc2626' : '#0369a1') }};">
-                                @if($isRev && abs($selVal) <= 0.0001)
-                                    Cek Ulang
-                                @else
-                                    {{ $selVal > 0 ? '+' : '' }}{{ number_format($selVal, fmod($selVal, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $sr['satuan'] }}
-                                @endif
+                            <td style="text-align: center; white-space: nowrap;">
+                                @php
+                                    $selBg = $isRev ? '#fffbeb' : ($selVal < 0 ? '#fef2f2' : '#f1f5f9');
+                                    $selFg = $isRev ? '#b45309' : ($selVal < 0 ? '#dc2626' : '#0f172a');
+                                    $selBd = $isRev ? '#fde68a' : ($selVal < 0 ? '#fecaca' : '#cbd5e1');
+                                @endphp
+                                <span class="sp-selisih-pill" style="background: {{ $selBg }}; color: {{ $selFg }}; border: 1px solid {{ $selBd }};">
+                                    @if($isRev && abs($selVal) <= 0.0001)
+                                        Cek Ulang
+                                    @else
+                                        {{ $selVal > 0 ? '+' : '' }}{{ number_format($selVal, fmod($selVal, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $sr['satuan'] }}
+                                    @endif
+                                </span>
                             </td>
-                            <td style="max-width: 260px; text-align: left;">
+                            <td style="max-width: 260px; text-align: left; padding-left: 1.15rem !important;">
                                 @if($isReviewed)
                                     <span style="font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 4px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">Sudah Ditinjau</span>
                                 @elseif($isRev)
@@ -319,7 +838,8 @@
                     @endforelse
                     <tr id="spEmptyRow" style="{{ $spTotal > 0 ? 'display: none;' : '' }}">
                         <td colspan="8" style="text-align: center; padding: 1.75rem; color: #64748b; font-size: 0.84rem;">
-                            Tidak ada selisih timbangan atau permintaan cek ulang yang belum ditinjau.
+                            <span id="spEmptyText">Tidak ada selisih serah terima yang belum ditinjau.</span>
+                            <button type="button" id="spEmptyResetBtn" onclick="resetAllSpFilters()" style="display: none; margin-left: 0.5rem; padding: 0.25rem 0.65rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 0.76rem; font-weight: 600; cursor: pointer;">Reset Filter</button>
                         </td>
                     </tr>
                 </tbody>
@@ -365,6 +885,14 @@
         const fmtNum = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
         const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
+        window.setSpPabrikFilter = function (pabrik, btn) {
+            const hidden = document.getElementById('spPabrikFilter');
+            if (hidden) hidden.value = pabrik;
+            document.querySelectorAll('#spPabrikSwitch .sp-pabrik-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            window.filterSpRows();
+        };
+
         window.setSpTypeFilter = function (type, btn) {
             spType = type;
             document.querySelectorAll('#spTypePills .btn-tab-pill').forEach(b => b.classList.remove('active'));
@@ -372,15 +900,317 @@
             window.filterSpRows();
         };
 
+        const MONTH_FULL_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        const MONTH_SHORT_ID = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        let spDatePreset = 'ALL';
+        let spCalYear = new Date().getFullYear();
+        let spCalMonth = new Date().getMonth();
+        let spCalView = 'DAYS'; // 'DAYS' | 'MONTHS' | 'YEARS'
+        let spDraftFrom = '';
+        let spDraftTo = '';
+
+        function fmtIsoLocal(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function fmtPrettyId(iso, withYear = true) {
+            if (!iso || iso.length < 10) return '';
+            const [y, m, d] = iso.split('-');
+            const mTxt = MONTH_SHORT_ID[parseInt(m, 10) - 1] || m;
+            return withYear ? `${d} ${mTxt} ${y}` : `${d} ${mTxt}`;
+        }
+
+        function updateDpSummary() {
+            const sumEl = document.getElementById('spDpSummary');
+            if (!sumEl) return;
+            if (!spDraftFrom && !spDraftTo) {
+                sumEl.textContent = 'Semua periode';
+            } else if (spDraftFrom && (!spDraftTo || spDraftFrom === spDraftTo)) {
+                sumEl.textContent = fmtPrettyId(spDraftFrom, true);
+            } else {
+                const sameYear = spDraftFrom.slice(0, 4) === spDraftTo.slice(0, 4);
+                sumEl.textContent = `${fmtPrettyId(spDraftFrom, !sameYear)} – ${fmtPrettyId(spDraftTo, true)}`;
+            }
+        }
+
+        function renderSpCalendar() {
+            const titleEl = document.getElementById('spCalMonthTitle');
+            const weekdaysEl = document.getElementById('spCalWeekdays');
+            const daysEl = document.getElementById('spCalDays');
+            if (!daysEl) return;
+
+            if (spCalView === 'MONTHS') {
+                if (titleEl) titleEl.textContent = `${spCalYear}`;
+                if (weekdaysEl) weekdaysEl.style.display = 'none';
+                daysEl.className = 'sp-dp-grid-12';
+                daysEl.innerHTML = MONTH_SHORT_ID.map((mName, idx) =>
+                    `<button type="button" class="sp-dp-cell-lg ${idx === spCalMonth ? 'is-current' : ''}" onclick="selectSpCalMonth(${idx})">${mName}</button>`
+                ).join('');
+                updateDpSummary();
+                return;
+            }
+
+            if (spCalView === 'YEARS') {
+                const startYear = Math.floor(spCalYear / 12) * 12;
+                const endYear = startYear + 11;
+                if (titleEl) titleEl.textContent = `${startYear} – ${endYear}`;
+                if (weekdaysEl) weekdaysEl.style.display = 'none';
+                daysEl.className = 'sp-dp-grid-12';
+                let yHtml = '';
+                for (let y = startYear; y <= endYear; y++) {
+                    yHtml += `<button type="button" class="sp-dp-cell-lg ${y === spCalYear ? 'is-current' : ''}" onclick="selectSpCalYear(${y})">${y}</button>`;
+                }
+                daysEl.innerHTML = yHtml;
+                updateDpSummary();
+                return;
+            }
+
+            if (titleEl) titleEl.textContent = `${MONTH_FULL_ID[spCalMonth]} ${spCalYear}`;
+            if (weekdaysEl) weekdaysEl.style.display = 'grid';
+            daysEl.className = 'sp-dp-days';
+
+            const todayIso = fmtIsoLocal(new Date());
+            const firstDow = new Date(spCalYear, spCalMonth, 1).getDay();
+            const daysInMonth = new Date(spCalYear, spCalMonth + 1, 0).getDate();
+            const prevMonthDays = new Date(spCalYear, spCalMonth, 0).getDate();
+            const effTo = spDraftTo || spDraftFrom;
+
+            let html = '';
+            for (let i = firstDow - 1; i >= 0; i--) {
+                const d = prevMonthDays - i;
+                const dt = new Date(spCalYear, spCalMonth - 1, d);
+                html += renderDayCell(fmtIsoLocal(dt), d, true, todayIso, spDraftFrom, effTo);
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dt = new Date(spCalYear, spCalMonth, d);
+                html += renderDayCell(fmtIsoLocal(dt), d, false, todayIso, spDraftFrom, effTo);
+            }
+            const totalCells = firstDow + daysInMonth;
+            const trailing = (7 - (totalCells % 7)) % 7;
+            for (let d = 1; d <= trailing; d++) {
+                const dt = new Date(spCalYear, spCalMonth + 1, d);
+                html += renderDayCell(fmtIsoLocal(dt), d, true, todayIso, spDraftFrom, effTo);
+            }
+            daysEl.innerHTML = html;
+            updateDpSummary();
+        }
+
+        function renderDayCell(iso, dayNum, isOutside, todayIso, fromIso, toIso) {
+            const cls = ['sp-dp-day'];
+            if (isOutside) cls.push('is-outside');
+            if (iso === todayIso) cls.push('is-today');
+            if (fromIso && toIso) {
+                if (iso === fromIso) cls.push('is-start');
+                if (iso === toIso) cls.push('is-end');
+                if (iso > fromIso && iso < toIso) cls.push('in-range');
+            }
+            return `<button type="button" class="${cls.join(' ')}" onclick="pickSpCalDay('${iso}')">${dayNum}</button>`;
+        }
+
+        window.cycleSpCalView = function () {
+            if (spCalView === 'DAYS') spCalView = 'MONTHS';
+            else if (spCalView === 'MONTHS') spCalView = 'YEARS';
+            else spCalView = 'DAYS';
+            renderSpCalendar();
+        };
+
+        window.selectSpCalMonth = function (mIdx) {
+            spCalMonth = mIdx;
+            spCalView = 'DAYS';
+            renderSpCalendar();
+        };
+
+        window.selectSpCalYear = function (yr) {
+            spCalYear = yr;
+            spCalView = 'MONTHS';
+            renderSpCalendar();
+        };
+
+        window.shiftSpCalNav = function (delta) {
+            if (spCalView === 'MONTHS') {
+                spCalYear += delta;
+            } else if (spCalView === 'YEARS') {
+                spCalYear += delta * 12;
+            } else {
+                spCalMonth += delta;
+                if (spCalMonth < 0) { spCalMonth = 11; spCalYear--; }
+                else if (spCalMonth > 11) { spCalMonth = 0; spCalYear++; }
+            }
+            renderSpCalendar();
+        };
+
+        window.pickSpCalDay = function (iso) {
+            spDatePreset = 'CUSTOM';
+            if (!spDraftFrom || (spDraftFrom && spDraftTo)) {
+                spDraftFrom = iso;
+                spDraftTo = '';
+            } else if (iso < spDraftFrom) {
+                spDraftTo = spDraftFrom;
+                spDraftFrom = iso;
+            } else {
+                spDraftTo = iso;
+            }
+            document.querySelectorAll('#spDatePopover .sp-dp-preset').forEach(b => b.classList.remove('active'));
+            renderSpCalendar();
+        };
+
+        function updateSpDateTriggerUI() {
+            const trigger = document.getElementById('spDateTrigger');
+            const label = document.getElementById('spDateTriggerLabel');
+            const from = document.getElementById('spDateFrom')?.value || '';
+            const to = document.getElementById('spDateTo')?.value || '';
+
+            document.querySelectorAll('#spDatePopover .sp-dp-preset').forEach(b => {
+                b.classList.toggle('active', b.dataset.preset === spDatePreset);
+            });
+
+            if (spDatePreset === 'ALL' && !from && !to) {
+                if (label) label.textContent = 'Semua Tanggal';
+                if (trigger) trigger.classList.remove('is-active');
+                return;
+            }
+
+            if (trigger) trigger.classList.add('is-active');
+            if (!label) return;
+            if (spDatePreset === 'TODAY') label.textContent = 'Hari Ini';
+            else if (spDatePreset === '7D') label.textContent = '7 Hari Terakhir';
+            else if (spDatePreset === '30D') label.textContent = '30 Hari Terakhir';
+            else if (spDatePreset === 'MONTH') label.textContent = 'Bulan Ini';
+            else if (spDatePreset === 'LAST_MONTH') label.textContent = 'Bulan Lalu';
+            else if (from && to && from !== to) {
+                const sameYear = from.slice(0, 4) === to.slice(0, 4);
+                label.textContent = `${fmtPrettyId(from, !sameYear)} – ${fmtPrettyId(to, true)}`;
+            } else if (from) {
+                label.textContent = fmtPrettyId(from, true);
+            }
+        }
+
+        window.toggleSpDatePopover = function (e) {
+            if (e) e.stopPropagation();
+            const pop = document.getElementById('spDatePopover');
+            if (!pop) return;
+            const willOpen = !pop.classList.contains('open');
+            if (willOpen) {
+                spCalView = 'DAYS';
+                spDraftFrom = document.getElementById('spDateFrom')?.value || '';
+                spDraftTo = document.getElementById('spDateTo')?.value || '';
+                const focusIso = spDraftTo || spDraftFrom;
+                if (focusIso && focusIso.length >= 10) {
+                    spCalYear = parseInt(focusIso.slice(0, 4), 10);
+                    spCalMonth = parseInt(focusIso.slice(5, 7), 10) - 1;
+                } else {
+                    const now = new Date();
+                    spCalYear = now.getFullYear();
+                    spCalMonth = now.getMonth();
+                }
+                renderSpCalendar();
+            }
+            pop.classList.toggle('open');
+        };
+
+        window.closeSpDatePopover = function () {
+            const pop = document.getElementById('spDatePopover');
+            if (pop) pop.classList.remove('open');
+        };
+
+        window.clearSpDateInline = function (e) {
+            if (e) e.stopPropagation();
+            window.applySpDatePreset('ALL');
+        };
+
+        window.commitSpDatePicker = function () {
+            const fromEl = document.getElementById('spDateFrom');
+            const toEl = document.getElementById('spDateTo');
+            const finalFrom = spDraftFrom;
+            const finalTo = spDraftTo || spDraftFrom;
+            if (fromEl) fromEl.value = finalFrom;
+            if (toEl) toEl.value = finalTo;
+            if (!finalFrom && !finalTo) spDatePreset = 'ALL';
+            updateSpDateTriggerUI();
+            window.filterSpRows();
+            window.closeSpDatePopover();
+        };
+
+        window.applySpDatePreset = function (preset) {
+            spDatePreset = preset;
+            const fromEl = document.getElementById('spDateFrom');
+            const toEl = document.getElementById('spDateTo');
+            const today = new Date();
+            let f = '';
+            let t = '';
+
+            if (preset === 'TODAY') {
+                f = t = fmtIsoLocal(today);
+            } else if (preset === '7D') {
+                const start = new Date(today);
+                start.setDate(start.getDate() - 7);
+                f = fmtIsoLocal(start);
+                t = fmtIsoLocal(today);
+            } else if (preset === '30D') {
+                const start = new Date(today);
+                start.setDate(start.getDate() - 30);
+                f = fmtIsoLocal(start);
+                t = fmtIsoLocal(today);
+            } else if (preset === 'MONTH') {
+                f = fmtIsoLocal(new Date(today.getFullYear(), today.getMonth(), 1));
+                t = fmtIsoLocal(today);
+            } else if (preset === 'LAST_MONTH') {
+                f = fmtIsoLocal(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+                t = fmtIsoLocal(new Date(today.getFullYear(), today.getMonth(), 0));
+            }
+
+            spDraftFrom = f;
+            spDraftTo = t;
+            if (fromEl) fromEl.value = f;
+            if (toEl) toEl.value = t;
+            updateSpDateTriggerUI();
+            window.filterSpRows();
+            window.closeSpDatePopover();
+        };
+
+        document.addEventListener('click', function (e) {
+            const wrap = document.getElementById('spDatePopoverWrap');
+            if (wrap && !wrap.contains(e.target)) {
+                window.closeSpDatePopover();
+            }
+        });
+
+        window.resetAllSpFilters = function () {
+            const srcEl = document.getElementById('spSourceFilter');
+            const pabEl = document.getElementById('spPabrikFilter');
+            const fromEl = document.getElementById('spDateFrom');
+            const toEl = document.getElementById('spDateTo');
+            const qEl = document.getElementById('spSearchInput');
+            if (srcEl) srcEl.value = 'ALL';
+            if (pabEl) pabEl.value = 'ALL';
+            document.querySelectorAll('#spPabrikSwitch .sp-pabrik-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.pabrik === 'ALL');
+            });
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            if (qEl) qEl.value = '';
+            spDraftFrom = '';
+            spDraftTo = '';
+            spDatePreset = 'ALL';
+            updateSpDateTriggerUI();
+            window.filterSpRows();
+        };
+
         window.filterSpRows = function () {
             const src = document.getElementById('spSourceFilter')?.value || 'ALL';
             const pab = document.getElementById('spPabrikFilter')?.value || 'ALL';
+            const dateFrom = document.getElementById('spDateFrom')?.value || '';
+            const dateTo = document.getElementById('spDateTo')?.value || '';
             const q = (document.getElementById('spSearchInput')?.value || '').trim().toLowerCase();
             let visibleCount = 0;
 
             document.querySelectorAll('#execSelisihTbody tr.sp-data-row').forEach(tr => {
                 const rSrc = tr.dataset.source || 'PRODUKSI';
                 const rPab = tr.dataset.pabrik || '';
+                const rDate = tr.dataset.date || '';
                 const rSel = parseFloat(tr.dataset.selisih || '0');
                 const rRev = tr.dataset.revisi === '1';
                 const rReviewed = tr.dataset.reviewed === '1';
@@ -397,6 +1227,8 @@
                 }
                 if (src !== 'ALL' && rSrc !== src) ok = false;
                 if (pab !== 'ALL' && rPab !== pab) ok = false;
+                if (dateFrom && (!rDate || rDate < dateFrom)) ok = false;
+                if (dateTo && (!rDate || rDate > dateTo)) ok = false;
                 if (q && !rHay.includes(q)) ok = false;
 
                 tr.style.display = ok ? '' : 'none';
@@ -404,7 +1236,28 @@
             });
 
             const emptyRow = document.getElementById('spEmptyRow');
-            if (emptyRow) emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+            const emptyText = document.getElementById('spEmptyText');
+            const emptyReset = document.getElementById('spEmptyResetBtn');
+            if (emptyRow) {
+                emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+                if (visibleCount === 0 && emptyText) {
+                    const hasExtraFilter = src !== 'ALL' || pab !== 'ALL' || Boolean(dateFrom) || Boolean(dateTo) || Boolean(q);
+                    if (hasExtraFilter) {
+                        emptyText.textContent = 'Tidak ada data yang cocok dengan kombinasi filter & tanggal yang dipilih.';
+                    } else if (spType === 'REVIEWED') {
+                        emptyText.textContent = 'Belum ada data selisih yang sudah ditinjau.';
+                    } else if (spType === 'REVISI') {
+                        emptyText.textContent = 'Tidak ada item yang sedang perlu cek ulang.';
+                    } else if (spType === 'MINUS') {
+                        emptyText.textContent = 'Tidak ada selisih minus yang belum ditinjau.';
+                    } else if (spType === 'PLUS') {
+                        emptyText.textContent = 'Tidak ada selisih plus yang belum ditinjau.';
+                    } else {
+                        emptyText.textContent = 'Tidak ada selisih serah terima yang belum ditinjau.';
+                    }
+                    if (emptyReset) emptyReset.style.display = hasExtraFilter ? 'inline-flex' : 'none';
+                }
+            }
         };
 
         window.openLacakFromRow = function (btn) {

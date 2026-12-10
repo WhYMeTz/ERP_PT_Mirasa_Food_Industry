@@ -3547,9 +3547,11 @@ class ProduksiService
             $changedFields = [];
             $kategoriList = [];
 
-            // 1. KOREKSI KUANTITAS OUTPUT HASIL PRODUKSI (WIP)
+            // 1. KOREKSI KUANTITAS & HPP SATUAN OUTPUT HASIL PRODUKSI (WIP)
             $newTotalWip = $oldTotalWip;
             $hasOutputAdjustment = false;
+            $hasExplicitHppAdjustment = false;
+            $explicitHppMap = [];
             if (!empty($data['output_items']) && is_array($data['output_items'])) {
                 $accumulatedWip = 0;
                 foreach ($produksi->outputs as $out) {
@@ -3596,6 +3598,26 @@ class ProduksiService
                         }
                     } else {
                         $accumulatedWip += (float) $out->qty_kg;
+                    }
+
+                    // Deteksi koreksi langsung HPP Satuan (Rp/kg) per varian WIP
+                    if (isset($data['output_items'][$outId]['hpp_satuan']) && $data['output_items'][$outId]['hpp_satuan'] !== '') {
+                        $newHppSatuan = round((float) $data['output_items'][$outId]['hpp_satuan'], 2);
+                        $oldHppSatuan = round((float) $out->hpp_satuan, 2);
+                        $explicitHppMap[$outId] = $newHppSatuan;
+
+                        if (abs($newHppSatuan - $oldHppSatuan) > 0.01) {
+                            $barangNm = $out->barang?->barang_nm ?? ($out->kategori_output ?? "Output #{$outId}");
+                            $changedFields["output_hpp_{$outId}"] = [
+                                'label' => "HPP Satuan {$barangNm}",
+                                'old'   => $oldHppSatuan,
+                                'new'   => $newHppSatuan,
+                                'type'  => 'NOMINAL',
+                                'group' => 'OUTPUT_HPP',
+                            ];
+                            $kategoriList[] = 'OUTPUT_HPP';
+                            $hasExplicitHppAdjustment = true;
+                        }
                     }
                 }
                 if ($hasOutputAdjustment || $accumulatedWip > 0) {
@@ -3972,8 +3994,29 @@ class ProduksiService
             ]);
 
             // Sinkronisasi otomatis HPP satuan ke detail output dan kartu stok gudang
-            // Mempertahankan alokasi rasio mutu / by-product costing jika dokumen memiliki produk sampingan (Berko, Lengket, Remahan)
+            // Jika Finance mengoreksi HPP Satuan secara eksplisit, terapkan langsung (meski ada selisih atas persetujuan user)
             $outputs = $produksi->outputs;
+            if ($hasExplicitHppAdjustment && $outputs && $outputs->isNotEmpty()) {
+                foreach ($outputs as $out) {
+                    $qty = (float) ($out->qty_hasil > 0 ? $out->qty_hasil : $out->qty_kg);
+                    $hppTarget = $explicitHppMap[$out->output_id] ?? (float) $out->hpp_satuan;
+                    $out->hpp_satuan = $hppTarget;
+                    $out->total_nilai = round($qty * $hppTarget, 2);
+                    $out->updated_by = $userId;
+                    $out->save();
+
+                    if (!empty($out->batch_no)) {
+                        DatStokBatch::where('barang_id', $out->barang_id)
+                            ->where('batch_no', $out->batch_no)
+                            ->where('deleted_st', false)
+                            ->update([
+                                'harga_satuan' => $hppTarget,
+                                'updated_by'   => $userId,
+                            ]);
+                    }
+                }
+            } else {
+            // Mempertahankan alokasi rasio mutu / by-product costing jika dokumen memiliki produk sampingan (Berko, Lengket, Remahan)
             $hasDifferentiatedHpp = false;
             if ($outputs && $outputs->count() > 1) {
                 $firstHpp = (float) $outputs->first()->hpp_satuan;
@@ -4046,6 +4089,7 @@ class ProduksiService
                             ]);
                     }
                 }
+            }
             }
 
             // Sinkronkan Jurnal Umum jika dokumen HPP WIP sudah pernah diterbitkan

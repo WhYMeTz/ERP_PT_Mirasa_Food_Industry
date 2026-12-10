@@ -54,13 +54,31 @@
             </div>
         </div>
 
+        @php
+            $resolvePabrikCode = function ($g): string {
+                $rawCd = strtoupper(trim((string) ($g->gudang_cd ?? '')));
+                $rawNm = strtoupper(trim((string) ($g->gudang_nm ?? '')));
+                if (str_contains($rawCd, 'BMB') || str_contains($rawNm, 'BAHTERA')) {
+                    return 'BMB';
+                }
+                if (str_contains($rawCd, 'MFI') || str_contains($rawNm, 'MIRASA')) {
+                    return 'MFI';
+                }
+                return $rawCd !== '' ? $rawCd : ('GDG-' . $g->gudang_id);
+            };
+        @endphp
+
         <div class="prod-mob-grid-2">
             <div>
                 <label for="mobile_pabrik" style="display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Lokasi Pabrik <span style="color: #dc2626;">*</span></label>
-                <select id="mobile_pabrik" name="lokasi_pabrik" onchange="onMobilePabrikChange(this.value)" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
+                <select id="mobile_pabrik" name="lokasi_pabrik" onchange="onMobilePabrikChange(this)" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
                     <option value="">-- Pilih Lokasi Pabrik --</option>
-                    <option value="MFI" {{ old('lokasi_pabrik') === 'MFI' ? 'selected' : '' }}>MFI (Barat)</option>
-                    <option value="BMB" {{ old('lokasi_pabrik') === 'BMB' ? 'selected' : '' }}>BMB (Timur)</option>
+                    @foreach($gudangList as $g)
+                        @php $gPabrikCode = $resolvePabrikCode($g); @endphp
+                        <option value="{{ $gPabrikCode }}" data-gudang-id="{{ $g->gudang_id }}" {{ old('lokasi_pabrik') === $gPabrikCode ? 'selected' : '' }}>
+                            {{ $g->gudang_nm }}
+                        </option>
+                    @endforeach
                 </select>
             </div>
             <div>
@@ -90,7 +108,7 @@
             <select id="mobile_gudang" name="gudang_id" onchange="onMobileGudangChange(this)" class="form-control" style="width: 100%; min-height: 44px; font-size: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.4rem 0.65rem;" required>
                 @foreach($gudangList as $g)
                     @php
-                        $gPabrik = (str_contains(strtoupper($g->gudang_cd ?? ''), 'BMB') || str_contains(strtoupper($g->gudang_nm ?? ''), 'BAHTERA')) ? 'BMB' : 'MFI';
+                        $gPabrik = $resolvePabrikCode($g);
                     @endphp
                     <option value="{{ $g->gudang_id }}" data-pabrik="{{ $gPabrik }}" {{ (string) $defaultGudangId === (string) $g->gudang_id ? 'selected' : '' }}>
                         {{ $g->gudang_nm }}
@@ -358,10 +376,15 @@
         }
     });
 
-    function onMobilePabrikChange(pabrik) {
+    function onMobilePabrikChange(selOrVal) {
+        const pabrikSel = typeof selOrVal === 'object' && selOrVal ? selOrVal : document.getElementById('mobile_pabrik');
+        const pabrik = typeof selOrVal === 'string' ? selOrVal : (pabrikSel?.value || '');
+        const selectedOpt = pabrikSel && pabrikSel.selectedIndex >= 0 ? pabrikSel.options[pabrikSel.selectedIndex] : null;
+        const targetGudangId = selectedOpt?.dataset?.gudangId || '';
         const gdgSel = document.getElementById('mobile_gudang');
-        if (gdgSel && pabrik) {
-            const targetOpt = Array.from(gdgSel.options).find(o => o.dataset.pabrik === pabrik);
+        if (gdgSel && (targetGudangId || pabrik)) {
+            const targetOpt = (targetGudangId ? Array.from(gdgSel.options).find(o => String(o.value) === String(targetGudangId)) : null)
+                || Array.from(gdgSel.options).find(o => o.dataset.pabrik === pabrik);
             if (targetOpt) gdgSel.value = targetOpt.value;
         }
         matchMobileSpk();

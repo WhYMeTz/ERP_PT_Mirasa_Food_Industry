@@ -486,7 +486,7 @@
             </div>
             <div class="executive-stat-subtext">
                 @if ($produksi->total_berko_qty > 0)
-                    Termasuk Berko: <strong style="color: #b45309;">{{ number_format($produksi->total_berko_qty, 1, ',', '.') }} kg</strong> ({{ number_format($produksi->berko_persen, 1) }}%)
+                    Termasuk Berko: <strong style="color: #0f172a;">{{ number_format($produksi->total_berko_qty, 1, ',', '.') }} kg</strong> ({{ number_format($produksi->berko_persen, 1) }}%)
                 @elseif ($produksi->qty_karton)
                     {{ number_format($produksi->qty_karton, 0, ',', '.') }} Karton / Box Jadi Tersimpan
                 @else
@@ -499,14 +499,14 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: {{ $activeRendemenColor }};">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         {{ $isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit' }}
                     </span>
-                    <div class="executive-stat-value" style="color: {{ $activeRendemenColor }};">
+                    <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($activeRendemen, 2, ',', '.') }}%
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: {{ $activeRendemenBg }}; color: {{ $activeRendemenColor }};">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     @if($activeRendemenLolos)
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     @elseif($activeRendemenWarning)
@@ -529,12 +529,12 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #b45309;">Total Berko</span>
-                    <div class="executive-stat-value" style="color: #b45309;">
-                        {{ number_format($totalBerko, 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #b45309;">kg</span>
+                    <span class="executive-stat-label" style="color: #64748b;">Total Berko</span>
+                    <div class="executive-stat-value" style="color: #0f172a;">
+                        {{ number_format($totalBerko, 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #fef3c7; color: #b45309;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
@@ -652,7 +652,7 @@
                     <tr>
                         <td class="label-col">Hasil Berko</td>
                         <td class="value-col">
-                            <span style="font-weight: 700; color: #b45309;">{{ number_format($totalBerko, 2, ',', '.') }} kg</span>
+                            <span style="font-weight: 700; color: #0f172a;">{{ number_format($totalBerko, 2, ',', '.') }} kg</span>
                             @if($produksi->berko_persen > 0)
                                 <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.25rem;">({{ number_format($produksi->berko_persen, 1, ',', '.') }}%)</span>
                             @endif
@@ -747,7 +747,7 @@
                 </span>
             </div>
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <span style="font-size: 0.825rem; font-weight: 700; color: #0f172a; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.25rem 0.65rem; border-radius: 4px;">
+                <span style="font-size: 0.825rem; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.25rem 0.65rem; border-radius: 6px;">
                     Total Berat: {{ number_format($produksi->total_wip_qty, 2, ',', '.') }} kg
                 </span>
                 @if(Auth::user()?->canVerifyProduksi() && $unverifiedOutputItems > 0)

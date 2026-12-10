@@ -224,7 +224,8 @@
                         <th style="padding: 0.75rem 1rem; min-width: 210px; text-align: left;">DOKUMEN &amp; TANGGAL</th>
                         <th style="padding: 0.75rem 1rem; min-width: 195px; text-align: left;">PRODUK JADI (FG) &amp; GUDANG</th>
                         <th style="padding: 0.75rem 1rem; min-width: 220px; text-align: left;">WIP &amp; BAHAN TERPAKAI</th>
-                        <th style="padding: 0.75rem 1rem; width: 155px; text-align: left;">HASIL KEMAS</th>
+                        <th style="padding: 0.75rem 1rem; width: 135px; text-align: left;">SETOR PACKING</th>
+                        <th style="padding: 0.75rem 1rem; width: 135px; text-align: left;">TERIMA GUDANG</th>
                         <th style="padding: 0.75rem 1rem; text-align: center; width: 90px;">AKSI</th>
                     </tr>
                 </thead>
@@ -345,26 +346,45 @@
                                 @endif
                             </td>
 
-                            {{-- Hasil Kemas --}}
+                            {{-- 5. Setor Packing --}}
                             <td style="padding: 0.75rem 1rem; text-align: left; vertical-align: top;">
                                 <div style="font-weight: 800; color: #0f172a; font-size: 0.9rem;">
                                     {{ number_format($row->hasil_karton_qty, 0, ',', '.') }} <span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Ktn</span>
                                 </div>
-                                @if($row->isVerified() && abs((float) ($row->selisih_karton ?? 0)) > 0.0001)
-                                    @php $selKtn = (float) $row->selisih_karton; @endphp
-                                    <div style="font-size: 0.7rem; font-weight: 700; color: {{ $selKtn < 0 ? '#dc2626' : '#334155' }}; margin-top: 2px;">
-                                        Terima: {{ number_format((float) $row->qty_terima_gudang, 0, ',', '.') }} ({{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }})
-                                    </div>
-                                @endif
-                                <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">
+                                <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
                                     {{ number_format($row->hasil_pcs_qty, 0, ',', '.') }} Pcs
                                     @if($row->hasil_pack_qty > 0)
                                         <span style="color: #475569; font-weight: 600; display: block;" title="Sisa pack di ruang kemas (Buffer)">+{{ number_format($row->hasil_pack_qty, 0) }} Pack Sisa</span>
                                     @endif
                                     @if($row->tarik_pack_lalu_qty > 0)
-                                        <span style="color: #64748b; font-weight: 600; font-size: 0.65rem; display: block;" title="Menggabungkan sisa pack sesi sebelumnya">(Pakai {{ number_format($row->tarik_pack_lalu_qty, 0) }} Pack lalu)</span>
+                                        <span style="color: #64748b; font-weight: 600; font-size: 0.66rem; display: block;" title="Menggabungkan sisa pack sesi sebelumnya">(Pakai {{ number_format($row->tarik_pack_lalu_qty, 0) }} Pack lalu)</span>
                                     @endif
                                 </div>
+                            </td>
+
+                            {{-- 6. Terima Gudang --}}
+                            <td style="padding: 0.75rem 1rem; text-align: left; vertical-align: top;">
+                                @if($row->status_cd === 'VOID')
+                                    <span style="color: #94a3b8; font-size: 0.8rem;">-</span>
+                                @elseif($row->isVerified() && $row->qty_terima_gudang !== null)
+                                    @php $selKtn = (float) ($row->selisih_karton ?? 0); @endphp
+                                    <div style="font-weight: 800; color: #0f172a; font-size: 0.9rem;">
+                                        {{ number_format((float) $row->qty_terima_gudang, 0, ',', '.') }} <span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Ktn</span>
+                                    </div>
+                                    @if(abs($selKtn) > 0.0001)
+                                        <div style="font-size: 0.72rem; font-weight: 700; color: {{ $selKtn < 0 ? '#dc2626' : '#334155' }}; margin-top: 2px;">
+                                            Selisih: {{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }} Ktn
+                                        </div>
+                                    @else
+                                        <div style="font-size: 0.72rem; font-weight: 600; color: #166534; margin-top: 2px;">
+                                            Sesuai
+                                        </div>
+                                    @endif
+                                @elseif(($row->verif_status ?? '') === 'REVISI')
+                                    <div style="font-size: 0.76rem; font-weight: 700; color: #991b1b;">Perlu Cek Ulang</div>
+                                @else
+                                    <div style="font-size: 0.76rem; color: #94a3b8; font-weight: 600;">Menunggu</div>
+                                @endif
                             </td>
 
                             {{-- Aksi Dropdown --}}
@@ -400,7 +420,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                            <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
                                 <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
                                     <svg width="40" height="40" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #cbd5e1;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                                     <span style="font-weight: 600; font-size: 0.95rem; color: #64748b;">Belum ada dokumen pengemasan yang tercatat</span>

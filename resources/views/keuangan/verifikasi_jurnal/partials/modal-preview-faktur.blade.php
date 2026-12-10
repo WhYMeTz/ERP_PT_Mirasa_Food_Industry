@@ -49,6 +49,7 @@
                                 <th style="min-width: 200px;">Keterangan</th>
                                 <th class="text-right" style="width: 140px;">Debet (Rp)</th>
                                 <th class="text-right" style="width: 140px;">Kredit (Rp)</th>
+                                <th class="text-center" style="width: 56px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="pf_lines_tbody"></tbody>
@@ -57,14 +58,24 @@
                                 <td colspan="2" class="text-right">Total Debet / Kredit:</td>
                                 <td id="pf_total_debet" class="text-right">Rp 0</td>
                                 <td id="pf_total_kredit" class="text-right">Rp 0</td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
 
-                <div id="pf_balance_status" class="vj-balance-checker" style="margin-top: 0.75rem;">
-                    <span class="vj-balance-dot"></span>
-                    <span class="vj-balance-text">SEIMBANG (Rp 0)</span>
+                <div class="vj-preview-toolbar">
+                    <button type="button" id="btnAddFakturLine" class="vj-btn vj-btn-secondary vj-btn-sm" onclick="addFakturPreviewLine()">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Tambah Baris Penyesuaian</span>
+                    </button>
+
+                    <div id="pf_balance_status" class="vj-balance-checker">
+                        <span class="vj-balance-dot"></span>
+                        <span class="vj-balance-text">SEIMBANG (Rp 0)</span>
+                    </div>
                 </div>
             </div>
         </div>

@@ -1182,6 +1182,14 @@
                                         <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="vj-doc-link">
                                             {{ $f->hutang_no }}
                                         </a>
+                                        @if ($f->tipe_hutang === 'GAS_UTILITAS')
+                                            <div class="vj-faktur-type-wrap">
+                                                <span class="vj-badge-gas">Tagihan Gas - {{ $f->lokasi_pabrik ?: 'MFI' }}</span>
+                                                @if (!empty($f->periode_bulan))
+                                                    <span class="vj-doc-date">Periode {{ $f->periode_bulan }}</span>
+                                                @endif
+                                            </div>
+                                        @endif
                                         <div class="vj-doc-date">
                                             {{ \Carbon\Carbon::parse($f->tgl_tagihan)->format('d M Y') }}
                                             &bull; Tempo: {{ \Carbon\Carbon::parse($f->tgl_jatuh_tempo)->format('d/m/Y') }}

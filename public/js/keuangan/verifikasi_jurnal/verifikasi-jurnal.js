@@ -1290,7 +1290,10 @@ window.openFakturPreviewModal = async function (hutangId) {
         }
 
         const d = json.data;
-        document.getElementById('previewFakturSubtitle').textContent = `Faktur ${d.hutang_no} - ${d.supplier_nm}`;
+        const docLabel = d.tipe_hutang === 'GAS_UTILITAS'
+            ? `Tagihan Gas (${d.lokasi_pabrik || 'MFI'}) ${d.hutang_no}`
+            : `Faktur ${d.hutang_no}`;
+        document.getElementById('previewFakturSubtitle').textContent = `${docLabel} - ${d.supplier_nm}`;
         document.getElementById('pf_hutang_no').textContent = d.hutang_no || '-';
         document.getElementById('pf_supplier_nm').textContent = d.supplier_nm || '-';
         document.getElementById('pf_ref_doc').textContent = [d.po_no, d.no_faktur_supplier].filter(Boolean).join(' / ') || '-';
@@ -1311,42 +1314,83 @@ window.openFakturPreviewModal = async function (hutangId) {
     }
 };
 
+function buildFakturPreviewRowHtml(entry, idx) {
+    const coas = window.vjConfig.allCoas || [];
+    const optionsHtml = coas.map(c => {
+        const selected = (String(c.coa_id) === String(entry.coa_id) || c.kode_akun === entry.kode_akun) ? 'selected' : '';
+        return `<option value="${c.coa_id}" data-kode="${escapeHtml(c.kode_akun)}" ${selected}>${escapeHtml(c.kode_akun)} - ${escapeHtml(c.nama_akun)}</option>`;
+    }).join('');
+
+    return `
+        <tr class="pf-line-row" data-idx="${idx}">
+            <td>
+                <select class="vj-preview-select pf-coa-select">
+                    ${optionsHtml}
+                </select>
+            </td>
+            <td>
+                <input type="text" class="vj-preview-input pf-ket-input" value="${escapeHtml(entry.keterangan || '')}">
+            </td>
+            <td>
+                <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-debet-input" value="${Math.round(entry.debet || 0)}" oninput="recalculateFakturPreviewTotals()">
+            </td>
+            <td>
+                <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-kredit-input" value="${Math.round(entry.kredit || 0)}" oninput="recalculateFakturPreviewTotals()">
+            </td>
+            <td class="text-center">
+                <button type="button" class="vj-btn-remove-line" onclick="removeFakturPreviewLine(this)" title="Hapus baris" aria-label="Hapus baris">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </button>
+            </td>
+        </tr>
+    `;
+}
+
+function updateFakturRemoveButtonsState() {
+    const rows = document.querySelectorAll('#pf_lines_tbody .pf-line-row');
+    const canDelete = rows.length > 2;
+    rows.forEach(row => {
+        const btn = row.querySelector('.vj-btn-remove-line');
+        if (btn) {
+            btn.disabled = !canDelete;
+        }
+    });
+}
+
 function renderFakturPreviewLines(entries) {
     const tbody = document.getElementById('pf_lines_tbody');
     if (!tbody) return;
 
-    const coas = window.vjConfig.allCoas || [];
-    let html = '';
-
-    entries.forEach((entry, idx) => {
-        const optionsHtml = coas.map(c => {
-            const selected = (String(c.coa_id) === String(entry.coa_id) || c.kode_akun === entry.kode_akun) ? 'selected' : '';
-            return `<option value="${c.coa_id}" data-kode="${escapeHtml(c.kode_akun)}" ${selected}>${escapeHtml(c.kode_akun)} - ${escapeHtml(c.nama_akun)}</option>`;
-        }).join('');
-
-        html += `
-            <tr class="pf-line-row" data-idx="${idx}">
-                <td>
-                    <select class="vj-preview-select pf-coa-select">
-                        ${optionsHtml}
-                    </select>
-                </td>
-                <td>
-                    <input type="text" class="vj-preview-input pf-ket-input" value="${escapeHtml(entry.keterangan || '')}">
-                </td>
-                <td>
-                    <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-debet-input" value="${Math.round(entry.debet || 0)}" oninput="recalculateFakturPreviewTotals()">
-                </td>
-                <td>
-                    <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-kredit-input" value="${Math.round(entry.kredit || 0)}" oninput="recalculateFakturPreviewTotals()">
-                </td>
-            </tr>
-        `;
-    });
-
-    tbody.innerHTML = html;
+    tbody.innerHTML = entries.map((entry, idx) => buildFakturPreviewRowHtml(entry, idx)).join('');
+    updateFakturRemoveButtonsState();
     recalculateFakturPreviewTotals();
 }
+
+window.addFakturPreviewLine = function () {
+    const tbody = document.getElementById('pf_lines_tbody');
+    if (!tbody) return;
+
+    const idx = tbody.querySelectorAll('.pf-line-row').length;
+    const html = buildFakturPreviewRowHtml({ coa_id: '', kode_akun: '', keterangan: '', debet: 0, kredit: 0 }, idx);
+    tbody.insertAdjacentHTML('beforeend', html);
+
+    updateFakturRemoveButtonsState();
+    recalculateFakturPreviewTotals();
+};
+
+window.removeFakturPreviewLine = function (btn) {
+    const rows = document.querySelectorAll('#pf_lines_tbody .pf-line-row');
+    if (rows.length <= 2) return;
+
+    const row = btn.closest('.pf-line-row');
+    if (row) {
+        row.remove();
+        updateFakturRemoveButtonsState();
+        recalculateFakturPreviewTotals();
+    }
+};
 
 window.recalculateFakturPreviewTotals = function () {
     let totalDebet = 0;

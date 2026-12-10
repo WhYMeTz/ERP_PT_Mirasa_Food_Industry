@@ -509,6 +509,9 @@ class VerifikasiJurnalController extends Controller
                 'data'    => [
                     'hutang_id'          => $hutang->hutang_id,
                     'hutang_no'          => $hutang->hutang_no,
+                    'tipe_hutang'        => $hutang->tipe_hutang,
+                    'lokasi_pabrik'      => $hutang->lokasi_pabrik,
+                    'periode_bulan'      => $hutang->periode_bulan,
                     'no_faktur_supplier' => $hutang->no_faktur_supplier,
                     'po_no'              => $hutang->po_no,
                     'supplier_nm'        => $hutang->supplier?->supplier_nm ?? 'Supplier',
@@ -551,7 +554,8 @@ class VerifikasiJurnalController extends Controller
                 Auth::user()
             );
 
-            $message = "Faktur Pembelian {$hutang->hutang_no} berhasil diverifikasi (POSTED) dan Jurnal Umum telah diterbitkan!";
+            $labelDoc = $hutang->tipe_hutang === 'GAS_UTILITAS' ? 'Tagihan Gas Utilitas' : 'Faktur Pembelian';
+            $message = "{$labelDoc} {$hutang->hutang_no} berhasil diverifikasi (POSTED) dan Jurnal Umum telah diterbitkan!";
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([

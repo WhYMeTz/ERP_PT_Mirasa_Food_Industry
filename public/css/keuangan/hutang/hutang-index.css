@@ -868,9 +868,13 @@
     margin-top: 0.25rem;
 }
 
-.erp-pagination-bar {
-    padding: 1rem 1.25rem;
-    border-top: 1px solid var(--erp-border-card);
+/* ==========================================================================
+   MODERN PAGINATION & QUICK JUMP STYLES (Identik dengan PO Pembelian)
+   ========================================================================== */
+.erp-pagination-container {
+    border-top: 1px solid #e2e8f0;
+    padding: 0.875rem 1.25rem;
+    background: #ffffff;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -879,8 +883,168 @@
 }
 
 .erp-pagination-info {
-    font-size: 0.8rem;
-    color: var(--erp-text-muted);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.8125rem;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+}
+
+.erp-per-page-selector {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.775rem;
+    color: #475569;
+}
+
+.erp-per-page-control {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.775rem;
+    font-family: inherit;
+    color: #0f172a;
+    background: #ffffff;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.erp-per-page-control:focus {
+    border-color: #0f172a;
+}
+
+.erp-pagination-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.erp-page-btn {
+    padding: 5px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.775rem;
+    font-weight: 600;
+    font-family: inherit;
+    line-height: 1.25;
+    color: #475569;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.erp-page-btn:hover:not(.disabled) {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.erp-page-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #f8fafc;
+}
+
+.erp-page-numbers {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.erp-page-number {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-family: inherit;
+    line-height: 1;
+    color: #475569;
+    text-decoration: none;
+    background: #ffffff;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.erp-page-number:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.erp-page-number.active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+    font-weight: 700;
+    cursor: default;
+}
+
+.erp-page-dots {
+    padding: 0 4px;
+    color: #94a3b8;
+    font-weight: 700;
+    user-select: none;
+}
+
+.erp-page-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 0.5rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid #e2e8f0;
+}
+
+.erp-jump-label {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.erp-jump-input {
+    width: 50px;
+    height: 30px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+    outline: none;
+    background: #ffffff;
+    transition: all 0.15s ease;
+    padding: 0 4px;
+}
+
+.erp-jump-input:focus {
+    border-color: #059669;
+    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
+}
+
+.erp-jump-total {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Quick Pay Modal & Solid Bank Card Selector */
@@ -1204,10 +1368,32 @@
     padding: 0 0.85rem 0 2.15rem;
 }
 
+.erp-queue-select {
+    height: 36px;
+    min-width: 155px;
+    max-width: 240px;
+}
+
+.erp-queue-select.is-hidden {
+    display: none !important;
+}
+
+.erp-queue-type-select {
+    min-width: 185px;
+}
+
+.erp-queue-pabrik-select {
+    min-width: 175px;
+}
+
 .erp-queue-supplier-select {
     height: 36px;
     min-width: 190px;
     max-width: 260px;
+}
+
+.erp-queue-period-select {
+    min-width: 150px;
 }
 
 .erp-queue-filter-bar .btn-erp-reset {
@@ -1231,8 +1417,6 @@
 }
 
 .erp-queue-table-scroll {
-    max-height: 460px;
-    overflow-y: auto;
     overflow-x: auto;
 }
 
@@ -1330,6 +1514,7 @@
     .erp-mode-tab { flex: 1 1 auto; justify-content: center; }
     .erp-queue-filter-bar { padding: 0.85rem 1rem; }
     .erp-queue-search-wrap { min-width: 100%; max-width: 100%; }
+    .erp-queue-select,
     .erp-queue-supplier-select { width: 100%; max-width: 100%; }
     .erp-queue-filter-count { margin-left: 0; }
 }

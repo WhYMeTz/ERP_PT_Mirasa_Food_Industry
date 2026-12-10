@@ -2,7 +2,7 @@
      MODAL: RINCIAN PEMAKAIAN HARIAN PABRIK (POP-UP DIALOG)
      Lokasi: resources/views/keuangan/hutang/partials/modal-rincian-harian-gas.blade.php
      ======================================================== --}}
-<div id="modalRincianHarian" class="bkk-modal-backdrop" aria-hidden="true">
+<div id="modalRincianHarianGas" class="bkk-modal-backdrop" aria-hidden="true">
     <div class="gas-modal-dialog-wide" role="dialog" aria-modal="true" aria-labelledby="modalRincianTitle">
         <div class="gas-modal-header">
             <div class="gas-modal-title-wrap">
@@ -11,7 +11,7 @@
                 </svg>
                 <div class="gas-modal-title-group">
                     <h3 class="gas-modal-title" id="modalRincianTitle">Log Rincian Meteran Harian Pabrik (Periode {{ $periode }})</h3>
-                    <p class="gas-modal-subtitle">Ditarik otomatis dari pencatatan SPK dapur penggorengan pabrik (dat_produksi_hdr).</p>
+                    <p class="gas-modal-subtitle">Ditarik otomatis dari pencatatan SPK dapur penggorengan pabrik.</p>
                 </div>
                 <span class="bkk-pill-badge bkk-pill-count">{{ count($gasSummary['daily_details']) }} Baris</span>
             </div>
@@ -35,9 +35,8 @@
 
                 <div class="gas-shift-pills">
                     <button type="button" class="btn-shift-tag active" data-shift="ALL">Semua Shift</button>
-                    <button type="button" class="btn-shift-tag" data-shift="1">Shift 1</button>
-                    <button type="button" class="btn-shift-tag" data-shift="2">Shift 2</button>
-                    <button type="button" class="btn-shift-tag" data-shift="3">Shift 3</button>
+                    <button type="button" class="btn-shift-tag" data-shift="A">Shift A</button>
+                    <button type="button" class="btn-shift-tag" data-shift="B">Shift B</button>
                 </div>
 
                 <span class="gas-table-rowcount" id="tableRowCount">
@@ -63,7 +62,12 @@
                     </thead>
                     <tbody>
                         @forelse ($gasSummary['daily_details'] as $idx => $d)
-                            <tr class="gas-table-row" data-shift="{{ $d['shift_cd'] }}">
+                            @php
+                                $shiftCode = trim((string) ($d['shift_cd'] ?? ''));
+                                $hasShift = $shiftCode !== '' && $shiftCode !== '-';
+                                $shiftLabel = $hasShift ? 'Shift ' . $shiftCode : '-';
+                            @endphp
+                            <tr class="gas-table-row" data-shift="{{ $hasShift ? strtoupper($shiftCode) : '' }}">
                                 <td class="col-row-num text-center">{{ $idx + 1 }}</td>
                                 <td>
                                     <div class="table-tgl-main">{{ $d['tgl_formatted'] }}</div>
@@ -73,7 +77,7 @@
                                     <span class="table-spk-pill">{{ $d['produksi_no'] }}</span>
                                 </td>
                                 <td class="text-center">
-                                    <span class="table-shift-badge">Shift {{ $d['shift_cd'] }}</span>
+                                    <span class="table-shift-badge">{{ $shiftLabel }}</span>
                                 </td>
                                 <td>
                                     <span class="table-lini-text">{{ $d['lini_produksi'] }}</span>

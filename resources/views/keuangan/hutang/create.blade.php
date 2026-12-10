@@ -522,17 +522,45 @@
                             onchange="onHeaderPajakChange(this)">
                         <option value="NON_PPN" data-tarif="0" data-sifat="TAMBAH">Non-PPN (0%)</option>
                         @foreach ($pajakList as $pjk)
-                            <option value="{{ $pjk->pajak_id }}"
-                                    data-code="{{ $pjk->pajak_cd }}"
-                                    data-tarif="{{ (float)$pjk->tarif_persen }}"
-                                    data-sifat="{{ $pjk->sifat_pajak }}"
-                                    {{ (old('pajak_id') == $pjk->pajak_id || (empty(old('pajak_id')) && ($pjk->is_default || (float)$pjk->tarif_persen == 11))) ? 'selected' : '' }}>
-                                {{ $pjk->pajak_cd }} ({{ (float)$pjk->tarif_persen }}%)
-                            </option>
+                            @if(($pjk->sifat_pajak ?? 'TAMBAH') !== 'POTONG')
+                                <option value="{{ $pjk->pajak_id }}"
+                                        data-code="{{ $pjk->pajak_cd }}"
+                                        data-tarif="{{ (float)$pjk->tarif_persen }}"
+                                        data-sifat="{{ $pjk->sifat_pajak }}"
+                                        {{ (old('pajak_id') == $pjk->pajak_id || (empty(old('pajak_id')) && ($pjk->is_default || (float)$pjk->tarif_persen == 11))) ? 'selected' : '' }}>
+                                    {{ $pjk->pajak_cd }} ({{ (float)$pjk->tarif_persen }}%)
+                                </option>
+                            @endif
                         @endforeach
                     </select>
                 </div>
                 <span id="summaryTotalPpn" class="ws-fin-val">+ Rp 0</span>
+            </div>
+
+            <div class="po-financial-row">
+                <div class="ws-fin-inline-ctrl">
+                    <span class="ws-fin-label">Pajak PPh (-)</span>
+                    <select id="global_pph_pajak_id"
+                            name="pph_pajak_id"
+                            class="po-field-select ws-select-pajak"
+                            onchange="onHeaderPphChange(this)">
+                        <option value="NON_PPH" data-tarif="0" data-code="NON_PPH">Tanpa PPh (0%)</option>
+                        @foreach ($pajakList as $pjk)
+                            @if(($pjk->sifat_pajak ?? '') === 'POTONG')
+                                <option value="{{ $pjk->pajak_id }}"
+                                        data-code="{{ $pjk->pajak_cd }}"
+                                        data-tarif="{{ (float)$pjk->tarif_persen }}"
+                                        {{ old('pph_pajak_id') == $pjk->pajak_id ? 'selected' : '' }}>
+                                    {{ $pjk->pajak_cd }} ({{ (float)$pjk->tarif_persen }}%)
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                    <input type="hidden" name="pph_jenis" id="inputPphJenis" value="{{ old('pph_jenis', 'NON_PPH') }}">
+                    <input type="hidden" name="pph_persen" id="inputPphPersen" value="{{ old('pph_persen', 0) }}">
+                    <input type="hidden" name="total_pph" id="inputTotalPph" value="{{ old('total_pph', 0) }}">
+                </div>
+                <span id="summaryTotalPph" class="ws-fin-val">- Rp 0</span>
             </div>
 
             <div class="po-financial-row" id="rowSummaryOngkir" style="display: none;">

@@ -273,13 +273,111 @@
     </table>
 </div>
 
-@if ($hutangList->hasPages())
-    <div class="erp-pagination-bar">
+@if ($hutangList->total() > 0)
+    @php
+        $activePerPage = (int) ($perPage ?? $hutangList->perPage() ?? 15);
+        $currentPage = $hutangList->currentPage();
+        $lastPage = $hutangList->lastPage();
+        $start = max(1, $currentPage - 1);
+        $end = min($lastPage, $currentPage + 1);
+
+        if ($currentPage <= 2) {
+            $end = min($lastPage, 4);
+        }
+        if ($currentPage >= $lastPage - 1) {
+            $start = max(1, $lastPage - 3);
+        }
+
+        $queryParams = request()->except(['ajax']);
+    @endphp
+    <div class="erp-pagination-container">
+        {{-- Sisi Kiri: Rangkuman Data & Per Page Dropdown --}}
         <div class="erp-pagination-info">
-            Menampilkan {{ $hutangList->firstItem() }} - {{ $hutangList->lastItem() }} dari {{ $hutangList->total() }} faktur
+            <span>
+                Menampilkan <strong>{{ $hutangList->firstItem() ?? 0 }}</strong> &ndash; <strong>{{ $hutangList->lastItem() ?? 0 }}</strong> dari <strong>{{ number_format($hutangList->total(), 0, ',', '.') }}</strong> faktur
+            </span>
+
+            <div class="erp-per-page-selector">
+                <span>Baris:</span>
+                <select id="hutangPerPageSelect" class="erp-per-page-control" aria-label="Jumlah baris per halaman">
+                    @foreach ([10, 15, 20, 25, 50, 100] as $size)
+                        <option value="{{ $size }}" {{ $activePerPage === $size ? 'selected' : '' }}>
+                            {{ $size }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
         </div>
-        <div>
-            {{ $hutangList->links() }}
+
+        {{-- Sisi Kanan: Navigasi Page Number & Quick Jump --}}
+        <div class="erp-pagination-nav">
+            {{-- Tombol Sebelumnya (Prev) --}}
+            @if ($hutangList->onFirstPage())
+                <span class="erp-page-btn disabled" aria-disabled="true">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                    <span>Prev</span>
+                </span>
+            @else
+                <a href="{{ $hutangList->appends($queryParams)->previousPageUrl() }}" class="erp-page-btn" rel="prev">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                    <span>Prev</span>
+                </a>
+            @endif
+
+            {{-- Nomor Halaman (Sliding Window) --}}
+            <div class="erp-page-numbers">
+                @if ($start > 1)
+                    <a href="{{ $hutangList->appends($queryParams)->url(1) }}" class="erp-page-number">1</a>
+                    @if ($start > 2)
+                        <span class="erp-page-dots">&hellip;</span>
+                    @endif
+                @endif
+
+                @for ($page = $start; $page <= $end; $page++)
+                    @if ($page == $currentPage)
+                        <span class="erp-page-number active" aria-current="page">{{ $page }}</span>
+                    @else
+                        <a href="{{ $hutangList->appends($queryParams)->url($page) }}" class="erp-page-number">{{ $page }}</a>
+                    @endif
+                @endfor
+
+                @if ($end < $lastPage)
+                    @if ($end < $lastPage - 1)
+                        <span class="erp-page-dots">&hellip;</span>
+                    @endif
+                    <a href="{{ $hutangList->appends($queryParams)->url($lastPage) }}" class="erp-page-number">{{ $lastPage }}</a>
+                @endif
+            </div>
+
+            {{-- Tombol Berikutnya (Next) --}}
+            @if ($hutangList->hasMorePages())
+                <a href="{{ $hutangList->appends($queryParams)->nextPageUrl() }}" class="erp-page-btn" rel="next">
+                    <span>Next</span>
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
+            @else
+                <span class="erp-page-btn disabled" aria-disabled="true">
+                    <span>Next</span>
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </span>
+            @endif
+
+            {{-- Fitur Quick Jump / Lompat Halaman --}}
+            @if ($lastPage > 1)
+                <div class="erp-page-jump">
+                    <span class="erp-jump-label">Ke:</span>
+                    <input type="number"
+                           id="hutangJumpPageInput"
+                           class="erp-jump-input"
+                           min="1"
+                           max="{{ $lastPage }}"
+                           value="{{ $currentPage }}"
+                           data-last-page="{{ $lastPage }}"
+                           aria-label="Lompat ke halaman"
+                           title="Ketik nomor halaman atau gunakan panah atas/bawah">
+                    <span class="erp-jump-total">/ {{ $lastPage }}</span>
+                </div>
+            @endif
         </div>
     </div>
 @endif

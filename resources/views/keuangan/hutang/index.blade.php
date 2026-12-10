@@ -13,7 +13,7 @@
     $activeStatusPay = $filters['status_pembayaran'] ?? '';
     $activeStatusPajak = $filters['status_pajak'] ?? '';
     $isTabAll = empty($activeStatusCd) && empty($activeStatusPay);
-    $unbilledCount = ($unbilledGrnList ?? collect())->count();
+    $unbilledCount = ($unbilledGrnList ?? collect())->count() + ($unbilledGasPeriods ?? collect())->count();
     $requestedTab = request('tab');
     $hasActiveFilter = !empty($activeStatusPay)
         || !empty($activeStatusCd)

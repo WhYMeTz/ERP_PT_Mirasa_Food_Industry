@@ -1015,6 +1015,10 @@ window.onHeaderPajakChange = function (selectEl) {
 };
 window.applyGlobalTaxToAllRows = window.onHeaderPajakChange;
 
+window.onHeaderPphChange = function () {
+    recalculateTotals();
+};
+
 function joinWithinLimit(items, maxLen = 100) {
     const list = Array.from(items).map(v => String(v || '').trim()).filter(Boolean);
     if (list.length === 0) return '';
@@ -1190,11 +1194,21 @@ function rebuildItemsTable() {
         lastMixedGrnWarningKey = '';
     }
 
-    // 1. Sinkronisasi Pajak (PPN / PPh / Non PPN) dari PO
+    // 1. Sinkronisasi Pajak (PPN & PPh) dari PO
     const globalPajakSelect = document.getElementById('global_pajak_id');
+    const globalPphSelect = document.getElementById('global_pph_pajak_id');
     if (globalPajakSelect && hasPoData) {
         if (autoPajakId) {
-            globalPajakSelect.value = autoPajakId;
+            const hasPpnOpt = Array.from(globalPajakSelect.options).some(o => o.value === String(autoPajakId));
+            const hasPphOpt = globalPphSelect && Array.from(globalPphSelect.options).some(o => o.value === String(autoPajakId));
+            if (hasPpnOpt) {
+                globalPajakSelect.value = autoPajakId;
+            } else if (hasPphOpt) {
+                globalPajakSelect.value = 'NON_PPN';
+                globalPphSelect.value = autoPajakId;
+            } else {
+                globalPajakSelect.value = 'NON_PPN';
+            }
         } else {
             globalPajakSelect.value = 'NON_PPN';
         }
@@ -1645,6 +1659,21 @@ function recalculateTotals() {
         totalNetto += rowNetto;
     });
 
+    const globalPphSelect = document.getElementById('global_pph_pajak_id');
+    const pphOpt = globalPphSelect ? globalPphSelect.options[globalPphSelect.selectedIndex] : null;
+    const pphTarif = pphOpt ? (parseFloat(pphOpt.dataset.tarif) || 0) : 0;
+    const pphJenis = pphOpt ? (pphOpt.dataset.code || pphOpt.value || 'NON_PPH') : 'NON_PPH';
+    const totalPph = (pphOpt && pphOpt.value !== 'NON_PPH' && pphTarif > 0)
+        ? Math.round(totalDpp * (pphTarif / 100))
+        : 0;
+
+    const inputPphJenis = document.getElementById('inputPphJenis');
+    const inputPphPersen = document.getElementById('inputPphPersen');
+    const inputTotalPph = document.getElementById('inputTotalPph');
+    if (inputPphJenis) inputPphJenis.value = pphJenis;
+    if (inputPphPersen) inputPphPersen.value = pphTarif;
+    if (inputTotalPph) inputTotalPph.value = totalPph;
+
     // Hitung total potongan retur: akumulasi retur terpilih (Credit Note) + input manual (jika ada)
     let totalReturSelected = 0;
     document.querySelectorAll('input[name="retur_ids[]"]:checked').forEach(cb => {
@@ -1654,7 +1683,7 @@ function recalculateTotals() {
     const manualRetur = parseFloat(document.getElementById('potonganReturInput')?.value || 0);
     const potonganRetur = totalReturSelected + manualRetur;
     const biayaOngkir = parseFloat(document.getElementById('biayaOngkirInput')?.value || 0);
-    const grandTotal = Math.max(0, (totalNetto - potonganRetur) + biayaOngkir);
+    const grandTotal = Math.max(0, (totalNetto - potonganRetur) + biayaOngkir - totalPph);
 
     const uangMuka = parseFloat(document.getElementById('uangMukaNominalInput')?.value || 0);
     const sisaHutang = Math.max(0, grandTotal - uangMuka);
@@ -1694,6 +1723,13 @@ function recalculateTotals() {
         } else {
             elPpn.textContent = (sifat === 'POTONG' ? '- Rp ' : '+ Rp ') + Math.round(totalPpnAbs).toLocaleString('id-ID');
         }
+    }
+
+    const elPph = document.getElementById('summaryTotalPph');
+    if (elPph) {
+        elPph.textContent = totalPph > 0
+            ? ('- Rp ' + Math.round(totalPph).toLocaleString('id-ID'))
+            : '- Rp 0';
     }
 
     const rowRetur = document.getElementById('rowSummaryRetur');

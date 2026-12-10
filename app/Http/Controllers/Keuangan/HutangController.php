@@ -46,11 +46,16 @@ class HutangController extends Controller
             'tgl_selesai'       => $request->input('tgl_selesai'),
         ];
 
-        $hutangList = $this->hutangService->getAllPaginated($filters, 15);
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 20, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $hutangList = $this->hutangService->getAllPaginated($filters, $perPage);
 
         if ($request->ajax() || $request->boolean('ajax')) {
             return response()->json([
-                'html'  => view('keuangan.hutang.partials.table-list', compact('hutangList'))->render(),
+                'html'  => view('keuangan.hutang.partials.table-list', compact('hutangList', 'perPage'))->render(),
                 'total' => $hutangList->total(),
             ]);
         }
@@ -61,8 +66,9 @@ class HutangController extends Controller
         $suppliers = MstSupplier::where('deleted_st', false)->where('active_st', true)->orderBy('supplier_nm')->get();
         $kasBanks = $this->kasBankService->getAllKasBank();
         $unbilledGrnList = collect($this->hutangService->getUnbilledGrnList());
+        $unbilledGasPeriods = $this->hutangService->getUnbilledGasPeriods();
 
-        return view('keuangan.hutang.index', compact('hutangList', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList'));
+        return view('keuangan.hutang.index', compact('hutangList', 'perPage', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList', 'unbilledGasPeriods'));
     }
 
     /**
@@ -128,6 +134,12 @@ class HutangController extends Controller
         if (isset($input['total_potongan_retur'])) {
             $input['total_potongan_retur'] = str_replace(',', '.', (string)$input['total_potongan_retur']);
         }
+        if (isset($input['pph_persen'])) {
+            $input['pph_persen'] = str_replace(',', '.', (string)$input['pph_persen']);
+        }
+        if (isset($input['total_pph'])) {
+            $input['total_pph'] = str_replace(',', '.', (string)$input['total_pph']);
+        }
         if (isset($input['items']) && is_array($input['items'])) {
             foreach ($input['items'] as $idx => $item) {
                 if (isset($item['harga_satuan'])) {
@@ -168,6 +180,10 @@ class HutangController extends Controller
             'ongkir_tarif_per_kg'      => 'nullable|numeric|min:0',
             'uang_muka_nominal'        => 'nullable|numeric|min:0',
             'total_potongan_retur'     => 'nullable|numeric|min:0',
+            'pph_pajak_id'             => 'nullable|string|max:50',
+            'pph_jenis'                => 'nullable|string|max:50',
+            'pph_persen'               => 'nullable|numeric|min:0|max:100',
+            'total_pph'                => 'nullable|numeric|min:0',
             'items'                    => 'required|array|min:1',
             'items.*.barang_id'        => 'nullable|exists:mst_barang,barang_id',
             'items.*.qty'              => 'required|numeric|min:0.0001',
@@ -196,15 +212,24 @@ class HutangController extends Controller
     public function createGas(Request $request): View
     {
         $periode = $request->input('periode', date('Y-m'));
-        $gasSummary = $this->hutangService->getGasUsageSummary($periode);
-        
+        $rawPabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
+        $pabrik = in_array($rawPabrik, ['MFI', 'BMB'], true) ? $rawPabrik : 'MFI';
+        $gasSummary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
+
         // Cari supplier gas (misal PGN, Samator, Pertamina, atau semua supplier)
-        $suppliers = MstSupplier::where('deleted_st', false)
+        $suppliers = MstSupplier::with('jenisSupplier')
+            ->where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('supplier_nm')
             ->get();
 
-        return view('keuangan.hutang.create-gas', compact('periode', 'gasSummary', 'suppliers'));
+        $pajakList = MstPajak::active()
+            ->pembelian()
+            ->orderBy('is_default', 'desc')
+            ->orderBy('pajak_nm')
+            ->get();
+
+        return view('keuangan.hutang.create-gas', compact('periode', 'pabrik', 'gasSummary', 'suppliers', 'pajakList'));
     }
 
     /**
@@ -213,14 +238,32 @@ class HutangController extends Controller
     public function storeGas(Request $request): RedirectResponse
     {
         $request->validate([
-            'supplier_id'        => 'required|exists:mst_supplier,supplier_id',
-            'periode_bulan'      => 'required|string',
-            'tgl_tagihan'        => 'required|date',
-            'tgl_jatuh_tempo'    => 'required|date',
-            'no_faktur_supplier' => 'nullable|string|max:100',
-            'dpp_vendor'         => 'required|numeric|min:0',
-            'total_ppn'          => 'nullable|numeric|min:0',
-            'total_tagihan'      => 'required|numeric|min:0',
+            'supplier_id'             => 'required|exists:mst_supplier,supplier_id',
+            'periode_bulan'           => 'required|string',
+            'lokasi_pabrik'           => 'required|in:MFI,BMB',
+            'tgl_tagihan'             => 'required|date',
+            'tgl_jatuh_tempo'         => 'required|date',
+            'no_faktur_supplier'      => 'nullable|string|max:100',
+            'no_surat_jalan_supplier' => 'nullable|string|max:100',
+            'no_faktur_pajak'         => 'nullable|string|max:100',
+            'cng_mmbtu_vendor'        => 'nullable|numeric|min:0',
+            'cng_nm3_vendor'          => 'nullable|numeric|min:0',
+            'kurs_jisdor'             => 'nullable|numeric|min:0',
+            'tarif_usd'               => 'nullable|numeric|min:0',
+            'dpp_vendor'              => 'required|numeric|min:0',
+            'diskon_persen'           => 'nullable|numeric|min:0|max:100',
+            'total_diskon'            => 'nullable|numeric|min:0',
+            'total_potongan_item'     => 'nullable|numeric|min:0',
+            'biaya_ongkir'            => 'nullable|numeric|min:0',
+            'ppn_pajak_id'            => 'nullable|string|max:50',
+            'ppn_mode'                => 'nullable|string|max:20',
+            'ppn_persen'              => 'nullable|numeric|min:0|max:100',
+            'total_ppn'               => 'nullable|numeric|min:0',
+            'pph_pajak_id'            => 'nullable|string|max:50',
+            'pph_jenis'               => 'nullable|string|max:50',
+            'pph_persen'              => 'nullable|numeric|min:0|max:100',
+            'total_pph'               => 'nullable|numeric|min:0',
+            'total_tagihan'           => 'required|numeric|min:0',
         ]);
 
         try {
@@ -400,7 +443,8 @@ class HutangController extends Controller
     public function ajaxGasSummary(Request $request): JsonResponse
     {
         $periode = $request->input('periode', date('Y-m'));
-        $summary = $this->hutangService->getGasUsageSummary($periode);
+        $pabrik = $request->input('pabrik');
+        $summary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
 
         return response()->json([
             'status' => 'success',

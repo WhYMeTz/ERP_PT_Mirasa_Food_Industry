@@ -24,6 +24,10 @@
                     <strong class="confirm-val" id="modalConfSupplier">-</strong>
                 </div>
                 <div class="confirm-item">
+                    <span class="confirm-label">Pabrik</span>
+                    <strong class="confirm-val" id="confirmPabrik">-</strong>
+                </div>
+                <div class="confirm-item">
                     <span class="confirm-label">Bulan Periode</span>
                     <strong class="confirm-val" id="modalConfPeriode">-</strong>
                 </div>
@@ -32,11 +36,39 @@
                     <strong class="confirm-val" id="modalConfFaktur">-</strong>
                 </div>
                 <div class="confirm-item">
+                    <span class="confirm-label">No. Surat Jalan</span>
+                    <strong class="confirm-val" id="modalConfSuratJalan">-</strong>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">No. Faktur Pajak (Coretax)</span>
+                    <strong class="confirm-val" id="modalConfFakturPajak">-</strong>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">Jatuh Tempo</span>
+                    <strong class="confirm-val" id="confirmJatuhTempo">-</strong>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">Volume Gas Vendor</span>
+                    <strong class="confirm-val" id="confirmMmbtuVendor">0,0000 MMBTU</strong>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">Harga per MMBTU</span>
+                    <strong class="confirm-val" id="confirmTarifPerMmbtu">Rp 0 / MMBTU</strong>
+                </div>
+                <div class="confirm-item">
                     <span class="confirm-label">Nilai Pemakaian Pabrik (Estimasi)</span>
                     <span class="confirm-val" id="modalConfAkrual">Rp 0</span>
                 </div>
                 <div class="confirm-item">
-                    <span class="confirm-label">Nominal Tagihan Vendor (Sebelum PPN)</span>
+                    <span class="confirm-label">DPP Awal (Bruto Vendor)</span>
+                    <span class="confirm-val" id="modalConfDppBruto">Rp 0</span>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">Diskon &amp; Potongan Harga</span>
+                    <span class="confirm-val" id="modalConfDiskonPotongan">- Rp 0</span>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">DPP Neto (Setelah Diskon)</span>
                     <strong class="confirm-val" id="modalConfDpp">Rp 0</strong>
                 </div>
                 <div class="confirm-item">
@@ -44,8 +76,12 @@
                     <strong class="confirm-val" id="modalConfVarians">Rp 0</strong>
                 </div>
                 <div class="confirm-item">
-                    <span class="confirm-label">Pajak PPN Masukan</span>
-                    <span class="confirm-val" id="modalConfPpn">Rp 0</span>
+                    <span class="confirm-label">Pajak PPN Masukan (+)</span>
+                    <span class="confirm-val" id="modalConfPpn">+ Rp 0</span>
+                </div>
+                <div class="confirm-item">
+                    <span class="confirm-label">Pajak PPh Dipotong (-)</span>
+                    <span class="confirm-val" id="modalConfPph">- Rp 0</span>
                 </div>
                 <div class="confirm-item confirm-total-highlight">
                     <span class="confirm-label">Total Tagihan Hutang (Harus Dibayar)</span>

@@ -111,35 +111,156 @@ function initHutangModeTabs() {
 function initUnbilledGrnQueueFilter() {
     const queuePane = document.getElementById('hutangQueuePane');
     const searchInput = document.getElementById('queueSearchInput');
+    const typeSelect = document.getElementById('queueTypeFilter');
+    const pabrikSelect = document.getElementById('queuePabrikFilter');
     const supplierSelect = document.getElementById('queueSupplierFilter');
-    const resetBtn = document.getElementById('queueFilterReset');
+    const periodSelect = document.getElementById('queuePeriodFilter');
+    const resetBtn = document.getElementById('btnResetQueueFilter');
     const countLabel = document.getElementById('queueFilterCount');
     const noMatchRow = document.getElementById('queueNoMatchRow');
+    const paginationBar = document.getElementById('queuePagination');
+    const paginationInfo = document.getElementById('queuePaginationInfo');
+    const paginationNav = document.getElementById('queuePaginationNav');
+    const perPageSelect = document.getElementById('queuePerPageSelect');
 
     if (!queuePane || !searchInput || !supplierSelect) return;
 
     const rows = Array.from(queuePane.querySelectorAll('tbody tr.erp-queue-row'));
     const totalCount = rows.length;
+    let queuePage = 1;
+    let queuePerPage = parseInt(perPageSelect ? perPageSelect.value : '10', 10) || 10;
+
+    function syncQueueFilterControls() {
+        const typeVal = typeSelect ? (typeSelect.value || 'ALL').trim() : 'ALL';
+        const isGas = typeVal === 'GAS';
+
+        if (pabrikSelect) {
+            pabrikSelect.classList.toggle('is-hidden', !isGas);
+            pabrikSelect.style.display = isGas ? '' : 'none';
+            if (!isGas) {
+                pabrikSelect.value = 'ALL';
+            }
+        }
+
+        if (supplierSelect) {
+            supplierSelect.classList.toggle('is-hidden', isGas);
+            supplierSelect.style.display = isGas ? 'none' : '';
+            if (isGas) {
+                supplierSelect.value = '';
+            }
+        }
+    }
+
+    function renderQueuePagination(currentPage, totalPages) {
+        if (!paginationNav) return;
+
+        const parts = [];
+        const prevDisabled = currentPage <= 1;
+        const prevIcon = '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>';
+        const nextIcon = '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>';
+
+        if (prevDisabled) {
+            parts.push(`<span class="erp-page-btn disabled" aria-disabled="true">${prevIcon}<span>Prev</span></span>`);
+        } else {
+            parts.push(`<button type="button" class="erp-page-btn" data-page="${currentPage - 1}" aria-label="Halaman sebelumnya">${prevIcon}<span>Prev</span></button>`);
+        }
+
+        let start = Math.max(1, currentPage - 1);
+        let end = Math.min(totalPages, currentPage + 1);
+        if (currentPage <= 2) {
+            end = Math.min(totalPages, 4);
+        }
+        if (currentPage >= totalPages - 1) {
+            start = Math.max(1, totalPages - 3);
+        }
+
+        const numberParts = [];
+        if (start > 1) {
+            numberParts.push('<button type="button" class="erp-page-number" data-page="1">1</button>');
+            if (start > 2) {
+                numberParts.push('<span class="erp-page-dots">&hellip;</span>');
+            }
+        }
+
+        for (let p = start; p <= end; p += 1) {
+            if (p === currentPage) {
+                numberParts.push(`<span class="erp-page-number active" aria-current="page">${p}</span>`);
+            } else {
+                numberParts.push(`<button type="button" class="erp-page-number" data-page="${p}">${p}</button>`);
+            }
+        }
+
+        if (end < totalPages) {
+            if (end < totalPages - 1) {
+                numberParts.push('<span class="erp-page-dots">&hellip;</span>');
+            }
+            numberParts.push(`<button type="button" class="erp-page-number" data-page="${totalPages}">${totalPages}</button>`);
+        }
+
+        parts.push(`<div class="erp-page-numbers">${numberParts.join('')}</div>`);
+
+        const nextDisabled = currentPage >= totalPages;
+        if (nextDisabled) {
+            parts.push(`<span class="erp-page-btn disabled" aria-disabled="true"><span>Next</span>${nextIcon}</span>`);
+        } else {
+            parts.push(`<button type="button" class="erp-page-btn" data-page="${currentPage + 1}" aria-label="Halaman berikutnya"><span>Next</span>${nextIcon}</button>`);
+        }
+
+        if (totalPages > 1) {
+            parts.push(
+                '<div class="erp-page-jump">' +
+                '<span class="erp-jump-label">Ke:</span>' +
+                `<input type="number" id="queueJumpPageInput" class="erp-jump-input" min="1" max="${totalPages}" value="${currentPage}" data-last-page="${totalPages}" aria-label="Lompat ke halaman" title="Ketik nomor halaman atau gunakan panah atas/bawah">` +
+                `<span class="erp-jump-total">/ ${totalPages}</span>` +
+                '</div>'
+            );
+        }
+
+        paginationNav.innerHTML = parts.join('');
+    }
 
     function applyQueueFilter() {
         const query = (searchInput.value || '').trim().toLowerCase();
+        const typeVal = typeSelect ? (typeSelect.value || 'ALL').trim() : 'ALL';
+        const pabrikVal = pabrikSelect ? (pabrikSelect.value || 'ALL').trim() : 'ALL';
         const supplierId = (supplierSelect.value || '').trim();
-        const isFiltered = query !== '' || supplierId !== '';
+        const periodVal = periodSelect ? (periodSelect.value || 'ALL').trim() : 'ALL';
 
-        let visibleCount = 0;
+        const isFiltered = query !== ''
+            || typeVal !== 'ALL'
+            || (typeVal === 'GAS' && pabrikVal !== 'ALL')
+            || (typeVal !== 'GAS' && supplierId !== '')
+            || periodVal !== 'ALL';
 
-        rows.forEach(row => {
+        const matchedRows = rows.filter(row => {
             const searchHaystack = (row.getAttribute('data-search') || '').toLowerCase();
+            const rowType = (row.getAttribute('data-type') || '').trim();
+            const rowPabrik = (row.getAttribute('data-pabrik') || '').trim();
             const rowSupplierId = (row.getAttribute('data-supplier-id') || '').trim();
+            const rowPeriod = (row.getAttribute('data-period') || '').trim();
 
             const matchesSearch = query === '' || searchHaystack.includes(query);
-            const matchesSupplier = supplierId === '' || rowSupplierId === supplierId;
-            const isVisible = matchesSearch && matchesSupplier;
+            const matchesType = typeVal === 'ALL' || rowType === typeVal;
+            const matchesPabrik = typeVal !== 'GAS' || pabrikVal === 'ALL' || rowPabrik === pabrikVal;
+            const matchesSupplier = typeVal === 'GAS' || supplierId === '' || rowSupplierId === supplierId;
+            const matchesPeriod = periodVal === 'ALL' || rowPeriod === periodVal;
 
-            row.style.display = isVisible ? '' : 'none';
-            if (isVisible) {
-                visibleCount += 1;
-            }
+            return matchesSearch && matchesType && matchesPabrik && matchesSupplier && matchesPeriod;
+        });
+
+        const visibleCount = matchedRows.length;
+        const totalPages = Math.max(1, Math.ceil(visibleCount / queuePerPage));
+        queuePage = Math.min(Math.max(1, queuePage), totalPages);
+
+        const startIdx = (queuePage - 1) * queuePerPage;
+        const endIdx = Math.min(startIdx + queuePerPage, visibleCount);
+
+        rows.forEach(row => {
+            row.style.display = 'none';
+        });
+
+        matchedRows.slice(startIdx, endIdx).forEach(row => {
+            row.style.display = '';
         });
 
         if (noMatchRow) {
@@ -155,19 +276,114 @@ function initUnbilledGrnQueueFilter() {
                 ? `Menampilkan ${visibleCount} dari ${totalCount} antrean`
                 : `${totalCount} antrean siap difakturkan`;
         }
+
+        if (paginationBar) {
+            paginationBar.style.display = visibleCount > 0 ? '' : 'none';
+        }
+
+        if (paginationInfo && visibleCount > 0) {
+            paginationInfo.innerHTML = `Menampilkan <strong>${startIdx + 1}</strong> &ndash; <strong>${endIdx}</strong> dari <strong>${visibleCount.toLocaleString('id-ID')}</strong> antrean`;
+        }
+
+        if (visibleCount > 0) {
+            renderQueuePagination(queuePage, totalPages);
+        } else if (paginationNav) {
+            paginationNav.innerHTML = '';
+        }
     }
 
-    searchInput.addEventListener('input', applyQueueFilter);
-    supplierSelect.addEventListener('change', applyQueueFilter);
+    searchInput.addEventListener('input', function () {
+        queuePage = 1;
+        applyQueueFilter();
+    });
+
+    if (typeSelect) {
+        typeSelect.addEventListener('change', function () {
+            syncQueueFilterControls();
+            queuePage = 1;
+            applyQueueFilter();
+        });
+    }
+
+    if (pabrikSelect) {
+        pabrikSelect.addEventListener('change', function () {
+            queuePage = 1;
+            applyQueueFilter();
+        });
+    }
+
+    supplierSelect.addEventListener('change', function () {
+        queuePage = 1;
+        applyQueueFilter();
+    });
+
+    if (periodSelect) {
+        periodSelect.addEventListener('change', function () {
+            queuePage = 1;
+            applyQueueFilter();
+        });
+    }
 
     if (resetBtn) {
         resetBtn.addEventListener('click', function () {
             searchInput.value = '';
+            if (typeSelect) typeSelect.value = 'ALL';
+            if (pabrikSelect) pabrikSelect.value = 'ALL';
             supplierSelect.value = '';
+            if (periodSelect) periodSelect.value = 'ALL';
+            syncQueueFilterControls();
+            queuePage = 1;
             applyQueueFilter();
             searchInput.focus();
         });
     }
+
+    if (perPageSelect) {
+        perPageSelect.addEventListener('change', function () {
+            queuePerPage = parseInt(perPageSelect.value, 10) || 10;
+            queuePage = 1;
+            applyQueueFilter();
+        });
+    }
+
+    if (paginationNav) {
+        paginationNav.addEventListener('click', function (e) {
+            const btn = e.target.closest('button.erp-page-btn[data-page], button.erp-page-number[data-page]');
+            if (!btn || btn.disabled) return;
+
+            const targetPage = parseInt(btn.dataset.page, 10);
+            if (!Number.isFinite(targetPage) || targetPage < 1 || targetPage === queuePage) return;
+
+            queuePage = targetPage;
+            applyQueueFilter();
+        });
+
+        paginationNav.addEventListener('change', function (e) {
+            const jumpInput = e.target.closest('#queueJumpPageInput');
+            if (!jumpInput) return;
+
+            const lastPage = parseInt(jumpInput.dataset.lastPage || jumpInput.max || '1', 10) || 1;
+            let targetPage = parseInt(jumpInput.value, 10);
+            if (!Number.isFinite(targetPage) || targetPage < 1) targetPage = 1;
+            if (targetPage > lastPage) targetPage = lastPage;
+
+            jumpInput.value = String(targetPage);
+            if (targetPage !== queuePage) {
+                queuePage = targetPage;
+                applyQueueFilter();
+            }
+        });
+
+        paginationNav.addEventListener('keydown', function (e) {
+            const jumpInput = e.target.closest('#queueJumpPageInput');
+            if (!jumpInput || e.key !== 'Enter') return;
+            e.preventDefault();
+            jumpInput.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+
+    syncQueueFilterControls();
+    applyQueueFilter();
 }
 
 function initUnbilledGrnQueueRowDblClick() {
@@ -281,6 +497,53 @@ async function loadHutangTableAjax(targetUrl, updateHistory = true) {
 window.loadHutangTableAjax = loadHutangTableAjax;
 
 /**
+ * Inisialisasi AJAX Pagination, Per-Page Selector & Quick Jump untuk Daftar Faktur
+ */
+function initHutangPagination(tableSection) {
+    if (!tableSection) return;
+
+    tableSection.addEventListener('click', function (e) {
+        const link = e.target.closest('.erp-pagination-container a.erp-page-btn, .erp-pagination-container a.erp-page-number, a.page-link, .pagination a, .erp-pagination-bar a');
+        if (!link || !link.href) return;
+
+        e.preventDefault();
+        loadHutangTableAjax(link.href);
+    });
+
+    tableSection.addEventListener('change', function (e) {
+        const perPageSelect = e.target.closest('#hutangPerPageSelect');
+        if (perPageSelect) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('per_page', perPageSelect.value);
+            url.searchParams.delete('page');
+            loadHutangTableAjax(url.toString());
+            return;
+        }
+
+        const jumpInput = e.target.closest('#hutangJumpPageInput');
+        if (jumpInput) {
+            const lastPage = parseInt(jumpInput.dataset.lastPage || jumpInput.max || '1', 10) || 1;
+            let targetPage = parseInt(jumpInput.value, 10);
+            if (!Number.isFinite(targetPage) || targetPage < 1) targetPage = 1;
+            if (targetPage > lastPage) targetPage = lastPage;
+
+            jumpInput.value = String(targetPage);
+
+            const url = new URL(window.location.href);
+            url.searchParams.set('page', String(targetPage));
+            loadHutangTableAjax(url.toString());
+        }
+    });
+
+    tableSection.addEventListener('keydown', function (e) {
+        const jumpInput = e.target.closest('#hutangJumpPageInput');
+        if (!jumpInput || e.key !== 'Enter') return;
+        e.preventDefault();
+        jumpInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+}
+
+/**
  * Inisialisasi AJAX Filter, Tab Status Pill, Search Debounce, Pagination & Popstate
  */
 function initHutangAjaxFilter() {
@@ -301,6 +564,16 @@ function initHutangAjaxFilter() {
             if (trimmed !== '') {
                 params.set(key, trimmed);
             }
+        }
+
+        const perPageEl = document.getElementById('hutangPerPageSelect');
+        const currentPerPage = perPageEl
+            ? perPageEl.value
+            : new URLSearchParams(window.location.search).get('per_page');
+        if (currentPerPage && currentPerPage !== '15') {
+            params.set('per_page', currentPerPage);
+        } else if (currentPerPage === '15' && new URLSearchParams(window.location.search).has('per_page')) {
+            params.set('per_page', '15');
         }
 
         const query = params.toString();
@@ -423,14 +696,8 @@ function initHutangAjaxFilter() {
         });
     }
 
-    // 6. Klik link pagination di dalam #hutangTableSection
-    tableSection.addEventListener('click', function (e) {
-        const link = e.target.closest('a.page-link, .pagination a, .erp-pagination-bar a');
-        if (!link || !link.href) return;
-
-        e.preventDefault();
-        loadHutangTableAjax(link.href);
-    });
+    // 6. Klik link pagination, Per Page & Quick Jump di dalam #hutangTableSection
+    initHutangPagination(tableSection);
 
     // 7. Sinkronisasi tombol Back/Forward browser
     window.addEventListener('popstate', function () {

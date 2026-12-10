@@ -459,6 +459,13 @@
                     </div>
                 @endif
 
+                @if (($hutang->total_pph ?? 0) > 0)
+                    <div class="summary-line summary-line--rose">
+                        <span>PPh ({{ $hutang->pph_jenis ? str_replace('_', ' ', $hutang->pph_jenis) : 'Dipotong' }}{{ ($hutang->pph_persen ?? 0) > 0 ? ' ' . (float) $hutang->pph_persen . '%' : '' }})</span>
+                        <strong>- Rp {{ number_format(round($hutang->total_pph), 0, ',', '.') }}</strong>
+                    </div>
+                @endif
+
                 @if ($hutang->biaya_ongkir > 0)
                     <div class="summary-line">
                         <div>

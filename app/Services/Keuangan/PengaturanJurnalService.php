@@ -9,11 +9,347 @@ use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PengaturanJurnalService
 {
     protected const CACHE_KEY = 'pengaturan_jurnal_map';
     protected const CACHE_TTL = 3600; // 1 jam
+
+    /**
+     * Pastikan seluruh kunci pemetaan jurnal default tersedia di database secara idempoten.
+     */
+    public function ensureDefaultMappings(): void
+    {
+        if (!Schema::hasTable('mst_pengaturan_jurnal') || !Schema::hasTable('mst_coa')) {
+            return;
+        }
+
+        $existingKeys = MstPengaturanJurnal::query()
+            ->pluck('grup', 'kunci');
+
+        $gasGroupUpdated = MstPengaturanJurnal::query()
+            ->whereIn('kunci', ['PEMBELIAN_AKUN_AKRUAL_GAS', 'UTILITAS_AKUN_SELISIH_GAS'])
+            ->where('grup', '!=', 'UTILITAS_GAS')
+            ->update(['grup' => 'UTILITAS_GAS', 'updated_at' => now()]);
+
+        if ($gasGroupUpdated > 0) {
+            $this->clearCache();
+        }
+
+        $defaults = $this->defaultMappingDefinitions();
+        $missing = array_filter(
+            $defaults,
+            static fn (array $item): bool => !$existingKeys->has($item['kunci'])
+        );
+
+        if (empty($missing)) {
+            return;
+        }
+
+        $coas = MstCoa::query()
+            ->where('deleted_st', false)
+            ->pluck('coa_id', 'kode_akun');
+
+        $akrualGasCoaId = MstPengaturanJurnal::where('kunci', 'HPP_WIP_AKUN_GAS')
+            ->where('deleted_st', false)
+            ->value('nilai_coa_id') ?? ($coas['2100'] ?? null);
+
+        $createdAny = false;
+        foreach ($missing as $item) {
+            $coaId = null;
+            if ($item['kunci'] === 'PEMBELIAN_AKUN_AKRUAL_GAS') {
+                $coaId = $akrualGasCoaId;
+            } elseif (!empty($item['kode_akun_candidates'])) {
+                foreach ($item['kode_akun_candidates'] as $kode) {
+                    if (isset($coas[$kode])) {
+                        $coaId = $coas[$kode];
+                        break;
+                    }
+                }
+            }
+
+            $record = MstPengaturanJurnal::firstOrCreate(
+                ['kunci' => $item['kunci']],
+                [
+                    'grup'         => $item['grup'],
+                    'label'        => $item['label'],
+                    'deskripsi'    => $item['deskripsi'],
+                    'tipe_nilai'   => $item['tipe_nilai'],
+                    'nilai_coa_id' => $item['tipe_nilai'] === 'COA' ? $coaId : null,
+                    'nilai_text'   => $item['nilai_text'] ?? null,
+                    'urutan'       => $item['urutan'],
+                    'created_by'   => 'SYSTEM',
+                    'updated_by'   => 'SYSTEM',
+                    'active_st'    => true,
+                    'deleted_st'   => false,
+                    'version_no'   => 1,
+                ]
+            );
+
+            if ($record->wasRecentlyCreated) {
+                $createdAny = true;
+            }
+        }
+
+        if ($createdAny) {
+            $this->clearCache();
+        }
+    }
+
+    /**
+     * Definisi pemetaan default untuk menjamin seluruh kunci kode layanan tersedia.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function defaultMappingDefinitions(): array
+    {
+        return [
+            // HPP WIP
+            [
+                'grup'                 => 'HPP_WIP',
+                'kunci'                => 'HPP_WIP_AKUN_WIP',
+                'label'                => 'Persediaan Hasil WIP / Curah (Debet)',
+                'deskripsi'            => 'Akun penampung nilai kapitalisasi HPP Keripik Curah / WIP hasil produksi.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1151'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'HPP_WIP',
+                'kunci'                => 'HPP_WIP_AKUN_BAHAN',
+                'label'                => 'Persediaan Bahan Baku Terpakai (Kredit)',
+                'deskripsi'            => 'Pengeluaran bahan baku singkong mentah dari gudang bahan baku.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1150'],
+                'urutan'               => 2,
+            ],
+            [
+                'grup'                 => 'HPP_WIP',
+                'kunci'                => 'HPP_WIP_AKUN_PENOLONG',
+                'label'                => 'Persediaan Bahan Penolong Terpakai (Kredit)',
+                'deskripsi'            => 'Pengeluaran minyak goreng, bumbu rendam, dan perenyah saat proses produksi WIP.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1153', '1150'],
+                'urutan'               => 3,
+            ],
+            [
+                'grup'                 => 'HPP_WIP',
+                'kunci'                => 'HPP_WIP_AKUN_GAS',
+                'label'                => 'Akrual Pemakaian Gas Alam CNG (Kredit)',
+                'deskripsi'            => 'Akrual kewajiban pemakaian gas alam CNG harian pabrik sebelum tagihan terbit.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2100'],
+                'urutan'               => 4,
+            ],
+            [
+                'grup'                 => 'HPP_WIP',
+                'kunci'                => 'HPP_WIP_AKUN_TENAGA_KERJA',
+                'label'                => 'Upah Tenaga Kerja Langsung / BTKL (Kredit)',
+                'deskripsi'            => 'Alokasi gaji dan upah borongan tim produksi penggorengan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2102'],
+                'urutan'               => 5,
+            ],
+            [
+                'grup'       => 'HPP_WIP',
+                'kunci'      => 'HPP_WIP_TEMPLATE_KET',
+                'label'      => 'Template Keterangan Jurnal HPP WIP',
+                'deskripsi'  => 'Format keterangan jurnal HPP WIP. Variabel: {tgl}, {shift}, {total_kg}, {lini}.',
+                'tipe_nilai' => 'TEXT',
+                'nilai_text' => 'Biaya Produksi & HPP WIP ({tgl}) - Shift {shift} ({total_kg} kg WIP)',
+                'urutan'     => 6,
+            ],
+
+            // HPP FG
+            [
+                'grup'                 => 'HPP_FG',
+                'kunci'                => 'HPP_FG_AKUN_FG',
+                'label'                => 'Persediaan Barang Jadi / FG (Debet)',
+                'deskripsi'            => 'Kapitalisasi biaya pengemasan & HPP ke aset persediaan barang jadi.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1152', '1151'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'HPP_FG',
+                'kunci'                => 'HPP_FG_AKUN_WIP',
+                'label'                => 'Persediaan WIP / Keripik Curah Terpakai (Kredit)',
+                'deskripsi'            => 'Pengeluaran keripik curah / WIP yang masuk proses pengemasan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1151'],
+                'urutan'               => 2,
+            ],
+            [
+                'grup'                 => 'HPP_FG',
+                'kunci'                => 'HPP_FG_AKUN_KEMASAN',
+                'label'                => 'Persediaan Bahan Kemasan & Dus (Kredit)',
+                'deskripsi'            => 'Pemakaian plastik kemasan, karton box, lakban, dan bumbu sachet.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1153', '1154', '1150'],
+                'urutan'               => 3,
+            ],
+            [
+                'grup'                 => 'HPP_FG',
+                'kunci'                => 'HPP_FG_AKUN_TENAGA_KERJA',
+                'label'                => 'Upah Tenaga Kerja Kemas / BTKL (Kredit)',
+                'deskripsi'            => 'Kewajiban upah tenaga kerja langsung / borongan personil pengemasan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2102'],
+                'urutan'               => 4,
+            ],
+            [
+                'grup'                 => 'HPP_FG',
+                'kunci'                => 'HPP_FG_AKUN_OVERHEAD',
+                'label'                => 'Biaya Overhead Pengemasan (Kredit)',
+                'deskripsi'            => 'Alokasi biaya penunjang operasional pengemasan barang jadi.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['5103', '2100'],
+                'urutan'               => 5,
+            ],
+            [
+                'grup'       => 'HPP_FG',
+                'kunci'      => 'HPP_FG_TEMPLATE_KET',
+                'label'      => 'Template Keterangan Jurnal HPP FG',
+                'deskripsi'  => 'Format keterangan jurnal HPP FG. Variabel: {tgl}, {barang_jadi}, {hasil_karton}, {hasil_pcs}, {batch_no}.',
+                'tipe_nilai' => 'TEXT',
+                'nilai_text' => 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)',
+                'urutan'     => 6,
+            ],
+
+            // PEMBELIAN (GRN) & PAJAK
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PERSEDIAAN',
+                'label'                => 'Persediaan Bahan Baku Masuk (Debet)',
+                'deskripsi'            => 'Penerimaan stok bahan baku utama dari faktur pembelian supplier.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1150'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PENOLONG',
+                'label'                => 'Persediaan Bahan Penolong & Kemasan (Debet)',
+                'deskripsi'            => 'Penerimaan bahan penolong, minyak, bumbu, plastik, dan karton kemasan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1153', '1150'],
+                'urutan'               => 2,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_ONGKIR',
+                'label'                => 'Biaya Ongkos Angkut / Kirim Pembelian (Debet)',
+                'deskripsi'            => 'Beban ekspedisi pengiriman yang ditagihkan supplier pada faktur pembelian.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['6112'],
+                'urutan'               => 3,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_HUTANG',
+                'label'                => 'Hutang Usaha ke Supplier (Kredit)',
+                'deskripsi'            => 'Kewajiban pembayaran tagihan faktur pembelian atau utilitas ke supplier.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2100'],
+                'urutan'               => 4,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_UANG_MUKA',
+                'label'                => 'Penyelesaian Uang Muka Pembelian / DP (Kredit)',
+                'deskripsi'            => 'Pengurang kewajiban hutang dari saldo uang muka yang telah dibayarkan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1122'],
+                'urutan'               => 5,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PPN_MASUKAN',
+                'label'                => 'PPN Masukan Pembelian (Debet)',
+                'deskripsi'            => 'Akun pajak masukan default dari faktur pembelian dan tagihan utilitas.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1130'],
+                'urutan'               => 6,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PPH_21',
+                'label'                => 'Potongan Pajak PPh Pasal 21 (Kredit)',
+                'deskripsi'            => 'Akun hutang pajak PPh 21 atas jasa atau tenaga ahli pada faktur pembelian/tagihan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2104', '2105'],
+                'urutan'               => 7,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PPH_22',
+                'label'                => 'Potongan Pajak PPh Pasal 22 (Kredit)',
+                'deskripsi'            => 'Akun potongan pajak PPh pasal 22 pada faktur pembelian supplier.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2107', '2106', '2105'],
+                'urutan'               => 8,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PPH_23',
+                'label'                => 'Potongan Pajak PPh Pasal 23 (Kredit)',
+                'deskripsi'            => 'Akun potongan pajak PPh pasal 23 atas pembelian jasa atau sewa.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2105'],
+                'urutan'               => 9,
+            ],
+            [
+                'grup'                 => 'PEMBELIAN',
+                'kunci'                => 'PEMBELIAN_AKUN_PPH_4_2',
+                'label'                => 'Potongan Pajak PPh Pasal 4(2) Final (Kredit)',
+                'deskripsi'            => 'Akun hutang pajak PPh 4(2) final atas sewa atau jasa konstruksi.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2105'],
+                'urutan'               => 10,
+            ],
+            [
+                'grup'       => 'PEMBELIAN',
+                'kunci'      => 'PEMBELIAN_TEMPLATE_KET',
+                'label'      => 'Template Keterangan Jurnal Pembelian',
+                'deskripsi'  => 'Format keterangan baris jurnal pembelian. Variabel: {supplier}, {qty}, {satuan}, {nama_barang}, {harga}, {no_faktur}.',
+                'tipe_nilai' => 'TEXT',
+                'nilai_text' => '{supplier} - {qty} {satuan} {nama_barang} @{harga}',
+                'urutan'     => 11,
+            ],
+
+            // TAGIHAN GAS (CNG)
+            [
+                'grup'                 => 'UTILITAS_GAS',
+                'kunci'                => 'PEMBELIAN_AKUN_AKRUAL_GAS',
+                'label'                => 'Akrual Tagihan Gas CNG Bulanan (Debet)',
+                'deskripsi'            => 'Akun penampung akrual pemakaian gas CNG harian yang dibalik saat verifikasi tagihan bulanan.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['2100'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'UTILITAS_GAS',
+                'kunci'                => 'UTILITAS_AKUN_SELISIH_GAS',
+                'label'                => 'Selisih Penyesuaian Tagihan Gas CNG',
+                'deskripsi'            => 'Akun selisih antara estimasi akrual harian gas dengan realisasi tagihan bulanan vendor.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['5102'],
+                'urutan'               => 2,
+            ],
+
+            // PENJUALAN & PIUTANG
+            [
+                'grup'                 => 'PENJUALAN',
+                'kunci'                => 'PIUTANG_USAHA',
+                'label'                => 'Piutang Usaha / Dagang Pelanggan',
+                'deskripsi'            => 'Akun piutang usaha yang dikreditkan saat mencatat pelunasan pembayaran piutang.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1120', '1103'],
+                'urutan'               => 1,
+            ],
+        ];
+    }
 
     /**
      * Ambil seluruh konfigurasi pemetaan jurnal yang dikelompokkan berdasarkan grup.

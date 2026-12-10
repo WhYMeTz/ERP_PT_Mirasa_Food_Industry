@@ -1,25 +1,22 @@
 @extends('layouts.app')
 
-@section('title', 'Pemetaan Jurnal Otomatis')
+@section('title', 'Pemetaan Akun Jurnal Otomatis')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/keuangan/pengaturan-jurnal/pengaturan-jurnal.css') }}?v={{ time() }}">
+    <link rel="stylesheet" href="{{ asset('css/keuangan/pengaturan_jurnal/pengaturan-jurnal.css') }}?v={{ file_exists(public_path('css/keuangan/pengaturan_jurnal/pengaturan-jurnal.css')) ? filemtime(public_path('css/keuangan/pengaturan_jurnal/pengaturan-jurnal.css')) : time() }}">
 @endpush
 
 @section('content')
 <div class="settings-container">
-    {{-- ALERT NOTIFIKASI --}}
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert" style="margin-bottom: 1.25rem; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 0.85rem 1.35rem;">
+        <div class="pj-alert pj-alert-success" role="alert">
             <strong>Berhasil:</strong> {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert" style="margin-bottom: 1.25rem; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 0.85rem 1.35rem;">
+        <div class="pj-alert pj-alert-error" role="alert">
             <strong>Perhatian:</strong> {{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
@@ -29,44 +26,44 @@
         {{-- HEADER UTAMA --}}
         <div class="settings-header">
             <div class="settings-header-left">
-                <div class="header-title-badge">
-                    <span class="header-accent-dot"></span>
-                    <h1>Pemetaan Akun Jurnal Otomatis</h1>
-                </div>
+                <h1>Pemetaan Akun Jurnal Otomatis</h1>
                 <div class="settings-header-desc">
                     Tentukan rekening akun COA, susunan urutan posting voucher pembukuan, dan narasi keterangan jurnal umum otomatis.
                 </div>
             </div>
-
-            <div>
-                <button type="submit" class="header-action-btn">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
-                    </svg>
-                    <span>Simpan Pengaturan</span>
-                </button>
-            </div>
         </div>
 
-        {{-- TAB SWITCHER FULL WIDTH --}}
-        <div class="settings-tabs">
+        {{-- TAB SWITCHER --}}
+        <div class="settings-tabs" role="tablist">
             <button type="button" class="tab-btn active" data-tab="tab-hpp">
-                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
                 </svg>
-                <span>1. Biaya Produksi &amp; HPP WIP</span>
+                <span>1. Produksi &amp; HPP WIP</span>
             </button>
             <button type="button" class="tab-btn" data-tab="tab-hpp-fg">
-                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                 </svg>
-                <span>2. HPP Pengemasan &amp; Barang Jadi (FG)</span>
+                <span>2. Pengemasan &amp; HPP FG</span>
             </button>
             <button type="button" class="tab-btn" data-tab="tab-pembelian">
-                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span>3. Pembelian (GRN)</span>
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-gas">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+                <span>4. Tagihan Gas (CNG)</span>
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-penjualan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                 </svg>
-                <span>3. Pembelian &amp; Hutang Usaha (AP)</span>
+                <span>5. Penjualan &amp; Piutang</span>
             </button>
         </div>
 
@@ -107,8 +104,8 @@
                     'desc' => 'Pemakaian minyak goreng, bumbu rendam & perenyah',
                     'posisi' => 'KREDIT',
                     'picker_title' => 'Persediaan Bahan Penolong Terpakai',
-                    'fallback_code' => '1150',
-                    'fallback_nama' => 'Persediaan Bahan Baku & Penolong',
+                    'fallback_code' => '1153',
+                    'fallback_nama' => 'Persediaan Bahan Penolong',
                     'default_urutan' => 3,
                 ],
                 'HPP_WIP_AKUN_GAS' => [
@@ -118,7 +115,7 @@
                     'posisi' => 'KREDIT',
                     'picker_title' => 'Pemakaian Gas Alam CNG Pabrik',
                     'fallback_code' => '2100',
-                    'fallback_nama' => 'Pemakaian Gas Alam CNG',
+                    'fallback_nama' => 'Akrual Pemakaian Gas CNG',
                     'default_urutan' => 4,
                 ],
                 'HPP_WIP_AKUN_TENAGA_KERJA' => [
@@ -135,66 +132,57 @@
 
             $hppRows = collect($hppDefs)->map(function ($def, $kunci) use ($hppSettings, $coaList) {
                 $setting = $hppSettings[$kunci] ?? null;
-                $coa = $setting ? $coaList->firstWhere('coa_id', $setting->nilai_coa_id) : null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $coa = $selectedCoaId ? $coaList->firstWhere('coa_id', (int) $selectedCoaId) : null;
                 $def['setting'] = $setting;
-                $def['coa_id'] = $setting?->nilai_coa_id;
+                $def['coa_id'] = $selectedCoaId;
                 $def['kode_akun'] = $coa->kode_akun ?? $def['fallback_code'];
                 $def['nama_akun'] = $coa->nama_akun ?? $def['fallback_nama'];
-                $def['urutan'] = (int) ($setting->urutan ?? $def['default_urutan']);
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
                 return $def;
             })->sortBy('urutan')->values();
         @endphp
         <div class="tab-content active" id="tab-hpp">
             <div class="workbench-dual-container">
-                {{-- SISI KIRI: ATURAN AKUN BUKU BESAR DENGAN REORDERING POSISI --}}
                 <div class="rules-card-container">
                     <div class="rules-card-header">
                         <div>
                             <div class="rules-header-title">
                                 <h2>Aturan Akun Jurnal HPP WIP (Keripik Curah)</h2>
                             </div>
-                            <div class="rules-header-desc">Gunakan tombol ▲ / ▼ untuk mengatur urutan posting jurnal pembukuan. Rekening akun dipilih via tombol COA.</div>
+                            <div class="rules-header-desc">Pemetaan rekening akun COA untuk posting jurnal otomatis HPP WIP. Rekening akun dipilih via tombol COA.</div>
                         </div>
-                        <span class="rules-counter-badge">5 Komponen Terpetakan</span>
+                        <span class="rules-counter-badge">{{ $hppRows->count() }} Komponen</span>
                     </div>
 
                     <div class="rules-rows-wrap" id="wrap_rules_HPP_WIP">
                         @foreach($hppRows as $idx => $r)
-                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}" draggable="true">
-                            {{-- Reorder Gripper & Up/Down Buttons --}}
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
                             <div class="rule-reorder-col">
                                 <span class="row-seq-badge">#{{ $idx + 1 }}</span>
-                                <div class="row-reorder-nav">
-                                    <button type="button" class="btn-reorder-nav btn-up" onclick="moveRuleRow(this, -1)" title="Geser ke Atas" {{ $loop->first ? 'disabled' : '' }}>
-                                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"/></svg>
-                                    </button>
-                                    <button type="button" class="btn-reorder-nav btn-down" onclick="moveRuleRow(this, 1)" title="Geser ke Bawah" {{ $loop->last ? 'disabled' : '' }}>
-                                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
-                                </div>
                                 <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
                             </div>
 
-                            {{-- Info Komponen --}}
                             <div class="rule-meta-info">
                                 <span class="rule-comp-title">{{ $r['nama'] }}</span>
                                 <span class="rule-comp-desc">{{ $r['desc'] }}</span>
                             </div>
 
-                            {{-- Posisi Solid Badge (Debet / Kredit) --}}
                             <div class="rule-pos-col">
                                 <span class="rule-side-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span>
                             </div>
 
-                            {{-- Tombol Pemilihan COA --}}
                             <div class="rule-coa-action">
                                 <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
-                                <button type="button" class="btn-pick-coa" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ $r['picker_title'] }}')">
+                                <button type="button" class="btn-pick-coa" id="btn_coa_{{ $r['kunci'] }}" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ addslashes($r['picker_title']) }}')">
                                     <div class="coa-pick-main">
                                         <span class="coa-badge-code" id="badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span>
                                         <span class="coa-name-text" id="name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span>
                                     </div>
-                                    <span class="coa-pick-tag">Pilih ▾</span>
+                                    <span class="coa-pick-tag">
+                                        <span>Pilih</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -202,9 +190,7 @@
                     </div>
                 </div>
 
-                {{-- SISI KANAN: WORKBENCH FORMAT & LIVE VOUCHER SLIP DENGAN URUTAN REAL-TIME --}}
                 <div class="simulator-card-container">
-                    {{-- SECTION A: PILIHAN FORMAT KETERANGAN --}}
                     <div class="format-box-wrap">
                         <div class="format-box-header">
                             <span class="format-box-title">Susunan Narasi Jurnal</span>
@@ -232,12 +218,11 @@
                                 <input type="radio" name="preset_hpp" value="CUSTOM" {{ $isHppCustom ? 'checked' : '' }}>
                                 <div>
                                     <div class="preset-item-title">Kustom Manual</div>
-                                    <div class="preset-item-desc">Tulis kalimat bebas dengan chip variabel cepat.</div>
+                                    <div class="preset-item-desc">Tulis kalimat bebas dengan variabel cepat.</div>
                                 </div>
                             </label>
                         </div>
 
-                        {{-- KOTAK KUSTOM MANUAL --}}
                         <div class="custom-input-wrap" id="customBox_HPP_WIP" style="{{ $isHppCustom ? '' : 'display: none;' }}">
                             <div class="custom-input-top">
                                 <span class="custom-input-heading">Variabel Cepat:</span>
@@ -252,14 +237,13 @@
                         </div>
                     </div>
 
-                    {{-- SECTION B: VOUCHER SLIP DENGAN TABEL URUTAN JURNAL UMUM --}}
                     <div class="voucher-slip-card">
                         <div class="voucher-card-top">
                             <div class="voucher-top-left">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span class="voucher-top-heading">Simulasi Posisi Jurnal Umum (Urutan Pembukuan)</span>
                             </div>
-                            <span class="voucher-live-dot">● LIVE UPDATE</span>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
                         </div>
 
                         <div class="voucher-card-inner">
@@ -271,13 +255,19 @@
                             <table class="voucher-ledger-table" id="slip_table_HPP_WIP">
                                 <thead>
                                     <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
                                         <th style="width: 22%;">Posisi</th>
-                                        <th style="width: 78%;">Rekening Akun Buku Besar</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($hppRows as $r)
-                                    <tr data-slip-kunci="{{ $r['kunci'] }}">
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
                                         <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
                                         <td class="slip-coa-text"><span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span></td>
                                     </tr>
@@ -287,7 +277,7 @@
                         </div>
 
                         <div class="voucher-card-footer">
-                            <span>Otomatisasi: Posting HPP WIP Selesai</span>
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
                             <span>Shift A &middot; 300,00 kg WIP</span>
                         </div>
                     </div>
@@ -332,7 +322,7 @@
                     'desc' => 'Pengeluaran kemasan primer, karton dus & lakban',
                     'posisi' => 'KREDIT',
                     'picker_title' => 'Persediaan Bahan Kemasan, Karton & Lakban',
-                    'fallback_code' => '1154',
+                    'fallback_code' => '1153',
                     'fallback_nama' => 'Persediaan Bahan Kemasan & Dus',
                     'default_urutan' => 3,
                 ],
@@ -360,66 +350,57 @@
 
             $fgRows = collect($fgDefs)->map(function ($def, $kunci) use ($fgSettings, $coaList) {
                 $setting = $fgSettings[$kunci] ?? null;
-                $coa = $setting ? $coaList->firstWhere('coa_id', $setting->nilai_coa_id) : null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $coa = $selectedCoaId ? $coaList->firstWhere('coa_id', (int) $selectedCoaId) : null;
                 $def['setting'] = $setting;
-                $def['coa_id'] = $setting?->nilai_coa_id;
+                $def['coa_id'] = $selectedCoaId;
                 $def['kode_akun'] = $coa->kode_akun ?? $def['fallback_code'];
                 $def['nama_akun'] = $coa->nama_akun ?? $def['fallback_nama'];
-                $def['urutan'] = (int) ($setting->urutan ?? $def['default_urutan']);
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
                 return $def;
             })->sortBy('urutan')->values();
         @endphp
         <div class="tab-content" id="tab-hpp-fg">
             <div class="workbench-dual-container">
-                {{-- SISI KIRI: ATURAN AKUN BUKU BESAR DENGAN REORDERING POSISI --}}
                 <div class="rules-card-container">
                     <div class="rules-card-header">
                         <div>
                             <div class="rules-header-title">
                                 <h2>Aturan Akun Jurnal HPP Barang Jadi (FG)</h2>
                             </div>
-                            <div class="rules-header-desc">Gunakan tombol ▲ / ▼ untuk mengatur urutan posting jurnal pembukuan. Rekening akun dipilih via tombol COA.</div>
+                            <div class="rules-header-desc">Pemetaan rekening akun COA untuk posting jurnal otomatis HPP Barang Jadi. Rekening akun dipilih via tombol COA.</div>
                         </div>
-                        <span class="rules-counter-badge">5 Komponen Terpetakan</span>
+                        <span class="rules-counter-badge">{{ $fgRows->count() }} Komponen</span>
                     </div>
 
                     <div class="rules-rows-wrap" id="wrap_rules_HPP_FG">
                         @foreach($fgRows as $idx => $r)
-                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}" draggable="true">
-                            {{-- Reorder Gripper & Up/Down Buttons --}}
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
                             <div class="rule-reorder-col">
                                 <span class="row-seq-badge">#{{ $idx + 1 }}</span>
-                                <div class="row-reorder-nav">
-                                    <button type="button" class="btn-reorder-nav btn-up" onclick="moveRuleRow(this, -1)" title="Geser ke Atas" {{ $loop->first ? 'disabled' : '' }}>
-                                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"/></svg>
-                                    </button>
-                                    <button type="button" class="btn-reorder-nav btn-down" onclick="moveRuleRow(this, 1)" title="Geser ke Bawah" {{ $loop->last ? 'disabled' : '' }}>
-                                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
-                                </div>
                                 <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
                             </div>
 
-                            {{-- Info Komponen --}}
                             <div class="rule-meta-info">
                                 <span class="rule-comp-title">{{ $r['nama'] }}</span>
                                 <span class="rule-comp-desc">{{ $r['desc'] }}</span>
                             </div>
 
-                            {{-- Posisi Solid Badge (Debet / Kredit) --}}
                             <div class="rule-pos-col">
                                 <span class="rule-side-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span>
                             </div>
 
-                            {{-- Tombol Pemilihan COA --}}
                             <div class="rule-coa-action">
                                 <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
-                                <button type="button" class="btn-pick-coa" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ $r['picker_title'] }}')">
+                                <button type="button" class="btn-pick-coa" id="btn_coa_{{ $r['kunci'] }}" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ addslashes($r['picker_title']) }}')">
                                     <div class="coa-pick-main">
                                         <span class="coa-badge-code" id="badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span>
                                         <span class="coa-name-text" id="name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span>
                                     </div>
-                                    <span class="coa-pick-tag">Pilih ▾</span>
+                                    <span class="coa-pick-tag">
+                                        <span>Pilih</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -427,9 +408,7 @@
                     </div>
                 </div>
 
-                {{-- SISI KANAN: WORKBENCH FORMAT & LIVE VOUCHER SLIP DENGAN URUTAN REAL-TIME --}}
                 <div class="simulator-card-container">
-                    {{-- SECTION A: PILIHAN FORMAT KETERANGAN --}}
                     <div class="format-box-wrap">
                         <div class="format-box-header">
                             <span class="format-box-title">Susunan Narasi Jurnal</span>
@@ -457,12 +436,11 @@
                                 <input type="radio" name="preset_fg" value="CUSTOM" {{ $isFgCustom ? 'checked' : '' }}>
                                 <div>
                                     <div class="preset-item-title">Kustom Manual</div>
-                                    <div class="preset-item-desc">Tulis kalimat bebas dengan chip variabel cepat.</div>
+                                    <div class="preset-item-desc">Tulis kalimat bebas dengan variabel cepat.</div>
                                 </div>
                             </label>
                         </div>
 
-                        {{-- KOTAK KUSTOM MANUAL --}}
                         <div class="custom-input-wrap" id="customBox_HPP_FG" style="{{ $isFgCustom ? '' : 'display: none;' }}">
                             <div class="custom-input-top">
                                 <span class="custom-input-heading">Variabel Cepat:</span>
@@ -478,14 +456,13 @@
                         </div>
                     </div>
 
-                    {{-- SECTION B: VOUCHER SLIP DENGAN TABEL URUTAN JURNAL UMUM --}}
                     <div class="voucher-slip-card">
                         <div class="voucher-card-top">
                             <div class="voucher-top-left">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span class="voucher-top-heading">Simulasi Posisi Jurnal Umum (Urutan Pembukuan)</span>
                             </div>
-                            <span class="voucher-live-dot">● LIVE UPDATE</span>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
                         </div>
 
                         <div class="voucher-card-inner">
@@ -497,13 +474,19 @@
                             <table class="voucher-ledger-table" id="slip_table_HPP_FG">
                                 <thead>
                                     <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
                                         <th style="width: 22%;">Posisi</th>
-                                        <th style="width: 78%;">Rekening Akun Buku Besar</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($fgRows as $r)
-                                    <tr data-slip-kunci="{{ $r['kunci'] }}">
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
                                         <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
                                         <td class="slip-coa-text"><span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span></td>
                                     </tr>
@@ -513,7 +496,7 @@
                         </div>
 
                         <div class="voucher-card-footer">
-                            <span>Otomatisasi: HPP Pengemasan</span>
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
                             <span>FG Balado &middot; 150 Karton (6.000 Pcs)</span>
                         </div>
                     </div>
@@ -522,7 +505,7 @@
         </div>
 
         {{-- ==================================================================
-             TAB 3: PEMBELIAN & HUTANG USAHA (AP)
+             TAB 3: PEMBELIAN (GRN)
              ================================================================== --}}
         @php
             $apSettings = $settingsGrouped->get('PEMBELIAN', collect())->keyBy('kunci');
@@ -531,11 +514,13 @@
             $apPresetSimple = '{supplier} - Faktur {no_faktur}';
             $isApCustom = ($apTemplateVal !== $apPresetStandard && $apTemplateVal !== $apPresetSimple);
 
+            // Akun pajak (PEMBELIAN_AKUN_PPN_MASUKAN & PEMBELIAN_AKUN_PPH_*) dikelola satu pintu di Master Pajak (MstPajak),
+            // namun tetap dipertahankan di database sebagai fallback HutangService.
             $apDefs = [
                 'PEMBELIAN_AKUN_PERSEDIAAN' => [
                     'kunci' => 'PEMBELIAN_AKUN_PERSEDIAAN',
                     'nama' => 'Persediaan Bahan Baku Masuk',
-                    'desc' => 'Singkong Segar / Bahan Mentah (DPP sebelum pajak)',
+                    'desc' => 'Singkong segar / bahan mentah (DPP sebelum pajak)',
                     'posisi' => 'DEBET',
                     'picker_title' => 'Persediaan Bahan Baku Masuk',
                     'fallback_code' => '1150',
@@ -545,11 +530,11 @@
                 'PEMBELIAN_AKUN_PENOLONG' => [
                     'kunci' => 'PEMBELIAN_AKUN_PENOLONG',
                     'nama' => 'Persediaan Bahan Penolong & Kemasan',
-                    'desc' => 'Minyak, Bumbu, Dus Karton, Lakban (DPP sebelum pajak)',
+                    'desc' => 'Minyak, bumbu, dus karton, lakban (DPP sebelum pajak)',
                     'posisi' => 'DEBET',
                     'picker_title' => 'Persediaan Bahan Penolong & Kemasan Masuk',
-                    'fallback_code' => '1150',
-                    'fallback_nama' => 'Persediaan Bahan Baku & Penolong',
+                    'fallback_code' => '1153',
+                    'fallback_nama' => 'Persediaan Bahan Penolong',
                     'default_urutan' => 2,
                 ],
                 'PEMBELIAN_AKUN_ONGKIR' => [
@@ -562,16 +547,6 @@
                     'fallback_nama' => 'Ongkos Angkut Pembelian',
                     'default_urutan' => 3,
                 ],
-                'PEMBELIAN_AKUN_HUTANG' => [
-                    'kunci' => 'PEMBELIAN_AKUN_HUTANG',
-                    'nama' => 'Hutang Usaha ke Supplier',
-                    'desc' => 'Kewajiban tagihan faktur yang jatuh tempo',
-                    'posisi' => 'KREDIT',
-                    'picker_title' => 'Hutang Usaha ke Supplier',
-                    'fallback_code' => '2100',
-                    'fallback_nama' => 'Hutang Usaha Supplier',
-                    'default_urutan' => 4,
-                ],
                 'PEMBELIAN_AKUN_UANG_MUKA' => [
                     'kunci' => 'PEMBELIAN_AKUN_UANG_MUKA',
                     'nama' => 'Penyelesaian Uang Muka (DP)',
@@ -580,97 +555,97 @@
                     'picker_title' => 'Penyelesaian Uang Muka Pembelian (DP)',
                     'fallback_code' => '1122',
                     'fallback_nama' => 'Penyelesaian Uang Muka (DP)',
+                    'default_urutan' => 4,
+                ],
+                'PEMBELIAN_AKUN_HUTANG' => [
+                    'kunci' => 'PEMBELIAN_AKUN_HUTANG',
+                    'nama' => 'Hutang Usaha ke Supplier',
+                    'desc' => 'Kewajiban tagihan faktur yang jatuh tempo',
+                    'posisi' => 'KREDIT',
+                    'picker_title' => 'Hutang Usaha ke Supplier',
+                    'fallback_code' => '2100',
+                    'fallback_nama' => 'Hutang Usaha Supplier',
                     'default_urutan' => 5,
                 ],
             ];
 
             $apRows = collect($apDefs)->map(function ($def, $kunci) use ($apSettings, $coaList) {
                 $setting = $apSettings[$kunci] ?? null;
-                $coa = $setting ? $coaList->firstWhere('coa_id', $setting->nilai_coa_id) : null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $coa = $selectedCoaId ? $coaList->firstWhere('coa_id', (int) $selectedCoaId) : null;
                 $def['setting'] = $setting;
-                $def['coa_id'] = $setting?->nilai_coa_id;
+                $def['coa_id'] = $selectedCoaId;
                 $def['kode_akun'] = $coa->kode_akun ?? $def['fallback_code'];
                 $def['nama_akun'] = $coa->nama_akun ?? $def['fallback_nama'];
-                $def['urutan'] = (int) ($setting->urutan ?? $def['default_urutan']);
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
                 return $def;
             })->sortBy('urutan')->values();
         @endphp
         <div class="tab-content" id="tab-pembelian">
             <div class="workbench-dual-container">
-                {{-- SISI KIRI: ATURAN AKUN BUKU BESAR DENGAN REORDERING POSISI --}}
                 <div class="rules-card-container">
                     <div class="rules-card-header">
                         <div>
                             <div class="rules-header-title">
-                                <h2>Aturan Akun Pembelian &amp; Hutang (AP)</h2>
+                                <h2>Aturan Akun Pembelian (GRN)</h2>
                             </div>
-                            <div class="rules-header-desc">Gunakan tombol ▲ / ▼ untuk mengatur urutan posting jurnal pembukuan. Rekening akun dipilih via tombol COA.</div>
+                            <div class="rules-header-desc">Pemetaan rekening akun COA untuk transaksi pembelian (GRN). Rekening akun dipilih via tombol COA.</div>
                         </div>
-                        <span class="rules-counter-badge">5 Komponen Terpetakan</span>
+                        <span class="rules-counter-badge">{{ $apRows->count() }} Komponen</span>
                     </div>
 
                     <div class="rules-rows-wrap" id="wrap_rules_PEMBELIAN">
                         @foreach($apRows as $idx => $r)
-                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}" draggable="true">
-                            {{-- Reorder Gripper & Up/Down Buttons --}}
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
                             <div class="rule-reorder-col">
                                 <span class="row-seq-badge">#{{ $idx + 1 }}</span>
-                                <div class="row-reorder-nav">
-                                    <button type="button" class="btn-reorder-nav btn-up" onclick="moveRuleRow(this, -1)" title="Geser ke Atas" {{ $loop->first ? 'disabled' : '' }}>
-                                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"/></svg>
-                                    </button>
-                                    <button type="button" class="btn-reorder-nav btn-down" onclick="moveRuleRow(this, 1)" title="Geser ke Bawah" {{ $loop->last ? 'disabled' : '' }}>
-                                        <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
-                                </div>
                                 <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
                             </div>
 
-                            {{-- Info Komponen --}}
                             <div class="rule-meta-info">
                                 <span class="rule-comp-title">{{ $r['nama'] }}</span>
                                 <span class="rule-comp-desc">{{ $r['desc'] }}</span>
                             </div>
 
-                            {{-- Posisi Solid Badge (Debet / Kredit) --}}
                             <div class="rule-pos-col">
                                 <span class="rule-side-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span>
                             </div>
 
-                            {{-- Tombol Pemilihan COA --}}
                             <div class="rule-coa-action">
                                 <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
-                                <button type="button" class="btn-pick-coa" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ $r['picker_title'] }}')">
+                                <button type="button" class="btn-pick-coa" id="btn_coa_{{ $r['kunci'] }}" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ addslashes($r['picker_title']) }}')">
                                     <div class="coa-pick-main">
                                         <span class="coa-badge-code" id="badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span>
                                         <span class="coa-name-text" id="name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span>
                                     </div>
-                                    <span class="coa-pick-tag">Pilih ▾</span>
+                                    <span class="coa-pick-tag">
+                                        <span>Pilih</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </span>
                                 </button>
                             </div>
                         </div>
                         @endforeach
                     </div>
 
-                    {{-- INFO AKUN PAJAK DI MASTER PAJAK --}}
                     <div class="rules-tax-banner">
                         <div class="tax-banner-left">
-                            <span style="font-size: 1.15rem; color: var(--pj-crimson);">📌</span>
+                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="tax-banner-icon">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
                             <div>
-                                <div class="tax-banner-title">Pengaturan Akun Pajak (PPN &amp; Potongan PPh)</div>
-                                <div class="tax-banner-desc">Setiap jenis pajak (PPN Masukan, PPh 22, PPh 23, PPh 4(2)) rekening COA-nya dikelola langsung di menu Master Data &gt; Master Pajak &amp; Tarif.</div>
+                                <div class="tax-banner-title">Akun Pajak (PPN &amp; PPh)</div>
+                                <div class="tax-banner-desc">Akun COA untuk PPN Masukan dan PPh (21, 22, 23, 4(2)) dikelola langsung di menu <strong>Master Pajak</strong>.</div>
                             </div>
                         </div>
-                        <a href="{{ route('master.pajak.index') }}" target="_blank" class="btn-tax-link">
+                        <a href="{{ route('master.pajak.index') }}" target="_blank" rel="noopener" class="btn-tax-link">
                             <span>Buka Master Pajak</span>
                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                         </a>
                     </div>
                 </div>
 
-                {{-- SISI KANAN: WORKBENCH FORMAT & LIVE VOUCHER SLIP DENGAN URUTAN REAL-TIME --}}
                 <div class="simulator-card-container">
-                    {{-- SECTION A: PILIHAN FORMAT KETERANGAN --}}
                     <div class="format-box-wrap">
                         <div class="format-box-header">
                             <span class="format-box-title">Susunan Narasi Jurnal</span>
@@ -698,12 +673,11 @@
                                 <input type="radio" name="preset_ap" value="CUSTOM" {{ $isApCustom ? 'checked' : '' }}>
                                 <div>
                                     <div class="preset-item-title">Kustom Manual</div>
-                                    <div class="preset-item-desc">Tulis susunan kalimat sendiri dengan tombol cepat tag variabel.</div>
+                                    <div class="preset-item-desc">Tulis kalimat bebas dengan variabel cepat.</div>
                                 </div>
                             </label>
                         </div>
 
-                        {{-- KOTAK KUSTOM MANUAL --}}
                         <div class="custom-input-wrap" id="customBox_PEMBELIAN" style="{{ $isApCustom ? '' : 'display: none;' }}">
                             <div class="custom-input-top">
                                 <span class="custom-input-heading">Variabel Cepat:</span>
@@ -720,14 +694,13 @@
                         </div>
                     </div>
 
-                    {{-- SECTION B: VOUCHER SLIP DENGAN TABEL URUTAN JURNAL UMUM --}}
                     <div class="voucher-slip-card">
                         <div class="voucher-card-top">
                             <div class="voucher-top-left">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span class="voucher-top-heading">Simulasi Posisi Jurnal Umum (Urutan Pembukuan)</span>
                             </div>
-                            <span class="voucher-live-dot">● LIVE UPDATE</span>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
                         </div>
 
                         <div class="voucher-card-inner">
@@ -739,13 +712,19 @@
                             <table class="voucher-ledger-table" id="slip_table_PEMBELIAN">
                                 <thead>
                                     <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
                                         <th style="width: 22%;">Posisi</th>
-                                        <th style="width: 78%;">Rekening Akun Buku Besar</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($apRows as $r)
-                                    <tr data-slip-kunci="{{ $r['kunci'] }}">
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
                                         <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
                                         <td class="slip-coa-text"><span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span></td>
                                     </tr>
@@ -755,21 +734,299 @@
                         </div>
 
                         <div class="voucher-card-footer">
-                            <span>Otomatisasi: Verifikasi Tagihan AP</span>
-                            <span>Singkong &middot; 5.000 kg @2.400</span>
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
+                            <span>PPN &amp; PPh mengikuti Master Pajak</span>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
+        {{-- ==================================================================
+             TAB 4: TAGIHAN GAS (CNG)
+             ================================================================== --}}
+        @php
+            $gasSettings = $settingsGrouped->get('UTILITAS_GAS', collect())->keyBy('kunci');
+
+            $gasDefs = [
+                'PEMBELIAN_AKUN_AKRUAL_GAS' => [
+                    'kunci' => 'PEMBELIAN_AKUN_AKRUAL_GAS',
+                    'nama' => 'Akrual Tagihan Gas CNG Bulanan',
+                    'desc' => 'Membalik akrual pemakaian gas CNG harian saat tagihan bulanan diverifikasi',
+                    'posisi' => 'DEBET',
+                    'picker_title' => 'Akrual Tagihan Gas CNG Bulanan',
+                    'fallback_code' => '2100',
+                    'fallback_nama' => 'Akrual Pemakaian Gas CNG',
+                    'default_urutan' => 1,
+                ],
+                'UTILITAS_AKUN_SELISIH_GAS' => [
+                    'kunci' => 'UTILITAS_AKUN_SELISIH_GAS',
+                    'nama' => 'Selisih Penyesuaian Tagihan Gas CNG',
+                    'desc' => 'Selisih antara estimasi akrual harian gas dengan realisasi tagihan bulanan vendor',
+                    'posisi' => 'DEBET/KREDIT',
+                    'picker_title' => 'Selisih Penyesuaian Tagihan Gas CNG',
+                    'fallback_code' => '5102',
+                    'fallback_nama' => 'Selisih Biaya Gas CNG',
+                    'default_urutan' => 2,
+                ],
+            ];
+
+            $gasRows = collect($gasDefs)->map(function ($def, $kunci) use ($gasSettings, $coaList) {
+                $setting = $gasSettings[$kunci] ?? null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $coa = $selectedCoaId ? $coaList->firstWhere('coa_id', (int) $selectedCoaId) : null;
+                $def['setting'] = $setting;
+                $def['coa_id'] = $selectedCoaId;
+                $def['kode_akun'] = $coa->kode_akun ?? $def['fallback_code'];
+                $def['nama_akun'] = $coa->nama_akun ?? $def['fallback_nama'];
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
+                return $def;
+            })->sortBy('urutan')->values();
+        @endphp
+        <div class="tab-content" id="tab-gas">
+            <div class="workbench-dual-container">
+                <div class="rules-card-container">
+                    <div class="rules-card-header">
+                        <div>
+                            <div class="rules-header-title">
+                                <h2>Aturan Akun Tagihan Gas (CNG)</h2>
+                            </div>
+                            <div class="rules-header-desc">Pemetaan akun pembalikan akrual harian dan selisih realisasi tagihan gas CNG bulanan.</div>
+                        </div>
+                        <span class="rules-counter-badge">{{ $gasRows->count() }} Komponen</span>
+                    </div>
+
+                    <div class="rules-rows-wrap" id="wrap_rules_UTILITAS_GAS">
+                        @foreach($gasRows as $idx => $r)
+                        @php
+                            $posClass = $r['posisi'] === 'DEBET' ? 'debet' : ($r['posisi'] === 'KREDIT' ? 'kredit' : 'penyesuaian');
+                        @endphp
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
+                            <div class="rule-reorder-col">
+                                <span class="row-seq-badge">#{{ $idx + 1 }}</span>
+                                <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
+                            </div>
+
+                            <div class="rule-meta-info">
+                                <span class="rule-comp-title">{{ $r['nama'] }}</span>
+                                <span class="rule-comp-desc">{{ $r['desc'] }}</span>
+                            </div>
+
+                            <div class="rule-pos-col">
+                                <span class="rule-side-badge {{ $posClass }}">{{ $r['posisi'] }}</span>
+                            </div>
+
+                            <div class="rule-coa-action">
+                                <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
+                                <button type="button" class="btn-pick-coa" id="btn_coa_{{ $r['kunci'] }}" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ addslashes($r['picker_title']) }}')">
+                                    <div class="coa-pick-main">
+                                        <span class="coa-badge-code" id="badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span>
+                                        <span class="coa-name-text" id="name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span>
+                                    </div>
+                                    <span class="coa-pick-tag">
+                                        <span>Pilih</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="simulator-card-container">
+                    <div class="voucher-slip-card">
+                        <div class="voucher-card-top">
+                            <div class="voucher-top-left">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="voucher-top-heading">Simulasi Posisi Jurnal Tagihan Gas (CNG)</span>
+                            </div>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
+                        </div>
+
+                        <div class="voucher-card-inner">
+                            <div class="voucher-narasi-container">
+                                <div class="voucher-narasi-caption">Contoh Narasi Jurnal:</div>
+                                <div class="voucher-narasi-value">Verifikasi Tagihan Gas CNG Bulanan - Periode Desember 2026</div>
+                            </div>
+
+                            <table class="voucher-ledger-table" id="slip_table_UTILITAS_GAS">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
+                                        <th style="width: 22%;">Posisi</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($gasRows as $r)
+                                    @php
+                                        $posClass = $r['posisi'] === 'DEBET' ? 'debet' : ($r['posisi'] === 'KREDIT' ? 'kredit' : 'penyesuaian');
+                                    @endphp
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
+                                        <td><span class="slip-pos-badge {{ $posClass }}">{{ $r['posisi'] }}</span></td>
+                                        <td class="slip-coa-text"><span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span></td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="voucher-card-footer">
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
+                            <span>Hutang &amp; Pajak mengacu pada Tab Pembelian</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- ==================================================================
+             TAB 5: PENJUALAN & PIUTANG
+             ================================================================== --}}
+        @php
+            $salesSettings = $settingsGrouped->get('PENJUALAN', collect())->keyBy('kunci');
+
+            $salesDefs = [
+                'PIUTANG_USAHA' => [
+                    'kunci' => 'PIUTANG_USAHA',
+                    'nama' => 'Piutang Usaha / Dagang Pelanggan',
+                    'desc' => 'Akun piutang usaha yang dikreditkan saat mencatat pelunasan pembayaran piutang',
+                    'posisi' => 'KREDIT',
+                    'picker_title' => 'Piutang Usaha / Dagang Pelanggan',
+                    'fallback_code' => '1120',
+                    'fallback_nama' => 'Piutang Usaha / Dagang',
+                    'default_urutan' => 1,
+                ],
+            ];
+
+            $salesRows = collect($salesDefs)->map(function ($def, $kunci) use ($salesSettings, $coaList) {
+                $setting = $salesSettings[$kunci] ?? null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $coa = $selectedCoaId ? $coaList->firstWhere('coa_id', (int) $selectedCoaId) : null;
+                $def['setting'] = $setting;
+                $def['coa_id'] = $selectedCoaId;
+                $def['kode_akun'] = $coa->kode_akun ?? $def['fallback_code'];
+                $def['nama_akun'] = $coa->nama_akun ?? $def['fallback_nama'];
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
+                return $def;
+            })->sortBy('urutan')->values();
+        @endphp
+        <div class="tab-content" id="tab-penjualan">
+            <div class="workbench-dual-container">
+                <div class="rules-card-container">
+                    <div class="rules-card-header">
+                        <div>
+                            <div class="rules-header-title">
+                                <h2>Aturan Akun Penjualan &amp; Piutang</h2>
+                            </div>
+                            <div class="rules-header-desc">Pemetaan akun piutang usaha untuk pencatatan pelunasan tagihan pelanggan.</div>
+                        </div>
+                        <span class="rules-counter-badge">{{ $salesRows->count() }} Komponen</span>
+                    </div>
+
+                    <div class="rules-rows-wrap" id="wrap_rules_PENJUALAN">
+                        @foreach($salesRows as $idx => $r)
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
+                            <div class="rule-reorder-col">
+                                <span class="row-seq-badge">#{{ $idx + 1 }}</span>
+                                <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
+                            </div>
+
+                            <div class="rule-meta-info">
+                                <span class="rule-comp-title">{{ $r['nama'] }}</span>
+                                <span class="rule-comp-desc">{{ $r['desc'] }}</span>
+                            </div>
+
+                            <div class="rule-pos-col">
+                                <span class="rule-side-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span>
+                            </div>
+
+                            <div class="rule-coa-action">
+                                <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
+                                <button type="button" class="btn-pick-coa" id="btn_coa_{{ $r['kunci'] }}" onclick="openCoaModalPicker('{{ $r['kunci'] }}', '{{ addslashes($r['picker_title']) }}')">
+                                    <div class="coa-pick-main">
+                                        <span class="coa-badge-code" id="badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span>
+                                        <span class="coa-name-text" id="name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span>
+                                    </div>
+                                    <span class="coa-pick-tag">
+                                        <span>Pilih</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="simulator-card-container">
+                    <div class="voucher-slip-card">
+                        <div class="voucher-card-top">
+                            <div class="voucher-top-left">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="voucher-top-heading">Simulasi Posisi Jurnal Pelunasan Piutang</span>
+                            </div>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
+                        </div>
+
+                        <div class="voucher-card-inner">
+                            <div class="voucher-narasi-container">
+                                <div class="voucher-narasi-caption">Contoh Narasi Jurnal:</div>
+                                <div class="voucher-narasi-value">Pelunasan Piutang Pelanggan - Faktur Penjualan</div>
+                            </div>
+
+                            <table class="voucher-ledger-table" id="slip_table_PENJUALAN">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
+                                        <th style="width: 22%;">Posisi</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($salesRows as $r)
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
+                                        <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
+                                        <td class="slip-coa-text"><span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span></td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="voucher-card-footer">
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
+                            <span>Akun Kas/Bank sesuai metode bayar</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="settings-footer-actions">
+            <button type="submit" class="header-action-btn" id="btnSavePengaturan">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/>
+                </svg>
+                <span>Simpan Pengaturan</span>
+            </button>
+        </div>
     </form>
 
-    {{-- MODAL SEARCH & PICKER COA (MACOS WINDOW) --}}
     @include('keuangan.pengaturan_jurnal.partials.modal-coa-picker')
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/keuangan/pengaturan-jurnal/pengaturan-jurnal.js') }}?v={{ time() }}"></script>
+    <script src="{{ asset('js/keuangan/pengaturan_jurnal/pengaturan-jurnal.js') }}?v={{ file_exists(public_path('js/keuangan/pengaturan_jurnal/pengaturan-jurnal.js')) ? filemtime(public_path('js/keuangan/pengaturan_jurnal/pengaturan-jurnal.js')) : time() }}"></script>
 @endpush

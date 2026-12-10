@@ -22,6 +22,7 @@ class PengaturanJurnalController extends Controller
      */
     public function index(): View
     {
+        $this->pengaturanService->ensureDefaultMappings();
         $settingsGrouped = $this->pengaturanService->getAllGrouped();
         $coaList = MstCoa::active()
             ->orderBy('kode_akun', 'asc')

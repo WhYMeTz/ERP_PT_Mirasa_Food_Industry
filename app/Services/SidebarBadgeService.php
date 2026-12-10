@@ -182,6 +182,17 @@ class SidebarBadgeService
             ->where('is_hpp_final', false)
             ->count();
 
+        $unbilledGrn = DatTerimaHdr::where('deleted_st', false)
+            ->where('status_cd', 'COMPLETED')
+            ->whereNotIn('terima_id', $billedTerimaIds)
+            ->count();
+
+        $unbilledGas = app(\App\Services\Keuangan\HutangService::class)
+            ->getUnbilledGasPeriods()
+            ->count();
+
+        $unbilledTotal = $unbilledGrn + $unbilledGas;
+
         return [
             'po_pending_approval' => DatPoHdr::where('deleted_st', false)
                 ->where('status_cd', 'PENDING_APPROVAL')
@@ -189,10 +200,10 @@ class SidebarBadgeService
             'po_revision' => DatPoHdr::where('deleted_st', false)
                 ->where('status_cd', 'REVISION')
                 ->count(),
-            'unbilled_grn' => DatTerimaHdr::where('deleted_st', false)
-                ->where('status_cd', 'COMPLETED')
-                ->whereNotIn('terima_id', $billedTerimaIds)
-                ->count(),
+            'unbilled_grn' => $unbilledGrn,
+            'unbilled_gas' => $unbilledGas,
+            'unbilled_faktur' => $unbilledTotal,
+            'unbilled_total' => $unbilledTotal,
             'qc_pending' => DatQcInboundHdr::where('deleted_st', false)
                 ->where('status_uji_goreng', 'MENUNGGU_LAB')
                 ->count(),

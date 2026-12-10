@@ -573,7 +573,7 @@
                         @if (Auth::user()->canAccessPo() || Auth::user()->canAccessRetur() || Auth::user()->canAccessHutang())
                             @php
                                 $pembelianBadge = (Auth::user()->canAccessPo() ? $sbCounts['po_revision'] : 0)
-                                    + (Auth::user()->canAccessHutang() ? $sbCounts['unbilled_grn'] : 0);
+                                    + (Auth::user()->canAccessHutang() ? ($sbCounts['unbilled_total'] ?? $sbCounts['unbilled_grn']) : 0);
                                 $isPembelianActive = request()->routeIs('gudang.po.*', 'gudang.retur.*')
                                     || (request()->routeIs('keuangan.hutang.*') && !request()->routeIs('keuangan.hutang.create_gas'));
                             @endphp
@@ -624,8 +624,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Faktur Pembelian</span>
-                                                        @if ($sbCounts['unbilled_grn'] > 0)
-                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['unbilled_grn'] }}</span>
+                                                        @php $unbilledFakturBadge = $sbCounts['unbilled_total'] ?? $sbCounts['unbilled_grn']; @endphp
+                                                        @if ($unbilledFakturBadge > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $unbilledFakturBadge }}</span>
                                                         @endif
                                                     </a>
                                                 </li>
@@ -1144,7 +1145,6 @@
                                 $akuntansiBadge = Auth::user()->canAccessJurnal() ? $sbCounts['total_pending_jurnal'] : 0;
                                 $isAkuntansiActive = request()->routeIs(
                                     'keuangan.verifikasi_jurnal.*',
-                                    'keuangan.hutang.create_gas',
                                     'keuangan.jurnal.*',
                                     'keuangan.buku_besar.*',
                                     'keuangan.coa.*',
@@ -1183,16 +1183,6 @@
                                                         @if ($sbCounts['total_pending_jurnal'] > 0)
                                                             <span class="sb-badge sb-badge-dark">{{ $sbCounts['total_pending_jurnal'] }}</span>
                                                         @endif
-                                                    </a>
-                                                </li>
-                                            @endif
-                                            @if (Auth::user()->canAccessHutang())
-                                                <li class="sb-tree-node">
-                                                    <a href="{{ route('keuangan.hutang.create_gas') }}" class="sb-tree-item {{ request()->routeIs('keuangan.hutang.create_gas') ? 'active' : '' }}">
-                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                                        </svg>
-                                                        <span class="sb-tree-label">Tagihan Gas Bulanan</span>
                                                     </a>
                                                 </li>
                                             @endif

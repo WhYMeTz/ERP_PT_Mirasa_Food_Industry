@@ -120,7 +120,7 @@
             </div>
             <div class="ds-info-row">
                 <span class="ds-info-label">Waktu Rekam:</span>
-                <span class="ds-info-value">{{ \Carbon\Carbon::parse($order->created_dt)->format('d/m/Y H:i') }} WIB</span>
+                <span class="ds-info-value">{{ $order->created_at ? \Carbon\Carbon::parse($order->created_at)->format('d/m/Y H:i') . ' WIB' : '-' }}</span>
             </div>
         </div>
 
@@ -175,7 +175,7 @@
                                 <div style="font-size: 0.72rem; color: #64748b;">Kode: {{ $item->barang->barang_cd ?? '-' }}</div>
                             </td>
                             <td style="text-align: center; font-weight: 600;">
-                                {{ number_format($item->qty, 0) }} {{ $item->barang->satuanDasar?->satuan_nm ?? 'Karton' }}
+                                {{ number_format((float) ($item->pesan_qty ?? 0), 0) }} {{ $item->satuan ?: ($item->barang->satuanDasar?->satuan_nm ?? 'Karton') }}
                             </td>
                             <td style="text-align: right; font-feature-settings: 'tnum';">
                                 Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}
@@ -221,10 +221,11 @@
                     <span>Subtotal Bruto</span>
                     <span style="font-weight: 600; color: #0f172a;">Rp {{ number_format($order->subtotal_bruto, 0, ',', '.') }}</span>
                 </div>
-                @if ($order->total_potongan > 0)
+                @php $totalPotonganShow = (float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0); @endphp
+                @if ($totalPotonganShow > 0)
                     <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.825rem; color: #dc2626;">
-                        <span>Potongan Diskon</span>
-                        <span>- Rp {{ number_format($order->total_potongan, 0, ',', '.') }}</span>
+                        <span>Potongan &amp; Diskon</span>
+                        <span>- Rp {{ number_format($totalPotonganShow, 0, ',', '.') }}</span>
                     </div>
                 @endif
                 @if ($order->ppn_nominal > 0)

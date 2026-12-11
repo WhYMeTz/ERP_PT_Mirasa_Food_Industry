@@ -101,7 +101,7 @@ class SoReturController extends Controller
         // Hitung kuantitas maksimal retur per detail jika ada SO terpilih
         $itemsData = [];
         if ($selectedSo) {
-            $itemsData = $selectedSo->details->map(function ($dtl) {
+            $itemsData = $selectedSo->details->map(function ($dtl) use ($selectedSo) {
                 $alreadyRetur = (float) DatSoReturDtl::where('sodtl_id', $dtl->sodtl_id)
                     ->whereHas('header', fn($q) => $q->where('status_cd', 'CONFIRMED')->where('deleted_st', false))
                     ->sum('qty_retur');
@@ -213,7 +213,7 @@ class SoReturController extends Controller
             ], 422);
         }
 
-        $items = $so->details->map(function ($dtl) {
+        $items = $so->details->map(function ($dtl) use ($so) {
             $alreadyRetur = (float) DatSoReturDtl::where('sodtl_id', $dtl->sodtl_id)
                 ->whereHas('header', fn($q) => $q->where('status_cd', 'CONFIRMED')->where('deleted_st', false))
                 ->sum('qty_retur');
@@ -254,7 +254,7 @@ class SoReturController extends Controller
                 'customer_nm'      => $so->customer?->customer_nm ?? '-',
                 'so_tgl_formatted' => $so->so_tgl ? $so->so_tgl->format('d/m/Y') : '-',
                 'sj_no'            => $so->surat_jalan_no ?: ($so->pengeluaran?->first()?->pengeluaran_no ?: '-'),
-                'faktur_no'        => $so->faktur_no ?: ($so->faktur?->first()?->faktur_no ?: '-'),
+                'faktur_no'        => $so->faktur_no ?: ($so->faktur?->faktur_no ?: '-'),
                 'status_cd'        => $so->status_cd ?? '-',
                 'items'            => $items,
             ],
@@ -266,7 +266,7 @@ class SoReturController extends Controller
      */
     public function show(int $id): RedirectResponse
     {
-        $retur = DatSoReturHdr::findOrFail($id);
+        $retur = DatSoReturHdr::where('deleted_st', false)->findOrFail($id);
         return redirect()->to(route('penjualan.so.show', $retur->so_id) . '#retur-penjualan');
     }
 
@@ -282,7 +282,7 @@ class SoReturController extends Controller
         ]);
 
         try {
-            $retur = $this->soService->voidSalesReturn($id, $request->input('reason'), auth()->user()?->nama_lengkap);
+            $retur = $this->soService->voidSalesReturn($id, $request->input('reason'), auth()->user()?->name);
 
             return back()->with('toast_success', "Dokumen Retur {$retur->retur_no} berhasil dibatalkan (VOID) dan stok fisik telah disesuaikan kembali.");
         } catch (Exception $e) {
@@ -295,7 +295,7 @@ class SoReturController extends Controller
      */
     public function exportPdf(int $id): Response
     {
-         $retur = DatSoReturHdr::with(['order', 'customer', 'gudang', 'details.barang'])->findOrFail($id);
+         $retur = DatSoReturHdr::with(['order', 'customer', 'gudang', 'details.barang'])->where('deleted_st', false)->findOrFail($id);
 
          $logoPath = public_path('images/logo.png');
          $logoBase64 = null;
@@ -307,7 +307,7 @@ class SoReturController extends Controller
              'retur'      => $retur,
              'logoBase64' => $logoBase64,
              'printedAt'  => now()->translatedFormat('d F Y H:i'),
-             'printedBy'  => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? 'Administrator'),
+             'printedBy'  => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->name ?? 'Administrator'),
          ]);
 
          $pdf->setPaper('a4', 'portrait');
@@ -321,7 +321,7 @@ class SoReturController extends Controller
      */
     public function exportPemusnahanPdf(int $id): Response
     {
-        $retur = DatSoReturHdr::with(['order', 'customer', 'gudang', 'details.barang'])->findOrFail($id);
+        $retur = DatSoReturHdr::with(['order', 'customer', 'gudang', 'details.barang'])->where('deleted_st', false)->findOrFail($id);
 
         $logoPath = public_path('images/logo.png');
         $logoBase64 = null;

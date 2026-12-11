@@ -111,9 +111,18 @@ class FakturPenjualanService
             ->where('status_pembayaran', 'TAK_TERTAGIH')
             ->sum('sisa_piutang');
 
-        // Jumlah Surat Jalan yang belum difakturkan
+        // Jumlah Surat Jalan komersial (non-sample) yang belum memiliki faktur aktif (termasuk faktur gabungan SO)
+        $invoicedSoIds = DatFakturHdr::where('deleted_st', false)
+            ->where('status_pembayaran', '!=', 'BATAL')
+            ->whereNotNull('so_id')
+            ->pluck('so_id')
+            ->unique()
+            ->all();
+
         $uninvoicedCount = DatPengeluaranHdr::where('deleted_st', false)
             ->where('status_cd', '!=', 'BATAL')
+            ->whereNotNull('so_id')
+            ->whereNotIn('so_id', $invoicedSoIds)
             ->whereDoesntHave('faktur', function ($q) {
                 $q->where('deleted_st', false)->where('status_pembayaran', '!=', 'BATAL');
             })
@@ -140,9 +149,18 @@ class FakturPenjualanService
      */
     public function getUninvoicedSuratJalan(): Collection
     {
+        $invoicedSoIds = DatFakturHdr::where('deleted_st', false)
+            ->where('status_pembayaran', '!=', 'BATAL')
+            ->whereNotNull('so_id')
+            ->pluck('so_id')
+            ->unique()
+            ->all();
+
         return DatPengeluaranHdr::with(['order', 'customer', 'details.barang'])
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'BATAL')
+            ->whereNotNull('so_id')
+            ->whereNotIn('so_id', $invoicedSoIds)
             ->whereDoesntHave('faktur', function ($q) {
                 $q->where('deleted_st', false)->where('status_pembayaran', '!=', 'BATAL');
             })
@@ -213,7 +231,10 @@ class FakturPenjualanService
             $diskonPersen = $soDtl ? (float) $soDtl->diskon_persen : 0;
 
             $bruto = $qty * $hargaSatuan;
-            $diskonNominal = ($diskonPersen > 0) ? ($bruto * ($diskonPersen / 100)) : ($soDtl ? (float) $soDtl->potongan_nominal : 0);
+            $potonganProrata = ($soDtl && (float) $soDtl->pesan_qty > 0)
+                ? ((float) $soDtl->potongan_nominal * ($qty / (float) $soDtl->pesan_qty))
+                : (float) ($soDtl?->potongan_nominal ?? 0);
+            $diskonNominal = ($diskonPersen > 0 ? ($bruto * ($diskonPersen / 100)) : 0) + $potonganProrata;
             $netto = max(0, $bruto - $diskonNominal);
             $ppnNominal = $isPpn ? ($netto * 0.11) : 0;
             $itemTotal = $netto + $ppnNominal;
@@ -341,7 +362,10 @@ class FakturPenjualanService
                     $diskonPersen = $soDtl ? (float) $soDtl->diskon_persen : 0;
 
                     $bruto = $qty * $hargaSatuan;
-                    $diskonNominal = ($diskonPersen > 0) ? ($bruto * ($diskonPersen / 100)) : ($soDtl ? (float) $soDtl->potongan_nominal : 0);
+                    $potonganProrata = ($soDtl && (float) $soDtl->pesan_qty > 0)
+                        ? ((float) $soDtl->potongan_nominal * ($qty / (float) $soDtl->pesan_qty))
+                        : (float) ($soDtl?->potongan_nominal ?? 0);
+                    $diskonNominal = ($diskonPersen > 0 ? ($bruto * ($diskonPersen / 100)) : 0) + $potonganProrata;
                     $netto = max(0, $bruto - $diskonNominal);
                     $ppnNominal = $isPpn ? ($netto * 0.11) : 0;
                     $itemTotal = $netto + $ppnNominal;
@@ -418,7 +442,10 @@ class FakturPenjualanService
             $diskonPersen = $soDtl ? (float) $soDtl->diskon_persen : 0;
 
             $bruto = $qty * $hargaSatuan;
-            $diskonNominal = ($diskonPersen > 0) ? ($bruto * ($diskonPersen / 100)) : ($soDtl ? (float) $soDtl->potongan_nominal : 0);
+            $potonganProrata = ($soDtl && (float) $soDtl->pesan_qty > 0)
+                ? ((float) $soDtl->potongan_nominal * ($qty / (float) $soDtl->pesan_qty))
+                : (float) ($soDtl?->potongan_nominal ?? 0);
+            $diskonNominal = ($diskonPersen > 0 ? ($bruto * ($diskonPersen / 100)) : 0) + $potonganProrata;
             $netto = max(0, $bruto - $diskonNominal);
             $ppnNominal = $isPpn ? ($netto * 0.11) : 0;
             $itemTotal = $netto + $ppnNominal;
@@ -445,7 +472,8 @@ class FakturPenjualanService
             ];
         }
 
-        // Buat Header Faktur Penjualan
+        // Buat Header Faktur Penjualan (pastikan nomor faktur bebas dari bentrok UNIQUE dengan faktur lama yang sudah BATAL/dihapus)
+        $fakturNo = $this->releaseOrMakeUniqueFakturNo($fakturNo);
         $header = DatFakturHdr::create([
             'faktur_no'         => $fakturNo,
             'faktur_tgl'        => $fakturTgl,
@@ -518,19 +546,6 @@ class FakturPenjualanService
         $upper = strtoupper(trim($topTxt));
         if (str_contains($upper, 'CASH') || str_contains($upper, 'TUNAI') || str_contains($upper, 'COD')) {
             return $baseDate->toDateString();
-        }
-
-        if (str_contains($upper, 'NOTA')) {
-            preg_match('/\d+/', $upper, $matches);
-            $notaCount = isset($matches[0]) ? (int)$matches[0] : 0;
-            // Tiap 1 nota diasumsikan estimasi perputaran siklus kirim 14 hari
-            return $baseDate->copy()->addDays($notaCount * 14)->toDateString();
-        }
-
-        // Tangkap angka hari dinamis (misal: "0 Hari", "7 Hari", "14 Hari", "21 Hari", "45 Hari", "60 Hari")
-        if (preg_match('/(\d+)\s*(HARI|DAYS|D)?/', $upper, $matches)) {
-            $days = (int) $matches[1];
-            return $baseDate->copy()->addDays($days)->toDateString();
         }
 
         if (str_contains($upper, 'NOTA')) {
@@ -699,7 +714,8 @@ class FakturPenjualanService
             $potongan = (float) ($data['total_potongan'] ?? 0);
             $totalTagihan = max(0, $totalTagihan - $potongan);
 
-            // Buat Header Faktur Penjualan
+            // Buat Header Faktur Penjualan (bebaskan nomor dari faktur BATAL/terhapus jika terpakai di UNIQUE index)
+            $fakturNo = $this->releaseOrMakeUniqueFakturNo($fakturNo);
             $header = DatFakturHdr::create([
                 'faktur_no'         => $fakturNo,
                 'faktur_tgl'        => $fakturTgl,
@@ -961,7 +977,7 @@ class FakturPenjualanService
             'order.details.barang.satuanDasar',
             'pengeluaran.details.barang.satuanDasar',
             'details.barang.satuanDasar'
-        ])->findOrFail($fakturId);
+        ])->where('deleted_st', false)->findOrFail($fakturId);
     }
 
     /**
@@ -1051,7 +1067,7 @@ class FakturPenjualanService
                 'subtotal_bruto' => $subtotalBruto,
                 'total_diskon'   => $totalDiskon,
                 'dpp_nominal'    => $totalDpp,
-                'ppn_nominal'    => $ppnNominal,
+                'ppn_nominal'    => $totalPpn,
                 'total_tagihan'  => $totalTagihan,
                 'sisa_piutang'   => $sisaPiutang,
                 'catatan_txt'    => $catatanTxt,
@@ -1069,5 +1085,30 @@ class FakturPenjualanService
         }
 
         return $primaryFaktur;
+    }
+
+    /**
+     * Pastikan nomor faktur aman terhadap UNIQUE constraint dat_faktur_hdr.faktur_no.
+     * Jika nomor ditempati faktur lama yang sudah BATAL atau soft-deleted, arsipkan nomor lama tersebut.
+     */
+    protected function releaseOrMakeUniqueFakturNo(string $candidate): string
+    {
+        $existing = DatFakturHdr::where('faktur_no', $candidate)->first();
+        if (!$existing) {
+            return $candidate;
+        }
+
+        if ($existing->status_pembayaran === 'BATAL' || $existing->deleted_st) {
+            $archivedNo = 'VOID-' . $existing->faktur_id . '-' . $existing->faktur_no;
+            $existing->update(['faktur_no' => mb_substr($archivedNo, 0, 100)]);
+            return $candidate;
+        }
+
+        $suffix = 2;
+        while (DatFakturHdr::where('faktur_no', "{$candidate}-R{$suffix}")->exists()) {
+            $suffix++;
+        }
+
+        return "{$candidate}-R{$suffix}";
     }
 }

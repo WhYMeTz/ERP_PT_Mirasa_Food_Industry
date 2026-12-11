@@ -177,19 +177,11 @@ class CodeGeneratorService
     }
 
     /**
-     * Generate kode untuk Master Customer:
-     * - Jika ada $name: format "CUST-{AKRONIM}-01" (contoh: CUST-SR-01)
-     * - Jika tanpa $name: format "CUST-0001"
+     * Generate kode urut standar ERP untuk Master Customer:
+     * Format tetap: "CUST-0001", "CUST-0002", dst. (stabil meski nama/klasifikasi berubah).
      */
     public function generateCustomerCode(?string $name = null): string
     {
-        if (!empty($name)) {
-            $acronym = $this->extractAcronym($name);
-            if (!empty($acronym)) {
-                return $this->generate('mst_customer', 'customer_cd', 'CUST-' . $acronym . '-', 2);
-            }
-        }
-
         return $this->generate('mst_customer', 'customer_cd', 'CUST-', 4);
     }
 

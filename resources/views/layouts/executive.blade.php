@@ -82,6 +82,10 @@
                 ->count();
         }
         
+        $pendingSoCount = \App\Models\Penjualan\DatSoHdr::where('deleted_st', false)
+            ->where('status_cd', 'PENDING_APPROVAL')
+            ->count();
+
         $recentPos = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
             ->latest('created_at')
             ->limit(5)
@@ -217,23 +221,39 @@
                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </div>
                 <ul class="macos-nav-group">
-                    {{-- 1. Purchase Order (PO Beli) --}}
+                    {{-- 1. PO Pembelian --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center') }}" 
                            data-nav="po"
                            class="macos-nav-item {{ (request()->routeIs('gudang.po.approval_center') || request()->routeIs('gudang.po.review')) ? 'active' : '' }}"
-                           data-tooltip="Purchase Order (PO)">
+                           data-tooltip="PO Pembelian">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
-                            <span class="sidebar-hide-on-collapse">Purchase Order (PO)</span>
+                            <span class="sidebar-hide-on-collapse">PO Pembelian</span>
                             @if($pendingCount > 0)
                                 <span class="macos-circle-badge red">{{ $pendingCount }}</span>
                             @endif
                         </a>
                     </li>
 
-                    {{-- 2. Pengeluaran Kas & Hutang --}}
+                    {{-- 2. PO Penjualan --}}
+                    <li>
+                        <a href="{{ route('gudang.po.approval_center.so') }}" 
+                           data-nav="so"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.so*') ? 'active' : '' }}"
+                           data-tooltip="PO Penjualan">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                            </svg>
+                            <span class="sidebar-hide-on-collapse">PO Penjualan</span>
+                            @if($pendingSoCount > 0)
+                                <span class="macos-circle-badge red">{{ $pendingSoCount }}</span>
+                            @endif
+                        </a>
+                    </li>
+
+                    {{-- 3. Pengeluaran Kas & Hutang --}}
                     <li>
                         <a href="{{ route('keuangan.hutang.index') }}" 
                            data-nav="hutang"
@@ -246,19 +266,6 @@
                             @if($jatuhTempoCount > 0)
                                 <span class="macos-circle-badge red">{{ $jatuhTempoCount }}</span>
                             @endif
-                        </a>
-                    </li>
-
-                    {{-- 3. Sales Order (SO Jual) --}}
-                    <li>
-                        <a href="{{ route('penjualan.so.index') }}" 
-                           data-nav="so"
-                           class="macos-nav-item {{ request()->routeIs('penjualan.so.*') ? 'active' : '' }}"
-                           data-tooltip="Sales Order (SO)">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                            </svg>
-                            <span class="sidebar-hide-on-collapse">Sales Order (SO Jual)</span>
                         </a>
                     </li>
 
@@ -405,7 +412,7 @@
 
             <div id="execContentArea">
                 {{-- TOP NAV SEARCH BAR --}}
-                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*'))
+                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*'))
                 <div class="top-nav-search-bar">
                     <div class="search-box-wrap">
                         <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>

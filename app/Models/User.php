@@ -62,6 +62,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Alias kompatibilitas untuk kode lama yang membaca $user->nama_lengkap
+     */
+    public function getNamaLengkapAttribute(): ?string
+    {
+        return $this->name;
+    }
+
+    /**
      * URL / path tanda tangan dan stempel digital pengguna
      */
     public function getSignatureUrlAttribute(): ?string

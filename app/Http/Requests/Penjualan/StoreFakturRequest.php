@@ -24,6 +24,8 @@ class StoreFakturRequest extends FormRequest
             'total_potongan'       => ['nullable', 'numeric', 'min:0'],
             'catatan_txt'          => ['nullable', 'string', 'max:500'],
             'items'                => ['required', 'array', 'min:1'],
+            'items.*.pengeluaran_dtl_id' => ['nullable', 'integer'],
+            'items.*.sodtl_id'     => ['nullable', 'integer'],
             'items.*.barang_id'    => ['required', 'integer', 'exists:mst_barang,barang_id'],
             'items.*.barang_nm'    => ['nullable', 'string', 'max:255'],
             'items.*.qty'          => ['required', 'numeric', 'min:0.0001'],

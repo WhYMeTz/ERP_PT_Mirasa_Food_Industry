@@ -198,7 +198,7 @@
                                 {{ \Carbon\Carbon::parse($sale->so_tgl)->format('d/m/Y') }}
                             </div>
                             <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 1px;">
-                                {{ \Carbon\Carbon::parse($sale->created_dt)->format('H:i') }} WIB
+                                {{ $sale->created_at ? \Carbon\Carbon::parse($sale->created_at)->format('H:i') . ' WIB' : '-' }}
                             </div>
                         </td>
                         <td>
@@ -221,7 +221,7 @@
                                 @if ($firstItem)
                                     <div style="font-weight: 600; color: #0f172a;">{{ $firstItem->barang->barang_nm ?? "Barang #{$firstItem->barang_id}" }}</div>
                                     <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
-                                        {{ number_format($firstItem->qty, 0) }} {{ $firstItem->barang->satuanDasar?->satuan_nm ?? 'Karton' }}
+                                        {{ number_format((float) ($firstItem->pesan_qty ?? 0), 0) }} {{ $firstItem->satuan ?: ($firstItem->barang->satuanDasar?->satuan_nm ?? 'Karton') }}
                                         @if ($itemCount > 1)
                                             <span style="background: #f1f5f9; color: #475569; font-size: 0.68rem; padding: 1px 5px; border-radius: 4px; margin-left: 0.25rem;">+{{ $itemCount - 1 }} item lainnya</span>
                                         @endif
@@ -296,7 +296,7 @@
 
     @if ($sales->hasPages())
         <div style="padding: 1rem 1.25rem; border-top: 1px solid #e2e8f0; background: #ffffff;">
-            {{ $sales->links() }}
+            {{ $sales->withQueryString()->links() }}
         </div>
     @endif
 </div>

@@ -38,21 +38,6 @@
                 <span id="topLiveItemCount" style="display: none;">{{ $order->details->count() }} Item</span>
             </div>
         </div>
-
-        <div class="po-header-actions">
-            <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="btn-header-secondary">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                </svg>
-                <span>Detail PO</span>
-            </a>
-            <a href="{{ route('penjualan.so.index') }}" class="btn-header-secondary">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
-                </svg>
-                <span>Daftar PO</span>
-            </a>
-        </div>
     </div>
 
     @if (isset($errors) && $errors->any())
@@ -312,9 +297,8 @@
                             <th style="min-width: 260px; text-align: left;">Produk / Barang Jadi <span style="color:#ef4444;">*</span></th>
                             <th style="width: 80px; text-align: right;">Jumlah <span style="color:#ef4444;">*</span></th>
                             <th style="width: 100px; text-align: center;">Satuan</th>
-                            <th style="width: 120px; text-align: right;">Harga Satuan <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 190px; text-align: left;">Estimasi Margin (HPP)</th>
-                            <th style="width: 75px; text-align: right;">Diskon (%)</th>
+                            <th style="width: 125px; text-align: right;">Harga Satuan <span style="color:#ef4444;">*</span></th>
+                            <th style="width: 80px; text-align: right;">Diskon (%)</th>
                             <th style="width: 95px; text-align: right;">Potongan (Rp)</th>
                             <th style="width: 120px; text-align: center;">PPN</th>
                             <th style="width: 125px; text-align: right;">Total Harga</th>

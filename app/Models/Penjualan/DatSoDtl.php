@@ -66,7 +66,12 @@ class DatSoDtl extends Model
     public function getTotalReturQtyAttribute(): float
     {
         if ($this->relationLoaded('returnDetails')) {
-            return (float) $this->returnDetails->whereHas('header', fn($q) => $q->where('status_cd', 'CONFIRMED')->where('deleted_st', false))->sum('qty_retur');
+            $first = $this->returnDetails->first();
+            if (!$first || $first->relationLoaded('header')) {
+                return (float) $this->returnDetails
+                    ->filter(fn ($rd) => $rd->header && $rd->header->status_cd === 'CONFIRMED' && !$rd->header->deleted_st)
+                    ->sum('qty_retur');
+            }
         }
         return (float) $this->returnDetails()->whereHas('header', fn($q) => $q->where('status_cd', 'CONFIRMED')->where('deleted_st', false))->sum('qty_retur');
     }

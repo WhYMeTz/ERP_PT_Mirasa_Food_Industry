@@ -32,7 +32,7 @@
     $customerNm = $retur->customer?->customer_nm ?: ($retur->order?->customer?->customer_nm ?: 'Pelanggan Umum');
     $soNo = $retur->order?->so_no ?: '-';
     $sjNo = $retur->order?->surat_jalan_no ?: ($retur->order?->pengeluaran?->first()?->pengeluaran_no ?: '-');
-    $fakturNo = $retur->order?->faktur_no ?: ($retur->order?->faktur?->first()?->faktur_no ?: '-');
+    $fakturNo = $retur->order?->faktur_no ?: ($retur->order?->faktur?->faktur_no ?: '-');
 @endphp
 
 @section('content')
@@ -186,7 +186,7 @@
                         $kondisiTxt = $kondisiMap[$dtl->kondisi_cd] ?? ($dtl->kondisi_cd ?: 'Cacat Mutu Fisik');
                     @endphp
                     <tr>
-                        <td style="text-align: center;">{{ $idx + 1 }}</td>
+                        <td style="text-align: center;">{{ $loop->iteration }}</td>
                         <td style="text-align: center; font-family: monospace;">{{ $dtl->barang?->barang_cd ?? '-' }}</td>
                         <td>
                             <strong>{{ $dtl->barang?->barang_nm ?? '-' }}</strong>

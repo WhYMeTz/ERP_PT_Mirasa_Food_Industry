@@ -113,7 +113,7 @@
 
                     <div>
                         <label class="po-field-label">Faktur Penjualan Terkait</label>
-                        <input type="text" class="po-field-input" readonly id="infoFakturNo" value="{{ $selectedSo?->faktur_no ?: ($selectedSo?->faktur?->first()?->faktur_no ?: '-') }}" style="background: #f8fafc; font-family: monospace; color: #475569; font-weight: 600;">
+                        <input type="text" class="po-field-input" readonly id="infoFakturNo" value="{{ $selectedSo?->faktur_no ?: ($selectedSo?->faktur?->faktur_no ?: '-') }}" style="background: #f8fafc; font-variant-numeric: tabular-nums; color: #475569; font-weight: 600;">
                     </div>
                 </div>
 

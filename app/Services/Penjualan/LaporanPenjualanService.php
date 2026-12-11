@@ -96,7 +96,7 @@ class LaporanPenjualanService
     public function getExecutiveMetrics(string $startDate, string $endDate, ?string $channel = null): array
     {
         $base = DatSoHdr::where('deleted_st', false)
-            ->where('status_cd', '!=', 'CANCELLED')
+            ->whereNotIn('status_cd', ['CANCELLED', 'REJECTED', 'PENDING_APPROVAL', 'REVISION', 'DRAFT'])
             ->whereDate('so_tgl', '>=', $startDate)
             ->whereDate('so_tgl', '<=', $endDate);
 
@@ -175,7 +175,7 @@ class LaporanPenjualanService
             ->leftJoin('mst_satuan as stn', 'stn.satuan_id', '=', 'brg.satuan_dasar_id')
             ->leftJoin('mst_jenis_barang as jns', 'jns.jenis_barang_id', '=', 'brg.jenis_barang_id')
             ->where('hdr.deleted_st', false)
-            ->where('hdr.status_cd', '!=', 'CANCELLED')
+            ->whereNotIn('hdr.status_cd', ['CANCELLED', 'REJECTED', 'PENDING_APPROVAL', 'REVISION', 'DRAFT'])
             ->whereDate('hdr.so_tgl', '>=', $startDate)
             ->whereDate('hdr.so_tgl', '<=', $endDate);
 
@@ -228,7 +228,7 @@ class LaporanPenjualanService
                      ->where('fkt.status_pembayaran', '!=', 'BATAL');
             })
             ->where('hdr.deleted_st', false)
-            ->where('hdr.status_cd', '!=', 'CANCELLED')
+            ->whereNotIn('hdr.status_cd', ['CANCELLED', 'REJECTED', 'PENDING_APPROVAL', 'REVISION', 'DRAFT'])
             ->whereDate('hdr.so_tgl', '>=', $startDate)
             ->whereDate('hdr.so_tgl', '<=', $endDate);
 
@@ -283,7 +283,7 @@ class LaporanPenjualanService
             'faktur'
         ])
         ->where('deleted_st', false)
-        ->where('status_cd', '!=', 'CANCELLED')
+        ->whereNotIn('status_cd', ['CANCELLED', 'REJECTED', 'PENDING_APPROVAL', 'REVISION', 'DRAFT'])
         ->whereDate('so_tgl', '>=', $startDate)
         ->whereDate('so_tgl', '<=', $endDate);
 

@@ -158,7 +158,7 @@ class PenjualanBahanPenolongController extends Controller
             'pengeluaran.faktur',
             'pengeluaran.gudang',
             'faktur.details'
-        ])->findOrFail($id);
+        ])->where('deleted_st', false)->findOrFail($id);
 
         return view('penjualan.bahan_penolong.show', compact('order'));
     }
@@ -174,7 +174,7 @@ class PenjualanBahanPenolongController extends Controller
             'details.barang.jenisBarang',
             'pengeluaran.gudang',
             'faktur'
-        ])->findOrFail($id);
+        ])->where('deleted_st', false)->findOrFail($id);
 
         return view('penjualan.bahan_penolong.nota', compact('order'));
     }

@@ -91,6 +91,10 @@ class FakturPenjualanController extends Controller
      */
     public function ajaxSuratJalanDetail(int $id): JsonResponse
     {
+        if (!auth()->user()?->canAccessFaktur()) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
         try {
             $data = $this->fakturService->getSuratJalanDetailForInvoice($id);
 
@@ -111,8 +115,12 @@ class FakturPenjualanController extends Controller
      */
     public function store(StoreFakturRequest $request): RedirectResponse
     {
+        if (!auth()->user()?->canAccessFaktur()) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk menerbitkan Faktur Penjualan.');
+        }
+
         try {
-            $userName = auth()->user()?->nama_lengkap ?? 'Administrator';
+            $userName = auth()->user()?->name ?? 'Administrator';
             $faktur = $this->fakturService->createFaktur($request->validated(), $userName);
 
             return redirect()
@@ -143,6 +151,10 @@ class FakturPenjualanController extends Controller
      */
     public function recordPayment(Request $request, int $id): RedirectResponse
     {
+        if (!auth()->user()?->canAccessFaktur()) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mencatat pembayaran piutang.');
+        }
+
         $validated = $request->validate([
             'kas_bank_id'       => 'required|exists:mst_kas_bank,kas_bank_id',
             'tgl_terima'        => 'required|date',

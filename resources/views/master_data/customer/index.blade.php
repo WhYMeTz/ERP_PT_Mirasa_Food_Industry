@@ -15,9 +15,9 @@
     <div style="display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem;">
         @include('master_data.customer.partials.import-export')
         @if (Auth::user()?->canCreateMasterCustomer())
-            <button type="button" onclick="openModal('modalTambahCustomer')" class="btn btn-primary">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah Customer Baru
+            <button type="button" onclick="openModal('modalTambahCustomer')" class="cust-btn-pill-dark">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                <span>Tambah Customer Baru</span>
             </button>
         @endif
     </div>
@@ -36,87 +36,85 @@
     </div>
 
     <div style="overflow-x: auto;">
-        <table>
+        <table style="width: 100%; table-layout: auto;">
             <thead>
                 <tr>
-                    <th style="width: 45px;">No</th>
-                    <th>Kode Customer</th>
-                    <th>Nama Customer</th>
-                    <th>Kategori</th>
-                    <th style="min-width: 170px;">Alamat</th>
-                    <th>TOP</th>
-                    <th>Format Faktur / PPN</th>
-                    <th>Kontak PIC</th>
-                    <th style="width: 110px; text-align: center;">Aksi</th>
+                    <th style="width: 36px; text-align: center; padding: 0.7rem 0.5rem;">No</th>
+                    <th style="min-width: 195px; padding: 0.7rem 0.7rem;">Customer</th>
+                    <th style="padding: 0.7rem 0.6rem;">Kategori</th>
+                    <th style="padding: 0.7rem 0.65rem;">Wilayah / Rute</th>
+                    <th style="min-width: 155px; padding: 0.7rem 0.65rem;">Alamat</th>
+                    <th style="padding: 0.7rem 0.65rem;">TOP &amp; Faktur</th>
+                    <th style="padding: 0.7rem 0.65rem;">Kontak PIC</th>
+                    <th style="width: 86px; text-align: center; padding: 0.7rem 0.6rem;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($customers as $index => $item)
                     <tr>
-                        <td>{{ $customers->firstItem() + $index }}</td>
-                        <td><strong style="color: #0284c7; font-size: 0.95rem;">{{ $item->customer_cd }}</strong></td>
-                        <td style="font-weight: 600;">
-                            <div>{{ $item->customer_nm }}</div>
-                            @if(!empty($item->kode_pelanggan))
-                                <div style="font-size: 0.75rem; color: #64748b; font-family: monospace;">Ref: {{ $item->kode_pelanggan }}</div>
-                            @endif
+                        <td style="text-align: center; padding: 0.75rem 0.5rem; color: #64748b; font-size: 0.8rem;">{{ $customers->firstItem() + $index }}</td>
+                        <td style="padding: 0.75rem 0.7rem;">
+                            <div style="font-weight: 700; color: #0f172a; font-size: 0.83rem; line-height: 1.3;">{{ $item->customer_nm }}</div>
+                            <div style="font-size: 0.72rem; color: #64748b; font-family: monospace; margin-top: 2px;">
+                                <strong style="color: #334155;">{{ $item->customer_cd }}</strong>@if(!empty($item->kode_pelanggan)) &bull; Ref: {{ $item->kode_pelanggan }}@endif
+                            </div>
                         </td>
-                        <td>
-                            @if($item->klasifikasi === 'IFM')
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;">IFM (Indofood)</span>
-                            @elseif($item->klasifikasi === 'MIDI_ALFA' || $item->klasifikasi === 'IDM_ALFA')
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">Midi / Alfa</span>
-                            @elseif($item->klasifikasi === 'IDM')
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">IDM</span>
-                            @elseif($item->klasifikasi === 'SALES')
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">SALES</span>
-                            @elseif($item->klasifikasi === 'UMUM')
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #fefce8; color: #a16207; border: 1px solid #fde047;">UMUM</span>
-                            @elseif($item->klasifikasi === 'TOKO_MITRA')
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">TOKO / MITRA</span>
-                            @else
-                                <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">MANUAL</span>
-                            @endif
+                        <td style="padding: 0.75rem 0.6rem;">
+                            @php
+                                $katLabel = match ($item->klasifikasi) {
+                                    'IFM'                   => 'IFM (Indofood)',
+                                    'MIDI_ALFA', 'IDM_ALFA' => 'Midi / Alfa',
+                                    'IDM'                   => 'IDM',
+                                    'SALES'                 => 'Sales',
+                                    'UMUM'                  => 'Umum',
+                                    'TOKO_MITRA'            => 'Toko / Mitra',
+                                    default                 => 'Manual',
+                                };
+                                $katBadgeStyle = $item->klasifikasi === 'IFM'
+                                    ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
+                                    : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                            @endphp
+                            <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.71rem; font-weight: 700; white-space: nowrap; {{ $katBadgeStyle }}">{{ $katLabel }}</span>
                         </td>
-                        <td style="font-size: 0.8125rem; color: #334155; line-height: 1.4; max-width: 250px;">
+                        <td style="padding: 0.75rem 0.65rem; font-size: 0.78rem; font-weight: 600; color: #334155; white-space: nowrap;">
+                            {{ !empty($item->wilayah) ? $item->wilayah : '-' }}
+                        </td>
+                        <td style="padding: 0.75rem 0.65rem; font-size: 0.78rem; color: #475569; line-height: 1.35; max-width: 210px;">
                             @if(!empty($item->alamat_txt))
-                                <div style="font-weight: 500;">{{ $item->alamat_txt }}</div>
-                            @elseif(!empty($item->wilayah))
-                                <div style="color: #64748b; font-style: italic;">{{ $item->wilayah }}</div>
+                                <div>{{ $item->alamat_txt }}</div>
                             @else
                                 <span style="color: #94a3b8;">-</span>
                             @endif
                         </td>
-                        <td>
-                            @if(!empty($item->top_txt))
-                                <span style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; background: #fef3c7; color: #92400e; font-weight: 600;">{{ $item->top_txt }}</span>
-                            @else
-                                <span style="color: #94a3b8; font-size: 0.85rem; font-weight: 500;">-</span>
-                            @endif
+                        <td style="padding: 0.75rem 0.65rem; white-space: nowrap;">
+                            @php
+                                if ($item->klasifikasi === 'IFM') {
+                                    $fmtLabel = 'Format MFI (Pabrik)';
+                                } elseif (in_array($item->klasifikasi, ['IDM', 'MIDI_ALFA', 'IDM_ALFA'])) {
+                                    $fmtLabel = 'Modern Trade (MFI)';
+                                } elseif ($item->default_ppn === 'PPN_11') {
+                                    $fmtLabel = 'PPN (PM.A)';
+                                } else {
+                                    $fmtLabel = 'Non-PPN (PM.B)';
+                                }
+                            @endphp
+                            <div style="font-size: 0.76rem; font-weight: 600; color: #0f172a;">{{ $fmtLabel }}</div>
+                            <div style="font-size: 0.71rem; color: #64748b; margin-top: 2px;">
+                                TOP: <strong style="color: #334155;">{{ !empty($item->top_txt) ? $item->top_txt : '-' }}</strong>
+                            </div>
                         </td>
-                        <td>
-                            @if($item->klasifikasi === 'IFM')
-                                <span style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; background: #e0f2fe; color: #0369a1; font-weight: 600;">Format MFI (Pabrik)</span>
-                            @elseif(in_array($item->klasifikasi, ['IDM', 'MIDI_ALFA', 'IDM_ALFA']))
-                                <span style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; background: #f3e8ff; color: #7e22ce; font-weight: 600;">Format Modern Trade (MFI)</span>
-                            @elseif($item->default_ppn === 'PPN_11')
-                                <span style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; background: #dcfce7; color: #15803d; font-weight: 600;">PPN (PM.A)</span>
-                            @else
-                                <span style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; background: #f1f5f9; color: #64748b; font-weight: 600;">Non-PPN (PM.B)</span>
-                            @endif
-                        </td>
-                        <td>
+                        <td style="padding: 0.75rem 0.65rem; font-size: 0.78rem; color: #334155; white-space: nowrap;">
                             @if(!empty($item->kontak_no))
-                                <div>{{ $item->kontak_no }}</div>
+                                <div style="font-weight: 500;">{{ $item->kontak_no }}</div>
                             @endif
                             @if(!empty($item->fax_no))
-                                <div style="font-size: 0.82rem; color: #64748b;">Fax. {{ $item->fax_no }}</div>
+                                <div style="font-size: 0.72rem; color: #64748b;">Fax. {{ $item->fax_no }}</div>
                             @endif
                             @if(empty($item->kontak_no) && empty($item->fax_no))
-                                <span style="color: #94a3b8; font-size: 0.85rem;">-</span>
+                                <span style="color: #94a3b8;">-</span>
                             @endif
                         </td>
-                        <td style="text-align: center; vertical-align: middle;">
+                        <td style="text-align: center; vertical-align: middle; padding: 0.75rem 0.6rem;">
                             @if (Auth::user()?->canEditMasterCustomer() || Auth::user()?->canDeleteMasterCustomer())
                                 <button type="button" 
                                     class="btn-action-trigger" 
@@ -155,7 +153,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                        <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
                             Belum ada data customer. Klik tombol <strong>"Tambah Customer Baru"</strong> di atas.
                         </td>
                     </tr>
@@ -184,6 +182,6 @@
         csrfToken: "{{ csrf_token() }}"
     };
 </script>
-<script src="{{ asset('js/master/customer/customer-index.js') }}"></script>
+<script src="{{ asset('js/master/customer/customer-index.js') }}?v={{ filemtime(public_path('js/master/customer/customer-index.js')) }}"></script>
 @endpush
 @endsection

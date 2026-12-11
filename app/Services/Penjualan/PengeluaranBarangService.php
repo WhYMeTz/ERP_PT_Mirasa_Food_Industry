@@ -423,23 +423,41 @@ class PengeluaranBarangService
                             ]
                         ];
                     } else {
-                        // Eksekusi pemotongan stok FEFO otomatis (ambil dari gudang yang memuat batch aktif)
-                        $targetBatch = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
+                        // Eksekusi pemotongan stok FEFO otomatis lintas seluruh gudang FG yang memiliki batch aktif
+                        $availableBatches = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
                             ->where('barang_id', $soDtl->barang_id)
                             ->where('sisa_qty', '>', 0)
                             ->orderByRaw('expired_tgl ASC NULLS LAST')
                             ->orderBy('stok_id', 'asc')
-                            ->first();
+                            ->get();
 
-                        $actualGudangId = $targetBatch ? $targetBatch->gudang_id : $gudangFgId;
+                        $totalAvailAllFg = (float) $availableBatches->sum('sisa_qty');
+                        if ($totalAvailAllFg < $qtyKirim) {
+                            throw new Exception("Total stok Gudang FG tidak mencukupi. Tersedia: {$totalAvailAllFg}, Dibutuhkan: {$qtyKirim}");
+                        }
 
-                        $deductions = $this->stokService->deductStockFifo(
-                            gudangId: $actualGudangId,
-                            barangId: $soDtl->barang_id,
-                            totalQty: $qtyKirim,
-                            dokumenNo: $suratJalanNo,
-                            keterangan: $ketStok
-                        );
+                        $remainingToTake = (float) $qtyKirim;
+                        $deductions = [];
+                        foreach ($availableBatches as $batch) {
+                            if ($remainingToTake <= 0) {
+                                break;
+                            }
+                            $takeQty = min($remainingToTake, (float) $batch->sisa_qty);
+                            $this->stokService->deductStock(
+                                gudangId: (int) $batch->gudang_id,
+                                barangId: (int) $soDtl->barang_id,
+                                batchNo: $batch->batch_no,
+                                qty: $takeQty,
+                                dokumenNo: $suratJalanNo,
+                                keterangan: $ketStok,
+                                gradeCd: $batch->grade_cd
+                            );
+                            $deductions[] = [
+                                'batch_no'     => $batch->batch_no,
+                                'qty_deducted' => $takeQty,
+                            ];
+                            $remainingToTake = round($remainingToTake - $takeQty, 4);
+                        }
                     }
                 } catch (Exception $e) {
                     throw new Exception("Gagal memotong stok Gudang FG untuk '{$barangNm}': {$e->getMessage()}");
@@ -718,22 +736,89 @@ class PengeluaranBarangService
                 throw new Exception("Surat Jalan {$header->pengeluaran_no} sudah dalam status Dibatalkan (BATAL).");
             }
 
-            // Validasi Keuangan: Jika Faktur Penjualan sudah terbit
-            if ($header->faktur && $header->faktur->status_pembayaran !== 'BATAL' && !$header->faktur->deleted_st) {
+            // Validasi Keuangan: Cek Faktur Penjualan aktif (baik yang terhubung langsung ke SJ ini maupun faktur gabungan SO)
+            $activeFaktur = ($header->faktur && $header->faktur->status_pembayaran !== 'BATAL' && !$header->faktur->deleted_st)
+                ? $header->faktur
+                : ($header->so_id
+                    ? \App\Models\Penjualan\DatFakturHdr::with('details')
+                        ->where('so_id', $header->so_id)
+                        ->where('deleted_st', false)
+                        ->where('status_pembayaran', '!=', 'BATAL')
+                        ->lockForUpdate()
+                        ->first()
+                    : null);
+
+            if ($activeFaktur) {
                 // Jika sudah ada pembayaran yang tercatat, cegah pembatalan untuk menjaga integritas kas
-                if ((float) $header->faktur->total_dibayar > 0) {
-                    throw new Exception("Surat Jalan {$header->pengeluaran_no} tidak dapat dibatalkan karena Faktur Penjualan ({$header->faktur->faktur_no}) sudah memiliki pembayaran piutang sebesar Rp " . number_format($header->faktur->total_dibayar, 0, ',', '.') . ". Harap batalkan/reversikan data pembayaran terlebih dahulu.");
+                if ((float) $activeFaktur->total_dibayar > 0) {
+                    throw new Exception("Surat Jalan {$header->pengeluaran_no} tidak dapat dibatalkan karena Faktur Penjualan ({$activeFaktur->faktur_no}) sudah memiliki pembayaran piutang sebesar Rp " . number_format($activeFaktur->total_dibayar, 0, ',', '.') . ". Harap batalkan/reversikan data pembayaran terlebih dahulu.");
                 }
 
-                // Jika belum ada pembayaran (total_dibayar == 0), batalkan faktur otomatis bersamaan dengan Surat Jalan
-                $header->faktur->update([
-                    'status_pembayaran' => 'BATAL',
-                    'catatan_txt'       => ($header->faktur->catatan_txt ? $header->faktur->catatan_txt . "\n" : '') . "[DIBATALKAN OTOMATIS BERSAMAAN SURAT JALAN]: " . $reason,
-                    'updated_by'        => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
-                    'version_no'        => $header->faktur->version_no + 1,
-                ]);
+                $otherActiveSj = $header->so_id
+                    ? DatPengeluaranHdr::where('so_id', $header->so_id)
+                        ->where('pengeluaran_id', '!=', $header->pengeluaran_id)
+                        ->where('status_cd', '!=', 'BATAL')
+                        ->where('deleted_st', false)
+                        ->orderBy('pengeluaran_id')
+                        ->first()
+                    : null;
 
-                Log::info("Faktur Penjualan {$header->faktur->faktur_no} otomatis dibatalkan bersamaan dengan pembatalan Surat Jalan {$header->pengeluaran_no}");
+                $actorName = $userName ?? auth()->user()?->name ?? 'System';
+
+                if ($otherActiveSj) {
+                    // Multi-trip faktur gabungan: hapus hanya detail milik SJ ini & hitung ulang total faktur
+                    $voidedDtlIds = $header->details->pluck('pengeluaran_dtl_id')->filter()->all();
+                    if (!empty($voidedDtlIds)) {
+                        \App\Models\Penjualan\DatFakturDtl::where('faktur_id', $activeFaktur->faktur_id)
+                            ->whereIn('pengeluaran_dtl_id', $voidedDtlIds)
+                            ->delete();
+                    }
+
+                    $remainingDtls = \App\Models\Penjualan\DatFakturDtl::where('faktur_id', $activeFaktur->faktur_id)->get();
+                    $newBruto = 0;
+                    $newDiskon = 0;
+                    $newDpp = 0;
+                    $newPpn = 0;
+                    $newTotal = 0;
+                    foreach ($remainingDtls as $rd) {
+                        $newBruto += (float) $rd->qty * (float) $rd->harga_satuan;
+                        $newDiskon += (float) $rd->diskon_nominal;
+                        $newDpp += (float) $rd->subtotal_netto;
+                        $newPpn += (float) $rd->ppn_nominal;
+                        $newTotal += (float) $rd->total_nominal;
+                    }
+                    $newTotal = max(0, $newTotal - (float) ($activeFaktur->total_potongan ?? 0));
+
+                    $updatePayload = [
+                        'subtotal_bruto' => $newBruto,
+                        'total_diskon'   => $newDiskon,
+                        'dpp_nominal'    => $newDpp,
+                        'ppn_nominal'    => $newPpn,
+                        'total_tagihan'  => $newTotal,
+                        'sisa_piutang'   => max(0, $newTotal - (float) $activeFaktur->total_dibayar),
+                        'catatan_txt'    => trim(($activeFaktur->catatan_txt ? $activeFaktur->catatan_txt . "\n" : '') . "[REVISI OTOMATIS - VOID SJ {$header->pengeluaran_no}]: {$reason}"),
+                        'updated_by'     => $actorName,
+                        'version_no'     => ($activeFaktur->version_no ?? 1) + 1,
+                    ];
+
+                    if ((int) $activeFaktur->pengeluaran_id === (int) $header->pengeluaran_id) {
+                        $updatePayload['pengeluaran_id'] = $otherActiveSj->pengeluaran_id;
+                    }
+
+                    $activeFaktur->update($updatePayload);
+                    Log::info("Faktur Penjualan gabungan {$activeFaktur->faktur_no} disesuaikan otomatis setelah void parsial SJ {$header->pengeluaran_no}");
+                } else {
+                    // Hanya ada 1 SJ aktif: batalkan faktur otomatis bersamaan dengan Surat Jalan & nol-kan sisa piutang
+                    $activeFaktur->update([
+                        'status_pembayaran' => 'BATAL',
+                        'sisa_piutang'      => 0,
+                        'catatan_txt'       => trim(($activeFaktur->catatan_txt ? $activeFaktur->catatan_txt . "\n" : '') . "[DIBATALKAN OTOMATIS BERSAMAAN SURAT JALAN]: " . $reason),
+                        'updated_by'        => $actorName,
+                        'version_no'        => ($activeFaktur->version_no ?? 1) + 1,
+                    ]);
+
+                    Log::info("Faktur Penjualan {$activeFaktur->faktur_no} otomatis dibatalkan bersamaan dengan pembatalan Surat Jalan {$header->pengeluaran_no}");
+                }
             }
 
             $gudangFgId = $header->gudang_id;
@@ -791,7 +876,7 @@ class PengeluaranBarangService
                 $order->update([
                     'status_cd'          => $newSoStatus,
                     'total_terkirim_qty' => $totalKirimSisa,
-                    'updated_by'         => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                    'updated_by'         => $userName ?? auth()->user()?->name ?? 'System',
                     'version_no'         => $order->version_no + 1,
                 ]);
             }
@@ -812,6 +897,6 @@ class PengeluaranBarangService
             'details.barang.satuanDasar',
             'details.orderDetail',
             'faktur'
-        ])->findOrFail($pengeluaranId);
+        ])->where('deleted_st', false)->findOrFail($pengeluaranId);
     }
 }

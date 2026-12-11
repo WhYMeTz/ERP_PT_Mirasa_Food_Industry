@@ -108,6 +108,8 @@ function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kode
     const form = document.getElementById('formEditCustomer');
     
     if (elCd) elCd.value = kode;
+    const elCdDisplay = document.getElementById('edit_customer_cd_display');
+    if (elCdDisplay) elCdDisplay.textContent = kode || '-';
     if (elNm) elNm.value = nama;
     if (elKontak) elKontak.value = kontak || '';
     if (elFax) elFax.value = faxNo || '';
@@ -272,6 +274,52 @@ function setTopFieldsFromText(topStr, valId, unitId, hiddenId) {
     elHidden.value = v + ' Hari';
 }
 
+/**
+ * Validasi inline custom untuk form Tambah/Edit Customer (menggantikan tooltip bawaan browser)
+ */
+function validateCustomerForm(form) {
+    if (!form) return true;
+    const requiredFields = form.querySelectorAll('[required]:not([type="hidden"])');
+    let firstInvalid = null;
+
+    requiredFields.forEach(field => {
+        const val = (field.value || '').trim();
+        const group = field.closest('.form-group');
+        const errEl = group ? group.querySelector('.field-error-msg') : null;
+
+        if (!val) {
+            if (!firstInvalid) firstInvalid = field;
+            field.style.borderColor = '#dc2626';
+            field.style.boxShadow = '0 0 0 3px rgba(220, 38, 38, 0.12)';
+            if (errEl) {
+                const label = field.dataset.label || 'Kolom ini';
+                errEl.textContent = `${label} wajib diisi!`;
+                errEl.style.display = 'block';
+            }
+            if (!field.dataset.boundClearErr) {
+                field.dataset.boundClearErr = '1';
+                field.addEventListener('input', function () {
+                    if (this.value.trim() !== '') {
+                        this.style.borderColor = '';
+                        this.style.boxShadow = '';
+                        if (errEl) errEl.style.display = 'none';
+                    }
+                });
+            }
+        } else {
+            field.style.borderColor = '';
+            field.style.boxShadow = '';
+            if (errEl) errEl.style.display = 'none';
+        }
+    });
+
+    if (firstInvalid) {
+        firstInvalid.focus();
+        return false;
+    }
+    return true;
+}
+
 // Expose fungsi ke window
 window.toggleSmartActionDropdown = toggleSmartActionDropdown;
 window.closeAllActionDropdowns = closeAllActionDropdowns;
@@ -280,3 +328,4 @@ window.openDeleteCustomerModal = openDeleteCustomerModal;
 window.handleKlasifikasiChange = handleKlasifikasiChange;
 window.updateTopText = updateTopText;
 window.setTopFieldsFromText = setTopFieldsFromText;
+window.validateCustomerForm = validateCustomerForm;

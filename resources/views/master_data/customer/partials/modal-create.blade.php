@@ -5,27 +5,18 @@
             <h2 class="modal-title">Tambah Customer Baru</h2>
             <button type="button" class="modal-close" onclick="closeModal('modalTambahCustomer')">&times;</button>
         </div>
-        <form action="{{ route('master.customer.store') }}" method="POST">
+        <form id="formCreateCustomer" action="{{ route('master.customer.store') }}" method="POST" novalidate onsubmit="return validateCustomerForm(this)">
             @csrf
             <div class="modal-body">
-                <div class="form-group">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.375rem;">
-                        <label for="create_customer_cd" class="form-label" style="margin-bottom: 0;">Kode Customer <span style="color:#ef4444;">*</span></label>
-                        <div style="display: flex; gap: 0.35rem;">
-                            <button type="button" class="btn btn-secondary btn-sm" data-target="create_customer_cd" onclick="fetchNextCode('customer', 'create_customer_cd', {name: document.getElementById('create_customer_nm').value})" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" title="Buat kode dari singkatan nama">
-                                ✨ Dari Singkatan
-                            </button>
-                            <button type="button" class="btn btn-secondary btn-sm" data-target="create_customer_cd" onclick="fetchNextCode('customer', 'create_customer_cd')" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" title="Reset ke nomor urut standar">
-                                ↺ Reset
-                            </button>
-                        </div>
-                    </div>
-                    <input type="text" id="create_customer_cd" name="customer_cd" value="{{ $nextCustomerCode ?? '' }}" class="form-control" placeholder="Contoh: CUST-ICBP-01" style="text-transform: uppercase;" required>
-                    <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Otomatis mengikuti singkatan nama (misal: Sumber Rezeki → CUST-SR-01) atau nomor urut.</small>
+                <input type="hidden" id="create_customer_cd" name="customer_cd" value="{{ $nextCustomerCode ?? '' }}">
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.85rem; margin-bottom: 0.9rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; border-radius: 6px;">
+                    <span style="font-size: 0.78rem; font-weight: 600; color: #64748b;">Kode Customer (Otomatis)</span>
+                    <span style="font-size: 0.88rem; font-weight: 800; color: #0f172a; font-family: monospace; letter-spacing: 0.02em;">{{ $nextCustomerCode ?? '-' }}</span>
                 </div>
                 <div class="form-group">
                     <label for="create_customer_nm" class="form-label">Nama Perusahaan / Customer <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="create_customer_nm" name="customer_nm" class="form-control" placeholder="Contoh: PT Indofood Fortuna Makmur" oninput="debounceCodeFromName('customer', 'create_customer_nm', 'create_customer_cd')" required>
+                    <input type="text" id="create_customer_nm" name="customer_nm" class="form-control" placeholder="Contoh: PT Indofood Fortuna Makmur" data-label="Nama Perusahaan / Customer" required>
+                    <div class="field-error-msg" style="display: none; color: #dc2626; font-size: 0.74rem; font-weight: 600; margin-top: 0.25rem;"></div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
@@ -41,15 +32,15 @@
                         </select>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="create_wilayah" class="form-label">Wilayah / Rute (Opsional)</label>
+                        <label for="create_wilayah" class="form-label">Wilayah / Rute</label>
                         <input type="text" id="create_wilayah" name="wilayah" class="form-control" placeholder="Contoh: SEMARANG / CIKOKOL - TANGERANG">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="create_kode_pelanggan" class="form-label">Kode Pelanggan (Ref Customer)</label>
-                        <input type="text" id="create_kode_pelanggan" name="kode_pelanggan" class="form-control" placeholder="Contoh: IFM01.012007 (Opsional)">
+                        <label for="create_kode_pelanggan" class="form-label">No. Referensi Eksternal</label>
+                        <input type="text" id="create_kode_pelanggan" name="kode_pelanggan" class="form-control" placeholder="Contoh: IFM01.012007">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="create_top_val" class="form-label">Terms of Payment (TOP)</label>
@@ -80,7 +71,7 @@
                         <input type="text" id="create_customer_kontak" name="kontak_no" class="form-control" placeholder="Contoh: 021-57958822 (Bpk. Hendra)">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="create_customer_fax" class="form-label">No. Fax (Opsional)</label>
+                        <label for="create_customer_fax" class="form-label">No. Fax</label>
                         <input type="text" id="create_customer_fax" name="fax_no" class="form-control" placeholder="Contoh: 024-8662648">
                     </div>
                 </div>
@@ -92,7 +83,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeModal('modalTambahCustomer')">Batal</button>
-                <button type="submit" class="btn btn-primary" style="font-weight: 700;">Simpan Customer</button>
+                <button type="submit" class="btn btn-primary" style="font-weight: 700; background: #0f172a; border-color: #0f172a;">Simpan Customer</button>
             </div>
         </form>
     </div>

@@ -406,8 +406,8 @@ function renderTopWarningCard(card, data) {
     let overrideHtml = '';
     if (needsOverride) {
         const overrideText = data.has_bad_debt
-            ? 'Saya memahami risiko riwayat piutang tak tertagih pelanggan ini & pesanan telah diotorisasi khusus oleh Manajer / Direksi.'
-            : 'Saya telah memverifikasi &amp; memperoleh otorisasi manajer untuk melanjutkan pesanan ini.';
+            ? 'Saya memahami risiko riwayat piutang tak tertagih pelanggan ini dan tetap mengajukan PO untuk ditinjau Atasan.'
+            : 'Saya telah memeriksa tunggakan piutang di atas dan tetap mengajukan PO ini untuk ditinjau Atasan.';
 
         overrideHtml = `
             <div class="top-override-box" style="${data.has_bad_debt ? 'background: #fff1f2; border-color: #fecdd3;' : ''}">
@@ -550,97 +550,9 @@ function resolveProductTierPrice(b, custOption) {
     return parseFloat(b.harga_jual || b.harga_beli_standar || 0);
 }
 
-// Update Indikator Estimasi Margin & Peringatan Jual Rugi (Floor Price)
-function updatePriceMarginIndicator(tr) {
-    const sel = tr.querySelector('.item-barang-select');
-    const inHarga = tr.querySelector('.item-harga');
-    const priceSourceEl = tr.querySelector('.item-price-source');
-    if (!sel || !inHarga || !priceSourceEl) return;
-
-    const opt = sel.selectedOptions?.[0];
-    if (!opt || !opt.value) {
-        priceSourceEl.innerHTML = '<span style="color: #94a3b8; font-size: 0.75rem;">-</span>';
-        inHarga.style.borderColor = '';
-        inHarga.style.background = '';
-        return;
-    }
-
-    const hargaInput = parseFloat(inHarga.value) || 0;
-    const hppBarang = parseFloat(opt.getAttribute('data-hpp') || 0);
-    const hargaStandar = parseFloat(opt.getAttribute('data-harga') || 0);
-
-    if (hppBarang > 0) {
-        if (hargaInput < hppBarang) {
-            // Jual Rugi (Di bawah HPP)
-            const rugiRp = hppBarang - hargaInput;
-            priceSourceEl.innerHTML = `
-                <div style="background:#fff5f5; border:1px solid #fecaca; border-radius:6px; padding:3px 7px; display:flex; flex-direction:column; gap:2px; min-width:160px;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-                        <span style="font-size:0.685rem; font-weight:700; color:#dc2626; background:#fee2e2; border-radius:3px; padding:1px 5px;">⚠️ Jual Rugi</span>
-                        <strong style="font-size:0.725rem; color:#dc2626; font-family:monospace;">-${formatRupiah(rugiRp)}</strong>
-                    </div>
-                    <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.675rem; color:#991b1b; border-top:1px dashed #fecaca; padding-top:2px;">
-                        <span>HPP Batch:</span>
-                        <strong style="font-family:monospace; color:#7f1d1d;">${formatRupiah(hppBarang)}</strong>
-                    </div>
-                </div>
-            `;
-            inHarga.style.borderColor = '#ef4444';
-            inHarga.style.background = '#fef2f2';
-        } else {
-            // Margin Untung
-            const marginRp = hargaInput - hppBarang;
-            const marginPct = ((marginRp / hppBarang) * 100).toFixed(1);
-            if (marginPct < 10) {
-                // Margin Tipis
-                priceSourceEl.innerHTML = `
-                    <div style="background:#fffdf5; border:1px solid #fde68a; border-radius:6px; padding:3px 7px; display:flex; flex-direction:column; gap:2px; min-width:160px;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-                            <span style="font-size:0.685rem; font-weight:700; color:#b45309; background:#fef3c7; border-radius:3px; padding:1px 5px;">⚡ Tipis (+${marginPct}%)</span>
-                            <strong style="font-size:0.725rem; color:#b45309; font-family:monospace;">+${formatRupiah(marginRp)}</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.675rem; color:#92400e; border-top:1px dashed #fde68a; padding-top:2px;">
-                            <span>HPP Batch:</span>
-                            <strong style="font-family:monospace; color:#78350f;">${formatRupiah(hppBarang)}</strong>
-                        </div>
-                    </div>
-                `;
-                inHarga.style.borderColor = '#f59e0b';
-                inHarga.style.background = '#fffbeb';
-            } else {
-                // Margin Sehat
-                priceSourceEl.innerHTML = `
-                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:3px 7px; display:flex; flex-direction:column; gap:2px; min-width:160px;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-                            <span style="font-size:0.685rem; font-weight:700; color:#15803d; background:#dcfce7; border-radius:3px; padding:1px 5px;">✓ Margin +${marginPct}%</span>
-                            <strong style="font-size:0.725rem; color:#15803d; font-family:monospace;">+${formatRupiah(marginRp)}</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.675rem; color:#166534; border-top:1px dashed #bbf7d0; padding-top:2px;">
-                            <span>HPP Batch:</span>
-                            <strong style="font-family:monospace; color:#14532d;">${formatRupiah(hppBarang)}</strong>
-                        </div>
-                    </div>
-                `;
-                inHarga.style.borderColor = '';
-                inHarga.style.background = '';
-            }
-        }
-    } else if (hargaStandar > 0) {
-        priceSourceEl.innerHTML = `
-            <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:6px; padding:3px 7px; display:flex; flex-direction:column; gap:2px; min-width:160px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-                    <span style="font-size:0.685rem; font-weight:700; color:#0284c7; background:#e0f2fe; border-radius:3px; padding:1px 5px;">✓ Kontrak</span>
-                    <strong style="font-size:0.725rem; color:#0284c7; font-family:monospace;">${formatRupiah(hargaStandar)}</strong>
-                </div>
-            </div>
-        `;
-        inHarga.style.borderColor = '';
-        inHarga.style.background = '';
-    } else {
-        priceSourceEl.innerHTML = '<span style="color: #94a3b8; font-size: 0.75rem;">-</span>';
-        inHarga.style.borderColor = '';
-        inHarga.style.background = '';
-    }
+// Margin & HPP dianalisis di Portal Atasan (Verifikasi PO Penjualan), bukan di form input Admin Penjualan.
+function updatePriceMarginIndicator() {
+    // intentionally no-op
 }
 
 // Tambah Baris Baru pada Tabel Inputan
@@ -740,9 +652,8 @@ function addRow(data = {}) {
                 ${optionsHtml}
             </select>
             <div class="item-meta-bar" style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; min-height: 20px;">
-                <span class="item-barang-code-badge" style="font-family: monospace; font-size: 0.725rem; font-weight: 700; color: #0284c7; background: #f0f9ff; padding: 1px 6px; border-radius: 4px; border: 1px solid #bae6fd; display: none;">-</span>
-                <span class="item-stok-badge" style="font-size: 0.725rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; display: none;"></span>
-                <span class="item-batch-info" style="font-size: 0.72rem; color: #64748b; display: none;"></span>
+                <span class="item-barang-code-badge" style="font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-variant-numeric: tabular-nums; display: none;">-</span>
+                <span class="item-stok-badge" style="font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; display: none;"></span>
             </div>
             <input type="hidden" class="item-barang-code" value="">
         </td>
@@ -767,12 +678,7 @@ function addRow(data = {}) {
             </select>
         </td>
         <td>
-            <input type="number" step="any" min="0" name="items[${idx}][harga_satuan]" value="${data.harga_satuan || 0}" required class="form-control item-harga" style="text-align: right; font-family: monospace; font-weight: 600;">
-        </td>
-        <td style="vertical-align: middle; padding: 4px 6px;">
-            <div class="item-price-source" style="font-size: 0.725rem;">
-                <span style="color: #94a3b8;">-</span>
-            </div>
+            <input type="number" step="any" min="0" name="items[${idx}][harga_satuan]" value="${data.harga_satuan || 0}" required class="form-control item-harga" style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">
         </td>
         <td>
             <input type="number" step="any" min="0" max="100" name="items[${idx}][diskon_persen]" value="${data.diskon_persen || 0}" class="form-control item-diskon" style="text-align: right;">
@@ -786,7 +692,7 @@ function addRow(data = {}) {
                 <option value="PPN_11" ${(data.ppn_tipe || document.getElementById('ppnTipeHeader')?.value || 'NON_PPN') === 'PPN_11' ? 'selected' : ''}>PPN 11%</option>
             </select>
         </td>
-        <td style="text-align: right; font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #0f172a;">
+        <td style="text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; font-weight: 700; color: #0f172a;">
             <span class="item-subtotal-text">Rp 0</span>
         </td>
         <td style="text-align: center;">
@@ -879,24 +785,6 @@ function addRow(data = {}) {
 
             // Reset flag inisialisasi setelah interaksi pertama
             isInitialLoad = false;
-
-            if (batchInfoEl && opt.value) {
-                fetch(`/penjualan/so/ajax/stock-check?barang_id=${opt.value}`)
-                    .then(res => res.json())
-                    .then(res => {
-                        if (res.success && res.data && res.data.batches && res.data.batches.length > 0) {
-                            const b = res.data.batches[0];
-                            const expFmt = b.expired_tgl ? b.expired_tgl.substring(0, 10).split('-').reverse().join('/') : '-';
-                            batchInfoEl.innerHTML = `&bull; Batch: <strong>${b.batch_no}</strong> <span style="color:#be123c;">(Exp: ${expFmt})</span>`;
-                            batchInfoEl.style.display = 'inline-block';
-                        } else {
-                            batchInfoEl.style.display = 'none';
-                        }
-                    })
-                    .catch(() => {
-                        if (batchInfoEl) batchInfoEl.style.display = 'none';
-                    });
-            }
         } else {
             // Revert ke Default Placeholder
             if (inCode) inCode.value = '-';
@@ -930,6 +818,9 @@ function addRow(data = {}) {
     if (data.barang_id) {
         selBarang.dispatchEvent(new Event('change'));
     }
+
+    [inHarga, inDiskon, inPotongan].forEach(el => attachCleanNumericInput(el, '0'));
+    attachCleanNumericInput(inQty, '1');
 
     [inQty, inHarga, inDiskon, inPotongan, inPpn].forEach(el => {
         el.addEventListener('input', () => {
@@ -1169,6 +1060,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const potInput = document.getElementById('headerPotonganInput');
     if (potInput) {
+        attachCleanNumericInput(potInput, '0');
         potInput.addEventListener('input', calculateGrandTotal);
     }
 
@@ -1182,17 +1074,29 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const existingItems = window.soConfig?.existingItems || [];
+    let restoredFromDraft = false;
     if (existingItems.length > 0) {
         existingItems.forEach(item => addRow(item));
     } else {
-        const rows = document.querySelectorAll('#itemsBody tr');
-        if (rows.length === 0) {
-            addRow();
+        restoredFromDraft = restoreSoCreateDraft();
+        if (!restoredFromDraft) {
+            const rows = document.querySelectorAll('#itemsBody tr');
+            if (rows.length === 0) {
+                addRow();
+            }
         }
     }
 
-    // Interlocking Submit Guard untuk Pelanggaran TOP & Status Pajak (PPN)
+    // Aktifkan auto-save draf untuk halaman buat PO Penjualan baru
     const formPo = document.getElementById('formPo');
+    if (formPo && document.getElementById('soDraftRestoreBanner')) {
+        formPo.addEventListener('input', scheduleSoDraftSave);
+        formPo.addEventListener('change', scheduleSoDraftSave);
+        document.getElementById('btnAddRow')?.addEventListener('click', scheduleSoDraftSave);
+        document.getElementById('btnClearAllRows')?.addEventListener('click', scheduleSoDraftSave);
+    }
+
+    // Interlocking Submit Guard untuk Pelanggaran TOP & Status Pajak (PPN)
     if (formPo) {
         formPo.addEventListener('submit', function(e) {
             const selPpn = document.getElementById('ppnTipeHeader');
@@ -1221,32 +1125,223 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
 
-            // Validasi Batas Bawah Harga (Floor Price Control vs HPP)
-            const belowHppItems = [];
-            document.querySelectorAll('#itemsBody tr').forEach(r => {
-                const sel = r.querySelector('.item-barang-select');
-                const inHarga = r.querySelector('.item-harga');
-                if (!sel || !inHarga) return;
-                const opt = sel.selectedOptions?.[0];
-                if (!opt || !opt.value) return;
-                const h = parseFloat(inHarga.value) || 0;
-                const hpp = parseFloat(opt.getAttribute('data-hpp') || 0);
-                if (hpp > 0 && h < hpp) {
-                    const itemName = opt.text.split('(')[0].trim();
-                    belowHppItems.push(`• ${itemName}: Harga Jual Rp ${h.toLocaleString('id-ID')} (HPP: Rp ${hpp.toLocaleString('id-ID')})`);
-                }
-            });
-
-            if (belowHppItems.length > 0) {
-                const proceed = confirm(`⚠️ PERINGATAN HARGA DI BAWAH HPP (POTENSI JUAL RUGI):\n\nItem berikut dijual dengan harga di bawah HPP:\n${belowHppItems.join('\n')}\n\nApakah pesanan dengan harga khusus ini telah disetujui oleh Direksi / Manajer Penjualan?`);
-                if (!proceed) {
-                    e.preventDefault();
-                    return false;
-                }
-            }
+            clearSoCreateDraft();
         });
     }
 });
+
+// =========================================================================
+// AUTO-SAVE DRAF FORMULIR PO PENJUALAN (IDENTIK DENGAN PO PEMBELIAN)
+// =========================================================================
+const SO_DRAFT_STORAGE_KEY = 'erp_mirasa_so_create_draft_v1';
+const SO_DRAFT_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 jam
+let soDraftSaveTimer = null;
+let isRestoringSoDraft = false;
+
+function scheduleSoDraftSave() {
+    if (isRestoringSoDraft || !document.getElementById('soDraftRestoreBanner')) return;
+    clearTimeout(soDraftSaveTimer);
+    soDraftSaveTimer = setTimeout(saveSoCreateDraftNow, 400);
+}
+
+function saveSoCreateDraftNow() {
+    if (isRestoringSoDraft || !document.getElementById('soDraftRestoreBanner')) return;
+    try {
+        const items = [];
+        document.querySelectorAll('#itemsBody tr').forEach(tr => {
+            const barangId = tr.querySelector('.item-barang-select')?.value || '';
+            const pesanQty = tr.querySelector('.item-qty')?.value || '';
+            const satuan = tr.querySelector('.item-satuan')?.value || 'Karton';
+            const hargaSatuan = tr.querySelector('.item-harga')?.value || '';
+            const diskonPersen = tr.querySelector('.item-diskon')?.value || '0';
+            const potonganNominal = tr.querySelector('.item-potongan')?.value || '0';
+            const ppnTipe = tr.querySelector('.item-ppn')?.value || 'NON_PPN';
+            if (barangId) {
+                items.push({
+                    barang_id: barangId,
+                    pesan_qty: pesanQty,
+                    satuan: satuan,
+                    harga_satuan: hargaSatuan,
+                    diskon_persen: diskonPersen,
+                    potongan_nominal: potonganNominal,
+                    ppn_tipe: ppnTipe
+                });
+            }
+        });
+
+        const header = {
+            so_tgl: document.getElementById('so_tgl')?.value || '',
+            customer_id: document.getElementById('customerSelect')?.value || '',
+            customer_po_no: document.querySelector('input[name="customer_po_no"]')?.value || '',
+            ppn_tipe: document.getElementById('ppnTipeHeader')?.value || '',
+            tgl_kirim_estimasi: document.querySelector('input[name="tgl_kirim_estimasi"]')?.value || '',
+            top_val: document.getElementById('top_val')?.value || '',
+            top_unit: document.getElementById('top_unit')?.value || '',
+            top_txt: document.getElementById('top_txt')?.value || '',
+            supir_nm: document.querySelector('input[name="supir_nm"]')?.value || '',
+            nopol_kendaraan: document.querySelector('input[name="nopol_kendaraan"]')?.value || '',
+            catatan_txt: document.getElementById('catatan_txt')?.value || '',
+            potongan_nominal: document.getElementById('headerPotonganInput')?.value || '0'
+        };
+
+        const hasData = Boolean(
+            header.customer_id ||
+            header.customer_po_no.trim() ||
+            header.catatan_txt.trim() ||
+            items.length > 0
+        );
+
+        if (!hasData) {
+            localStorage.removeItem(SO_DRAFT_STORAGE_KEY);
+            return;
+        }
+
+        localStorage.setItem(SO_DRAFT_STORAGE_KEY, JSON.stringify({
+            timestamp: Date.now(),
+            header: header,
+            items: items
+        }));
+    } catch (e) {}
+}
+
+function restoreSoCreateDraft() {
+    const banner = document.getElementById('soDraftRestoreBanner');
+    if (!banner) return false;
+
+    try {
+        const raw = localStorage.getItem(SO_DRAFT_STORAGE_KEY);
+        if (!raw) return false;
+
+        const draft = JSON.parse(raw);
+        if (!draft || !draft.header || !draft.timestamp) {
+            localStorage.removeItem(SO_DRAFT_STORAGE_KEY);
+            return false;
+        }
+
+        if (Date.now() - draft.timestamp > SO_DRAFT_MAX_AGE_MS) {
+            localStorage.removeItem(SO_DRAFT_STORAGE_KEY);
+            return false;
+        }
+
+        isRestoringSoDraft = true;
+        const h = draft.header;
+
+        const elSoTgl = document.getElementById('so_tgl');
+        if (elSoTgl && h.so_tgl) elSoTgl.value = h.so_tgl;
+
+        const elCust = document.getElementById('customerSelect');
+        if (elCust && h.customer_id) {
+            elCust.value = h.customer_id;
+            elCust.dispatchEvent(new Event('change'));
+        }
+
+        const elCustPo = document.querySelector('input[name="customer_po_no"]');
+        if (elCustPo && h.customer_po_no !== undefined) elCustPo.value = h.customer_po_no;
+
+        const elPpn = document.getElementById('ppnTipeHeader');
+        if (elPpn && h.ppn_tipe !== undefined && h.ppn_tipe !== '') {
+            elPpn.value = h.ppn_tipe;
+            elPpn.dispatchEvent(new Event('change'));
+        }
+
+        const elEta = document.querySelector('input[name="tgl_kirim_estimasi"]');
+        if (elEta && h.tgl_kirim_estimasi) elEta.value = h.tgl_kirim_estimasi;
+
+        const elTopVal = document.getElementById('top_val');
+        const elTopUnit = document.getElementById('top_unit');
+        const elTopTxt = document.getElementById('top_txt');
+        if (elTopVal && h.top_val !== undefined) elTopVal.value = h.top_val;
+        if (elTopUnit && h.top_unit) elTopUnit.value = h.top_unit;
+        if (elTopTxt && h.top_txt !== undefined) elTopTxt.value = h.top_txt;
+
+        const elSupir = document.querySelector('input[name="supir_nm"]');
+        if (elSupir && h.supir_nm !== undefined) elSupir.value = h.supir_nm;
+
+        const elNopol = document.querySelector('input[name="nopol_kendaraan"]');
+        if (elNopol && h.nopol_kendaraan !== undefined) elNopol.value = h.nopol_kendaraan;
+
+        const elCatatan = document.getElementById('catatan_txt');
+        if (elCatatan && h.catatan_txt !== undefined) elCatatan.value = h.catatan_txt;
+
+        const elPot = document.getElementById('headerPotonganInput');
+        if (elPot && h.potongan_nominal !== undefined) elPot.value = h.potongan_nominal;
+
+        const tbody = document.getElementById('itemsBody');
+        if (tbody) tbody.innerHTML = '';
+
+        const savedItems = Array.isArray(draft.items) ? draft.items : [];
+        if (savedItems.length > 0) {
+            savedItems.forEach(item => addRow(item));
+        } else {
+            addRow();
+        }
+
+        calculateGrandTotal();
+
+        // Tampilkan banner notifikasi pemulihan draf
+        const savedDate = new Date(draft.timestamp);
+        const hh = String(savedDate.getHours()).padStart(2, '0');
+        const mm = String(savedDate.getMinutes()).padStart(2, '0');
+        const minsAgo = Math.max(1, Math.round((Date.now() - draft.timestamp) / 60000));
+        const textEl = document.getElementById('soDraftRestoreText');
+        if (textEl) {
+            textEl.textContent = `Draf formulir PO Penjualan dipulihkan otomatis (tersimpan pukul ${hh}:${mm} WIB - sekitar ${minsAgo} menit lalu). Draf otomatis kedaluwarsa jika tidak ada aktivitas selama 2 jam.`;
+        }
+        banner.style.display = 'flex';
+
+        isRestoringSoDraft = false;
+        return true;
+    } catch (e) {
+        isRestoringSoDraft = false;
+        return false;
+    }
+}
+
+function clearSoCreateDraft() {
+    try {
+        localStorage.removeItem(SO_DRAFT_STORAGE_KEY);
+        const banner = document.getElementById('soDraftRestoreBanner');
+        if (banner) banner.style.display = 'none';
+    } catch (e) {}
+}
+
+function dismissSoDraftBanner() {
+    const banner = document.getElementById('soDraftRestoreBanner');
+    if (banner) banner.style.display = 'none';
+}
+
+function discardSoCreateDraft() {
+    clearSoCreateDraft();
+    window.location.reload();
+}
+
+/**
+ * Hilangkan angka '0' awal saat fokus & cegah format '04' saat mengetik angka.
+ */
+function attachCleanNumericInput(el, fallbackOnBlur = '0') {
+    if (!el) return;
+    if (!el.getAttribute('placeholder')) {
+        el.setAttribute('placeholder', fallbackOnBlur);
+    }
+    el.addEventListener('focus', function() {
+        if (this.value === '0') {
+            this.value = '';
+        } else {
+            this.select();
+        }
+    });
+    el.addEventListener('input', function() {
+        if (/^0+\d/.test(this.value)) {
+            this.value = this.value.replace(/^0+(?=\d)/, '');
+        }
+    });
+    el.addEventListener('blur', function() {
+        if (this.value.trim() === '') {
+            this.value = fallbackOnBlur;
+            this.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+}
 
 /**
  * Sinkronisasi input angka & unit dropdown TOP ke hidden input top_txt

@@ -529,27 +529,136 @@
                 <table class="terpadu-grid-table">
                     <thead>
                         <tr>
-                            <th>No. Berita Acara &amp; Waktu</th>
-                            <th>Komponen</th>
-                            <th class="text-right">Biaya Total Revisi</th>
-                            <th class="text-right">HPP / Kg Revisi</th>
+                            <th style="width: 155px;">No. Berita Acara &amp; Waktu</th>
+                            <th style="width: 95px;">Komponen</th>
+                            <th class="text-right" style="width: 175px;">Biaya Total Revisi</th>
+                            <th class="text-right" style="width: 175px;">HPP / Kg Revisi</th>
                             <th>Alasan Penyesuaian</th>
-                            <th>Operator</th>
+                            <th style="width: 135px;">Operator</th>
+                            <th class="text-center" style="width: 95px;">Rincian</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($adjustmentLogs as $log)
+                        @foreach($adjustmentLogs as $logIdx => $log)
+                            @php
+                                $selisihBiaya = (float) ($log->selisih_biaya ?? ((float)$log->total_biaya_sesudah - (float)($log->total_biaya_sebelum ?? 0)));
+                                $selisihHpp = (float) ($log->selisih_hpp ?? ((float)$log->hpp_sesudah - (float)($log->hpp_sebelum ?? 0)));
+                                $isBiayaChanged = abs($selisihBiaya) >= 1;
+                                $isHppChanged = abs($selisihHpp) >= 0.01;
+
+                                $alasanRaw = $log->alasan_txt ?? '-';
+                                $cleanAlasan = trim(preg_replace('/\[Ref:\s*[^\]]+\]\s*/i', '', $alasanRaw)) ?: $alasanRaw;
+
+                                $filteredChanges = [];
+                                if (!empty($log->perubahan_field_json) && is_array($log->perubahan_field_json)) {
+                                    foreach ($log->perubahan_field_json as $fKey => $fVal) {
+                                        $isStock = isset($fVal['type']) && $fVal['type'] === 'STOCK_DEDUCTION';
+                                        $isQtyItem = isset($fVal['type']) && $fVal['type'] === 'QUANTITY';
+                                        $oldV = (float) ($fVal['old_subtotal'] ?? $fVal['old'] ?? 0);
+                                        $newV = (float) ($fVal['new_subtotal'] ?? $fVal['new'] ?? 0);
+                                        $minDiff = $isQtyItem ? 0.01 : 1.0;
+                                        if ($isStock || abs($newV - $oldV) >= $minDiff) {
+                                            $filteredChanges[$fKey] = $fVal;
+                                        }
+                                    }
+                                }
+                                $detailRowId = 'exec-wip-adj-detail-' . ($log->adj_id ?? $logIdx);
+                            @endphp
                             <tr>
                                 <td>
-                                    <strong style="font-family: monospace; color: #0f172a;">{{ $log->adj_no }}</strong>
-                                    <span style="display: block; font-size: 0.68rem; color: #64748b;">{{ \Carbon\Carbon::parse($log->adj_tgl)->format('d/m/Y') }}</span>
+                                    <strong style="font-variant-numeric: tabular-nums; color: #0f172a;">{{ $log->adj_no }}</strong>
+                                    <span style="display: block; font-size: 0.7rem; color: #64748b;">
+                                        {{ \Carbon\Carbon::parse($log->adj_tgl)->format('d/m/Y') }}@if($log->created_at) &bull; {{ $log->created_at->format('H:i') }} WIB @endif
+                                    </span>
                                 </td>
                                 <td><span class="terpadu-badge">{{ $log->kategori_komponen ?: 'MULTI' }}</span></td>
-                                <td class="text-right num-val"><strong>Rp {{ number_format($log->total_biaya_sesudah, 0, ',', '.') }}</strong></td>
-                                <td class="text-right num-val"><strong>Rp {{ number_format($log->hpp_sesudah, 2, ',', '.') }}</strong></td>
-                                <td style="color: #334155;">{{ $log->alasan_txt }}</td>
-                                <td style="color: #475569; font-weight: 600;">{{ $log->created_by ?? 'System' }}</td>
+                                <td class="text-right num-val">
+                                    <strong>Rp {{ number_format($log->total_biaya_sesudah, 0, ',', '.') }}</strong>
+                                    @if($isBiayaChanged)
+                                        <span style="display: block; font-size: 0.7rem; color: #64748b;">
+                                            Dari Rp {{ number_format($log->total_biaya_sebelum ?? 0, 0, ',', '.') }}
+                                            (<span style="font-weight: 700; color: {{ $selisihBiaya > 0 ? '#b91c1c' : '#047857' }};">{{ $selisihBiaya > 0 ? '+' : '-' }}Rp {{ number_format(abs($selisihBiaya), 0, ',', '.') }}</span>)
+                                        </span>
+                                    @else
+                                        <span style="display: block; font-size: 0.7rem; color: #94a3b8;">Tidak berubah</span>
+                                    @endif
+                                </td>
+                                <td class="text-right num-val">
+                                    <strong>Rp {{ number_format($log->hpp_sesudah, 2, ',', '.') }}</strong>
+                                    @if($isHppChanged)
+                                        <span style="display: block; font-size: 0.7rem; color: #64748b;">
+                                            Dari Rp {{ number_format($log->hpp_sebelum ?? 0, 2, ',', '.') }}
+                                            (<span style="font-weight: 700; color: {{ $selisihHpp > 0 ? '#b91c1c' : '#047857' }};">{{ $selisihHpp > 0 ? '+' : '-' }}Rp {{ number_format(abs($selisihHpp), 2, ',', '.') }}</span>)
+                                        </span>
+                                    @else
+                                        <span style="display: block; font-size: 0.7rem; color: #94a3b8;">Tidak berubah</span>
+                                    @endif
+                                </td>
+                                <td style="color: #334155;">{{ $cleanAlasan }}</td>
+                                <td style="color: #475569; font-weight: 600;">
+                                    <div>{{ $log->created_by ?? 'System' }}</div>
+                                    @if($log->role_cd)
+                                        <span style="display: block; font-size: 0.68rem; color: #94a3b8; font-weight: 500;">{{ str_replace('_', ' ', $log->role_cd) }}</span>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    @if(!empty($filteredChanges))
+                                        <button type="button"
+                                                onclick="toggleExecPackDrilldown('{{ $detailRowId }}', this)"
+                                                style="display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.6rem; font-size: 0.72rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; white-space: nowrap;">
+                                            <span>{{ count($filteredChanges) }} Item</span>
+                                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="transition: transform 0.15s;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </button>
+                                    @else
+                                        <span style="color: #94a3b8;">-</span>
+                                    @endif
+                                </td>
                             </tr>
+                            @if(!empty($filteredChanges))
+                                <tr id="{{ $detailRowId }}" style="display: none; background: #f8fafc;">
+                                    <td colspan="7" style="padding: 0.7rem 1rem;">
+                                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;">
+                                            <table style="width: 100%; border-collapse: collapse; font-size: 0.78rem;">
+                                                <thead>
+                                                    <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 0.68rem; text-transform: uppercase;">
+                                                        <th style="padding: 0.55rem 0.85rem !important; text-align: left !important; font-weight: 700; width: 46%;">Rincian Item yang Disesuaikan ({{ count($filteredChanges) }})</th>
+                                                        <th class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; font-weight: 700; width: 18%;">Nilai Sebelum</th>
+                                                        <th class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; font-weight: 700; width: 18%;">Nilai Sesudah</th>
+                                                        <th class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; font-weight: 700; width: 18%;">Selisih</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($filteredChanges as $fKey => $fVal)
+                                                        @php
+                                                            $isStock = isset($fVal['type']) && $fVal['type'] === 'STOCK_DEDUCTION';
+                                                            $isQty = isset($fVal['type']) && $fVal['type'] === 'QUANTITY';
+                                                            $oldVal = (float) ($fVal['old_subtotal'] ?? $fVal['old'] ?? 0);
+                                                            $newVal = (float) ($fVal['new_subtotal'] ?? $fVal['new'] ?? 0);
+                                                            $delta = $newVal - $oldVal;
+                                                        @endphp
+                                                        <tr style="border-top: 1px solid #f1f5f9;">
+                                                            <td style="padding: 0.55rem 0.85rem !important; color: #0f172a; font-weight: 600;">{{ $fVal['label'] ?? $fKey }}</td>
+                                                            @if($isStock)
+                                                                <td colspan="3" class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; color: #334155; font-weight: 600;">{{ $fVal['new'] }}</td>
+                                                            @else
+                                                                <td class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; color: #64748b; font-variant-numeric: tabular-nums;">
+                                                                    {{ $isQty ? number_format($oldVal, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($oldVal, 0, ',', '.') }}
+                                                                </td>
+                                                                <td class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; color: #0f172a; font-weight: 700; font-variant-numeric: tabular-nums;">
+                                                                    {{ $isQty ? number_format($newVal, 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format($newVal, 0, ',', '.') }}
+                                                                </td>
+                                                                <td class="text-right" style="padding: 0.55rem 0.85rem !important; text-align: right !important; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ $delta > 0 ? '#b91c1c' : '#047857' }};">
+                                                                    {{ $delta > 0 ? '+' : '-' }}{{ $isQty ? number_format(abs($delta), 2, ',', '.') . ' ' . ($fVal['unit'] ?? '') : 'Rp ' . number_format(abs($delta), 0, ',', '.') }}
+                                                                </td>
+                                                            @endif
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
                         @endforeach
                     </tbody>
                 </table>

@@ -269,12 +269,15 @@
                             <th style="width: 25%;">Varian Output Curah</th>
                             <th style="width: 15%;">Batch WIP</th>
                             <th style="width: 12%;" class="text-right">Timbangan Qty</th>
-                            <th style="width: 10%;" class="text-right">Rendemen</th>
+                            <th style="width: 10%;" class="text-right">Porsi</th>
                             <th style="width: 13%;" class="text-right">HPP WIP / Kg</th>
                             <th style="width: 13%;" class="text-right">Total Nilai Curah</th>
                             <th style="width: 12%;" class="text-center">Pengemasan</th>
                         </tr>
                     </thead>
+                    @php
+                        $sumOutputQtyKg = (float) collect($outputs_list)->sum('qty_kg');
+                    @endphp
                     <tbody>
                         @foreach($outputs_list as $outItem)
                             <tr>
@@ -289,7 +292,12 @@
                                     {{ number_format($outItem['qty_kg'], 2, ',', '.') }} kg
                                 </td>
                                 <td class="text-right num-val">
-                                    {{ number_format($activeRendemenTerpadu, 2, ',', '.') }}%
+                                    @php
+                                        $outPorsi = $sumOutputQtyKg > 0
+                                            ? round(((float) ($outItem['qty_kg'] ?? 0) / $sumOutputQtyKg) * 100, 2)
+                                            : 0;
+                                    @endphp
+                                    {{ number_format($outPorsi, 2, ',', '.') }}%
                                 </td>
                                 <td class="text-right num-val" style="color: #0f172a; font-weight: 700;">
                                     Rp {{ number_format($outItem['hpp_per_kg'], 2, ',', '.') }}
@@ -422,7 +430,7 @@
                                         </div>
                                         <div class="detail-table-card">
                                             <div class="detail-table-card-header">
-                                                <span>Bahan Kemas Penolong</span>
+                                                <span>Bumbu &amp; Bahan Kemas Penolong</span>
                                                 <span>Subtotal: Rp {{ number_format((float) ($pb['total_biaya_kemasan'] ?? 0), 0, ',', '.') }}</span>
                                             </div>
                                             <table class="terpadu-grid-table" style="font-size: 0.775rem;">
@@ -436,8 +444,18 @@
                                                 </thead>
                                                 <tbody>
                                                     @forelse($pb['kemasan_materials'] ?? [] as $kItem)
+                                                        @php
+                                                            $kKat = strtoupper((string) ($kItem['kategori_bahan'] ?? ''));
+                                                            $kNmUpper = strtoupper((string) ($kItem['barang_nm'] ?? ''));
+                                                            $isSeasoningK = in_array($kKat, ['BUMBU', 'SEASONING'], true) || str_contains($kNmUpper, 'SEASONING') || str_contains($kNmUpper, 'BUMBU');
+                                                        @endphp
                                                         <tr>
-                                                            <td>{{ $kItem['barang_nm'] }}</td>
+                                                            <td>
+                                                                <span>{{ $kItem['barang_nm'] }}</span>
+                                                                @if($isSeasoningK)
+                                                                    <span style="display: inline-flex; align-items: center; padding: 0.08rem 0.42rem; border-radius: 5px; font-size: 0.65rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; margin-left: 0.35rem; vertical-align: middle;">Seasoning</span>
+                                                                @endif
+                                                            </td>
                                                             <td class="text-right num-val">{{ number_format((float) ($kItem['qty'] ?? 0), 2, ',', '.') }} {{ $kItem['satuan'] ?? '' }}</td>
                                                             <td class="text-right num-val">Rp {{ number_format((float) ($kItem['harga_satuan'] ?? 0), 0, ',', '.') }}</td>
                                                             <td class="text-right num-val" style="font-weight: 700;">Rp {{ number_format((float) ($kItem['subtotal_nilai'] ?? 0), 0, ',', '.') }}</td>

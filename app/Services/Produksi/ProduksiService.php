@@ -5231,6 +5231,7 @@ class ProduksiService
                 $itemData = [
                     'barang_cd'      => $pDtl->barang?->barang_cd ?? '-',
                     'barang_nm'      => $pDtl->barang?->barang_nm ?? ($isWip ? 'Curah WIP' : 'Bahan Kemas'),
+                    'kategori_bahan' => strtoupper((string) ($pDtl->kategori_bahan ?? ($isWip ? 'WIP' : 'KEMASAN'))),
                     'qty'            => (float) $pDtl->qty_aktual,
                     'satuan'         => $pDtl->satuan_cd ?: ($pDtl->barang?->satuanDasar?->satuan_nm ?? ($isWip ? 'kg' : 'pcs')),
                     'harga_satuan'   => (float) $pDtl->harga_satuan,

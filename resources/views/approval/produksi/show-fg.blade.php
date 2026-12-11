@@ -338,7 +338,28 @@
                 <span class="hpd-card-title">Parameter Operasional Pengemasan</span>
             </div>
             <div class="hpd-kv-list">
+                @php
+                    $seasoningItems = $materials->filter(function ($m) {
+                        $kat = strtoupper((string) ($m->kategori_bahan ?? ''));
+                        $nm = strtoupper((string) ($m->barang_nm ?? ''));
+                        return in_array($kat, ['BUMBU', 'SEASONING'], true) || str_contains($nm, 'SEASONING') || str_contains($nm, 'BUMBU');
+                    })->values();
+                @endphp
                 <div class="hpd-kv-row"><span class="hpd-kv-k">Produk Jadi (FG)</span><span class="hpd-kv-v">{{ $hdr->barang_nm ?? '-' }} ({{ $hdr->barang_cd ?? '-' }})</span></div>
+                <div class="hpd-kv-row">
+                    <span class="hpd-kv-k">Proses Seasoning</span>
+                    <span class="hpd-kv-v">
+                        @if ($seasoningItems->isNotEmpty())
+                            @foreach ($seasoningItems as $sIt)
+                                <span style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.14rem 0.5rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; margin-left: 0.25rem;">
+                                    {{ $sIt->barang_nm }} ({{ $fmtNum($sIt->qty_aktual) }} {{ $sIt->satuan_cd ?: 'Kg' }})
+                                </span>
+                            @endforeach
+                        @else
+                            <span style="color: #64748b; font-weight: 500;">Tanpa Seasoning</span>
+                        @endif
+                    </span>
+                </div>
                 <div class="hpd-kv-row"><span class="hpd-kv-k">Tanggal Pengemasan</span><span class="hpd-kv-v">{{ $tglFmt }}</span></div>
                 <div class="hpd-kv-row"><span class="hpd-kv-k">Shift &amp; Leader Kemas</span><span class="hpd-kv-v">Shift {{ $hdr->shift ?: '-' }} &bull; {{ $hdr->operator_nama ?: '-' }}</span></div>
                 <div class="hpd-kv-row"><span class="hpd-kv-k">Tiket Produksi Asal (SPK)</span><span class="hpd-kv-v">{{ $hdr->spk_no ?: '-' }}</span></div>
@@ -434,13 +455,31 @@
                     </thead>
                     <tbody>
                         @foreach ($materials as $mIdx => $mat)
+                            @php
+                                $matKat = strtoupper((string) ($mat->kategori_bahan ?? ''));
+                                $matNmUpper = strtoupper((string) ($mat->barang_nm ?? ''));
+                                $isSeasoningMat = in_array($matKat, ['BUMBU', 'SEASONING'], true) || str_contains($matNmUpper, 'SEASONING') || str_contains($matNmUpper, 'BUMBU');
+                            @endphp
                             <tr>
                                 <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $mIdx + 1 }}</td>
                                 <td>
-                                    <div style="font-weight: 600; color: #0f172a;">{{ $mat->barang_nm ?? '-' }}</div>
+                                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                        <span style="font-weight: 600; color: #0f172a;">{{ $mat->barang_nm ?? '-' }}</span>
+                                        @if ($isSeasoningMat)
+                                            <span style="display: inline-flex; align-items: center; padding: 0.1rem 0.45rem; border-radius: 5px; font-size: 0.66rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">Seasoning</span>
+                                        @endif
+                                    </div>
                                     <div style="font-size: 0.72rem; color: #64748b;">{{ $mat->barang_cd ?? '-' }}</div>
                                 </td>
-                                <td style="color: #475569;">{{ $mat->kategori_bahan ?: '-' }}</td>
+                                <td>
+                                    @if ($isSeasoningMat)
+                                        <span style="display: inline-flex; align-items: center; padding: 0.16rem 0.52rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;">Bumbu</span>
+                                    @elseif ($matKat === 'WIP')
+                                        <span style="display: inline-flex; align-items: center; padding: 0.16rem 0.52rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Curah WIP</span>
+                                    @else
+                                        <span style="display: inline-flex; align-items: center; padding: 0.16rem 0.52rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;">{{ $mat->kategori_bahan ?: 'Bahan Kemas' }}</span>
+                                    @endif
+                                </td>
                                 <td style="color: #334155; font-weight: 500;">{{ $mat->batch_no ?: '-' }}</td>
                                 <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                     {{ $fmtNum($mat->qty_aktual) }} {{ $mat->satuan_cd ?: '' }}

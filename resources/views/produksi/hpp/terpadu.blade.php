@@ -337,12 +337,15 @@
                         <th style="width: 25%;">Varian Output Curah</th>
                         <th style="width: 15%;">Batch WIP</th>
                         <th style="width: 12%;" class="text-right">Timbangan Qty</th>
-                        <th style="width: 10%;" class="text-right">Rendemen</th>
+                        <th style="width: 10%;" class="text-right">Porsi</th>
                         <th style="width: 13%;" class="text-right">HPP WIP / Kg</th>
                         <th style="width: 13%;" class="text-right">Total Nilai Curah</th>
                         <th style="width: 12%;" class="text-center">Pengemasan</th>
                     </tr>
                 </thead>
+                @php
+                    $sumOutputQtyKg = (float) collect($outputs_list)->sum('qty_kg');
+                @endphp
                 <tbody>
                     @foreach($outputs_list as $outItem)
                         <tr>
@@ -357,7 +360,12 @@
                                 {{ number_format($outItem['qty_kg'], 2, ',', '.') }} kg
                             </td>
                             <td class="text-right num-val">
-                                {{ number_format($rendemen_persen, 2, ',', '.') }}%
+                                @php
+                                    $outPorsi = $sumOutputQtyKg > 0
+                                        ? round(((float) ($outItem['qty_kg'] ?? 0) / $sumOutputQtyKg) * 100, 2)
+                                        : 0;
+                                @endphp
+                                {{ number_format($outPorsi, 2, ',', '.') }}%
                             </td>
                             <td class="text-right num-val" style="color: #0f172a; font-weight: 700;">
                                 Rp {{ number_format($outItem['hpp_per_kg'], 2, ',', '.') }}

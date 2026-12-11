@@ -100,7 +100,8 @@
             if (
                 linkUrl.pathname.includes('/review') || window.location.pathname.includes('/review') ||
                 linkUrl.pathname.includes('/selisih-produksi-gudang') || window.location.pathname.includes('/selisih-produksi-gudang') ||
-                linkUrl.pathname.includes('/hasil-produksi') || window.location.pathname.includes('/hasil-produksi')
+                linkUrl.pathname.includes('/hasil-produksi') || window.location.pathname.includes('/hasil-produksi') ||
+                linkUrl.pathname.includes('/hpp') || window.location.pathname.includes('/hpp')
             ) {
                 return; // Full browser navigation
             }

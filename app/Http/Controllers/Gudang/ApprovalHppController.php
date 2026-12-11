@@ -215,6 +215,7 @@ class ApprovalHppController extends Controller
             $rows[] = [
                 'produksi_id'         => $rec->produksi_id,
                 'produksi_no'         => $rec->produksi_no,
+                'tgl_iso'             => Carbon::parse($rec->produksi_tgl)->format('Y-m-d'),
                 'tgl_slash'           => Carbon::parse($rec->produksi_tgl)->format('d/m/Y'),
                 'shift_cd'            => strtoupper($rec->shift_cd ?: 'A'),
                 'lini_label'          => $liniLabel,
@@ -226,6 +227,9 @@ class ApprovalHppController extends Controller
                 'total_wip_qty'       => (float) $rec->total_wip_qty,
                 'rendemen_display'    => $rendemenDisplay,
                 'is_hpp_final'        => $isFinal,
+                'biaya_bahan'         => $isFinal ? (float) ($rec->total_bahan_nilai ?? 0) : 0,
+                'biaya_cng'           => $isFinal ? (float) ($rec->cng_nilai ?? 0) : 0,
+                'biaya_tk'            => $isFinal ? (float) ($rec->tk_total_nilai ?? 0) : 0,
                 'biaya_dapur'         => $biayaDapur,
                 'hpp_per_kg'          => $isFinal ? (float) $rec->hpp_per_kg : 0,
                 'revisi_count'        => $revisiCount,
@@ -274,6 +278,69 @@ class ApprovalHppController extends Controller
             'rendemen_mode'        => $rendemenMode,
         ];
 
+        // 4b. Data 2 Grafik Eksekutif (Hanya Dokumen HPP Final agar akurat & tidak menipu)
+        $distinctFinalDates = $finalRows->pluck('tgl_iso')->unique()->count();
+        $isMonthlyTrend = $distinctFinalDates > 31;
+        $trendBuckets = [];
+        foreach ($finalRows->sortBy('tgl_iso') as $fr) {
+            $carbonTgl = Carbon::parse($fr['tgl_iso']);
+            $bucketKey = $isMonthlyTrend ? $carbonTgl->format('Y-m') : $carbonTgl->format('Y-m-d');
+            $bucketLabel = $isMonthlyTrend
+                ? $carbonTgl->translatedFormat('M Y')
+                : $carbonTgl->translatedFormat('d M');
+
+            if (!isset($trendBuckets[$bucketKey])) {
+                $trendBuckets[$bucketKey] = [
+                    'label'  => $bucketLabel,
+                    'biaya'  => 0.0,
+                    'wip_kg' => 0.0,
+                ];
+            }
+            $trendBuckets[$bucketKey]['biaya'] += (float) $fr['biaya_dapur'];
+            $trendBuckets[$bucketKey]['wip_kg'] += (float) $fr['total_wip_qty'];
+        }
+        ksort($trendBuckets);
+
+        $trendLabels = [];
+        $trendBiaya = [];
+        $trendHppKg = [];
+        foreach ($trendBuckets as $tb) {
+            $trendLabels[] = $tb['label'];
+            $trendBiaya[] = round($tb['biaya'], 0);
+            $trendHppKg[] = $tb['wip_kg'] > 0 ? round($tb['biaya'] / $tb['wip_kg'], 0) : 0;
+        }
+
+        $hppTrendChart = [
+            'labels'       => $trendLabels,
+            'biaya'        => $trendBiaya,
+            'hpp_kg'       => $trendHppKg,
+            'mode_badge'   => $isMonthlyTrend ? 'Bulanan' : 'Harian',
+            'unit_label'   => $isMonthlyTrend ? 'bln' : 'hari',
+            'unit_short'   => $isMonthlyTrend ? 'bln' : 'hr',
+            'final_docs'   => $finalRows->count(),
+        ];
+
+        $sumBahan = (float) $finalRows->sum('biaya_bahan');
+        $sumCng = (float) $finalRows->sum('biaya_cng');
+        $sumTk = (float) $finalRows->sum('biaya_tk');
+        if ($sumBahan <= 0 && $totalBiayaDapur > 0) {
+            $sumBahan = max(0, round($totalBiayaDapur - $sumCng - $sumTk, 0));
+        }
+
+        $costComponents = [
+            ['label' => 'Bahan Baku & Penolong', 'value' => round($sumBahan, 0), 'color' => '#2b5b84'],
+            ['label' => 'Energi Gas CNG', 'value' => round($sumCng, 0), 'color' => '#b8864b'],
+            ['label' => 'Tenaga Kerja (BTKL)', 'value' => round($sumTk, 0), 'color' => '#2e7d75'],
+            ['label' => 'Tambahan Biaya Kemas (FG)', 'value' => round($totalTambahanKemas, 0), 'color' => '#6d6a94'],
+        ];
+        $activeCostComponents = array_values(array_filter($costComponents, fn ($c) => $c['value'] > 0));
+        $hppCostChart = [
+            'labels' => array_column($activeCostComponents, 'label'),
+            'values' => array_column($activeCostComponents, 'value'),
+            'colors' => array_column($activeCostComponents, 'color'),
+            'total'  => array_sum(array_column($activeCostComponents, 'value')),
+        ];
+
         // 5. Paginasi bersih
         $currentPage = LengthAwarePaginator::resolveCurrentPage();
         $rowsCollection = collect($rows);
@@ -289,16 +356,18 @@ class ApprovalHppController extends Controller
         );
 
         return view('approval.hpp.index', [
-            'pabrik'   => $pabrik,
-            'preset'   => $preset,
-            'dateFrom' => $dateFrom,
-            'dateTo'   => $dateTo,
-            'lini'     => $lini,
-            'status'   => $status,
-            'search'   => $search,
-            'perPage'  => $perPage,
-            'kpi'      => $kpi,
-            'rows'     => $paginatedRows,
+            'pabrik'        => $pabrik,
+            'preset'        => $preset,
+            'dateFrom'      => $dateFrom,
+            'dateTo'        => $dateTo,
+            'lini'          => $lini,
+            'status'        => $status,
+            'search'        => $search,
+            'perPage'       => $perPage,
+            'kpi'           => $kpi,
+            'hppTrendChart' => $hppTrendChart,
+            'hppCostChart'  => $hppCostChart,
+            'rows'          => $paginatedRows,
         ]);
     }
 

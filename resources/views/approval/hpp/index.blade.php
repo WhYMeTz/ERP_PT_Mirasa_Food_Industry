@@ -95,6 +95,178 @@
     .hp-pabrik-btn:hover { background: #f3f4f6; color: #111827; }
     .hp-pabrik-btn.active { background: #111827; color: #ffffff; }
 
+    /* LAPIS 2: 2 GRAFIK EKSEKUTIF (100% IDENTIK DENGAN HASIL PRODUKSI) */
+    .hp-charts-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+    }
+    @media (max-width: 1024px) {
+        .hp-charts-grid { grid-template-columns: 1fr; }
+    }
+    .hp-chart-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 1rem 1.15rem;
+        display: flex;
+        flex-direction: column;
+    }
+    .hp-chart-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.65rem;
+    }
+    .hp-chart-title {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .hp-chart-sub {
+        font-size: 0.73rem;
+        color: #64748b;
+        margin-top: 0.1rem;
+    }
+    .hp-chart-switch {
+        display: inline-flex;
+        align-items: center;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        padding: 2px;
+        gap: 2px;
+    }
+    .hp-chart-sw-btn {
+        height: 24px;
+        padding: 0 0.6rem;
+        border: none;
+        border-radius: 5px;
+        background: transparent;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.32rem;
+        transition: all 0.14s ease;
+    }
+    .hp-chart-sw-btn:hover { color: #0f172a; }
+    .hp-chart-sw-btn.active {
+        background: #ffffff;
+        color: #0f172a;
+        font-weight: 700;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .hp-sw-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 9999px;
+        flex-shrink: 0;
+    }
+    .hp-chart-canvas-wrap {
+        position: relative;
+        height: 215px;
+        width: 100%;
+    }
+    .hp-donut-layout {
+        display: flex;
+        align-items: center;
+        gap: 1.15rem;
+        height: 215px;
+    }
+    .hp-donut-box {
+        position: relative;
+        width: 158px;
+        height: 158px;
+        flex-shrink: 0;
+    }
+    .hp-donut-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        text-align: center;
+        padding: 0 0.5rem;
+    }
+    .hp-donut-center-val {
+        font-size: 0.9rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.15;
+    }
+    .hp-donut-center-lbl {
+        font-size: 0.66rem;
+        font-weight: 600;
+        color: #64748b;
+        margin-top: 2px;
+    }
+    .hp-donut-legend {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+    }
+    .hp-donut-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.76rem;
+    }
+    .hp-donut-name {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        min-width: 0;
+        color: #334155;
+        font-weight: 500;
+    }
+    .hp-donut-name span:last-child {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .hp-donut-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        flex-shrink: 0;
+    }
+    .hp-donut-val {
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .hp-donut-pct {
+        font-weight: 500;
+        color: #64748b;
+        margin-left: 0.25rem;
+        font-size: 0.7rem;
+    }
+    .hp-chart-empty {
+        height: 215px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #94a3b8;
+        font-size: 0.82rem;
+        background: #f8fafc;
+        border-radius: 8px;
+        border: 1px dashed #e2e8f0;
+        text-align: center;
+        padding: 0 1rem;
+    }
+
     .hp-table-section-head {
         display: flex;
         align-items: center;
@@ -601,6 +773,105 @@
         </div>
     </div>
 
+    {{-- 2B. LAPIS 2: 2 GRAFIK EKSEKUTIF HPP (SERAGAM 100% DENGAN HASIL PRODUKSI) --}}
+    @php
+        $trendCount = count($hppTrendChart['labels'] ?? []);
+        $maxHppKg = $trendCount > 0 ? max($hppTrendChart['hpp_kg']) : 0;
+        $maxHppIdx = $trendCount > 0 ? array_search($maxHppKg, $hppTrendChart['hpp_kg'], true) : false;
+        $maxHppLbl = ($maxHppIdx !== false && isset($hppTrendChart['labels'][$maxHppIdx])) ? $hppTrendChart['labels'][$maxHppIdx] : '-';
+
+        $costCount = count($hppCostChart['labels'] ?? []);
+        $costTotal = (float) ($hppCostChart['total'] ?? 0);
+        if ($costTotal >= 1000000000) {
+            $costCenterTxt = 'Rp ' . number_format($costTotal / 1000000000, 2, ',', '.') . ' M';
+        } elseif ($costTotal >= 1000000) {
+            $costCenterTxt = 'Rp ' . number_format($costTotal / 1000000, 2, ',', '.') . ' Jt';
+        } elseif ($costTotal >= 1000) {
+            $costCenterTxt = 'Rp ' . number_format($costTotal / 1000, 0, ',', '.') . ' Rb';
+        } else {
+            $costCenterTxt = 'Rp ' . number_format($costTotal, 0, ',', '.');
+        }
+    @endphp
+    <div class="hp-charts-grid">
+        {{-- Grafik Kiri: Tren HPP/Kg & Total Biaya --}}
+        <div class="hp-chart-card">
+            <div class="hp-chart-head">
+                <div>
+                    <div class="hp-chart-title">
+                        Tren HPP/Kg &amp; Biaya Pengolahan
+                        <span style="font-size: 0.7rem; font-weight: 600; color: #64748b; background: #f1f5f9; padding: 0.12rem 0.45rem; border-radius: 5px; margin-left: 0.35rem; vertical-align: middle;">{{ $hppTrendChart['mode_badge'] }}</span>
+                    </div>
+                    <div class="hp-chart-sub">
+                        @if ($trendCount > 0)
+                            Rata-rata <strong>Rp {{ number_format($kpi['avg_hpp_kg'], 0, ',', '.') }}/kg</strong> ({{ $hppTrendChart['final_docs'] }} dok final) &bull; Tertinggi <strong>Rp {{ number_format($maxHppKg, 0, ',', '.') }}/kg</strong> ({{ $maxHppLbl }})
+                        @else
+                            Hanya menghitung dokumen berstatus HPP Final &bull; {{ $pabrik }}
+                        @endif
+                    </div>
+                </div>
+                @if ($trendCount > 0)
+                    <div class="hp-chart-switch" id="hppTrendSwitch">
+                        <button type="button" class="hp-chart-sw-btn active" onclick="setHppTrendMode('ALL', this)">Semua</button>
+                        <button type="button" class="hp-chart-sw-btn" onclick="setHppTrendMode('HPP', this)">
+                            <span class="hp-sw-dot" style="background: #2b5b84;"></span>HPP/Kg
+                        </button>
+                        <button type="button" class="hp-chart-sw-btn" onclick="setHppTrendMode('BIAYA', this)">
+                            <span class="hp-sw-dot" style="background: #b8864b;"></span>Total Biaya
+                        </button>
+                    </div>
+                @endif
+            </div>
+            @if ($trendCount > 0)
+                <div class="hp-chart-canvas-wrap"><canvas id="hppChartTrend"></canvas></div>
+            @else
+                <div class="hp-chart-empty">Belum ada dokumen HPP final pada periode ini untuk ditampilkan pada grafik tren.</div>
+            @endif
+        </div>
+
+        {{-- Grafik Kanan: Komposisi Struktur Biaya HPP --}}
+        <div class="hp-chart-card">
+            <div class="hp-chart-head">
+                <div>
+                    <div class="hp-chart-title">Komposisi Struktur Biaya HPP</div>
+                    <div class="hp-chart-sub">
+                        {{ $hppTrendChart['final_docs'] > 0 ? ($hppTrendChart['final_docs'] . ' dokumen HPP final • ' . $pabrik) : ('Proporsi 4 komponen utama • ' . $pabrik) }}
+                    </div>
+                </div>
+            </div>
+            @if ($costCount > 0 && $costTotal > 0)
+                <div class="hp-donut-layout">
+                    <div class="hp-donut-box">
+                        <canvas id="hppChartCost"></canvas>
+                        <div class="hp-donut-center">
+                            <div class="hp-donut-center-val">{{ $costCenterTxt }}</div>
+                            <div class="hp-donut-center-lbl">Total Biaya</div>
+                        </div>
+                    </div>
+                    <div class="hp-donut-legend">
+                        @foreach ($hppCostChart['labels'] as $cIdx => $cLbl)
+                            @php
+                                $cVal = (float) ($hppCostChart['values'][$cIdx] ?? 0);
+                                $cPct = $costTotal > 0 ? round(($cVal / $costTotal) * 100, 1) : 0;
+                                $cCol = $hppCostChart['colors'][$cIdx] ?? '#2b5b84';
+                            @endphp
+                            <div class="hp-donut-row" title="{{ $cLbl }}">
+                                <div class="hp-donut-name">
+                                    <span class="hp-donut-dot" style="background: {{ $cCol }};"></span>
+                                    <span>{{ $cLbl }}</span>
+                                </div>
+                                <div class="hp-donut-val">
+                                    Rp {{ number_format($cVal, 0, ',', '.') }}<span class="hp-donut-pct">({{ number_format($cPct, 1, ',', '.') }}%)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @else
+                <div class="hp-chart-empty">Belum ada komposisi biaya HPP final pada periode ini.</div>
+            @endif
+        </div>
+    </div>
+
     {{-- 3. TABEL REKAPITULASI HPP TERPADU (100% IDENTIK DENGAN HASIL PRODUKSI) --}}
     <div class="macos-content-section">
         <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
@@ -926,6 +1197,182 @@
             document.getElementById('hppDpPopover')?.classList.remove('open');
         }
     });
+
+    // Render 2 Grafik Eksekutif HPP (Chart.js)
+    const hppTrendData = @json($hppTrendChart);
+    const hppCostData = @json($hppCostChart);
+
+    function formatShortRp(val) {
+        const n = Number(val || 0);
+        if (n >= 1000000000) return 'Rp ' + (n / 1000000000).toFixed(1).replace('.', ',') + ' M';
+        if (n >= 1000000) return 'Rp ' + (n / 1000000).toFixed(1).replace('.', ',') + ' Jt';
+        if (n >= 1000) return 'Rp ' + Math.round(n / 1000).toLocaleString('id-ID') + ' Rb';
+        return 'Rp ' + n.toLocaleString('id-ID');
+    }
+
+    function initHppCharts() {
+        if (typeof Chart === 'undefined') return;
+        const trendCanvas = document.getElementById('hppChartTrend');
+        const costCanvas = document.getElementById('hppChartCost');
+        if (trendCanvas) Chart.getChart(trendCanvas)?.destroy();
+        if (costCanvas) Chart.getChart(costCanvas)?.destroy();
+
+        if (trendCanvas && hppTrendData.labels && hppTrendData.labels.length) {
+            const ctx = trendCanvas.getContext('2d');
+            const hppTrendChartObj = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: hppTrendData.labels,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'HPP/Kg',
+                            data: hppTrendData.hpp_kg,
+                            yAxisID: 'yHpp',
+                            borderColor: '#2b5b84',
+                            backgroundColor: 'rgba(43, 91, 132, 0.12)',
+                            fill: false,
+                            cubicInterpolationMode: 'monotone',
+                            tension: 0.35,
+                            borderWidth: 2.3,
+                            pointRadius: 4.5,
+                            pointHoverRadius: 6.5,
+                            pointBackgroundColor: '#ffffff',
+                            pointBorderColor: '#2b5b84',
+                            pointBorderWidth: 2,
+                            order: 1,
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Total Biaya',
+                            data: hppTrendData.biaya,
+                            yAxisID: 'yBiaya',
+                            backgroundColor: 'rgba(184, 134, 75, 0.24)',
+                            borderColor: '#b8864b',
+                            borderWidth: 1.5,
+                            borderRadius: 6,
+                            maxBarThickness: 38,
+                            order: 2,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 650, easing: 'easeOutQuart' },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleColor: '#ffffff',
+                            bodyColor: '#e2e8f0',
+                            padding: 11,
+                            cornerRadius: 9,
+                            callbacks: {
+                                label: (c) => {
+                                    const num = Number(c.raw || 0).toLocaleString('id-ID');
+                                    return c.dataset.label === 'HPP/Kg'
+                                        ? ` HPP/Kg: Rp ${num}/kg`
+                                        : ` Total Biaya: Rp ${num}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { font: { size: 11 }, color: '#64748b' }
+                        },
+                        yHpp: {
+                            type: 'linear',
+                            position: 'left',
+                            beginAtZero: true,
+                            grace: '15%',
+                            grid: { color: '#f1f5f9' },
+                            border: { display: false },
+                            ticks: {
+                                font: { size: 11 },
+                                color: '#2b5b84',
+                                maxTicksLimit: 5,
+                                callback: (v) => `Rp ${Number(v).toLocaleString('id-ID')}`
+                            }
+                        },
+                        yBiaya: {
+                            type: 'linear',
+                            position: 'right',
+                            beginAtZero: true,
+                            grace: '15%',
+                            grid: { drawOnChartArea: false },
+                            border: { display: false },
+                            ticks: {
+                                font: { size: 11 },
+                                color: '#8c6d5a',
+                                maxTicksLimit: 5,
+                                callback: (v) => formatShortRp(v)
+                            }
+                        }
+                    }
+                }
+            });
+
+            window.setHppTrendMode = function (mode, btn) {
+                document.querySelectorAll('#hppTrendSwitch .hp-chart-sw-btn').forEach(b => b.classList.remove('active'));
+                if (btn) btn.classList.add('active');
+                hppTrendChartObj.data.datasets[0].hidden = (mode === 'BIAYA');
+                hppTrendChartObj.data.datasets[1].hidden = (mode === 'HPP');
+                hppTrendChartObj.options.scales.yHpp.display = (mode !== 'BIAYA');
+                hppTrendChartObj.options.scales.yBiaya.display = (mode !== 'HPP');
+                hppTrendChartObj.update();
+            };
+        }
+
+        if (costCanvas && hppCostData.labels && hppCostData.labels.length) {
+            new Chart(costCanvas, {
+                type: 'doughnut',
+                data: {
+                    labels: hppCostData.labels,
+                    datasets: [{
+                        data: hppCostData.values,
+                        backgroundColor: hppCostData.colors,
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        hoverOffset: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '72%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 9,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: (c) => {
+                                    const val = Number(c.raw || 0);
+                                    const pct = hppCostData.total > 0 ? ((val / hppCostData.total) * 100).toFixed(1).replace('.', ',') : '0,0';
+                                    return ` ${c.label}: Rp ${val.toLocaleString('id-ID')} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    if (typeof Chart !== 'undefined') {
+        initHppCharts();
+    } else if (document.getElementById('hppChartTrend') || document.getElementById('hppChartCost')) {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
+        s.onload = initHppCharts;
+        document.head.appendChild(s);
+    }
 })();
 </script>
 @endsection

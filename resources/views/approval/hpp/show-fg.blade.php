@@ -154,7 +154,7 @@
                     @foreach($wipItems as $wip)
                         <tr>
                             <td><strong style="color: #0f172a;">{{ $wip->barang?->barang_nm ?? 'Keripik Curah WIP' }}</strong></td>
-                            <td style="color: #475569;">Keripik Curah (WIP)</td>
+                            <td><span style="display: inline-flex; align-items: center; padding: 0.14rem 0.48rem; border-radius: 5px; font-size: 0.68rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Curah WIP</span></td>
                             <td><code style="font-size: 0.72rem; color: #475569;">{{ $wip->batch_no ?: '-' }}</code></td>
                             <td class="text-right num-val">{{ number_format($wip->qty_aktual, 2, ',', '.') }} {{ $wip->satuan_cd }}</td>
                             <td class="text-right num-val">Rp {{ number_format($wip->harga_satuan, 0, ',', '.') }}</td>
@@ -162,9 +162,25 @@
                         </tr>
                     @endforeach
                     @foreach($kemasanItems as $kem)
+                        @php
+                            $kemKat = strtoupper((string) ($kem->kategori_bahan ?? ''));
+                            $kemNmUpper = strtoupper((string) ($kem->barang?->barang_nm ?? ''));
+                            $isSeasoningKem = in_array($kemKat, ['BUMBU', 'SEASONING'], true) || str_contains($kemNmUpper, 'SEASONING') || str_contains($kemNmUpper, 'BUMBU');
+                        @endphp
                         <tr>
-                            <td><strong style="color: #0f172a;">{{ $kem->barang?->barang_nm ?? 'Bahan Kemas' }}</strong></td>
-                            <td style="color: #475569;">{{ strtoupper($kem->kategori_bahan) === 'BUMBU' ? 'Bumbu' : 'Bahan Kemas' }}</td>
+                            <td>
+                                <strong style="color: #0f172a;">{{ $kem->barang?->barang_nm ?? 'Bahan Kemas' }}</strong>
+                                @if($isSeasoningKem)
+                                    <span style="display: inline-flex; align-items: center; padding: 0.08rem 0.42rem; border-radius: 5px; font-size: 0.65rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; margin-left: 0.35rem; vertical-align: middle;">Seasoning</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($isSeasoningKem)
+                                    <span style="display: inline-flex; align-items: center; padding: 0.14rem 0.48rem; border-radius: 5px; font-size: 0.68rem; font-weight: 600; background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;">Bumbu</span>
+                                @else
+                                    <span style="display: inline-flex; align-items: center; padding: 0.14rem 0.48rem; border-radius: 5px; font-size: 0.68rem; font-weight: 600; background: #f8fafc; color: #475569; border: 1px solid #e2e8f0;">Bahan Kemas</span>
+                                @endif
+                            </td>
                             <td><code style="font-size: 0.72rem; color: #475569;">{{ $kem->batch_no ?: '-' }}</code></td>
                             <td class="text-right num-val">{{ number_format($kem->qty_aktual, 2, ',', '.') }} {{ $kem->satuan_cd }}</td>
                             <td class="text-right num-val">Rp {{ number_format($kem->harga_satuan, 0, ',', '.') }}</td>

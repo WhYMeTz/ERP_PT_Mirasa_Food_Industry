@@ -8,6 +8,9 @@
 @endpush
 
 @php
+    $isEdit = isset($hutang);
+    $mainGasDtl = $isEdit ? $hutang->details->first(fn($d) => !str_starts_with((string) $d->deskripsi, '[REKONSILIASI]')) : null;
+
     try {
         $periodeLabel = \Carbon\Carbon::createFromFormat('Y-m', $periode)->translatedFormat('M Y');
     } catch (\Throwable $e) {
@@ -29,7 +32,7 @@
     })->values();
 
     $selectedPabrik = old('lokasi_pabrik', $pabrik ?? 'MFI');
-    $oldSupplierId = old('supplier_id');
+    $oldSupplierId = old('supplier_id', $isEdit ? $hutang->supplier_id : null);
     $initialSupplier = null;
     if ($oldSupplierId) {
         $initialSupplier = $suppliers->firstWhere('supplier_id', $oldSupplierId);
@@ -39,7 +42,10 @@
 
     $initialSupplierId = $initialSupplier?->supplier_id ?? '';
     $initialSupplierLabel = $initialSupplier ? ($initialSupplier->supplier_nm ?? '') : '';
-    $initialTopHari = (int) old('top_hari', $initialSupplier ? ($initialSupplier->top_hari ?? 14) : 14);
+    $editTopHari = ($isEdit && $hutang->tgl_tagihan && $hutang->tgl_jatuh_tempo)
+        ? max(0, \Carbon\Carbon::parse($hutang->tgl_tagihan)->diffInDays(\Carbon\Carbon::parse($hutang->tgl_jatuh_tempo), false))
+        : ($initialSupplier ? ($initialSupplier->top_hari ?? 14) : 14);
+    $initialTopHari = (int) old('top_hari', $editTopHari);
 
     $defaultTarifUsd = ($gasSummary['avg_tarif_usd'] ?? 0) > 0
         ? (float) $gasSummary['avg_tarif_usd']
@@ -56,23 +62,51 @@
     $defaultPpnObj = $ppnOptions->firstWhere('is_default', true)
         ?? $ppnOptions->first(fn ($p) => (float) $p->tarif_persen === 11.0)
         ?? $ppnOptions->first();
-    $selectedPpnPajakId = (string) old('ppn_pajak_id', $defaultPpnObj?->pajak_id ?? 'NON_PPN');
-    $selectedPphPajakId = (string) old('pph_pajak_id', 'NON_PPH');
+
+    $editPpnTipe = $isEdit ? ($mainGasDtl?->ppn_tipe ?? 'NON_PPN') : null;
+    $editPpnId = $isEdit
+        ? (is_numeric($editPpnTipe) ? (string) $editPpnTipe : ($editPpnTipe === 'NON_PPN' ? 'NON_PPN' : ($defaultPpnObj?->pajak_id ?? 'NON_PPN')))
+        : ($defaultPpnObj?->pajak_id ?? 'NON_PPN');
+    $selectedPpnPajakId = (string) old('ppn_pajak_id', $editPpnId);
+
+    $editPphId = 'NON_PPH';
+    if ($isEdit && !empty($hutang->pph_jenis) && $hutang->pph_jenis !== 'NON_PPH') {
+        $matchedPph = $pphOptions->firstWhere('pajak_cd', $hutang->pph_jenis);
+        $editPphId = $matchedPph ? (string) $matchedPph->pajak_id : 'NON_PPH';
+    }
+    $selectedPphPajakId = (string) old('pph_pajak_id', $editPphId);
+
+    $initDppVendor = old('dpp_vendor', $isEdit ? round((float) $hutang->total_bruto) : round($gasSummary['estimasi_biaya']));
+    $initTotalTagihan = old('total_tagihan', $isEdit ? round((float) $hutang->total_tagihan) : round($gasSummary['estimasi_biaya']));
+    $initTglTagihan = old('tgl_tagihan', $isEdit && $hutang->tgl_tagihan ? $hutang->tgl_tagihan->format('Y-m-d') : date('Y-m-d'));
+    $initTglTempo = old('tgl_jatuh_tempo', $isEdit && $hutang->tgl_jatuh_tempo ? $hutang->tgl_jatuh_tempo->format('Y-m-d') : date('Y-m-d', strtotime('+' . $initialTopHari . ' days')));
 @endphp
 
 @section('content')
 <div class="gas-page-container">
-    {{-- 1. HEADER WORKSTATION + LIVE KPI BAR --}}
+    {{-- 1. BREADCRUMB --}}
+    <nav class="erp-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('keuangan.hutang.index') }}">Keuangan</a>
+        <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
+        <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
+        <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
+        <span class="erp-breadcrumb-current">{{ $isEdit ? 'Edit' : 'Baru' }}</span>
+    </nav>
+
+    {{-- 2. HEADER WORKSTATION + LIVE KPI BAR --}}
     <div class="erp-form-header-row">
         <div class="erp-header-title-group">
-            <nav class="erp-breadcrumb" aria-label="Breadcrumb">
-                <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
-                <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
-                <span class="erp-breadcrumb-current">Tagihan Gas Bulanan</span>
-            </nav>
             <div class="erp-page-title-wrap">
-                <h1 class="erp-page-title">Tagihan Gas Bulanan (CNG)</h1>
-                <span class="erp-status-pill">{{ $periodeLabel }}</span>
+                <a href="{{ route('keuangan.hutang.index') }}"
+                   class="erp-back-link"
+                   aria-label="Kembali ke daftar faktur pembelian">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1 class="erp-page-title">{{ $isEdit ? 'Edit Tagihan Gas Bulanan (CNG)' : 'Tagihan Gas Bulanan (CNG)' }}</h1>
+                <span class="erp-pill-badge">{{ strtoupper(\Carbon\Carbon::parse($periode . '-01')->translatedFormat('M Y')) }}</span>
+                <span class="erp-pill-badge erp-pill-code" title="Nomor Faktur Pembelian">{{ $isEdit ? $hutang->hutang_no : ($previewHutangNo ?? 'FP-NEW') }}</span>
                 <div id="gasDraftBadge" class="gas-draft-badge is-hidden" title="Perubahan formulir otomatis disimpan ke browser">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
@@ -90,7 +124,7 @@
                 <div>
                     <div class="erp-header-bar-label">ESTIMASI TOTAL TAGIHAN</div>
                     <div class="erp-header-bar-val tabular-nums" id="headerTotalTagihanDisplay">
-                        Rp {{ number_format(old('total_tagihan', round($gasSummary['estimasi_biaya'])), 0, ',', '.') }}
+                        Rp {{ number_format((float) $initTotalTagihan, 0, ',', '.') }}
                     </div>
                 </div>
                 <div class="erp-header-bar-divider" aria-hidden="true"></div>
@@ -99,13 +133,6 @@
                     <div class="erp-header-bar-item-count tabular-nums" id="headerSelisihStatusDisplay">Rp 0</div>
                 </div>
             </div>
-
-            <a href="{{ route('keuangan.hutang.index') }}" class="btn-gas-back">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-                <span>Daftar Faktur</span>
-            </a>
         </div>
     </div>
 
@@ -144,8 +171,11 @@
         </div>
     </div>
 
-    <form action="{{ route('keuangan.hutang.store_gas') }}" method="POST" id="formTagihanGas" autocomplete="off" novalidate>
+    <form action="{{ $isEdit ? route('keuangan.hutang.update', $hutang->hutang_id) : route('keuangan.hutang.store_gas') }}" method="POST" id="formTagihanGas" enctype="multipart/form-data" autocomplete="off" novalidate>
         @csrf
+        @if ($isEdit)
+            @method('PUT')
+        @endif
 
         {{-- 2. CARD 1: INFORMASI DOKUMEN (GRID 4 KOLOM x 2 BARIS) --}}
         <div class="ws-card">
@@ -235,7 +265,7 @@
                     <input type="date"
                            name="tgl_tagihan"
                            id="inputTglTagihan"
-                           value="{{ old('tgl_tagihan', date('Y-m-d')) }}"
+                           value="{{ $initTglTagihan }}"
                            class="po-field-input tabular-nums"
                            required>
                 </div>
@@ -248,7 +278,7 @@
                     <input type="text"
                            name="no_faktur_supplier"
                            id="inputNoFaktur"
-                           value="{{ old('no_faktur_supplier') }}"
+                           value="{{ old('no_faktur_supplier', $isEdit ? $hutang->no_faktur_supplier : '') }}"
                            placeholder="INV/PGN/2026/XI/0091"
                            class="po-field-input ws-mono tabular-nums"
                            autocomplete="off">
@@ -261,7 +291,7 @@
                     <input type="text"
                            name="no_surat_jalan_supplier"
                            id="inputNoSuratJalan"
-                           value="{{ old('no_surat_jalan_supplier') }}"
+                           value="{{ old('no_surat_jalan_supplier', $isEdit ? $hutang->no_surat_jalan_supplier : '') }}"
                            placeholder="CNG-MFI-160"
                            class="po-field-input ws-mono tabular-nums"
                            autocomplete="off">
@@ -274,7 +304,7 @@
                     <input type="text"
                            name="no_faktur_pajak"
                            id="inputNoFakturPajak"
-                           value="{{ old('no_faktur_pajak') }}"
+                           value="{{ old('no_faktur_pajak', $isEdit ? $hutang->no_faktur_pajak : '') }}"
                            placeholder="08002600069060416"
                            class="po-field-input ws-mono tabular-nums"
                            autocomplete="off">
@@ -300,7 +330,7 @@
                         <input type="date"
                                name="tgl_jatuh_tempo"
                                id="inputTglJatuhTempo"
-                               value="{{ old('tgl_jatuh_tempo', date('Y-m-d', strtotime('+' . $initialTopHari . ' days'))) }}"
+                               value="{{ $initTglTempo }}"
                                class="po-field-input tabular-nums"
                                required>
                     </div>
@@ -346,7 +376,7 @@
                                min="0"
                                name="cng_mmbtu_vendor"
                                id="inputMmbtuVendor"
-                               value="{{ old('cng_mmbtu_vendor', $gasSummary['total_cng_mmbtu']) }}"
+                               value="{{ old('cng_mmbtu_vendor', $isEdit && $mainGasDtl ? (float) $mainGasDtl->qty : $gasSummary['total_cng_mmbtu']) }}"
                                class="po-field-input gas-input-with-suffix-wide gas-input-num tabular-nums"
                                placeholder="0.0000"
                                required>
@@ -447,7 +477,7 @@
                         <input type="hidden"
                                name="dpp_vendor"
                                id="inputDppVendor"
-                               value="{{ old('dpp_vendor', round($gasSummary['estimasi_biaya'])) }}">
+                               value="{{ $initDppVendor }}">
                     </div>
                 </div>
 
@@ -510,7 +540,35 @@
                               id="inputCatatan"
                               rows="3"
                               class="ws-textarea"
-                              placeholder="Catatan termin pembayaran, nomor referensi, atau keterangan meteran...">{{ old('catatan', "Tagihan Utilitas Gas Periode {$periode}") }}</textarea>
+                              placeholder="Catatan termin pembayaran, nomor referensi, atau keterangan meteran...">{{ old('catatan', $isEdit ? $hutang->catatan : "Tagihan Utilitas Gas Periode {$periode}") }}</textarea>
+                </div>
+
+                {{-- Lampiran Dokumen Pendukung --}}
+                <div class="po-notes-card">
+                    <div class="ws-lampiran-header">
+                        <label for="lampiranGasInput" class="po-field-label ws-mb-0">
+                            Lampiran Dokumen (Invoice / Faktur Pajak / SJ)
+                        </label>
+                        <span class="ws-field-hint">PDF / JPG / PNG, maks. 5 MB</span>
+                    </div>
+                    <input type="file"
+                           name="lampiran"
+                           id="lampiranGasInput"
+                           accept=".pdf,.jpg,.jpeg,.png"
+                           class="po-field-input ws-file-input">
+                    @if (!empty($isEdit) && !empty($hutang?->lampiran_path))
+                        <input type="hidden" name="remove_lampiran" id="inputRemoveLampiran" value="0">
+                        <div class="ws-lampiran-existing" id="existingLampiranBox">
+                            <span>File saat ini:</span>
+                            <a href="{{ asset('storage/' . $hutang->lampiran_path) }}" target="_blank" rel="noopener" id="existingLampiranLink" class="ws-lampiran-link">
+                                Lihat Lampiran Saat Ini
+                            </a>
+                            <span id="lampiranRemoveBadge" class="ws-lampiran-remove-badge is-hidden">Akan dihapus</span>
+                            <button type="button" id="btnRemoveLampiran" class="ws-lampiran-remove-btn">
+                                Hapus Lampiran
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -535,7 +593,7 @@
                                    max="100"
                                    name="diskon_persen"
                                    id="inputDiskonPersen"
-                                   value="{{ old('diskon_persen', 0) }}"
+                                   value="{{ old('diskon_persen', $isEdit && $mainGasDtl ? (float) $mainGasDtl->diskon_persen : 0) }}"
                                    class="po-field-input ws-input-compact ws-num-input tabular-nums"
                                    placeholder="0">
                             <span class="ws-pct-sym">%</span>
@@ -543,7 +601,7 @@
                         <input type="hidden"
                                name="total_diskon"
                                id="inputTotalDiskon"
-                               value="{{ old('total_diskon', 0) }}">
+                               value="{{ old('total_diskon', $isEdit ? (float) $hutang->total_diskon : 0) }}">
                     </div>
                     <span id="diskonNominalHint" class="ws-fin-val tabular-nums">- Rp 0</span>
                 </div>
@@ -554,13 +612,13 @@
                         <div class="gas-inline-money">
                             <input type="text"
                                    id="inputPotonganDisplay"
-                                   value="{{ (float) old('total_potongan_item', 0) > 0 ? number_format((float) old('total_potongan_item', 0), 0, ',', '.') : '0' }}"
+                                   value="{{ (float) old('total_potongan_item', $isEdit ? $hutang->total_potongan_item : 0) > 0 ? number_format((float) old('total_potongan_item', $isEdit ? $hutang->total_potongan_item : 0), 0, ',', '.') : '0' }}"
                                    class="po-field-input ws-input-compact ws-input-potongan ws-num-input tabular-nums"
                                    placeholder="0">
                             <input type="hidden"
                                    name="total_potongan_item"
                                    id="inputTotalPotonganItem"
-                                   value="{{ old('total_potongan_item', 0) }}">
+                                   value="{{ old('total_potongan_item', $isEdit ? (float) $hutang->total_potongan_item : 0) }}">
                         </div>
                     </div>
                     <span id="summaryPotonganVal" class="ws-fin-val tabular-nums">- Rp 0</span>
@@ -599,7 +657,7 @@
                         </select>
                         <input type="hidden" name="ppn_persen" id="inputPpnPersen" value="{{ old('ppn_persen', 11) }}">
                         <input type="hidden" name="ppn_mode" id="inputPpnMode" value="{{ old('ppn_mode', '11') }}">
-                        <input type="hidden" name="total_ppn" id="inputTotalPpn" value="{{ old('total_ppn', 0) }}">
+                        <input type="hidden" name="total_ppn" id="inputTotalPpn" value="{{ old('total_ppn', $isEdit ? (float) $hutang->total_ppn : 0) }}">
                     </div>
                     <span id="summaryTotalPpn" class="ws-fin-val tabular-nums">{{ (float) old('total_ppn', 0) > 0 ? '+ Rp ' . number_format((float) old('total_ppn', 0), 0, ',', '.') : '+ Rp 0' }}</span>
                 </div>
@@ -628,9 +686,9 @@
                                 </option>
                             @endforeach
                         </select>
-                        <input type="hidden" name="pph_persen" id="inputPphPersen" value="{{ old('pph_persen', 0) }}">
-                        <input type="hidden" name="pph_jenis" id="inputPphJenis" value="{{ old('pph_jenis', 'NON_PPH') }}">
-                        <input type="hidden" name="total_pph" id="inputTotalPph" value="{{ old('total_pph', 0) }}">
+                        <input type="hidden" name="pph_persen" id="inputPphPersen" value="{{ old('pph_persen', $isEdit ? (float) $hutang->pph_persen : 0) }}">
+                        <input type="hidden" name="pph_jenis" id="inputPphJenis" value="{{ old('pph_jenis', $isEdit ? ($hutang->pph_jenis ?: 'NON_PPH') : 'NON_PPH') }}">
+                        <input type="hidden" name="total_pph" id="inputTotalPph" value="{{ old('total_pph', $isEdit ? (float) $hutang->total_pph : 0) }}">
                     </div>
                     <span id="summaryTotalPph" class="ws-fin-val tabular-nums">{{ (float) old('total_pph', 0) > 0 ? '- Rp ' . number_format((float) old('total_pph', 0), 0, ',', '.') : '- Rp 0' }}</span>
                 </div>
@@ -642,21 +700,21 @@
                         <span class="ws-grand-sub">Termasuk Pajak &amp; Diskon</span>
                     </div>
                     <div class="po-grand-total-val tabular-nums" id="totalTagihanDisplay">
-                        Rp {{ number_format(old('total_tagihan', round($gasSummary['estimasi_biaya'])), 0, ',', '.') }}
+                        Rp {{ number_format((float) $initTotalTagihan, 0, ',', '.') }}
                     </div>
                     <input type="hidden"
                            name="total_tagihan"
                            id="inputTotalTagihan"
-                           value="{{ old('total_tagihan', round($gasSummary['estimasi_biaya'])) }}">
+                           value="{{ $initTotalTagihan }}">
                 </div>
 
                 {{-- Action Bar --}}
                 <div class="po-action-bar">
-                    <a href="{{ route('keuangan.hutang.index') }}" class="ws-btn-cancel">
+                    <a href="{{ $isEdit ? route('keuangan.hutang.show', $hutang->hutang_id) : route('keuangan.hutang.index') }}" class="ws-btn-cancel">
                         Batal
                     </a>
                     <button type="button" class="ws-btn-submit" onclick="openModalConfirmGas()">
-                        Simpan Tagihan Gas
+                        {{ $isEdit ? 'Simpan Perubahan Draft' : 'Simpan Tagihan Gas' }}
                     </button>
                 </div>
             </div>
@@ -685,7 +743,8 @@
             createGasUrl: '{{ route('keuangan.hutang.create_gas') }}',
             periodeBulan: '{{ $periode }}',
             lokasiPabrik: '{{ $selectedPabrik }}',
-            hasOldServerInput: {{ ($errors->any() || old('supplier_id') || old('no_faktur_supplier') || old('dpp_vendor')) ? 'true' : 'false' }},
+            isEditMode: {{ $isEdit ? 'true' : 'false' }},
+            hasOldServerInput: {{ ($isEdit || $errors->any() || old('supplier_id') || old('no_faktur_supplier') || old('dpp_vendor')) ? 'true' : 'false' }},
             baseUrl: '{{ url('') }}',
             suppliers: @json($suppliersList)
         };

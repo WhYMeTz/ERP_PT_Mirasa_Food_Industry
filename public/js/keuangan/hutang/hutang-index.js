@@ -440,6 +440,13 @@ async function loadHutangTableAjax(targetUrl, updateHistory = true) {
     const displayUrl = new URL(targetUrl, window.location.origin);
     displayUrl.searchParams.delete('ajax');
 
+    const exportBtn = document.getElementById('btnExportHutangCsv');
+    if (exportBtn) {
+        const exportBase = exportBtn.getAttribute('href').split('?')[0];
+        const exportQuery = displayUrl.searchParams.toString();
+        exportBtn.setAttribute('href', exportQuery ? `${exportBase}?${exportQuery}` : exportBase);
+    }
+
     tableSection.style.opacity = '0.55';
     tableSection.style.pointerEvents = 'none';
 
@@ -724,6 +731,15 @@ function initHutangAjaxFilter() {
     });
 }
 
+function closeAllActionDropdowns() {
+    document.querySelectorAll('.action-dropdown-menu').forEach(m => {
+        m.style.display = 'none';
+    });
+    document.querySelectorAll('.btn-action-trigger').forEach(b => {
+        b.classList.remove('active');
+    });
+}
+
 /**
  * Toggle Smart Action Dropdown dengan posisi fixed (anti terpotong table overflow)
  */
@@ -738,12 +754,7 @@ function toggleSmartActionDropdown(button, event, menuId) {
     const isVisible = menu.style.display === 'block';
 
     // Tutup menu lain yang sedang terbuka
-    document.querySelectorAll('.action-dropdown-menu').forEach(m => {
-        m.style.display = 'none';
-    });
-    document.querySelectorAll('.btn-action-trigger').forEach(b => {
-        b.classList.remove('active');
-    });
+    closeAllActionDropdowns();
 
     if (!isVisible) {
         const rect = button.getBoundingClientRect();
@@ -764,11 +775,34 @@ function toggleSmartActionDropdown(button, event, menuId) {
 }
 
 /**
- * Buka Modal Pembatalan Tagihan
+ * Buka Modal Pembatalan / Hapus Tagihan
  */
-function openDeleteHutangModal(hutangId, hutangNo, totalTagihan) {
+function openDeleteHutangModal(hutangId, hutangNo, totalTagihan, statusCd) {
     const modal = document.getElementById('modalDeleteHutang');
     if (!modal) return;
+
+    const isDraft = (statusCd || 'POSTED').toUpperCase() === 'DRAFT';
+    const titleEl = document.getElementById('deleteHutangModalTitle');
+    const subtitleEl = document.getElementById('deleteHutangModalSubtitle');
+    const impactEl = document.getElementById('deleteHutangImpactBox');
+    const submitBtn = document.getElementById('btnSubmitDeleteHutang');
+
+    if (titleEl) {
+        titleEl.textContent = isDraft ? 'Hapus Draft Faktur Pembelian' : 'Batalkan / Void Faktur Pembelian';
+    }
+    if (subtitleEl) {
+        subtitleEl.textContent = isDraft
+            ? 'Tindakan Kritis • Draft Belum Terposting'
+            : 'Tindakan Kritis • Jurnal Pembalik Otomatis';
+    }
+    if (impactEl) {
+        impactEl.innerHTML = isDraft
+            ? '<strong>Dampak Operasional:</strong> Draft faktur akan dihapus permanen dari sistem dan GRN terkait akan dikembalikan ke antrean belum ditagihkan. Tindakan ini <strong>tidak dapat dibatalkan</strong>.'
+            : '<strong>Dampak Akuntansi &amp; Operasional:</strong> Faktur ini sudah terposting ke Jurnal Umum. Pembatalan akan membuat <strong>jurnal pembalik otomatis</strong> dan mengembalikan GRN terkait ke antrean belum ditagihkan. Tindakan ini <strong>tidak dapat dibatalkan</strong>.';
+    }
+    if (submitBtn) {
+        submitBtn.textContent = isDraft ? 'Ya, Hapus Draft' : 'Ya, Batalkan / Void Faktur';
+    }
 
     document.getElementById('deleteHutangNoText').textContent = hutangNo;
     document.getElementById('deleteHutangValText').textContent = totalTagihan;

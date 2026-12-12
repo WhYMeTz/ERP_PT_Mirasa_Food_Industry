@@ -14,6 +14,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Carbon\Carbon;
 use Exception;
 
@@ -67,8 +69,82 @@ class HutangController extends Controller
         $kasBanks = $this->kasBankService->getAllKasBank();
         $unbilledGrnList = collect($this->hutangService->getUnbilledGrnList());
         $unbilledGasPeriods = $this->hutangService->getUnbilledGasPeriods();
+        $agingSummary = $this->hutangService->getApAgingSummary($filters);
 
-        return view('keuangan.hutang.index', compact('hutangList', 'perPage', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList', 'unbilledGasPeriods'));
+        return view('keuangan.hutang.index', compact('hutangList', 'perPage', 'metrics', 'countDraft', 'countPosted', 'suppliers', 'kasBanks', 'filters', 'unbilledGrnList', 'unbilledGasPeriods', 'agingSummary'));
+    }
+
+    /**
+     * Export daftar faktur pembelian ke format CSV UTF-8 BOM (terbuka rapi di Excel).
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = [
+            'status_pembayaran' => $request->input('status_pembayaran', $request->input('status')),
+            'status_cd'         => $request->input('status_cd'),
+            'supplier_id'       => $request->input('supplier_id'),
+            'tipe_hutang'       => $request->input('tipe_hutang'),
+            'status_pajak'      => $request->input('status_pajak'),
+            'search'            => $request->input('search'),
+            'tgl_dari'          => $request->input('tgl_dari', $request->input('start_date')),
+            'tgl_sampai'        => $request->input('tgl_sampai', $request->input('end_date')),
+            'tgl_mulai'         => $request->input('tgl_mulai'),
+            'tgl_selesai'       => $request->input('tgl_selesai'),
+        ];
+
+        $rows = $this->hutangService->getAllForExport($filters);
+        $filename = 'Daftar_Hutang_Pembelian_' . date('Ymd_His') . '.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'No',
+                'No. Dokumen',
+                'No. Faktur Supplier',
+                'No. PO',
+                'Supplier',
+                'Tipe',
+                'Tgl Faktur',
+                'Jatuh Tempo',
+                'Umur Hutang (Aging Bucket)',
+                'Status Dokumen',
+                'Status Pembayaran',
+                'Total Tagihan',
+                'Total Dibayar',
+                'Sisa Hutang',
+            ]);
+
+            foreach ($rows as $idx => $row) {
+                $tipeLabel = match ($row->tipe_hutang) {
+                    'GAS_UTILITAS'     => 'Gas Utilitas',
+                    'OPERASIONAL_UMUM' => 'Operasional',
+                    default            => 'Pembelian Bahan',
+                };
+
+                fputcsv($handle, [
+                    $idx + 1,
+                    $row->hutang_no,
+                    $row->no_faktur_supplier ?: '-',
+                    $row->po_no ?: '-',
+                    $row->supplier?->supplier_nm ?: 'Operasional Pabrik',
+                    $tipeLabel,
+                    $row->tgl_tagihan ? Carbon::parse($row->tgl_tagihan)->format('Y-m-d') : '-',
+                    $row->tgl_jatuh_tempo ? Carbon::parse($row->tgl_jatuh_tempo)->format('Y-m-d') : '-',
+                    $this->hutangService->resolveAgingBucket($row),
+                    $row->status_cd ?: 'DRAFT',
+                    $row->status_pembayaran ?: 'BELUM_LUNAS',
+                    number_format((float) $row->total_tagihan, 2, '.', ''),
+                    number_format((float) $row->total_dibayar, 2, '.', ''),
+                    number_format((float) $row->sisa_hutang, 2, '.', ''),
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     /**
@@ -98,9 +174,11 @@ class HutangController extends Controller
 
         $unbilledGrn = [];
         $uncreditedReturs = [];
+        $initialDpBalance = 0.0;
         if ($selectedSupplierId) {
             $unbilledGrn = $this->hutangService->getUnbilledGrnList((int) $selectedSupplierId);
             $uncreditedReturs = $this->hutangService->getUncreditedReturList((int) $selectedSupplierId);
+            $initialDpBalance = $this->hutangService->getAvailableSupplierDpBalance((int) $selectedSupplierId);
         }
 
         $pajakList = MstPajak::active()
@@ -109,7 +187,50 @@ class HutangController extends Controller
             ->orderBy('pajak_nm')
             ->get();
 
-        return view('keuangan.hutang.create', compact('suppliers', 'gudangs', 'selectedSupplierId', 'preselectedTerimaIds', 'unbilledGrn', 'unbilledSupplierSummary', 'pajakList', 'uncreditedReturs'));
+        $previewHutangNo = $this->hutangService->generateHutangNo('MFI');
+
+        return view('keuangan.hutang.create', compact('suppliers', 'gudangs', 'selectedSupplierId', 'preselectedTerimaIds', 'unbilledGrn', 'unbilledSupplierSummary', 'pajakList', 'uncreditedReturs', 'initialDpBalance', 'previewHutangNo'));
+    }
+
+    private function normalizeDecimalInputs(Request $request): void
+    {
+        $input = $request->all();
+        $headerDecimalKeys = [
+            'biaya_ongkir',
+            'tonase_kg',
+            'ongkir_tarif_per_kg',
+            'uang_muka_nominal',
+            'total_potongan_retur',
+            'total_potongan_item',
+            'total_diskon',
+            'diskon_persen',
+            'pph_persen',
+            'total_pph',
+            'ppn_persen',
+            'total_ppn',
+            'dpp_vendor',
+            'cng_mmbtu_vendor',
+            'cng_nm3_vendor',
+            'kurs_jisdor',
+            'tarif_usd',
+            'total_tagihan',
+        ];
+        foreach ($headerDecimalKeys as $key) {
+            if (isset($input[$key])) {
+                $input[$key] = str_replace(',', '.', (string) $input[$key]);
+            }
+        }
+        if (isset($input['items']) && is_array($input['items'])) {
+            $itemDecimalKeys = ['harga_satuan', 'qty', 'diskon_persen', 'diskon_nominal', 'potongan_nominal', 'ppn_nominal', 'dpp_nominal'];
+            foreach ($input['items'] as $idx => $item) {
+                foreach ($itemDecimalKeys as $iKey) {
+                    if (isset($item[$iKey])) {
+                        $input['items'][$idx][$iKey] = str_replace(',', '.', (string) $item[$iKey]);
+                    }
+                }
+            }
+        }
+        $request->merge($input);
     }
 
     /**
@@ -117,55 +238,7 @@ class HutangController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // Normalisasi format desimal jika ada koma yang terkirim dari browser
-        $input = $request->all();
-        if (isset($input['biaya_ongkir'])) {
-            $input['biaya_ongkir'] = str_replace(',', '.', (string)$input['biaya_ongkir']);
-        }
-        if (isset($input['tonase_kg'])) {
-            $input['tonase_kg'] = str_replace(',', '.', (string)$input['tonase_kg']);
-        }
-        if (isset($input['ongkir_tarif_per_kg'])) {
-            $input['ongkir_tarif_per_kg'] = str_replace(',', '.', (string)$input['ongkir_tarif_per_kg']);
-        }
-        if (isset($input['uang_muka_nominal'])) {
-            $input['uang_muka_nominal'] = str_replace(',', '.', (string)$input['uang_muka_nominal']);
-        }
-        if (isset($input['total_potongan_retur'])) {
-            $input['total_potongan_retur'] = str_replace(',', '.', (string)$input['total_potongan_retur']);
-        }
-        if (isset($input['pph_persen'])) {
-            $input['pph_persen'] = str_replace(',', '.', (string)$input['pph_persen']);
-        }
-        if (isset($input['total_pph'])) {
-            $input['total_pph'] = str_replace(',', '.', (string)$input['total_pph']);
-        }
-        if (isset($input['items']) && is_array($input['items'])) {
-            foreach ($input['items'] as $idx => $item) {
-                if (isset($item['harga_satuan'])) {
-                    $input['items'][$idx]['harga_satuan'] = str_replace(',', '.', (string)$item['harga_satuan']);
-                }
-                if (isset($item['qty'])) {
-                    $input['items'][$idx]['qty'] = str_replace(',', '.', (string)$item['qty']);
-                }
-                if (isset($item['diskon_persen'])) {
-                    $input['items'][$idx]['diskon_persen'] = str_replace(',', '.', (string)$item['diskon_persen']);
-                }
-                if (isset($item['diskon_nominal'])) {
-                    $input['items'][$idx]['diskon_nominal'] = str_replace(',', '.', (string)$item['diskon_nominal']);
-                }
-                if (isset($item['potongan_nominal'])) {
-                    $input['items'][$idx]['potongan_nominal'] = str_replace(',', '.', (string)$item['potongan_nominal']);
-                }
-                if (isset($item['ppn_nominal'])) {
-                    $input['items'][$idx]['ppn_nominal'] = str_replace(',', '.', (string)$item['ppn_nominal']);
-                }
-                if (isset($item['dpp_nominal'])) {
-                    $input['items'][$idx]['dpp_nominal'] = str_replace(',', '.', (string)$item['dpp_nominal']);
-                }
-            }
-        }
-        $request->merge($input);
+        $this->normalizeDecimalInputs($request);
 
         $request->validate([
             'supplier_id'              => 'required|exists:mst_supplier,supplier_id',
@@ -188,14 +261,19 @@ class HutangController extends Controller
             'items.*.barang_id'        => 'nullable|exists:mst_barang,barang_id',
             'items.*.qty'              => 'required|numeric|min:0.0001',
             'items.*.harga_satuan'     => 'required|numeric|min:0',
+            'lampiran'                 => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ], [
             'supplier_id.required'           => 'Silakan pilih rekanan supplier.',
             'items.required'                 => 'Minimal harus ada 1 item barang yang ditagihkan.',
             'tgl_jatuh_tempo.after_or_equal' => 'Tanggal jatuh tempo tidak boleh sebelum tanggal tagihan.',
+            'lampiran.mimes'                 => 'Lampiran harus berformat PDF, JPG, JPEG, atau PNG.',
+            'lampiran.max'                   => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
         try {
-            $hdr = $this->hutangService->createFromGrn($request->all(), Auth::user());
+            $payload = $request->all();
+            $payload['lampiran_file'] = $request->file('lampiran');
+            $hdr = $this->hutangService->createFromGrn($payload, Auth::user());
 
             return redirect()->route('keuangan.hutang.show', $hdr->hutang_id)
                 ->with('success', "Faktur Pembelian {$hdr->hutang_no} berhasil disimpan sebagai DRAFT sebesar Rp " . number_format($hdr->total_tagihan, 0, ',', '.') . " dan menunggu verifikasi Jurnal oleh tim Akuntansi.");
@@ -229,7 +307,9 @@ class HutangController extends Controller
             ->orderBy('pajak_nm')
             ->get();
 
-        return view('keuangan.hutang.create-gas', compact('periode', 'pabrik', 'gasSummary', 'suppliers', 'pajakList'));
+        $previewHutangNo = $this->hutangService->generateHutangNo($pabrik);
+
+        return view('keuangan.hutang.create-gas', compact('periode', 'pabrik', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
     }
 
     /**
@@ -264,10 +344,13 @@ class HutangController extends Controller
             'pph_persen'              => 'nullable|numeric|min:0|max:100',
             'total_pph'               => 'nullable|numeric|min:0',
             'total_tagihan'           => 'required|numeric|min:0',
+            'lampiran'                => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
         try {
-            $hdr = $this->hutangService->createTagihanGas($request->all(), Auth::user());
+            $payload = $request->all();
+            $payload['lampiran_file'] = $request->file('lampiran');
+            $hdr = $this->hutangService->createTagihanGas($payload, Auth::user());
 
             return redirect()->route('keuangan.hutang.show', $hdr->hutang_id)
                 ->with('success', "Tagihan Utilitas Gas {$hdr->hutang_no} Periode {$hdr->periode_bulan} berhasil direkonsiliasi & diterbitkan sebesar Rp " . number_format($hdr->total_tagihan, 0, ',', '.') . ".");
@@ -283,18 +366,31 @@ class HutangController extends Controller
      */
     public function show(Request $request, int $id): View|JsonResponse
     {
-        $hutang = DatHutangHdr::with([
+        $hasAuditTable = Schema::hasTable('dat_hutang_audit_log');
+        $relations = [
             'supplier.jenisSupplier',
             'gudang',
             'details.barang.satuanDasar',
             'details.terima',
+            'jurnal.details.coa',
             'bayarDetails.header.kasBank',
-        ])->where('deleted_st', false)->findOrFail($id);
+        ];
+        if ($hasAuditTable) {
+            $relations[] = 'auditLogs';
+        }
 
-        $jurnal = \App\Models\Keuangan\DatJurnalHdr::with(['details.coa'])
-            ->where('ref_no', $hutang->hutang_no)
+        $hutang = DatHutangHdr::with($relations)
             ->where('deleted_st', false)
-            ->first();
+            ->findOrFail($id);
+
+        $auditLogs = $hasAuditTable ? $hutang->auditLogs : collect();
+
+        $jurnal = $hutang->jurnal;
+        $poId = !empty($hutang->po_no)
+            ? \App\Models\Gudang\DatPoHdr::where('po_no', $hutang->po_no)
+                ->where('deleted_st', false)
+                ->value('po_id')
+            : null;
 
         // Dukungan AJAX / Pop-up Modal Detail Tagihan (Tanpa Pindah Halaman)
         if ($request->ajax() || $request->wantsJson() || $request->input('format') === 'json') {
@@ -308,32 +404,41 @@ class HutangController extends Controller
                     'supplier_telp'       => $hutang->supplier?->telepon_txt ?: '-',
                     'no_faktur_supplier'  => $hutang->no_faktur_supplier ?: '— (Tanpa No Faktur)',
                     'po_nomor'            => $hutang->po_no ?: '-',
+                    'po_id'               => $poId,
                     'gudang_nm'           => $hutang->gudang?->gudang_nm ?: 'Gudang Utama',
+                    'lokasi_pabrik'       => $hutang->lokasi_pabrik,
+                    'periode_bulan'       => $hutang->periode_bulan,
                     'tgl_tagihan'         => $hutang->tgl_tagihan ? Carbon::parse($hutang->tgl_tagihan)->format('d M Y') : '-',
                     'tgl_jatuh_tempo'     => $hutang->tgl_jatuh_tempo ? Carbon::parse($hutang->tgl_jatuh_tempo)->format('d M Y') : '-',
                     'status_pembayaran'   => $hutang->status_pembayaran,
                     'is_overdue'          => $hutang->isOverdue(),
-                    'subtotal'            => (float)$hutang->subtotal,
+                    'total_bruto'         => (float)$hutang->total_bruto,
+                    'total_diskon'        => (float)$hutang->total_diskon,
+                    'total_potongan_item' => (float)$hutang->total_potongan_item,
                     'biaya_ongkir'        => (float)$hutang->biaya_ongkir,
                     'total_ppn'           => (float)$hutang->total_ppn,
+                    'pph_jenis'           => $hutang->pph_jenis,
+                    'pph_persen'          => (float)($hutang->pph_persen ?? 0),
+                    'total_pph'           => (float)($hutang->total_pph ?? 0),
                     'total_potongan_retur'=> (float)$hutang->total_potongan_retur,
                     'total_tagihan'       => (float)$hutang->total_tagihan,
                     'total_dibayar'       => (float)$hutang->total_dibayar,
                     'sisa_hutang'         => (float)$hutang->sisa_hutang,
                     'catatan'             => $hutang->catatan ?: '-',
-                    'created_by'          => $hutang->created_by ?: 'SYSTEM',
+                    'lampiran_url'        => $hutang->lampiran_path ? asset('storage/' . $hutang->lampiran_path) : null,
+                    'created_by'          => $hutang->creator_name,
                     'full_url'            => route('keuangan.hutang.show', $hutang->hutang_id),
                     'items'               => $hutang->details->map(function ($d) {
                         return [
                             'barang_kode'      => $d->barang?->barang_kd ?: '-',
-                            'barang_nama'      => $d->barang?->barang_nm ?: ($d->keterangan_item ?: 'Item Tagihan'),
+                            'barang_nama'      => $d->barang?->barang_nm ?: ($d->deskripsi ?: 'Item Tagihan'),
                             'qty'              => (float)$d->qty,
-                            'satuan'           => $d->barang?->satuanDasar?->satuan_nm ?: ($d->satuan_nm ?: 'Unit'),
+                            'satuan'           => $d->barang?->satuanDasar?->satuan_nm ?: ($d->satuan ?: 'Unit'),
                             'harga_satuan'     => (float)$d->harga_satuan,
                             'diskon_persen'    => (float)$d->diskon_persen,
                             'potongan_nominal' => (float)$d->potongan_nominal,
                             'subtotal'         => (float)$d->subtotal,
-                            'penerimaan_no'    => $d->terima?->penerimaan_no ?: '-',
+                            'penerimaan_no'    => $d->terima?->terima_no ?: '-',
                         ];
                     }),
                     'jurnal'              => $jurnal ? [
@@ -360,8 +465,8 @@ class HutangController extends Controller
                         return [
                             'bkk_no'     => $b->header?->bayar_no ?: '-',
                             'tgl_bayar'  => $b->header?->tgl_bayar ? Carbon::parse($b->header->tgl_bayar)->format('d M Y') : '-',
-                            'kas_bank'   => $b->header?->kasBank?->nama_bank ?: 'Kas / Bank',
-                            'nominal'    => (float)$b->nominal_dibayar,
+                            'kas_bank'   => $b->header?->kasBank?->nama_akun ?: 'Kas / Bank',
+                            'nominal'    => (float)$b->nominal_bayar,
                         ];
                     }),
                 ],
@@ -370,7 +475,179 @@ class HutangController extends Controller
 
         $kasBanks = $this->kasBankService->getAllKasBank();
 
-        return view('keuangan.hutang.show', compact('hutang', 'kasBanks', 'jurnal'));
+        return view('keuangan.hutang.show', compact('hutang', 'kasBanks', 'jurnal', 'poId', 'auditLogs'));
+    }
+
+    /**
+     * Form Edit Draft Faktur Pembelian (GRN maupun Gas Utilitas)
+     */
+    public function edit(int $id): View|RedirectResponse
+    {
+        $hutang = DatHutangHdr::with([
+            'details' => fn ($q) => $q->where('deleted_st', false),
+            'supplier',
+            'returs' => fn ($q) => $q->where('deleted_st', false),
+        ])->where('deleted_st', false)->findOrFail($id);
+
+        if ($hutang->status_cd !== 'DRAFT' || !empty($hutang->jurnal_id)) {
+            return redirect()->route('keuangan.hutang.show', $id)
+                ->with('error', "Faktur {$hutang->hutang_no} sudah berstatus {$hutang->status_cd} dan tidak dapat diedit.");
+        }
+
+        $pajakList = MstPajak::active()
+            ->pembelian()
+            ->orderBy('is_default', 'desc')
+            ->orderBy('pajak_nm')
+            ->get();
+
+        if ($hutang->tipe_hutang === 'GAS_UTILITAS') {
+            $periode = $hutang->periode_bulan ?: date('Y-m');
+            $pabrik = $this->hutangService->normalizeLokasiPabrik($hutang->lokasi_pabrik) ?? 'MFI';
+            $gasSummary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
+
+            $suppliers = MstSupplier::with('jenisSupplier')
+                ->where('deleted_st', false)
+                ->where('active_st', true)
+                ->orderBy('supplier_nm')
+                ->get();
+
+            $previewHutangNo = $hutang->hutang_no;
+
+            return view('keuangan.hutang.create-gas', compact('hutang', 'periode', 'pabrik', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
+        }
+
+        $unbilledSupplierSummary = $this->hutangService->getUnbilledSupplierSummary();
+        $suppliers = MstSupplier::where('deleted_st', false)
+            ->where('active_st', true)
+            ->get()
+            ->sortByDesc(function ($s) use ($unbilledSupplierSummary) {
+                return $unbilledSupplierSummary[$s->supplier_id] ?? 0;
+            })
+            ->values();
+
+        $gudangs = Auth::user()->getAllowedGudangList();
+        $selectedSupplierId = $hutang->supplier_id;
+        $preselectedTerimaIds = $hutang->details
+            ->pluck('terima_id')
+            ->filter()
+            ->map(fn ($tid) => (int) $tid)
+            ->unique()
+            ->values()
+            ->all();
+
+        $unbilledGrn = $selectedSupplierId
+            ? $this->hutangService->getUnbilledGrnList((int) $selectedSupplierId, $hutang->hutang_id)
+            : [];
+        $uncreditedReturs = $selectedSupplierId
+            ? $this->hutangService->getUncreditedReturList((int) $selectedSupplierId, $hutang->hutang_id)
+            : [];
+        $initialDpBalance = $selectedSupplierId
+            ? $this->hutangService->getAvailableSupplierDpBalance((int) $selectedSupplierId, $hutang->hutang_id)
+            : 0.0;
+
+        $previewHutangNo = $hutang->hutang_no;
+
+        return view('keuangan.hutang.create', compact(
+            'hutang',
+            'suppliers',
+            'gudangs',
+            'selectedSupplierId',
+            'preselectedTerimaIds',
+            'unbilledGrn',
+            'unbilledSupplierSummary',
+            'pajakList',
+            'uncreditedReturs',
+            'initialDpBalance',
+            'previewHutangNo'
+        ));
+    }
+
+    /**
+     * Simpan Perubahan Draft Faktur Pembelian (GRN maupun Gas Utilitas)
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $this->normalizeDecimalInputs($request);
+
+        $hutang = DatHutangHdr::where('deleted_st', false)->findOrFail($id);
+
+        if ($hutang->tipe_hutang === 'GAS_UTILITAS') {
+            $request->validate([
+                'supplier_id'             => 'required|exists:mst_supplier,supplier_id',
+                'periode_bulan'           => 'required|string',
+                'lokasi_pabrik'           => 'required|in:MFI,BMB',
+                'tgl_tagihan'             => 'required|date',
+                'tgl_jatuh_tempo'         => 'required|date|after_or_equal:tgl_tagihan',
+                'no_faktur_supplier'      => 'nullable|string|max:100',
+                'no_surat_jalan_supplier' => 'nullable|string|max:100',
+                'no_faktur_pajak'         => 'nullable|string|max:100',
+                'cng_mmbtu_vendor'        => 'nullable|numeric|min:0',
+                'cng_nm3_vendor'          => 'nullable|numeric|min:0',
+                'kurs_jisdor'             => 'nullable|numeric|min:0',
+                'tarif_usd'               => 'nullable|numeric|min:0',
+                'dpp_vendor'              => 'required|numeric|min:0',
+                'diskon_persen'           => 'nullable|numeric|min:0|max:100',
+                'total_diskon'            => 'nullable|numeric|min:0',
+                'total_potongan_item'     => 'nullable|numeric|min:0',
+                'biaya_ongkir'            => 'nullable|numeric|min:0',
+                'ppn_pajak_id'            => 'nullable|string|max:50',
+                'ppn_mode'                => 'nullable|string|max:20',
+                'ppn_persen'              => 'nullable|numeric|min:0|max:100',
+                'total_ppn'               => 'nullable|numeric|min:0',
+                'pph_pajak_id'            => 'nullable|string|max:50',
+                'pph_jenis'               => 'nullable|string|max:50',
+                'pph_persen'              => 'nullable|numeric|min:0|max:100',
+                'total_pph'               => 'nullable|numeric|min:0',
+                'total_tagihan'           => 'required|numeric|min:0',
+                'lampiran'                => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+                'remove_lampiran'         => 'nullable|in:0,1,true,false',
+            ]);
+        } else {
+            $request->validate([
+                'supplier_id'              => 'required|exists:mst_supplier,supplier_id',
+                'tgl_tagihan'              => 'required|date',
+                'tgl_jatuh_tempo'          => 'required|date|after_or_equal:tgl_tagihan',
+                'no_faktur_supplier'       => 'nullable|string|max:100',
+                'po_no'                    => 'nullable|string|max:100',
+                'no_surat_jalan_supplier'  => 'nullable|string|max:100',
+                'no_faktur_pajak'          => 'nullable|string|max:100',
+                'biaya_ongkir'             => 'nullable|numeric|min:0',
+                'tonase_kg'                => 'nullable|numeric|min:0',
+                'ongkir_tarif_per_kg'      => 'nullable|numeric|min:0',
+                'uang_muka_nominal'        => 'nullable|numeric|min:0',
+                'total_potongan_retur'     => 'nullable|numeric|min:0',
+                'pph_pajak_id'             => 'nullable|string|max:50',
+                'pph_jenis'                => 'nullable|string|max:50',
+                'pph_persen'               => 'nullable|numeric|min:0|max:100',
+                'total_pph'                => 'nullable|numeric|min:0',
+                'items'                    => 'required|array|min:1',
+                'items.*.barang_id'        => 'nullable|exists:mst_barang,barang_id',
+                'items.*.qty'              => 'required|numeric|min:0.0001',
+                'items.*.harga_satuan'     => 'required|numeric|min:0',
+                'lampiran'                 => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+                'remove_lampiran'          => 'nullable|in:0,1,true,false',
+            ], [
+                'supplier_id.required'           => 'Silakan pilih rekanan supplier.',
+                'items.required'                 => 'Minimal harus ada 1 item barang yang ditagihkan.',
+                'tgl_jatuh_tempo.after_or_equal' => 'Tanggal jatuh tempo tidak boleh sebelum tanggal tagihan.',
+                'lampiran.mimes'                 => 'Lampiran harus berformat PDF, JPG, JPEG, atau PNG.',
+                'lampiran.max'                   => 'Ukuran lampiran maksimal 5 MB.',
+            ]);
+        }
+
+        try {
+            $payload = $request->all();
+            $payload['lampiran_file'] = $request->file('lampiran');
+            $payload['remove_lampiran'] = $request->input('remove_lampiran', '0');
+            $updated = $this->hutangService->updateDraft($id, $payload, Auth::user());
+
+            return redirect()->route('keuangan.hutang.show', $updated->hutang_id)
+                ->with('success', "Draft Faktur {$updated->hutang_no} berhasil diperbarui sebesar Rp " . number_format($updated->total_tagihan, 0, ',', '.') . ".");
+        } catch (Exception $e) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Gagal memperbarui draft faktur: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -418,15 +695,18 @@ class HutangController extends Controller
     public function ajaxUnbilledGrn(Request $request): JsonResponse
     {
         $supplierId = $request->input('supplier_id');
-        $grnList = $this->hutangService->getUnbilledGrnList($supplierId ? (int) $supplierId : null);
-        $returList = $this->hutangService->getUncreditedReturList($supplierId ? (int) $supplierId : null);
+        $excludeHutangId = $request->input('exclude_hutang_id') ? (int) $request->input('exclude_hutang_id') : null;
+        $grnList = $this->hutangService->getUnbilledGrnList($supplierId ? (int) $supplierId : null, $excludeHutangId);
+        $returList = $this->hutangService->getUncreditedReturList($supplierId ? (int) $supplierId : null, $excludeHutangId);
         $supplier = $supplierId ? MstSupplier::find((int) $supplierId) : null;
+        $dpBalance = $supplierId ? $this->hutangService->getAvailableSupplierDpBalance((int) $supplierId, $excludeHutangId) : 0.0;
 
         return response()->json([
-            'status'   => 'success',
-            'data'     => $grnList,
-            'returs'   => $returList,
-            'supplier' => $supplier ? [
+            'status'     => 'success',
+            'data'       => $grnList,
+            'returs'     => $returList,
+            'dp_balance' => $dpBalance,
+            'supplier'   => $supplier ? [
                 'id'        => $supplier->supplier_id,
                 'name'      => $supplier->supplier_nm,
                 'code'      => $supplier->supplier_cd,

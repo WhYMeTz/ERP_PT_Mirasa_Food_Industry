@@ -567,6 +567,9 @@
 
         tagihanDate.setDate(tagihanDate.getDate() + days);
         inputTglJatuhTempo.value = formatDateYMD(tagihanDate);
+        if (inputTglJatuhTempo.value >= tglStr) {
+            clearGasFieldError(inputTglJatuhTempo);
+        }
     }
 
     function updateTopFromDueDate() {
@@ -595,6 +598,7 @@
     }
 
     function reloadForPeriodeAndPabrik() {
+        if (config.isEditMode) return;
         const baseUrl = config.createGasUrl || window.location.pathname;
         const periode = inputPeriode?.value || config.periodeBulan || '';
         const pabrik = inputLokasiPabrik?.value || config.lokasiPabrik || 'MFI';
@@ -1424,7 +1428,7 @@
     }
 
     function restoreGasDraft() {
-        if (config.hasOldServerInput) return false;
+        if (config.isEditMode || config.hasOldServerInput) return false;
         try {
             const raw = localStorage.getItem(getGasDraftKey());
             if (!raw) return false;
@@ -1595,7 +1599,9 @@
                 window.setPphMode(selectPphPajak.value || 'NON_PPH');
             }
 
-            updateDueDateFromTop();
+            if (!config.isEditMode) {
+                updateDueDateFromTop();
+            }
         }
 
         calculateTotals();
@@ -1608,6 +1614,35 @@
             formTagihanGas.addEventListener('change', function (e) {
                 if (e.target === inputLokasiPabrik || e.target === inputPeriode) return;
                 scheduleSaveGasDraft();
+            });
+        }
+
+        const inputRemoveLampiran = document.getElementById('inputRemoveLampiran');
+        const btnRemoveLampiran = document.getElementById('btnRemoveLampiran');
+        const existingLampiranLink = document.getElementById('existingLampiranLink');
+        const lampiranRemoveBadge = document.getElementById('lampiranRemoveBadge');
+        const lampiranGasInput = document.getElementById('lampiranGasInput');
+
+        if (inputRemoveLampiran && btnRemoveLampiran) {
+            const setRemoveLampiranState = function (shouldRemove) {
+                inputRemoveLampiran.value = shouldRemove ? '1' : '0';
+                existingLampiranLink?.classList.toggle('is-marked-delete', shouldRemove);
+                lampiranRemoveBadge?.classList.toggle('is-hidden', !shouldRemove);
+                btnRemoveLampiran.classList.toggle('is-active', shouldRemove);
+                btnRemoveLampiran.textContent = shouldRemove ? 'Batalkan Hapus' : 'Hapus Lampiran';
+                if (shouldRemove && lampiranGasInput) {
+                    lampiranGasInput.value = '';
+                }
+            };
+
+            btnRemoveLampiran.addEventListener('click', function () {
+                setRemoveLampiranState(inputRemoveLampiran.value !== '1');
+            });
+
+            lampiranGasInput?.addEventListener('change', function () {
+                if (lampiranGasInput.files && lampiranGasInput.files.length > 0) {
+                    setRemoveLampiranState(false);
+                }
             });
         }
     });

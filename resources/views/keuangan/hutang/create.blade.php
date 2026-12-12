@@ -7,25 +7,93 @@
 @endpush
 
 @php
+    $isEdit = isset($hutang);
     $totalUnbilledAll = array_sum($unbilledSupplierSummary ?? []);
     $suppliersWithGrn = $suppliers->filter(fn($s) => ($unbilledSupplierSummary[$s->supplier_id] ?? 0) > 0);
     $initSupp = (old('supplier_id', $selectedSupplierId)) ? $suppliers->firstWhere('supplier_id', old('supplier_id', $selectedSupplierId)) : null;
-    $hasInitialOngkir = ((float) old('biaya_ongkir', 0) > 0) || ((float) old('ongkir_tarif_per_kg', 0) > 0);
-    $hasInitialManualRetur = ((float) old('total_potongan_retur', 0) > 0);
+
+    $initBiayaOngkir = (float) old('biaya_ongkir', $isEdit ? ($hutang->biaya_ongkir ?? 0) : 0);
+    $initTonaseKg = (float) old('tonase_kg', $isEdit ? ($hutang->tonase_kg ?? 0) : 0);
+    $initOngkirTarif = (float) old('ongkir_tarif_per_kg', $isEdit ? ($hutang->ongkir_tarif_per_kg ?? 0) : 0);
+    $hasInitialOngkir = ($initBiayaOngkir > 0) || ($initOngkirTarif > 0);
+
+    $preselectedReturIds = $isEdit ? $hutang->returs->pluck('retur_id')->map(fn($rid) => (int) $rid)->values()->all() : [];
+    $returCreditSum = $isEdit ? (float) $hutang->returs->sum('total_nominal') : 0;
+    $initManualRetur = $isEdit ? max(0, (float) ($hutang->total_potongan_retur ?? 0) - $returCreditSum) : 0;
+    $initPotonganRetur = (float) old('total_potongan_retur', $initManualRetur);
+    $hasInitialManualRetur = ($initPotonganRetur > 0);
+
+    $initTglTagihan = old('tgl_tagihan', $isEdit && $hutang->tgl_tagihan ? $hutang->tgl_tagihan->format('Y-m-d') : date('Y-m-d'));
+    $initTglTempo = old('tgl_jatuh_tempo', $isEdit && $hutang->tgl_jatuh_tempo ? $hutang->tgl_jatuh_tempo->format('Y-m-d') : date('Y-m-d', strtotime('+' . ($initSupp?->top_hari ?? 14) . ' days')));
+    $initTopHari = old('top_hari', ($isEdit && $hutang->tgl_tagihan && $hutang->tgl_jatuh_tempo)
+        ? max(0, \Carbon\Carbon::parse($hutang->tgl_tagihan)->diffInDays(\Carbon\Carbon::parse($hutang->tgl_jatuh_tempo), false))
+        : ($initSupp?->top_hari ?? 14));
+
+    $initDiskonPersen = old('diskon_persen', ($isEdit && ($hutang->total_bruto ?? 0) > 0)
+        ? round(((float) ($hutang->total_diskon ?? 0) / (float) $hutang->total_bruto) * 100, 2)
+        : 0);
+    $initPotonganItem = old('total_potongan_item', $isEdit ? (float) ($hutang->total_potongan_item ?? 0) : 0);
+
+    $firstDtlPpnTipe = $isEdit ? ($hutang->details->first()?->ppn_tipe ?? null) : null;
+    $initPajakId = old('pajak_id');
+    if (empty($initPajakId) && $isEdit) {
+        if (empty($firstDtlPpnTipe) || $firstDtlPpnTipe === 'NON_PPN') {
+            $initPajakId = 'NON_PPN';
+        } elseif (is_numeric($firstDtlPpnTipe)) {
+            $initPajakId = (string) $firstDtlPpnTipe;
+        } else {
+            $matchedPjk = $pajakList->firstWhere('pajak_cd', $firstDtlPpnTipe);
+            $initPajakId = $matchedPjk ? (string) $matchedPjk->pajak_id : 'NON_PPN';
+        }
+    }
+
+    $initPphJenis = old('pph_jenis', $isEdit ? ($hutang->pph_jenis ?: 'NON_PPH') : 'NON_PPH');
+    $initPphPajakId = old('pph_pajak_id');
+    if (empty($initPphPajakId) && $isEdit) {
+        if ($initPphJenis === 'NON_PPH') {
+            $initPphPajakId = 'NON_PPH';
+        } else {
+            $matchedPph = $pajakList->firstWhere('pajak_cd', $initPphJenis);
+            $initPphPajakId = $matchedPph ? (string) $matchedPph->pajak_id : 'NON_PPH';
+        }
+    }
 @endphp
 
 @section('content')
-{{-- 1. HEADER WORKSTATION: BREADCRUMB, JUDUL & LIVE KPI --}}
+{{-- 1. BREADCRUMB --}}
+<nav class="erp-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ route('keuangan.hutang.index') }}">Keuangan</a>
+    <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
+    <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
+    <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
+    <span class="erp-breadcrumb-current">{{ $isEdit ? 'Edit' : 'Baru' }}</span>
+</nav>
+
+{{-- 2. HEADER WORKSTATION: BACK LINK, JUDUL, PILL & LIVE KPI --}}
 <div class="erp-form-header-row">
     <div class="erp-header-title-group">
-        <nav class="erp-breadcrumb" aria-label="Breadcrumb">
-            <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
-            <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
-            <span class="erp-breadcrumb-current">Buat Faktur Pembelian</span>
-        </nav>
         <div class="erp-page-title-wrap">
-            <h1 class="erp-page-title">Buat Faktur Pembelian</h1>
-            <span class="erp-status-pill">DRAFT</span>
+            <a href="{{ route('keuangan.hutang.index') }}"
+               class="erp-back-link"
+               aria-label="Kembali ke daftar faktur pembelian">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
+            </a>
+            <h1 class="erp-page-title">{{ $isEdit ? 'Edit Faktur Pembelian' : 'Input Faktur Pembelian' }}</h1>
+            <span class="erp-pill-badge">Hutang Usaha</span>
+            <span class="erp-pill-badge erp-pill-code" title="Nomor Faktur Pembelian">{{ $isEdit ? $hutang->hutang_no : ($previewHutangNo ?? 'FP-NEW') }}</span>
+            @if (!$isEdit)
+                <div id="hutangDraftBadge" class="ws-draft-badge is-hidden" title="Perubahan formulir otomatis disimpan ke browser">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                    </svg>
+                    <span id="hutangDraftBadgeText">Draft Tersimpan</span>
+                    <button type="button" class="ws-draft-discard-inline" onclick="discardHutangDraft()">
+                        Buang
+                    </button>
+                </div>
+            @endif
         </div>
     </div>
 
@@ -42,8 +110,31 @@
     </div>
 </div>
 
-<form action="{{ route('keuangan.hutang.store') }}" method="POST" id="formCreateHutang">
+@if (!$isEdit)
+    <div id="hutangDraftRestoreBanner" class="ws-draft-restore-banner is-hidden" role="status">
+        <div class="ws-draft-banner-content">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span id="hutangDraftRestoreText">Draft pengisian Faktur Pembelian dipulihkan otomatis.</span>
+        </div>
+        <div class="ws-draft-banner-actions">
+            <button type="button" class="ws-btn-draft-discard" onclick="discardHutangDraft()">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+                <span>Buang Draft</span>
+            </button>
+            <button type="button" class="ws-btn-draft-dismiss" onclick="dismissHutangDraftBanner()" aria-label="Tutup pemberitahuan">&times;</button>
+        </div>
+    </div>
+@endif
+
+<form action="{{ $isEdit ? route('keuangan.hutang.update', $hutang->hutang_id) : route('keuangan.hutang.store') }}" method="POST" id="formCreateHutang" enctype="multipart/form-data" novalidate>
     @csrf
+    @if ($isEdit)
+        @method('PUT')
+    @endif
 
     {{-- 2. CARD 1: INFORMASI DOKUMEN (PADAT 2 BARIS, GRID 4 KOLOM) --}}
     <div class="ws-card">
@@ -100,7 +191,7 @@
                 <input type="date"
                        id="tglTagihanInput"
                        name="tgl_tagihan"
-                       value="{{ old('tgl_tagihan', date('Y-m-d')) }}"
+                       value="{{ $initTglTagihan }}"
                        class="po-field-input"
                        required>
             </div>
@@ -113,7 +204,7 @@
                     <input type="number"
                            id="topHariInput"
                            name="top_hari"
-                           value="{{ old('top_hari', $initSupp?->top_hari ?? 14) }}"
+                           value="{{ $initTopHari }}"
                            min="0"
                            max="365"
                            class="po-field-input ws-input-top"
@@ -129,11 +220,11 @@
                 <input type="date"
                        id="tglJatuhTempoInput"
                        name="tgl_jatuh_tempo"
-                       value="{{ old('tgl_jatuh_tempo', date('Y-m-d', strtotime('+' . ($initSupp?->top_hari ?? 14) . ' days'))) }}"
+                       value="{{ $initTglTempo }}"
                        class="po-field-input"
                        required>
                 <small id="jatuhTempoHelpText" class="ws-field-hint">
-                    Tgl Tagihan + <span id="helpTextTopHari">{{ $initSupp?->top_hari ?? 14 }}</span> Hari (TOP)
+                    Tgl Tagihan + <span id="helpTextTopHari">{{ $initTopHari }}</span> Hari (TOP)
                 </small>
             </div>
 
@@ -145,7 +236,7 @@
                 <input type="text"
                        name="no_faktur_supplier"
                        id="noFakturSupplierInput"
-                       value="{{ old('no_faktur_supplier') }}"
+                       value="{{ old('no_faktur_supplier', $isEdit ? $hutang->no_faktur_supplier : '') }}"
                        class="po-field-input ws-mono"
                        placeholder="INV-SUP-2026/099">
             </div>
@@ -157,7 +248,7 @@
                 <input type="text"
                        name="no_surat_jalan_supplier"
                        id="noSuratJalanInput"
-                       value="{{ old('no_surat_jalan_supplier') }}"
+                       value="{{ old('no_surat_jalan_supplier', $isEdit ? $hutang->no_surat_jalan_supplier : '') }}"
                        class="po-field-input ws-mono"
                        placeholder="Otomatis dari GRN">
             </div>
@@ -169,7 +260,7 @@
                 <input type="text"
                        name="no_faktur_pajak"
                        id="noFakturPajakInput"
-                       value="{{ old('no_faktur_pajak') }}"
+                       value="{{ old('no_faktur_pajak', $isEdit ? $hutang->no_faktur_pajak : '') }}"
                        class="po-field-input ws-mono"
                        placeholder="010.000-26.00000001">
             </div>
@@ -181,7 +272,7 @@
                 <input type="text"
                        name="po_no"
                        id="noPoInput"
-                       value="{{ old('po_no') }}"
+                       value="{{ old('po_no', $isEdit ? $hutang->po_no : '') }}"
                        class="po-field-input ws-mono ws-readonly"
                        placeholder="Otomatis dari GRN"
                        readonly>
@@ -332,7 +423,35 @@
                           id="catatan"
                           rows="2"
                           class="ws-textarea"
-                          placeholder="Catatan termin pembayaran, rekening bank supplier, atau keterangan tambahan...">{{ old('catatan') }}</textarea>
+                          placeholder="Catatan termin pembayaran, rekening bank supplier, atau keterangan tambahan...">{{ old('catatan', $isEdit ? $hutang->catatan : '') }}</textarea>
+            </div>
+
+            {{-- Lampiran Dokumen Pendukung --}}
+            <div class="po-notes-card">
+                <div class="ws-lampiran-header">
+                    <label for="lampiranInput" class="po-field-label ws-mb-0">
+                        Lampiran Dokumen (Invoice / Faktur Pajak / SJ)
+                    </label>
+                    <span class="ws-field-hint">PDF / JPG / PNG, maks. 5 MB</span>
+                </div>
+                <input type="file"
+                       name="lampiran"
+                       id="lampiranInput"
+                       accept=".pdf,.jpg,.jpeg,.png"
+                       class="po-field-input ws-file-input">
+                @if (!empty($isEdit) && !empty($hutang?->lampiran_path))
+                    <input type="hidden" name="remove_lampiran" id="inputRemoveLampiran" value="0">
+                    <div class="ws-lampiran-existing" id="existingLampiranBox">
+                        <span>File saat ini:</span>
+                        <a href="{{ asset('storage/' . $hutang->lampiran_path) }}" target="_blank" rel="noopener" id="existingLampiranLink" class="ws-lampiran-link">
+                            Lihat Lampiran Saat Ini
+                        </a>
+                        <span id="lampiranRemoveBadge" class="ws-lampiran-remove-badge is-hidden">Akan dihapus</span>
+                        <button type="button" id="btnRemoveLampiran" class="ws-lampiran-remove-btn">
+                            Hapus Lampiran
+                        </button>
+                    </div>
+                @endif
             </div>
 
             {{-- Toggle Opsional Ongkos Kirim / Bongkar Muat --}}
@@ -369,7 +488,7 @@
                                        min="0"
                                        name="tonase_kg"
                                        id="tonaseKgInput"
-                                       value="{{ old('tonase_kg', 0) }}"
+                                       value="{{ old('tonase_kg', $initTonaseKg) }}"
                                        class="po-field-input ws-num-input"
                                        placeholder="0"
                                        oninput="calculateOngkirFromTonase()">
@@ -384,7 +503,7 @@
                                        min="0"
                                        name="ongkir_tarif_per_kg"
                                        id="ongkirTarifPerKgInput"
-                                       value="{{ old('ongkir_tarif_per_kg', 0) }}"
+                                       value="{{ old('ongkir_tarif_per_kg', $initOngkirTarif) }}"
                                        class="po-field-input ws-num-input"
                                        placeholder="150"
                                        oninput="calculateOngkirFromTonase()">
@@ -407,7 +526,7 @@
                                min="0"
                                name="biaya_ongkir"
                                id="biayaOngkirInput"
-                               value="{{ old('biaya_ongkir', 0) }}"
+                               value="{{ old('biaya_ongkir', $initBiayaOngkir) }}"
                                class="po-field-input ws-num-input ws-input-sm-width"
                                placeholder="0">
                     </div>
@@ -448,7 +567,7 @@
                            min="0"
                            name="total_potongan_retur"
                            id="potonganReturInput"
-                           value="{{ old('total_potongan_retur', 0) }}"
+                           value="{{ $initPotonganRetur }}"
                            class="po-field-input ws-num-input ws-input-sm-width"
                            placeholder="0"
                            oninput="recalculateTotals()">
@@ -482,7 +601,7 @@
                                max="100"
                                id="global_diskon_persen"
                                name="diskon_persen"
-                               value="{{ old('diskon_persen', 0) }}"
+                               value="{{ $initDiskonPersen }}"
                                oninput="recalculateTotals()"
                                class="po-field-input ws-input-compact ws-num-input"
                                placeholder="0">
@@ -500,7 +619,7 @@
                            min="0"
                            id="global_potongan_nominal"
                            name="total_potongan_item"
-                           value="{{ old('total_potongan_item', 0) }}"
+                           value="{{ $initPotonganItem }}"
                            oninput="recalculateTotals()"
                            class="po-field-input ws-input-compact ws-input-potongan ws-num-input"
                            placeholder="0">
@@ -520,14 +639,14 @@
                             name="pajak_id"
                             class="po-field-select ws-select-pajak"
                             onchange="onHeaderPajakChange(this)">
-                        <option value="NON_PPN" data-tarif="0" data-sifat="TAMBAH">Non-PPN (0%)</option>
+                        <option value="NON_PPN" data-tarif="0" data-sifat="TAMBAH" {{ $initPajakId === 'NON_PPN' ? 'selected' : '' }}>Non-PPN (0%)</option>
                         @foreach ($pajakList as $pjk)
                             @if(($pjk->sifat_pajak ?? 'TAMBAH') !== 'POTONG')
                                 <option value="{{ $pjk->pajak_id }}"
                                         data-code="{{ $pjk->pajak_cd }}"
                                         data-tarif="{{ (float)$pjk->tarif_persen }}"
                                         data-sifat="{{ $pjk->sifat_pajak }}"
-                                        {{ (old('pajak_id') == $pjk->pajak_id || (empty(old('pajak_id')) && ($pjk->is_default || (float)$pjk->tarif_persen == 11))) ? 'selected' : '' }}>
+                                        {{ ((string) $initPajakId === (string) $pjk->pajak_id || (empty($initPajakId) && !$isEdit && ($pjk->is_default || (float)$pjk->tarif_persen == 11))) ? 'selected' : '' }}>
                                     {{ $pjk->pajak_cd }} ({{ (float)$pjk->tarif_persen }}%)
                                 </option>
                             @endif
@@ -544,21 +663,21 @@
                             name="pph_pajak_id"
                             class="po-field-select ws-select-pajak"
                             onchange="onHeaderPphChange(this)">
-                        <option value="NON_PPH" data-tarif="0" data-code="NON_PPH">Tanpa PPh (0%)</option>
+                        <option value="NON_PPH" data-tarif="0" data-code="NON_PPH" {{ $initPphPajakId === 'NON_PPH' ? 'selected' : '' }}>Tanpa PPh (0%)</option>
                         @foreach ($pajakList as $pjk)
                             @if(($pjk->sifat_pajak ?? '') === 'POTONG')
                                 <option value="{{ $pjk->pajak_id }}"
                                         data-code="{{ $pjk->pajak_cd }}"
                                         data-tarif="{{ (float)$pjk->tarif_persen }}"
-                                        {{ old('pph_pajak_id') == $pjk->pajak_id ? 'selected' : '' }}>
+                                        {{ (string) $initPphPajakId === (string) $pjk->pajak_id ? 'selected' : '' }}>
                                     {{ $pjk->pajak_cd }} ({{ (float)$pjk->tarif_persen }}%)
                                 </option>
                             @endif
                         @endforeach
                     </select>
-                    <input type="hidden" name="pph_jenis" id="inputPphJenis" value="{{ old('pph_jenis', 'NON_PPH') }}">
-                    <input type="hidden" name="pph_persen" id="inputPphPersen" value="{{ old('pph_persen', 0) }}">
-                    <input type="hidden" name="total_pph" id="inputTotalPph" value="{{ old('total_pph', 0) }}">
+                    <input type="hidden" name="pph_jenis" id="inputPphJenis" value="{{ $initPphJenis }}">
+                    <input type="hidden" name="pph_persen" id="inputPphPersen" value="{{ old('pph_persen', $isEdit ? ($hutang->pph_persen ?? 0) : 0) }}">
+                    <input type="hidden" name="total_pph" id="inputTotalPph" value="{{ old('total_pph', $isEdit ? ($hutang->total_pph ?? 0) : 0) }}">
                 </div>
                 <span id="summaryTotalPph" class="ws-fin-val">- Rp 0</span>
             </div>
@@ -588,15 +707,19 @@
                     <label for="uangMukaNominalInput" class="ws-sub-label ws-mb-0">Uang Muka / DP Terbayar (Rp)</label>
                     <span class="ws-neutral-badge">Potong Hutang</span>
                 </div>
+                <div id="supplierDpInfoBox" class="ws-dp-info-bar" style="display: {{ $initSupp ? 'flex' : 'none' }};">
+                    <span>Saldo DP Terdeteksi: <strong id="supplierDpBalanceText">Rp {{ number_format((float) ($initialDpBalance ?? 0), 0, ',', '.') }}</strong></span>
+                </div>
                 <input type="number"
                        step="any"
                        min="0"
                        name="uang_muka_nominal"
                        id="uangMukaNominalInput"
-                       value="{{ old('uang_muka_nominal', 0) }}"
+                       value="{{ old('uang_muka_nominal', $isEdit ? (float) ($hutang->uang_muka_nominal ?? 0) : 0) }}"
                        class="po-field-input ws-num-input"
                        placeholder="0"
                        oninput="recalculateTotals()">
+                <div id="dpWarningBox" class="ws-dp-warning" style="display: none;" role="alert"></div>
                 <div class="po-financial-row ws-dp-summary-row" id="rowSummaryUangMuka" style="display: none;">
                     <span class="ws-fin-label">- DP Terbayar</span>
                     <strong id="summaryUangMukaNominal" class="ws-fin-val">Rp 0</strong>
@@ -613,12 +736,12 @@
             </div>
 
             <div class="po-action-bar">
-                <a href="{{ route('keuangan.hutang.index') }}" class="ws-btn-cancel">
+                <a href="{{ $isEdit ? route('keuangan.hutang.show', $hutang->hutang_id) : route('keuangan.hutang.index') }}" class="ws-btn-cancel">
                     Batal
                 </a>
 
                 <button type="submit" class="ws-btn-submit">
-                    Simpan Draft Faktur
+                    {{ $isEdit ? 'Simpan Perubahan Draft' : 'Simpan Draft Faktur' }}
                 </button>
             </div>
         </div>
@@ -634,10 +757,15 @@
 <script>
     window.appConfig = {
         baseUrl: '{{ url('') }}',
-        initialTopHari: {{ (int)($initSupp?->top_hari ?? 14) }},
+        isEditMode: {{ $isEdit ? 'true' : 'false' }},
+        hasOldServerInput: {{ (!empty(old()) || $errors->any()) ? 'true' : 'false' }},
+        excludeHutangId: {{ $isEdit ? (int) $hutang->hutang_id : 'null' }},
+        initialTopHari: {{ (int) $initTopHari }},
+        initialDpBalance: {{ (float) ($initialDpBalance ?? 0) }},
         pajakList: @json($pajakList),
         initialReturs: @json($uncreditedReturs ?? []),
-        preselectedTerimaIds: @json($preselectedTerimaIds ?? [])
+        preselectedTerimaIds: @json($preselectedTerimaIds ?? []),
+        preselectedReturIds: @json($preselectedReturIds ?? [])
     };
 </script>
 <script src="{{ asset('js/keuangan/hutang/hutang-create.js') }}?v={{ filemtime(public_path('js/keuangan/hutang/hutang-create.js')) }}"></script>

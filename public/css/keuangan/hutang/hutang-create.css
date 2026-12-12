@@ -4,42 +4,28 @@
  * ========================================================================= */
 
 /* 1. Header Workstation: Breadcrumb, Judul, Pill Status & Live KPI */
-.erp-form-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-bottom: 1rem;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-}
-
-.erp-header-title-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-}
-
 .erp-breadcrumb {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.45rem;
-    font-size: 0.78rem;
+    font-size: 0.775rem;
     color: #64748b;
+    margin-bottom: 0.75rem;
 }
 
 .erp-breadcrumb a {
     color: #64748b;
     text-decoration: none;
-    font-weight: 500;
+    transition: color 0.15s ease;
 }
 
 .erp-breadcrumb a:hover {
     color: #0f172a;
-    text-decoration: underline;
 }
 
 .erp-breadcrumb-sep {
     color: #cbd5e1;
+    font-size: 0.75rem;
 }
 
 .erp-breadcrumb-current {
@@ -47,32 +33,91 @@
     font-weight: 600;
 }
 
+.erp-form-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.erp-header-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
 .erp-page-title-wrap {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.erp-back-link {
+    color: #475569;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.erp-back-link:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #cbd5e1;
 }
 
 .erp-page-title {
     margin: 0;
     font-size: 1.25rem;
-    font-weight: 700;
+    font-weight: 800;
     color: #0f172a;
     letter-spacing: -0.02em;
-    line-height: 1.2;
+    line-height: 1.25;
+}
+
+.erp-pill-badge {
+    border-radius: 9999px;
+    font-size: 0.725rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    letter-spacing: 0.01em;
+}
+
+.erp-pill-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f8fafc;
+    border-color: #cbd5e1;
 }
 
 .erp-status-pill {
     display: inline-flex;
     align-items: center;
-    padding: 0.15rem 0.55rem;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    padding: 3px 10px;
+    font-size: 0.725rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     color: #334155;
     background: #f1f5f9;
-    border: 1px solid #cbd5e1;
+    border: 1px solid #e2e8f0;
     border-radius: 9999px;
 }
 
@@ -1404,4 +1449,208 @@
 @keyframes slideDown {
     from { transform: translateY(-12px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
+}
+
+/* Validasi Field Error (.is-invalid) */
+.po-field-input.is-invalid,
+select.po-field-input.is-invalid,
+textarea.po-field-input.is-invalid,
+.po-field-select.is-invalid,
+.supplier-placeholder-box.is-invalid,
+.grn-selection-card.is-invalid {
+    border-color: #ef4444 !important;
+    background-color: #fef2f2 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12) !important;
+}
+
+/* Auto-Save Draft Badge & Restore Banner */
+.ws-draft-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.ws-draft-badge.is-hidden,
+.ws-draft-restore-banner.is-hidden {
+    display: none;
+}
+
+.ws-draft-discard-inline {
+    border: none;
+    background: transparent;
+    color: #dc2626;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 2px;
+    text-decoration: underline;
+}
+
+.ws-draft-restore-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    color: #0f172a;
+    font-size: 0.8125rem;
+}
+
+.ws-draft-banner-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ws-draft-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ws-btn-draft-discard {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ws-btn-draft-discard:hover {
+    background: #fee2e2;
+}
+
+.ws-btn-draft-dismiss {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+/* Lampiran Dokumen */
+.ws-lampiran-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ws-file-input {
+    padding: 7px 10px;
+    font-size: 0.8125rem;
+}
+
+.ws-lampiran-existing {
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ws-lampiran-link {
+    color: #0f172a;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.ws-lampiran-link.is-marked-delete {
+    color: #94a3b8;
+    text-decoration: line-through;
+}
+
+.ws-lampiran-remove-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.ws-lampiran-remove-badge.is-hidden {
+    display: none;
+}
+
+.ws-lampiran-remove-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #b91c1c;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ws-lampiran-remove-btn:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+
+.ws-lampiran-remove-btn.is-active {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #334155;
+}
+
+.ws-lampiran-remove-btn.is-active:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+/* Info & Peringatan Saldo DP Supplier */
+.ws-dp-info-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    color: #334155;
+}
+
+.ws-dp-warning {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 0.78rem;
+    line-height: 1.4;
 }

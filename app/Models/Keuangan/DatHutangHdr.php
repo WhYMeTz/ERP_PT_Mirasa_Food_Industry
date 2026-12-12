@@ -51,6 +51,7 @@ class DatHutangHdr extends Model
         'verified_by',
         'verified_at',
         'catatan',
+        'lampiran_path',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -93,7 +94,9 @@ class DatHutangHdr extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(DatHutangDtl::class, 'hutang_id', 'hutang_id');
+        return $this->hasMany(DatHutangDtl::class, 'hutang_id', 'hutang_id')
+            ->where('deleted_st', false)
+            ->orderBy('hutangdtl_id');
     }
 
     public function returs(): HasMany
@@ -117,6 +120,13 @@ class DatHutangHdr extends Model
         return $this->belongsTo(DatJurnalHdr::class, 'jurnal_id', 'jurnal_id');
     }
 
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(DatHutangAuditLog::class, 'hutang_id', 'hutang_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('audit_id');
+    }
+
     /**
      * Cek apakah sudah jatuh tempo
      */
@@ -126,5 +136,40 @@ class DatHutangHdr extends Model
             return false;
         }
         return $this->tgl_jatuh_tempo < now()->startOfDay();
+    }
+
+    /**
+     * Resolve user ID (numerik) atau string nama menjadi nama user yang rapi
+     */
+    public static function resolveUserName(?string $value, string $fallback = 'SYSTEM'): string
+    {
+        if (empty($value)) {
+            return $fallback;
+        }
+
+        if (is_numeric($value)) {
+            static $userCache = null;
+            if ($userCache === null) {
+                $userCache = \App\Models\User::pluck('name', 'id')->toArray();
+            }
+            return $userCache[(int) $value] ?? ('User #' . $value);
+        }
+
+        return (string) $value;
+    }
+
+    public function getCreatorNameAttribute(): string
+    {
+        return self::resolveUserName($this->created_by, 'SYSTEM');
+    }
+
+    public function getUpdaterNameAttribute(): string
+    {
+        return self::resolveUserName($this->updated_by, '-');
+    }
+
+    public function getVerifierNameAttribute(): string
+    {
+        return self::resolveUserName($this->verified_by, 'Akuntansi');
     }
 }

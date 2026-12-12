@@ -180,6 +180,26 @@
                     </span>
                 </button>
             </div>
+            <div class="erp-mode-actions">
+                <a href="{{ route('keuangan.hutang.export', request()->query()) }}"
+                   id="btnExportHutangCsv"
+                   class="btn-pill-outline btn-pill-sm"
+                   title="Export daftar faktur ke CSV (Excel)">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>Export Excel (CSV)</span>
+                </a>
+                <button type="button"
+                        onclick="window.print()"
+                        class="btn-pill-outline btn-pill-sm"
+                        title="Cetak daftar faktur">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    <span>Cetak</span>
+                </button>
+            </div>
         </div>
 
         <div id="hutangQueuePane"
@@ -195,6 +215,25 @@
              role="tabpanel"
              aria-labelledby="tabHutangFaktur"
              @if($defaultTab !== 'faktur') hidden @endif>
+            @if (!empty($agingSummary['buckets']))
+                <div class="ap-aging-strip" id="apAgingSummaryBar" aria-label="Ringkasan Umur Hutang (AP Aging)">
+                    <div class="ap-aging-head">
+                        <span class="ap-aging-title">Umur Hutang (AP Aging)</span>
+                        <span class="ap-aging-total">
+                            Total Aktif: <strong>Rp {{ number_format(round($agingSummary['total_all'] ?? 0), 0, ',', '.') }}</strong> ({{ $agingSummary['count_all'] ?? 0 }} faktur)
+                        </span>
+                    </div>
+                    <div class="ap-aging-grid">
+                        @foreach ($agingSummary['buckets'] as $bKey => $bucket)
+                            <div class="ap-aging-cell {{ $bKey !== 'belum_jatuh_tempo' && ($bucket['total'] ?? 0) > 0 ? 'ap-aging-cell--overdue' : '' }}">
+                                <span class="ap-aging-label">{{ $bucket['label'] }}</span>
+                                <strong class="ap-aging-val">Rp {{ number_format(round($bucket['total'] ?? 0), 0, ',', '.') }}</strong>
+                                <span class="ap-aging-count">{{ $bucket['count'] ?? 0 }} faktur</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
             <div class="erp-control-bar">
             <div class="erp-status-pills" id="hutangStatusTabs" role="tablist" aria-label="Filter status faktur pembelian">
                 <a href="{{ route('keuangan.hutang.index') }}"

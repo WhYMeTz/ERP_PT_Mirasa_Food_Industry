@@ -192,11 +192,11 @@
                                 <span>Lihat Detail</span>
                             </a>
 
-                            @if ($h->jurnal)
+                            @if ($h->status_cd === 'POSTED' && $h->jurnal)
                                 <button type="button"
                                         class="action-dropdown-item item-sky"
                                         role="menuitem"
-                                        onclick="openModalDetailJurnal({{ $h->jurnal->jurnal_id }})">
+                                        onclick="closeAllActionDropdowns(); openModalDetailJurnal({{ $h->jurnal->jurnal_id }})">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                                     </svg>
@@ -204,51 +204,25 @@
                                 </button>
                             @endif
 
-                            @if ($isDraft && Auth::user()->canCreateJurnal())
-                                <a href="{{ route('keuangan.verifikasi_jurnal.index', ['tab' => 'faktur']) }}" class="action-dropdown-item item-emerald" role="menuitem">
+                            @if ($isDraft && Auth::user()->canCreateHutang())
+                                <a href="{{ route('keuangan.hutang.edit', $h->hutang_id) }}" class="action-dropdown-item" role="menuitem">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                     </svg>
-                                    <span>Verifikasi Jurnal</span>
+                                    <span>Edit Draft</span>
                                 </a>
                             @endif
 
-                            @if ($h->status_cd === 'POSTED' && $h->sisa_hutang > 0 && Auth::user()->canCreateBayarHutang())
-                                <div class="action-dropdown-divider"></div>
-                                @php
-                                    $qpData = json_encode([
-                                        'hutang_id'     => $h->hutang_id,
-                                        'hutang_no'     => $h->hutang_no,
-                                        'supplier_nm'   => $h->supplier->supplier_nm ?? '-',
-                                        'sisa_hutang'   => (float)$h->sisa_hutang,
-                                        'total_tagihan' => (float)$h->total_tagihan,
-                                        'tgl_tagihan'   => $h->tgl_tagihan,
-                                    ]);
-                                @endphp
-                                <button type="button" class="action-dropdown-item item-emerald" role="menuitem" onclick='openQuickPayModal({!! $qpData !!})'>
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                                    </svg>
-                                    <span>Bayar Cepat (Pop-up)</span>
-                                </button>
-                                <a href="{{ route('keuangan.bayar.create', ['hutang_id' => $h->hutang_id, 'supplier_id' => $h->supplier_id]) }}" class="action-dropdown-item" role="menuitem">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                                    </svg>
-                                    <span>Bayar (Form BKK)</span>
-                                </a>
-                            @endif
-
-                            @if ($h->total_dibayar <= 0 && ($isDraft || Auth::user()->canCreateJurnal()) && Auth::user()->canDeleteHutang())
+                            @if ($h->total_dibayar <= 0 && (($isDraft && Auth::user()->canDeleteHutang()) || ($h->status_cd === 'POSTED' && Auth::user()->canCreateJurnal() && Auth::user()->canDeleteHutang())))
                                 <div class="action-dropdown-divider"></div>
                                 <button type="button"
                                         class="action-dropdown-item danger-item"
                                         role="menuitem"
-                                        onclick="openDeleteHutangModal('{{ $h->hutang_id }}', '{{ $h->hutang_no }}', 'Rp {{ number_format(round($h->total_tagihan), 0, ',', '.') }}')">
+                                        onclick="closeAllActionDropdowns(); openDeleteHutangModal('{{ $h->hutang_id }}', '{{ $h->hutang_no }}', 'Rp {{ number_format(round($h->total_tagihan), 0, ',', '.') }}', '{{ $isDraft ? 'DRAFT' : ($h->status_cd ?? 'POSTED') }}')">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                     </svg>
-                                    <span>Hapus</span>
+                                    <span>{{ $isDraft ? 'Hapus Draft' : 'Batalkan / Void Faktur' }}</span>
                                 </button>
                             @endif
                         </div>

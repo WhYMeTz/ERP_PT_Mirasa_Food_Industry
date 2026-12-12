@@ -1,42 +1,41 @@
-<div class="modal-backdrop" id="modalDeleteHutang">
-    <div class="modal-dialog" style="max-width: 480px;">
-        <div class="modal-header" style="background: #fef2f2; border-bottom: 1.5px solid #fee2e2;">
-            <div style="display: flex; align-items: center; gap: 0.65rem;">
-                <div style="width: 34px; height: 34px; border-radius: 8px; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+<div class="modal-backdrop" id="modalDeleteHutang" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 10000; align-items: center; justify-content: center; padding: 1rem; backdrop-filter: blur(4px);">
+    <div class="mac-modal-dialog" style="max-width: 480px; width: 100%; background: #ffffff; border-radius: 12px; border: 1px solid #fee2e2; box-shadow: 0 20px 25px -5px rgba(220,38,38,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); overflow: hidden;">
+        <div style="background: #fef2f2; padding: 1.15rem 1.25rem; border-bottom: 1px solid #fee2e2; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="width: 36px; height: 36px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                     </svg>
                 </div>
                 <div>
-                    <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #991b1b;">Batalkan Tagihan Hutang</h3>
-                    <div style="font-size: 0.75rem; color: #b91c1c;">Tindakan ini akan membatalkan kewajiban tagihan pemasok</div>
+                    <h4 id="deleteHutangModalTitle" style="margin: 0; font-size: 1rem; font-weight: 700; color: #991b1b;">Batalkan Tagihan Hutang</h4>
+                    <p id="deleteHutangModalSubtitle" style="margin: 0.2rem 0 0 0; font-size: 0.775rem; color: #b91c1c;">Tindakan Kritis &bull; Audit Trail</p>
                 </div>
             </div>
-            <button type="button" class="modal-close" onclick="closeModal('modalDeleteHutang')">&times;</button>
+            <button type="button" class="modal-close" onclick="closeModal('modalDeleteHutang')" aria-label="Tutup modal" style="background: transparent; border: none; color: #991b1b; font-size: 1.35rem; line-height: 1; cursor: pointer; padding: 0.25rem;">&times;</button>
         </div>
 
         <form id="formDeleteHutang" method="POST" action="">
             @csrf
             @method('DELETE')
             
-            <div class="modal-body" style="padding: 1.25rem 1.5rem;">
-                <p style="font-size: 0.875rem; color: #334155; line-height: 1.5; margin: 0 0 1rem 0;">
-                    Apakah Anda yakin ingin membatalkan tagihan <strong id="deleteHutangNoText" style="color: #0f172a;"></strong> senilai <strong id="deleteHutangValText" style="color: #0f172a;"></strong>?
+            <div style="padding: 1.25rem;">
+                <p style="margin: 0 0 0.85rem 0; font-size: 0.85rem; color: #475569; line-height: 1.5;">
+                    <strong style="color: #991b1b;">PERINGATAN:</strong> Dokumen faktur <strong id="deleteHutangNoText" style="color: #0f172a;"></strong> senilai <strong id="deleteHutangValText" style="color: #0f172a;"></strong> akan dihapus/dibatalkan.
                 </p>
 
-                <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.78rem; color: #92400e;">
-                    <strong>Perhatian:</strong>
-                    Tagihan hanya dapat dibatalkan jika belum memiliki riwayat pembayaran (BKK). GRN yang terkait akan kembali ke status belum ditagihkan.
+                <div id="deleteHutangImpactBox" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.75rem 0.95rem; font-size: 0.785rem; color: #991b1b; line-height: 1.45;">
+                    Tagihan hanya dapat dibatalkan jika belum memiliki riwayat pembayaran (BKK). GRN yang terkait akan kembali ke antrean belum ditagihkan.
                 </div>
-            </div>
 
-            <div class="modal-footer" style="padding: 0.85rem 1.5rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.6rem;">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalDeleteHutang')">
-                    Batal
-                </button>
-                <button type="submit" class="btn btn-danger" style="background: #dc2626; color: #ffffff; border: none; font-weight: 700; border-radius: 6px; padding: 0.5rem 1.2rem;">
-                    Ya, Batalkan Tagihan
-                </button>
+                <div style="display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 1.25rem;">
+                    <button type="button" class="btn-pill-outline" onclick="closeModal('modalDeleteHutang')">
+                        Batal
+                    </button>
+                    <button type="submit" id="btnSubmitDeleteHutang" style="background: #dc2626; border: 1px solid #dc2626; color: #ffffff; font-weight: 600; font-size: 0.8125rem; border-radius: 9999px; padding: 0.55rem 1.25rem; cursor: pointer;">
+                        Ya, Batalkan Tagihan
+                    </button>
+                </div>
             </div>
         </form>
     </div>

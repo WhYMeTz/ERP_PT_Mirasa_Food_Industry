@@ -1,5 +1,5 @@
 /**
- * Logika Interaktif Halaman Detail Tagihan Hutang (show.blade.php)
+ * Logika Interaktif Halaman Detail Faktur Pembelian (show.blade.php)
  * ERP PT Mirasa Food Industry
  */
 
@@ -17,12 +17,57 @@ function closeEditTempoModal() {
     }
 }
 
+window.openEditTempoModal = openEditTempoModal;
+window.closeEditTempoModal = closeEditTempoModal;
+
+/**
+ * Segmented Pill Tabs (Riwayat Pembayaran BKK / Jurnal Double-Entry)
+ */
+function initHutangShowTabs() {
+    const tabButtons = document.querySelectorAll('.ht-tab-btn[data-tab-target]');
+    const tabPanels = document.querySelectorAll('.ht-tab-panel[data-tab-panel]');
+    if (!tabButtons.length || !tabPanels.length) return;
+
+    tabButtons.forEach((btn) => {
+        btn.addEventListener('click', function () {
+            const target = this.getAttribute('data-tab-target');
+
+            tabButtons.forEach((b) => {
+                b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
+            });
+            tabPanels.forEach((p) => {
+                p.classList.remove('active');
+            });
+
+            this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
+
+            const targetPanel = document.querySelector(`.ht-tab-panel[data-tab-panel="${target}"]`);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
+            }
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function () {
-    const modal = document.getElementById('modalEditTempo');
-    if (modal) {
-        modal.addEventListener('click', function (e) {
-            if (e.target === modal) {
+    initHutangShowTabs();
+
+    const modalTempo = document.getElementById('modalEditTempo');
+    if (modalTempo) {
+        modalTempo.addEventListener('click', function (e) {
+            if (e.target === modalTempo) {
                 closeEditTempoModal();
+            }
+        });
+    }
+
+    const modalJurnal = document.getElementById('modalDetailJurnal');
+    if (modalJurnal) {
+        modalJurnal.addEventListener('click', function (e) {
+            if (e.target === modalJurnal) {
+                closeModalDetailJurnal();
             }
         });
     }
@@ -43,7 +88,9 @@ window.openModalDetailJurnal = function (jurnalId) {
     if (loading) loading.style.display = 'block';
     if (content) content.style.display = 'none';
 
-    fetch(`/keuangan/jurnal/${jurnalId}?format=json`, {
+    const baseUrl = (window.appConfig && window.appConfig.baseUrl) ? window.appConfig.baseUrl : '';
+
+    fetch(`${baseUrl}/keuangan/jurnal/${jurnalId}?format=json`, {
         headers: {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -120,8 +167,9 @@ function populateModalJurnalData(j) {
     }
 }
 
-document.addEventListener('keydown', function(event) {
+document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
         closeModalDetailJurnal();
+        closeEditTempoModal();
     }
 });

@@ -222,6 +222,24 @@
                                         </span>
                                     @endif
                                 </div>
+
+                                {{-- BADGE STATUS RETUR PEMBELIAN --}}
+                                @if ($po->returs->isNotEmpty())
+                                    @php
+                                        $returCount = $po->returs->count();
+                                        $returNos = $po->returs->pluck('retur_no')->filter()->implode(', ');
+                                        $totalReturQty = (float) $po->returs->sum(fn ($r) => $r->details->sum('retur_qty'));
+                                        $returQtyFmt = fmod($totalReturQty, 1.0) === 0.0
+                                            ? number_format($totalReturQty, 0, ',', '.')
+                                            : number_format($totalReturQty, 2, ',', '.');
+                                    @endphp
+                                    <div style="margin-top: 3px;">
+                                        <span class="po-badge-retur" title="No. Retur: {{ $returNos }} &bull; Total Diretur: {{ $returQtyFmt }}">
+                                            <span class="po-retur-dot"></span>
+                                            <span>Ada Retur ({{ $returCount }})</span>
+                                        </span>
+                                    </div>
+                                @endif
                             </div>
                         </td>
                         @php

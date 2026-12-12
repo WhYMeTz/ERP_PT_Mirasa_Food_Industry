@@ -41,6 +41,18 @@
                                     <a href="{{ route('gudang.terima.show', $row->header?->terima_id) }}" class="terima-link-no">
                                         {{ $row->header?->terima_no ?? '-' }}
                                     </a>
+                                    @if ($row->header?->returs?->isNotEmpty())
+                                        @php
+                                            $itemReturs = $row->header->returs;
+                                            $itemReturNumbers = $itemReturs->pluck('retur_no')->filter()->implode(', ');
+                                            $itemReturQty = (float) $itemReturs->flatMap(fn ($r) => $r->details)->sum('retur_qty');
+                                        @endphp
+                                        <div style="margin-top: 0.25rem;">
+                                            <span class="terima-retur-badge" title="Retur: {{ $itemReturNumbers }} (Total: {{ number_format($itemReturQty, 2, ',', '.') }} {{ $satuan }})">
+                                                Ada Retur ({{ $itemReturs->count() }})
+                                            </span>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     <div class="terima-supplier-name">
@@ -252,6 +264,15 @@
                                                 <a href="{{ route('gudang.terima.show', $item->terima_id) }}" class="terima-link-no">
                                                     {{ $item->terima_no }}
                                                 </a>
+                                                @if ($item->returs->isNotEmpty())
+                                                    @php
+                                                        $returNumbers = $item->returs->pluck('retur_no')->filter()->implode(', ');
+                                                        $totalReturQty = (float) $item->returs->flatMap(fn ($r) => $r->details)->sum('retur_qty');
+                                                    @endphp
+                                                    <span class="terima-retur-badge" title="Retur: {{ $returNumbers }} (Total: {{ number_format($totalReturQty, 2, ',', '.') }} {{ $satuanUtama }})">
+                                                        Ada Retur ({{ $item->returs->count() }})
+                                                    </span>
+                                                @endif
                                                 @if ($totalHdrReject > 0)
                                                     @if ($qcId)
                                                         <button type="button" 

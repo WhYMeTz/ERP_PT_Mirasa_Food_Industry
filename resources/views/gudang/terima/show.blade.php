@@ -44,6 +44,28 @@
         $sumAfkir = (float) $terima->details->sum('reject_qty');
         $sumNetto = max(0, $sumBruto - $sumAfkir);
         $satuanUtama = $terima->details->first()?->barang?->satuanDasar?->satuan_nm ?? 'KG';
+
+        $returByBarangBatch = [];
+        $returByBarang = [];
+        foreach ($terima->returs as $rHdr) {
+            foreach ($rHdr->details as $rDtl) {
+                if ($rDtl->deleted_st ?? false) {
+                    continue;
+                }
+                $rBarangId = (int) $rDtl->barang_id;
+                $rBatchNo = trim((string) ($rDtl->batch_no ?? ''));
+                $rQty = (float) ($rDtl->retur_qty ?? 0);
+                if ($rQty <= 0) {
+                    continue;
+                }
+                if ($rBatchNo !== '') {
+                    $rKey = $rBarangId . '|' . $rBatchNo;
+                    $returByBarangBatch[$rKey] = ($returByBarangBatch[$rKey] ?? 0) + $rQty;
+                } else {
+                    $returByBarang[$rBarangId] = ($returByBarang[$rBarangId] ?? 0) + $rQty;
+                }
+            }
+        }
     @endphp
 
     <div class="po-header-bar no-print">
@@ -123,6 +145,12 @@
                 @if ($terima->is_ada_revisi)
                     <span class="po-badge" style="background: #f8fafc; color: #475569; border: 1px solid #cbd5e1;" title="Telah diedit {{ $terima->total_revisi_count }}x (Audit Trail)">
                         REV-{{ $terima->total_revisi_count }}
+                    </span>
+                @endif
+
+                @if ($terima->returs->isNotEmpty())
+                    <span class="po-badge po-badge-retur" title="Terdapat {{ $terima->returs->count() }} dokumen retur pembelian aktif">
+                        Ada Retur ({{ $terima->returs->count() }})
                     </span>
                 @endif
             </div>
@@ -572,9 +600,23 @@
                                         @endif
                                     </td>
                                     <td style="text-align: right;">
+                                        @php
+                                            $itemBatchStr = trim((string) ($item->batch_no ?? ''));
+                                            $itemBatchKey = (int) $item->barang_id . '|' . $itemBatchStr;
+                                            $itemReturQty = $returByBarangBatch[$itemBatchKey] ?? 0;
+                                            if ($itemReturQty <= 0 && $itemBatchStr === '') {
+                                                $itemReturQty = $returByBarang[(int) $item->barang_id] ?? 0;
+                                            }
+                                            $itemSatuanNm = $item->barang?->satuanDasar?->satuan_nm ?? '-';
+                                        @endphp
                                         <div style="font-weight: 700; font-size: 0.9375rem; color: var(--po-slate-900); font-family: var(--po-font-mono);">
                                             + {{ number_format($itemNetto, 2, ',', '.') }}
                                         </div>
+                                        @if ($itemReturQty > 0)
+                                            <div class="terima-retur-sub">
+                                                Diretur: -{{ number_format($itemReturQty, 2, ',', '.') }} {{ $itemSatuanNm }}
+                                            </div>
+                                        @endif
                                         @if ((float) $item->reject_qty > 0)
                                             <div style="font-size: 0.7rem; color: var(--po-rose); font-weight: 700; margin-top: 2px;">
                                                 Afkir: {{ number_format((float) $item->reject_qty, 2, ',', '.') }} (Bruto: {{ number_format((float) $item->terima_qty, 2, ',', '.') }})
@@ -621,6 +663,90 @@
                     </div>
                 </div>
             </div>
+
+            {{-- KARTU RIWAYAT RETUR PEMBELIAN (KONDISIONAL) --}}
+            @if ($terima->returs->isNotEmpty())
+                @php
+                    $canViewRetur = Auth::user()?->isSuperAdmin() || Auth::user()?->canDo('retur_view');
+                @endphp
+                <div class="po-card no-print">
+                    <div class="po-card-header">
+                        <h3 class="po-card-title">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                            <span>Riwayat Retur Pembelian</span>
+                            <span class="po-card-subtitle">({{ $terima->returs->count() }} Dokumen Retur)</span>
+                        </h3>
+                    </div>
+
+                    <div class="po-table-responsive">
+                        <table class="po-table">
+                            <thead>
+                                <tr>
+                                    <th style="min-width: 140px;">No. Retur</th>
+                                    <th style="width: 110px;">Tanggal</th>
+                                    <th style="min-width: 170px;">Tindakan</th>
+                                    <th style="min-width: 220px;">Rincian Item &amp; Qty</th>
+                                    <th style="min-width: 130px;">Gudang</th>
+                                    <th style="min-width: 130px; text-align: right;">Nominal Retur</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($terima->returs as $r)
+                                    @php
+                                        $activeReturDetails = $r->details->filter(fn ($d) => !($d->deleted_st ?? false));
+                                    @endphp
+                                    <tr>
+                                        <td style="vertical-align: top;">
+                                            @if ($canViewRetur)
+                                                <a href="{{ route('gudang.retur.show', $r->retur_id) }}" class="terima-retur-link">
+                                                    {{ $r->retur_no }}
+                                                </a>
+                                            @else
+                                                <span style="font-family: var(--po-font-mono); font-weight: 700; color: var(--po-slate-900);">
+                                                    {{ $r->retur_no }}
+                                                </span>
+                                            @endif
+                                        </td>
+                                        <td style="vertical-align: top; white-space: nowrap;">
+                                            {{ $r->retur_tgl ? \Carbon\Carbon::parse($r->retur_tgl)->format('d/m/Y') : '-' }}
+                                        </td>
+                                        <td style="vertical-align: top;">
+                                            <span class="po-badge po-badge-draft" style="font-size: 0.725rem;">
+                                                {{ $r->tindakan_label }}
+                                            </span>
+                                        </td>
+                                        <td style="vertical-align: top;">
+                                            <div class="terima-retur-items-list">
+                                                @forelse ($activeReturDetails as $rd)
+                                                    <div class="terima-retur-item-row">
+                                                        <span>
+                                                            {{ $rd->barang?->barang_nm ?? '-' }}
+                                                            @if (!empty($rd->batch_no))
+                                                                <span class="terima-retur-batch-tag">({{ $rd->batch_no }})</span>
+                                                            @endif
+                                                        </span>
+                                                        <span class="terima-retur-item-qty">
+                                                            -{{ number_format((float) $rd->retur_qty, 2, ',', '.') }} {{ $rd->barang?->satuanDasar?->satuan_nm ?? '' }}
+                                                        </span>
+                                                    </div>
+                                                @empty
+                                                    <span style="color: var(--po-slate-400);">-</span>
+                                                @endforelse
+                                            </div>
+                                        </td>
+                                        <td style="vertical-align: top;">
+                                            {{ $r->gudang?->gudang_nm ?? '-' }}
+                                        </td>
+                                        <td style="vertical-align: top; text-align: right; font-family: var(--po-font-mono); font-weight: 700; color: var(--po-slate-900); white-space: nowrap;">
+                                            Rp {{ number_format((float) $r->total_nominal, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
 
             {{-- KARTU TANDA TANGAN & OTORISASI SLIP TIMBANG --}}
             <div class="po-card">

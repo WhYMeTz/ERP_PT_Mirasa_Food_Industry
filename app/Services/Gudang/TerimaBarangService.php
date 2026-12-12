@@ -37,7 +37,7 @@ class TerimaBarangService
         ?string $sumber = null
     ): LengthAwarePaginator
     {
-        $query = DatTerimaHdr::with(['supplier', 'gudang', 'po', 'details.barang.satuanDasar', 'qc.details'])
+        $query = DatTerimaHdr::with(['supplier', 'gudang', 'po', 'details.barang.satuanDasar', 'qc.details', 'returs.details'])
             ->where('deleted_st', false);
 
         if (is_array($gudangId)) {
@@ -110,7 +110,7 @@ class TerimaBarangService
         ?string $sumber = null
     ): LengthAwarePaginator
     {
-        $query = DatTerimaDtl::with(['header.supplier', 'header.gudang', 'header.po', 'header.qc.details', 'header.details.barang', 'barang.jenisBarang', 'barang.satuanDasar'])
+        $query = DatTerimaDtl::with(['header.supplier', 'header.gudang', 'header.po', 'header.qc.details', 'header.details.barang', 'header.returs.details', 'barang.jenisBarang', 'barang.satuanDasar'])
             ->whereHas('header', function ($q) use ($gudangId, $tglDari, $tglSampai, $supplierId, $sumber) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
@@ -379,6 +379,8 @@ class TerimaBarangService
             'details.poDetail',
             'hutangDetails.header',
             'revisiLog',
+            'returs.details.barang.satuanDasar',
+            'returs.gudang',
         ])->where('terima_id', $id)->firstOrFail();
     }
 

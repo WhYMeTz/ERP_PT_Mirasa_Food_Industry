@@ -620,6 +620,29 @@
     gap: 4px;
 }
 
+/* Retur Pembelian Badge */
+.po-badge-retur {
+    background: #f8fafc;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 9999px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.po-retur-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #64748b;
+    flex-shrink: 0;
+}
+
 /* Nominal & Tax Capsule */
 .po-nominal-value {
     font-size: 0.875rem;

@@ -1198,3 +1198,64 @@
 .print-only {
     display: none;
 }
+
+/* =========================================================================
+ * 14. Retur Pembelian Indicators & History Table
+ * ========================================================================= */
+.po-badge-retur {
+    background: var(--po-slate-100);
+    color: var(--po-slate-700);
+    border: 1px solid var(--po-slate-300);
+    font-weight: 700;
+}
+
+.terima-retur-sub {
+    font-size: 0.725rem;
+    color: var(--po-slate-600);
+    font-weight: 600;
+    font-family: var(--po-font-mono);
+    margin-top: 2px;
+}
+
+.terima-retur-link {
+    font-family: var(--po-font-mono);
+    font-weight: 700;
+    color: var(--po-slate-900);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--po-slate-400);
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.terima-retur-link:hover {
+    color: var(--po-slate-700);
+    border-bottom-color: var(--po-slate-900);
+}
+
+.terima-retur-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.terima-retur-item-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.775rem;
+    color: var(--po-slate-700);
+}
+
+.terima-retur-item-qty {
+    font-family: var(--po-font-mono);
+    font-weight: 700;
+    color: var(--po-slate-900);
+    white-space: nowrap;
+}
+
+.terima-retur-batch-tag {
+    font-family: var(--po-font-mono);
+    font-size: 0.7rem;
+    color: var(--po-slate-500);
+    margin-left: 0.25rem;
+}

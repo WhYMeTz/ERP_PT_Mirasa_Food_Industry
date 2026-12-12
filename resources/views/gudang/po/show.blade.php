@@ -54,6 +54,26 @@
             ? number_format($val, 0, ',', '.')
             : number_format($val, 2, ',', '.');
     };
+
+    $canViewRetur = Auth::user()?->canAccessRetur() || Auth::user()?->canDo('retur_view');
+
+    $returQtyByPodtl = [];
+    $returQtyByBarangFallback = [];
+    foreach ($po->returs as $returHdr) {
+        foreach ($returHdr->details as $returDtl) {
+            $qtyRetur = (float) ($returDtl->retur_qty ?? 0);
+            if ($qtyRetur <= 0) {
+                continue;
+            }
+            if (!empty($returDtl->podtl_id)) {
+                $podtlKey = (int) $returDtl->podtl_id;
+                $returQtyByPodtl[$podtlKey] = ($returQtyByPodtl[$podtlKey] ?? 0.0) + $qtyRetur;
+            } elseif (!empty($returDtl->barang_id)) {
+                $barangKey = (int) $returDtl->barang_id;
+                $returQtyByBarangFallback[$barangKey] = ($returQtyByBarangFallback[$barangKey] ?? 0.0) + $qtyRetur;
+            }
+        }
+    }
 @endphp
 
 <div class="po-show-wrapper">
@@ -131,6 +151,13 @@
                     @if ($po->is_ada_revisi)
                         <span class="po-badge po-badge-neutral" title="Telah direvisi {{ $po->total_revisi_count }}x">
                             Rev {{ $po->total_revisi_count }}
+                        </span>
+                    @endif
+
+                    {{-- Retur Pill --}}
+                    @if ($po->returs->isNotEmpty())
+                        <span class="po-badge po-badge-neutral" title="Terdapat {{ $po->returs->count() }} dokumen retur pembelian aktif">
+                            Ada Retur ({{ $po->returs->count() }})
                         </span>
                     @endif
                 </div>
@@ -474,6 +501,12 @@
                                         $taxTarif = $item->pajak ? (float) $item->pajak->tarif_persen : ($isPpn ? 11 : 0);
                                         $taxInc = (bool) ($item->is_harga_termasuk_pajak ?? $po->is_harga_termasuk_pajak);
                                         $isPotongRow = ($item->pajak?->sifat_pajak === 'POTONG');
+
+                                        $itemReturQty = $returQtyByPodtl[(int) $item->podtl_id] ?? 0.0;
+                                        if (!empty($returQtyByBarangFallback[(int) $item->barang_id])) {
+                                            $itemReturQty += $returQtyByBarangFallback[(int) $item->barang_id];
+                                            unset($returQtyByBarangFallback[(int) $item->barang_id]);
+                                        }
                                     @endphp
                                     <tr>
                                         <td class="col-no">{{ $index + 1 }}</td>
@@ -493,6 +526,11 @@
                                                     <span class="po-badge po-badge-over po-badge-sm">
                                                         Over +{{ $formatQty($item->over_qty) }}
                                                     </span>
+                                                </div>
+                                            @endif
+                                            @if ($itemReturQty > 0)
+                                                <div class="po-qty-retur-sub">
+                                                    Diretur: -{{ $formatQty($itemReturQty) }} {{ $satuanCode }}
                                                 </div>
                                             @endif
                                         </td>
@@ -690,6 +728,14 @@
                                     data-tab-target="revisi">
                                 <span>Riwayat Revisi</span>
                                 <span class="po-tab-count">{{ $po->revisiLog->count() }}</span>
+                            </button>
+                            <button type="button"
+                                    class="po-tab-btn"
+                                    role="tab"
+                                    aria-selected="false"
+                                    data-tab-target="retur">
+                                <span>Retur Pembelian</span>
+                                <span class="po-tab-count">{{ $po->returs->count() }}</span>
                             </button>
                         </div>
 
@@ -926,6 +972,81 @@
                                 <div>
                                     <span class="po-empty-title">Dokumen masih versi orisinal</span>
                                     <p class="po-empty-desc">PO ini belum pernah mengalami perubahan data sejak pertama kali diterbitkan.</p>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- TAB PANEL 4: RETUR PEMBELIAN --}}
+                    <div class="po-tab-panel" data-tab-panel="retur" role="tabpanel">
+                        @if ($po->returs->isNotEmpty())
+                            <div class="po-table-responsive">
+                                <table class="po-table">
+                                    <thead>
+                                        <tr>
+                                            <th>No. Retur</th>
+                                            <th>Tanggal</th>
+                                            <th>Tindakan</th>
+                                            <th>Rincian Item &amp; Qty</th>
+                                            <th>Gudang</th>
+                                            <th class="col-right">Nominal Retur</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($po->returs as $r)
+                                            @php
+                                                $tglRetur = $r->retur_tgl ? \Carbon\Carbon::parse($r->retur_tgl) : null;
+                                            @endphp
+                                            <tr>
+                                                <td class="col-top">
+                                                    @if ($canViewRetur)
+                                                        <a href="{{ route('gudang.retur.show', $r->retur_id) }}" class="po-link-code">
+                                                            {{ $r->retur_no }}
+                                                        </a>
+                                                    @else
+                                                        <span class="po-item-name text-mono">{{ $r->retur_no }}</span>
+                                                    @endif
+                                                </td>
+                                                <td class="col-top tabular-nums">
+                                                    {{ $tglRetur ? $tglRetur->format('d/m/Y') : '-' }}
+                                                </td>
+                                                <td class="col-top">
+                                                    <span class="po-badge po-badge-neutral">{{ $r->tindakan_label }}</span>
+                                                </td>
+                                                <td class="col-top">
+                                                    <div class="po-retur-item-list">
+                                                        @foreach ($r->details as $rd)
+                                                            @php
+                                                                $rdSatuan = $rd->barang?->satuanDasar?->satuan_cd ?? ($rd->barang?->satuanDasar?->satuan_nm ?? '');
+                                                            @endphp
+                                                            <div class="po-retur-item-row">
+                                                                <span class="po-item-name">{{ $rd->barang?->barang_nm ?? '-' }}</span>
+                                                                <span class="po-retur-item-qty tabular-nums">
+                                                                    {{ $formatQty($rd->retur_qty) }} {{ $rdSatuan }}
+                                                                </span>
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                </td>
+                                                <td class="col-top">
+                                                    {{ $r->gudang?->gudang_nm ?? '-' }}
+                                                </td>
+                                                <td class="col-right col-top po-subtotal-val">
+                                                    Rp {{ number_format((float) $r->total_nominal, 0, ',', '.') }}
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <div class="po-empty-compact">
+                                <div class="po-empty-icon">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                </div>
+                                <div>
+                                    <span class="po-empty-title">Belum ada retur pembelian</span>
+                                    <p class="po-empty-desc">Riwayat pengembalian barang ke supplier untuk PO ini akan tercatat di sini.</p>
                                 </div>
                             </div>
                         @endif

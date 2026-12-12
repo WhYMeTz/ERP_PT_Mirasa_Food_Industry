@@ -561,6 +561,18 @@ class DatPoHdr extends Model
     }
 
     /**
+     * Relasi ke Dokumen Retur Pembelian terkait PO ini
+     */
+    public function returs(): HasMany
+    {
+        return $this->hasMany(DatReturHdr::class, 'po_id', 'po_id')
+            ->where('deleted_st', false)
+            ->where('status_cd', 'COMPLETED')
+            ->orderBy('retur_tgl', 'desc')
+            ->orderBy('retur_id', 'desc');
+    }
+
+    /**
      * Relasi ke Supplier
      */
     public function supplier(): BelongsTo

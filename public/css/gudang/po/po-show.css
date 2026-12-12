@@ -715,6 +715,35 @@
     color: var(--po-emerald);
 }
 
+.po-qty-retur-sub {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--po-rose);
+    margin-top: 0.15rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.po-retur-item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.po-retur-item-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+}
+
+.po-retur-item-qty {
+    font-weight: 600;
+    color: var(--po-slate-700);
+    white-space: nowrap;
+}
+
 .po-qty-sisa-amber { color: var(--po-amber); }
 .po-qty-sisa-rose  { color: var(--po-rose); }
 .po-qty-sisa-muted { color: var(--po-slate-500); }

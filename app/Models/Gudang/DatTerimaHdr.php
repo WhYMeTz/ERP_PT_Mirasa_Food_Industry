@@ -127,6 +127,18 @@ class DatTerimaHdr extends Model
     }
 
     /**
+     * Relasi ke dokumen Retur Pembelian yang aktif dan selesai
+     */
+    public function returs(): HasMany
+    {
+        return $this->hasMany(DatReturHdr::class, 'terima_id', 'terima_id')
+            ->where('deleted_st', false)
+            ->where('status_cd', 'COMPLETED')
+            ->orderBy('retur_tgl', 'desc')
+            ->orderBy('retur_id', 'desc');
+    }
+
+    /**
      * Memeriksa status pemakaian stok fisik via TerimaBarangService
      */
     public function checkStockUsage(): array

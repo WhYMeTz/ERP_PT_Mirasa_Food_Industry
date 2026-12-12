@@ -134,12 +134,18 @@ function initWipSatuanButtons() {
  * Handle Lakban Dus (Pilihan Satuan: CM/Meter & Roll vs Gram Timbangan)
  */
 function initLakbanSync() {
-    const hasilKartonIn = document.getElementById('hasil_karton_qty');
     const standarCmIn = document.getElementById('lakban_standar_cm');
+    const atasGrIn = document.getElementById('input_lakban_atas_gr');
+    // Jika form memakai mode dinamis BPPB (tanpa input standar cm / timbangan gram),
+    // jangan aktifkan kalkulator lakban lama agar tidak menimpa lakban_qty dari BPPB.
+    if (!standarCmIn && !atasGrIn) {
+        return;
+    }
+
+    const hasilKartonIn = document.getElementById('hasil_karton_qty');
     const rusakMIn = document.getElementById('lakban_rusak_m');
     const rollIn = document.getElementById('lakban_roll_qty');
 
-    const atasGrIn = document.getElementById('input_lakban_atas_gr');
     const bawahGrIn = document.getElementById('input_lakban_bawah_gr');
     const rusakGrIn = document.getElementById('input_lakban_rusak_gr');
     const totalGrIn = document.getElementById('input_lakban_total_gr');
@@ -239,6 +245,9 @@ window.setLakbanSatuanMode = setLakbanSatuanMode;
  * Kalkulasi otomatis kebutuhan lakban dari jumlah karton (Mode CM)
  */
 function recalculateLakbanFromKarton() {
+    if (!document.getElementById('lakban_standar_cm') && !document.getElementById('input_lakban_atas_gr')) {
+        return;
+    }
     const lakbanBarangId = (document.getElementById('lakban_barang_id')?.value || '').trim();
     if (!lakbanBarangId) {
         return;

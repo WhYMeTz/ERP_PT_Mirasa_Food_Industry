@@ -185,9 +185,10 @@ class LaporanKemasOperatorService
             $lakbanAtasGr = (float) ($payload['lakban_atas_gr'] ?? 0);
             $lakbanBawahGr = (float) ($payload['lakban_bawah_gr'] ?? 0);
             $lakbanQty = (float) ($payload['lakban_qty'] ?? 0);
+            $lakbanMode = strtoupper((string) ($payload['lakban_satuan_mode'] ?? ''));
             if ($lakbanQty <= 0 && ($lakbanAtasGr > 0 || $lakbanBawahGr > 0)) {
                 $lakbanQty = $lakbanAtasGr + $lakbanBawahGr;
-            } elseif ($lakbanQty > 0 && $lakbanAtasGr <= 0 && $lakbanBawahGr <= 0) {
+            } elseif ($lakbanMode === 'GRAM' && $lakbanQty >= 10 && $lakbanAtasGr <= 0 && $lakbanBawahGr <= 0) {
                 $lakbanAtasGr = round($lakbanQty / 2, 1);
                 $lakbanBawahGr = round($lakbanQty / 2, 1);
             }

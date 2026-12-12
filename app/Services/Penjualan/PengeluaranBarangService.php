@@ -149,13 +149,7 @@ class PengeluaranBarangService
             return $orders;
         }
 
-        $fgGudangIds = MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
-        if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
-        }
+        $fgGudangIds = $this->getActiveWarehouseIds();
 
         $allBarangIds = $orders->flatMap(fn($o) => $o->details->pluck('barang_id'))->unique()->filter()->values();
         $stockMap = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
@@ -240,15 +234,9 @@ class PengeluaranBarangService
             ->where('deleted_st', false)
             ->findOrFail($soId);
 
-        $fgGudangIds = MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
-        if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
-        }
+        $fgGudangIds = $this->getActiveWarehouseIds();
 
-        $gudangFgId = $fgGudangIds[0] ?? 6;
+        $gudangFgId = $fgGudangIds[0] ?? 1;
 
         $items = [];
         foreach ($order->details as $dtl) {
@@ -330,14 +318,8 @@ class PengeluaranBarangService
                 throw new Exception("Dokumen PO {$order->so_no} tidak dapat dikirim karena statusnya {$order->status_cd}.");
             }
 
-            $fgGudangIds = MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-                ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-                ->pluck('gudang_id')
-                ->toArray();
-            if (empty($fgGudangIds)) {
-                $fgGudangIds = [6, 1];
-            }
-            $gudangFgId = $fgGudangIds[0] ?? 6;
+            $fgGudangIds = $this->getActiveWarehouseIds();
+            $gudangFgId = $fgGudangIds[0] ?? 1;
             $tglKirim = $data['pengeluaran_tgl'] ?? now()->toDateString();
             
             // Validasi nomor Surat Jalan: jika input atau nomor SO sudah terpakai di DB (pengiriman parsial), buat nomor baru yang unik
@@ -373,6 +355,7 @@ class PengeluaranBarangService
             ]);
 
             $totalKirimQtyHeader = 0;
+            $primaryDeductedGudangId = null;
             $itemsInput = $data['items'] ?? [];
 
             foreach ($itemsInput as $itemRow) {
@@ -395,17 +378,39 @@ class PengeluaranBarangService
                 $ketStok = "Pengeluaran Surat Jalan {$suratJalanNo} (PO: {$order->so_no}) ke " . ($order->customer?->customer_nm ?? 'Customer');
 
                 $selectedBatchNo = !empty($itemRow['batch_no']) && $itemRow['batch_no'] !== 'AUTO_FIFO' ? trim($itemRow['batch_no']) : null;
+                $itemNoteRaw = trim((string) ($itemRow['catatan_txt'] ?? ''));
 
                 try {
                     if ($selectedBatchNo) {
-                        // User memilih batch tertentu secara manual (Override FIFO)
+                        // Cek apakah batch yang dipilih menyimpang dari urutan FEFO tertua
+                        $oldestFefoBatch = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
+                            ->where('barang_id', $soDtl->barang_id)
+                            ->where('sisa_qty', '>', 0)
+                            ->orderByRaw('expired_tgl ASC NULLS LAST')
+                            ->orderBy('stok_id', 'asc')
+                            ->first();
+
+                        $isFefoDeviation = $oldestFefoBatch && $oldestFefoBatch->batch_no !== $selectedBatchNo;
+                        if ($isFefoDeviation && $itemNoteRaw === '') {
+                            throw new Exception("Alasan deviasi FEFO wajib diisi untuk '{$barangNm}' karena memilih Batch {$selectedBatchNo} (batch prioritas FEFO: {$oldestFefoBatch->batch_no}).");
+                        }
+                        if ($isFefoDeviation) {
+                            $itemNoteRaw = "[DEVIASI FEFO] {$itemNoteRaw}";
+                            $ketStok .= " [Deviasi FEFO: {$itemRow['catatan_txt']}]";
+                        }
+
+                        // User memilih batch tertentu secara manual (urutkan sisa_qty terbanyak agar aman lintas gudang FG)
                         $targetBatch = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
                             ->where('barang_id', $soDtl->barang_id)
                             ->where('batch_no', $selectedBatchNo)
                             ->where('sisa_qty', '>', 0)
+                            ->orderByDesc('sisa_qty')
                             ->first();
 
-                        $actualGudangId = $targetBatch ? $targetBatch->gudang_id : $gudangFgId;
+                        $actualGudangId = $targetBatch ? (int) $targetBatch->gudang_id : (int) $gudangFgId;
+                        if ($primaryDeductedGudangId === null) {
+                            $primaryDeductedGudangId = $actualGudangId;
+                        }
 
                         $this->stokService->deductStock(
                             gudangId: $actualGudangId,
@@ -420,6 +425,7 @@ class PengeluaranBarangService
                             [
                                 'batch_no'     => $selectedBatchNo,
                                 'qty_deducted' => $qtyKirim,
+                                'catatan_txt'  => $itemNoteRaw ?: null,
                             ]
                         ];
                     } else {
@@ -443,6 +449,9 @@ class PengeluaranBarangService
                                 break;
                             }
                             $takeQty = min($remainingToTake, (float) $batch->sisa_qty);
+                            if ($primaryDeductedGudangId === null) {
+                                $primaryDeductedGudangId = (int) $batch->gudang_id;
+                            }
                             $this->stokService->deductStock(
                                 gudangId: (int) $batch->gudang_id,
                                 barangId: (int) $soDtl->barang_id,
@@ -471,7 +480,7 @@ class PengeluaranBarangService
                         'barang_id'      => $soDtl->barang_id,
                         'batch_no'       => $deduct['batch_no'] ?? null,
                         'kirim_qty'      => $deduct['qty_deducted'],
-                        'catatan_txt'    => $itemRow['catatan_txt'] ?? null,
+                        'catatan_txt'    => $deduct['catatan_txt'] ?? ($itemNoteRaw ?: null),
                     ]);
                 }
 
@@ -487,8 +496,11 @@ class PengeluaranBarangService
                 throw new Exception("Kuantitas barang yang dikirim tidak boleh kosong (minimal 1 item memiliki qty > 0).");
             }
 
-            // Update total qty pada header Surat Jalan
-            $header->update(['total_qty' => $totalKirimQtyHeader]);
+            // Update total qty & gudang asal aktual tempat stok fisik diambil
+            $header->update([
+                'total_qty' => $totalKirimQtyHeader,
+                'gudang_id' => $primaryDeductedGudangId ?: $gudangFgId,
+            ]);
 
             // Cek apakah seluruh item di SO sudah terkirim penuh
             $order->load('details');
@@ -529,13 +541,7 @@ class PengeluaranBarangService
      */
     public function getAvailableFgProducts(): array
     {
-        $fgGudangIds = MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
-        if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
-        }
+        $fgGudangIds = $this->getActiveWarehouseIds();
 
         $batches = \App\Models\Gudang\DatStokBatch::with('barang.satuanDasar')
             ->whereHas('barang', function ($q) {
@@ -581,14 +587,8 @@ class PengeluaranBarangService
     public function createPengeluaranSample(array $data, ?string $userName = null): DatPengeluaranHdr
     {
         return DB::transaction(function () use ($data, $userName) {
-            $fgGudangIds = MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-                ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-                ->pluck('gudang_id')
-                ->toArray();
-            if (empty($fgGudangIds)) {
-                $fgGudangIds = [6, 1];
-            }
-            $gudangFgId = $fgGudangIds[0] ?? 6;
+            $fgGudangIds = $this->getActiveWarehouseIds();
+            $gudangFgId = $fgGudangIds[0] ?? 1;
             $tglKirim = $data['pengeluaran_tgl'] ?? now()->toDateString();
 
             $suratJalanNo = !empty($data['pengeluaran_no'])
@@ -624,6 +624,7 @@ class PengeluaranBarangService
             ]);
 
             $totalKirimQtyHeader = 0;
+            $primaryDeductedGudangId = null;
             $itemsInput = $data['items'] ?? [];
 
             foreach ($itemsInput as $itemRow) {
@@ -705,7 +706,7 @@ class PengeluaranBarangService
                         'barang_id'      => $barangId,
                         'batch_no'       => $deduct['batch_no'] ?? null,
                         'kirim_qty'      => $deduct['qty_deducted'],
-                        'catatan_txt'    => $itemRow['catatan_txt'] ?? null,
+                        'catatan_txt'    => $deduct['catatan_txt'] ?? ($itemNoteRaw ?: null),
                     ]);
                 }
 
@@ -898,5 +899,181 @@ class PengeluaranBarangService
             'details.orderDetail',
             'faktur'
         ])->where('deleted_st', false)->findOrFail($pengeluaranId);
+    }
+
+    /**
+     * Ambil daftar batch FG yang masih memiliki sisa stok untuk kebutuhan Koreksi Batch Surat Jalan.
+     *
+     * @param array<int> $barangIds
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    public function getAvailableFgBatchesMap(array $barangIds): array
+    {
+        if (empty($barangIds)) {
+            return [];
+        }
+
+        $fgGudangIds = $this->getActiveWarehouseIds();
+
+        $rows = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
+            ->whereIn('barang_id', $barangIds)
+            ->where('sisa_qty', '>', 0)
+            ->orderByRaw('expired_tgl ASC NULLS LAST')
+            ->orderBy('stok_id', 'asc')
+            ->get();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $bId = (int) $row->barang_id;
+            $map[$bId][] = [
+                'batch_no'    => $row->batch_no,
+                'sisa_qty'    => (float) $row->sisa_qty,
+                'expired_fmt' => $row->expired_tgl ? \Carbon\Carbon::parse($row->expired_tgl)->format('d/m/Y') : '-',
+                'gudang_id'   => (int) $row->gudang_id,
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Koreksi / Tukar Batch Aktual pada Surat Jalan aktif (tanpa void SJ & tanpa mengubah Faktur/Piutang).
+     * Digunakan bila di lapangan terdapat batch tersisip/tertukar pada pengiriman.
+     */
+    public function correctBatchAllocation(
+        int $pengeluaranId,
+        int $pengeluaranDtlId,
+        string $newBatchNo,
+        float $qtySwap,
+        string $reason,
+        ?string $userName = null
+    ): DatPengeluaranHdr {
+        return DB::transaction(function () use ($pengeluaranId, $pengeluaranDtlId, $newBatchNo, $qtySwap, $reason, $userName) {
+            $header = DatPengeluaranHdr::with(['details.barang'])->where('deleted_st', false)->lockForUpdate()->findOrFail($pengeluaranId);
+
+            if ($header->status_cd === 'BATAL') {
+                throw new Exception("Surat Jalan {$header->pengeluaran_no} sudah dibatalkan sehingga batch tidak dapat dikoreksi.");
+            }
+
+            $dtl = $header->details->firstWhere('pengeluaran_dtl_id', $pengeluaranDtlId);
+            if (!$dtl) {
+                throw new Exception("Baris rincian barang tidak ditemukan pada Surat Jalan {$header->pengeluaran_no}.");
+            }
+
+            $oldBatchNo = trim((string) ($dtl->batch_no ?? ''));
+            $newBatchNo = trim($newBatchNo);
+            $reason = trim($reason);
+
+            if ($newBatchNo === '') {
+                throw new Exception("Batch fisik aktual tujuan wajib dipilih.");
+            }
+            if ($newBatchNo === $oldBatchNo) {
+                throw new Exception("Batch tujuan ({$newBatchNo}) sama dengan batch yang sudah tercatat.");
+            }
+            if ($qtySwap <= 0 || $qtySwap > (float) $dtl->kirim_qty) {
+                throw new Exception("Kuantitas koreksi ({$qtySwap}) harus antara 1 hingga {$dtl->kirim_qty}.");
+            }
+            if ($reason === '') {
+                throw new Exception("Alasan koreksi batch wajib diisi untuk jejak audit traceability.");
+            }
+
+            $fgGudangIds = $this->getActiveWarehouseIds();
+            if (empty($fgGudangIds)) {
+                $fgGudangIds = [$header->gudang_id ?: 1];
+            }
+
+            // 1. Pastikan batch tujuan memiliki stok FG yang cukup
+            $targetNewBatch = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
+                ->where('barang_id', $dtl->barang_id)
+                ->where('batch_no', $newBatchNo)
+                ->where('sisa_qty', '>=', $qtySwap)
+                ->orderByDesc('sisa_qty')
+                ->first();
+
+            if (!$targetNewBatch) {
+                throw new Exception("Stok pada Batch {$newBatchNo} tidak mencukupi untuk koreksi sebanyak {$qtySwap} karton.");
+            }
+
+            $barangNm = $dtl->barang?->barang_nm ?? "Barang #{$dtl->barang_id}";
+            $actor = $userName ?? auth()->user()?->name ?? 'System';
+
+            // 2. Potong stok pada batch fisik aktual yang benar-benar terbawa
+            $this->stokService->deductStock(
+                gudangId: (int) $targetNewBatch->gudang_id,
+                barangId: (int) $dtl->barang_id,
+                batchNo: $newBatchNo,
+                qty: $qtySwap,
+                dokumenNo: $header->pengeluaran_no,
+                keterangan: "[KOREKSI BATCH SJ {$header->pengeluaran_no}] Tukar ke batch fisik aktual {$newBatchNo} (dari {$oldBatchNo}): {$reason}",
+                gradeCd: $targetNewBatch->grade_cd
+            );
+
+            // 3. Kembalikan stok ke batch lama yang ternyata tidak ikut terbawa
+            $existingOldBatch = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
+                ->where('barang_id', $dtl->barang_id)
+                ->where('batch_no', $oldBatchNo)
+                ->first();
+
+            $restoreGudangId = $existingOldBatch ? (int) $existingOldBatch->gudang_id : (int) ($header->gudang_id ?: $targetNewBatch->gudang_id);
+            $this->stokService->addStock(
+                gudangId: $restoreGudangId,
+                barangId: (int) $dtl->barang_id,
+                batchNo: $oldBatchNo ?: 'NON-BATCH',
+                qty: $qtySwap,
+                expiredTgl: $existingOldBatch?->expired_tgl?->toDateString(),
+                dokumenNo: $header->pengeluaran_no,
+                keterangan: "[KOREKSI BATCH SJ {$header->pengeluaran_no}] Kembalikan saldo ke batch {$oldBatchNo} (tertukar dengan {$newBatchNo}): {$reason}",
+                hargaSatuan: 0
+            );
+
+            // 4. Perbarui rincian Surat Jalan (full swap vs partial swap/split row)
+            $isFullSwap = abs($qtySwap - (float) $dtl->kirim_qty) < 0.0001;
+            if ($isFullSwap) {
+                $newNote = trim(($dtl->catatan_txt ? $dtl->catatan_txt . ' | ' : '') . "[Koreksi Batch: {$oldBatchNo} -> {$newBatchNo} | {$reason}]");
+                $dtl->update([
+                    'batch_no'    => $newBatchNo,
+                    'catatan_txt' => mb_substr($newNote, 0, 255),
+                ]);
+            } else {
+                $remainingOldQty = round((float) $dtl->kirim_qty - $qtySwap, 4);
+                $dtl->update(['kirim_qty' => $remainingOldQty]);
+
+                DatPengeluaranDtl::create([
+                    'pengeluaran_id' => $header->pengeluaran_id,
+                    'sodtl_id'       => $dtl->sodtl_id,
+                    'barang_id'      => $dtl->barang_id,
+                    'batch_no'       => $newBatchNo,
+                    'kirim_qty'      => $qtySwap,
+                    'catatan_txt'    => mb_substr("[Koreksi Batch dari {$oldBatchNo}: {$reason}]", 0, 255),
+                ]);
+            }
+
+            // 5. Catat log audit pada header Surat Jalan (Faktur & Piutang tetap utuh)
+            $auditLine = "[KOREKSI BATCH " . now()->format('d/m/Y H:i') . " oleh {$actor}]: {$barangNm} ({$qtySwap} ctn) {$oldBatchNo} -> {$newBatchNo} | Alasan: {$reason}";
+            $header->update([
+                'catatan_txt' => trim(($header->catatan_txt ? $header->catatan_txt . "\n" : '') . $auditLine),
+                'updated_by'  => $actor,
+                'version_no'  => ($header->version_no ?? 1) + 1,
+            ]);
+
+            Log::info("Koreksi Batch SJ {$header->pengeluaran_no}: {$barangNm} ({$qtySwap}) {$oldBatchNo} -> {$newBatchNo} oleh {$actor}");
+
+            return $header->fresh(['details.barang']);
+        });
+    }
+
+    /**
+     * Ambil seluruh ID gudang yang aktif di Master Gudang (tidak pernah menyertakan gudang yang sudah dihapus/nonaktif).
+     */
+    private function getActiveWarehouseIds(): array
+    {
+        $ids = MstGudang::where('active_st', true)
+            ->where('deleted_st', false)
+            ->orderBy('gudang_id', 'asc')
+            ->pluck('gudang_id')
+            ->map(fn($id) => (int) $id)
+            ->toArray();
+
+        return !empty($ids) ? $ids : [1];
     }
 }

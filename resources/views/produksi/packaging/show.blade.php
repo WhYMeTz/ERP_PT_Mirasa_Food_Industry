@@ -1116,7 +1116,17 @@
             @csrf
             <input type="hidden" name="aksi" id="verifPackAksi" value="VERIFIED">
 
-            {{-- STEP 1: INPUT QTY TERIMA & CATATAN --}}
+            {{-- STEP 1: INPUT QTY TERIMA, BATCH & CATATAN --}}
+            @php
+                $packDateCarbon = $header->pack_tgl ? \Carbon\Carbon::parse($header->pack_tgl) : now();
+                $rawBatch = trim((string) ($header->batch_no ?? ''));
+                $defaultVerifBatch = ($rawBatch !== '' && !preg_match('/^\d{6}$/', $rawBatch))
+                    ? $rawBatch
+                    : $packDateCarbon->format('d m Y');
+                $defaultVerifExp = $header->expired_tgl
+                    ? \Carbon\Carbon::parse($header->expired_tgl)->format('Y-m-d')
+                    : $packDateCarbon->copy()->addMonths(6)->format('Y-m-d');
+            @endphp
             <div id="verifPackStep1">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
                     <div>
@@ -1129,26 +1139,52 @@
                     </div>
                 </div>
 
+                <div style="margin-bottom: 0.85rem;">
+                    @php
+                        $activeIds = isset($activeGudangList) ? $activeGudangList->pluck('gudang_id')->all() : [];
+                        $defaultGudangId = in_array((int) $header->gudang_id, $activeIds, true) ? (int) $header->gudang_id : '';
+                    @endphp
+                    <label for="verifPackGudangId" style="display: block; font-size: 0.75rem; font-weight: 700; color: #0f172a; margin-bottom: 0.3rem;">Gudang Penyimpanan Tujuan <span style="color:#dc2626;">*</span></label>
+                    <select name="gudang_id" id="verifPackGudangId" class="form-control" required style="font-weight: 600; color: #0f172a;">
+                        <option value="">-- Pilih Gudang Simpan --</option>
+                        @foreach($activeGudangList ?? [] as $gdg)
+                            <option value="{{ $gdg->gudang_id }}" {{ (string) old('gudang_id', $defaultGudangId) === (string) $gdg->gudang_id ? 'selected' : '' }}>
+                                {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
+                    <div>
+                        <label for="verifPackBatchNo" style="display: block; font-size: 0.75rem; font-weight: 700; color: #0f172a; margin-bottom: 0.3rem;">No. Batch FG <span style="color:#dc2626;">*</span></label>
+                        <input type="text" name="batch_no" id="verifPackBatchNo" value="{{ old('batch_no', $defaultVerifBatch) }}" class="form-control" required style="font-family: monospace; font-weight: 700; color: #0f172a;">
+                    </div>
+                    <div>
+                        <label for="verifPackExpiredTgl" style="display: block; font-size: 0.75rem; font-weight: 700; color: #0f172a; margin-bottom: 0.3rem;">Tanggal Kadaluarsa <span style="color:#dc2626;">*</span></label>
+                        <input type="date" name="expired_tgl" id="verifPackExpiredTgl" value="{{ old('expired_tgl', $defaultVerifExp) }}" class="form-control" required style="font-weight: 600; color: #0f172a;">
+                    </div>
+                </div>
+
                 <div id="verifPackSelisihBox" style="margin-bottom: 0.85rem; padding: 0.55rem 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.78rem; color: #475569;">
                     Selisih: <strong id="verifPackSelisihVal" style="color: #166534;">0 Karton (Sesuai)</strong>
                 </div>
 
                 <div style="margin-bottom: 1rem;">
-                    <label for="verifPackCatatan" style="display: block; font-size: 0.75rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Catatan Gudang (Wajib diisi jika selisih / minta cek ulang)</label>
+                    <label for="verifPackCatatan" style="display: block; font-size: 0.75rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem;">Catatan Gudang (Wajib diisi jika ada selisih)</label>
                     <textarea name="catatan" id="verifPackCatatan" rows="2" class="form-control" placeholder="Contoh: Kurang 2 karton saat hitung fisik di palet, atau dus penyok...">{{ old('catatan', $header->verif_catatan) }}</textarea>
                     <div id="verifPackCatatanErr" style="display: none; margin-top: 0.3rem; font-size: 0.74rem; color: #dc2626; font-weight: 600;"></div>
                 </div>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
                     @if($header->isRevisi())
-                        <button type="button" onclick="goVerifPackStep2('PENDING')" class="btn btn-secondary" style="font-size: 0.78rem; font-weight: 700;">
+                        <button type="button" onclick="goVerifPackStep2('PENDING')" class="btn btn-secondary" style="font-size: 0.78rem; font-weight: 700; margin-right: auto;">
                             Batalkan Cek Ulang
                         </button>
-                    @else
-                        <button type="button" onclick="goVerifPackStep2('REVISI')" class="btn btn-secondary" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.78rem; font-weight: 700;">
-                            Minta Cek Ulang (Revisi)
-                        </button>
                     @endif
+                    <button type="button" onclick="closeModalVerifPackaging()" class="btn btn-secondary" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600;">
+                        Batal
+                    </button>
                     <button type="button" onclick="goVerifPackStep2('VERIFIED')" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.82rem; font-weight: 700;">
                         Verifikasi &amp; Masuk Stok FG
                     </button>
@@ -1276,6 +1312,20 @@
                     btnFinal.style.borderColor = '#0f172a';
                 }
             } else {
+                const gudangSel = document.getElementById('verifPackGudangId');
+                const gudangVal = (gudangSel?.value || '').trim();
+                const gudangLabel = gudangSel?.options?.[gudangSel.selectedIndex]?.text || '-';
+                if (!gudangVal) {
+                    if (errEl) {
+                        errEl.textContent = 'Pilih Gudang Penyimpanan Tujuan terlebih dahulu.';
+                        errEl.style.display = 'block';
+                    }
+                    gudangSel?.focus();
+                    return;
+                }
+                const batchVal = (document.getElementById('verifPackBatchNo')?.value || '').trim();
+                const expVal = (document.getElementById('verifPackExpiredTgl')?.value || '').trim();
+                const expDisplay = expVal ? expVal.split('-').reverse().join('/') : '-';
                 const diffStr = Math.abs(diff) <= 0.0001
                     ? '<strong style="color:#166534;">0 Karton (Sesuai)</strong>'
                     : `<strong style="color:${diff < 0 ? '#dc2626' : '#0369a1'};">${diff > 0 ? '+' : ''}${fmt(diff)} Karton</strong>`;
@@ -1284,6 +1334,18 @@
                     : '';
                 if (box) {
                     box.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
+                            <span style="color:#64748b;">Gudang Simpan</span>
+                            <strong style="color:#0f172a;">${esc(gudangLabel)}</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
+                            <span style="color:#64748b;">No. Batch FG</span>
+                            <strong style="color:#0f172a;font-family:monospace;">${esc(batchVal || '-')}</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
+                            <span style="color:#64748b;">Tanggal Kadaluarsa</span>
+                            <strong style="color:#0f172a;">${esc(expDisplay)}</strong>
+                        </div>
                         <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
                             <span style="color:#64748b;">Setoran Packing</span>
                             <strong style="color:#0f172a;">${fmt(setor)} Karton</strong>

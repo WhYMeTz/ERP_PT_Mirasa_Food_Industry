@@ -127,8 +127,45 @@ class PengeluaranBarangController extends Controller
     public function show(int $id): View
     {
         $pengeluaran = $this->pengeluaranService->getById($id);
+        $barangIds = $pengeluaran->details->pluck('barang_id')->filter()->unique()->values()->all();
+        $availableBatchesMap = $this->pengeluaranService->getAvailableFgBatchesMap($barangIds);
 
-        return view('penjualan.pengeluaran.show', compact('pengeluaran'));
+        return view('penjualan.pengeluaran.show', compact('pengeluaran', 'availableBatchesMap'));
+    }
+
+    /**
+     * Koreksi / Tukar Batch Aktual pada Surat Jalan aktif (tanpa membatalkan faktur).
+     */
+    public function correctBatch(Request $request, int $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'pengeluaran_dtl_id' => 'required|integer',
+            'new_batch_no'       => 'required|string|max:100',
+            'qty_swap'           => 'required|numeric|min:0.0001',
+            'reason'             => 'required|string|max:255',
+        ], [
+            'new_batch_no.required' => 'Pilih batch fisik aktual yang terbawa.',
+            'qty_swap.required'     => 'Masukkan kuantitas yang dikoreksi.',
+            'reason.required'       => 'Alasan koreksi batch wajib diisi untuk jejak audit traceability.',
+        ]);
+
+        try {
+            $actor = auth()->user()?->name ?? 'Administrator';
+            $pengeluaran = $this->pengeluaranService->correctBatchAllocation(
+                pengeluaranId: $id,
+                pengeluaranDtlId: (int) $validated['pengeluaran_dtl_id'],
+                newBatchNo: $validated['new_batch_no'],
+                qtySwap: (float) $validated['qty_swap'],
+                reason: $validated['reason'],
+                userName: $actor
+            );
+
+            return redirect()
+                ->route('penjualan.pengeluaran.show', $pengeluaran->pengeluaran_id)
+                ->with('toast_success', "Koreksi batch pada Surat Jalan {$pengeluaran->pengeluaran_no} berhasil disimpan. Kartu stok telah disesuaikan otomatis tanpa mengubah Faktur.");
+        } catch (Exception $e) {
+            return back()->with('error', 'Gagal menyimpan koreksi batch: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -207,7 +244,7 @@ class PengeluaranBarangController extends Controller
                 'pengeluaran' => $pengeluaran,
                 'logoBase64'  => $logoBase64,
                 'printedAt'   => now()->translatedFormat('d F Y H:i'),
-                'printedBy'   => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? 'Administrator'),
+                'printedBy'   => auth()->user()?->name ?: (auth()->user()?->nama_lengkap ?: (auth()->user()?->username ?: 'Administrator')),
             ]);
             $pdf->setPaper('a4', 'portrait');
             $cleanSjNo = preg_replace('/[^A-Za-z0-9\-]/', '', $pengeluaran->pengeluaran_no);
@@ -286,6 +323,52 @@ class PengeluaranBarangController extends Controller
         $fileName = $prefix . $cleanSjNo . '.pdf';
 
         return $pdf->stream($fileName);
+    }
+
+    /**
+     * Cetak Picking List / Daftar Muat Barang (PDF) untuk Checker & Tim Muat Gudang FG.
+     */
+    public function exportPickingList(int $id)
+    {
+        $pengeluaran = $this->pengeluaranService->getById($id);
+        $order = $pengeluaran->order;
+
+        $logoPath = public_path('images/logo.png');
+        $logoBase64 = file_exists($logoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : null;
+
+        // Ambil tanggal kadaluarsa tiap (barang_id, batch_no) dari DatStokBatch
+        $barangIds = $pengeluaran->details->pluck('barang_id')->filter()->unique()->values()->all();
+        $batchNos = $pengeluaran->details->pluck('batch_no')->filter()->unique()->values()->all();
+
+        $batchExpMap = [];
+        if (!empty($barangIds) && !empty($batchNos)) {
+            $stokBatches = \App\Models\Gudang\DatStokBatch::whereIn('barang_id', $barangIds)
+                ->whereIn('batch_no', $batchNos)
+                ->whereNotNull('expired_tgl')
+                ->orderBy('expired_tgl', 'asc')
+                ->get(['barang_id', 'batch_no', 'expired_tgl']);
+
+            foreach ($stokBatches as $sb) {
+                $key = $sb->barang_id . '::' . $sb->batch_no;
+                if (!isset($batchExpMap[$key])) {
+                    $batchExpMap[$key] = \Carbon\Carbon::parse($sb->expired_tgl)->format('d/m/Y');
+                }
+            }
+        }
+
+        $pdf = Pdf::loadView('penjualan.pengeluaran.pdf_picking_list', [
+            'order'       => $order,
+            'pengeluaran' => $pengeluaran,
+            'batchExpMap' => $batchExpMap,
+            'logoBase64'  => $logoBase64,
+            'printedAt'   => now()->locale('id')->translatedFormat('d F Y H:i'),
+            'printedBy'   => auth()->user()?->name ?: (auth()->user()?->nama_lengkap ?: (auth()->user()?->username ?: 'Administrator')),
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+
+        $cleanSjNo = preg_replace('/[^A-Za-z0-9\-]/', '', $pengeluaran->pengeluaran_no);
+        return $pdf->stream('PICKING_LIST-' . $cleanSjNo . '.pdf');
     }
 
     /**

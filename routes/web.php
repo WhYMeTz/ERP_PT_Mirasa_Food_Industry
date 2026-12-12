@@ -686,7 +686,9 @@ Route::middleware('auth')->group(function () {
         Route::post('pengeluaran/store-sample', [PengeluaranBarangController::class, 'storeSample'])->name('pengeluaran.store-sample');
         Route::get('pengeluaran/ajax-so-detail/{id}', [PengeluaranBarangController::class, 'ajaxSoDetail'])->name('pengeluaran.ajax-so-detail');
         Route::get('pengeluaran/{id}/export-pdf', [PengeluaranBarangController::class, 'exportPdf'])->name('pengeluaran.export-pdf');
+        Route::get('pengeluaran/{id}/picking-list', [PengeluaranBarangController::class, 'exportPickingList'])->name('pengeluaran.picking-list');
         Route::post('pengeluaran/{id}/void', [PengeluaranBarangController::class, 'void'])->name('pengeluaran.void');
+        Route::post('pengeluaran/{id}/correct-batch', [PengeluaranBarangController::class, 'correctBatch'])->name('pengeluaran.correct-batch');
         Route::resource('pengeluaran', PengeluaranBarangController::class)->except(['edit', 'update', 'destroy']);
 
         // Modul Faktur Penjualan (Commercial Invoice & AR Recognition)

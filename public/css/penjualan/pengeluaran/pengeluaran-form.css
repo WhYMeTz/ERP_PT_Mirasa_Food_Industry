@@ -95,16 +95,19 @@
     width: 32px;
     height: 32px;
     border-radius: 6px;
-    background: #eff6ff;
-    color: #0284c7;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.sj-card-icon.emerald {
-    background: #ecfdf5;
-    color: #059669;
+.sj-card-icon.emerald,
+.sj-card-icon.amber {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
 }
 
 .sj-card-title {
@@ -360,8 +363,8 @@
 
 .btn-sj-submit {
     padding: 0.65rem 1.5rem;
-    background: linear-gradient(135deg, #059669 0%, #047857 100%);
-    border: none;
+    background: #0f172a;
+    border: 1px solid #0f172a;
     border-radius: 8px;
     font-size: 0.875rem;
     font-weight: 700;
@@ -370,14 +373,14 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    box-shadow: 0 2px 4px rgba(5, 150, 105, 0.25);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
     transition: all 0.15s ease;
 }
 
 .btn-sj-submit:hover {
-    background: linear-gradient(135deg, #047857 0%, #065f46 100%);
-    box-shadow: 0 4px 8px rgba(5, 150, 105, 0.35);
-    transform: translateY(-1px);
+    background: #1e293b;
+    border-color: #1e293b;
+    box-shadow: 0 3px 6px rgba(15, 23, 42, 0.2);
 }
 
 /* Locked Parameters from PO */
@@ -393,4 +396,72 @@
     outline: none;
     border-color: #cbd5e1;
     box-shadow: none;
+}
+
+/* Standard Pill Header Buttons (Harmonized with Produksi & SO Show) */
+.btn-pill-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.25rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #ffffff;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.btn-pill-dark:hover {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #ffffff;
+}
+
+.btn-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1.15rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-pill-outline:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-pill-danger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1.15rem;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #b91c1c;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-pill-danger:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #991b1b;
 }

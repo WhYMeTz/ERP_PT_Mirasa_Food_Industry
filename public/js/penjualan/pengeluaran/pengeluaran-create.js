@@ -18,16 +18,207 @@ document.addEventListener('DOMContentLoaded', function () {
     const custWilayahText = document.getElementById('custWilayahText');
     const custPoText = document.getElementById('custPoText');
 
+    const fmtId = new Intl.NumberFormat('id-ID');
+
+    function showFeedback(msg) {
+        if (typeof window.showToast === 'function') {
+            window.showToast('warning', msg);
+        } else {
+            console.warn(msg);
+        }
+    }
+
+    function getRowBatches(tr) {
+        try {
+            return JSON.parse(tr.getAttribute('data-batches') || '[]');
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function computeAutoFefoPicks(batches, targetQty) {
+        let remaining = targetQty;
+        const picks = [];
+        for (const b of batches) {
+            if (remaining <= 0) break;
+            const avail = parseFloat(b.sisa_qty) || 0;
+            if (avail <= 0) continue;
+            const take = Math.min(remaining, avail);
+            picks.push({
+                batch_no: b.batch_no,
+                expired_fmt: b.expired_fmt || '-',
+                qty: take
+            });
+            remaining = Math.round((remaining - take) * 10000) / 10000;
+        }
+        return { picks, remaining };
+    }
+
+    function renderRowAllocationSummary(tr) {
+        const summaryEl = tr.querySelector('.batch-alloc-summary');
+        const qtyInput = tr.querySelector('.input-qty-kirim');
+        if (!summaryEl || !qtyInput) return;
+
+        const qty = parseFloat(qtyInput.value) || 0;
+        const batches = getRowBatches(tr);
+        const mode = tr.getAttribute('data-alloc-mode') || 'AUTO_FIFO';
+        const rawSatuan = (tr.getAttribute('data-satuan-nm') || 'Karton').trim();
+        const unitLabel = rawSatuan.toLowerCase() === 'karton' ? 'ctn' : rawSatuan.toLowerCase();
+
+        if (batches.length === 0) {
+            summaryEl.innerHTML = `<span style="font-size: 0.76rem; color: #dc2626; font-weight: 600;">Batch fisik belum tersedia</span>`;
+            return;
+        }
+
+        if (qty <= 0) {
+            summaryEl.innerHTML = `<span style="font-size: 0.76rem; color: #94a3b8;">Tidak dikirim (0)</span>`;
+            return;
+        }
+
+        if (mode === 'MANUAL') {
+            let manualPicks = [];
+            try {
+                manualPicks = JSON.parse(tr.getAttribute('data-alloc-manual') || '[]');
+            } catch (e) {
+                manualPicks = [];
+            }
+            const reason = tr.getAttribute('data-alloc-reason') || '';
+
+            const chipsHtml = manualPicks.map(p =>
+                `<span style="font-family: monospace; font-weight: 700; color: #0f172a;">${p.batch_no}</span> <span style="color: #475569;">(${fmtId.format(p.qty)} ${escapeHtml(unitLabel)})</span>`
+            ).join('<span style="color: #94a3b8; margin: 0 4px;">+</span>');
+
+            const reasonHtml = reason
+                ? `<div style="margin-top: 2px; font-size: 0.7rem; color: #92400e;">Deviasi FEFO: ${escapeHtml(reason)}</div>`
+                : '';
+
+            summaryEl.innerHTML = `
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.78rem; line-height: 1.4;">
+                    <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; background: #0f172a; color: #ffffff;">Manual</span>
+                    <span>${chipsHtml}</span>
+                </div>
+                ${reasonHtml}
+            `;
+            return;
+        }
+
+        // AUTO_FIFO mode
+        const { picks, remaining } = computeAutoFefoPicks(batches, qty);
+        const chipsHtml = picks.map(p =>
+            `<span title="Exp: ${p.expired_fmt}" style="font-family: monospace; font-weight: 700; color: #0f172a;">${p.batch_no}</span> <span style="color: #475569;">(${fmtId.format(p.qty)} ${escapeHtml(unitLabel)})</span>`
+        ).join('<span style="color: #94a3b8; margin: 0 4px;">+</span>');
+
+        const shortageHtml = remaining > 0.0001
+            ? `<span style="color: #dc2626; font-weight: 700; margin-left: 4px;">· Kurang ${fmtId.format(remaining)} ${escapeHtml(unitLabel)}</span>`
+            : '';
+
+        const badgeLabel = batches.length === 1 ? 'Batch' : 'Auto-FEFO';
+        summaryEl.innerHTML = `
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.78rem; line-height: 1.4;">
+                <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;">${badgeLabel}</span>
+                <span>${chipsHtml}${shortageHtml}</span>
+            </div>
+        `;
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function syncSubmissionInputs() {
+        const container = document.getElementById('batchSubmissionContainer');
+        if (!container) return;
+        container.innerHTML = '';
+
+        let idx = 0;
+        document.querySelectorAll('#itemsTableBody tr[data-sodtl-id]').forEach(tr => {
+            const sodtlId = tr.getAttribute('data-sodtl-id');
+            const qty = parseFloat(tr.querySelector('.input-qty-kirim')?.value) || 0;
+            const mode = tr.getAttribute('data-alloc-mode') || 'AUTO_FIFO';
+
+            if (qty <= 0) {
+                appendHidden(container, `items[${idx}][sodtl_id]`, sodtlId);
+                appendHidden(container, `items[${idx}][batch_no]`, 'AUTO_FIFO');
+                appendHidden(container, `items[${idx}][kirim_qty]`, '0');
+                idx++;
+                return;
+            }
+
+            if (mode === 'MANUAL') {
+                let manualPicks = [];
+                try {
+                    manualPicks = JSON.parse(tr.getAttribute('data-alloc-manual') || '[]');
+                } catch (e) {
+                    manualPicks = [];
+                }
+                const reason = tr.getAttribute('data-alloc-reason') || '';
+
+                manualPicks.forEach(p => {
+                    if ((parseFloat(p.qty) || 0) <= 0) return;
+                    appendHidden(container, `items[${idx}][sodtl_id]`, sodtlId);
+                    appendHidden(container, `items[${idx}][batch_no]`, p.batch_no);
+                    appendHidden(container, `items[${idx}][kirim_qty]`, String(p.qty));
+                    if (reason) {
+                        appendHidden(container, `items[${idx}][catatan_txt]`, reason);
+                    }
+                    idx++;
+                });
+            } else {
+                appendHidden(container, `items[${idx}][sodtl_id]`, sodtlId);
+                appendHidden(container, `items[${idx}][batch_no]`, 'AUTO_FIFO');
+                appendHidden(container, `items[${idx}][kirim_qty]`, String(qty));
+                idx++;
+            }
+        });
+    }
+
+    function appendHidden(parent, name, value) {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = name;
+        inp.value = value;
+        parent.appendChild(inp);
+    }
+
     function calculateTotalQty() {
         let total = 0;
         document.querySelectorAll('.input-qty-kirim').forEach(input => {
-            const val = parseFloat(input.value) || 0;
-            total += val;
+            total += parseFloat(input.value) || 0;
         });
 
         if (totalQtyDisplay) {
-            totalQtyDisplay.textContent = new Intl.NumberFormat('id-ID').format(total) + ' Karton';
+            totalQtyDisplay.textContent = fmtId.format(total) + ' Karton';
         }
+    }
+
+    function bindQtyInputListeners() {
+        document.querySelectorAll('.input-qty-kirim').forEach(input => {
+            if (input.dataset.boundQty === '1') return;
+            input.dataset.boundQty = '1';
+            input.addEventListener('input', function () {
+                const tr = this.closest('tr');
+                const maxSisa = parseFloat(this.getAttribute('data-sisa')) || 0;
+                const currentVal = parseFloat(this.value) || 0;
+
+                if (currentVal > maxSisa) {
+                    showFeedback(`Kuantitas kirim tidak boleh melebihi sisa pesanan (${maxSisa} karton).`);
+                    this.value = maxSisa;
+                }
+
+                // Jika Qty Kirim diubah saat mode Manual, kembalikan ke Auto-FEFO agar alokasi selalu sinkron
+                if (tr && tr.getAttribute('data-alloc-mode') === 'MANUAL') {
+                    tr.setAttribute('data-alloc-mode', 'AUTO_FIFO');
+                    tr.setAttribute('data-alloc-manual', '[]');
+                    tr.setAttribute('data-alloc-reason', '');
+                }
+
+                if (tr) renderRowAllocationSummary(tr);
+                calculateTotalQty();
+                syncSubmissionInputs();
+            });
+        });
     }
 
     function renderItems(items) {
@@ -43,6 +234,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </tr>
             `;
             calculateTotalQty();
+            syncSubmissionInputs();
             return;
         }
 
@@ -57,53 +249,51 @@ document.addEventListener('DOMContentLoaded', function () {
             totalAvailStock += stokFg;
 
             const defaultKirim = (stokFg <= 0) ? 0 : Math.min(sisa, stokFg);
-
-            let batchOptionsHtml = '';
-            if (item.batches && item.batches.length > 0) {
-                item.batches.forEach(b => {
-                    const isTop = b.is_fifo_top;
-                    const prefix = isTop ? '[FEFO Prioritas] ' : '';
-                    const optText = `${prefix}Batch ${b.batch_no} (Exp: ${b.expired_fmt} | Sisa: ${new Intl.NumberFormat('id-ID').format(b.sisa_qty)})`;
-                    const selected = isTop ? 'selected' : '';
-                    batchOptionsHtml += `<option value="${b.batch_no}" data-is-fifo="${isTop ? '1' : '0'}" data-exp="${b.expired_fmt}" data-sisa="${b.sisa_qty}" ${selected}>${optText}</option>`;
-                });
-            } else {
-                batchOptionsHtml = `<option value="AUTO_FIFO">[Auto-FEFO] Batch Fisik Belum Tersedia</option>`;
-            }
+            const batches = item.batches || [];
 
             const tr = document.createElement('tr');
+            tr.setAttribute('data-sodtl-id', item.sodtl_id);
+            tr.setAttribute('data-barang-nm', item.barang_nm || '');
+            tr.setAttribute('data-satuan-nm', item.satuan_nm || 'Karton');
+            tr.setAttribute('data-sisa-pesan', sisa);
+            tr.setAttribute('data-stok-fg', stokFg);
+            tr.setAttribute('data-batches', JSON.stringify(batches));
+            tr.setAttribute('data-alloc-mode', 'AUTO_FIFO');
+            tr.setAttribute('data-alloc-manual', '[]');
+            tr.setAttribute('data-alloc-reason', '');
+
             if (stokFg <= 0) {
                 tr.style.background = '#fef2f2';
             }
+
+            const aturBtnHtml = batches.length >= 2
+                ? `<button type="button" class="btn-atur-batch" onclick="window.openBatchAllocator(this)" style="height: 30px; padding: 0 10px; font-size: 0.74rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; white-space: nowrap; cursor: pointer;">Atur Batch</button>`
+                : '';
+
             tr.innerHTML = `
                 <td style="text-align: center; color: #94a3b8; font-weight: 600;">
                     ${index + 1}
-                    <input type="hidden" name="items[${index}][sodtl_id]" value="${item.sodtl_id}">
                 </td>
                 <td>
-                    <div style="font-weight: 700; color: #0f172a;">${item.barang_nm}</div>
-                    <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${item.barang_cd}</div>
+                    <div style="font-weight: 700; color: #0f172a;">${escapeHtml(item.barang_nm)}</div>
+                    <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${escapeHtml(item.barang_cd)}</div>
                 </td>
                 <td>
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <select name="items[${index}][batch_no]" class="form-control select-batch" onchange="window.checkBatchFifoWarning(this)" style="font-size: 0.8125rem; font-weight: 600; padding: 0.35rem 0.5rem; height: 34px;">
-                            ${batchOptionsHtml}
-                        </select>
-                        <div class="batch-warning-msg" style="display: none; font-size: 0.72rem; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; border-radius: 4px; padding: 3px 6px;">
-                            Perhatian: Anda memilih batch yang lebih baru. Batch lain memiliki tanggal expired lebih awal.
-                        </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                        <div class="batch-alloc-summary" style="flex: 1; min-width: 0;"></div>
+                        ${aturBtnHtml}
                     </div>
                 </td>
                 <td style="text-align: right; color: #475569; font-weight: 600;">
-                    ${new Intl.NumberFormat('id-ID').format(item.pesan_qty)} ${item.satuan_nm}
+                    ${fmtId.format(item.pesan_qty)} ${escapeHtml(item.satuan_nm || 'Karton')}
                 </td>
                 <td style="text-align: right; font-weight: 700; color: #0f172a;">
-                    ${new Intl.NumberFormat('id-ID').format(sisa)}
+                    ${fmtId.format(sisa)}
                 </td>
                 <td style="text-align: center;">
-                    ${stokFg > 0 
+                    ${stokFg > 0
                         ? `<span class="badge-stok ${isStockOk ? 'cukup' : 'kurang'}">
-                            ${isStockOk ? '✓ Tersedia' : '⚠ Stok Kurang'} (${new Intl.NumberFormat('id-ID').format(stokFg)})
+                            ${isStockOk ? '✓ Tersedia' : '⚠ Stok Kurang'} (${fmtId.format(stokFg)})
                            </span>`
                         : `<span style="font-size: 0.75rem; font-weight: 700; color: #dc2626; background: #fee2e2; border: 1px solid #fca5a5; padding: 2px 7px; border-radius: 4px;">
                             Kosong (0)
@@ -112,7 +302,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 </td>
                 <td style="text-align: right;">
                     <input type="number" step="any" min="0" max="${sisa}"
-                           name="items[${index}][kirim_qty]"
                            value="${defaultKirim}"
                            class="input-qty-kirim"
                            data-sisa="${sisa}"
@@ -123,9 +312,9 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
 
             tableBody.appendChild(tr);
+            renderRowAllocationSummary(tr);
         });
 
-        // Update button state based on stock availability
         const submitBtn = document.getElementById('btnSubmitSj');
         if (submitBtn) {
             if (allZeroStock || totalAvailStock <= 0) {
@@ -137,8 +326,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 submitBtn.innerHTML = '<span>Stok Belum Tersedia di Gudang</span>';
             } else {
                 submitBtn.disabled = false;
-                submitBtn.style.background = '#059669';
-                submitBtn.style.borderColor = '#047857';
+                submitBtn.style.background = '#0f172a';
+                submitBtn.style.borderColor = '#0f172a';
                 submitBtn.style.color = '#ffffff';
                 submitBtn.style.cursor = 'pointer';
                 submitBtn.innerHTML = `
@@ -148,32 +337,272 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // Attach event listeners to quantity inputs
-        document.querySelectorAll('.input-qty-kirim').forEach(input => {
-            input.addEventListener('input', function () {
-                const maxSisa = parseFloat(this.getAttribute('data-sisa')) || 0;
-                let currentVal = parseFloat(this.value) || 0;
-
-                if (currentVal > maxSisa) {
-                    showFeedback(`Kuantitas kirim tidak boleh melebihi sisa pesanan (${maxSisa} karton).`);
-                    this.value = maxSisa;
-                }
-
-                calculateTotalQty();
-            });
-        });
-
+        bindQtyInputListeners();
         calculateTotalQty();
+        syncSubmissionInputs();
     }
 
-    function showFeedback(msg) {
-        if (typeof window.showToast === 'function') {
-            window.showToast('warning', msg);
-        } else {
-            console.warn(msg);
+    // ==================== MODAL ATUR BATCH ====================
+    let activeRow = null;
+    let activeBatches = [];
+    let activeTargetQty = 0;
+
+    function updateModalSummary() {
+        const inputs = Array.from(document.querySelectorAll('#mbTableBody .mb-qty-input'));
+        let totalPicked = 0;
+        const pickedMap = {};
+
+        inputs.forEach(inp => {
+            const batchNo = inp.getAttribute('data-batch-no');
+            const val = parseFloat(inp.value) || 0;
+            totalPicked += val;
+            pickedMap[batchNo] = val;
+        });
+
+        totalPicked = Math.round(totalPicked * 10000) / 10000;
+        const totalEl = document.getElementById('mbTotalPicked');
+        const statusEl = document.getElementById('mbStatusBadge');
+        const applyBtn = document.getElementById('mbBtnApply');
+
+        if (totalEl) totalEl.textContent = fmtId.format(totalPicked);
+
+        const diff = Math.round((activeTargetQty - totalPicked) * 10000) / 10000;
+        const isExact = Math.abs(diff) < 0.0001 && totalPicked > 0;
+
+        if (statusEl) {
+            if (isExact) {
+                statusEl.textContent = '(Sesuai Target)';
+                statusEl.style.color = '#059669';
+            } else if (diff > 0) {
+                statusEl.textContent = `(Kurang ${fmtId.format(diff)})`;
+                statusEl.style.color = '#b45309';
+            } else {
+                statusEl.textContent = `(Kelebihan ${fmtId.format(Math.abs(diff))})`;
+                statusEl.style.color = '#dc2626';
+            }
+        }
+
+        if (applyBtn) {
+            applyBtn.disabled = !isExact;
+            applyBtn.style.opacity = isExact ? '1' : '0.45';
+            applyBtn.style.cursor = isExact ? 'pointer' : 'not-allowed';
+        }
+
+        // Cek apakah ada deviasi FEFO: mengambil batch lebih baru sementara batch lebih tua belum habis
+        let isDeviation = false;
+        let hasOlderUnexhausted = false;
+        for (const b of activeBatches) {
+            const avail = parseFloat(b.sisa_qty) || 0;
+            const picked = pickedMap[b.batch_no] || 0;
+            if (picked > 0 && hasOlderUnexhausted) {
+                isDeviation = true;
+                break;
+            }
+            if (avail - picked > 0.0001) {
+                hasOlderUnexhausted = true;
+            }
+        }
+
+        const devBox = document.getElementById('mbDeviationBox');
+        const devInput = document.getElementById('mbDeviationReason');
+        if (devBox) {
+            devBox.style.display = isDeviation ? 'block' : 'none';
+            if (!isDeviation && devInput) {
+                devInput.style.borderColor = '#fcd34d';
+            }
         }
     }
 
+    window.openBatchAllocator = function (btn) {
+        const tr = btn.closest('tr');
+        if (!tr) return;
+
+        const qty = parseFloat(tr.querySelector('.input-qty-kirim')?.value) || 0;
+        if (qty <= 0) {
+            showFeedback('Isi Qty Kirim Hari Ini (> 0) terlebih dahulu sebelum mengatur batch.');
+            return;
+        }
+
+        activeRow = tr;
+        activeBatches = getRowBatches(tr);
+        activeTargetQty = qty;
+
+        const barangNm = tr.getAttribute('data-barang-nm') || '-';
+        const satuanNm = tr.getAttribute('data-satuan-nm') || 'Karton';
+        const mode = tr.getAttribute('data-alloc-mode') || 'AUTO_FIFO';
+
+        document.getElementById('mbBarangNm').textContent = barangNm;
+        document.getElementById('mbTargetQty').textContent = `${fmtId.format(qty)} ${satuanNm}`;
+        document.getElementById('mbTargetQty2').textContent = fmtId.format(qty);
+        document.getElementById('mbSatuanNm').textContent = satuanNm;
+
+        // Tentukan nilai awal per batch (dari manual sebelumnya atau simulasi Auto-FEFO)
+        const initialMap = {};
+        if (mode === 'MANUAL') {
+            try {
+                const saved = JSON.parse(tr.getAttribute('data-alloc-manual') || '[]');
+                saved.forEach(p => { initialMap[p.batch_no] = p.qty; });
+            } catch (e) {}
+        } else {
+            const { picks } = computeAutoFefoPicks(activeBatches, qty);
+            picks.forEach(p => { initialMap[p.batch_no] = p.qty; });
+        }
+
+        const tbody = document.getElementById('mbTableBody');
+        tbody.innerHTML = '';
+
+        activeBatches.forEach((b, idx) => {
+            const avail = parseFloat(b.sisa_qty) || 0;
+            const initVal = initialMap[b.batch_no] || 0;
+            const fefoPill = idx === 0
+                ? `<span style="margin-left: 6px; padding: 1px 5px; font-size: 0.65rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px;">FEFO</span>`
+                : '';
+
+            const rowEl = document.createElement('tr');
+            rowEl.setAttribute('data-search', `${b.batch_no} ${b.expired_fmt || ''}`.toLowerCase());
+            rowEl.style.borderBottom = idx < activeBatches.length - 1 ? '1px solid #f1f5f9' : 'none';
+            rowEl.innerHTML = `
+                <td style="padding: 9px 12px; font-family: monospace; font-weight: 700; color: #0f172a;">
+                    ${escapeHtml(b.batch_no)}${fefoPill}
+                </td>
+                <td style="padding: 9px 10px; color: #64748b;">
+                    ${escapeHtml(b.expired_fmt || '-')}
+                </td>
+                <td style="padding: 9px 10px; text-align: right; color: #334155; font-weight: 600;">
+                    ${fmtId.format(avail)}
+                </td>
+                <td style="padding: 7px 12px; text-align: right;">
+                    <input type="number" step="any" min="0" max="${avail}"
+                           value="${initVal}"
+                           data-batch-no="${escapeHtml(b.batch_no)}"
+                           data-max="${avail}"
+                           class="mb-qty-input"
+                           style="width: 82px; height: 32px; text-align: right; font-weight: 700; font-size: 0.82rem; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 6px; color: #0f172a;">
+                </td>
+            `;
+            tbody.appendChild(rowEl);
+        });
+
+        tbody.querySelectorAll('.mb-qty-input').forEach(inp => {
+            inp.addEventListener('input', function () {
+                const maxVal = parseFloat(this.getAttribute('data-max')) || 0;
+                const val = parseFloat(this.value) || 0;
+                if (val > maxVal) {
+                    this.value = maxVal;
+                } else if (val < 0) {
+                    this.value = 0;
+                }
+                updateModalSummary();
+            });
+        });
+
+        const searchWrap = document.getElementById('mbSearchWrap');
+        const searchInput = document.getElementById('mbSearchInput');
+        if (searchWrap) {
+            searchWrap.style.display = activeBatches.length > 5 ? 'block' : 'none';
+        }
+        if (searchInput) {
+            searchInput.value = '';
+        }
+
+        const devInput = document.getElementById('mbDeviationReason');
+        if (devInput) {
+            devInput.value = tr.getAttribute('data-alloc-reason') || '';
+            devInput.style.borderColor = '#fcd34d';
+        }
+
+        updateModalSummary();
+
+        const modal = document.getElementById('modalAturBatch');
+        if (modal) modal.style.display = 'flex';
+    };
+
+    window.filterModalBatches = function () {
+        const q = (document.getElementById('mbSearchInput')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('#mbTableBody tr').forEach(tr => {
+            const hay = tr.getAttribute('data-search') || '';
+            tr.style.display = (!q || hay.includes(q)) ? '' : 'none';
+        });
+    };
+
+    window.fillModalFefoAuto = function () {
+        if (!activeBatches.length) return;
+        const { picks } = computeAutoFefoPicks(activeBatches, activeTargetQty);
+        const pickMap = {};
+        picks.forEach(p => { pickMap[p.batch_no] = p.qty; });
+
+        document.querySelectorAll('#mbTableBody .mb-qty-input').forEach(inp => {
+            const batchNo = inp.getAttribute('data-batch-no');
+            inp.value = pickMap[batchNo] || 0;
+        });
+
+        const devInput = document.getElementById('mbDeviationReason');
+        if (devInput) devInput.value = '';
+        updateModalSummary();
+    };
+
+    window.closeBatchAllocator = function () {
+        const modal = document.getElementById('modalAturBatch');
+        if (modal) modal.style.display = 'none';
+        activeRow = null;
+    };
+
+    window.applyBatchAllocator = function () {
+        if (!activeRow) return;
+
+        const devBox = document.getElementById('mbDeviationBox');
+        const devInput = document.getElementById('mbDeviationReason');
+        const isDeviation = devBox && devBox.style.display !== 'none';
+        const reason = devInput ? devInput.value.trim() : '';
+
+        if (isDeviation && reason === '') {
+            devInput.style.borderColor = '#dc2626';
+            devInput.focus();
+            showFeedback('Harap isi alasan deviasi FEFO karena batch kadaluarsa lebih lama tidak diambil habis.');
+            return;
+        }
+
+        const chosen = [];
+        document.querySelectorAll('#mbTableBody .mb-qty-input').forEach(inp => {
+            const qty = parseFloat(inp.value) || 0;
+            if (qty > 0) {
+                chosen.push({
+                    batch_no: inp.getAttribute('data-batch-no'),
+                    qty: qty
+                });
+            }
+        });
+
+        // Cek apakah pilihan persis sama dengan Auto-FEFO
+        const { picks: autoPicks } = computeAutoFefoPicks(activeBatches, activeTargetQty);
+        const isSameAsAuto = !isDeviation
+            && chosen.length === autoPicks.length
+            && chosen.every((c, i) => c.batch_no === autoPicks[i].batch_no && Math.abs(c.qty - autoPicks[i].qty) < 0.0001);
+
+        if (isSameAsAuto) {
+            activeRow.setAttribute('data-alloc-mode', 'AUTO_FIFO');
+            activeRow.setAttribute('data-alloc-manual', '[]');
+            activeRow.setAttribute('data-alloc-reason', '');
+        } else {
+            activeRow.setAttribute('data-alloc-mode', 'MANUAL');
+            activeRow.setAttribute('data-alloc-manual', JSON.stringify(chosen));
+            activeRow.setAttribute('data-alloc-reason', isDeviation ? reason : '');
+        }
+
+        renderRowAllocationSummary(activeRow);
+        syncSubmissionInputs();
+        window.closeBatchAllocator();
+    };
+
+    // Tutup modal jika klik backdrop
+    const modalEl = document.getElementById('modalAturBatch');
+    if (modalEl) {
+        modalEl.addEventListener('click', function (e) {
+            if (e.target === modalEl) window.closeBatchAllocator();
+        });
+    }
+
+    // ==================== SELECT PO AJAX ====================
     if (soSelect) {
         soSelect.addEventListener('change', function () {
             const soId = this.value;
@@ -205,10 +634,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     `;
                 }
                 calculateTotalQty();
+                syncSubmissionInputs();
                 return;
             }
 
-            // AJAX load
             fetch(`/penjualan/pengeluaran/ajax-so-detail/${soId}`)
                 .then(res => res.json())
                 .then(res => {
@@ -217,21 +646,30 @@ document.addEventListener('DOMContentLoaded', function () {
                         const cust = data.customer;
                         const order = data.order;
 
-                        if (customerInfoBox) {
-                            customerInfoBox.style.display = 'grid';
-                        }
+                        if (customerInfoBox) customerInfoBox.style.display = 'grid';
                         if (custNmText) custNmText.textContent = cust ? cust.customer_nm : '-';
                         if (custAlamatText) custAlamatText.textContent = cust && cust.alamat_txt ? cust.alamat_txt : '-';
                         if (custWilayahText) custWilayahText.textContent = cust && cust.wilayah ? cust.wilayah : '-';
                         if (custPoText) custPoText.textContent = order && order.customer_po_no ? order.customer_po_no : '(Tidak ada PO Ext)';
 
                         if (custBadge) {
-                            const k = cust ? cust.klasifikasi : 'MANUAL';
-                            custBadge.textContent = k || 'MANUAL';
-                            custBadge.className = 'badge-klasifikasi ' + (k === 'IFM' ? 'ifm' : (['IDM', 'MIDI_ALFA', 'IDM_ALFA'].includes(k) ? 'modern' : 'manual'));
+                            const k = cust ? (cust.klasifikasi || 'MANUAL') : 'MANUAL';
+                            const labelMap = {
+                                'IFM': 'IFM',
+                                'MIDI_ALFA': 'Midi / Alfa',
+                                'IDM_ALFA': 'Midi / Alfa',
+                                'IDM': 'IDM',
+                                'SALES': 'Sales',
+                                'UMUM': 'Umum',
+                                'TOKO_MITRA': 'Toko / Mitra',
+                                'MANUAL': 'Manual'
+                            };
+                            custBadge.textContent = labelMap[k] || k;
+                            custBadge.style.cssText = k === 'IFM'
+                                ? 'display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
+                                : 'display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                         }
 
-                        // Auto-fill Surat Jalan & Parameter Armada langsung dari Dokumen PO
                         if (order) {
                             const sjInput = document.getElementById('pengeluaran_no');
                             const tglInput = document.getElementById('pengeluaran_tgl');
@@ -239,7 +677,6 @@ document.addEventListener('DOMContentLoaded', function () {
                             const nopolInput = document.getElementById('nopol_kendaraan');
                             const catatanInput = document.getElementById('catatan_txt');
 
-                            // Element Tampilan Info (Read-Only Card)
                             const infoSjNo = document.getElementById('infoSjNo');
                             const infoSjTgl = document.getElementById('infoSjTgl');
                             const infoSupir = document.getElementById('infoSupir');
@@ -293,13 +730,66 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Form submit validation
+    // ==================== FORM SUBMIT & KONFIRMASI ====================
     const sjForm = document.getElementById('sjCreateForm');
+    let isSjConfirmed = false;
+
+    window.closeSjConfirmModal = function () {
+        const modal = document.getElementById('modalKonfirmasiSj');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.confirmSjSubmit = function () {
+        if (!sjForm) return;
+        const btn = document.getElementById('btnConfirmSjSubmit');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Memproses...';
+            btn.style.opacity = '0.7';
+        }
+        syncSubmissionInputs();
+        isSjConfirmed = true;
+        sjForm.submit();
+    };
+
+    const confirmModalEl = document.getElementById('modalKonfirmasiSj');
+    if (confirmModalEl) {
+        confirmModalEl.addEventListener('click', function (e) {
+            if (e.target === confirmModalEl) window.closeSjConfirmModal();
+        });
+    }
+
     if (sjForm) {
         sjForm.addEventListener('submit', function (e) {
+            if (isSjConfirmed) return true;
+
             let total = 0;
-            document.querySelectorAll('.input-qty-kirim').forEach(input => {
-                total += parseFloat(input.value) || 0;
+            let shortageItem = null;
+            const summaryItems = [];
+
+            document.querySelectorAll('#itemsTableBody tr[data-sodtl-id]').forEach(tr => {
+                const qty = parseFloat(tr.querySelector('.input-qty-kirim')?.value) || 0;
+                const stokFg = parseFloat(tr.getAttribute('data-stok-fg')) || 0;
+                const nama = tr.getAttribute('data-barang-nm') || 'Produk';
+                const rawSatuan = (tr.getAttribute('data-satuan-nm') || 'Karton').trim();
+                const unitLabel = rawSatuan.toLowerCase() === 'karton' ? 'ctn' : rawSatuan.toLowerCase();
+
+                total += qty;
+                if (qty > stokFg && !shortageItem) {
+                    shortageItem = { nama, qty, stokFg };
+                }
+
+                if (qty > 0) {
+                    const mode = tr.getAttribute('data-alloc-mode') || 'AUTO_FIFO';
+                    let picks = [];
+                    if (mode === 'MANUAL') {
+                        try { picks = JSON.parse(tr.getAttribute('data-alloc-manual') || '[]'); } catch (err) {}
+                    } else {
+                        picks = computeAutoFefoPicks(getRowBatches(tr), qty).picks;
+                    }
+                    const batchDesc = picks.map(p => `${p.batch_no} (${fmtId.format(p.qty)} ${unitLabel})`).join(' + ');
+                    summaryItems.push({ nama, qty, unitLabel, batchDesc });
+                }
             });
 
             if (total <= 0) {
@@ -307,26 +797,74 @@ document.addEventListener('DOMContentLoaded', function () {
                 showFeedback('Kuantitas barang yang dikirim tidak boleh kosong (minimal 1 item memiliki kuantitas > 0).');
                 return false;
             }
+
+            if (shortageItem) {
+                e.preventDefault();
+                showFeedback(`Qty kirim untuk ${shortageItem.nama} (${fmtId.format(shortageItem.qty)}) melebihi stok tersedia di gudang (${fmtId.format(shortageItem.stokFg)}).`);
+                return false;
+            }
+
+            // Tampilkan modal konfirmasi sebelum benar-benar menyimpan & memotong stok
+            e.preventDefault();
+            syncSubmissionInputs();
+
+            const sjNo = document.getElementById('pengeluaran_no')?.value || '-';
+            const custNm = document.getElementById('custNmText')?.textContent?.trim() || '-';
+            const supir = document.getElementById('supir_nm')?.value?.trim() || '-';
+            const nopol = document.getElementById('nopol_kendaraan')?.value?.trim() || '';
+            const armadaTxt = nopol ? `${supir} (${nopol})` : supir;
+
+            const itemsHtml = summaryItems.map(it => `
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 5px 0; border-top: 1px dashed #e2e8f0;">
+                    <div>
+                        <div style="font-weight: 700; color: #0f172a;">${escapeHtml(it.nama)}</div>
+                        <div style="font-size: 0.72rem; color: #64748b; font-family: monospace;">${escapeHtml(it.batchDesc)}</div>
+                    </div>
+                    <div style="font-weight: 700; color: #0f172a; white-space: nowrap;">${fmtId.format(it.qty)} ${escapeHtml(it.unitLabel)}</div>
+                </div>
+            `).join('');
+
+            const summaryBox = document.getElementById('sjConfirmSummary');
+            if (summaryBox) {
+                summaryBox.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #64748b;">No. Surat Jalan</span>
+                        <strong style="color: #0f172a; font-family: monospace;">${escapeHtml(sjNo)}</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #64748b;">Pelanggan</span>
+                        <strong style="color: #0f172a;">${escapeHtml(custNm)}</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <span style="color: #64748b;">Supir / Armada</span>
+                        <strong style="color: #0f172a;">${escapeHtml(armadaTxt)}</strong>
+                    </div>
+                    <div style="max-height: 150px; overflow-y: auto; margin-top: 4px;">
+                        ${itemsHtml}
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #cbd5e1;">
+                        <span style="font-weight: 700; color: #475569;">Total Dikirim</span>
+                        <strong style="color: #0f172a;">${fmtId.format(total)} Karton</strong>
+                    </div>
+                `;
+            }
+
+            const btn = document.getElementById('btnConfirmSjSubmit');
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Terbitkan Surat Jalan';
+                btn.style.opacity = '1';
+            }
+
+            if (confirmModalEl) confirmModalEl.style.display = 'flex';
         });
     }
 
-    // Initial calculation if prefilled
+    // Initial render for prefilled rows
+    document.querySelectorAll('#itemsTableBody tr[data-sodtl-id]').forEach(tr => {
+        renderRowAllocationSummary(tr);
+    });
+    bindQtyInputListeners();
     calculateTotalQty();
+    syncSubmissionInputs();
 });
-
-/**
- * Pengecekan Peringatan Pemilihan Batch Non-FIFO
- */
-window.checkBatchFifoWarning = function(selectEl) {
-    if (!selectEl) return;
-    const opt = selectEl.options[selectEl.selectedIndex];
-    const isFifo = opt ? opt.getAttribute('data-is-fifo') : '1';
-    const warningBox = selectEl.parentElement.querySelector('.batch-warning-msg');
-    if (warningBox) {
-        if (isFifo === '0') {
-            warningBox.style.display = 'block';
-        } else {
-            warningBox.style.display = 'none';
-        }
-    }
-};

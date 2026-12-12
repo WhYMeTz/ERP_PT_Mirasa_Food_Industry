@@ -3,7 +3,7 @@
 @section('title', 'Buat Dokumen Pengeluaran Barang - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-form.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-form.css') }}?v={{ filemtime(public_path('css/penjualan/pengeluaran/pengeluaran-form.css')) }}">
 @endpush
 
 @section('content')
@@ -17,7 +17,7 @@
         </a>
         <div class="sj-title-row">
             <h1 class="sj-page-title">Buat Dokumen Pengeluaran Barang</h1>
-            <span class="badge" style="background: #ecfdf5; color: #059669; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 6px;">
+            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 6px;">
                 Pengeluaran Fisik
             </span>
         </div>
@@ -64,7 +64,7 @@
                     <div class="sj-form-group">
                         <label for="soSelect" class="sj-form-label">
                             <span>Pilih PO Penjualan <span class="req">*</span></span>
-                            <span style="font-size: 0.725rem; color: #0284c7; font-weight: 600;">Status: Approved / Partial</span>
+                            <span style="font-size: 0.725rem; color: #64748b; font-weight: 600;">Status: Approved / Partial</span>
                         </label>
                         <select name="so_id" id="soSelect" required class="sj-form-select" style="font-weight: 600;">
                             <option value="">-- Pilih Dokumen PO Penjualan --</option>
@@ -90,8 +90,22 @@
                                 <span id="custNmText" class="sj-info-value" style="font-size: 0.925rem;">
                                     {{ $pCust?->customer_nm ?? '-' }}
                                 </span>
-                                <span id="custKlasifikasiBadge" class="badge-klasifikasi {{ $pKlasifikasi === 'IFM' ? 'ifm' : (in_array($pKlasifikasi, ['IDM', 'MIDI_ALFA', 'IDM_ALFA']) ? 'modern' : 'manual') }}">
-                                    {{ $pKlasifikasi === 'MIDI_ALFA' ? 'Midi/Alfa' : $pKlasifikasi }}
+                                @php
+                                    $katLabelCreate = match ($pKlasifikasi) {
+                                        'IFM'                   => 'IFM',
+                                        'MIDI_ALFA', 'IDM_ALFA' => 'Midi / Alfa',
+                                        'IDM'                   => 'IDM',
+                                        'SALES'                 => 'Sales',
+                                        'UMUM'                  => 'Umum',
+                                        'TOKO_MITRA'            => 'Toko / Mitra',
+                                        default                 => 'Manual',
+                                    };
+                                    $katStyleCreate = $pKlasifikasi === 'IFM'
+                                        ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
+                                        : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                                @endphp
+                                <span id="custKlasifikasiBadge" style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; {{ $katStyleCreate }}">
+                                    {{ $katLabelCreate }}
                                 </span>
                             </div>
                         </div>
@@ -257,39 +271,34 @@
                                     $batches = $item['batches'] ?? [];
                                     $defaultKirim = ($stokFg <= 0) ? 0 : min($sisa, $stokFg);
                                 @endphp
-                                <tr style="background: {{ $stokFg <= 0 ? '#fef2f2' : '#ffffff' }};">
+                                <tr data-sodtl-id="{{ $item['sodtl_id'] }}"
+                                    data-barang-nm="{{ $item['barang_nm'] }}"
+                                    data-satuan-nm="{{ $item['satuan_nm'] ?? 'Karton' }}"
+                                    data-sisa-pesan="{{ $sisa }}"
+                                    data-stok-fg="{{ $stokFg }}"
+                                    data-batches='@json($batches)'
+                                    data-alloc-mode="AUTO_FIFO"
+                                    data-alloc-manual="[]"
+                                    data-alloc-reason=""
+                                    style="background: {{ $stokFg <= 0 ? '#fef2f2' : '#ffffff' }};">
                                     <td style="text-align: center; color: #94a3b8; font-weight: 600;">
                                         {{ $index + 1 }}
-                                        <input type="hidden" name="items[{{ $index }}][sodtl_id]" value="{{ $item['sodtl_id'] }}">
                                     </td>
                                     <td>
                                         <div style="font-weight: 700; color: #0f172a;">{{ $item['barang_nm'] }}</div>
                                         <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: {{ $item['barang_cd'] }}</div>
                                     </td>
                                     <td>
-                                        <div style="display: flex; flex-direction: column; gap: 4px;">
-                                            <select name="items[{{ $index }}][batch_no]" class="form-control select-batch" onchange="window.checkBatchFifoWarning(this)" style="font-size: 0.8125rem; font-weight: 600; padding: 0.35rem 0.5rem; height: 34px;">
-                                                @if (!empty($batches))
-                                                    @foreach ($batches as $b)
-                                                        @php
-                                                            $isTop = $b['is_fifo_top'];
-                                                            $optText = ($isTop ? '[FEFO Prioritas] ' : '') . 'Batch ' . $b['batch_no'] . ' (Exp: ' . $b['expired_fmt'] . ' | Sisa: ' . number_format($b['sisa_qty'], 0) . ')';
-                                                        @endphp
-                                                        <option value="{{ $b['batch_no'] }}"
-                                                            data-is-fifo="{{ $isTop ? '1' : '0' }}"
-                                                            data-exp="{{ $b['expired_fmt'] }}"
-                                                            data-sisa="{{ $b['sisa_qty'] }}"
-                                                            {{ $isTop ? 'selected' : '' }}>
-                                                            {{ $optText }}
-                                                        </option>
-                                                    @endforeach
-                                                @else
-                                                    <option value="AUTO_FIFO">[Auto-FEFO] Batch Fisik Belum Tersedia</option>
-                                                @endif
-                                            </select>
-                                            <div class="batch-warning-msg" style="display: none; font-size: 0.72rem; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; border-radius: 4px; padding: 3px 6px;">
-                                                Perhatian: Anda memilih batch yang lebih baru. Batch lain memiliki tanggal expired lebih awal.
-                                            </div>
+                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                                            <div class="batch-alloc-summary" style="flex: 1; min-width: 0;"></div>
+                                            @if (count($batches) >= 2)
+                                                <button type="button"
+                                                        class="btn-atur-batch"
+                                                        onclick="window.openBatchAllocator(this)"
+                                                        style="height: 30px; padding: 0 10px; font-size: 0.74rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; white-space: nowrap; cursor: pointer;">
+                                                    Atur Batch
+                                                </button>
+                                            @endif
                                         </div>
                                     </td>
                                     <td style="text-align: right; color: #475569; font-weight: 600;">
@@ -311,8 +320,7 @@
                                     </td>
                                     <td style="text-align: right;">
                                         <input type="number" step="any" min="0" max="{{ $sisa }}"
-                                               name="items[{{ $index }}][kirim_qty]"
-                                               value="{{ old("items.{$index}.kirim_qty", $defaultKirim) }}"
+                                               value="{{ $defaultKirim }}"
                                                class="input-qty-kirim"
                                                data-sisa="{{ $sisa }}"
                                                data-stok="{{ $stokFg }}"
@@ -335,7 +343,7 @@
             {{-- FOOTER SUMMARY BAR --}}
             <div class="sj-table-footer-bar">
                 <div class="sj-footer-left">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #059669;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Sistem otomatis memotong stok fisik sesuai urutan kadaluarsa tertua (FEFO).</span>
                 </div>
 
@@ -349,12 +357,7 @@
         </div>
 
         {{-- BOTTOM ACTION BAR --}}
-        <div class="sj-action-bar">
-            <a href="{{ route('penjualan.pengeluaran.index') }}" class="btn-sj-cancel">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                <span>Batal</span>
-            </a>
-
+        <div class="sj-action-bar" style="justify-content: flex-end;">
             @if ($allZeroStock)
                 <button type="button" class="btn-sj-submit" disabled style="background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8; cursor: not-allowed;">
                     <span>Stok Belum Tersedia di Gudang</span>
@@ -367,10 +370,104 @@
             @endif
         </div>
 
+        <div id="batchSubmissionContainer" style="display: none;"></div>
     </form>
+</div>
+
+{{-- MODAL KONFIRMASI PENERBITAN SURAT JALAN --}}
+<div id="modalKonfirmasiSj" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; width: 100%; max-width: 480px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2); overflow: hidden;">
+        <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+            <div>
+                <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f172a;">Konfirmasi Penerbitan Surat Jalan</h4>
+                <div style="margin-top: 3px; font-size: 0.78rem; color: #64748b;">
+                    Pastikan rincian produk, batch, dan kuantitas kirim sudah sesuai.
+                </div>
+            </div>
+            <button type="button" onclick="window.closeSjConfirmModal()" style="border: none; background: transparent; color: #64748b; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 2px 6px;">&times;</button>
+        </div>
+
+        <div style="padding: 16px 20px;">
+            <div id="sjConfirmSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 0.8rem; color: #334155;"></div>
+            <div style="margin-top: 10px; font-size: 0.75rem; color: #64748b; line-height: 1.45;">
+                Stok fisik Gudang FG akan otomatis dipotong sesuai alokasi batch di atas dan dokumen Surat Jalan akan diterbitkan.
+            </div>
+        </div>
+
+        <div style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" onclick="window.closeSjConfirmModal()" style="height: 36px; padding: 0 14px; font-size: 0.8rem; font-weight: 600; color: #475569; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer;">
+                Periksa Lagi
+            </button>
+            <button type="button" id="btnConfirmSjSubmit" onclick="window.confirmSjSubmit()" style="height: 36px; padding: 0 16px; font-size: 0.8rem; font-weight: 700; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; border-radius: 8px; cursor: pointer;">
+                Ya, Terbitkan Surat Jalan
+            </button>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL ATUR ALOKASI BATCH FISIK --}}
+<div id="modalAturBatch" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; width: 100%; max-width: 560px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2); overflow: hidden;">
+        <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+            <div>
+                <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f172a;">Atur Alokasi Batch Fisik</h4>
+                <div style="margin-top: 3px; font-size: 0.78rem; color: #64748b;">
+                    <span id="mbBarangNm" style="font-weight: 600; color: #334155;">-</span>
+                    &middot; Target Kirim: <strong id="mbTargetQty" style="color: #0f172a;">0 Karton</strong>
+                </div>
+            </div>
+            <button type="button" onclick="window.closeBatchAllocator()" style="border: none; background: transparent; color: #64748b; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 2px 6px;">&times;</button>
+        </div>
+
+        <div style="padding: 16px 20px;">
+            <div id="mbSearchWrap" style="display: none; margin-bottom: 10px;">
+                <input type="text" id="mbSearchInput" oninput="window.filterModalBatches()" placeholder="Cari nomor batch atau tanggal kadaluarsa..." style="width: 100%; height: 34px; font-size: 0.78rem; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 6px; color: #0f172a; background: #ffffff;">
+            </div>
+
+            <div style="border: 1px solid #e2e8f0; border-radius: 8px; max-height: 280px; overflow-y: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                    <thead>
+                        <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 1;">
+                            <th style="padding: 9px 12px; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; background: #f8fafc;">Batch Produksi</th>
+                            <th style="padding: 9px 10px; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; background: #f8fafc;">Kadaluarsa</th>
+                            <th style="padding: 9px 10px; text-align: right; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; background: #f8fafc;">Sisa Stok</th>
+                            <th style="padding: 9px 12px; text-align: right; width: 115px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; background: #f8fafc;">Qty Ambil</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mbTableBody"></tbody>
+                </table>
+            </div>
+
+            <div style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <div style="font-size: 0.78rem; color: #475569;">
+                    Terpilih: <strong id="mbTotalPicked" style="color: #0f172a;">0</strong> / <span id="mbTargetQty2">0</span> <span id="mbSatuanNm">Karton</span>
+                    <span id="mbStatusBadge" style="margin-left: 6px; font-size: 0.72rem; font-weight: 600;"></span>
+                </div>
+                <button type="button" onclick="window.fillModalFefoAuto()" style="border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 0.73rem; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer;">
+                    Isi Otomatis FEFO
+                </button>
+            </div>
+
+            <div id="mbDeviationBox" style="display: none; margin-top: 12px; padding: 10px 12px; background: #fffbeb; border: 1px solid #fde68a; border-left: 3px solid #b45309; border-radius: 8px;">
+                <div style="font-size: 0.75rem; font-weight: 700; color: #92400e; margin-bottom: 5px;">
+                    Deviasi FEFO: Ada batch kadaluarsa lebih lama yang tidak diambil habis.
+                </div>
+                <input type="text" id="mbDeviationReason" class="form-control" placeholder="Wajib isi alasan (misal: batch lama terselip/rusak/syarat umur simpan)..." style="width: 100%; height: 34px; font-size: 0.78rem; padding: 0.35rem 0.6rem; background: #ffffff; border: 1px solid #fcd34d; border-radius: 6px;">
+            </div>
+        </div>
+
+        <div style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" onclick="window.closeBatchAllocator()" style="height: 36px; padding: 0 14px; font-size: 0.8rem; font-weight: 600; color: #475569; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer;">
+                Batal
+            </button>
+            <button type="button" id="mbBtnApply" onclick="window.applyBatchAllocator()" style="height: 36px; padding: 0 16px; font-size: 0.8rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; border-radius: 8px; cursor: pointer;">
+                Terapkan Alokasi
+            </button>
+        </div>
+    </div>
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/penjualan/pengeluaran/pengeluaran-create.js') }}"></script>
+    <script src="{{ asset('js/penjualan/pengeluaran/pengeluaran-create.js') }}?v={{ filemtime(public_path('js/penjualan/pengeluaran/pengeluaran-create.js')) }}"></script>
 @endpush

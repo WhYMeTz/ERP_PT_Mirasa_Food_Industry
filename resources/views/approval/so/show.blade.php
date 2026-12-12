@@ -141,7 +141,7 @@
         <div class="mac-kpi-card kpi-dark-highlight">
             <div class="mac-kpi-card-header">
                 <span class="mac-kpi-label">Total Tagihan PO Penjualan</span>
-                <span style="font-size: 0.725rem; color: #a1a1aa; font-weight: 600;">{{ $so->ppn_tipe ?: 'Non-PPN' }}</span>
+                <span style="font-size: 0.725rem; color: #a1a1aa; font-weight: 600;">{{ $so->ppn_tipe === 'PPN_11' ? 'PPN 11%' : 'Non-PPN' }}</span>
             </div>
             <div class="mac-kpi-value">
                 Rp {{ number_format((float) $so->total_tagihan, 0, ',', '.') }}
@@ -271,7 +271,11 @@
                     <strong style="display: block; font-size: 0.775rem; text-transform: uppercase; letter-spacing: 0.03em; color: #a1a1aa; margin-bottom: 4px;">
                         Disahkan oleh {{ $so->approved_by }}{{ $so->approved_at ? ' (' . $so->approved_at->format('d/m/Y H:i') . ')' : '' }}:
                     </strong>
-                    "{{ $so->approval_notes ?: 'Disetujui untuk diproses ke Pengeluaran Barang Gudang FG.' }}"
+                    @if(!empty(trim((string) $so->approval_notes)))
+                        "{{ $so->approval_notes }}"
+                    @else
+                        <span style="color: #a1a1aa; font-style: italic;">Tanpa catatan tambahan.</span>
+                    @endif
                 </div>
             @elseif(in_array($st, ['REVISION', 'REJECTED'], true) && !empty($so->approval_notes))
                 <div class="mac-memo-box" style="background: #fef2f2; color: #991c1c; margin-top: 0.65rem; border: 1px solid #fecaca;">

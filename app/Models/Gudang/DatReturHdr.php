@@ -27,6 +27,9 @@ class DatReturHdr extends Model
         'hutang_id',
         'tindakan_cd',
         'suratjalan_supplier_no',
+        'dpp_nominal',
+        'ppn_persen',
+        'ppn_nominal',
         'total_nominal',
         'status_cd',
         'alasan_txt',
@@ -39,6 +42,9 @@ class DatReturHdr extends Model
 
     protected $casts = [
         'retur_tgl'     => 'date',
+        'dpp_nominal'   => 'decimal:4',
+        'ppn_persen'    => 'decimal:2',
+        'ppn_nominal'   => 'decimal:4',
         'total_nominal' => 'decimal:4',
         'deleted_st'    => 'boolean',
         'active_st'     => 'boolean',
@@ -103,9 +109,10 @@ class DatReturHdr extends Model
     public function getTindakanLabelAttribute(): string
     {
         return match ($this->tindakan_cd) {
-            'REPLACE'     => 'Minta Kirim Ulang (Pengganti)',
-            'CREDIT_NOTE' => 'Potong Tagihan (Credit Note)',
-            default       => $this->tindakan_cd,
+            'REPLACE'      => 'Minta Kirim Ulang (Pengganti)',
+            'CREDIT_NOTE'  => 'Potong Tagihan (Credit Note)',
+            'REFUND_TUNAI' => 'Refund Tunai / Transfer Supplier',
+            default        => $this->tindakan_cd,
         };
     }
 }

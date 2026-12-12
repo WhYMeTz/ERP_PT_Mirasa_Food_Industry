@@ -14,23 +14,27 @@ class StoreReturRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'retur_no'               => 'nullable|string|max:50|unique:dat_retur_hdr,retur_no',
+            'retur_no'               => 'nullable|string|max:50',
             'retur_tgl'              => 'required|date',
             'supplier_id'            => 'required|integer|exists:mst_supplier,supplier_id',
             'gudang_id'              => 'required|integer|exists:mst_gudang,gudang_id',
             'po_id'                  => 'nullable|integer|exists:dat_po_hdr,po_id',
             'terima_id'              => 'nullable|integer|exists:dat_terima_hdr,terima_id',
-            'tindakan_cd'            => 'required|string|in:REPLACE,CREDIT_NOTE',
+            'tindakan_cd'            => 'required_without:metode_penyelesaian|string|in:REPLACE,CREDIT_NOTE,REFUND_TUNAI',
+            'metode_penyelesaian'    => 'nullable|string|in:REPLACE,CREDIT_NOTE,REFUND_TUNAI',
+            'ppn_persen'             => 'nullable|numeric|min:0|max:100',
             'suratjalan_supplier_no' => 'nullable|string|max:100',
             'alasan_txt'             => 'nullable|string',
 
             'items'                  => 'required|array|min:1',
             'items.*.barang_id'      => 'required|integer|exists:mst_barang,barang_id',
             'items.*.batch_no'       => 'required|string|max:100',
+            'items.*.grade_cd'       => 'nullable|string|max:20',
             'items.*.podtl_id'       => 'nullable|integer|exists:dat_po_dtl,podtl_id',
             'items.*.retur_qty'      => 'required|numeric|gt:0',
             'items.*.harga_satuan'   => 'nullable|numeric|min:0',
-            'items.*.alasan_reject'  => 'nullable|string|max:255',
+            'items.*.ppn_persen'     => 'nullable|numeric|min:0|max:100',
+            'items.*.alasan_reject'  => 'required|string|max:255',
             'items.*.catatan_txt'    => 'nullable|string',
         ];
     }
@@ -48,6 +52,7 @@ class StoreReturRequest extends FormRequest
             'items.*.batch_no.required' => 'Nomor batch wajib dipilih untuk setiap item yang diretur.',
             'items.*.retur_qty.required' => 'Kuantitas retur wajib diisi.',
             'items.*.retur_qty.gt'       => 'Kuantitas retur harus lebih besar dari 0.',
+            'items.*.alasan_reject.required' => 'Alasan cacat / reject wajib diisi untuk setiap item yang diretur.',
         ];
     }
 }

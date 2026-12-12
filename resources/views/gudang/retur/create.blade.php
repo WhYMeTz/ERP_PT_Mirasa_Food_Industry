@@ -1,61 +1,91 @@
 @extends('layouts.app')
 
-@section('title', 'Form Retur Pembelian ke Supplier - ERP PT Mirasa')
+@section('title', 'Input Retur Pembelian - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/retur/retur-create.css') }}?v={{ file_exists(public_path('css/gudang/retur/retur-create.css')) ? filemtime(public_path('css/gudang/retur/retur-create.css')) : time() }}">
 @endpush
 
-@section('content')
-    {{-- 1. CHEVRON BREADCRUMB NAVIGATION (GAYA AKUNTANSI ENTERPRISE) --}}
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-        <nav class="erp-chevron-bar" aria-label="Breadcrumb">
-            <a href="{{ route('gudang.po.index') }}" class="erp-chevron-item">
-                <span>Pembelian</span>
-            </a>
-            <span class="erp-chevron-sep">
-                <svg width="8" height="20" viewBox="0 0 8 20" fill="none">
-                    <path d="M1 2L6 10L1 18" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-                </svg>
-            </span>
-            <a href="{{ route('gudang.retur.index') }}" class="erp-chevron-item">
-                <span>Retur Pembelian</span>
-            </a>
-            <span class="erp-chevron-sep">
-                <svg width="8" height="20" viewBox="0 0 8 20" fill="none">
-                    <path d="M1 2L6 10L1 18" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-                </svg>
-            </span>
-            <span class="erp-chevron-item active">
-                <span>+ Form Retur Pembelian ke Supplier</span>
-            </span>
-            <span class="erp-chevron-end">
-                <svg width="10" height="32" viewBox="0 0 10 32" fill="none">
-                    <path d="M1 1L8 16L1 31" stroke="#dce4ec" stroke-width="1.5" />
-                </svg>
-            </span>
-        </nav>
+@php
+    $categoryCounts = [
+        'ALL' => $barangList->count(),
+        'BAHAN_BAKU' => $barangList->where('kategori_kelompok', 'BAHAN_BAKU')->count(),
+        'BAHAN_PENOLONG' => $barangList->where('kategori_kelompok', 'BAHAN_PENOLONG')->count(),
+        'KEMASAN' => $barangList->where('kategori_kelompok', 'KEMASAN')->count(),
+    ];
 
-        {{-- Live KPI Widget Ramping di Siku Kanan Atas (Identik PO & Catat Tagihan) --}}
-        <div class="po-live-kpi-widget">
-            <div>
-                <div class="po-live-kpi-title">ESTIMASI NILAI RETUR:</div>
-                <div class="po-live-kpi-val" id="topLiveGrandTotal">Rp 0</div>
+    $activeSupplierId = old('supplier_id', $selectedPo?->supplier_id);
+    $activeSupplier = $activeSupplierId ? $supplierList->firstWhere('supplier_id', $activeSupplierId) : null;
+@endphp
+
+@section('content')
+<div class="po-full-container">
+    {{-- 1. BREADCRUMB --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('gudang.retur.index') }}">Gudang &amp; Logistik</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('gudang.retur.index') }}">Retur Pembelian</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Baru</span>
+    </nav>
+
+    {{-- 2. HEADER BAR --}}
+    <div class="po-header-bar">
+        <div class="po-header-info">
+            <div class="po-header-title">
+                <a href="{{ route('gudang.retur.index') }}"
+                   class="po-back-link"
+                   aria-label="Kembali ke daftar retur pembelian">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1>Input Retur Pembelian</h1>
+                <span class="po-pill-badge">Retur Outbound</span>
+                <span class="po-pill-badge po-pill-code" title="Estimasi Nomor Dokumen Retur">{{ $nextReturNo }}</span>
+                <span id="returDraftBadge" class="retur-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                    <span class="retur-draft-dot" aria-hidden="true"></span>
+                    <span>Draft Tersimpan</span>
+                </span>
             </div>
-            <div style="height: 28px; width: 1.5px; background: #e2e8f0;"></div>
-            <div style="font-size: 0.775rem; line-height: 1.35; color: #475569;">
-                <div>Item: <strong id="topLiveItemCount" style="color: #0f172a; font-family: monospace;">0 Item</strong></div>
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span style="font-size: 0.7rem; color: #dc2626; font-weight: 700;">🔴 Mode Outbound Retur</span>
+        </div>
+
+        <div class="po-header-actions">
+            <div class="po-live-kpi-widget">
+                <div>
+                    <div class="po-live-kpi-title">ESTIMASI NILAI RETUR</div>
+                    <div class="po-live-kpi-val" id="topLiveGrandTotal">Rp 0</div>
+                </div>
+                <div style="height: 28px; width: 1px; background: #e2e8f0;"></div>
+                <div style="font-size: 0.775rem; line-height: 1.35; color: #475569;">
+                    <div>Item: <strong id="topLiveItemCount" style="color: #0f172a; font-family: monospace;">0 Item</strong></div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 600;">Mode Outbound Retur</div>
                 </div>
             </div>
         </div>
     </div>
 
+    <div id="returDraftRestoreBanner" class="retur-draft-banner" style="display: none;" role="status">
+        <div class="retur-draft-banner-info">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>Draft pengisian retur sebelumnya dipulihkan secara otomatis.</span>
+        </div>
+        <button type="button" class="retur-draft-discard-btn" onclick="discardReturDraft()">
+            Buang Draft
+        </button>
+    </div>
+
     @if ($errors->any())
-        <div style="background: #fef2f2; border: 1.5px solid #fca5a5; padding: 0.85rem 1.15rem; border-radius: 8px; margin-bottom: 0.85rem; color: #991b1b; font-size: 0.825rem;">
-            <div style="font-weight: 700; margin-bottom: 0.25rem;">Gagal memproses dokumen retur pembelian:</div>
-            <ul style="margin: 0; padding-left: 1.25rem;">
+        <div role="alert" class="po-alert-banner">
+            <div class="po-alert-heading">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <span>Mohon periksa kembali formulir berikut:</span>
+            </div>
+            <ul class="po-alert-list">
                 @foreach ($errors->all() as $err)
                     <li>{{ $err }}</li>
                 @endforeach
@@ -63,108 +93,164 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('gudang.retur.store') }}" id="returForm">
+    <form method="POST" action="{{ route('gudang.retur.store') }}" id="returForm" novalidate>
         @csrf
+        <input type="hidden" name="ppn_persen" id="ppnPersenInput" value="{{ old('ppn_persen', 0) }}">
 
-        {{-- 2. TOOLBAR CARD RAMPING: 4 KOLOM PRESISI & SWITCHER RETUR --}}
+        {{-- 3. TOOLBAR CARD: PARAMETER DOKUMEN RETUR --}}
         <div class="po-toolbar-card">
-            {{-- Mode Switcher & Tindakan Retur di Header Bar --}}
             <div class="po-mode-toolbar-wrap">
-                <div style="display: flex; align-items: center; gap: 0.65rem;">
-                    <span style="font-size: 0.85rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 0.4rem;">
-                        <span>🚚</span> <span>Dokumen Retur Outbound &amp; Rekanan</span>
-                    </span>
-                    <span class="badge" style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">
-                        No: {{ $nextReturNo }}
-                    </span>
-                    <input type="hidden" name="retur_no" id="retur_no" value="{{ $nextReturNo }}">
+                <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; font-weight: 700; color: #0f172a;">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Parameter Dokumen Retur</span>
                 </div>
 
                 {{-- Radio Pills: Sumber Asal & Tindakan Retur --}}
-                <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                    {{-- Sumber Asal Barang: Dari PO vs Non-PO --}}
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
                     <div class="retur-pill-group" title="Sumber Dokumen Asal">
-                        <label class="retur-pill-label {{ old('source_type', $selectedPo ? 'PO' : 'PO') === 'PO' ? 'active' : '' }}" id="pillSourcePo">
-                            <input type="radio" name="source_type" value="PO" {{ old('source_type', $selectedPo ? 'PO' : 'PO') === 'PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
-                            <span>📋 Dari PO Terkait</span>
+                        <label class="retur-pill-label {{ old('source_type', 'PO') === 'PO' ? 'active' : '' }}" id="pillSourcePo">
+                            <input type="radio" name="source_type" value="PO" {{ old('source_type', 'PO') === 'PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
+                            <span>Dari PO Terkait</span>
                         </label>
                         <label class="retur-pill-label {{ old('source_type') === 'NON_PO' ? 'active' : '' }}" id="pillSourceNonPo">
                             <input type="radio" name="source_type" value="NON_PO" {{ old('source_type') === 'NON_PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
-                            <span>📦 Non-PO (Bebas)</span>
+                            <span>Non-PO (Bebas)</span>
                         </label>
                     </div>
 
-                    {{-- Tindakan Retur: REPLACE vs CREDIT_NOTE --}}
                     <div class="retur-pill-group" title="Kesepakatan Penanganan Retur">
                         <label class="retur-pill-label {{ old('tindakan_cd', 'REPLACE') === 'REPLACE' ? 'active-success' : '' }}" id="pillTindakanReplace">
                             <input type="radio" name="tindakan_cd" value="REPLACE" {{ old('tindakan_cd', 'REPLACE') === 'REPLACE' ? 'checked' : '' }} onchange="onTindakanChanged()">
-                            <span>🔄 Kirim Ulang (Replace)</span>
+                            <span>Kirim Ulang (Replace)</span>
                         </label>
                         <label class="retur-pill-label {{ old('tindakan_cd') === 'CREDIT_NOTE' ? 'active-amber' : '' }}" id="pillTindakanCredit">
                             <input type="radio" name="tindakan_cd" value="CREDIT_NOTE" {{ old('tindakan_cd') === 'CREDIT_NOTE' ? 'checked' : '' }} onchange="onTindakanChanged()">
-                            <span>💰 Potong Tagihan (Credit Note)</span>
+                            <span>Potong Tagihan (Credit Note)</span>
+                        </label>
+                        <label class="retur-pill-label {{ old('tindakan_cd') === 'REFUND_TUNAI' ? 'active-slate' : '' }}" id="pillTindakanRefund">
+                            <input type="radio" name="tindakan_cd" value="REFUND_TUNAI" {{ old('tindakan_cd') === 'REFUND_TUNAI' ? 'checked' : '' }} onchange="onTindakanChanged()">
+                            <span>Refund Tunai / Transfer</span>
                         </label>
                     </div>
                 </div>
             </div>
 
-            {{-- Banner Penjelasan Tindakan Retur Terpilih --}}
-            <div id="tindakanExplanation" style="margin-bottom: 0.75rem; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.75rem; border: 1px solid #bbf7d0; background: #f0fdf4; color: #065f46; line-height: 1.4;">
-                <strong>🔄 Minta Kirim Ulang (Pengganti):</strong> Kuota penerimaan PO akan dibuka kembali ke status <strong>PARTIAL</strong> agar kiriman barang baru dapat diterima di sistem nanti.
-            </div>
-
-            {{-- GRID UNIFIED 4 KOLOM (SIMETRIS, PRESISI, IDENTIK WORKSTATION LAIN) --}}
+            {{-- GRID 4 KOLOM --}}
             <div class="po-toolbar-grid">
                 {{-- [C1] Mitra Supplier --}}
                 <div>
-                    <label class="po-field-label">
-                        Mitra Supplier <span style="color:#ef4444;">*</span>
-                    </label>
-                    <select name="supplier_id" id="supplierSelect" class="form-control po-field-select" required>
-                        <option value="">-- Pilih Rekanan Supplier --</option>
-                        @foreach ($supplierList as $sup)
-                            <option value="{{ $sup->supplier_id }}" {{ old('supplier_id', $selectedPo?->supplier_id) == $sup->supplier_id ? 'selected' : '' }}>
-                                {{ $sup->supplier_nm }} ({{ $sup->supplier_cd }})
-                            </option>
-                        @endforeach
-                    </select>
-                    <small style="color: #64748b; font-size: 0.7rem; display: block; margin-top: 2px;">
-                        Pihak vendor/petani penerima barang retur.
-                    </small>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+                        <label id="lblSupplierHeader" for="supplier_search_input" class="po-field-label" style="margin-bottom: 0;">
+                            Mitra Supplier <span style="color:#dc2626;">*</span>
+                        </label>
+                        <a href="javascript:void(0)" onclick="openSupplierModal()"
+                            style="font-size: 0.7rem; color: #0284c7; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.2rem;"
+                            title="Buka Daftar Master Supplier">
+                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            Daftar ({{ $supplierList->count() }})
+                        </a>
+                    </div>
+
+                    <div id="selected_supplier_card"
+                        style="{{ $activeSupplierId ? 'display: flex;' : 'display: none;' }} background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.25rem 0.65rem; justify-content: space-between; align-items: center; gap: 0.4rem; height: 38px; box-sizing: border-box;">
+                        <div style="display: flex; align-items: center; gap: 0.4rem; min-width: 0;">
+                            <span style="background: #22c55e; color: #fff; width: 17px; height: 17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <div style="min-width: 0; display: flex; align-items: center; gap: 0.3rem;">
+                                <strong id="disp_sup_name"
+                                    style="color: #14532d; font-size: 0.775rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ $activeSupplier?->supplier_nm ?? '' }}</strong>
+                                <span id="disp_sup_code" class="badge"
+                                    style="background: #dcfce7; color: #166534; font-size: 0.65rem; font-weight: 700; font-family: monospace;">{{ $activeSupplier?->supplier_cd ?? '' }}</span>
+                                <span id="disp_sup_cat_badge" style="display: none;"></span>
+                                <span id="disp_sup_contact" style="display: none;"></span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="clearSelectedSupplier()" class="btn btn-sm"
+                            style="background: #ffffff; border: 1px solid #86efac; color: #15803d; font-size: 0.675rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+                            Ganti
+                        </button>
+                    </div>
+
+                    <div id="supplier_search_wrapper" style="{{ $activeSupplierId ? 'display: none;' : 'display: block;' }} position: relative;">
+                        <div style="position: relative; width: 100%;">
+                            <input type="text" id="supplier_search_input" class="po-field-input"
+                                placeholder="Cari nama / kode supplier mitra..." autocomplete="off"
+                                style="padding-left: 1.85rem !important; padding-right: 1.65rem !important;">
+                            <span style="position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; display: inline-flex;">
+                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                            </span>
+                            <span style="position: absolute; right: 0.65rem; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; display: inline-flex;">
+                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </span>
+                        </div>
+
+                        <div id="supplier_dropdown_list"
+                            style="display: none; position: absolute; top: calc(100% + 3px); left: 0; right: 0; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15), 0 8px 10px -6px rgba(0,0,0,0.06); max-height: 280px; overflow-y: auto; z-index: 1050;">
+                        </div>
+                    </div>
+
+                    <input type="hidden" name="supplier_id" id="supplier_id" value="{{ $activeSupplierId ?? '' }}">
                 </div>
 
-                {{-- [C2] Dokumen PO Terkait --}}
+                {{-- [C2] Dokumen PO Terkait & Opsional GRN Sumber --}}
                 <div id="poSelectGroup">
-                    <label class="po-field-label">
-                        Dokumen Purchase Order (PO) <span style="color:#ef4444;">*</span>
+                    <label for="poSelect" class="po-field-label">
+                        Dokumen Purchase Order (PO) <span style="color:#dc2626;">*</span>
                     </label>
                     <select name="po_id" id="poSelect" class="form-control po-field-select" onchange="onPoSelected()">
                         <option value="">-- Pilih Dokumen PO Asal --</option>
                         @foreach ($poList as $po)
-                            <option value="{{ $po->po_id }}" 
+                            @php $poBillingBadge = $po->billing_badge ?? 'Belum Faktur'; @endphp
+                            <option value="{{ $po->po_id }}"
                                     data-supplier-id="{{ $po->supplier_id }}"
                                     data-gudang-id="{{ $po->gudang_id }}"
+                                    data-billing-badge="{{ $poBillingBadge }}"
                                     {{ old('po_id', $selectedPo?->po_id) == $po->po_id ? 'selected' : '' }}>
-                                {{ $po->po_no }} - {{ $po->supplier?->supplier_nm }} ({{ $po->po_tgl?->format('d/m/Y') }})
+                                {{ $po->po_no }} - {{ $po->supplier?->supplier_nm }} ({{ $po->po_tgl?->format('d/m/Y') }}) [{{ $poBillingBadge }}]
                             </option>
                         @endforeach
                     </select>
-                    <small style="color: #0284c7; font-size: 0.7rem; display: block; margin-top: 2px;">
-                        ⚡ Pilih PO untuk auto-load barang &amp; surat jalan.
-                    </small>
+
+                    <div id="grnSelectGroup" style="display: none; margin-top: 0.5rem;">
+                        <label for="terimaSelect" class="po-field-label">
+                            No. GRN Sumber (Opsional)
+                        </label>
+                        <select name="terima_id" id="terimaSelect" class="form-control po-field-select">
+                            <option value="">-- Semua GRN pada PO ini --</option>
+                        </select>
+                    </div>
+                </div>
+
+                {{-- [C2-ALT] Ref. GRN Non-PO (Opsional) saat mode Non-PO aktif --}}
+                <div id="nonPoGrnSelectGroup" style="display: none;">
+                    <label for="nonPoGrnSelect" class="po-field-label">
+                        Ref. GRN Non-PO (Opsional)
+                    </label>
+                    <select name="terima_id" id="nonPoGrnSelect" class="form-control po-field-select" onchange="onNonPoGrnSelected()" disabled>
+                        <option value="">-- Pilih Manual / Tanpa GRN --</option>
+                    </select>
                 </div>
 
                 {{-- [C3] Gudang / Cabang Asal Retur --}}
                 <div>
-                    <label class="po-field-label">
-                        Gudang / Cabang Asal <span style="color:#ef4444;">*</span>
+                    <label for="gudang_id" class="po-field-label">
+                        Gudang / Cabang Asal <span style="color:#dc2626;">*</span>
                     </label>
                     @if (!empty($userGudangId))
                         @php $lockedGdg = $gudangList->firstWhere('gudang_id', $userGudangId); @endphp
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <input type="text" class="form-control po-field-input" value="{{ $lockedGdg?->gudang_nm }} ({{ $lockedGdg?->gudang_cd }})" disabled style="background: #f1f5f9; font-weight: 600;">
-                            <input type="hidden" name="gudang_id" id="gudang_id" value="{{ $userGudangId }}">
-                        </div>
+                        <input type="text" class="form-control po-field-input" value="{{ $lockedGdg?->gudang_nm }} ({{ $lockedGdg?->gudang_cd }})" disabled style="background: #f8fafc; font-weight: 600;">
+                        <input type="hidden" name="gudang_id" id="gudang_id" value="{{ $userGudangId }}">
                     @else
                         <select name="gudang_id" id="gudang_id" class="form-control po-field-select" required onchange="onGudangChanged()">
                             @foreach ($gudangList as $gdg)
@@ -174,88 +260,81 @@
                             @endforeach
                         </select>
                     @endif
-                    <small style="color: #64748b; font-size: 0.7rem; display: block; margin-top: 2px;">
-                        Lokasi fisik tempat stok batch dikeluarkan.
-                    </small>
                 </div>
 
                 {{-- [C4] Tanggal Retur & Surat Jalan Asal --}}
                 <div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
                         <div>
-                            <label class="po-field-label">
-                                Tgl Retur <span style="color:#ef4444;">*</span>
+                            <label for="retur_tgl" class="po-field-label">
+                                Tgl Retur <span style="color:#dc2626;">*</span>
                             </label>
                             <input type="date" id="retur_tgl" name="retur_tgl" value="{{ old('retur_tgl', date('Y-m-d')) }}" class="form-control po-field-input" required>
                         </div>
                         <div>
-                            <label class="po-field-label" title="No Surat Jalan Pengiriman Asal saat barang tiba">
+                            <label for="suratjalan_supplier_no" class="po-field-label">
                                 Surat Jalan Asal
                             </label>
                             <input type="text" name="suratjalan_supplier_no" id="suratjalan_supplier_no" value="{{ old('suratjalan_supplier_no', $defaultSj ?? '') }}" placeholder="No SJ GRN" class="form-control po-field-input">
                         </div>
                     </div>
-                    <small style="color: #64748b; font-size: 0.7rem; display: block; margin-top: 2px;">
-                        Tanggal fisik armada &amp; nomor referensi surat jalan.
-                    </small>
-                </div>
-            </div>
-        </div>
-
-        {{-- 3. QUICK CATALOG ADD BAR: PEMILIHAN BARANG CEPAT --}}
-        <div class="retur-catalog-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.5rem;">
-                <span style="font-size: 0.8rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 0.35rem;">
-                    <span>🔍</span> <span>Katalog Barang &amp; Filter Cepat</span>
-                </span>
-                {{-- Category Chips --}}
-                <div style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
-                    <button type="button" class="btn-chip active" id="chipSemua" onclick="filterBarangCatalog('ALL')">Semua</button>
-                    <button type="button" class="btn-chip" id="chipBB" onclick="filterBarangCatalog('BAHAN_BAKU')">Bahan Baku</button>
-                    <button type="button" class="btn-chip" id="chipBP" onclick="filterBarangCatalog('BAHAN_PENOLONG')">Bahan Penolong</button>
-                    <button type="button" class="btn-chip" id="chipPACK" onclick="filterBarangCatalog('KEMASAN')">Kemasan</button>
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 0.65rem; align-items: center;">
-                <div>
-                    <select id="quickBarangSelect" class="form-control" style="height: 34px; font-size: 0.8rem; font-weight: 600;">
-                        <option value="">-- Pilih Barang dari Katalog --</option>
-                        @foreach ($barangList as $b)
-                            <option value="{{ $b->barang_id }}" 
-                                    data-kategori="{{ $b->kategori_kelompok }}"
-                                    data-satuan="{{ $b->satuanDasar?->satuan_nm }}"
-                                    data-harga="{{ $b->harga_beli_standar || 0 }}">
-                                {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <input type="text" id="catalogSearchInput" placeholder="Ketik nama / kode barang..." class="form-control" style="height: 34px; font-size: 0.8rem;" oninput="searchCatalog()">
-                </div>
-                <div>
-                    <button type="button" class="btn btn-primary" onclick="addSelectedBarangToTable()" style="background: #0f172a; height: 34px; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0 0.85rem; border-radius: 6px;">
-                        <span>+ Tambah ke Tabel</span>
-                    </button>
-                </div>
+            <div id="returBillingStatusBox" class="retur-billing-status is-hidden" role="status" aria-live="polite">
+                <svg class="retur-billing-status-icon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span class="retur-billing-status-text" id="returBillingStatusText"></span>
             </div>
         </div>
 
         {{-- 4. FULL-WIDTH WORKSTATION TABLE CARD --}}
         <div class="po-workstation-table-card">
             <div class="po-workstation-table-header">
-                <div>
-                    <strong style="font-size: 0.875rem; color: #0f172a;">Rincian Item Fisik yang Diretur &amp; Alokasi Batch</strong>
-                    <span style="font-size: 0.725rem; color: #64748b; margin-left: 0.5rem;">
-                        💡 Kuantitas retur dibatasi oleh sisa saldo batch aktual di gudang
-                    </span>
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <strong style="font-size: 0.875rem; color: #0f172a; white-space: nowrap;">Rincian Item Fisik yang Diretur</strong>
+                    <span style="font-size: 0.725rem; color: #64748b;" id="badgeItemCount">(0 item)</span>
+
+                    {{-- Category Segmented Filter --}}
+                    <div class="category-segmented-control" role="group" aria-label="Filter Kategori Barang">
+                        <button type="button" class="category-segment-btn active" data-category="ALL" onclick="filterBarangCategory('ALL', this)">
+                            <span>Semua</span>
+                            <span class="category-segment-count">{{ $categoryCounts['ALL'] }}</span>
+                        </button>
+                        <button type="button" class="category-segment-btn" data-category="BAHAN_BAKU" onclick="filterBarangCategory('BAHAN_BAKU', this)">
+                            <span>Bahan Baku</span>
+                            <span class="category-segment-count">{{ $categoryCounts['BAHAN_BAKU'] }}</span>
+                        </button>
+                        <button type="button" class="category-segment-btn" data-category="BAHAN_PENOLONG" onclick="filterBarangCategory('BAHAN_PENOLONG', this)">
+                            <span>Bahan Penolong</span>
+                            <span class="category-segment-count">{{ $categoryCounts['BAHAN_PENOLONG'] }}</span>
+                        </button>
+                        <button type="button" class="category-segment-btn" data-category="KEMASAN" onclick="filterBarangCategory('KEMASAN', this)">
+                            <span>Kemasan</span>
+                            <span class="category-segment-count">{{ $categoryCounts['KEMASAN'] }}</span>
+                        </button>
+                    </div>
+
+                    <div id="nonPoSupplierTools" class="non-po-supplier-tools" style="display: none;">
+                        <label class="supplier-stock-filter-toggle" for="toggleSupplierStockOnly">
+                            <input type="checkbox" id="toggleSupplierStockOnly" checked onchange="onToggleSupplierStockOnly()">
+                            <span>Hanya stok Non-PO milik supplier</span>
+                        </label>
+                        <button type="button" id="btnOpenSupplierStockModal" class="btn-supplier-stock-load" onclick="openSupplierStockModal()" style="display: none;">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/>
+                            </svg>
+                            <span>Muat Stok Non-PO Supplier</span>
+                        </button>
+                    </div>
                 </div>
-                <div style="display: flex; gap: 0.35rem; align-items: center;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="addRow()" style="background: #ffffff; border: 1px solid #cbd5e1; font-weight: 700; font-size: 0.75rem; border-radius: 4px; padding: 0.25rem 0.65rem;">
+
+                <div style="display: flex; gap: 0.4rem; align-items: center;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="addRow()" style="background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 600; font-size: 0.75rem; border-radius: 6px; padding: 0.3rem 0.7rem;">
                         + Baris Kosong
                     </button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="resetItemsTable()" style="background: #ffffff; border: 1px solid #cbd5e1; color: #64748b; font-size: 0.75rem; border-radius: 4px; padding: 0.25rem 0.65rem;" title="Kosongkan Tabel">
+                    <button type="button" class="btn btn-secondary btn-sm btn-reset-table" onclick="resetReturPage()" style="background: #ffffff; border: 1px solid #cbd5e1; color: #64748b; font-weight: 600; font-size: 0.75rem; border-radius: 6px; padding: 0.3rem 0.7rem;" title="Reset seluruh formulir dan tabel item">
                         Reset
                     </button>
                 </div>
@@ -266,13 +345,13 @@
                     <thead>
                         <tr>
                             <th style="width: 35px; text-align: center;">No</th>
-                            <th style="min-width: 220px;">Barang Baku / Penolong</th>
-                            <th style="min-width: 190px;">Nomor Batch &amp; Sisa Fisik</th>
-                            <th style="width: 110px; text-align: right;">Qty Retur</th>
-                            <th style="width: 70px; text-align: center;">Satuan</th>
-                            <th style="width: 120px; text-align: right;">Harga (Rp)</th>
-                            <th style="width: 130px; text-align: right;">Subtotal (Rp)</th>
-                            <th style="min-width: 170px;">Alasan Cacat / Reject</th>
+                            <th style="min-width: 260px;">Barang / Komoditas <span style="color:#dc2626;">*</span></th>
+                            <th style="min-width: 200px;">Nomor Batch &amp; Sisa Fisik <span style="color:#dc2626;">*</span></th>
+                            <th style="width: 115px; text-align: right;">Qty Retur <span style="color:#dc2626;">*</span></th>
+                            <th style="width: 75px; text-align: center;">Satuan</th>
+                            <th style="width: 125px; text-align: right;">Harga (Rp)</th>
+                            <th style="width: 135px; text-align: right;">Subtotal (Rp)</th>
+                            <th style="min-width: 175px;">Alasan Cacat / Reject</th>
                             <th style="width: 45px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
@@ -285,9 +364,9 @@
                                 Total Baris: <span id="totalItemCount" style="color: #0f172a; font-family: monospace;">0</span> Item
                             </td>
                             <td colspan="3" style="text-align: right; padding: 0.65rem 0.85rem; font-size: 0.8rem; color: #64748b;">
-                                Total Nilai Retur:
+                                Subtotal DPP:
                             </td>
-                            <td style="text-align: right; padding: 0.65rem 0.85rem; font-size: 0.95rem; color: #dc2626; font-family: monospace;">
+                            <td style="text-align: right; padding: 0.65rem 0.85rem; font-size: 0.95rem; color: #0f172a; font-family: monospace;">
                                 <span id="totalNominalText">Rp 0</span>
                             </td>
                             <td colspan="2"></td>
@@ -295,86 +374,107 @@
                     </tfoot>
                 </table>
             </div>
+
+            <div style="padding: 0.65rem 1.15rem; background: #ffffff; border-top: 1px solid #f1f5f9;">
+                <button type="button" class="btn-add-row-wide" onclick="addRow()">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Tambah Baris Baru</span>
+                </button>
+            </div>
         </div>
 
-        {{-- 5. BOTTOM SECTION: MEMO LAPANGAN KIRI & FINANCIAL STACK KANAN --}}
+        {{-- 5. BOTTOM SECTION: CATATAN KIRI & FINANCIAL STACK KANAN --}}
         <div class="po-bottom-grid">
-            {{-- Sisi Kiri: Memo Lapangan & Standar HACCP --}}
             <div class="po-notes-card">
-                <div style="margin-bottom: 0.75rem;">
-                    <label for="alasan_txt" class="po-field-label">
-                        Alasan Umum Retur / Catatan Memo Lapangan
-                    </label>
-                    <textarea name="alasan_txt" id="alasan_txt" rows="2" class="form-control" placeholder="Contoh: Ditemukan singkong busuk & berserat saat pembersihan di lini produksi..." style="font-size: 0.8rem; border-radius: 5px;">{{ old('alasan_txt') }}</textarea>
-                </div>
-
-                {{-- SOP Retur & HACCP Banner --}}
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.65rem 0.85rem; font-size: 0.75rem; color: #475569; line-height: 1.45;">
-                    <strong style="color: #0f172a; display: block; margin-bottom: 0.25rem;">📋 Standar Operasional Retur PT Mirasa Food Industry:</strong>
-                    <div style="margin-bottom: 0.35rem;">
-                        &bull; <strong>Replace:</strong> Kuota PO kembali terbuka status <code>PARTIAL</code> agar pengiriman pengganti dapat diproses di penerimaan gudang.
-                    </div>
-                    <div style="margin-bottom: 0.35rem;">
-                        &bull; <strong>Credit Note:</strong> Nilai retur otomatis menjadi nota kredit pemotong hutang faktur pada modul <code>Catat Tagihan</code>.
-                    </div>
-                    <div>
-                        &bull; <strong>Berita Acara:</strong> Dokumen HACCP resmi penolakan bahan baku dapat dicetak langsung setelah retur berhasil disimpan.
-                    </div>
-                </div>
+                <label for="alasan_txt" class="po-field-label">
+                    Alasan Umum Retur / Catatan Memo Lapangan
+                </label>
+                <textarea name="alasan_txt" id="alasan_txt" rows="4" class="form-control"
+                    placeholder="Tuliskan catatan kondisi barang, alasan pengembalian, atau instruksi pengiriman ulang..."
+                    style="border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.8125rem; padding: 0.6rem 0.75rem; width: 100%; box-sizing: border-box;">{{ old('alasan_txt') }}</textarea>
             </div>
 
-            {{-- Sisi Kanan: Financial Stack Ringkasan & Tombol Eksekusi --}}
             <div class="po-financial-card">
                 <div style="font-size: 0.775rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; color: #475569; margin-bottom: 0.65rem;">
-                    Ringkasan Dokumen Retur
+                    Ringkasan Finansial Dokumen
                 </div>
 
                 <div class="po-financial-row">
                     <span style="color: #64748b; font-weight: 600;">Total Item Diretur:</span>
-                    <strong id="summaryTotalItem" style="font-family: monospace; font-size: 0.95rem; color: #1e293b;">0 Item</strong>
+                    <strong id="summaryTotalItem" style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">0 Item</strong>
                 </div>
 
                 <div class="po-financial-row">
                     <span style="color: #64748b; font-weight: 600;">Total Fisik Dikembalikan:</span>
-                    <strong id="summaryTotalQty" style="font-family: monospace; font-size: 0.95rem; color: #dc2626;">0,00</strong>
+                    <strong id="summaryTotalQty" style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">0,00</strong>
                 </div>
 
-                {{-- Grand Total Box (Merah Mencolok Khas Outbound Retur) --}}
-                <div class="retur-grand-total-box">
+                <div class="po-financial-row">
+                    <span style="color: #64748b; font-weight: 600;">DPP Retur:</span>
+                    <strong id="summaryDpp" style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">Rp 0</strong>
+                </div>
+
+                <div class="po-financial-row" id="summaryPpnRow" style="display: none;">
+                    <span style="color: #64748b; font-weight: 600;">PPN (<span id="summaryPpnLabel">0</span>%):</span>
+                    <strong id="summaryPpn" style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">Rp 0</strong>
+                </div>
+
+                <div class="po-grand-total-box">
                     <div>
-                        <div style="font-size: 0.7rem; font-weight: 800; color: #991b1b; text-transform: uppercase;">
-                            TOTAL ESTIMASI NILAI RETUR
-                        </div>
-                        <div style="font-size: 0.65rem; color: #b91c1c;">
-                            Saldo stok batch dipotong otomatis &bull; Mutasi terbit
-                        </div>
+                        <span style="font-size: 0.725rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; display: block;">
+                            TOTAL NILAI RETUR:
+                        </span>
+                        <span style="font-size: 0.7rem; color: #64748b;">Potong saldo batch otomatis</span>
                     </div>
-                    <div class="retur-grand-total-val" id="summaryGrandTotal">Rp 0</div>
+                    <div class="po-grand-total-val" id="summaryGrandTotal">Rp 0</div>
                 </div>
 
-                {{-- Action Bar --}}
                 <div class="po-action-bar">
-                    <a href="{{ route('gudang.retur.index') }}" class="btn btn-secondary" style="font-size: 0.8rem; font-weight: 600; padding: 0.45rem 0.85rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; text-decoration: none;">
+                    <a href="{{ route('gudang.retur.index') }}" class="btn-dock-cancel">
                         Batal
                     </a>
-
-                    <button type="submit" id="btnSubmitRetur" class="btn btn-primary" style="background: #dc2626; border-color: #b91c1c; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1.25rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 2px 4px rgba(220, 38, 38, 0.25);">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <button type="submit" id="btnSubmitRetur" class="btn-dock-submit">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                        </svg>
                         <span>Terbitkan Dokumen Retur</span>
                     </button>
                 </div>
             </div>
         </div>
     </form>
-@endsection
+
+    @include('gudang.retur.partials.modal-supplier-retur')
+    @include('gudang.retur.partials.modal-confirm-retur')
+    @include('gudang.retur.partials.modal-supplier-stock-retur')
+
+    <datalist id="alasanRejectSuggestions">
+        <option value="Singkong Busuk / Basah"></option>
+        <option value="Berserat / Keras (Gagal Goreng)"></option>
+        <option value="Kualitas / Grade Tidak Sesuai"></option>
+        <option value="Kemasan Rusak / Bocor"></option>
+        <option value="Kadaluarsa / Expired"></option>
+        <option value="Barang Salah Kirim"></option>
+    </datalist>
+</div>
 
 @push('scripts')
     <script>
         window.returConfig = {
             masterBarang: @json($barangList),
+            suppliers: @json($suppliersJson),
+            activeSupplierId: @json($activeSupplierId ? (int) $activeSupplierId : null),
+            hasOldServerInput: {{ count(old()) > 0 ? 'true' : 'false' }},
+            todayDate: "{{ date('Y-m-d') }}",
             batchesUrl: "{{ route('gudang.retur.batches') }}",
+            supplierSummaryUrl: "{{ route('gudang.retur.supplier-summary') }}",
+            nonPoGrnsUrl: "{{ route('gudang.retur.non-po-grns') }}",
+            grnDataUrl: "{{ url('/gudang/retur/grn-data') }}",
             poDataUrl: "{{ url('/gudang/retur/po-data') }}"
         };
     </script>
     <script src="{{ asset('js/gudang/retur/retur-create.js') }}?v={{ file_exists(public_path('js/gudang/retur/retur-create.js')) ? filemtime(public_path('js/gudang/retur/retur-create.js')) : time() }}"></script>
 @endpush
+@endsection

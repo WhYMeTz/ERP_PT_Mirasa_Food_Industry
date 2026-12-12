@@ -1,78 +1,829 @@
 /**
  * ERP PT MIRASA - RETUR PEMBELIAN (OUTBOUND) WORKSTATION ENGINE
- * Standar Antarmuka Terpadu: PO Pembelian & Catat Tagihan Hutang
+ * Standar Antarmuka Terpadu: Harmonized with PO Pembelian
  */
 
 (function () {
     'use strict';
 
+    const DRAFT_STORAGE_KEY = 'erp_retur_pembelian_draft';
+
     let MASTER_BARANG = [];
+    let SUPPLIERS_DATA = [];
     let availableBatches = [];
     let rowCounter = 0;
     let currentCategoryFilter = 'ALL';
+    let currentPpnPersen = 0;
+    let currentPoData = null;
+    let currentLoadedGrnNo = '';
+    let currentBillingStatus = null;
+    let isConfirmedSubmit = false;
+    let isRestoringDraft = false;
+    let draftSaveTimer = null;
+    let supplierModalCategory = 'ALL';
+    let selectedSupplierBatchKeys = new Set();
+
+    // Supplier picker state
+    let activeModalSupplierTab = 'ALL';
+    let modalCurrentPage = 1;
+    const modalPerPage = 10;
+    let highlightedSupIndex = -1;
+
+    // Combobox state
+    let activeComboboxRow = null;
+    let activeComboboxRowId = null;
+    let activeComboboxInput = null;
+    let comboboxItems = [];
+    let highlightedBarangIndex = -1;
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatRupiah(nominal) {
+        return 'Rp ' + Math.round(parseFloat(nominal || 0)).toLocaleString('id-ID');
+    }
+
+    function notifyToast(type, title, message) {
+        if (typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: type,
+                title: title,
+                message: message,
+                duration: 5000
+            });
+        }
+    }
+
+    function clearInvalidStates() {
+        document.querySelectorAll('#returForm .is-invalid').forEach(function (el) {
+            el.classList.remove('is-invalid');
+        });
+    }
+
+    function markInvalid(el) {
+        if (!el) return;
+        el.classList.add('is-invalid');
+        if (el.dataset.invalidBound === '1') return;
+        el.dataset.invalidBound = '1';
+        const clearHandler = function () {
+            el.classList.remove('is-invalid');
+            delete el.dataset.invalidBound;
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
+    function setDraftUiVisibility(opts) {
+        const badge = document.getElementById('returDraftBadge');
+        const banner = document.getElementById('returDraftRestoreBanner');
+        if (badge && typeof opts.badge === 'boolean') {
+            badge.style.display = opts.badge ? 'inline-flex' : 'none';
+        }
+        if (banner && typeof opts.banner === 'boolean') {
+            banner.style.display = opts.banner ? 'flex' : 'none';
+        }
+    }
+
+    function clearReturDraftStorage() {
+        if (draftSaveTimer) {
+            clearTimeout(draftSaveTimer);
+            draftSaveTimer = null;
+        }
+        try {
+            localStorage.removeItem(DRAFT_STORAGE_KEY);
+        } catch (e) {}
+        setDraftUiVisibility({ badge: false, banner: false });
+    }
+
+    function readReturDraftFromStorage() {
+        try {
+            const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function collectReturDraftState() {
+        const sourceType = getSelectedSourceType();
+        const tindakanCd = document.querySelector('input[name="tindakan_cd"]:checked')?.value || 'REPLACE';
+        const supplierId = document.getElementById('supplier_id')?.value || '';
+        const poId = document.getElementById('poSelect')?.value || '';
+        const terimaId = document.getElementById('terimaSelect')?.value || '';
+        const nonPoTerimaId = document.getElementById('nonPoGrnSelect')?.value || '';
+        const gudangId = document.getElementById('gudang_id')?.value || '';
+        const returTgl = document.getElementById('retur_tgl')?.value || '';
+        const sjNo = document.getElementById('suratjalan_supplier_no')?.value || '';
+        const catatan = document.getElementById('alasan_txt')?.value || '';
+        const toggleEl = document.getElementById('toggleSupplierStockOnly');
+        const toggleSupplierStockOnly = toggleEl ? Boolean(toggleEl.checked) : true;
+
+        const items = [];
+        document.querySelectorAll('#itemTableBody tr').forEach(function (tr) {
+            if (tr.dataset.infoRow === '1') return;
+            const rowId = tr.id.replace('row_', '');
+            const barangEl = tr.querySelector('.item-barang-id') || tr.querySelector(`select[name="items[${rowId}][barang_id]"]`);
+            const podtlEl = tr.querySelector(`input[name="items[${rowId}][podtl_id]"]`);
+            const batchEl = document.getElementById(`batch_select_${rowId}`);
+            const gradeEl = document.getElementById(`grade_input_${rowId}`);
+            const qtyEl = document.getElementById(`qty_${rowId}`);
+            const hargaEl = document.getElementById(`harga_${rowId}`);
+            const alasanEl = document.getElementById(`alasan_${rowId}`) || tr.querySelector('.item-alasan-reject');
+
+            items.push({
+                barang_id: barangEl ? barangEl.value : '',
+                podtl_id: podtlEl ? podtlEl.value : '',
+                batch_no: batchEl ? batchEl.value : '',
+                grade_cd: gradeEl ? gradeEl.value : '',
+                retur_qty: qtyEl ? qtyEl.value : '',
+                harga_satuan: hargaEl ? hargaEl.value : '',
+                alasan_reject: alasanEl ? alasanEl.value : ''
+            });
+        });
+
+        return {
+            source_type: sourceType,
+            tindakan_cd: tindakanCd,
+            supplier_id: supplierId,
+            po_id: poId,
+            terima_id: terimaId,
+            non_po_terima_id: nonPoTerimaId,
+            gudang_id: gudangId,
+            retur_tgl: returTgl,
+            suratjalan_supplier_no: sjNo,
+            catatan: catatan,
+            toggle_supplier_stock_only: toggleSupplierStockOnly,
+            items: items,
+            updated_at: Date.now()
+        };
+    }
+
+    function hasMeaningfulDraftData(draft) {
+        if (!draft || typeof draft !== 'object') return false;
+        if (draft.supplier_id || draft.po_id || draft.terima_id || draft.non_po_terima_id) return true;
+        if (draft.suratjalan_supplier_no && String(draft.suratjalan_supplier_no).trim() !== '') return true;
+        if (draft.catatan && String(draft.catatan).trim() !== '') return true;
+        if (draft.source_type && draft.source_type !== 'PO') return true;
+        if (draft.tindakan_cd && draft.tindakan_cd !== 'REPLACE') return true;
+        if (Array.isArray(draft.items)) {
+            return draft.items.some(function (it) {
+                return Boolean(it.barang_id || it.batch_no || it.retur_qty || (it.alasan_reject && String(it.alasan_reject).trim() !== ''));
+            });
+        }
+        return false;
+    }
+
+    function saveReturDraftNow() {
+        if (isRestoringDraft || isConfirmedSubmit) return;
+        const draft = collectReturDraftState();
+        if (!hasMeaningfulDraftData(draft)) {
+            clearReturDraftStorage();
+            return;
+        }
+        try {
+            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+            setDraftUiVisibility({ badge: true });
+        } catch (e) {}
+    }
+
+    function scheduleDraftSave() {
+        if (isRestoringDraft || isConfirmedSubmit) return;
+        if (draftSaveTimer) clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(saveReturDraftNow, 300);
+    }
+
+    function findBarangById(id) {
+        if (!id) return null;
+        return MASTER_BARANG.find(b => String(b.barang_id) === String(id)) || null;
+    }
 
     document.addEventListener('DOMContentLoaded', function () {
         if (window.returConfig && window.returConfig.masterBarang) {
             MASTER_BARANG = window.returConfig.masterBarang;
         }
+        if (window.returConfig && window.returConfig.suppliers) {
+            SUPPLIERS_DATA = window.returConfig.suppliers;
+        }
 
-        // 1. Inisialisasi Gudang & Batch
-        onGudangChanged(function () {
-            const poSelect = document.getElementById('poSelect');
-            if (poSelect && poSelect.value) {
-                onPoSelected();
-            } else if (document.getElementById('itemTableBody').children.length === 0) {
-                addRow();
+        const ppnInput = document.getElementById('ppnPersenInput');
+        if (ppnInput && ppnInput.value) {
+            currentPpnPersen = parseFloat(ppnInput.value) || 0;
+        }
+
+        initSupplierSearchEvents();
+
+        const hasOldServerInput = Boolean(window.returConfig && window.returConfig.hasOldServerInput);
+        const savedDraft = !hasOldServerInput ? readReturDraftFromStorage() : null;
+
+        if (savedDraft && hasMeaningfulDraftData(savedDraft)) {
+            restoreReturDraft(savedDraft);
+        } else {
+            if (window.returConfig && window.returConfig.activeSupplierId) {
+                selectSupplier(window.returConfig.activeSupplierId, { preservePo: true });
             }
-        });
 
-        // 2. Inisialisasi Switcher & Filter
-        onSourceTypeChanged();
-        onTindakanChanged();
-
-        // 3. Form Submit Guard (Cegah Double Submit)
-        const form = document.getElementById('returForm');
-        if (form) {
-            form.addEventListener('submit', function (e) {
-                const btnSubmit = document.getElementById('btnSubmitRetur');
-                const tbody = document.getElementById('itemTableBody');
-
-                if (!tbody || tbody.children.length === 0) {
-                    e.preventDefault();
-                    alert('Harap tambahkan minimal satu baris item yang akan diretur.');
-                    return false;
+            onGudangChanged(function () {
+                const poSelect = document.getElementById('poSelect');
+                if (poSelect && poSelect.value) {
+                    onPoSelected();
+                } else if (document.getElementById('itemTableBody').children.length === 0) {
+                    addRow();
                 }
+            });
 
-                // Cek kuantitas retur
-                let hasValidQty = false;
-                document.querySelectorAll('#itemTableBody input[name*="[retur_qty]"]').forEach(inp => {
-                    if (parseFloat(inp.value || 0) > 0) hasValidQty = true;
-                });
+            onSourceTypeChanged();
+            onTindakanChanged();
+        }
 
-                if (!hasValidQty) {
-                    e.preventDefault();
-                    alert('Kuantitas retur pada baris item tidak boleh 0 atau kosong.');
-                    return false;
-                }
-
-                if (btnSubmit) {
-                    btnSubmit.disabled = true;
-                    btnSubmit.innerHTML = `
-                        <svg class="animate-spin" width="16" height="16" fill="none" viewBox="0 0 24 24" style="animation: spin 1s linear infinite; display: inline-block;">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                        </svg>
-                        <span>Menyimpan Retur...</span>
-                    `;
+        const modalConfirm = document.getElementById('modalConfirmRetur');
+        if (modalConfirm) {
+            modalConfirm.addEventListener('click', function (e) {
+                if (e.target === modalConfirm) {
+                    window.closeConfirmReturModal();
                 }
             });
         }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                window.closeConfirmReturModal();
+                window.closeSupplierStockModal();
+                closeBarangCombobox();
+                const supDropdown = document.getElementById('supplier_dropdown_list');
+                if (supDropdown) supDropdown.style.display = 'none';
+            }
+        });
+
+        const modalSupStock = document.getElementById('modalSupplierStockRetur');
+        if (modalSupStock) {
+            modalSupStock.addEventListener('click', function (e) {
+                if (e.target === modalSupStock) {
+                    window.closeSupplierStockModal();
+                }
+            });
+        }
+
+        window.addEventListener('scroll', repositionBarangCombobox, true);
+        window.addEventListener('resize', repositionBarangCombobox);
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.barang-combobox') && !e.target.closest('#barangComboboxDropdown')) {
+                closeBarangCombobox();
+            }
+        });
+
+        const terimaSelectEl = document.getElementById('terimaSelect');
+        if (terimaSelectEl) {
+            terimaSelectEl.addEventListener('change', function () {
+                if (typeof window.onPoGrnSelected === 'function') {
+                    window.onPoGrnSelected();
+                }
+            });
+        }
+
+        const creditNoteLabel = document.getElementById('pillTindakanCredit')
+            || document.getElementById('tindakanCreditNoteLabel');
+        if (creditNoteLabel) {
+            creditNoteLabel.addEventListener('click', function (e) {
+                const creditRadio = document.querySelector('input[name="tindakan_cd"][value="CREDIT_NOTE"]');
+                if (creditNoteLabel.classList.contains('is-disabled') || (creditRadio && creditRadio.disabled)) {
+                    e.preventDefault();
+                    if (typeof window.showErpToast === 'function') {
+                        window.showErpToast({
+                            type: 'warning',
+                            title: 'Potong Tagihan Dinonaktifkan',
+                            message: (currentBillingStatus && currentBillingStatus.label)
+                                ? currentBillingStatus.label
+                                : 'Faktur sudah berstatus POSTED/LUNAS. Gunakan Kirim Ulang atau Refund Tunai.',
+                            duration: 5500
+                        });
+                    }
+                }
+            });
+        }
+
+        const form = document.getElementById('returForm');
+        if (form) {
+            form.addEventListener('input', function () {
+                scheduleDraftSave();
+            });
+            form.addEventListener('change', function () {
+                scheduleDraftSave();
+            });
+            form.addEventListener('submit', function (e) {
+                if (isConfirmedSubmit) {
+                    clearReturDraftStorage();
+                    return true;
+                }
+
+                e.preventDefault();
+                clearInvalidStates();
+
+                if (!validateReturForm()) {
+                    return false;
+                }
+
+                openConfirmReturModal();
+                return false;
+            });
+        }
     });
+
+    function validateReturForm() {
+        clearInvalidStates();
+
+        const supplierInput = document.getElementById('supplier_id');
+        const supSearchInput = document.getElementById('supplier_search_input');
+        const supSearchWrapper = document.getElementById('supplier_search_wrapper');
+        const sourceType = document.querySelector('input[name="source_type"]:checked')?.value || 'PO';
+        const poSelect = document.getElementById('poSelect');
+        const gudangInput = document.getElementById('gudang_id');
+        const returTgl = document.getElementById('retur_tgl');
+        const tbody = document.getElementById('itemTableBody');
+
+        const errors = [];
+        let firstInvalidEl = null;
+
+        if (!supplierInput || !supplierInput.value) {
+            const target = supSearchInput || supSearchWrapper;
+            markInvalid(target);
+            if (!firstInvalidEl) firstInvalidEl = target;
+            errors.push('Mitra Supplier wajib dipilih.');
+        }
+
+        if (sourceType === 'PO' && poSelect && !poSelect.value) {
+            markInvalid(poSelect);
+            if (!firstInvalidEl) firstInvalidEl = poSelect;
+            errors.push('Dokumen Purchase Order (PO) wajib dipilih.');
+        }
+
+        if (!gudangInput || !gudangInput.value) {
+            markInvalid(gudangInput);
+            if (!firstInvalidEl) firstInvalidEl = gudangInput;
+            errors.push('Gudang / Cabang Asal wajib dipilih.');
+        }
+
+        if (!returTgl || !returTgl.value) {
+            markInvalid(returTgl);
+            if (!firstInvalidEl) firstInvalidEl = returTgl;
+            errors.push('Tanggal retur wajib diisi.');
+        }
+
+        const itemRows = tbody
+            ? Array.from(tbody.querySelectorAll('tr')).filter(function (tr) {
+                return tr.dataset.infoRow !== '1';
+            })
+            : [];
+
+        if (itemRows.length === 0) {
+            errors.push('Minimal satu baris item yang akan diretur harus ditambahkan.');
+        } else {
+            itemRows.forEach(function (tr, idx) {
+                const rowNum = idx + 1;
+                const rowId = tr.id.replace('row_', '');
+                const barangEl = tr.querySelector(`input[type="hidden"][name="items[${rowId}][barang_id]"]`)
+                    || tr.querySelector(`select[name="items[${rowId}][barang_id]"]`);
+                const batchEl = document.getElementById(`batch_select_${rowId}`);
+                const qtyEl = document.getElementById(`qty_${rowId}`);
+                const alasanEl = tr.querySelector('.item-alasan-reject')
+                    || tr.querySelector(`input[name="items[${rowId}][alasan_reject]"]`);
+
+                const barangVal = barangEl ? barangEl.value : '';
+                const batchVal = batchEl ? batchEl.value : '';
+                const qtyVal = qtyEl ? parseFloat(qtyEl.value || 0) : 0;
+                const maxVal = qtyEl && qtyEl.max ? parseFloat(qtyEl.max) : null;
+                const alasanVal = alasanEl ? alasanEl.value.trim() : '';
+
+                if (!barangVal) {
+                    const searchDisplay = tr.querySelector('.item-barang-search') || tr.querySelector('.barang-select');
+                    markInvalid(searchDisplay);
+                    if (!firstInvalidEl) firstInvalidEl = searchDisplay;
+                    errors.push(`Baris ${rowNum}: Barang / komoditas wajib dipilih.`);
+                }
+
+                if (!batchVal) {
+                    markInvalid(batchEl);
+                    if (!firstInvalidEl) firstInvalidEl = batchEl;
+                    errors.push(`Baris ${rowNum}: Nomor batch wajib dipilih.`);
+                }
+
+                if (!qtyVal || qtyVal <= 0) {
+                    markInvalid(qtyEl);
+                    if (!firstInvalidEl) firstInvalidEl = qtyEl;
+                    errors.push(`Baris ${rowNum}: Qty retur harus lebih besar dari 0.`);
+                } else if (maxVal !== null && !isNaN(maxVal) && qtyVal > maxVal) {
+                    markInvalid(qtyEl);
+                    if (!firstInvalidEl) firstInvalidEl = qtyEl;
+                    errors.push(`Baris ${rowNum}: Qty retur (${qtyVal}) melebihi sisa saldo maksimal (${maxVal}).`);
+                }
+
+                if (!alasanVal) {
+                    markInvalid(alasanEl);
+                    if (!firstInvalidEl) firstInvalidEl = alasanEl;
+                    errors.push(`Baris ${rowNum}: Alasan cacat / reject wajib diisi.`);
+                }
+            });
+        }
+
+        if (errors.length > 0) {
+            if (firstInvalidEl) {
+                if (typeof firstInvalidEl.scrollIntoView === 'function') {
+                    firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                if (typeof firstInvalidEl.focus === 'function') {
+                    setTimeout(function () {
+                        firstInvalidEl.focus();
+                    }, 150);
+                }
+            }
+
+            if (typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: 'warning',
+                    title: 'Data Belum Lengkap',
+                    message: 'Mohon lengkapi atau perbaiki kolom yang ditandai sebelum menerbitkan retur:',
+                    items: errors,
+                    duration: 6500
+                });
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    function openConfirmReturModal() {
+        const modal = document.getElementById('modalConfirmRetur');
+        if (!modal) {
+            window.confirmAndSubmitRetur();
+            return;
+        }
+
+        const supplierIdInput = document.getElementById('supplier_id');
+        const selectedSup = supplierIdInput && supplierIdInput.value
+            ? SUPPLIERS_DATA.find(s => String(s.id) === String(supplierIdInput.value))
+            : null;
+        const supplierText = selectedSup
+            ? `${selectedSup.name} (${selectedSup.code})`
+            : (document.getElementById('disp_sup_name')?.textContent || '-');
+
+        const tindakanVal = document.querySelector('input[name="tindakan_cd"]:checked')?.value || 'REPLACE';
+        const tindakanMap = {
+            'REPLACE': 'Kirim Ulang (Replace)',
+            'CREDIT_NOTE': 'Potong Tagihan (Credit Note)',
+            'REFUND_TUNAI': 'Refund Tunai / Transfer'
+        };
+
+        const itemCount = document.getElementById('summaryTotalItem')?.textContent || '0 Item';
+        const grandTotal = document.getElementById('summaryGrandTotal')?.textContent || 'Rp 0';
+
+        const elSup = document.getElementById('confirmSupplierName');
+        const elTindakan = document.getElementById('confirmTindakanLabel');
+        const elCount = document.getElementById('confirmItemCount');
+        const elTotal = document.getElementById('confirmTotalNominal');
+
+        if (elSup) elSup.textContent = supplierText;
+        if (elTindakan) elTindakan.textContent = tindakanMap[tindakanVal] || tindakanVal;
+        if (elCount) elCount.textContent = itemCount;
+        if (elTotal) elTotal.textContent = grandTotal;
+
+        modal.style.display = 'flex';
+    }
+
+    window.closeConfirmReturModal = function () {
+        const modal = document.getElementById('modalConfirmRetur');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.confirmAndSubmitRetur = function () {
+        const form = document.getElementById('returForm');
+        const btnSubmit = document.getElementById('btnSubmitRetur');
+        const btnConfirm = document.getElementById('btnConfirmSubmitRetur');
+
+        if (btnConfirm) {
+            btnConfirm.disabled = true;
+            btnConfirm.textContent = 'Menyimpan...';
+        }
+        if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<span>Menyimpan Retur...</span>';
+        }
+
+        isConfirmedSubmit = true;
+        clearReturDraftStorage();
+        if (form) form.submit();
+    };
 
     function getSelectedGudangId() {
         const el = document.getElementById('gudang_id');
         return el ? el.value : '';
     }
+
+    function getSelectedSourceType() {
+        const checkedRadio = document.querySelector('input[name="source_type"]:checked');
+        return checkedRadio ? checkedRadio.value : 'PO';
+    }
+
+    function getSelectedSupplierId() {
+        const el = document.getElementById('supplier_id');
+        return el && el.value ? el.value : '';
+    }
+
+    function isSupplierStockOnlyActive() {
+        if (getSelectedSourceType() !== 'NON_PO') return false;
+        if (!getSelectedSupplierId()) return false;
+        const toggle = document.getElementById('toggleSupplierStockOnly');
+        return toggle ? toggle.checked : true;
+    }
+
+    function syncNonPoUiControls() {
+        const type = getSelectedSourceType();
+        const supId = getSelectedSupplierId();
+        const nonPoGrnGroup = document.getElementById('nonPoGrnSelectGroup');
+        const nonPoGrnSelect = document.getElementById('nonPoGrnSelect');
+        const terimaSelect = document.getElementById('terimaSelect');
+        const nonPoTools = document.getElementById('nonPoSupplierTools');
+        const btnOpenModal = document.getElementById('btnOpenSupplierStockModal');
+
+        if (type === 'NON_PO') {
+            if (nonPoGrnGroup) nonPoGrnGroup.style.display = 'block';
+            if (nonPoGrnSelect) nonPoGrnSelect.disabled = false;
+            if (terimaSelect) terimaSelect.disabled = true;
+            if (nonPoTools) nonPoTools.style.display = 'inline-flex';
+            if (btnOpenModal) btnOpenModal.style.display = supId ? 'inline-flex' : 'none';
+        } else {
+            if (nonPoGrnGroup) nonPoGrnGroup.style.display = 'none';
+            if (nonPoGrnSelect) {
+                nonPoGrnSelect.value = '';
+                nonPoGrnSelect.disabled = true;
+            }
+            if (terimaSelect) terimaSelect.disabled = false;
+            if (nonPoTools) nonPoTools.style.display = 'none';
+            if (btnOpenModal) btnOpenModal.style.display = 'none';
+        }
+    }
+
+    function fetchNonPoGrnsForSupplier() {
+        const nonPoGrnSelect = document.getElementById('nonPoGrnSelect');
+        if (!nonPoGrnSelect) return;
+
+        const gudangId = getSelectedGudangId();
+        const supplierId = getSelectedSupplierId();
+
+        nonPoGrnSelect.innerHTML = '<option value="">-- Pilih Manual / Tanpa GRN --</option>';
+
+        if (getSelectedSourceType() !== 'NON_PO' || !gudangId || !supplierId) {
+            return Promise.resolve();
+        }
+
+        const baseUrl = (window.returConfig && window.returConfig.nonPoGrnsUrl)
+            ? window.returConfig.nonPoGrnsUrl
+            : '/gudang/retur/non-po-grns';
+        const url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}&supplier_id=${encodeURIComponent(supplierId)}`;
+
+        return fetch(url)
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success' && Array.isArray(res.data)) {
+                    res.data.forEach(function (g) {
+                        const sj = g.suratjalan_no ? ` | SJ: ${g.suratjalan_no}` : '';
+                        const tgl = g.terima_tgl ? ` (${g.terima_tgl})` : '';
+                        const badge = g.billing_badge ? ` [${g.billing_badge}]` : '';
+                        const opt = document.createElement('option');
+                        opt.value = g.terima_id;
+                        opt.textContent = `${g.terima_no}${sj}${tgl}${badge}`;
+                        nonPoGrnSelect.appendChild(opt);
+                    });
+                }
+            })
+            .catch(err => console.error('Error fetching non-PO GRNs:', err));
+    }
+
+    function loadGrnDataToTable(terimaId, options = {}) {
+        const isPoMode = Boolean(options.isPoMode);
+        const baseUrl = (window.returConfig && window.returConfig.grnDataUrl)
+            ? window.returConfig.grnDataUrl
+            : '/gudang/retur/grn-data';
+
+        return fetch(`${baseUrl}/${encodeURIComponent(terimaId)}`)
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success' && res.data) {
+                    const grnData = res.data;
+                    currentLoadedGrnNo = grnData.terima_no || '';
+
+                    const sjInput = document.getElementById('suratjalan_supplier_no');
+                    if (sjInput && grnData.suratjalan_supplier_no) {
+                        sjInput.value = grnData.suratjalan_supplier_no;
+                    }
+
+                    if (isPoMode) {
+                        const grnPpn = parseFloat(grnData.ppn_persen || 0);
+                        currentPpnPersen = grnPpn > 0 ? grnPpn : parseFloat(currentPoData?.ppn_persen || 0);
+                    } else {
+                        currentPpnPersen = parseFloat(grnData.ppn_persen || 0);
+                    }
+
+                    const ppnInput = document.getElementById('ppnPersenInput');
+                    if (ppnInput) ppnInput.value = currentPpnPersen;
+
+                    if (Object.prototype.hasOwnProperty.call(grnData, 'billing_status')) {
+                        updateBillingStatusUI(grnData.billing_status || null);
+                    }
+
+                    populateGrnItems(grnData.items || [], { isPoMode: isPoMode });
+                }
+            })
+            .catch(err => {
+                console.error('Error fetching GRN data:', err);
+                notifyToast('error', 'Gagal Memuat GRN', 'Terjadi kesalahan saat mengambil detail GRN.');
+            });
+    }
+
+    function renderSelectGrnPromptRow() {
+        const tbody = document.getElementById('itemTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = `
+            <tr data-info-row="1">
+                <td colspan="9" style="text-align: center; padding: 1.5rem 1rem; color: #475569; font-size: 0.8125rem; background: #f8fafc;">
+                    PO ini memiliki lebih dari 1 dokumen GRN. Silakan pilih salah satu GRN pada kolom <strong>No. GRN Sumber</strong> di atas untuk memuat item &amp; batch.
+                </td>
+            </tr>
+        `;
+        updateTotals();
+    }
+
+    window.onPoGrnSelected = function () {
+        const terimaSelect = document.getElementById('terimaSelect');
+        if (!terimaSelect) return;
+        const terimaId = terimaSelect.value;
+
+        if (!terimaId) {
+            currentLoadedGrnNo = '';
+            updateBillingStatusUI(currentPoData ? (currentPoData.billing_status || null) : null);
+            if (currentPoData && Array.isArray(currentPoData.grns) && currentPoData.grns.length > 1) {
+                renderSelectGrnPromptRow();
+            } else {
+                document.querySelectorAll('#itemTableBody tr').forEach((tr) => {
+                    const rowId = tr.id.replace('row_', '');
+                    updateBatchDropdownForRow(rowId);
+                });
+            }
+            return;
+        }
+
+        loadGrnDataToTable(terimaId, { isPoMode: true });
+    };
+
+    window.onNonPoGrnSelected = function () {
+        const nonPoGrnSelect = document.getElementById('nonPoGrnSelect');
+        if (!nonPoGrnSelect) return;
+        const terimaId = nonPoGrnSelect.value;
+
+        if (!terimaId) {
+            currentLoadedGrnNo = '';
+            currentPpnPersen = 0;
+            const ppnInput = document.getElementById('ppnPersenInput');
+            if (ppnInput) ppnInput.value = 0;
+            updateBillingStatusUI(null);
+            updateTotals();
+            return;
+        }
+
+        loadGrnDataToTable(terimaId, { isPoMode: false });
+    };
+
+    function populateGrnItems(items, options = {}) {
+        const tbody = document.getElementById('itemTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (!items || items.length === 0) {
+            notifyToast('warning', 'Sisa GRN Kosong', 'Seluruh item pada GRN ini sudah diretur atau stok batch sudah habis.');
+            addRow();
+            updateTotals();
+            return;
+        }
+
+        items.forEach(item => {
+            addRowFromGrnItem(item, options);
+        });
+
+        updateTotals();
+        scheduleDraftSave();
+    }
+
+    function addRowFromGrnItem(grnItem, options = {}) {
+        const tbody = document.getElementById('itemTableBody');
+        if (!tbody) return;
+        const rowId = rowCounter++;
+        const isPoMode = Boolean(options.isPoMode);
+
+        const maxQty = parseFloat(grnItem.max_retur_qty || grnItem.sisa_grn_qty || 0);
+        const stokSisa = parseFloat(grnItem.stok_sisa_qty || 0);
+        const podtlHidden = grnItem.podtl_id
+            ? `<input type="hidden" name="items[${rowId}][podtl_id]" value="${grnItem.podtl_id}">`
+            : '';
+        const gradeHidden = `<input type="hidden" name="items[${rowId}][grade_cd]" id="grade_input_${rowId}" value="${escapeHtml(grnItem.grade_cd || '')}">`;
+        const gradeBadgeHtml = grnItem.grade_cd
+            ? `<span style="display: inline-block; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.675rem; font-weight: 700; padding: 1px 6px;">Grade ${escapeHtml(grnItem.grade_cd)}</span>`
+            : '';
+
+        const tr = document.createElement('tr');
+        tr.id = `row_${rowId}`;
+        tr.dataset.lockedGrn = '1';
+        tr.innerHTML = `
+            <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
+                ${tbody.children.length + 1}
+            </td>
+            <td>
+                ${podtlHidden}
+                ${gradeHidden}
+                <input type="hidden" name="items[${rowId}][barang_id]" class="item-barang-id" value="${grnItem.barang_id}">
+                <div style="font-weight: 700; color: #0f172a; font-size: 0.8125rem; line-height: 1.3;">
+                    ${escapeHtml(grnItem.barang_nm)} <span style="color:#64748b; font-size:0.725rem; font-family: monospace;">(${escapeHtml(grnItem.barang_cd || '-')})</span>
+                </div>
+                <div style="margin-top: 3px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+                    <span style="display: inline-block; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.675rem; font-weight: 700; padding: 1px 6px;">
+                        Terkunci dari GRN ${isPoMode ? 'PO' : 'Non-PO'} (Sisa GRN: ${grnItem.sisa_grn_qty} ${escapeHtml(grnItem.satuan)})
+                    </span>
+                    ${gradeBadgeHtml}
+                </div>
+            </td>
+            <td>
+                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" data-grn-max="${maxQty}" onchange="onBatchSelected(${rowId})" required>
+                    <option value="">-- Pilih Batch --</option>
+                </select>
+                <div id="batch_info_${rowId}" style="font-size: 0.7rem; color: #64748b; margin-top: 2px;"></div>
+            </td>
+            <td>
+                <input type="number" step="0.0001" min="0.0001" max="${maxQty}" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="Maks: ${maxQty}" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
+            </td>
+            <td style="font-size: 0.8rem; color: #475569; text-align: center; font-weight: 600;">
+                <span id="satuan_label_${rowId}">${escapeHtml(grnItem.satuan)}</span>
+            </td>
+            <td>
+                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${grnItem.harga_nominal || 0}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
+            </td>
+            <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; vertical-align: middle; font-family: monospace;">
+                <span id="subtotal_text_${rowId}">Rp 0</span>
+            </td>
+            <td>
+                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / cacat..." required>
+            </td>
+            <td style="text-align: center; vertical-align: middle;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
+                    &times;
+                </button>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+
+        const batchSelect = document.getElementById(`batch_select_${rowId}`);
+        if (batchSelect) {
+            if (grnItem.batch_no) {
+                const exp = grnItem.expired_tgl ? ` (Exp: ${grnItem.expired_tgl})` : '';
+                const gradeLabel = grnItem.grade_cd ? ` &bull; Grade ${escapeHtml(grnItem.grade_cd)}` : '';
+                const refLabel = currentLoadedGrnNo ? `${escapeHtml(currentLoadedGrnNo)} &bull; ` : '';
+                batchSelect.innerHTML = `
+                    <option value="${escapeHtml(grnItem.batch_no)}"
+                            data-sisa="${stokSisa}"
+                            data-harga="${grnItem.harga_nominal || 0}"
+                            data-exp="${escapeHtml(grnItem.expired_tgl || '-')}"
+                            data-terima-no="${escapeHtml(currentLoadedGrnNo || '')}"
+                            data-grade="${escapeHtml(grnItem.grade_cd || '')}"
+                            selected>
+                        ${escapeHtml(grnItem.batch_no)}${gradeLabel} [${refLabel}Sisa Stok: ${stokSisa} ${escapeHtml(grnItem.satuan || '')}]${exp}
+                    </option>
+                `;
+                onBatchSelected(rowId);
+            } else {
+                batchSelect.innerHTML = '<option value="">-- Batch tidak tersedia --</option>';
+            }
+        }
+    }
+
+    window.onToggleSupplierStockOnly = function () {
+        document.querySelectorAll('#itemTableBody tr').forEach((tr) => {
+            const rowId = tr.id.replace('row_', '');
+            updateBatchDropdownForRow(rowId);
+        });
+        if (activeComboboxInput) {
+            const hiddenId = activeComboboxRow?.querySelector('.item-barang-id')?.value || '';
+            renderBarangComboboxList(activeComboboxInput.value, hiddenId);
+        }
+    };
 
     // Switcher Sumber Asal: PO vs Non-PO
     window.onSourceTypeChanged = function () {
@@ -80,82 +831,173 @@
         const type = checkedRadio ? checkedRadio.value : 'PO';
         const poGroup = document.getElementById('poSelectGroup');
         const poSelect = document.getElementById('poSelect');
+        const grnGroup = document.getElementById('grnSelectGroup');
+        const terimaSelect = document.getElementById('terimaSelect');
         const labelPo = document.getElementById('pillSourcePo');
         const labelNonPo = document.getElementById('pillSourceNonPo');
 
         if (labelPo && labelNonPo) {
-            if (type === 'PO') {
-                labelPo.classList.add('active');
-                labelNonPo.classList.remove('active');
-            } else {
-                labelNonPo.classList.add('active');
-                labelPo.classList.remove('active');
-            }
+            labelPo.classList.toggle('active', type === 'PO');
+            labelNonPo.classList.toggle('active', type === 'NON_PO');
         }
 
         if (type === 'NON_PO') {
             if (poGroup) poGroup.style.display = 'none';
             if (poSelect) poSelect.value = '';
+            if (grnGroup) grnGroup.style.display = 'none';
+            if (terimaSelect) terimaSelect.innerHTML = '<option value="">-- Semua GRN pada PO ini --</option>';
+            currentPpnPersen = 0;
+            const ppnInput = document.getElementById('ppnPersenInput');
+            if (ppnInput) ppnInput.value = 0;
+            updateBillingStatusUI(null);
+            syncNonPoUiControls();
+            fetchNonPoGrnsForSupplier();
+            document.querySelectorAll('#itemTableBody tr').forEach((tr) => {
+                const rowId = tr.id.replace('row_', '');
+                updateBatchDropdownForRow(rowId);
+            });
+            updateTotals();
         } else {
             if (poGroup) poGroup.style.display = 'block';
+            syncNonPoUiControls();
+            const currentSupId = document.getElementById('supplier_id')?.value || '';
+            filterPoOptionsBySupplier(currentSupId, { preservePo: true });
+            const activePoId = poSelect ? poSelect.value : '';
+            if (activePoId && currentPoData && String(currentPoData.po_id) === String(activePoId)) {
+                updateBillingStatusUI(currentPoData.billing_status || null);
+            } else {
+                updateBillingStatusUI(null);
+            }
+            document.querySelectorAll('#itemTableBody tr').forEach((tr) => {
+                const rowId = tr.id.replace('row_', '');
+                updateBatchDropdownForRow(rowId);
+            });
+        }
+
+        const supDropdownList = document.getElementById('supplier_dropdown_list');
+        const supSearchInput = document.getElementById('supplier_search_input');
+        if (supDropdownList && supDropdownList.style.display === 'block') {
+            renderSupplierDropdown(supSearchInput ? supSearchInput.value : '');
+        }
+
+        const modalSup = document.getElementById('modalPilihSupplier');
+        if (modalSup && (modalSup.classList.contains('show') || modalSup.style.display === 'flex')) {
+            renderSupplierModalTable();
         }
     };
 
-    // Switcher Tindakan Retur: REPLACE vs CREDIT_NOTE
+    // Update UI status tagihan / faktur pembelian & kunci opsi CREDIT_NOTE jika sudah POSTED / LUNAS
+    function updateBillingStatusUI(billingStatus) {
+        currentBillingStatus = billingStatus || null;
+        const box = document.getElementById('returBillingStatusBox');
+        const textEl = document.getElementById('returBillingStatusText');
+        const creditRadio = document.querySelector('input[name="tindakan_cd"][value="CREDIT_NOTE"]');
+        const creditLabel = document.getElementById('pillTindakanCredit')
+            || document.getElementById('tindakanCreditNoteLabel')
+            || (creditRadio ? creditRadio.closest('label') : null);
+
+        if (!billingStatus) {
+            if (box) {
+                box.classList.add('is-hidden');
+                box.classList.remove('is-locked', 'is-draft', 'is-unbilled');
+            }
+            if (textEl) textEl.textContent = '';
+            if (creditRadio) creditRadio.disabled = false;
+            if (creditLabel) creditLabel.classList.remove('is-disabled');
+            return;
+        }
+
+        if (textEl) {
+            textEl.textContent = billingStatus.label || 'Status tagihan tersedia.';
+        }
+
+        if (box) {
+            box.classList.remove('is-hidden', 'is-locked', 'is-draft', 'is-unbilled');
+        }
+
+        if (billingStatus.credit_note_allowed === false) {
+            if (box) box.classList.add('is-locked');
+            if (creditRadio) {
+                const wasCreditSelected = creditRadio.checked;
+                creditRadio.disabled = true;
+                if (creditLabel) creditLabel.classList.add('is-disabled');
+
+                if (wasCreditSelected) {
+                    creditRadio.checked = false;
+                    const replaceRadio = document.querySelector('input[name="tindakan_cd"][value="REPLACE"]');
+                    if (replaceRadio) replaceRadio.checked = true;
+                    if (typeof window.onTindakanChanged === 'function') {
+                        window.onTindakanChanged();
+                    }
+                    if (typeof window.showErpToast === 'function') {
+                        window.showErpToast({
+                            type: 'warning',
+                            title: 'Potong Tagihan Dinonaktifkan',
+                            message: billingStatus.label || 'Faktur sudah berstatus POSTED/LUNAS. Tindakan dialihkan ke Kirim Ulang (Replace).',
+                            duration: 5500
+                        });
+                    }
+                }
+            } else if (creditLabel) {
+                creditLabel.classList.add('is-disabled');
+            }
+        } else {
+            if (box) {
+                box.classList.add(billingStatus.status === 'DRAFT' ? 'is-draft' : 'is-unbilled');
+            }
+            if (creditRadio) creditRadio.disabled = false;
+            if (creditLabel) creditLabel.classList.remove('is-disabled');
+        }
+    }
+    window.updateBillingStatusUI = updateBillingStatusUI;
+
+    // Switcher Tindakan Retur: REPLACE vs CREDIT_NOTE vs REFUND_TUNAI
     window.onTindakanChanged = function () {
         const checkedRadio = document.querySelector('input[name="tindakan_cd"]:checked');
         const val = checkedRadio ? checkedRadio.value : 'REPLACE';
         const labelRep = document.getElementById('pillTindakanReplace');
         const labelCre = document.getElementById('pillTindakanCredit');
-        const tindakanInfo = document.getElementById('tindakanExplanation');
+        const labelRef = document.getElementById('pillTindakanRefund');
 
-        if (labelRep && labelCre) {
-            if (val === 'REPLACE') {
-                labelRep.classList.add('active-success');
-                labelCre.classList.remove('active-amber');
-                if (tindakanInfo) {
-                    tindakanInfo.innerHTML = `<strong>🔄 Minta Kirim Ulang (Pengganti):</strong> Kuota penerimaan PO akan dibuka kembali ke status <strong>PARTIAL</strong> agar kiriman barang baru dapat diterima di sistem nanti.`;
-                    tindakanInfo.style.color = '#065f46';
-                    tindakanInfo.style.background = '#f0fdf4';
-                    tindakanInfo.style.borderColor = '#bbf7d0';
-                }
-            } else {
-                labelCre.classList.add('active-amber');
-                labelRep.classList.remove('active-success');
-                if (tindakanInfo) {
-                    tindakanInfo.innerHTML = `<strong>💰 Potong Tagihan (Credit Note):</strong> Mengurangi kewajiban hutang pembayaran supplier tanpa membuka kuota baru. Faktur tagihan di modul Keuangan akan otomatis terpotong nota kredit ini.`;
-                    tindakanInfo.style.color = '#92400e';
-                    tindakanInfo.style.background = '#fffbeb';
-                    tindakanInfo.style.borderColor = '#fde68a';
-                }
-            }
-        }
+        if (labelRep) labelRep.classList.toggle('active-success', val === 'REPLACE');
+        if (labelCre) labelCre.classList.toggle('active-amber', val === 'CREDIT_NOTE');
+        if (labelRef) labelRef.classList.toggle('active-slate', val === 'REFUND_TUNAI');
     };
 
     // Event Handler saat PO dipilih
     window.onPoSelected = function () {
         const poSelect = document.getElementById('poSelect');
-        if (!poSelect) return;
+        if (!poSelect) return Promise.resolve();
         const poId = poSelect.value;
-        if (!poId) return;
 
-        const url = (window.returConfig && window.returConfig.poDataUrl) 
-            ? `${window.returConfig.poDataUrl}/${poId}` 
+        if (!poId) {
+            currentPoData = null;
+            currentLoadedGrnNo = '';
+            currentPpnPersen = 0;
+            const ppnInput = document.getElementById('ppnPersenInput');
+            if (ppnInput) ppnInput.value = 0;
+            populateGrnDropdown([]);
+            updateBillingStatusUI(null);
+            updateTotals();
+            return Promise.resolve();
+        }
+
+        const url = (window.returConfig && window.returConfig.poDataUrl)
+            ? `${window.returConfig.poDataUrl}/${poId}`
             : `/gudang/retur/po-data/${poId}`;
 
-        fetch(url)
+        return fetch(url)
             .then(res => res.json())
             .then(res => {
                 if (res.status === 'success') {
                     const poData = res.data;
+                    currentPoData = poData;
+                    updateBillingStatusUI(poData.billing_status || null);
 
-                    // 1. Auto-fill Supplier
                     if (poData.supplier_id) {
-                        const supSelect = document.getElementById('supplierSelect');
-                        if (supSelect) supSelect.value = poData.supplier_id;
+                        selectSupplier(poData.supplier_id, { preservePo: true, skipFetch: isRestoringDraft });
                     }
 
-                    // 2. Auto-fill Surat Jalan Supplier (dari GRN / PO yang diterima)
                     if (poData.suratjalan_supplier_no) {
                         const sjInput = document.getElementById('suratjalan_supplier_no');
                         if (sjInput) {
@@ -163,24 +1005,73 @@
                         }
                     }
 
-                    // 3. Switch Gudang jika berbeda
+                    currentPpnPersen = parseFloat(poData.ppn_persen || 0);
+                    const ppnInput = document.getElementById('ppnPersenInput');
+                    if (ppnInput) ppnInput.value = currentPpnPersen;
+
                     if (poData.gudang_id) {
                         const gdSelect = document.getElementById('gudang_id');
                         if (gdSelect && gdSelect.tagName === 'SELECT' && gdSelect.value != poData.gudang_id) {
                             gdSelect.value = poData.gudang_id;
-                            onGudangChanged(function () {
-                                populatePoItems(poData.items);
+                            return onGudangChanged().then(function () {
+                                return handlePoGrnsAndItems(poData);
                             });
-                            return;
                         }
                     }
 
-                    // 4. Masukkan item barang PO ke tabel retur
-                    populatePoItems(poData.items);
+                    return handlePoGrnsAndItems(poData);
                 }
             })
-            .catch(err => console.error("Error fetching PO data:", err));
+            .catch(err => {
+                console.error('Error fetching PO data:', err);
+                notifyToast('error', 'Gagal Memuat PO', 'Terjadi kesalahan saat mengambil data PO.');
+            });
     };
+
+    function handlePoGrnsAndItems(poData) {
+        const grns = Array.isArray(poData.grns) ? poData.grns : [];
+        populateGrnDropdown(grns);
+
+        if (grns.length === 1) {
+            const terimaSelect = document.getElementById('terimaSelect');
+            if (terimaSelect) {
+                terimaSelect.value = String(grns[0].terima_id);
+            }
+            return loadGrnDataToTable(grns[0].terima_id, { isPoMode: true });
+        } else if (grns.length > 1) {
+            renderSelectGrnPromptRow();
+            return Promise.resolve();
+        } else {
+            populatePoItems(poData.items);
+            return Promise.resolve();
+        }
+    }
+
+    function populateGrnDropdown(grns) {
+        const grnGroup = document.getElementById('grnSelectGroup');
+        const terimaSelect = document.getElementById('terimaSelect');
+        if (!grnGroup || !terimaSelect) return;
+
+        const defaultLabel = Array.isArray(grns) && grns.length > 1
+            ? '-- Pilih Salah Satu GRN --'
+            : '-- Semua GRN pada PO ini --';
+        terimaSelect.innerHTML = `<option value="">${defaultLabel}</option>`;
+
+        if (Array.isArray(grns) && grns.length > 0) {
+            grns.forEach(function (g) {
+                const sj = g.suratjalan_no ? ` | SJ: ${g.suratjalan_no}` : '';
+                const tgl = g.terima_tgl ? ` (${g.terima_tgl})` : '';
+                const badge = g.billing_badge ? ` [${g.billing_badge}]` : '';
+                const opt = document.createElement('option');
+                opt.value = g.terima_id;
+                opt.textContent = `${g.terima_no}${sj}${tgl}${badge}`;
+                terimaSelect.appendChild(opt);
+            });
+            grnGroup.style.display = 'block';
+        } else {
+            grnGroup.style.display = 'none';
+        }
+    }
 
     function populatePoItems(items) {
         const tbody = document.getElementById('itemTableBody');
@@ -188,8 +1079,9 @@
         tbody.innerHTML = '';
 
         if (!items || items.length === 0) {
-            alert("PO ini belum memiliki catatan penerimaan barang fisik di gudang. Silakan input item secara manual atau pilih PO yang sudah pernah diterima.");
+            notifyToast('warning', 'PO Belum Diterima', 'PO ini belum memiliki catatan penerimaan barang fisik di gudang. Silakan input item secara manual.');
             addRow();
+            updateTotals();
             return;
         }
 
@@ -198,67 +1090,56 @@
         });
 
         updateTotals();
+        scheduleDraftSave();
     }
 
     function addRowFromPoItem(poItem) {
         const tbody = document.getElementById('itemTableBody');
         const rowId = rowCounter++;
 
-        let barangOptions = `<option value="${poItem.barang_id}" selected data-harga="${poItem.harga_nominal}" data-satuan="${poItem.satuan}">${poItem.barang_nm} (${poItem.barang_cd})</option>`;
-        MASTER_BARANG.forEach(b => {
-            if (b.barang_id !== poItem.barang_id) {
-                const satuan = b.satuan_dasar?.satuan_nm || '';
-                barangOptions += `<option value="${b.barang_id}" data-harga="${b.harga_beli_standar || 0}" data-satuan="${satuan}">${b.barang_nm} (${b.barang_cd})</option>`;
-            }
-        });
-
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
         tr.innerHTML = `
-            <td style="text-align: center; color: #64748b; font-size: 0.775rem;">
+            <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
                 ${tbody.children.length + 1}
             </td>
             <td>
                 <input type="hidden" name="items[${rowId}][podtl_id]" value="${poItem.podtl_id}">
-                <select name="items[${rowId}][barang_id]" class="form-control barang-select" data-row-id="${rowId}" onchange="onBarangChanged(${rowId})" required style="font-size: 0.825rem; font-weight: 600;">
-                    ${barangOptions}
-                </select>
-                <div style="font-size: 0.7rem; color: #0284c7; margin-top: 2px; font-weight: 600;">
-                    ✓ Dari PO (Diterima: ${poItem.terima_qty} ${poItem.satuan})
+                <input type="hidden" name="items[${rowId}][grade_cd]" id="grade_input_${rowId}" value="">
+                <input type="hidden" name="items[${rowId}][barang_id]" class="item-barang-id" value="${poItem.barang_id}">
+                <div style="font-weight: 700; color: #0f172a; font-size: 0.8125rem; line-height: 1.3;">
+                    ${escapeHtml(poItem.barang_nm)} <span style="color:#64748b; font-size:0.725rem; font-family: monospace;">(${escapeHtml(poItem.barang_cd)})</span>
+                </div>
+                <div style="margin-top: 3px;">
+                    <span style="display: inline-block; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.675rem; font-weight: 700; padding: 1px 6px;">
+                        Terkunci dari PO (Diterima: ${poItem.terima_qty} ${escapeHtml(poItem.satuan)})
+                    </span>
                 </div>
             </td>
             <td>
-                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" onchange="onBatchSelected(${rowId})" required style="font-size: 0.8rem;">
+                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" onchange="onBatchSelected(${rowId})" required>
                     <option value="">-- Pilih Batch --</option>
                 </select>
                 <div id="batch_info_${rowId}" style="font-size: 0.7rem; color: #64748b; margin-top: 2px;"></div>
             </td>
             <td>
-                <input type="number" step="0.0001" min="0.0001" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" required style="font-size: 0.85rem; font-weight: 700; color: #dc2626; text-align: right;">
+                <input type="number" step="0.0001" min="0.0001" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="0" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
             </td>
-            <td style="font-size: 0.8rem; color: #475569; text-align: center;">
-                <span id="satuan_label_${rowId}">${poItem.satuan}</span>
+            <td style="font-size: 0.8rem; color: #475569; text-align: center; font-weight: 600;">
+                <span id="satuan_label_${rowId}">${escapeHtml(poItem.satuan)}</span>
             </td>
             <td>
-                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${poItem.harga_nominal}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="font-size: 0.825rem; text-align: right; font-family: monospace;">
+                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${poItem.harga_nominal}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
             </td>
             <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; vertical-align: middle; font-family: monospace;">
                 <span id="subtotal_text_${rowId}">Rp 0</span>
             </td>
             <td>
-                <select name="items[${rowId}][alasan_reject]" class="form-control" style="font-size: 0.775rem;">
-                    <option value="Singkong Busuk / Basah">Singkong Busuk / Basah</option>
-                    <option value="Berserat / Keras (Gagal Goreng)">Berserat / Keras (Gagal Goreng)</option>
-                    <option value="Berjamur / Kutu">Berjamur / Kutu</option>
-                    <option value="Kemasan Rusak / Bocor">Kemasan Rusak / Bocor</option>
-                    <option value="Bau Asam / Tengik">Bau Asam / Tengik</option>
-                    <option value="Spesifikasi Tidak Sesuai">Spesifikasi Tidak Sesuai</option>
-                    <option value="Lainnya">Lainnya</option>
-                </select>
+                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / cacat..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
-                    ✕
+                    &times;
                 </button>
             </td>
         `;
@@ -267,177 +1148,862 @@
         updateBatchDropdownForRow(rowId, poItem.batches);
     }
 
-    // Ambil daftar batch fisik yang tersedia di gudang terpilih
-    window.onGudangChanged = function (callback) {
+    function fetchSupplierSummaryForGudang() {
         const gudangId = getSelectedGudangId();
-        if (!gudangId) return;
+        if (!gudangId) return Promise.resolve();
 
-        const url = (window.returConfig && window.returConfig.batchesUrl)
-            ? `${window.returConfig.batchesUrl}?gudang_id=${gudangId}`
-            : `/gudang/retur/batches?gudang_id=${gudangId}`;
+        const baseUrl = (window.returConfig && window.returConfig.supplierSummaryUrl)
+            ? window.returConfig.supplierSummaryUrl
+            : '/gudang/retur/supplier-summary';
 
-        fetch(url)
+        return fetch(`${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}`)
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success' && res.data) {
+                    const summaryMap = res.data;
+                    SUPPLIERS_DATA.forEach(s => {
+                        const stat = summaryMap[String(s.id)] || summaryMap[Number(s.id)] || {
+                            total_batch: 0,
+                            po_batch_count: 0,
+                            non_po_batch_count: 0,
+                            total_sisa_qty: 0,
+                            po_sisa_qty: 0,
+                            non_po_sisa_qty: 0
+                        };
+                        s.total_batch = stat.total_batch || 0;
+                        s.po_batch_count = stat.po_batch_count || 0;
+                        s.non_po_batch_count = stat.non_po_batch_count || 0;
+                        s.total_sisa_qty = stat.total_sisa_qty || 0;
+                        s.po_sisa_qty = stat.po_sisa_qty || 0;
+                        s.non_po_sisa_qty = stat.non_po_sisa_qty || 0;
+                    });
+
+                    const supDropdownList = document.getElementById('supplier_dropdown_list');
+                    const supSearchInput = document.getElementById('supplier_search_input');
+                    if (supDropdownList && supDropdownList.style.display === 'block') {
+                        renderSupplierDropdown(supSearchInput ? supSearchInput.value : '');
+                    }
+
+                    const modalSup = document.getElementById('modalPilihSupplier');
+                    if (modalSup && (modalSup.classList.contains('show') || modalSup.style.display === 'flex')) {
+                        renderSupplierModalTable();
+                    }
+                }
+            })
+            .catch(err => console.error('Error fetching supplier summary:', err));
+    }
+
+    // Ambil daftar batch fisik yang tersedia di gudang terpilih (beserta info supplier)
+    function fetchBatchesForGudangAndSupplier(callback) {
+        const gudangId = getSelectedGudangId();
+        if (!gudangId) return Promise.resolve();
+
+        const supplierId = getSelectedSupplierId();
+        const baseUrl = (window.returConfig && window.returConfig.batchesUrl)
+            ? window.returConfig.batchesUrl
+            : '/gudang/retur/batches';
+        let url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}`;
+        if (supplierId) {
+            url += `&supplier_id=${encodeURIComponent(supplierId)}`;
+        }
+
+        return fetch(url)
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    availableBatches = data.data;
+                    availableBatches = data.data || [];
 
                     if (typeof callback === 'function') {
                         callback();
-                    } else {
+                    } else if (!isRestoringDraft) {
                         const poSelect = document.getElementById('poSelect');
                         const tbody = document.getElementById('itemTableBody');
                         if (tbody && tbody.children.length === 0 && (!poSelect || !poSelect.value)) {
                             addRow();
                         } else {
-                            document.querySelectorAll('.barang-select').forEach((sel) => {
-                                updateBatchDropdownForRow(sel.getAttribute('data-row-id'));
+                            document.querySelectorAll('#itemTableBody tr').forEach((tr) => {
+                                const rowId = tr.id.replace('row_', '');
+                                updateBatchDropdownForRow(rowId);
                             });
                         }
                     }
                 }
             })
-            .catch(err => console.error("Error fetching batches:", err));
+            .catch(err => console.error('Error fetching batches:', err));
+    }
+
+    window.onGudangChanged = function (callback) {
+        return Promise.all([
+            fetchBatchesForGudangAndSupplier(callback),
+            fetchNonPoGrnsForSupplier(),
+            fetchSupplierSummaryForGudang()
+        ]);
     };
 
-    // Filter Katalog Barang Cepat
-    window.filterBarangCatalog = function (kategori) {
-        currentCategoryFilter = kategori;
-
-        document.getElementById('chipSemua')?.classList.toggle('active', kategori === 'ALL');
-        document.getElementById('chipBB')?.classList.toggle('active', kategori === 'BAHAN_BAKU');
-        document.getElementById('chipBP')?.classList.toggle('active', kategori === 'BAHAN_PENOLONG');
-        document.getElementById('chipPACK')?.classList.toggle('active', kategori === 'KEMASAN');
-
-        renderQuickSelectOptions();
-    };
-
-    window.searchCatalog = function () {
-        renderQuickSelectOptions();
-    };
-
-    function renderQuickSelectOptions() {
-        const queryInput = document.getElementById('catalogSearchInput');
-        const query = queryInput ? queryInput.value.toLowerCase().trim() : '';
-        const select = document.getElementById('quickBarangSelect');
-        if (!select) return;
-
-        select.innerHTML = '<option value="">-- Pilih Barang dari Katalog --</option>';
-
-        const filtered = MASTER_BARANG.filter(b => {
-            const matchKategori = (currentCategoryFilter === 'ALL' || b.kategori_kelompok === currentCategoryFilter);
-            const matchSearch = (!query || b.barang_nm.toLowerCase().includes(query) || (b.barang_cd && b.barang_cd.toLowerCase().includes(query)));
-            return matchKategori && matchSearch;
+    /* =========================================================================
+     * FILTER KATEGORI & SEARCHABLE COMBOBOX BARANG (PER BARIS TABEL)
+     * ========================================================================= */
+    window.filterBarangCategory = function (kategori, btnEl) {
+        currentCategoryFilter = kategori || 'ALL';
+        document.querySelectorAll('.category-segment-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-category') === currentCategoryFilter);
         });
+        if (btnEl) {
+            btnEl.classList.add('active');
+        }
+        if (activeComboboxInput) {
+            const hiddenId = activeComboboxRow?.querySelector('.item-barang-id')?.value || '';
+            renderBarangComboboxList(activeComboboxInput.value, hiddenId);
+        }
+    };
 
-        filtered.forEach(b => {
-            select.innerHTML += `
-                <option value="${b.barang_id}" 
-                        data-kategori="${b.kategori_kelompok}"
-                        data-satuan="${b.satuan_dasar?.satuan_nm || ''}"
-                        data-harga="${b.harga_beli_standar || 0}">
-                    ${b.barang_nm} (${b.barang_cd})
-                </option>
-            `;
+    function getBarangComboboxDropdown() {
+        let dropdown = document.getElementById('barangComboboxDropdown');
+        if (!dropdown) {
+            dropdown = document.createElement('div');
+            dropdown.id = 'barangComboboxDropdown';
+            dropdown.className = 'barang-combobox-dropdown';
+            document.body.appendChild(dropdown);
+        }
+        return dropdown;
+    }
+
+    function repositionBarangCombobox() {
+        if (!activeComboboxInput) return;
+        const dropdown = document.getElementById('barangComboboxDropdown');
+        if (!dropdown || dropdown.style.display !== 'block') return;
+
+        const rect = activeComboboxInput.getBoundingClientRect();
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+        const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+        const dropdownHeight = Math.min(dropdown.scrollHeight || 290, 290);
+        const spaceBelow = viewportHeight - rect.bottom - 8;
+        const spaceAbove = rect.top - 8;
+
+        const width = Math.max(rect.width, 340);
+        let left = rect.left;
+        if (left + width > viewportWidth - 12) {
+            left = Math.max(12, viewportWidth - width - 12);
+        }
+
+        dropdown.style.width = `${width}px`;
+        dropdown.style.left = `${left}px`;
+
+        if (spaceBelow >= Math.min(180, dropdownHeight) || spaceBelow >= spaceAbove) {
+            dropdown.style.top = `${rect.bottom + 4}px`;
+            dropdown.style.bottom = 'auto';
+            dropdown.style.maxHeight = `${Math.max(140, Math.min(290, spaceBelow))}px`;
+        } else {
+            dropdown.style.top = 'auto';
+            dropdown.style.bottom = `${viewportHeight - rect.top + 4}px`;
+            dropdown.style.maxHeight = `${Math.max(140, Math.min(290, spaceAbove))}px`;
+        }
+    }
+
+    function closeBarangCombobox() {
+        const dropdown = document.getElementById('barangComboboxDropdown');
+        if (dropdown) {
+            dropdown.style.display = 'none';
+        }
+        activeComboboxRow = null;
+        activeComboboxRowId = null;
+        activeComboboxInput = null;
+        comboboxItems = [];
+        highlightedBarangIndex = -1;
+    }
+
+    function getSupplierBatchSummaryMap() {
+        const summary = {};
+        const isNonPoMode = getSelectedSourceType() === 'NON_PO';
+        availableBatches.forEach(b => {
+            if (b.is_supplier_match !== true) return;
+            if (isNonPoMode && b.is_non_po !== true) return;
+            const key = String(b.barang_id);
+            if (!summary[key]) {
+                summary[key] = {
+                    totalSisa: 0,
+                    batchCount: 0,
+                    satuan: b.satuan || 'Satuan'
+                };
+            }
+            summary[key].totalSisa += parseFloat(b.sisa_qty || 0);
+            summary[key].batchCount += 1;
+        });
+        return summary;
+    }
+
+    function getFilteredBarangs(query) {
+        const q = (query || '').trim().toLowerCase();
+        const filterSupplierOnly = isSupplierStockOnlyActive();
+        const supplierSummary = filterSupplierOnly ? getSupplierBatchSummaryMap() : null;
+
+        return MASTER_BARANG.filter(b => {
+            const matchCat = (currentCategoryFilter === 'ALL' || b.kategori_kelompok === currentCategoryFilter);
+            if (!matchCat) return false;
+            if (filterSupplierOnly && !supplierSummary[String(b.barang_id)]) {
+                return false;
+            }
+            if (!q) return true;
+            return (b.barang_nm && b.barang_nm.toLowerCase().includes(q)) ||
+                (b.barang_cd && b.barang_cd.toLowerCase().includes(q));
         });
     }
 
-    window.addSelectedBarangToTable = function () {
-        const select = document.getElementById('quickBarangSelect');
-        if (!select) return;
-        const barangId = select.value;
-        if (!barangId) {
-            alert("Silakan pilih barang dari daftar terlebih dahulu.");
-            return;
+    function renderBarangComboboxList(query, selectedBarangId) {
+        const dropdown = getBarangComboboxDropdown();
+        const filtered = getFilteredBarangs(query);
+        const supplierSummary = getSupplierBatchSummaryMap();
+        const filterSupplierOnly = isSupplierStockOnlyActive();
+        comboboxItems = filtered.slice(0, 60);
+        highlightedBarangIndex = -1;
+
+        const catLabelMap = {
+            'ALL': 'Semua Kategori',
+            'BAHAN_BAKU': 'Bahan Baku',
+            'BAHAN_PENOLONG': 'Bahan Penolong',
+            'KEMASAN': 'Kemasan'
+        };
+        const catLabel = catLabelMap[currentCategoryFilter] || 'Semua Kategori';
+        const scopeLabel = filterSupplierOnly ? ' • Stok Non-PO Supplier' : '';
+
+        let html = `
+            <div class="barang-combobox-header">
+                <span>${filtered.length} komoditas (${escapeHtml(catLabel)}${scopeLabel})</span>
+                ${filtered.length > 60 ? '<span>Menampilkan 60 teratas</span>' : ''}
+            </div>
+        `;
+
+        if (comboboxItems.length === 0) {
+            const emptyMsg = filterSupplierOnly && !query
+                ? 'Supplier terpilih belum memiliki stok batch Non-PO aktif di gudang ini. Matikan filter "Hanya stok Non-PO milik supplier" untuk memilih dari semua master barang.'
+                : `Tidak ditemukan barang untuk "<strong>${escapeHtml(query)}</strong>".`;
+            html += `
+                <div class="barang-combobox-empty">
+                    ${emptyMsg}
+                </div>
+            `;
+        } else {
+            comboboxItems.forEach((b, idx) => {
+                const isSelected = String(b.barang_id) === String(selectedBarangId);
+                if (isSelected && highlightedBarangIndex === -1) {
+                    highlightedBarangIndex = idx;
+                }
+                const satuanText = b.satuan_dasar?.satuan_cd || b.satuan_dasar?.satuan_nm || '-';
+                const supStat = supplierSummary[String(b.barang_id)];
+                const stockBadgeHtml = supStat
+                    ? `<span class="barang-combobox-stock-badge">Sisa: ${Number(supStat.totalSisa).toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${escapeHtml(supStat.satuan)} &bull; ${supStat.batchCount} batch</span>`
+                    : '';
+
+                html += `
+                    <div class="barang-combobox-item ${isSelected ? 'is-selected highlighted' : ''}" data-idx="${idx}" data-id="${b.barang_id}">
+                        <div style="min-width: 0;">
+                            <div class="barang-combobox-item-name">${escapeHtml(b.barang_nm)}</div>
+                            <div class="barang-combobox-item-meta">
+                                <span class="barang-combobox-item-code">${escapeHtml(b.barang_cd || '-')}</span>
+                                <span>&bull; ${escapeHtml(satuanText)}</span>
+                                ${stockBadgeHtml}
+                            </div>
+                        </div>
+                        <div class="barang-combobox-item-price">
+                            ${formatRupiah(b.harga_beli_standar || 0)}/${escapeHtml(satuanText)}
+                        </div>
+                    </div>
+                `;
+            });
         }
 
-        const selectedOpt = select.options[select.selectedIndex];
-        const satuan = selectedOpt.getAttribute('data-satuan') || '';
-        const harga = parseFloat(selectedOpt.getAttribute('data-harga') || 0);
+        dropdown.innerHTML = html;
 
-        addRowWithBarang(parseInt(barangId), harga, satuan);
-    };
+        dropdown.querySelectorAll('.barang-combobox-item').forEach(el => {
+            el.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                const idx = parseInt(this.dataset.idx, 10);
+                const chosen = comboboxItems[idx];
+                if (chosen && activeComboboxRow && activeComboboxRowId !== null) {
+                    const targetRowId = activeComboboxRowId;
+                    selectBarangForRow(targetRowId, chosen);
+                    closeBarangCombobox();
+                    const qtyInput = document.getElementById(`qty_${targetRowId}`);
+                    if (qtyInput) {
+                        qtyInput.focus();
+                        qtyInput.select();
+                    }
+                }
+            });
+        });
 
-    function addRowWithBarang(barangId, defaultHarga = 0, defaultSatuan = '') {
+        dropdown.style.display = 'block';
+        repositionBarangCombobox();
+
+        if (highlightedBarangIndex >= 0) {
+            const highlightedEl = dropdown.querySelector(`.barang-combobox-item[data-idx="${highlightedBarangIndex}"]`);
+            if (highlightedEl) highlightedEl.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function openBarangCombobox(inputEl, rowId, showAll) {
+        if (!inputEl) return;
+        const row = inputEl.closest('tr');
+        if (!row) return;
+
+        activeComboboxInput = inputEl;
+        activeComboboxRow = row;
+        activeComboboxRowId = rowId;
+
+        const hiddenId = row.querySelector('.item-barang-id')?.value || '';
+        const selectedBarang = findBarangById(hiddenId);
+        const currentText = inputEl.value.trim();
+
+        let query = currentText;
+        if (showAll) {
+            query = '';
+        } else if (selectedBarang) {
+            const formatted = `${selectedBarang.barang_nm} (${selectedBarang.barang_cd})`;
+            if (currentText === formatted) {
+                query = '';
+            }
+        }
+
+        renderBarangComboboxList(query, hiddenId);
+    }
+
+    function updateHighlightedBarangItem() {
+        const dropdown = document.getElementById('barangComboboxDropdown');
+        if (!dropdown) return;
+        const items = dropdown.querySelectorAll('.barang-combobox-item');
+        items.forEach((item, idx) => {
+            if (idx === highlightedBarangIndex) {
+                item.classList.add('highlighted');
+                item.scrollIntoView({ block: 'nearest' });
+            } else {
+                item.classList.remove('highlighted');
+            }
+        });
+    }
+
+    function selectBarangForRow(rowId, barang) {
+        const row = document.getElementById(`row_${rowId}`);
+        if (!row || !barang) return;
+
+        const hiddenIdInput = row.querySelector('.item-barang-id');
+        const searchInput = row.querySelector('.item-barang-search');
+        const lblSatuan = document.getElementById(`satuan_label_${rowId}`);
+        const hint = row.querySelector('.row-barang-hint');
+        const inpHarga = document.getElementById(`harga_${rowId}`);
+
+        if (hiddenIdInput) hiddenIdInput.value = barang.barang_id;
+        if (searchInput) {
+            searchInput.value = barang.barang_cd ? `${barang.barang_nm} (${barang.barang_cd})` : barang.barang_nm;
+            searchInput.classList.remove('is-invalid');
+        }
+
+        const satuan = barang.satuan_dasar?.satuan_nm || barang.satuan_dasar?.satuan_cd || '-';
+        if (lblSatuan) lblSatuan.textContent = satuan;
+
+        if (hint) {
+            if (barang.barang_cd) {
+                hint.innerHTML = `<span style="font-family: monospace; font-weight: 600; color: #0284c7;">${escapeHtml(barang.barang_cd)}</span>`;
+                hint.style.display = 'block';
+            } else {
+                hint.style.display = 'none';
+            }
+        }
+
+        if (inpHarga) {
+            inpHarga.value = parseFloat(barang.harga_beli_standar || 0);
+        }
+
+        updateBatchDropdownForRow(rowId);
+        calculateSubtotal(rowId);
+        scheduleDraftSave();
+    }
+
+    function initBarangCombobox(row, rowId) {
+        if (!row) return;
+        const searchInput = row.querySelector('.item-barang-search');
+        const toggleBtn = row.querySelector('.barang-combobox-toggle');
+        const hiddenIdInput = row.querySelector('.item-barang-id');
+        if (!searchInput) return;
+
+        searchInput.addEventListener('focus', function () {
+            openBarangCombobox(this, rowId, false);
+        });
+
+        searchInput.addEventListener('input', function () {
+            const selected = hiddenIdInput ? findBarangById(hiddenIdInput.value) : null;
+            if (selected) {
+                const formatted = `${selected.barang_nm} (${selected.barang_cd})`;
+                if (this.value.trim() !== formatted && hiddenIdInput) {
+                    hiddenIdInput.value = '';
+                    const lblSatuan = document.getElementById(`satuan_label_${rowId}`);
+                    if (lblSatuan) lblSatuan.textContent = '-';
+                    const hint = row.querySelector('.row-barang-hint');
+                    if (hint) hint.style.display = 'none';
+                }
+            }
+            activeComboboxInput = this;
+            activeComboboxRow = row;
+            activeComboboxRowId = rowId;
+            renderBarangComboboxList(this.value, hiddenIdInput?.value || '');
+        });
+
+        searchInput.addEventListener('keydown', function (e) {
+            const dropdown = document.getElementById('barangComboboxDropdown');
+            const isOpen = dropdown && dropdown.style.display === 'block';
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openBarangCombobox(this, rowId, false);
+                    return;
+                }
+                if (comboboxItems.length > 0) {
+                    highlightedBarangIndex = (highlightedBarangIndex + 1) % comboboxItems.length;
+                    updateHighlightedBarangItem();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openBarangCombobox(this, rowId, false);
+                    return;
+                }
+                if (comboboxItems.length > 0) {
+                    highlightedBarangIndex = (highlightedBarangIndex - 1 + comboboxItems.length) % comboboxItems.length;
+                    updateHighlightedBarangItem();
+                }
+            } else if (e.key === 'Enter') {
+                if (isOpen && comboboxItems.length > 0) {
+                    e.preventDefault();
+                    const chosenIdx = highlightedBarangIndex >= 0 ? highlightedBarangIndex : 0;
+                    const chosen = comboboxItems[chosenIdx];
+                    if (chosen) {
+                        selectBarangForRow(rowId, chosen);
+                        closeBarangCombobox();
+                        const qtyInput = document.getElementById(`qty_${rowId}`);
+                        if (qtyInput) {
+                            qtyInput.focus();
+                            qtyInput.select();
+                        }
+                    }
+                }
+            } else if (e.key === 'Escape') {
+                if (isOpen) {
+                    e.preventDefault();
+                    closeBarangCombobox();
+                }
+            }
+        });
+
+        searchInput.addEventListener('blur', function () {
+            setTimeout(() => {
+                if (activeComboboxInput === searchInput) {
+                    closeBarangCombobox();
+                }
+                const selected = hiddenIdInput ? findBarangById(hiddenIdInput.value) : null;
+                if (selected) {
+                    searchInput.value = selected.barang_cd ? `${selected.barang_nm} (${selected.barang_cd})` : selected.barang_nm;
+                } else if (!hiddenIdInput || !hiddenIdInput.value) {
+                    searchInput.value = '';
+                }
+            }, 150);
+        });
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                const dropdown = document.getElementById('barangComboboxDropdown');
+                const isOpenForThis = dropdown && dropdown.style.display === 'block' && activeComboboxInput === searchInput;
+                if (isOpenForThis) {
+                    closeBarangCombobox();
+                } else {
+                    searchInput.focus();
+                    openBarangCombobox(searchInput, rowId, true);
+                }
+            });
+        }
+    }
+
+    function addRowWithBarang(barangId, defaultHarga = 0, defaultSatuan = '', preselectBatchNo = '', preselectGradeCd = '', options = {}) {
         const tbody = document.getElementById('itemTableBody');
-        if (!tbody) return;
+        if (!tbody) return null;
         const rowId = rowCounter++;
 
-        let barangOptions = '<option value="">-- Pilih Barang --</option>';
-        MASTER_BARANG.forEach(b => {
-            const isSel = (b.barang_id === barangId) ? 'selected' : '';
-            const satuan = b.satuan_dasar?.satuan_nm || '';
-            barangOptions += `<option value="${b.barang_id}" ${isSel} data-harga="${b.harga_beli_standar || 0}" data-satuan="${satuan}">${b.barang_nm} (${b.barang_cd})</option>`;
-        });
+        const selectedBarang = barangId ? findBarangById(barangId) : null;
+        const initialText = selectedBarang
+            ? (selectedBarang.barang_cd ? `${selectedBarang.barang_nm} (${selectedBarang.barang_cd})` : selectedBarang.barang_nm)
+            : '';
+        const initialSatuan = selectedBarang
+            ? (selectedBarang.satuan_dasar?.satuan_nm || selectedBarang.satuan_dasar?.satuan_cd || defaultSatuan || '-')
+            : (defaultSatuan || '-');
+        const initialCode = selectedBarang?.barang_cd || '';
 
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
         tr.innerHTML = `
-            <td style="text-align: center; color: #64748b; font-size: 0.775rem;">
+            <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
                 ${tbody.children.length + 1}
             </td>
             <td>
-                <select name="items[${rowId}][barang_id]" class="form-control barang-select" data-row-id="${rowId}" onchange="onBarangChanged(${rowId})" required style="font-size: 0.825rem; font-weight: 600;">
-                    ${barangOptions}
-                </select>
+                <div class="barang-combobox" data-combobox>
+                    <input type="hidden" name="items[${rowId}][barang_id]" class="item-barang-id" value="${barangId || ''}">
+                    <input type="hidden" name="items[${rowId}][grade_cd]" id="grade_input_${rowId}" value="${escapeHtml(preselectGradeCd || '')}">
+                    <div class="barang-combobox-input-wrap">
+                        <input type="text" class="form-control item-barang-search" value="${escapeHtml(initialText)}" placeholder="Cari nama atau kode barang..." autocomplete="off">
+                        <button type="button" class="barang-combobox-toggle" tabindex="-1" aria-label="Buka daftar barang">
+                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                    <div class="row-barang-hint" style="font-size: 0.68rem; margin-top: 2px; color: #64748b; ${initialCode ? 'display: block;' : 'display: none;'}">
+                        ${initialCode ? `<span style="font-family: monospace; font-weight: 600; color: #0284c7;">${escapeHtml(initialCode)}</span>` : ''}
+                    </div>
+                </div>
             </td>
             <td>
-                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" onchange="onBatchSelected(${rowId})" required style="font-size: 0.8rem;">
+                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" onchange="onBatchSelected(${rowId})" required>
                     <option value="">-- Pilih Batch --</option>
                 </select>
                 <div id="batch_info_${rowId}" style="font-size: 0.7rem; color: #64748b; margin-top: 2px;"></div>
             </td>
             <td>
-                <input type="number" step="0.0001" min="0.0001" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" required style="font-size: 0.85rem; font-weight: 700; color: #dc2626; text-align: right;">
+                <input type="number" step="0.0001" min="0.0001" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="0" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
             </td>
-            <td style="font-size: 0.8rem; color: #475569; text-align: center;">
-                <span id="satuan_label_${rowId}">${defaultSatuan}</span>
+            <td style="font-size: 0.8rem; color: #475569; text-align: center; font-weight: 600;">
+                <span id="satuan_label_${rowId}">${escapeHtml(initialSatuan)}</span>
             </td>
             <td>
-                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${defaultHarga}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="font-size: 0.825rem; text-align: right; font-family: monospace;">
+                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${defaultHarga}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
             </td>
             <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; vertical-align: middle; font-family: monospace;">
                 <span id="subtotal_text_${rowId}">Rp 0</span>
             </td>
             <td>
-                <select name="items[${rowId}][alasan_reject]" class="form-control" style="font-size: 0.775rem;">
-                    <option value="Singkong Busuk / Basah">Singkong Busuk / Basah</option>
-                    <option value="Berserat / Keras (Gagal Goreng)">Berserat / Keras (Gagal Goreng)</option>
-                    <option value="Berjamur / Kutu">Berjamur / Kutu</option>
-                    <option value="Kemasan Rusak / Bocor">Kemasan Rusak / Bocor</option>
-                    <option value="Bau Asam / Tengik">Bau Asam / Tengik</option>
-                    <option value="Spesifikasi Tidak Sesuai">Spesifikasi Tidak Sesuai</option>
-                    <option value="Lainnya">Lainnya</option>
-                </select>
+                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / cacat..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
-                    ✕
+                    &times;
                 </button>
             </td>
         `;
 
         tbody.appendChild(tr);
-        updateBatchDropdownForRow(rowId);
+        initBarangCombobox(tr, rowId);
+        updateBatchDropdownForRow(rowId, preselectBatchNo ? [preselectBatchNo] : [], preselectGradeCd || '');
         updateTotals();
 
-        setTimeout(() => {
-            document.getElementById(`qty_${rowId}`)?.focus();
-        }, 50);
+        if (!options.skipFocus) {
+            setTimeout(() => {
+                if (barangId) {
+                    document.getElementById(`qty_${rowId}`)?.focus();
+                } else {
+                    tr.querySelector('.item-barang-search')?.focus();
+                }
+            }, 50);
+        }
+
+        return rowId;
     }
 
     window.addRow = function () {
-        addRowWithBarang(null);
+        const rowId = addRowWithBarang(null);
+        scheduleDraftSave();
+        return rowId;
     };
 
-    window.resetItemsTable = function () {
-        if (confirm("Kosongkan semua baris item pada tabel?")) {
+    function applyDraftItemsToLoadedRows(savedItems) {
+        if (!Array.isArray(savedItems) || savedItems.length === 0) return;
+
+        const usedIndices = new Set();
+        const tbody = document.getElementById('itemTableBody');
+        if (!tbody) return;
+
+        const existingRows = Array.from(tbody.querySelectorAll('tr')).filter(tr => tr.dataset.infoRow !== '1');
+        existingRows.forEach(function (tr) {
+            const rowId = tr.id.replace('row_', '');
+            const rowBarangId = tr.querySelector('.item-barang-id')?.value || '';
+            const rowPodtlId = tr.querySelector(`input[name="items[${rowId}][podtl_id]"]`)?.value || '';
+            const batchSelect = document.getElementById(`batch_select_${rowId}`);
+            const rowBatchVal = batchSelect ? batchSelect.value : '';
+
+            let matchIdx = -1;
+            for (let i = 0; i < savedItems.length; i++) {
+                if (usedIndices.has(i)) continue;
+                const item = savedItems[i];
+                if (rowPodtlId && item.podtl_id && String(item.podtl_id) === String(rowPodtlId)) {
+                    matchIdx = i;
+                    break;
+                }
+                if (rowBarangId && item.barang_id && String(item.barang_id) === String(rowBarangId)) {
+                    if (!item.batch_no || !rowBatchVal || item.batch_no === rowBatchVal) {
+                        matchIdx = i;
+                        break;
+                    }
+                }
+            }
+
+            if (matchIdx !== -1) {
+                usedIndices.add(matchIdx);
+                const saved = savedItems[matchIdx];
+                if (saved.batch_no && batchSelect) {
+                    const hasOpt = Array.from(batchSelect.options).some(opt => opt.value === saved.batch_no);
+                    if (hasOpt) {
+                        batchSelect.value = saved.batch_no;
+                        onBatchSelected(rowId);
+                    }
+                }
+                const qtyEl = document.getElementById(`qty_${rowId}`);
+                if (qtyEl && saved.retur_qty !== undefined && saved.retur_qty !== '') {
+                    qtyEl.value = saved.retur_qty;
+                }
+                const hargaEl = document.getElementById(`harga_${rowId}`);
+                if (hargaEl && saved.harga_satuan !== undefined && saved.harga_satuan !== '') {
+                    hargaEl.value = saved.harga_satuan;
+                }
+                const alasanEl = document.getElementById(`alasan_${rowId}`) || tr.querySelector('.item-alasan-reject');
+                if (alasanEl && saved.alasan_reject !== undefined) {
+                    alasanEl.value = saved.alasan_reject;
+                }
+                calculateSubtotal(rowId);
+            }
+        });
+
+        const remainingItems = savedItems.filter(function (item, idx) {
+            if (usedIndices.has(idx)) return false;
+            return Boolean(item.barang_id || item.batch_no || item.retur_qty || (item.alasan_reject && String(item.alasan_reject).trim() !== ''));
+        });
+
+        if (remainingItems.length > 0 && existingRows.length === 0) {
+            tbody.innerHTML = '';
+            remainingItems.forEach(function (item) {
+                const rowId = addRowWithBarang(
+                    item.barang_id || null,
+                    item.harga_satuan !== undefined && item.harga_satuan !== '' ? item.harga_satuan : 0,
+                    '',
+                    item.batch_no || '',
+                    item.grade_cd || '',
+                    { skipFocus: true }
+                );
+                if (rowId !== null) {
+                    const qtyEl = document.getElementById(`qty_${rowId}`);
+                    if (qtyEl && item.retur_qty !== undefined && item.retur_qty !== '') {
+                        qtyEl.value = item.retur_qty;
+                    }
+                    const hargaEl = document.getElementById(`harga_${rowId}`);
+                    if (hargaEl && item.harga_satuan !== undefined && item.harga_satuan !== '') {
+                        hargaEl.value = item.harga_satuan;
+                    }
+                    const alasanEl = document.getElementById(`alasan_${rowId}`);
+                    if (alasanEl && item.alasan_reject !== undefined) {
+                        alasanEl.value = item.alasan_reject;
+                    }
+                    calculateSubtotal(rowId);
+                }
+            });
+        }
+    }
+
+    async function restoreReturDraft(draft) {
+        if (!draft || typeof draft !== 'object') return;
+        isRestoringDraft = true;
+
+        try {
+            const sourceRadio = document.querySelector(`input[name="source_type"][value="${draft.source_type === 'NON_PO' ? 'NON_PO' : 'PO'}"]`);
+            if (sourceRadio) sourceRadio.checked = true;
+            onSourceTypeChanged();
+
+            const tindakanVal = ['REPLACE', 'CREDIT_NOTE', 'REFUND_TUNAI'].includes(draft.tindakan_cd) ? draft.tindakan_cd : 'REPLACE';
+            const tindakanRadio = document.querySelector(`input[name="tindakan_cd"][value="${tindakanVal}"]`);
+            if (tindakanRadio) tindakanRadio.checked = true;
+            onTindakanChanged();
+
+            const toggleEl = document.getElementById('toggleSupplierStockOnly');
+            if (toggleEl && typeof draft.toggle_supplier_stock_only === 'boolean') {
+                toggleEl.checked = draft.toggle_supplier_stock_only;
+            }
+
+            const gudangSelect = document.getElementById('gudang_id');
+            if (gudangSelect && gudangSelect.tagName === 'SELECT' && draft.gudang_id) {
+                const hasOpt = Array.from(gudangSelect.options).some(opt => String(opt.value) === String(draft.gudang_id));
+                if (hasOpt) gudangSelect.value = String(draft.gudang_id);
+            }
+
+            if (draft.supplier_id) {
+                selectSupplier(draft.supplier_id, { preservePo: true, skipFetch: true });
+            }
+
+            await Promise.all([
+                fetchBatchesForGudangAndSupplier(),
+                fetchNonPoGrnsForSupplier(),
+                fetchSupplierSummaryForGudang()
+            ]);
+
+            if (draft.source_type !== 'NON_PO' && draft.po_id) {
+                const poSelect = document.getElementById('poSelect');
+                if (poSelect) {
+                    const hasPoOpt = Array.from(poSelect.options).some(opt => String(opt.value) === String(draft.po_id) && !opt.disabled);
+                    if (hasPoOpt) {
+                        poSelect.value = String(draft.po_id);
+                        await window.onPoSelected();
+
+                        const terimaSelect = document.getElementById('terimaSelect');
+                        if (draft.terima_id && terimaSelect) {
+                            const hasGrnOpt = Array.from(terimaSelect.options).some(opt => String(opt.value) === String(draft.terima_id));
+                            if (hasGrnOpt && String(terimaSelect.value) !== String(draft.terima_id)) {
+                                terimaSelect.value = String(draft.terima_id);
+                                await loadGrnDataToTable(draft.terima_id, { isPoMode: true });
+                            }
+                        }
+
+                        applyDraftItemsToLoadedRows(draft.items);
+                    }
+                }
+            } else if (draft.source_type === 'NON_PO' && draft.non_po_terima_id) {
+                const nonPoGrnSelect = document.getElementById('nonPoGrnSelect');
+                if (nonPoGrnSelect) {
+                    const hasGrnOpt = Array.from(nonPoGrnSelect.options).some(opt => String(opt.value) === String(draft.non_po_terima_id));
+                    if (hasGrnOpt) {
+                        nonPoGrnSelect.value = String(draft.non_po_terima_id);
+                        await loadGrnDataToTable(draft.non_po_terima_id, { isPoMode: false });
+                        applyDraftItemsToLoadedRows(draft.items);
+                    }
+                }
+            }
+
+            const tbody = document.getElementById('itemTableBody');
+            const hasPopulatedRows = tbody && Array.from(tbody.querySelectorAll('tr')).some(tr => tr.dataset.infoRow !== '1');
+            if (!hasPopulatedRows) {
+                if (tbody) tbody.innerHTML = '';
+                if (Array.isArray(draft.items) && draft.items.length > 0) {
+                    draft.items.forEach(function (item) {
+                        const rowId = addRowWithBarang(
+                            item.barang_id || null,
+                            item.harga_satuan !== undefined && item.harga_satuan !== '' ? item.harga_satuan : 0,
+                            '',
+                            item.batch_no || '',
+                            item.grade_cd || '',
+                            { skipFocus: true }
+                        );
+                        if (rowId !== null) {
+                            const qtyEl = document.getElementById(`qty_${rowId}`);
+                            if (qtyEl && item.retur_qty !== undefined && item.retur_qty !== '') {
+                                qtyEl.value = item.retur_qty;
+                            }
+                            const hargaEl = document.getElementById(`harga_${rowId}`);
+                            if (hargaEl && item.harga_satuan !== undefined && item.harga_satuan !== '') {
+                                hargaEl.value = item.harga_satuan;
+                            }
+                            const alasanEl = document.getElementById(`alasan_${rowId}`);
+                            if (alasanEl && item.alasan_reject !== undefined) {
+                                alasanEl.value = item.alasan_reject;
+                            }
+                            calculateSubtotal(rowId);
+                        }
+                    });
+                } else {
+                    addRowWithBarang(null, 0, '', '', '', { skipFocus: true });
+                }
+            }
+
+            const returTglEl = document.getElementById('retur_tgl');
+            if (returTglEl && draft.retur_tgl) {
+                returTglEl.value = draft.retur_tgl;
+            }
+            const sjInput = document.getElementById('suratjalan_supplier_no');
+            if (sjInput && typeof draft.suratjalan_supplier_no === 'string') {
+                sjInput.value = draft.suratjalan_supplier_no;
+            }
+            const catatanEl = document.getElementById('alasan_txt');
+            if (catatanEl && typeof draft.catatan === 'string') {
+                catatanEl.value = draft.catatan;
+            }
+
+            renumberRows();
+            updateTotals();
+            setDraftUiVisibility({ badge: true, banner: true });
+        } catch (err) {
+            console.error('Error restoring retur draft:', err);
+        } finally {
+            isRestoringDraft = false;
+        }
+    }
+
+    window.resetReturPage = function (options = {}) {
+        isRestoringDraft = true;
+        try {
+            clearReturDraftStorage();
+            clearInvalidStates();
+            closeBarangCombobox();
+
+            const supDropdown = document.getElementById('supplier_dropdown_list');
+            if (supDropdown) supDropdown.style.display = 'none';
+
+            clearSelectedSupplier({ skipFocus: true, skipFetch: true });
+
+            const poRadio = document.querySelector('input[name="source_type"][value="PO"]');
+            if (poRadio) poRadio.checked = true;
+            onSourceTypeChanged();
+
+            const replaceRadio = document.querySelector('input[name="tindakan_cd"][value="REPLACE"]');
+            if (replaceRadio) replaceRadio.checked = true;
+            onTindakanChanged();
+
+            const poSelect = document.getElementById('poSelect');
+            if (poSelect) poSelect.value = '';
+
+            const grnGroup = document.getElementById('grnSelectGroup');
+            if (grnGroup) grnGroup.style.display = 'none';
+            const terimaSelect = document.getElementById('terimaSelect');
+            if (terimaSelect) terimaSelect.innerHTML = '<option value="">-- Semua GRN pada PO ini --</option>';
+
+            const nonPoGrnSelect = document.getElementById('nonPoGrnSelect');
+            if (nonPoGrnSelect) nonPoGrnSelect.innerHTML = '<option value="">-- Pilih Manual / Tanpa GRN --</option>';
+
+            const sjInput = document.getElementById('suratjalan_supplier_no');
+            if (sjInput) sjInput.value = '';
+
+            const catatanEl = document.getElementById('alasan_txt');
+            if (catatanEl) catatanEl.value = '';
+
+            const returTglEl = document.getElementById('retur_tgl');
+            if (returTglEl) {
+                returTglEl.value = (window.returConfig && window.returConfig.todayDate)
+                    ? window.returConfig.todayDate
+                    : new Date().toISOString().slice(0, 10);
+            }
+
+            const toggleEl = document.getElementById('toggleSupplierStockOnly');
+            if (toggleEl) toggleEl.checked = true;
+
+            currentPoData = null;
+            currentLoadedGrnNo = '';
+            currentPpnPersen = 0;
+            const ppnInput = document.getElementById('ppnPersenInput');
+            if (ppnInput) ppnInput.value = 0;
+            updateBillingStatusUI(null);
+
             const tbody = document.getElementById('itemTableBody');
             if (tbody) tbody.innerHTML = '';
-            addRow();
+            addRowWithBarang(null, 0, '', '', '', { skipFocus: true });
             updateTotals();
+
+            fetchBatchesForGudangAndSupplier();
+            fetchNonPoGrnsForSupplier();
+
+            if (options && options.isDiscardDraft) {
+                notifyToast('info', 'Draft Dibuang', 'Draft tersimpan dihapus dan formulir dikembalikan ke kondisi awal.');
+            } else {
+                notifyToast('info', 'Halaman Direset', 'Seluruh formulir dan tabel item retur telah dikembalikan ke kondisi awal.');
+            }
+        } finally {
+            isRestoringDraft = false;
         }
     };
+
+    window.discardReturDraft = function () {
+        window.resetReturPage({ isDiscardDraft: true });
+    };
+
+    window.resetItemsTable = window.resetReturPage;
 
     window.removeRow = function (rowId) {
         const row = document.getElementById(`row_${rowId}`);
@@ -445,6 +2011,7 @@
             row.remove();
             renumberRows();
             updateTotals();
+            scheduleDraftSave();
         }
     };
 
@@ -458,75 +2025,178 @@
         });
     }
 
-    window.onBarangChanged = function (rowId) {
-        const barangSelect = document.querySelector(`#row_${rowId} .barang-select`);
-        if (!barangSelect) return;
-        const selectedOpt = barangSelect.options[barangSelect.selectedIndex];
+    function updateBatchDropdownForRow(rowId, preferredBatches = [], preferredGradeCd = '') {
+        const tr = document.getElementById(`row_${rowId}`);
+        if (!tr || tr.dataset.lockedGrn === '1' || tr.dataset.infoRow === '1') return;
 
-        const satuan = selectedOpt ? selectedOpt.getAttribute('data-satuan') : '';
-        const defaultHarga = selectedOpt ? parseFloat(selectedOpt.getAttribute('data-harga') || 0) : 0;
+        const hiddenBarang = tr.querySelector(`input[type="hidden"][name="items[${rowId}][barang_id]"]`);
+        const barangSelect = tr.querySelector('.barang-select');
+        const barangId = hiddenBarang
+            ? parseInt(hiddenBarang.value, 10)
+            : (barangSelect ? parseInt(barangSelect.value, 10) : 0);
 
-        const lblSatuan = document.getElementById(`satuan_label_${rowId}`);
-        if (lblSatuan) lblSatuan.textContent = satuan;
-
-        const inpHarga = document.getElementById(`harga_${rowId}`);
-        if (inpHarga) inpHarga.value = defaultHarga;
-
-        updateBatchDropdownForRow(rowId);
-        calculateSubtotal(rowId);
-    };
-
-    function updateBatchDropdownForRow(rowId, preferredBatches = []) {
-        const barangSelect = document.querySelector(`#row_${rowId} .barang-select`);
-        if (!barangSelect) return;
-
-        const barangId = parseInt(barangSelect.value);
         const batchSelect = document.getElementById(`batch_select_${rowId}`);
         const batchInfo = document.getElementById(`batch_info_${rowId}`);
+        const gradeInput = document.getElementById(`grade_input_${rowId}`);
         if (!batchSelect) return;
 
+        const prevSelectedBatch = batchSelect.value;
+        const prevSelectedGrade = gradeInput ? gradeInput.value : '';
         batchSelect.innerHTML = '<option value="">-- Pilih Batch --</option>';
         if (batchInfo) batchInfo.innerHTML = '';
+        if (gradeInput && !preferredGradeCd) gradeInput.value = '';
 
         if (!barangId) {
             batchSelect.innerHTML = '<option value="">-- Pilih Barang Dahulu --</option>';
             return;
         }
 
-        const filtered = availableBatches.filter(b => b.barang_id === barangId);
+        const sourceType = getSelectedSourceType();
+        const filterSupplierOnly = isSupplierStockOnlyActive();
+        const selectedSupplierId = getSelectedSupplierId();
+        const selectedPoId = document.getElementById('poSelect')?.value || '';
+        const selectedTerimaId = document.getElementById('terimaSelect')?.value || '';
+        const selectedNonPoTerimaId = document.getElementById('nonPoGrnSelect')?.value || '';
+        let filtered = availableBatches.filter(b => b.barang_id === barangId);
+
+        if (sourceType === 'NON_PO') {
+            filtered = filtered.filter(b => {
+                const refs = Array.isArray(b.grn_refs) ? b.grn_refs : [];
+                if (selectedNonPoTerimaId) {
+                    if (refs.length > 0) {
+                        return refs.some(r => Number(r.terima_id) === Number(selectedNonPoTerimaId));
+                    }
+                    return b.terima_id !== null && b.terima_id !== undefined && Number(b.terima_id) === Number(selectedNonPoTerimaId);
+                }
+                if (filterSupplierOnly) {
+                    if (refs.length > 0) {
+                        return refs.some(r => r.is_non_po && selectedSupplierId && Number(r.supplier_id) === Number(selectedSupplierId));
+                    }
+                    return b.is_supplier_match === true && b.is_non_po === true;
+                }
+                if (refs.length > 0) {
+                    return refs.some(r => r.is_non_po);
+                }
+                return b.is_non_po === true || !b.has_grn_history;
+            });
+        } else {
+            filtered = filtered.filter(b => {
+                const refs = Array.isArray(b.grn_refs) ? b.grn_refs : [];
+                if (selectedPoId) {
+                    if (refs.length > 0) {
+                        return refs.some(r => {
+                            const matchPo = Number(r.po_id) === Number(selectedPoId);
+                            if (!matchPo) return false;
+                            if (selectedTerimaId) {
+                                return Number(r.terima_id) === Number(selectedTerimaId);
+                            }
+                            return true;
+                        });
+                    }
+                    const matchPoFlat = b.po_id !== null && b.po_id !== undefined && Number(b.po_id) === Number(selectedPoId);
+                    if (!matchPoFlat) return false;
+                    if (selectedTerimaId) {
+                        return b.terima_id !== null && b.terima_id !== undefined && Number(b.terima_id) === Number(selectedTerimaId);
+                    }
+                    return true;
+                }
+                if (refs.length > 0) {
+                    return refs.some(r => !r.is_non_po);
+                }
+                return b.is_non_po !== true;
+            });
+        }
+
         if (filtered.length === 0) {
-            batchSelect.innerHTML = '<option value="">⚠️ Stok Kosong (0 batch)</option>';
-            if (batchInfo) batchInfo.innerHTML = '<span style="color: #dc2626;">Tidak ada saldo batch di gudang ini.</span>';
+            if (sourceType === 'NON_PO' && filterSupplierOnly) {
+                batchSelect.innerHTML = '<option value="">Tidak ada batch Non-PO milik supplier (0 batch)</option>';
+                if (batchInfo) {
+                    batchInfo.innerHTML = '<span style="color: #b45309;">Tidak ada batch Non-PO dari supplier ini. Matikan filter "Hanya stok Non-PO milik supplier" untuk melihat stok Non-PO / tanpa GRN.</span>';
+                }
+            } else if (sourceType === 'PO' && selectedPoId) {
+                batchSelect.innerHTML = '<option value="">Tidak ada batch untuk PO terpilih (0 batch)</option>';
+                if (batchInfo) {
+                    batchInfo.innerHTML = `<span style="color: #dc2626;">Tidak ada saldo batch aktif yang berasal dari PO${selectedTerimaId ? ' / GRN' : ''} terpilih.</span>`;
+                }
+            } else {
+                batchSelect.innerHTML = '<option value="">Stok Kosong (0 batch)</option>';
+                if (batchInfo) {
+                    batchInfo.innerHTML = '<span style="color: #dc2626;">Tidak ada saldo batch yang sesuai di gudang ini.</span>';
+                }
+            }
             return;
         }
 
+        // Urutkan: preferredBatches dulu, lalu batch milik supplier terpilih di urutan atas
+        filtered = filtered.slice().sort((a, b) => {
+            const aPref = Array.isArray(preferredBatches) && preferredBatches.includes(a.batch_no) ? 1 : 0;
+            const bPref = Array.isArray(preferredBatches) && preferredBatches.includes(b.batch_no) ? 1 : 0;
+            if (aPref !== bPref) return bPref - aPref;
+
+            const aMatch = a.is_supplier_match ? 1 : 0;
+            const bMatch = b.is_supplier_match ? 1 : 0;
+            if (aMatch !== bMatch) return bMatch - aMatch;
+
+            return 0;
+        });
+
         let autoSelectedBatch = null;
+        let autoSelectedGrade = '';
 
         filtered.forEach(b => {
             const exp = b.expired_tgl ? ` (Exp: ${b.expired_tgl})` : '';
-            const isPreferred = Array.isArray(preferredBatches) && preferredBatches.includes(b.batch_no);
-            const prefLabel = isPreferred ? ' ⭐ [Batch PO]' : '';
+            const gradeCd = b.grade_cd ? String(b.grade_cd).trim() : '';
+            const gradeLabel = gradeCd ? ` &bull; Grade ${escapeHtml(gradeCd)}` : '';
+            const isPreferred = Array.isArray(preferredBatches) && preferredBatches.includes(b.batch_no)
+                && (!preferredGradeCd || gradeCd.toUpperCase() === preferredGradeCd.toUpperCase());
+            const isSupMatch = b.is_supplier_match === true;
+            const grnLabel = b.terima_no ? `${b.terima_no} &bull; ` : (isPreferred ? 'Batch PO &bull; ' : '');
+            const supTag = isSupMatch && !b.terima_no ? 'Milik Supplier &bull; ' : '';
+            const hargaBeli = parseFloat(b.harga_beli || b.harga_satuan || 0);
 
             if (isPreferred && !autoSelectedBatch) {
                 autoSelectedBatch = b.batch_no;
+                autoSelectedGrade = gradeCd;
             }
 
             batchSelect.innerHTML += `
-                <option value="${b.batch_no}" 
-                        data-sisa="${b.sisa_qty}" 
-                        data-harga="${b.harga_satuan}"
+                <option value="${escapeHtml(b.batch_no)}"
+                        data-sisa="${b.sisa_qty}"
+                        data-harga="${hargaBeli}"
                         data-exp="${b.expired_tgl || '-'}"
-                        ${isPreferred ? 'style="font-weight: 700; color: #0284c7;"' : ''}>
-                    ${b.batch_no}${prefLabel} [Sisa: ${b.sisa_qty} ${b.satuan}]${exp}
+                        data-terima-no="${escapeHtml(b.terima_no || '')}"
+                        data-grade="${escapeHtml(gradeCd)}"
+                        ${isPreferred || isSupMatch ? 'style="font-weight: 700; color: #0f172a;"' : ''}>
+                    ${escapeHtml(b.batch_no)}${gradeLabel} [${grnLabel}${supTag}Sisa: ${b.sisa_qty} ${escapeHtml(b.satuan)}]${exp}
                 </option>
             `;
         });
 
+        const selectBatchOption = (targetBatch, targetGrade = '') => {
+            for (let i = 0; i < batchSelect.options.length; i++) {
+                const opt = batchSelect.options[i];
+                if (opt.value !== targetBatch) continue;
+                const optGrade = opt.getAttribute('data-grade') || '';
+                if (!targetGrade || optGrade.toUpperCase() === targetGrade.toUpperCase()) {
+                    batchSelect.selectedIndex = i;
+                    return true;
+                }
+            }
+            return false;
+        };
+
         if (autoSelectedBatch) {
-            batchSelect.value = autoSelectedBatch;
+            if (!selectBatchOption(autoSelectedBatch, autoSelectedGrade)) {
+                batchSelect.value = autoSelectedBatch;
+            }
+            onBatchSelected(rowId);
+        } else if (prevSelectedBatch && filtered.some(b => b.batch_no === prevSelectedBatch)) {
+            if (!selectBatchOption(prevSelectedBatch, prevSelectedGrade)) {
+                batchSelect.value = prevSelectedBatch;
+            }
             onBatchSelected(rowId);
         } else if (filtered.length === 1) {
-            batchSelect.value = filtered[0].batch_no;
+            batchSelect.selectedIndex = 1;
             onBatchSelected(rowId);
         }
     }
@@ -538,15 +2208,26 @@
         const batchInfo = document.getElementById(`batch_info_${rowId}`);
         const qtyInput = document.getElementById(`qty_${rowId}`);
         const hargaInput = document.getElementById(`harga_${rowId}`);
+        const gradeInput = document.getElementById(`grade_input_${rowId}`);
+        const grnMaxAttr = batchSelect.getAttribute('data-grn-max');
+        const grnMax = grnMaxAttr ? parseFloat(grnMaxAttr) : null;
 
         if (selectedOpt && selectedOpt.value) {
             const sisa = parseFloat(selectedOpt.getAttribute('data-sisa') || 0);
             const harga = parseFloat(selectedOpt.getAttribute('data-harga') || 0);
+            const terimaNo = selectedOpt.getAttribute('data-terima-no') || '';
+            const gradeCd = selectedOpt.getAttribute('data-grade') || '';
+            const effectiveMax = (grnMax !== null && !isNaN(grnMax)) ? Math.min(sisa, grnMax) : sisa;
+
+            if (gradeInput) {
+                gradeInput.value = gradeCd;
+            }
 
             if (qtyInput) {
-                qtyInput.max = sisa;
-                if (!qtyInput.value || parseFloat(qtyInput.value) > sisa) {
-                    qtyInput.value = sisa;
+                qtyInput.max = effectiveMax;
+                qtyInput.placeholder = `Maks: ${effectiveMax}`;
+                if (qtyInput.value && parseFloat(qtyInput.value) > effectiveMax) {
+                    qtyInput.value = '';
                 }
             }
 
@@ -555,31 +2236,57 @@
             }
 
             if (batchInfo) {
-                batchInfo.innerHTML = `<span style="color: #059669; font-weight: 600;">✓ Saldo fisik: ${sisa}</span>`;
+                const gradeText = gradeCd ? `Grade ${escapeHtml(gradeCd)} | ` : '';
+                const refText = terimaNo ? ` | Ref: ${escapeHtml(terimaNo)}` : '';
+                batchInfo.innerHTML = `<span style="color: #047857; font-weight: 600;">${gradeText}Saldo fisik: ${sisa} (Maksimal: ${effectiveMax})${refText}</span>`;
             }
             calculateSubtotal(rowId);
         } else {
+            if (gradeInput) {
+                gradeInput.value = '';
+            }
+            if (qtyInput) {
+                if (grnMax !== null && !isNaN(grnMax)) {
+                    qtyInput.max = grnMax;
+                    qtyInput.placeholder = `Maks: ${grnMax}`;
+                } else {
+                    qtyInput.removeAttribute('max');
+                    qtyInput.placeholder = '0';
+                }
+            }
             if (batchInfo) batchInfo.innerHTML = '';
         }
     };
 
     window.calculateSubtotal = function (rowId) {
-        const qty = parseFloat(document.getElementById(`qty_${rowId}`)?.value || 0);
+        const qtyInput = document.getElementById(`qty_${rowId}`);
+        const qty = parseFloat(qtyInput?.value || 0);
         const harga = parseFloat(document.getElementById(`harga_${rowId}`)?.value || 0);
-        const subtotal = qty * harga;
 
+        if (qtyInput && qtyInput.max) {
+            const max = parseFloat(qtyInput.max);
+            if (qty > max) {
+                qtyInput.classList.add('is-invalid');
+            } else {
+                qtyInput.classList.remove('is-invalid');
+            }
+        }
+
+        const subtotal = qty * harga;
         const subtotalText = document.getElementById(`subtotal_text_${rowId}`);
         if (subtotalText) {
-            subtotalText.textContent = 'Rp ' + Math.round(subtotal).toLocaleString('id-ID');
+            subtotalText.textContent = formatRupiah(subtotal);
         }
 
         updateTotals();
     };
 
     function updateTotals() {
+        const tbody = document.getElementById('itemTableBody');
+        const rowCount = tbody ? tbody.children.length : 0;
         let totalItems = 0;
         let totalQty = 0;
-        let totalNominal = 0;
+        let totalDpp = 0;
 
         document.querySelectorAll('#itemTableBody tr').forEach(tr => {
             const rowId = tr.id.replace('row_', '');
@@ -589,36 +2296,728 @@
             if (qty > 0) {
                 totalItems++;
                 totalQty += qty;
-                totalNominal += (qty * harga);
+                totalDpp += (qty * harga);
             }
         });
 
-        const formattedNominal = 'Rp ' + Math.round(totalNominal).toLocaleString('id-ID');
+        const ppnNominal = currentPpnPersen > 0 ? (totalDpp * (currentPpnPersen / 100)) : 0;
+        const grandTotal = totalDpp + ppnNominal;
+
+        const formattedDpp = formatRupiah(totalDpp);
+        const formattedPpn = formatRupiah(ppnNominal);
+        const formattedGrand = formatRupiah(grandTotal);
         const formattedQty = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-        // Update Top Live Widget
         const topGrand = document.getElementById('topLiveGrandTotal');
-        if (topGrand) topGrand.textContent = formattedNominal;
+        if (topGrand) topGrand.textContent = formattedGrand;
 
         const topCount = document.getElementById('topLiveItemCount');
         if (topCount) topCount.textContent = `${totalItems} Item`;
 
-        // Update Tabel Footer
+        const badgeCount = document.getElementById('badgeItemCount');
+        if (badgeCount) badgeCount.textContent = `(${rowCount} item)`;
+
         const tblCount = document.getElementById('totalItemCount');
         if (tblCount) tblCount.textContent = totalItems;
 
         const tblNominal = document.getElementById('totalNominalText');
-        if (tblNominal) tblNominal.textContent = formattedNominal;
+        if (tblNominal) tblNominal.textContent = formattedDpp;
 
-        // Update Bottom Financial Card
         const sideItems = document.getElementById('summaryTotalItem');
         if (sideItems) sideItems.textContent = `${totalItems} Item`;
 
         const sideQty = document.getElementById('summaryTotalQty');
         if (sideQty) sideQty.textContent = formattedQty;
 
-        const sideGrand = document.getElementById('summaryGrandTotal');
-        if (sideGrand) sideGrand.textContent = formattedNominal;
-    }
-})();
+        const sideDpp = document.getElementById('summaryDpp');
+        if (sideDpp) sideDpp.textContent = formattedDpp;
 
+        const ppnRow = document.getElementById('summaryPpnRow');
+        const ppnLbl = document.getElementById('summaryPpnLabel');
+        const ppnVal = document.getElementById('summaryPpn');
+        if (ppnRow) {
+            if (currentPpnPersen > 0) {
+                ppnRow.style.display = 'flex';
+                if (ppnLbl) ppnLbl.textContent = currentPpnPersen.toLocaleString('id-ID');
+                if (ppnVal) ppnVal.textContent = formattedPpn;
+            } else {
+                ppnRow.style.display = 'none';
+            }
+        }
+
+        const sideGrand = document.getElementById('summaryGrandTotal');
+        if (sideGrand) sideGrand.textContent = formattedGrand;
+    }
+
+    /* =========================================================================
+     * SUPPLIER PICKER, MODAL & PO FILTER SYNC (HARMONIZED WITH PO PEMBELIAN)
+     * ========================================================================= */
+    function getCategoryBadge(category, categoryName) {
+        const catBg = '#f1f5f9';
+        const catColor = '#475569';
+        let label = categoryName || 'Lainnya';
+
+        if (category === 'RAW') {
+            label = 'Bahan Baku';
+        } else if (category === 'BUMBU') {
+            label = 'Bumbu & Penolong';
+        } else if (category === 'KEMASAN') {
+            label = 'Kemasan & Karton';
+        } else if (category === 'SPAREPART') {
+            label = 'Suku Cadang';
+        } else if (category === 'UMUM') {
+            label = 'Umum & Jasa';
+        }
+
+        return {
+            bg: catBg,
+            color: catColor,
+            label: label,
+            html: `<span class="badge" style="background:${catBg}; color:${catColor}; font-size:0.725rem; font-weight:600; padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid #e2e8f0; white-space:nowrap;">${escapeHtml(label)}</span>`
+        };
+    }
+
+    function filterPoOptionsBySupplier(supplierId, options = {}) {
+        const poSelect = document.getElementById('poSelect');
+        if (!poSelect) return;
+
+        const supIdStr = supplierId ? String(supplierId) : '';
+        let selectedStillVisible = true;
+
+        Array.from(poSelect.options).forEach(function (opt, idx) {
+            if (idx === 0 || !opt.value) {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+            const badge = opt.getAttribute('data-billing-badge');
+            if (badge) {
+                const suffix = ` [${badge}]`;
+                if (!opt.textContent.trim().endsWith(suffix.trim())) {
+                    opt.textContent = opt.textContent.trim() + suffix;
+                }
+            }
+            const optSupId = opt.getAttribute('data-supplier-id') || '';
+            const matches = !supIdStr || String(optSupId) === supIdStr;
+            opt.hidden = !matches;
+            opt.disabled = !matches;
+            if (opt.selected && !matches) {
+                selectedStillVisible = false;
+            }
+        });
+
+        if (!options.preservePo && poSelect.value && !selectedStillVisible) {
+            poSelect.value = '';
+            if (typeof window.onPoSelected === 'function') {
+                window.onPoSelected();
+            }
+        }
+    }
+
+    function openSupplierModal() {
+        const supDropdownList = document.getElementById('supplier_dropdown_list');
+        const supSearchInput = document.getElementById('supplier_search_input');
+        const modalSearchInput = document.getElementById('modal_supplier_search');
+
+        if (supDropdownList) supDropdownList.style.display = 'none';
+        if (typeof window.openModal === 'function') {
+            window.openModal('modalPilihSupplier');
+        } else {
+            const modal = document.getElementById('modalPilihSupplier');
+            if (modal) modal.classList.add('show');
+        }
+
+        const currentTyped = supSearchInput ? supSearchInput.value.trim() : '';
+        if (modalSearchInput) modalSearchInput.value = currentTyped;
+        modalCurrentPage = 1;
+        renderSupplierModalTable();
+        setTimeout(function () {
+            if (modalSearchInput) {
+                modalSearchInput.focus();
+                modalSearchInput.select();
+            }
+        }, 100);
+    }
+
+    function closeSupplierModal() {
+        if (typeof window.closeModal === 'function') {
+            window.closeModal('modalPilihSupplier');
+        } else {
+            const modal = document.getElementById('modalPilihSupplier');
+            if (modal) modal.classList.remove('show');
+        }
+    }
+
+    function changeSupplierModalPage(delta) {
+        modalCurrentPage += delta;
+        renderSupplierModalTable();
+    }
+
+    function filterSupplierModalTab(tab, btn) {
+        activeModalSupplierTab = tab;
+        modalCurrentPage = 1;
+        document.querySelectorAll('.sup-modal-tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderSupplierModalTable();
+    }
+
+    function resetAndRenderSupplierModal() {
+        modalCurrentPage = 1;
+        renderSupplierModalTable();
+    }
+
+    function getActiveSourceType() {
+        const checkedRadio = document.querySelector('input[name="source_type"]:checked');
+        return checkedRadio ? checkedRadio.value : 'PO';
+    }
+
+    function formatSupplierStockBadge(sup) {
+        const sourceType = getActiveSourceType();
+
+        if (sourceType === 'NON_PO') {
+            const nonPoCount = Number(sup.non_po_batch_count || 0);
+            if (nonPoCount <= 0) {
+                return '<span class="sup-stock-badge no-stock">0 Batch Non-PO</span>';
+            }
+            const nonPoSisa = Number(sup.non_po_sisa_qty || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+            return `<span class="sup-stock-badge has-stock">${nonPoCount} Batch Non-PO &bull; Sisa: ${nonPoSisa}</span>`;
+        }
+
+        const poCount = Number(sup.po_batch_count || 0);
+        if (poCount <= 0) {
+            return '<span class="sup-stock-badge no-stock">0 Batch PO</span>';
+        }
+        const poSisa = Number(sup.po_sisa_qty || 0).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+        return `<span class="sup-stock-badge has-stock">${poCount} Batch PO &bull; Sisa: ${poSisa}</span>`;
+    }
+
+    function sortSuppliersByStock(list, query) {
+        if (query) return list;
+        const countKey = getActiveSourceType() === 'NON_PO' ? 'non_po_batch_count' : 'po_batch_count';
+        return list.slice().sort((a, b) => {
+            const aCount = Number(a[countKey] || 0);
+            const bCount = Number(b[countKey] || 0);
+            const aHas = aCount > 0 ? 1 : 0;
+            const bHas = bCount > 0 ? 1 : 0;
+            if (aHas !== bHas) return bHas - aHas;
+            if (aCount !== bCount) return bCount - aCount;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+    }
+
+    function renderSupplierModalTable() {
+        const modalSearchInput = document.getElementById('modal_supplier_search');
+        const modalTbody = document.getElementById('supplier_modal_tbody');
+        const modalCountText = document.getElementById('modal_supplier_count_text');
+        if (!modalSearchInput || !modalTbody) return;
+
+        const query = modalSearchInput.value.trim().toLowerCase();
+        const filtered = sortSuppliersByStock(SUPPLIERS_DATA.filter(s => {
+            const matchesTab = (activeModalSupplierTab === 'ALL' || s.category === activeModalSupplierTab);
+            const matchesText = !query ||
+                (s.name && s.name.toLowerCase().includes(query)) ||
+                (s.code && s.code.toLowerCase().includes(query)) ||
+                (s.contact && s.contact.toLowerCase().includes(query)) ||
+                (s.address && s.address.toLowerCase().includes(query)) ||
+                (s.categoryName && s.categoryName.toLowerCase().includes(query));
+            return matchesTab && matchesText;
+        }), query);
+
+        const totalItems = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(totalItems / modalPerPage));
+        if (modalCurrentPage > totalPages) modalCurrentPage = totalPages;
+        if (modalCurrentPage < 1) modalCurrentPage = 1;
+
+        const startIdx = (modalCurrentPage - 1) * modalPerPage;
+        const endIdx = Math.min(startIdx + modalPerPage, totalItems);
+        const pageItems = filtered.slice(startIdx, endIdx);
+
+        if (modalCountText) {
+            modalCountText.innerText = totalItems > 0
+                ? `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} supplier`
+                : 'Menampilkan 0 supplier';
+        }
+
+        const paginationDiv = document.getElementById('modal_supplier_pagination');
+        if (paginationDiv) {
+            paginationDiv.style.display = totalPages > 1 ? 'flex' : 'none';
+            const pageInfo = document.getElementById('modal_page_info');
+            if (pageInfo) pageInfo.innerText = `Hal ${modalCurrentPage} dari ${totalPages}`;
+            const prevBtn = document.getElementById('modal_prev_btn');
+            const nextBtn = document.getElementById('modal_next_btn');
+            if (prevBtn) {
+                prevBtn.disabled = (modalCurrentPage <= 1);
+                prevBtn.style.opacity = (modalCurrentPage <= 1) ? '0.4' : '1';
+                prevBtn.style.cursor = (modalCurrentPage <= 1) ? 'not-allowed' : 'pointer';
+            }
+            if (nextBtn) {
+                nextBtn.disabled = (modalCurrentPage >= totalPages);
+                nextBtn.style.opacity = (modalCurrentPage >= totalPages) ? '0.4' : '1';
+                nextBtn.style.cursor = (modalCurrentPage >= totalPages) ? 'not-allowed' : 'pointer';
+            }
+        }
+
+        if (totalItems === 0) {
+            modalTbody.innerHTML = `
+                <tr>
+                    <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: #94a3b8;">
+                        Tidak ditemukan data supplier dengan kata kunci "<strong>${escapeHtml(query)}</strong>".
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        let html = '';
+        pageItems.forEach((s, idx) => {
+            const rowNo = startIdx + idx + 1;
+            const badge = getCategoryBadge(s.category, s.categoryName);
+            const stockBadge = formatSupplierStockBadge(s);
+            html += `
+                <tr class="sup-modal-row" onclick="selectSupplier(${s.id}); closeSupplierModal();">
+                    <td style="text-align: center; color: #64748b; font-size: 0.775rem;">${rowNo}</td>
+                    <td>
+                        <span class="sup-code-badge">${escapeHtml(s.code)}</span>
+                    </td>
+                    <td>
+                        <strong style="color: #0f172a; font-size: 0.825rem;">${escapeHtml(s.name)}</strong>
+                    </td>
+                    <td>${badge.html}</td>
+                    <td>${stockBadge}</td>
+                    <td style="font-size: 0.8rem; color: #334155;">
+                        ${s.contact && s.contact !== '-' ? escapeHtml(s.contact) : '-'}
+                    </td>
+                    <td style="font-size: 0.8rem; color: #475569;">
+                        ${s.address ? escapeHtml(s.address) : '-'}
+                    </td>
+                    <td style="text-align: center;">
+                        <button type="button" class="btn-sup-pilih" onclick="event.stopPropagation(); selectSupplier(${s.id}); closeSupplierModal();">
+                            Pilih
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        modalTbody.innerHTML = html;
+    }
+
+    function renderSupplierDropdown(query = '') {
+        const supDropdownList = document.getElementById('supplier_dropdown_list');
+        if (!supDropdownList) return;
+
+        const q = query.trim().toLowerCase();
+        const filtered = sortSuppliersByStock(SUPPLIERS_DATA.filter(s => {
+            if (!q) return true;
+            return (s.name && s.name.toLowerCase().includes(q)) ||
+                (s.code && s.code.toLowerCase().includes(q)) ||
+                (s.contact && s.contact.toLowerCase().includes(q)) ||
+                (s.address && s.address.toLowerCase().includes(q)) ||
+                (s.categoryName && s.categoryName.toLowerCase().includes(q));
+        }), q);
+
+        if (filtered.length === 0) {
+            supDropdownList.innerHTML = `
+                <div style="padding: 1rem; text-align: center; color: #64748b; font-size: 0.8rem;">
+                    Tidak ditemukan supplier untuk "<strong>${escapeHtml(query)}</strong>"
+                </div>
+            `;
+            return;
+        }
+
+        const visibleItems = filtered.slice(0, 7);
+        let html = `
+            <div style="padding: 0.4rem 0.85rem; background: #f8fafc; border-bottom: 1px solid #f1f5f9; font-size: 0.7rem; color: #64748b; font-weight: 600;">
+                <span>${filtered.length} supplier ditemukan</span>
+            </div>
+        `;
+
+        visibleItems.forEach((s, idx) => {
+            const badge = getCategoryBadge(s.category, s.categoryName);
+            const stockBadge = formatSupplierStockBadge(s);
+            html += `
+                <div class="sup-option-item" data-id="${s.id}" data-idx="${idx}" onclick="selectSupplier(${s.id})">
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; color: #0f172a; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            ${escapeHtml(s.name)}
+                        </div>
+                        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.15rem; font-size: 0.725rem; color: #64748b;">
+                            <span style="font-family: monospace; font-weight: 700; color: #0284c7;">${escapeHtml(s.code)}</span>
+                            ${s.contact && s.contact !== '-' ? `<span>&bull; Telp: ${escapeHtml(s.contact)}</span>` : ''}
+                            ${s.address ? `<span>&bull; ${escapeHtml(s.address)}</span>` : ''}
+                        </div>
+                        <div style="margin-top: 0.25rem;">
+                            ${stockBadge}
+                        </div>
+                    </div>
+                    <div style="flex-shrink: 0; margin-left: 0.5rem;">
+                        ${badge.html}
+                    </div>
+                </div>
+            `;
+        });
+
+        supDropdownList.innerHTML = html;
+        highlightedSupIndex = -1;
+    }
+
+    function selectSupplier(supplierId, options = {}) {
+        const sup = SUPPLIERS_DATA.find(s => String(s.id) === String(supplierId));
+        if (!sup) return;
+
+        const supHiddenInput = document.getElementById('supplier_id');
+        const selectedSupCard = document.getElementById('selected_supplier_card');
+        const supSearchWrapper = document.getElementById('supplier_search_wrapper');
+        const supDropdownList = document.getElementById('supplier_dropdown_list');
+        const supSearchInput = document.getElementById('supplier_search_input');
+
+        if (supHiddenInput) {
+            supHiddenInput.value = sup.id;
+        }
+
+        const badge = getCategoryBadge(sup.category, sup.categoryName);
+        const elName = document.getElementById('disp_sup_name');
+        const elCode = document.getElementById('disp_sup_code');
+        const elCat = document.getElementById('disp_sup_cat_badge');
+        const elContact = document.getElementById('disp_sup_contact');
+
+        if (elName) elName.innerText = sup.name;
+        if (elCode) elCode.innerText = sup.code;
+        if (elCat) elCat.innerHTML = badge.html;
+        if (elContact) {
+            elContact.innerText =
+                (sup.contact && sup.contact !== '-' ? 'Telp: ' + sup.contact : '') +
+                (sup.address ? (sup.contact && sup.contact !== '-' ? ' | ' : '') + 'Alamat: ' + sup.address : '');
+        }
+
+        if (selectedSupCard) selectedSupCard.style.display = 'flex';
+        if (supSearchWrapper) {
+            supSearchWrapper.style.display = 'none';
+            supSearchWrapper.classList.remove('is-invalid');
+        }
+        if (supSearchInput) {
+            supSearchInput.classList.remove('is-invalid');
+        }
+        if (supDropdownList) supDropdownList.style.display = 'none';
+
+        filterPoOptionsBySupplier(sup.id, options);
+        syncNonPoUiControls();
+        if (!options.skipFetch) {
+            fetchBatchesForGudangAndSupplier();
+            fetchNonPoGrnsForSupplier();
+        }
+        scheduleDraftSave();
+    }
+
+    function clearSelectedSupplier(options = {}) {
+        const supHiddenInput = document.getElementById('supplier_id');
+        const selectedSupCard = document.getElementById('selected_supplier_card');
+        const supSearchWrapper = document.getElementById('supplier_search_wrapper');
+        const supSearchInput = document.getElementById('supplier_search_input');
+        const supDropdownList = document.getElementById('supplier_dropdown_list');
+
+        if (supHiddenInput) {
+            supHiddenInput.value = '';
+        }
+        if (selectedSupCard) selectedSupCard.style.display = 'none';
+        if (supSearchWrapper) supSearchWrapper.style.display = 'block';
+        if (supSearchInput) {
+            supSearchInput.value = '';
+            renderSupplierDropdown('');
+            if (!options.skipFocus) {
+                supSearchInput.focus();
+            }
+        }
+        if (supDropdownList) supDropdownList.style.display = 'none';
+
+        filterPoOptionsBySupplier('');
+        syncNonPoUiControls();
+        if (!options.skipFetch) {
+            fetchBatchesForGudangAndSupplier();
+            fetchNonPoGrnsForSupplier();
+        }
+        scheduleDraftSave();
+    }
+
+    function initSupplierSearchEvents() {
+        const supSearchInput = document.getElementById('supplier_search_input');
+        const supSearchWrapper = document.getElementById('supplier_search_wrapper');
+        const supDropdownList = document.getElementById('supplier_dropdown_list');
+
+        function updateHighlightedSupItem(items) {
+            items.forEach((item, idx) => {
+                if (idx === highlightedSupIndex) {
+                    item.classList.add('highlighted');
+                    item.scrollIntoView({ block: 'nearest' });
+                } else {
+                    item.classList.remove('highlighted');
+                }
+            });
+        }
+
+        if (supSearchInput) {
+            supSearchInput.addEventListener('input', function () {
+                renderSupplierDropdown(this.value);
+                if (supDropdownList) supDropdownList.style.display = 'block';
+            });
+
+            supSearchInput.addEventListener('focus', function () {
+                renderSupplierDropdown(this.value);
+                if (supDropdownList) supDropdownList.style.display = 'block';
+            });
+
+            supSearchInput.addEventListener('keydown', function (e) {
+                if (!supDropdownList) return;
+                const items = supDropdownList.querySelectorAll('.sup-option-item');
+                if (!items.length) return;
+
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    highlightedSupIndex = (highlightedSupIndex + 1) % items.length;
+                    updateHighlightedSupItem(items);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    highlightedSupIndex = (highlightedSupIndex - 1 + items.length) % items.length;
+                    updateHighlightedSupItem(items);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (highlightedSupIndex >= 0 && items[highlightedSupIndex]) {
+                        selectSupplier(items[highlightedSupIndex].dataset.id);
+                    } else if (items.length > 0) {
+                        selectSupplier(items[0].dataset.id);
+                    }
+                } else if (e.key === 'Escape') {
+                    supDropdownList.style.display = 'none';
+                }
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            if (supSearchWrapper && !supSearchWrapper.contains(e.target)) {
+                if (supDropdownList) supDropdownList.style.display = 'none';
+            }
+        });
+    }
+
+    /* =========================================================================
+     * MODAL MUAT BARANG & BATCH MILIK SUPPLIER (NON-PO)
+     * ========================================================================= */
+    function getSupplierModalBatchRows() {
+        const query = (document.getElementById('modal_supplier_stock_search')?.value || '').trim().toLowerCase();
+        const filterSupplierOnly = isSupplierStockOnlyActive();
+        return availableBatches.filter(b => {
+            if (filterSupplierOnly) {
+                if (!(b.is_supplier_match === true && b.is_non_po === true)) return false;
+            } else {
+                if (!(b.is_non_po === true || !b.has_grn_history)) return false;
+            }
+            const barang = findBarangById(b.barang_id);
+            const cat = barang ? (barang.kategori_kelompok || 'ALL') : 'ALL';
+            if (supplierModalCategory !== 'ALL' && cat !== supplierModalCategory) {
+                return false;
+            }
+            if (!query) return true;
+            return (b.barang_nm && b.barang_nm.toLowerCase().includes(query)) ||
+                (b.barang_cd && b.barang_cd.toLowerCase().includes(query)) ||
+                (b.batch_no && b.batch_no.toLowerCase().includes(query)) ||
+                (b.terima_no && b.terima_no.toLowerCase().includes(query)) ||
+                (b.suratjalan_no && b.suratjalan_no.toLowerCase().includes(query));
+        });
+    }
+
+    function updateSupplierStockModalSummary() {
+        const count = selectedSupplierBatchKeys.size;
+        const summaryEl = document.getElementById('modal_supplier_stock_summary');
+        const addBtn = document.getElementById('btnAddSelectedSupplierBatches');
+        if (summaryEl) {
+            summaryEl.textContent = `${count} batch dipilih`;
+        }
+        if (addBtn) {
+            addBtn.disabled = count === 0;
+        }
+    }
+
+    window.openSupplierStockModal = function () {
+        const supId = getSelectedSupplierId();
+        if (!supId) {
+            notifyToast('warning', 'Supplier Belum Dipilih', 'Silakan pilih mitra supplier terlebih dahulu.');
+            return;
+        }
+
+        const sup = SUPPLIERS_DATA.find(s => String(s.id) === String(supId));
+        const subtitle = document.getElementById('modalSupplierStockSubtitle');
+        if (subtitle) {
+            subtitle.textContent = sup
+                ? `Daftar batch stok Non-PO aktif yang diterima dari ${sup.name} (${sup.code}) di gudang terpilih.`
+                : 'Pilih satu atau lebih batch stok Non-PO aktif milik supplier terpilih.';
+        }
+
+        selectedSupplierBatchKeys = new Set();
+        supplierModalCategory = 'ALL';
+        document.querySelectorAll('.sup-stock-modal-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-cat') === 'ALL');
+        });
+        const searchInput = document.getElementById('modal_supplier_stock_search');
+        if (searchInput) searchInput.value = '';
+
+        const modal = document.getElementById('modalSupplierStockRetur');
+        if (modal) {
+            if (typeof window.openModal === 'function') {
+                window.openModal('modalSupplierStockRetur');
+            } else {
+                modal.classList.add('show');
+                modal.style.display = 'flex';
+            }
+        }
+
+        renderSupplierStockModalTable();
+        setTimeout(() => searchInput?.focus(), 80);
+    };
+
+    window.closeSupplierStockModal = function () {
+        const modal = document.getElementById('modalSupplierStockRetur');
+        if (!modal) return;
+        if (typeof window.closeModal === 'function') {
+            window.closeModal('modalSupplierStockRetur');
+        } else {
+            modal.classList.remove('show');
+            modal.style.display = 'none';
+        }
+    };
+
+    window.filterSupplierStockModalCategory = function (cat, btn) {
+        supplierModalCategory = cat || 'ALL';
+        document.querySelectorAll('.sup-stock-modal-tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderSupplierStockModalTable();
+    };
+
+    window.toggleAllSupplierStockCheckboxes = function (masterCb) {
+        const rows = getSupplierModalBatchRows();
+        const checked = !!(masterCb && masterCb.checked);
+        rows.forEach(b => {
+            const key = String(b.stok_id);
+            if (checked) {
+                selectedSupplierBatchKeys.add(key);
+            } else {
+                selectedSupplierBatchKeys.delete(key);
+            }
+        });
+        renderSupplierStockModalTable();
+    };
+
+    window.toggleSupplierBatchRowCheckbox = function (stokId, cb) {
+        const key = String(stokId);
+        if (cb && cb.checked) {
+            selectedSupplierBatchKeys.add(key);
+        } else {
+            selectedSupplierBatchKeys.delete(key);
+        }
+        updateSupplierStockModalSummary();
+
+        const masterCb = document.getElementById('checkAllSupplierBatches');
+        const visibleRows = getSupplierModalBatchRows();
+        if (masterCb) {
+            masterCb.checked = visibleRows.length > 0 && visibleRows.every(b => selectedSupplierBatchKeys.has(String(b.stok_id)));
+        }
+    };
+
+    window.renderSupplierStockModalTable = function () {
+        const tbody = document.getElementById('supplier_stock_modal_tbody');
+        const masterCb = document.getElementById('checkAllSupplierBatches');
+        if (!tbody) return;
+
+        const rows = getSupplierModalBatchRows();
+        if (masterCb) {
+            masterCb.checked = rows.length > 0 && rows.every(b => selectedSupplierBatchKeys.has(String(b.stok_id)));
+        }
+
+        if (rows.length === 0) {
+            const emptyText = isSupplierStockOnlyActive()
+                ? 'Tidak ada stok batch Non-PO aktif milik supplier ini pada gudang terpilih.'
+                : 'Tidak ada stok batch Non-PO atau stok tanpa GRN yang aktif pada gudang terpilih.';
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 2.25rem 1rem; color: #64748b;">
+                        ${emptyText}
+                    </td>
+                </tr>
+            `;
+            updateSupplierStockModalSummary();
+            return;
+        }
+
+        let html = '';
+        rows.forEach(b => {
+            const key = String(b.stok_id);
+            const isChecked = selectedSupplierBatchKeys.has(key);
+            const harga = parseFloat(b.harga_beli || b.harga_satuan || 0);
+            const refGrn = b.terima_no
+                ? `<div style="font-weight: 600; color: #0f172a; font-family: monospace; font-size: 0.775rem;">${escapeHtml(b.terima_no)}</div>
+                   <div style="font-size: 0.7rem; color: #64748b;">${b.is_non_po ? 'Non-PO' : 'PO'}${b.terima_tgl ? ' &bull; ' + escapeHtml(b.terima_tgl) : ''}${b.suratjalan_no ? ' &bull; SJ: ' + escapeHtml(b.suratjalan_no) : ''}</div>`
+                : '<span style="color: #94a3b8; font-size: 0.75rem;">-</span>';
+
+            html += `
+                <tr class="sup-modal-row" onclick="const cb = this.querySelector('input[type=checkbox]'); cb.checked = !cb.checked; toggleSupplierBatchRowCheckbox('${escapeHtml(key)}', cb);">
+                    <td style="text-align: center;" onclick="event.stopPropagation();">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSupplierBatchRowCheckbox('${escapeHtml(key)}', this)" aria-label="Pilih batch ${escapeHtml(b.batch_no)}">
+                    </td>
+                    <td>
+                        <div style="font-weight: 700; color: #0f172a; font-size: 0.8125rem;">${escapeHtml(b.barang_nm || '-')}</div>
+                        <div style="font-size: 0.7rem; color: #64748b; font-family: monospace;">${escapeHtml(b.barang_cd || '-')}</div>
+                    </td>
+                    <td>
+                        <div style="font-family: monospace; font-weight: 700; color: #0f172a; font-size: 0.8rem;">${escapeHtml(b.batch_no)}</div>
+                        ${b.expired_tgl ? `<div style="font-size: 0.68rem; color: #64748b;">Exp: ${escapeHtml(b.expired_tgl)}</div>` : ''}
+                    </td>
+                    <td>${refGrn}</td>
+                    <td style="text-align: right; font-family: monospace; font-weight: 700; color: #047857;">
+                        ${Number(b.sisa_qty).toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${escapeHtml(b.satuan || '')}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-weight: 600; color: #0f172a;">
+                        ${formatRupiah(harga)}
+                    </td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = html;
+        updateSupplierStockModalSummary();
+    };
+
+    window.addSelectedSupplierBatchesToTable = function () {
+        if (selectedSupplierBatchKeys.size === 0) return;
+
+        const chosenBatches = availableBatches.filter(b => selectedSupplierBatchKeys.has(String(b.stok_id)));
+        if (chosenBatches.length === 0) return;
+
+        const tbody = document.getElementById('itemTableBody');
+        if (tbody && tbody.children.length === 1) {
+            const firstRow = tbody.children[0];
+            const firstBarangVal = firstRow.querySelector('.item-barang-id')?.value;
+            if (!firstBarangVal) {
+                tbody.innerHTML = '';
+            }
+        }
+
+        chosenBatches.forEach(b => {
+            const harga = parseFloat(b.harga_beli || b.harga_satuan || 0);
+            addRowWithBarang(b.barang_id, harga, b.satuan || '', b.batch_no, b.grade_cd || '');
+        });
+
+        renumberRows();
+        updateTotals();
+        closeSupplierStockModal();
+        scheduleDraftSave();
+        notifyToast('success', 'Batch Ditambahkan', `${chosenBatches.length} batch milik supplier berhasil dimuat ke tabel retur.`);
+    };
+
+    window.openSupplierModal = openSupplierModal;
+    window.closeSupplierModal = closeSupplierModal;
+    window.changeSupplierModalPage = changeSupplierModalPage;
+    window.filterSupplierModalTab = filterSupplierModalTab;
+    window.resetAndRenderSupplierModal = resetAndRenderSupplierModal;
+    window.renderSupplierModalTable = renderSupplierModalTable;
+    window.selectSupplier = selectSupplier;
+    window.clearSelectedSupplier = clearSelectedSupplier;
+})();

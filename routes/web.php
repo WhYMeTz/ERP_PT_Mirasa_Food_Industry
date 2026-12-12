@@ -420,6 +420,9 @@ Route::middleware('auth')->group(function () {
 
         // Retur Pembelian ke Supplier (Outbound Retur Cacat/Reject): (Berdasarkan izin 'retur_create')
         Route::get('retur/batches', [ReturPembelianController::class, 'getBatches'])->name('retur.batches');
+        Route::get('retur/supplier-summary', [ReturPembelianController::class, 'getSupplierSummary'])->name('retur.supplier-summary');
+        Route::get('retur/non-po-grns', [ReturPembelianController::class, 'getNonPoGrns'])->name('retur.non-po-grns');
+        Route::get('retur/grn-data/{id}', [ReturPembelianController::class, 'getGrnData'])->name('retur.grn-data');
         Route::get('retur/po-data/{poId}', [ReturPembelianController::class, 'getPoData'])->name('retur.po-data');
         Route::get('retur/create', [ReturPembelianController::class, 'create'])
             ->name('retur.create')
@@ -430,6 +433,9 @@ Route::middleware('auth')->group(function () {
         Route::get('retur/{id}/berita-acara', [ReturPembelianController::class, 'beritaAcara'])
             ->name('retur.berita_acara')
             ->middleware('role:retur_view');
+        Route::post('retur/{id}/void', [ReturPembelianController::class, 'void'])
+            ->name('retur.void')
+            ->middleware('role:retur_delete');
         Route::resource('retur', ReturPembelianController::class)->only(['index', 'show'])->middleware('role:retur_view');
 
         // Barang Keluar (Pemakaian Bahan Baku / Outbound): (Berdasarkan izin 'pemakaian_create')
@@ -696,8 +702,11 @@ Route::middleware('auth')->group(function () {
         Route::post('hutang/store-gas', [HutangController::class, 'storeGas'])->name('hutang.store_gas')->middleware('role:hutang_create');
         Route::patch('hutang/{id}/update-tempo', [HutangController::class, 'updateTempo'])->name('hutang.update-tempo')->middleware('role:hutang_create');
         Route::get('hutang', [HutangController::class, 'index'])->name('hutang.index')->middleware('role:hutang_view,hutang_create');
+        Route::get('hutang/export', [HutangController::class, 'export'])->name('hutang.export')->middleware('role:hutang_view,hutang_create');
         Route::get('hutang/create', [HutangController::class, 'create'])->name('hutang.create')->middleware('role:hutang_create');
         Route::post('hutang', [HutangController::class, 'store'])->name('hutang.store')->middleware('role:hutang_create');
+        Route::get('hutang/{id}/edit', [HutangController::class, 'edit'])->name('hutang.edit')->middleware('role:hutang_create');
+        Route::put('hutang/{id}', [HutangController::class, 'update'])->name('hutang.update')->middleware('role:hutang_create');
         Route::get('hutang/{hutang}', [HutangController::class, 'show'])->name('hutang.show')->middleware('role:hutang_view,hutang_create');
         Route::delete('hutang/{hutang}', [HutangController::class, 'destroy'])->name('hutang.destroy')->middleware('role:hutang_delete');
 

@@ -32,6 +32,9 @@ class DatSoHdr extends Model
         'nopol_kendaraan',
         'total_terkirim_qty',
         'status_cd',
+        'approved_by',
+        'approved_at',
+        'approval_notes',
         'catatan_txt',
         'subtotal_bruto',
         'diskon_total',
@@ -51,6 +54,7 @@ class DatSoHdr extends Model
 
     protected $casts = [
         'so_tgl'             => 'date',
+        'approved_at'        => 'datetime',
         'tgl_kirim_estimasi' => 'date',
         'tgl_kirim_aktual'   => 'date',
         'total_terkirim_qty' => 'decimal:4',
@@ -65,6 +69,21 @@ class DatSoHdr extends Model
         'active_st'          => 'boolean',
         'version_no'         => 'integer',
     ];
+
+    public function isPendingApproval(): bool
+    {
+        return $this->status_cd === 'PENDING_APPROVAL' && !$this->deleted_st;
+    }
+
+    public function isRevision(): bool
+    {
+        return $this->status_cd === 'REVISION' && !$this->deleted_st;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status_cd === 'REJECTED';
+    }
 
     public function isDeliverable(): bool
     {
@@ -206,12 +225,15 @@ class DatSoHdr extends Model
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status_cd) {
-            'APPROVED'   => '<span class="badge" style="background:#dcfce7; color:#166534; font-weight:700;">Pesanan Disetujui</span>',
-            'PROCESSING' => '<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">Dalam Proses</span>',
-            'PARTIAL'    => '<span class="badge" style="background:#fef3c7; color:#92400e; font-weight:700;">Terkirim Sebagian</span>',
-            'COMPLETED'  => '<span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700;">Selesai Terkirim</span>',
-            'CANCELLED'  => '<span class="badge" style="background:#fee2e2; color:#b91c1c; font-weight:700;">Dibatalkan</span>',
-            default      => '<span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700;">' . $this->status_cd . '</span>',
+            'PENDING_APPROVAL' => '<span class="badge" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-weight:700;">Menunggu Verifikasi</span>',
+            'REVISION'         => '<span class="badge" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-weight:700;">Perlu Revisi</span>',
+            'REJECTED'         => '<span class="badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-weight:700;">Ditolak Atasan</span>',
+            'APPROVED'         => '<span class="badge" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-weight:700;">Disetujui Atasan</span>',
+            'PROCESSING'       => '<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">Dalam Proses</span>',
+            'PARTIAL'          => '<span class="badge" style="background:#fef3c7; color:#92400e; font-weight:700;">Terkirim Sebagian</span>',
+            'COMPLETED'        => '<span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700;">Selesai Terkirim</span>',
+            'CANCELLED'        => '<span class="badge" style="background:#fee2e2; color:#b91c1c; font-weight:700;">Dibatalkan</span>',
+            default            => '<span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700;">' . $this->status_cd . '</span>',
         };
     }
 }

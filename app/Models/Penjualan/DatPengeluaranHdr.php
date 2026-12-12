@@ -44,7 +44,7 @@ class DatPengeluaranHdr extends Model
 
     public function isSample(): bool
     {
-        return in_array($this->tipe_pengeluaran_cd, ['SAMPLE', 'PROMOSI', 'NON_PO']);
+        return in_array($this->tipe_pengeluaran_cd, ['SAMPLE', 'PROMOSI', 'NON_PO', 'INTERNAL', 'HADIAH'], true);
     }
 
     protected $casts = [
@@ -77,7 +77,8 @@ class DatPengeluaranHdr extends Model
 
     public function faktur(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
-        return $this->hasOne(DatFakturHdr::class, 'pengeluaran_id', 'pengeluaran_id');
+        return $this->hasOne(DatFakturHdr::class, 'pengeluaran_id', 'pengeluaran_id')
+            ->where('deleted_st', false);
     }
 
     public function kemasanSirkular(): \Illuminate\Database\Eloquent\Relations\HasOne

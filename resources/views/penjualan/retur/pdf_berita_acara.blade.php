@@ -298,7 +298,7 @@
     $customerCd = $retur->customer?->customer_cd ?: ($retur->order?->customer?->customer_cd ?: '-');
     $soNo = $retur->order?->so_no ?: '-';
     $sjNo = $retur->order?->surat_jalan_no ?: ($retur->order?->pengeluaran?->first()?->pengeluaran_no ?: '-');
-    $fakturNo = $retur->order?->faktur_no ?: ($retur->order?->faktur?->first()?->faktur_no ?: '-');
+    $fakturNo = $retur->order?->faktur_no ?: ($retur->order?->faktur?->faktur_no ?: '-');
 @endphp
 
     {{-- KOP PERUSAHAAN HACCP MIRASA (STANDAR RESMI FORM MFI) --}}

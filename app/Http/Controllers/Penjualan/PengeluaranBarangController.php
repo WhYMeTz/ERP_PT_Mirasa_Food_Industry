@@ -138,7 +138,7 @@ class PengeluaranBarangController extends Controller
     {
         $defaultSampleNo = $this->codeGenerator->generateBuktiPengeluaranSampelNo(now()->toDateString());
         $availableProducts = $this->pengeluaranService->getAvailableFgProducts();
-        $customers = \App\Models\MasterData\MstCustomer::where('active_st', true)->orderBy('customer_nm')->get();
+        $customers = \App\Models\MasterData\MstCustomer::where('active_st', true)->where('deleted_st', false)->orderBy('customer_nm')->get();
 
         return view('penjualan.pengeluaran.create-sample', [
             'defaultSampleNo'   => $defaultSampleNo,

@@ -1,23 +1,55 @@
 <style>
-    .btn-tool, .btn-tool ~ .btn-primary { display: inline-flex; align-items: center; gap: 0.6rem; height: 40px; margin: 0;
-        padding: 0 1rem 0 0.45rem; border: 1px solid; border-radius: 10px; font-size: 0.875rem; font-weight: 700;
-        text-decoration: none; cursor: pointer; transition: transform .15s, box-shadow .15s; }
-    .btn-tool:hover, .btn-tool ~ .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15, 23, 42, .12); }
-    .btn-tool .ico, .btn-tool ~ .btn-primary svg { width: 28px; height: 28px; padding: 6px; border-radius: 7px; color: #fff; }
-    .btn-import { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
-    .btn-import .ico { background: #10b981; }
-    .btn-export { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
-    .btn-export .ico { background: #3b82f6; }
-    .btn-tool ~ .btn-primary { position: relative; margin-left: 1.1rem; background: linear-gradient(135deg, #0ea5e9, #0369a1); border-color: #0369a1; color: #fff; }
-    .btn-tool ~ .btn-primary svg { background: rgba(255, 255, 255, .2); }
-    .btn-tool ~ .btn-primary::before { content: ""; position: absolute; left: -0.85rem; top: 7px; bottom: 7px; width: 1px; background: #e2e8f0; }
+    .cust-btn-pill-outline {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.52rem 1.1rem;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 9999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #0f172a;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .cust-btn-pill-outline:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+    .cust-btn-pill-dark {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 1.2rem;
+        background: #0f172a;
+        border: 1px solid #0f172a;
+        border-radius: 9999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #ffffff;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+    .cust-btn-pill-dark:hover {
+        background: #1e293b;
+        border-color: #1e293b;
+        color: #ffffff;
+    }
 </style>
 
 @if (Auth::user()?->canCreateMasterCustomer() && Auth::user()?->canEditMasterCustomer())
-    <button type="button" class="btn-tool btn-import" onclick="openModal('modalImportCustomer')"><svg class="ico" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M8 12l4 4 4-4M12 16V4"/></svg> Import Excel</button>
+    <button type="button" class="cust-btn-pill-outline" onclick="openModal('modalImportCustomer')">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span>Import Excel</span>
+    </button>
 @endif
-<a href="{{ url('master-customer/export') . '?' . http_build_query(request()->only('search')) }}" class="btn-tool btn-export" title="Export ke Excel">
-    <svg class="ico" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg> Export Excel
+<a href="{{ url('master-customer/export') . '?' . http_build_query(request()->only('search')) }}" class="cust-btn-pill-outline" title="Export ke Excel">
+    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    <span>Export Excel</span>
 </a>
 @foreach ($errors->get('file') as $message)
     <small style="color: #dc2626; flex-basis: 100%; order: 1; text-align: right;">{{ $message }}</small>

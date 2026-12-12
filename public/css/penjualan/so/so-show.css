@@ -22,6 +22,229 @@
     }
 }
 
+/* Typography & Layout alignment: match global ERP 'Plus Jakarta Sans' & Produksi Show standard */
+.so-show-container,
+.so-show-container * {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.so-show-container {
+    --po-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --po-font-mono: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.so-show-container .text-mono,
+.so-show-container .font-mono,
+.so-show-container .po-metric-value,
+.so-show-container .po-subtotal-val,
+.so-show-container .po-link-code,
+.so-show-container .po-item-code {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Header matching Produksi Show (.show-header) */
+.so-show-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.so-back-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    margin-bottom: 0.35rem;
+    transition: color 0.15s ease;
+}
+
+.so-back-nav:hover {
+    color: #0f172a;
+}
+
+.so-doc-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.so-doc-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 4 KPI Stat Grid matching Produksi Show (.executive-stat-grid) */
+.so-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 1100px) {
+    .so-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .so-stat-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.so-stat-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.so-stat-card:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06);
+}
+
+.so-stat-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.so-stat-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+
+.so-stat-value {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 0.25rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.so-stat-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.so-stat-subtext {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.45rem;
+    line-height: 1.4;
+}
+
+/* Harmonize .po-card inside SO Show to match Produksi .card-enterprise */
+.so-show-container .po-card {
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.so-show-container .po-card-header {
+    background: #ffffff;
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.so-show-container .po-card-title {
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-size: 0.95rem !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+}
+
+.so-show-container .po-card-subtitle {
+    text-transform: none !important;
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    color: #64748b !important;
+}
+
+/* 2-Column Metadata Grid & Spec Table matching Produksi Show (.meta-cards-grid-2 & .spec-table) */
+.so-meta-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+    align-items: stretch;
+}
+
+@media (max-width: 900px) {
+    .so-meta-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.so-spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.825rem;
+}
+
+.so-spec-table tr {
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.so-spec-table tr:last-child {
+    border-bottom: none;
+}
+
+.so-spec-table td {
+    padding: 0.55rem 0;
+    vertical-align: top;
+}
+
+.so-spec-table td.label-col {
+    color: #64748b;
+    width: 38%;
+    font-weight: 500;
+    padding-right: 0.75rem;
+}
+
+.so-spec-table td.value-col {
+    color: #0f172a;
+    font-weight: 600;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.so-show-container .po-badge {
+    border-radius: 6px;
+}
+
 .print-only {
     display: none;
 }
@@ -139,7 +362,7 @@
     padding: 0.2rem 0.35rem;
     font-size: 0.75rem;
     font-weight: 700;
-    font-family: monospace;
+    font-variant-numeric: tabular-nums;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     text-align: right;
@@ -537,7 +760,7 @@
 }
 
 .so-calc-value {
-    font-family: monospace;
+    font-variant-numeric: tabular-nums;
     font-weight: 700;
     color: #1e293b;
 }
@@ -560,7 +783,7 @@
 .so-calc-total-val {
     color: #0f172a;
     font-size: 1.15rem;
-    font-family: monospace;
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
 }
 
@@ -601,7 +824,8 @@
 }
 
 .font-mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
 }
 
 

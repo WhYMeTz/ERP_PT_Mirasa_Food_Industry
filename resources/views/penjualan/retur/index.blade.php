@@ -303,7 +303,7 @@
 
     @if($returns->hasPages())
         <div style="padding: 1rem 1.25rem; border-top: 1px solid #e2e8f0; background: #ffffff;">
-            {{ $returns->links() }}
+            {{ $returns->withQueryString()->links() }}
         </div>
     @endif
 </div>

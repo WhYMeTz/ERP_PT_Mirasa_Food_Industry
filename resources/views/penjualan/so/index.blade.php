@@ -123,6 +123,18 @@
                         <span>Semua</span>
                         <span class="badge-count">{{ $statusCounts['all'] ?? 0 }}</span>
                     </a>
+                    <a href="{{ route('penjualan.so.index', ['status' => 'PENDING_APPROVAL']) }}"
+                       class="po-status-tab {{ $currentStatus === 'PENDING_APPROVAL' ? 'active' : '' }}">
+                        <span>Menunggu Verifikasi</span>
+                        <span class="badge-count">{{ $statusCounts['pending_approval'] ?? 0 }}</span>
+                    </a>
+                    @if(($statusCounts['revision'] ?? 0) > 0 || $currentStatus === 'REVISION')
+                        <a href="{{ route('penjualan.so.index', ['status' => 'REVISION']) }}"
+                           class="po-status-tab {{ $currentStatus === 'REVISION' ? 'active' : '' }}">
+                            <span>Perlu Revisi</span>
+                            <span class="badge-count">{{ $statusCounts['revision'] ?? 0 }}</span>
+                        </a>
+                    @endif
                     <a href="{{ route('penjualan.so.index', ['status' => 'APPROVED']) }}"
                        class="po-status-tab {{ $currentStatus === 'APPROVED' ? 'active' : '' }}">
                         <span>Disetujui</span>
@@ -158,7 +170,10 @@
 
                 <select name="status" class="po-select-control" onchange="document.getElementById('searchFilterForm').submit()">
                     <option value="">-- Semua Status --</option>
+                    <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Verifikasi Atasan</option>
+                    <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi</option>
                     <option value="APPROVED" {{ ($currentStatus == 'APPROVED') ? 'selected' : '' }}>Disetujui (Approved)</option>
+                    <option value="REJECTED" {{ ($currentStatus == 'REJECTED') ? 'selected' : '' }}>Ditolak Atasan</option>
                     <option value="PROCESSING" {{ ($currentStatus == 'PROCESSING') ? 'selected' : '' }}>Diproses (Processing)</option>
                     <option value="PARTIAL" {{ ($currentStatus == 'PARTIAL') ? 'selected' : '' }}>Sebagian Terkirim</option>
                     <option value="COMPLETED" {{ ($currentStatus == 'COMPLETED') ? 'selected' : '' }}>Selesai (Completed)</option>
@@ -314,10 +329,25 @@
                                                 <span class="po-status-dot"></span>
                                                 <span>Diproses (0%)</span>
                                             </span>
+                                        @elseif ($statusCd == 'PENDING_APPROVAL')
+                                            <span class="po-status-indicator po-status-partial">
+                                                <span class="po-status-dot"></span>
+                                                <span>Menunggu Verifikasi</span>
+                                            </span>
+                                        @elseif ($statusCd == 'REVISION')
+                                            <span class="po-status-indicator po-status-partial" style="background: #fff7ed; color: #c2410c;">
+                                                <span class="po-status-dot" style="background: #ea580c;"></span>
+                                                <span>Perlu Revisi</span>
+                                            </span>
+                                        @elseif ($statusCd == 'REJECTED')
+                                            <span class="po-status-indicator po-status-cancelled">
+                                                <span class="po-status-dot"></span>
+                                                <span>Ditolak Atasan</span>
+                                            </span>
                                         @elseif ($statusCd == 'APPROVED')
                                             <span class="po-status-indicator po-status-approved">
                                                 <span class="po-status-dot"></span>
-                                                <span>Menunggu Kirim</span>
+                                                <span>Disetujui (Siap Kirim)</span>
                                             </span>
                                         @elseif ($statusCd == 'DRAFT')
                                             <span class="po-status-indicator po-status-draft">
@@ -398,14 +428,14 @@
                                                 <span>+ Terbitkan Faktur Penjualan</span>
                                             </a>
                                         @endif
-                                    @elseif (!in_array($so->status_cd, ['COMPLETED', 'CANCELLED']))
+                                    @elseif (in_array($so->status_cd, ['APPROVED', 'PROCESSING', 'PARTIAL']))
                                         <a href="{{ route('penjualan.so.export-surat-jalan', $so->so_id) }}" target="_blank" class="action-dropdown-item" style="color: #64748b;">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                             <span>Draf SJ (PDF)</span>
                                         </a>
                                     @endif
 
-                                    @if(!in_array($so->status_cd, ['COMPLETED', 'CANCELLED']))
+                                    @if(!in_array($so->status_cd, ['COMPLETED', 'CANCELLED', 'REJECTED']))
                                         <div class="action-dropdown-divider"></div>
                                         <a href="{{ route('penjualan.so.edit', $so->so_id) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

@@ -20,8 +20,16 @@
     $rKupasColor = $rKupasLolos ? '#059669' : ($rKupasWarning ? '#d97706' : '#dc2626');
     $rKupasBg = $rKupasLolos ? '#ecfdf5' : ($rKupasWarning ? '#fef3c7' : '#fee2e2');
 
-    $isKupas = (strtoupper($produksi->singkong_tipe ?? '') === 'KUPAS') 
-        || ((float)$produksi->kupasan_qty > 0 && abs((float)$produksi->singkong_qty - (float)$produksi->kupasan_qty) < 0.1);
+    $singkongTipeRaw = strtoupper((string) ($produksi->singkong_tipe ?? ''));
+    $sQty = (float) ($produksi->singkong_qty ?? 0);
+    $kltQty = (float) ($produksi->kulitan_qty ?? 0);
+    $kpsQty = (float) ($produksi->kupasan_qty ?? 0);
+    $isCampur = ($singkongTipeRaw === 'CAMPUR')
+        || ($kltQty > 0 && $kpsQty > 0 && $sQty > 0 && abs($sQty - $kltQty) > 0.5 && abs($sQty - $kpsQty) > 0.5);
+    $isKupas = !$isCampur && (
+        $singkongTipeRaw === 'KUPAS'
+        || ($kpsQty > 0 && abs($sQty - $kpsQty) < 0.1)
+    );
 
     $activeRendemen = $isKupas ? $rKupas : $rKulit;
     $activeRendemenColor = $isKupas ? $rKupasColor : $rKulitColor;
@@ -136,7 +144,9 @@
                 <td class="meta-label">Bahan Baku Singkong</td>
                 <td class="meta-val">
                     <strong>{{ number_format($produksi->singkong_qty, 0, ',', '.') }} kg</strong>
-                    @if($isKupas)
+                    @if($isCampur)
+                        <span style="font-size: 7.5pt; color: #475569;">(Campur &bull; Setara Kulit: {{ number_format($kltQty, 0, ',', '.') }} kg &bull; Setara Kupas: {{ number_format($kltQty > 0 ? ($kltQty * 0.711) : $kpsQty, 0, ',', '.') }} kg)</span>
+                    @elseif($isKupas)
                         <span style="font-size: 7.5pt; color: #475569;">(Kupas &bull; Setara Kulit: {{ number_format($produksi->kulitan_qty ?: ($produksi->singkong_qty / 0.711), 0, ',', '.') }} kg)</span>
                     @else
                         <span style="font-size: 7.5pt; color: #475569;">(Singkong Kulit)</span>
@@ -151,9 +161,12 @@
                 </td>
             </tr>
             <tr>
-                <td class="meta-label">{{ $isKupas ? 'Rendemen Kupas' : 'Rendemen Kulit' }}</td>
+                <td class="meta-label">{{ $isCampur ? 'Rendemen Setara Kulit' : ($isKupas ? 'Rendemen Kupas' : 'Rendemen Kulit') }}</td>
                 <td class="meta-val">
-                    @if($isKupas)
+                    @if($isCampur)
+                        <strong>{{ number_format($rKulit, 2, ',', '.') }}%</strong>
+                        <span style="font-size: 7.5pt; color: #475569;">(Setara Kupas: {{ number_format($rKupas, 2, ',', '.') }}%)</span>
+                    @elseif($isKupas)
                         <strong>{{ number_format($rKupas, 2, ',', '.') }}%</strong>
                         <span style="font-size: 7.5pt; color: #475569;">(Setara Kulit: {{ number_format($rKulit, 2, ',', '.') }}%)</span>
                     @else
@@ -500,7 +513,7 @@
             <div class="executive-stat-card-header">
                 <div>
                     <span class="executive-stat-label" style="color: #64748b;">
-                        {{ $isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit' }}
+                        {{ $isCampur ? 'Rendemen Setara Kulit (Campur)' : ($isKupas ? 'Rendemen Singkong Kupas' : 'Rendemen Singkong Kulit') }}
                     </span>
                     <div class="executive-stat-value" style="color: #0f172a;">
                         {{ number_format($activeRendemen, 2, ',', '.') }}%
@@ -517,7 +530,9 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                @if($isKupas)
+                @if($isCampur)
+                    <span>Target Kulit: &ge;33% &bull; Setara Kupas: <strong>{{ number_format($rKupas, 2, ',', '.') }}%</strong> (Std: 44–45%)</span>
+                @elseif($isKupas)
                     <span>Target: 44–45% &bull; Setara Rendemen Kulit: <strong>{{ number_format($rKulit, 2, ',', '.') }}%</strong> (Std: &ge;33%)</span>
                 @else
                     <span>Target Standar: <strong>&ge; 33%</strong></span>

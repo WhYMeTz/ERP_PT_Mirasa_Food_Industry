@@ -393,7 +393,7 @@
                     Menampilkan {{ $fakturList->firstItem() }} - {{ $fakturList->lastItem() }} dari {{ $fakturList->total() }} faktur
                 </div>
                 <div>
-                    {{ $fakturList->links() }}
+                    {{ $fakturList->withQueryString()->links() }}
                 </div>
             </div>
         @endif

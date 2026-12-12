@@ -189,7 +189,7 @@
         <tr>
             <td>Tanggal</td>
             <td>:</td>
-            <td>{{ \Carbon\Carbon::parse($order->so_tgl)->format('d/m/Y') }} {{ \Carbon\Carbon::parse($order->created_dt)->format('H:i') }}</td>
+            <td>{{ \Carbon\Carbon::parse($order->so_tgl)->format('d/m/Y') }}{{ $order->created_at ? ' ' . \Carbon\Carbon::parse($order->created_at)->format('H:i') : '' }}</td>
         </tr>
         <tr>
             <td>Petugas</td>
@@ -234,7 +234,7 @@
                             Disc: {{ number_format($item->diskon_persen, 1) }}%
                         @endif
                     </td>
-                    <td style="text-align: center;">{{ number_format($item->qty, 0) }}</td>
+                    <td style="text-align: center;">{{ number_format((float) ($item->pesan_qty ?? 0), 0) }}</td>
                     <td style="text-align: right;">{{ number_format($item->harga_satuan, 0, ',', '.') }}</td>
                     <td style="text-align: right; font-weight: 700;">{{ number_format($item->subtotal_netto, 0, ',', '.') }}</td>
                 </tr>
@@ -248,10 +248,11 @@
             <span>Subtotal:</span>
             <span>Rp {{ number_format($order->subtotal_bruto, 0, ',', '.') }}</span>
         </div>
-        @if ($order->total_potongan > 0)
+        @php $totalPotonganNota = (float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0); @endphp
+        @if ($totalPotonganNota > 0)
             <div class="calc-row">
-                <span>Diskon Tambahan:</span>
-                <span>-Rp {{ number_format($order->total_potongan, 0, ',', '.') }}</span>
+                <span>Diskon &amp; Potongan:</span>
+                <span>-Rp {{ number_format($totalPotonganNota, 0, ',', '.') }}</span>
             </div>
         @endif
         @if ($order->ppn_nominal > 0)

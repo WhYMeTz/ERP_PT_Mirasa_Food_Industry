@@ -64,19 +64,23 @@ class SoController extends Controller
         $rawCounts = DatSoHdr::where('deleted_st', false)
             ->selectRaw("
                 COUNT(*) as all_count,
+                COUNT(CASE WHEN status_cd = 'PENDING_APPROVAL' THEN 1 END) as pending_approval_count,
+                COUNT(CASE WHEN status_cd = 'REVISION' THEN 1 END) as revision_count,
                 COUNT(CASE WHEN status_cd = 'APPROVED' THEN 1 END) as approved_count,
                 COUNT(CASE WHEN status_cd IN ('PROCESSING', 'PARTIAL') THEN 1 END) as partial_count,
                 COUNT(CASE WHEN status_cd = 'COMPLETED' THEN 1 END) as completed_count,
-                SUM(CASE WHEN status_cd != 'CANCELLED' THEN total_tagihan ELSE 0 END) as total_omzet
+                SUM(CASE WHEN status_cd NOT IN ('CANCELLED', 'REJECTED') THEN total_tagihan ELSE 0 END) as total_omzet
             ")
             ->first();
 
         $statusCounts = [
-            'all'         => (int) ($rawCounts->all_count ?? 0),
-            'approved'    => (int) ($rawCounts->approved_count ?? 0),
-            'partial'     => (int) ($rawCounts->partial_count ?? 0),
-            'completed'   => (int) ($rawCounts->completed_count ?? 0),
-            'total_omzet' => (float) ($rawCounts->total_omzet ?? 0),
+            'all'              => (int) ($rawCounts->all_count ?? 0),
+            'pending_approval' => (int) ($rawCounts->pending_approval_count ?? 0),
+            'revision'         => (int) ($rawCounts->revision_count ?? 0),
+            'approved'         => (int) ($rawCounts->approved_count ?? 0),
+            'partial'          => (int) ($rawCounts->partial_count ?? 0),
+            'completed'        => (int) ($rawCounts->completed_count ?? 0),
+            'total_omzet'      => (float) ($rawCounts->total_omzet ?? 0),
         ];
 
         // KPI Ringkasan Metrik
@@ -178,7 +182,7 @@ class SoController extends Controller
 
             return redirect()
                 ->route('penjualan.so.show', $order->so_id)
-                ->with('success', "PO Penjualan {$order->so_no} berhasil dibuat.");
+                ->with('success', "PO Penjualan {$order->so_no} berhasil dibuat dan telah dikirim untuk verifikasi Atasan.");
         } catch (Exception $e) {
             return back()
                 ->withInput()
@@ -255,13 +259,33 @@ class SoController extends Controller
         try {
             $order = $this->soService->update($id, $request->validated());
 
+            $msg = $order->status_cd === 'PENDING_APPROVAL'
+                ? "PO Penjualan {$order->so_no} berhasil diperbarui dan diajukan ulang untuk verifikasi Atasan."
+                : "PO Penjualan {$order->so_no} berhasil diperbarui.";
+
             return redirect()
                 ->route('penjualan.so.show', $order->so_id)
-                ->with('success', "PO Penjualan {$order->so_no} berhasil diperbarui.");
+                ->with('success', $msg);
         } catch (Exception $e) {
             return back()
                 ->withInput()
                 ->with('error', 'Gagal memperbarui pesanan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Ajukan ulang PO Penjualan berstatus REVISION ke Atasan.
+     */
+    public function resubmit(int $id): RedirectResponse
+    {
+        try {
+            $order = $this->soService->resubmitForApproval($id);
+
+            return redirect()
+                ->route('penjualan.so.show', $order->so_id)
+                ->with('success', "PO Penjualan {$order->so_no} berhasil diajukan ulang untuk verifikasi Atasan.");
+        } catch (Exception $e) {
+            return back()->with('error', $e->getMessage());
         }
     }
 

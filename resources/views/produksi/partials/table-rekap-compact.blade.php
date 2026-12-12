@@ -36,15 +36,15 @@
     <table class="table-compact-hpp">
         <thead>
             <tr>
-                <th style="width: 13%;">Tanggal &amp; Shift</th>
+                <th style="width: 12%;">Tanggal &amp; Shift</th>
                 <th style="width: 17%;">Produk, Lini &amp; Batch</th>
-                <th style="width: 12%; text-align: right;">Bahan Baku (Kg)</th>
+                <th style="width: 11%; text-align: right;">Bahan Baku (Kg)</th>
                 <th style="width: 12%; text-align: right;">Total WIP (Kg)</th>
                 <th style="width: 9%; text-align: center;">Rendemen</th>
-                <th style="width: 14%; text-align: right;">Total Biaya (Rp)</th>
-                <th style="width: 11%; text-align: right;">HPP / Kg</th>
-                <th style="width: 6%; text-align: center;">Audit</th>
-                <th style="width: 8%; text-align: center;">Aksi</th>
+                <th style="width: 13%; text-align: right;">Total Biaya (Rp)</th>
+                <th style="width: 10%; text-align: right;">HPP / Kg</th>
+                <th style="width: 9%; text-align: center;">Rincian</th>
+                <th style="width: 7%; text-align: center;">Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -104,14 +104,28 @@
                     @endphp
                     @if ($d['has_data'])
                     @php
-                        // Status Rendemen Pabrik Mirasa (Target Standar >= 33.0%)
+                        // Status Rendemen Pabrik Mirasa (Kulit >= 33%, Kupas >= 44%)
                         $rendemen = (float) $d['rendemen_persen'];
-                        if ($rendemen >= 33.0) {
-                            $rBadgeBg = '#f0fdf4'; $rBadgeColor = '#166534'; $rBorder = '#bbf7d0';
-                        } elseif ($rendemen >= 30.0) {
-                            $rBadgeBg = '#fffbeb'; $rBadgeColor = '#92400e'; $rBorder = '#fde68a';
+                        $singkongTipeBadge = strtoupper((string) ($d['singkong_tipe'] ?? 'KULIT'));
+                        $rKupasForBadge = isset($d['rendemen_kupas_persen']) && $d['rendemen_kupas_persen'] > 0
+                            ? (float) $d['rendemen_kupas_persen']
+                            : round($rendemen / 0.711, 2);
+                        if ($singkongTipeBadge === 'KUPAS') {
+                            if ($rKupasForBadge >= 44.0) {
+                                $rBadgeBg = '#f0fdf4'; $rBadgeColor = '#166534'; $rBorder = '#bbf7d0';
+                            } elseif ($rKupasForBadge >= 40.0) {
+                                $rBadgeBg = '#fffbeb'; $rBadgeColor = '#92400e'; $rBorder = '#fde68a';
+                            } else {
+                                $rBadgeBg = '#fef2f2'; $rBadgeColor = '#991b1b'; $rBorder = '#fecaca';
+                            }
                         } else {
-                            $rBadgeBg = '#fef2f2'; $rBadgeColor = '#991b1b'; $rBorder = '#fecaca';
+                            if ($rendemen >= 33.0) {
+                                $rBadgeBg = '#f0fdf4'; $rBadgeColor = '#166534'; $rBorder = '#bbf7d0';
+                            } elseif ($rendemen >= 30.0) {
+                                $rBadgeBg = '#fffbeb'; $rBadgeColor = '#92400e'; $rBorder = '#fde68a';
+                            } else {
+                                $rBadgeBg = '#fef2f2'; $rBadgeColor = '#991b1b'; $rBorder = '#fecaca';
+                            }
                         }
 
                         // Lini Produksi Styling
@@ -239,10 +253,19 @@
                         {{-- Rendemen (%) --}}
                         <td style="text-align: center;">
                             @php
-                                $rKupasVal = round($rendemen / 0.711, 2);
+                                $singkongTipeRow = strtoupper((string) ($d['singkong_tipe'] ?? 'KULIT'));
+                                $rKupasVal = isset($d['rendemen_kupas_persen']) && $d['rendemen_kupas_persen'] > 0
+                                    ? (float) $d['rendemen_kupas_persen']
+                                    : round($rendemen / 0.711, 2);
+                                $displayRendemenBadge = ($singkongTipeRow === 'KUPAS') ? $rKupasVal : $rendemen;
+                                $rendemenTooltip = $singkongTipeRow === 'KUPAS'
+                                    ? 'Rendemen Kupas: ' . number_format($rKupasVal, 2, ',', '.') . '% (Std 44-45%) | Setara Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%)'
+                                    : ($singkongTipeRow === 'CAMPUR'
+                                        ? 'Campur (Kulit + Kupas) | Setara Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%) | Setara Kupas: ' . number_format($rKupasVal, 2, ',', '.') . '% (Std 44-45%)'
+                                        : 'Rendemen Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%)');
                             @endphp
-                            <span style="display: inline-block; font-weight: 700; font-size: 0.775rem; background: {{ $rBadgeBg }}; color: {{ $rBadgeColor }}; border: 1px solid {{ $rBorder }}; padding: 0.2rem 0.5rem; border-radius: 4px; font-variant-numeric: tabular-nums;" title="Rendemen Kulit: {{ number_format($rendemen, 2, ',', '.') }}% (Std >= 33%) | Setara Kupas: {{ number_format($rKupasVal, 2, ',', '.') }}% (Std 44-45%)">
-                                {{ number_format($rendemen, 2, ',', '.') }}%
+                            <span style="display: inline-block; font-weight: 700; font-size: 0.775rem; background: {{ $rBadgeBg }}; color: {{ $rBadgeColor }}; border: 1px solid {{ $rBorder }}; padding: 0.2rem 0.5rem; border-radius: 4px; font-variant-numeric: tabular-nums;" title="{{ $rendemenTooltip }}">
+                                {{ number_format($displayRendemenBadge, 2, ',', '.') }}%
                             </span>
                         </td>
 
@@ -265,10 +288,10 @@
                             @endif
                         </td>
 
-                        {{-- Aksi Expand Akordion (Audit Rincian Biaya) --}}
+                        {{-- Aksi Expand Akordion (Rincian Cepat Komponen Biaya) --}}
                         <td style="text-align: center;">
-                            <button type="button" class="btn-accordion-toggle" onclick="toggleCostAccordion({{ $d['day'] }}, this)" title="Tampilkan rincian audit komponen biaya akuntansi">
-                                <span>Audit</span>
+                            <button type="button" class="btn-accordion-toggle" onclick="toggleCostAccordion({{ $d['day'] }}, this)" title="Tampilkan rincian cepat komponen biaya HPP">
+                                <span>Rincian</span>
                                 <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
                         </td>
@@ -343,7 +366,7 @@
                                         <div class="mini-cost-title">
                                             <span>1. Bahan Baku &amp; Minyak</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;">Bahan Utama</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Bahan Utama</span>
                                     </div>
                                     <div class="mini-cost-list">
                                         @php
@@ -395,43 +418,71 @@
                                                 </div>
                                             </div>
                                         @endif
+                                        @php
+                                            $sawitQtyDisp = (float) ($d['minyak_sawit_qty'] ?? 0);
+                                            $kelapaQtyDisp = (float) ($d['minyak_kelapa_qty'] ?? 0);
+                                            if ($sawitQtyDisp <= 0 && $kelapaQtyDisp <= 0 && !empty($d['pemakaian_items'])) {
+                                                foreach ($d['pemakaian_items'] as $pIt) {
+                                                    $pNm = strtoupper($pIt['barang_nm'] ?? '');
+                                                    $pQty = (float) ($pIt['qty_keluar'] ?? 0);
+                                                    if (str_contains($pNm, 'MINYAK') && str_contains($pNm, 'KELAPA')) {
+                                                        $kelapaQtyDisp += $pQty;
+                                                    } elseif (str_contains($pNm, 'MINYAK') || str_contains($pNm, 'SAWIT') || str_contains($pNm, 'BARCO')) {
+                                                        $sawitQtyDisp += $pQty;
+                                                    }
+                                                }
+                                            }
+                                            $totalMinyakQtyDisp = $sawitQtyDisp + $kelapaQtyDisp;
+                                            $rasioMinyakDisp = (float) ($d['minyak_rasio_persen'] ?? 0);
+                                            if ($rasioMinyakDisp <= 0 && $totalMinyakQtyDisp > 0 && (float) ($d['total_wip_qty'] ?? 0) > 0) {
+                                                $rasioMinyakDisp = round(($totalMinyakQtyDisp / (float) $d['total_wip_qty']) * 100, 2);
+                                            }
+                                        @endphp
                                         <div class="mini-cost-row">
                                             <span>Nilai Bahan Baku Utama:</span>
                                             <strong>Rp {{ number_format((float) ($d['bahan_utama_nilai'] ?? $d['singkong_nilai'] ?? 0), 0, ',', '.') }}</strong>
                                         </div>
-                                        <div class="mini-cost-row">
-                                            <span>Minyak Sawit:</span>
-                                            <strong>{{ number_format($d['minyak_sawit_qty'], 1, ',', '.') }} kg</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Minyak Kelapa:</span>
-                                            <strong style="color: {{ $d['minyak_kelapa_qty'] > 0 ? '#92400e' : '#64748b' }};">{{ number_format($d['minyak_kelapa_qty'], 1, ',', '.') }} kg</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Total Biaya Minyak:</span>
-                                            <strong>Rp {{ number_format($d['minyak_nilai'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Rasio Minyak (%):</span>
-                                            <strong style="color: #002060;">{{ number_format($d['minyak_rasio_persen'], 2, ',', '.') }}%</strong>
-                                        </div>
-                                        <div class="mini-cost-row" style="{{ !empty($d['bumbu_nilai']) && $d['bumbu_nilai'] > 0 ? 'background: #faf5ff; border-radius: 4px; padding: 2px 5px; margin: 2px 0;' : '' }}">
-                                            <span style="{{ !empty($d['bumbu_nilai']) && $d['bumbu_nilai'] > 0 ? 'font-weight: 700; color: #6b21a8;' : '' }}">
-                                                Bumbu &amp; Seasoning:
-                                            </span>
-                                            <strong>
-                                                @if(!empty($d['bumbu_qty']) && $d['bumbu_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #7e22ce; font-weight: 700; margin-right: 0.25rem;">
-                                                        {{ number_format($d['bumbu_qty'], 1, ',', '.') }} kg
-                                                        @if(!empty($d['bumbu_label']))
-                                                            ({{ $d['bumbu_label'] }})
-                                                        @endif
-                                                        &bull;
-                                                    </span>
-                                                @endif
-                                                Rp {{ number_format($d['bumbu_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
+                                        @if($sawitQtyDisp > 0)
+                                            <div class="mini-cost-row">
+                                                <span>Minyak Sawit:</span>
+                                                <strong>{{ number_format($sawitQtyDisp, 1, ',', '.') }} kg</strong>
+                                            </div>
+                                        @endif
+                                        @if($kelapaQtyDisp > 0)
+                                            <div class="mini-cost-row">
+                                                <span>Minyak Kelapa:</span>
+                                                <strong>{{ number_format($kelapaQtyDisp, 1, ',', '.') }} kg</strong>
+                                            </div>
+                                        @endif
+                                        @if((float) ($d['minyak_nilai'] ?? 0) > 0)
+                                            <div class="mini-cost-row">
+                                                <span>Total Biaya Minyak:</span>
+                                                <strong>Rp {{ number_format($d['minyak_nilai'], 0, ',', '.') }}</strong>
+                                            </div>
+                                        @endif
+                                        @if($rasioMinyakDisp > 0)
+                                            <div class="mini-cost-row">
+                                                <span>Rasio Minyak (%):</span>
+                                                <strong style="color: #0f172a;">{{ number_format($rasioMinyakDisp, 2, ',', '.') }}%</strong>
+                                            </div>
+                                        @endif
+                                        @if((float) ($d['bumbu_nilai'] ?? 0) > 0 || (float) ($d['bumbu_qty'] ?? 0) > 0)
+                                            <div class="mini-cost-row">
+                                                <span>Bumbu &amp; Seasoning:</span>
+                                                <strong>
+                                                    @if(!empty($d['bumbu_qty']) && $d['bumbu_qty'] > 0)
+                                                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-right: 0.25rem;">
+                                                            {{ number_format($d['bumbu_qty'], 1, ',', '.') }} kg
+                                                            @if(!empty($d['bumbu_label']))
+                                                                ({{ $d['bumbu_label'] }})
+                                                            @endif
+                                                            &bull;
+                                                        </span>
+                                                    @endif
+                                                    Rp {{ number_format($d['bumbu_nilai'], 0, ',', '.') }}
+                                                </strong>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
 
@@ -441,63 +492,35 @@
                                         <div class="mini-cost-title">
                                             <span>2. Bahan Kemasan</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;">Packaging</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Packaging</span>
                                     </div>
                                     <div class="mini-cost-list">
-                                        <div class="mini-cost-row">
-                                            <span>Karton Baru:</span>
-                                            <strong>
-                                                @if(!empty($d['karton_baru_qty']) && $d['karton_baru_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-right: 0.2rem;">{{ number_format($d['karton_baru_qty'], 0, ',', '.') }} Pcs &bull;</span>
-                                                @endif
-                                                Rp {{ number_format($d['karton_baru_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Karton Bekas:</span>
-                                            <strong>
-                                                @if(!empty($d['karton_bekas_qty']) && $d['karton_bekas_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-right: 0.2rem;">{{ number_format($d['karton_bekas_qty'], 0, ',', '.') }} Pcs &bull;</span>
-                                                @endif
-                                                Rp {{ number_format($d['karton_bekas_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Plastik HD 90x100:</span>
-                                            <strong>
-                                                @if(!empty($d['plastik_hd_qty']) && $d['plastik_hd_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-right: 0.2rem;">{{ number_format($d['plastik_hd_qty'], 0, ',', '.') }} Lbr &bull;</span>
-                                                @endif
-                                                Rp {{ number_format($d['plastik_hd_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Lakban Besar:</span>
-                                            <strong>
-                                                @if(!empty($d['lakban_besar_qty']) && $d['lakban_besar_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-right: 0.2rem;">{{ number_format($d['lakban_besar_qty'], 0, ',', '.') }} Roll &bull;</span>
-                                                @endif
-                                                Rp {{ number_format($d['lakban_besar_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Lakban Kecil:</span>
-                                            <strong>
-                                                @if(!empty($d['lakban_kecil_qty']) && $d['lakban_kecil_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-right: 0.2rem;">{{ number_format($d['lakban_kecil_qty'], 0, ',', '.') }} Roll &bull;</span>
-                                                @endif
-                                                Rp {{ number_format($d['lakban_kecil_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Tali Rafia:</span>
-                                            <strong>
-                                                @if(!empty($d['tali_rafia_qty']) && $d['tali_rafia_qty'] > 0)
-                                                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-right: 0.2rem;">{{ number_format($d['tali_rafia_qty'], 0, ',', '.') }} Roll &bull;</span>
-                                                @endif
-                                                Rp {{ number_format($d['tali_rafia_nilai'], 0, ',', '.') }}
-                                            </strong>
-                                        </div>
+                                        @php
+                                            $kemasanRows = [
+                                                ['label' => 'Karton Baru', 'qty' => (float) ($d['karton_baru_qty'] ?? 0), 'unit' => 'Pcs', 'nilai' => (float) ($d['karton_baru_nilai'] ?? 0)],
+                                                ['label' => 'Karton Bekas', 'qty' => (float) ($d['karton_bekas_qty'] ?? 0), 'unit' => 'Pcs', 'nilai' => (float) ($d['karton_bekas_nilai'] ?? 0)],
+                                                ['label' => 'Plastik HD 90x100', 'qty' => (float) ($d['plastik_hd_qty'] ?? 0), 'unit' => 'Kg/Lbr', 'nilai' => (float) ($d['plastik_hd_nilai'] ?? 0)],
+                                                ['label' => 'Lakban Besar', 'qty' => (float) ($d['lakban_besar_qty'] ?? 0), 'unit' => 'Roll', 'nilai' => (float) ($d['lakban_besar_nilai'] ?? 0)],
+                                                ['label' => 'Lakban Kecil', 'qty' => (float) ($d['lakban_kecil_qty'] ?? 0), 'unit' => 'Roll', 'nilai' => (float) ($d['lakban_kecil_nilai'] ?? 0)],
+                                                ['label' => 'Tali Rafia', 'qty' => (float) ($d['tali_rafia_qty'] ?? 0), 'unit' => 'Roll', 'nilai' => (float) ($d['tali_rafia_nilai'] ?? 0)],
+                                            ];
+                                            $activeKemasanRows = array_filter($kemasanRows, fn($kr) => $kr['qty'] > 0 || $kr['nilai'] > 0);
+                                        @endphp
+                                        @forelse($activeKemasanRows as $kr)
+                                            <div class="mini-cost-row">
+                                                <span>{{ $kr['label'] }}:</span>
+                                                <strong>
+                                                    @if($kr['qty'] > 0)
+                                                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-right: 0.2rem;">{{ number_format($kr['qty'], 0, ',', '.') }} {{ $kr['unit'] }} &bull;</span>
+                                                    @endif
+                                                    Rp {{ number_format($kr['nilai'], 0, ',', '.') }}
+                                                </strong>
+                                            </div>
+                                        @empty
+                                            <div style="font-size: 0.75rem; color: #94a3b8; font-style: italic; padding: 0.35rem 0;">
+                                                Tidak ada pemakaian bahan kemasan pada shift ini.
+                                            </div>
+                                        @endforelse
                                     </div>
                                 </div>
 
@@ -507,7 +530,7 @@
                                         <div class="mini-cost-title">
                                             <span>3. Energi &amp; Upah Kerja</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #fefce8; color: #854d0e; border: 1px solid #fef08a;">Konversi</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Konversi</span>
                                     </div>
                                     <div class="mini-cost-list">
                                         <div class="mini-cost-row">
@@ -539,8 +562,8 @@
                                     <div class="mini-cost-list">
                                         @if(!empty($d['ifl_qty']) && $d['ifl_qty'] > 0)
                                             <div class="mini-cost-row">
-                                                <span style="color: #0369a1;">• Lini IFM (Indofood):</span>
-                                                <strong style="color: #0369a1;">{{ number_format($d['ifl_qty'], 2, ',', '.') }} kg</strong>
+                                                <span style="color: #334155;">• Lini IFM (Indofood):</span>
+                                                <strong style="color: #0f172a;">{{ number_format($d['ifl_qty'], 2, ',', '.') }} kg</strong>
                                             </div>
                                         @endif
                                         @php
@@ -590,69 +613,88 @@
                                         @endif
                                         @if(!empty($d['berko_me_qty']) && $d['berko_me_qty'] > 0)
                                             <div class="mini-cost-row">
-                                                <span style="color: #b91c1c;">• Berko Biasa:</span>
-                                                <strong style="color: #b91c1c;">{{ number_format($d['berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_biasa_persen'] ?? 0, 1) }}%)</strong>
+                                                <span style="color: #475569;">• Berko Biasa:</span>
+                                                <strong style="color: #334155;">{{ number_format($d['berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_biasa_persen'] ?? 0, 1) }}%)</strong>
                                             </div>
                                             <div class="mini-cost-row">
-                                                <span style="color: #b91c1c;">• Berko Lengket:</span>
-                                                <strong style="color: #b91c1c;">{{ number_format($d['berko_me_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_me_persen'] ?? 0, 1) }}%)</strong>
+                                                <span style="color: #475569;">• Berko Lengket:</span>
+                                                <strong style="color: #334155;">{{ number_format($d['berko_me_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_me_persen'] ?? 0, 1) }}%)</strong>
                                             </div>
                                             <div class="mini-cost-row">
-                                                <span style="color: #b91c1c; font-weight: 700;">• Total Berko:</span>
-                                                <strong style="color: #b91c1c;">{{ number_format($d['total_berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)</strong>
+                                                <span style="color: #0f172a; font-weight: 700;">• Total Berko:</span>
+                                                <strong style="color: #0f172a;">{{ number_format($d['total_berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)</strong>
                                             </div>
                                         @elseif($d['total_berko_qty'] > 0)
                                             <div class="mini-cost-row">
-                                                <span style="color: #b91c1c;">• Berko @if(!empty($d['berko_batch_no']))<small style="font-family: monospace; color: #9a3412;">(Batch: {{ $d['berko_batch_no'] }})</small>@endif:</span>
-                                                <strong style="color: #b91c1c;">{{ number_format($d['total_berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)</strong>
+                                                <span style="color: #475569;">• Berko @if(!empty($d['berko_batch_no']))<small style="font-family: monospace; color: #64748b;">(Batch: {{ $d['berko_batch_no'] }})</small>@endif:</span>
+                                                <strong style="color: #0f172a;">{{ number_format($d['total_berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)</strong>
                                             </div>
                                         @endif
 
                                         {{-- TOTAL WIP (AKUMULASI HASIL PRODUKSI) --}}
-                                        <div class="mini-cost-row" style="background: #e0f2fe; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #bae6fd; margin: 0.25rem 0;">
-                                            <span style="font-weight: 800; color: #0369a1; font-size: 0.775rem;">Total WIP (Akumulasi):</span>
-                                            <strong style="color: #0284c7; font-size: 0.9rem; font-family: monospace;">{{ number_format($d['total_wip_qty'], 2, ',', '.') }} kg</strong>
+                                        <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin: 0.25rem 0;">
+                                            <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">Total WIP (Akumulasi):</span>
+                                            <strong style="color: #0f172a; font-size: 0.875rem; font-family: monospace;">{{ number_format($d['total_wip_qty'], 2, ',', '.') }} kg</strong>
                                         </div>
 
+                                        @php
+                                            $singkongTipeCard = strtoupper((string) ($d['singkong_tipe'] ?? 'KULIT'));
+                                            $rKupasVal = isset($d['rendemen_kupas_persen']) && $d['rendemen_kupas_persen'] > 0
+                                                ? (float) $d['rendemen_kupas_persen']
+                                                : round($rendemen / 0.711, 2);
+                                        @endphp
+                                        @if($singkongTipeCard === 'KUPAS')
+                                            <div class="mini-cost-row">
+                                                <span>Rendemen Kupas:</span>
+                                                <strong style="color: #0f172a;">{{ number_format($rKupasVal, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(44-45%)</small></strong>
+                                            </div>
+                                            <div class="mini-cost-row">
+                                                <span>Setara Kulit:</span>
+                                                <strong style="color: #475569;">{{ number_format($rendemen, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(&ge;33%)</small></strong>
+                                            </div>
+                                        @elseif($singkongTipeCard === 'CAMPUR')
+                                            <div class="mini-cost-row">
+                                                <span>Rendemen Setara Kulit:</span>
+                                                <strong style="color: #0f172a;">{{ number_format($rendemen, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(&ge;33%)</small></strong>
+                                            </div>
+                                            <div class="mini-cost-row">
+                                                <span>Setara Kupas:</span>
+                                                <strong style="color: #475569;">{{ number_format($rKupasVal, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(44-45%)</small></strong>
+                                            </div>
+                                        @else
+                                            <div class="mini-cost-row">
+                                                <span>Rendemen Kulit:</span>
+                                                <strong style="color: #0f172a;">{{ number_format($rendemen, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(&ge;33%)</small></strong>
+                                            </div>
+                                        @endif
+                                        <div class="mini-cost-divider" style="background: #e2e8f0;"></div>
                                         <div class="mini-cost-row">
-                                            @php
-                                                $rKupasVal = round($rendemen / 0.711, 2);
-                                            @endphp
-                                            <span>Rendemen Kulit:</span>
-                                            <strong style="color: {{ $rBadgeColor }};">{{ number_format($rendemen, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(&ge;33%)</small></strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Setara Kupas:</span>
-                                            <strong style="color: #0284c7;">{{ number_format($rKupasVal, 2, ',', '.') }}% <small style="font-size: 0.65rem; color: #64748b;">(44-45%)</small></strong>
-                                        </div>
-                                        <div class="mini-cost-divider" style="background: #fde047;"></div>
-                                        <div class="mini-cost-row">
-                                            <span style="font-weight: 700; color: #713f12;">Total Biaya:</span>
-                                            <strong style="color: #713f12; font-size: 0.875rem;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
+                                            <span style="font-weight: 700; color: #334155;">Total Biaya:</span>
+                                            <strong style="color: #0f172a; font-size: 0.875rem;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
                                         </div>
 
                                         @if(!empty($d['has_berko']))
-                                            {{-- MODEL 2 KOLOM BERDAMPINGAN: HPP UTAMA vs HPP BERKO --}}
+                                            {{-- MODEL 2 KOLOM BERDAMPINGAN: HPP UTAMA vs HPP BERKO (MONOKROM) --}}
                                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.35rem;">
-                                                <div style="background: #ffffff; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #bae6fd; text-align: left;">
-                                                    <div style="font-size: 0.65rem; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.02em;">HPP Utama</div>
-                                                    <div style="color: #0284c7; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
+                                                <div style="background: #f8fafc; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
+                                                    <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Utama</div>
+                                                    <div style="color: #0f172a; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
                                                         Rp {{ number_format($d['hpp_utama'], 0, ',', '.') }}
                                                     </div>
                                                     <div style="font-size: 0.6rem; color: #64748b;">/ kg WIP</div>
                                                 </div>
-                                                <div style="background: #ffffff; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #fecaca; text-align: left;">
-                                                    <div style="font-size: 0.65rem; font-weight: 800; color: #991b1b; text-transform: uppercase; letter-spacing: 0.02em;">HPP Berko</div>
-                                                    <div style="color: #dc2626; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
+                                                <div style="background: #ffffff; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
+                                                    <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Berko</div>
+                                                    <div style="color: #334155; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
                                                         Rp {{ number_format($d['hpp_berko'], 0, ',', '.') }}
                                                     </div>
                                                     <div style="font-size: 0.6rem; color: #64748b;">/ kg Sampingan</div>
                                                 </div>
                                             </div>
                                         @else
-                                            <div class="mini-cost-row" style="background: #ffffff; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #fef08a; margin-top: 0.35rem;">
-                                                <span style="font-weight: 800; color: #0f172a; font-size: 0.775rem;">HPP / Kg:</span>
-                                                <strong style="color: #047857; font-size: 1rem; font-family: monospace;">Rp {{ number_format($d['hpp_per_kg'], 0, ',', '.') }}</strong>
+                                            <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin-top: 0.35rem;">
+                                                <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">HPP / Kg:</span>
+                                                <strong style="color: #0f172a; font-size: 0.95rem; font-family: monospace;">Rp {{ number_format($d['hpp_per_kg'], 0, ',', '.') }}</strong>
                                             </div>
                                         @endif
                                     </div>

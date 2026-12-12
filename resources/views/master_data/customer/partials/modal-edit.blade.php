@@ -5,17 +5,19 @@
             <h2 class="modal-title">Edit Data Customer</h2>
             <button type="button" class="modal-close" onclick="closeModal('modalEditCustomer')">&times;</button>
         </div>
-        <form id="formEditCustomer" method="POST">
+        <form id="formEditCustomer" method="POST" novalidate onsubmit="return validateCustomerForm(this)">
             @csrf
             @method('PUT')
             <div class="modal-body">
-                <div class="form-group">
-                    <label for="edit_customer_cd" class="form-label">Kode Customer <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="edit_customer_cd" name="customer_cd" class="form-control" style="text-transform: uppercase;" required>
+                <input type="hidden" id="edit_customer_cd" name="customer_cd">
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.85rem; margin-bottom: 0.9rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; border-radius: 6px;">
+                    <span style="font-size: 0.78rem; font-weight: 600; color: #64748b;">Kode Customer</span>
+                    <span id="edit_customer_cd_display" style="font-size: 0.88rem; font-weight: 800; color: #0f172a; font-family: monospace; letter-spacing: 0.02em;">-</span>
                 </div>
                 <div class="form-group">
                     <label for="edit_customer_nm" class="form-label">Nama Customer <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="edit_customer_nm" name="customer_nm" class="form-control" required>
+                    <input type="text" id="edit_customer_nm" name="customer_nm" class="form-control" data-label="Nama Customer" required>
+                    <div class="field-error-msg" style="display: none; color: #dc2626; font-size: 0.74rem; font-weight: 600; margin-top: 0.25rem;"></div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
@@ -31,15 +33,15 @@
                         </select>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="edit_wilayah" class="form-label">Wilayah / Rute (Opsional)</label>
+                        <label for="edit_wilayah" class="form-label">Wilayah / Rute</label>
                         <input type="text" id="edit_wilayah" name="wilayah" class="form-control" placeholder="Contoh: SEMARANG / CIKOKOL - TANGERANG">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="edit_kode_pelanggan" class="form-label">Kode Pelanggan (Ref Customer)</label>
-                        <input type="text" id="edit_kode_pelanggan" name="kode_pelanggan" class="form-control" placeholder="Contoh: IFM01.012007 (Opsional)">
+                        <label for="edit_kode_pelanggan" class="form-label">No. Referensi Eksternal</label>
+                        <input type="text" id="edit_kode_pelanggan" name="kode_pelanggan" class="form-control" placeholder="Contoh: IFM01.012007">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="edit_top_val" class="form-label">Terms of Payment (TOP)</label>
@@ -70,7 +72,7 @@
                         <input type="text" id="edit_customer_kontak" name="kontak_no" class="form-control">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="edit_customer_fax" class="form-label">No. Fax (Opsional)</label>
+                        <label for="edit_customer_fax" class="form-label">No. Fax</label>
                         <input type="text" id="edit_customer_fax" name="fax_no" class="form-control" placeholder="Contoh: 024-8662648">
                     </div>
                 </div>
@@ -82,7 +84,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeModal('modalEditCustomer')">Batal</button>
-                <button type="submit" class="btn btn-primary" style="font-weight: 700;">Simpan Perubahan</button>
+                <button type="submit" class="btn btn-primary" style="font-weight: 700; background: #0f172a; border-color: #0f172a;">Simpan Perubahan</button>
             </div>
         </form>
     </div>

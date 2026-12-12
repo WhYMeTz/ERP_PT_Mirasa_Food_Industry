@@ -2,14 +2,14 @@
 
 namespace App\Services\Penjualan;
 
-use App\Models\Gudang\DatPengeluaranDtl;
-use App\Models\Gudang\DatPengeluaranHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstCustomer;
 use App\Models\MasterData\MstGudang;
 use App\Models\Penjualan\DatFakturDtl;
 use App\Models\Penjualan\DatFakturHdr;
+use App\Models\Penjualan\DatPengeluaranDtl;
+use App\Models\Penjualan\DatPengeluaranHdr;
 use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
 use App\Services\Common\CodeGeneratorService;
@@ -430,7 +430,7 @@ class DirectSalesService
                 'total_qty'       => array_sum(array_column($calculatedItems, 'qty')),
                 'status_cd'       => 'TERKIRIM',
                 'catatan_txt'     => "Penyerahan barang langsung transaksi {$soNo} dari {$gudang->gudang_nm}",
-                'created_by'      => $userName ?? auth()->user()?->nama_lengkap ?? 'Kasir',
+                'created_by'      => $userName ?? auth()->user()?->name ?? 'Kasir',
                 'active_st'       => true,
                 'deleted_st'      => false,
                 'version_no'      => 1,
@@ -442,11 +442,10 @@ class DirectSalesService
                 $ketStok = "Penjualan Langsung {$soNo} (SJ: {$suratJalanNo}) Pembeli: {$namaPembeli} Gudang: {$gudang->gudang_nm}";
                 $deductions = $this->stokService->deductStockFifo(
                     gudangId: $gudangId,
-                    barangId: $item['barang_id'],
-                    qty: $item['qty'],
-                    refNo: $suratJalanNo,
-                    keterangan: $ketStok,
-                    userName: $userName ?? 'Kasir'
+                    barangId: (int) $item['barang_id'],
+                    totalQty: (float) $item['qty'],
+                    dokumenNo: $suratJalanNo,
+                    keterangan: $ketStok
                 );
 
                 if (empty($deductions)) {
@@ -462,20 +461,29 @@ class DirectSalesService
                     $item['pengeluaran_dtl_id'] = $pDtl->pengeluaran_dtl_id;
                     $pengeluaranDetails[] = $item;
                 } else {
+                    $firstPengeluaranDtlId = null;
+                    $batchNos = [];
                     foreach ($deductions as $deduct) {
+                        $deductQty = (float) ($deduct['qty_deducted'] ?? 0);
+                        $batchNo = $deduct['batch_no'] ?? '-';
                         $pDtl = DatPengeluaranDtl::create([
                             'pengeluaran_id' => $pengeluaran->pengeluaran_id,
                             'sodtl_id'       => $item['sodtl_id'],
                             'barang_id'      => $item['barang_id'],
-                            'batch_no'       => $deduct['batch_no'] ?? '-',
-                            'kirim_qty'      => $deduct['qty'],
-                            'catatan_txt'    => "Potong batch {$deduct['batch_no']}",
+                            'batch_no'       => $batchNo,
+                            'kirim_qty'      => $deductQty,
+                            'catatan_txt'    => "Potong batch {$batchNo}",
                         ]);
-                        $itemCopy = $item;
-                        $itemCopy['pengeluaran_dtl_id'] = $pDtl->pengeluaran_dtl_id;
-                        $itemCopy['batch_no'] = $deduct['batch_no'] ?? '-';
-                        $pengeluaranDetails[] = $itemCopy;
+                        if ($firstPengeluaranDtlId === null) {
+                            $firstPengeluaranDtlId = $pDtl->pengeluaran_dtl_id;
+                        }
+                        $batchNos[] = $batchNo;
                     }
+                    // Simpan 1 baris faktur per item SO agar total tidak terduplikasi saat potong lintas batch
+                    $itemCopy = $item;
+                    $itemCopy['pengeluaran_dtl_id'] = $firstPengeluaranDtlId;
+                    $itemCopy['batch_no'] = implode(', ', array_unique($batchNos));
+                    $pengeluaranDetails[] = $itemCopy;
                 }
             }
 

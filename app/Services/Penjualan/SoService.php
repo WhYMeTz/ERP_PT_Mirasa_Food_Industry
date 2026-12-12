@@ -278,7 +278,7 @@ class SoService
                 'tgl_kirim_estimasi' => $data['tgl_kirim_estimasi'] ?? null,
                 'supir_nm'           => $data['supir_nm'] ?? null,
                 'nopol_kendaraan'    => $data['nopol_kendaraan'] ?? null,
-                'status_cd'          => 'APPROVED',
+                'status_cd'          => 'PENDING_APPROVAL',
                 'catatan_txt'        => $catatanTxt,
                 'subtotal_bruto'     => $calculated['subtotal_bruto'],
                 'diskon_total'       => $calculated['diskon_total'],
@@ -288,7 +288,7 @@ class SoService
                 'ppn_persen'         => $calculated['ppn_persen'],
                 'ppn_nominal'        => $calculated['ppn_nominal'],
                 'total_tagihan'      => $calculated['total_tagihan'],
-                'created_by'         => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                'created_by'         => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
                 'active_st'          => true,
                 'deleted_st'         => false,
             ]);
@@ -326,14 +326,14 @@ class SoService
         return DB::transaction(function () use ($id, $data, $userName) {
             $header = DatSoHdr::where('so_id', $id)->firstOrFail();
 
-            if (in_array($header->status_cd, ['COMPLETED', 'CANCELLED'])) {
+            if (in_array($header->status_cd, ['COMPLETED', 'CANCELLED', 'REJECTED'])) {
                 throw new Exception("Dokumen SO dengan status {$header->status_cd} tidak dapat diubah.");
             }
 
             $calculated = $this->calculateOrderTotals($data['items'] ?? [], (float) ($data['potongan_nominal'] ?? 0));
             $catatanTxt = $this->auditHppFloorPrice($calculated['items'], $data['catatan_txt'] ?? $header->catatan_txt);
 
-            $header->update([
+            $updatePayload = [
                 'so_tgl'             => $data['so_tgl'] ?? $header->so_tgl,
                 'faktur_no'          => $data['faktur_no'] ?? $header->faktur_no,
                 'surat_jalan_no'     => $data['surat_jalan_no'] ?? $header->surat_jalan_no,
@@ -352,8 +352,15 @@ class SoService
                 'ppn_persen'         => $calculated['ppn_persen'],
                 'ppn_nominal'        => $calculated['ppn_nominal'],
                 'total_tagihan'      => $calculated['total_tagihan'],
-                'updated_by'         => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
-            ]);
+                'updated_by'         => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
+            ];
+
+            // Jika SO dalam status REVISION dan diperbarui oleh admin, otomatis diajukan ulang ke Atasan
+            if ($header->status_cd === 'REVISION') {
+                $updatePayload['status_cd'] = 'PENDING_APPROVAL';
+            }
+
+            $header->update($updatePayload);
 
             // Hapus detail lama dan ganti baru
             DatSoDtl::where('so_id', $header->so_id)->delete();
@@ -505,6 +512,10 @@ class SoService
                 throw new Exception("Dokumen SO {$header->so_no} yang telah dibatalkan tidak dapat dikirim.");
             }
 
+            if (in_array($header->status_cd, ['PENDING_APPROVAL', 'REVISION', 'REJECTED'], true)) {
+                throw new Exception("Dokumen PO Penjualan {$header->so_no} belum disetujui Atasan (status: {$header->status_cd}) sehingga belum dapat dikirim.");
+            }
+
             $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
                 ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
                 ->pluck('gudang_id')
@@ -561,7 +572,7 @@ class SoService
                 'supir_nm'           => $data['supir_nm'] ?? $header->supir_nm,
                 'nopol_kendaraan'    => $data['nopol_kendaraan'] ?? $header->nopol_kendaraan,
                 'total_terkirim_qty' => $totalPesanQty,
-                'updated_by'         => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                'updated_by'         => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
                 'version_no'         => $header->version_no + 1,
             ]);
 
@@ -609,7 +620,7 @@ class SoService
                 'status_cd'          => 'APPROVED',
                 'total_terkirim_qty' => 0,
                 'catatan_txt'        => $note,
-                'updated_by'         => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                'updated_by'         => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
                 'version_no'         => $header->version_no + 1,
             ]);
 
@@ -628,7 +639,7 @@ class SoService
             $updatePayload = [
                 'supir_nm'        => !empty($data['supir_nm']) ? $data['supir_nm'] : null,
                 'nopol_kendaraan' => !empty($data['nopol_kendaraan']) ? $data['nopol_kendaraan'] : null,
-                'updated_by'      => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                'updated_by'      => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
             ];
 
             if (!empty($data['surat_jalan_no'])) {
@@ -874,7 +885,7 @@ class SoService
                 throw new Exception("Total kuantitas barang yang diretur harus lebih besar dari 0.");
             }
 
-            $userName = $user instanceof \App\Models\User ? $user->nama_lengkap : ($user ?? auth()->user()?->nama_lengkap ?? 'System');
+            $userName = $user instanceof \App\Models\User ? ($user->name ?? $user->nama_lengkap) : ($user ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System');
 
             $returHdr = DatSoReturHdr::create([
                 'retur_no'                   => $returNo,
@@ -898,6 +909,51 @@ class SoService
             foreach ($detailsToSave as $dtlData) {
                 $dtlData['retur_id'] = $returHdr->retur_id;
                 DatSoReturDtl::create($dtlData);
+            }
+
+            // Sinkronisasi pengurangan tagihan & piutang pada Faktur Penjualan aktif jika tindakan = POTONG_TAGIHAN
+            if ($tindakanCd === 'POTONG_TAGIHAN' && $totalNilaiRetur > 0) {
+                $activeFakturs = DatFakturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->where('status_pembayaran', '!=', 'BATAL')
+                    ->orderByDesc('sisa_piutang')
+                    ->orderByDesc('faktur_id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $remainingCredit = (float) $totalNilaiRetur;
+                foreach ($activeFakturs as $fk) {
+                    if ($remainingCredit <= 0) {
+                        break;
+                    }
+                    $curTagihan = (float) $fk->total_tagihan;
+                    $deductAmt = min($curTagihan, $remainingCredit);
+                    $newTagihan = max(0, round($curTagihan - $deductAmt, 2));
+                    $curDibayar = (float) $fk->total_dibayar;
+                    $newSisa = max(0, round($newTagihan - $curDibayar, 2));
+
+                    $newStatus = $fk->status_pembayaran;
+                    if ($fk->status_pembayaran !== 'TAK_TERTAGIH') {
+                        if ($newSisa <= 0) {
+                            $newStatus = 'LUNAS';
+                        } elseif ($curDibayar > 0) {
+                            $newStatus = 'SEBAGIAN';
+                        } else {
+                            $newStatus = 'BELUM_LUNAS';
+                        }
+                    }
+
+                    $fk->update([
+                        'total_tagihan'     => $newTagihan,
+                        'sisa_piutang'      => $newSisa,
+                        'status_pembayaran' => $newStatus,
+                        'catatan_txt'       => trim(($fk->catatan_txt ? $fk->catatan_txt . "\n" : '') . "[POTONG RETUR {$returNo}]: -Rp " . number_format($deductAmt, 0, ',', '.')),
+                        'updated_by'        => $userName,
+                        'version_no'        => ($fk->version_no ?? 1) + 1,
+                    ]);
+
+                    $remainingCredit = round($remainingCredit - $deductAmt, 2);
+                }
             }
 
             // Catat ke log catatan SO
@@ -935,10 +991,24 @@ class SoService
                 }
 
                 if ($qtyMasuk > 0) {
+                    // Stok retur selalu dimasukkan ke batch RET-{so_no}; cek batch tersebut dulu sebelum fallback ke dtl->batch_no
+                    $retBatchNo = $retur->order ? ('RET-' . $retur->order->so_no) : null;
+                    $targetBatchNo = $dtl->batch_no;
+                    if ($retBatchNo) {
+                        $retBatchExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
+                            ->where('barang_id', $dtl->barang_id)
+                            ->where('batch_no', $retBatchNo)
+                            ->where('sisa_qty', '>=', $qtyMasuk)
+                            ->exists();
+                        if ($retBatchExists) {
+                            $targetBatchNo = $retBatchNo;
+                        }
+                    }
+
                     $this->stokService->deductStock(
                         gudangId: $retur->gudang_id,
                         barangId: $dtl->barang_id,
-                        batchNo: $dtl->batch_no,
+                        batchNo: $targetBatchNo,
                         qty: $qtyMasuk,
                         dokumenNo: $retur->retur_no,
                         keterangan: "Pembatalan Retur Penjualan {$retur->retur_no}: {$reason}"
@@ -946,11 +1016,48 @@ class SoService
                 }
             }
 
+            // Kembalikan nilai tagihan & piutang pada Faktur Penjualan aktif jika retur yang di-void bertipe POTONG_TAGIHAN
+            if ($retur->tindakan_cd === 'POTONG_TAGIHAN' && (float) $retur->total_nilai > 0) {
+                $targetFaktur = DatFakturHdr::where('so_id', $retur->so_id)
+                    ->where('deleted_st', false)
+                    ->where('status_pembayaran', '!=', 'BATAL')
+                    ->orderByDesc('faktur_id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($targetFaktur) {
+                    $restoreAmt = (float) $retur->total_nilai;
+                    $newTagihan = round((float) $targetFaktur->total_tagihan + $restoreAmt, 2);
+                    $curDibayar = (float) $targetFaktur->total_dibayar;
+                    $newSisa = max(0, round($newTagihan - $curDibayar, 2));
+
+                    $newStatus = $targetFaktur->status_pembayaran;
+                    if ($targetFaktur->status_pembayaran !== 'TAK_TERTAGIH') {
+                        if ($newSisa <= 0) {
+                            $newStatus = 'LUNAS';
+                        } elseif ($curDibayar > 0) {
+                            $newStatus = 'SEBAGIAN';
+                        } else {
+                            $newStatus = 'BELUM_LUNAS';
+                        }
+                    }
+
+                    $targetFaktur->update([
+                        'total_tagihan'     => $newTagihan,
+                        'sisa_piutang'      => $newSisa,
+                        'status_pembayaran' => $newStatus,
+                        'catatan_txt'       => trim(($targetFaktur->catatan_txt ? $targetFaktur->catatan_txt . "\n" : '') . "[VOID RETUR {$retur->retur_no}]: +Rp " . number_format($restoreAmt, 0, ',', '.')),
+                        'updated_by'        => $userName ?? auth()->user()?->name ?? 'System',
+                        'version_no'        => ($targetFaktur->version_no ?? 1) + 1,
+                    ]);
+                }
+            }
+
             $note = ($retur->alasan_txt ? $retur->alasan_txt . "\n" : "") . "[DIBATALKAN/VOID]: " . $reason;
             $retur->update([
                 'status_cd'   => 'VOID',
                 'alasan_txt'  => $note,
-                'updated_by'  => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                'updated_by'  => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
                 'version_no'  => $retur->version_no + 1,
             ]);
 
@@ -1110,7 +1217,7 @@ class SoService
             $header->update([
                 'status_cd'   => 'CANCELLED',
                 'catatan_txt' => $note,
-                'updated_by'  => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                'updated_by'  => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
             ]);
 
             return $header;
@@ -1129,7 +1236,7 @@ class SoService
 
         $header->update([
             'deleted_st' => true,
-            'deleted_by' => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+            'deleted_by' => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
             'deleted_at' => now(),
         ]);
     }
@@ -1294,18 +1401,34 @@ class SoService
             ->orderBy('faktur_tgl', 'asc')
             ->get();
 
-        $existingFakturNos = $unpaidFakturs->pluck('faktur_no')->filter()->toArray();
+        // Kumpulkan seluruh so_id & faktur_no yang sudah memiliki faktur aktif (termasuk yang sudah LUNAS)
+        // agar SO yang sudah difakturkan tidak terhitung ulang sebagai nota gantung.
+        $allActiveFakturs = DatFakturHdr::where('customer_id', $customerId)
+            ->where('deleted_st', false)
+            ->where('active_st', true)
+            ->where(function ($q) {
+                $q->where('status_pembayaran', '!=', 'BATAL')
+                  ->orWhereNull('status_pembayaran');
+            })
+            ->get(['so_id', 'faktur_no']);
 
-        // 3. Kumpulkan juga SO Aktif yang Belum Difakturkan tapi memiliki sisa tagihan
+        $invoicedSoIds = $allActiveFakturs->pluck('so_id')->filter()->map(fn ($id) => (int) $id)->unique()->toArray();
+        $allFakturNos = $allActiveFakturs->pluck('faktur_no')->filter()->unique()->toArray();
+
+        // 3. Kumpulkan juga SO yang SUDAH dikirim (PARTIAL/COMPLETED) tapi belum memiliki faktur aktif
+        // (SO yang belum dikirim seperti DRAFT/PENDING_APPROVAL/APPROVED belum menimbulkan piutang!)
         $unpaidSos = DatSoHdr::with(['payments.header', 'returns'])
             ->where('customer_id', $customerId)
-            ->where('status_cd', '!=', 'CANCELLED')
+            ->whereIn('status_cd', ['PARTIAL', 'COMPLETED'])
             ->where('deleted_st', false)
             ->where('active_st', true)
             ->get()
-            ->filter(function ($so) use ($existingFakturNos) {
+            ->filter(function ($so) use ($invoicedSoIds, $allFakturNos) {
+                if (in_array((int) $so->so_id, $invoicedSoIds, true)) {
+                    return false;
+                }
                 $fakturNo = $so->faktur_no;
-                return $so->sisa_tagihan > 0 && (!$fakturNo || !in_array($fakturNo, $existingFakturNos));
+                return $so->sisa_tagihan > 0 && (!$fakturNo || !in_array($fakturNo, $allFakturNos, true));
             });
 
         // 4. Normalisasi Dokumen Piutang
@@ -1604,5 +1727,112 @@ class SoService
         $result['bad_debt_invoices'] = $result['bad_debt_invoices'] ?? [];
 
         return $result;
+    }
+
+    /**
+     * Portal Atasan: Menyetujui PO Penjualan (PENDING_APPROVAL / REVISION -> APPROVED).
+     */
+    public function approveOrder(int $id, ?string $notes = null, ?string $approverName = null): DatSoHdr
+    {
+        return DB::transaction(function () use ($id, $notes, $approverName) {
+            $header = DatSoHdr::where('so_id', $id)->where('deleted_st', false)->lockForUpdate()->firstOrFail();
+
+            if (!in_array($header->status_cd, ['PENDING_APPROVAL', 'REVISION'], true)) {
+                throw new Exception("PO Penjualan {$header->so_no} tidak dapat disetujui karena berstatus {$header->status_cd}.");
+            }
+
+            $actor = $approverName ?: (auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'Pimpinan');
+            $header->update([
+                'status_cd'      => 'APPROVED',
+                'approved_by'    => $actor,
+                'approved_at'    => now(),
+                'approval_notes' => $notes ? trim($notes) : null,
+                'updated_by'     => $actor,
+            ]);
+
+            return $header->fresh(['customer', 'details.barang']);
+        });
+    }
+
+    /**
+     * Portal Atasan: Meminta revisi PO Penjualan (PENDING_APPROVAL -> REVISION).
+     */
+    public function requestRevision(int $id, string $notes, ?string $approverName = null): DatSoHdr
+    {
+        $cleanNotes = trim($notes);
+        if ($cleanNotes === '') {
+            throw new Exception('Catatan revisi wajib diisi agar admin penjualan mengetahui bagian yang harus diperbaiki.');
+        }
+
+        return DB::transaction(function () use ($id, $cleanNotes, $approverName) {
+            $header = DatSoHdr::where('so_id', $id)->where('deleted_st', false)->lockForUpdate()->firstOrFail();
+
+            if ($header->status_cd !== 'PENDING_APPROVAL') {
+                throw new Exception("PO Penjualan {$header->so_no} hanya dapat diminta revisi saat berstatus Menunggu Verifikasi.");
+            }
+
+            $actor = $approverName ?: (auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'Pimpinan');
+            $header->update([
+                'status_cd'      => 'REVISION',
+                'approved_by'    => $actor,
+                'approved_at'    => now(),
+                'approval_notes' => $cleanNotes,
+                'updated_by'     => $actor,
+            ]);
+
+            return $header->fresh(['customer', 'details.barang']);
+        });
+    }
+
+    /**
+     * Portal Atasan: Menolak PO Penjualan (PENDING_APPROVAL / REVISION -> REJECTED).
+     */
+    public function rejectOrder(int $id, string $notes, ?string $approverName = null): DatSoHdr
+    {
+        $cleanNotes = trim($notes);
+        if ($cleanNotes === '') {
+            throw new Exception('Alasan penolakan wajib diisi.');
+        }
+
+        return DB::transaction(function () use ($id, $cleanNotes, $approverName) {
+            $header = DatSoHdr::where('so_id', $id)->where('deleted_st', false)->lockForUpdate()->firstOrFail();
+
+            if (!in_array($header->status_cd, ['PENDING_APPROVAL', 'REVISION'], true)) {
+                throw new Exception("PO Penjualan {$header->so_no} tidak dapat ditolak karena berstatus {$header->status_cd}.");
+            }
+
+            $actor = $approverName ?: (auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'Pimpinan');
+            $header->update([
+                'status_cd'      => 'REJECTED',
+                'approved_by'    => $actor,
+                'approved_at'    => now(),
+                'approval_notes' => $cleanNotes,
+                'updated_by'     => $actor,
+            ]);
+
+            return $header->fresh(['customer', 'details.barang']);
+        });
+    }
+
+    /**
+     * ERP Penjualan: Mengajukan ulang PO Penjualan yang berstatus REVISION ke Atasan.
+     */
+    public function resubmitForApproval(int $id, ?string $userName = null): DatSoHdr
+    {
+        return DB::transaction(function () use ($id, $userName) {
+            $header = DatSoHdr::where('so_id', $id)->where('deleted_st', false)->lockForUpdate()->firstOrFail();
+
+            if ($header->status_cd !== 'REVISION') {
+                throw new Exception("Hanya PO Penjualan berstatus Perlu Revisi yang dapat diajukan ulang.");
+            }
+
+            $actor = $userName ?: (auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'Admin Penjualan');
+            $header->update([
+                'status_cd'  => 'PENDING_APPROVAL',
+                'updated_by' => $actor,
+            ]);
+
+            return $header->fresh();
+        });
     }
 }

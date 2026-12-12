@@ -3,14 +3,14 @@
 namespace App\Services\Penjualan;
 
 use App\Models\Gudang\DatKartuStok;
-use App\Models\Gudang\DatPengeluaranDtl;
-use App\Models\Gudang\DatPengeluaranHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstCustomer;
 use App\Models\MasterData\MstGudang;
 use App\Models\Penjualan\DatFakturDtl;
 use App\Models\Penjualan\DatFakturHdr;
+use App\Models\Penjualan\DatPengeluaranDtl;
+use App\Models\Penjualan\DatPengeluaranHdr;
 use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
 use App\Services\Common\CodeGeneratorService;
@@ -412,7 +412,7 @@ class PenjualanBahanPenolongService
                 'total_qty'       => array_sum(array_column($calculatedItems, 'qty')),
                 'status_cd'       => 'TERKIRIM',
                 'catatan_txt'     => "Penyerahan bahan penolong/bumbu {$soNo} dari {$gudang->gudang_nm}",
-                'created_by'      => $userName ?? auth()->user()?->nama_lengkap ?? 'Kasir',
+                'created_by'      => $userName ?? auth()->user()?->name ?? 'Kasir',
                 'active_st'       => true,
                 'deleted_st'      => false,
                 'version_no'      => 1,
@@ -423,11 +423,10 @@ class PenjualanBahanPenolongService
                 $ketStok = "Penjualan Bahan Penolong {$soNo} (SJ: {$suratJalanNo}) Pembeli: {$namaPembeli} Asal: {$gudang->gudang_nm}";
                 $deductions = $this->stokService->deductStockFifo(
                     gudangId: $gudangId,
-                    barangId: $item['barang_id'],
-                    qty: $item['qty'],
-                    refNo: $suratJalanNo,
-                    keterangan: $ketStok,
-                    userName: $userName ?? 'Kasir'
+                    barangId: (int) $item['barang_id'],
+                    totalQty: (float) $item['qty'],
+                    dokumenNo: $suratJalanNo,
+                    keterangan: $ketStok
                 );
 
                 if (empty($deductions)) {
@@ -442,30 +441,43 @@ class PenjualanBahanPenolongService
                     $item['pengeluaran_dtl_id'] = $pDtl->pengeluaran_dtl_id;
                     $pengeluaranDetails[] = $item;
                 } else {
+                    $firstPengeluaranDtlId = null;
+                    $batchNos = [];
                     foreach ($deductions as $deduct) {
+                        $deductQty = (float) ($deduct['qty_deducted'] ?? 0);
+                        $batchNo = $deduct['batch_no'] ?? '-';
                         $pDtl = DatPengeluaranDtl::create([
                             'pengeluaran_id' => $pengeluaran->pengeluaran_id,
                             'sodtl_id'       => $item['sodtl_id'],
                             'barang_id'      => $item['barang_id'],
-                            'batch_no'       => $deduct['batch_no'] ?? '-',
-                            'kirim_qty'      => $deduct['qty'],
-                            'catatan_txt'    => "Potong batch {$deduct['batch_no']}",
+                            'batch_no'       => $batchNo,
+                            'kirim_qty'      => $deductQty,
+                            'catatan_txt'    => "Potong batch {$batchNo}",
                         ]);
-                        $itemCopy = $item;
-                        $itemCopy['pengeluaran_dtl_id'] = $pDtl->pengeluaran_dtl_id;
-                        $itemCopy['batch_no'] = $deduct['batch_no'] ?? '-';
-                        $pengeluaranDetails[] = $itemCopy;
+                        if ($firstPengeluaranDtlId === null) {
+                            $firstPengeluaranDtlId = $pDtl->pengeluaran_dtl_id;
+                        }
+                        $batchNos[] = $batchNo;
                     }
+                    // Simpan 1 baris faktur per item SO agar total tidak terduplikasi saat potong lintas batch
+                    $itemCopy = $item;
+                    $itemCopy['pengeluaran_dtl_id'] = $firstPengeluaranDtlId;
+                    $itemCopy['batch_no'] = implode(', ', array_unique($batchNos));
+                    $pengeluaranDetails[] = $itemCopy;
                 }
             }
 
-            // 5. TAHAP 3: Terbitkan Faktur Penjualan Lunas
+            // 5. TAHAP 3: Terbitkan Faktur Penjualan (Sesuai Metode Bayar: Tunai/Transfer = LUNAS, TEMPO = BELUM_LUNAS)
+            $isTempo = strtoupper((string) $metodeBayar) === 'TEMPO';
             $faktur = DatFakturHdr::create([
                 'faktur_no'         => $fakturNo,
                 'faktur_tgl'        => $soTgl,
                 'so_id'             => $order->so_id,
                 'pengeluaran_id'    => $pengeluaran->pengeluaran_id,
                 'customer_id'       => $customerId,
+                'customer_po_no'    => 'PENJUALAN BAHAN PENOLONG',
+                'top_txt'           => $metodeBayar,
+                'ppn_tipe'          => $ppnTipe,
                 'subtotal_bruto'    => $subtotalBruto,
                 'total_diskon'      => $diskonTotal,
                 'total_potongan'    => $potonganHeader,
@@ -473,12 +485,12 @@ class PenjualanBahanPenolongService
                 'ppn_persen'        => $ppnPersen,
                 'ppn_nominal'       => $ppnNominal,
                 'total_tagihan'     => $totalTagihan,
-                'total_bayar'       => $totalTagihan,
-                'sisa_piutang'      => 0,
-                'status_pembayaran' => 'LUNAS',
+                'total_dibayar'     => $isTempo ? 0 : $totalTagihan,
+                'sisa_piutang'      => $isTempo ? $totalTagihan : 0,
+                'status_pembayaran' => $isTempo ? 'BELUM_LUNAS' : 'LUNAS',
                 'tgl_jatuh_tempo'   => $soTgl,
-                'catatan_txt'       => "Faktur Lunas Penjualan Bahan Penolong / Bumbu ({$metodeBayar})",
-                'created_by'        => $userName ?? auth()->user()?->nama_lengkap ?? 'Kasir',
+                'catatan_txt'       => "Faktur Penjualan Bahan Penolong / Bumbu ({$metodeBayar})",
+                'created_by'        => $userName ?? auth()->user()?->name ?? 'Kasir',
                 'active_st'         => true,
                 'deleted_st'        => false,
                 'version_no'        => 1,
@@ -488,18 +500,17 @@ class PenjualanBahanPenolongService
                 DatFakturDtl::create([
                     'faktur_id'          => $faktur->faktur_id,
                     'pengeluaran_dtl_id' => $pItem['pengeluaran_dtl_id'] ?? null,
+                    'sodtl_id'           => $pItem['sodtl_id'] ?? null,
                     'barang_id'          => $pItem['barang_id'],
+                    'barang_nm'          => $pItem['barang']->barang_nm ?? "Barang #{$pItem['barang_id']}",
                     'qty'                => $pItem['qty'],
+                    'satuan'             => $pItem['barang']->satuanDasar?->satuan_nm ?? 'Kg',
                     'harga_satuan'       => $pItem['harga_satuan'],
-                    'diskon_persen'      => $pItem['diskon_persen'],
                     'diskon_nominal'     => $pItem['diskon_nominal'],
-                    'potongan_nominal'   => $pItem['potongan_nominal'],
-                    'harga_netto'        => $pItem['subtotal_netto'] / ($pItem['qty'] ?: 1),
                     'subtotal_netto'     => $pItem['subtotal_netto'],
-                    'ppn_persen'         => $pItem['ppn_persen'],
                     'ppn_nominal'        => $pItem['ppn_nominal'],
-                    'subtotal_tagihan'   => $pItem['subtotal_tagihan'],
-                    'batch_no'           => $pItem['batch_no'] ?? '-',
+                    'total_nominal'      => $pItem['subtotal_tagihan'],
+                    'catatan_txt'        => $pItem['catatan_txt'] ?? null,
                 ]);
             }
 

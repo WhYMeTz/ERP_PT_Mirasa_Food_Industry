@@ -297,6 +297,29 @@ Route::middleware('auth')->group(function () {
         Route::get('po/approval-center/hasil-produksi/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalProduksiController::class, 'showFg'])
             ->name('po.approval_center.hasil_produksi_fg_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/hpp', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'index'])
+            ->name('po.approval_center.hpp');
+        Route::get('po/approval-center/hpp/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'show'])
+            ->name('po.approval_center.hpp_show')
+            ->whereNumber('id');
+        Route::get('po/approval-center/hpp/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'showFg'])
+            ->name('po.approval_center.hpp_fg_show')
+            ->whereNumber('id');
+        // PO Penjualan (Sales Order): Verifikasi Khusus Eksekutif / Atasan
+        Route::get('po/approval-center/so', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'index'])
+            ->name('po.approval_center.so');
+        Route::get('po/approval-center/so/{id}', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'show'])
+            ->name('po.approval_center.so_show')
+            ->whereNumber('id');
+        Route::post('po/approval-center/so/{id}/approve', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'approve'])
+            ->name('po.approval_center.so_approve')
+            ->whereNumber('id');
+        Route::post('po/approval-center/so/{id}/revision', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'revision'])
+            ->name('po.approval_center.so_revision')
+            ->whereNumber('id');
+        Route::post('po/approval-center/so/{id}/reject', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'reject'])
+            ->name('po.approval_center.so_reject')
+            ->whereNumber('id');
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');
@@ -651,6 +674,7 @@ Route::middleware('auth')->group(function () {
         Route::post('so/{id}/retur', [SoController::class, 'storeReturn'])->name('so.retur');
         Route::post('so/retur/{returId}/void', [SoController::class, 'voidReturn'])->name('so.retur-void');
         Route::post('so/{id}/cancel', [SoController::class, 'cancel'])->name('so.cancel');
+        Route::post('so/{id}/resubmit', [SoController::class, 'resubmit'])->name('so.resubmit');
         Route::get('so/ajax/stock-check', [SoController::class, 'ajaxStockCheck'])->name('so.ajax.stock-check');
         Route::get('so/ajax/generate-faktur-no', [SoController::class, 'ajaxGenerateFakturNo'])->name('so.ajax.generate-faktur-no');
         Route::get('so/ajax/customer-top-check', [SoController::class, 'ajaxCustomerTopCheck'])->name('so.ajax.customer-top-check');

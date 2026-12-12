@@ -1411,14 +1411,10 @@ a.btn-adjust-hpp:active {
     transform: none;
 }
 
-.line-split-tab-card.tab-lini-ifm.active {
-    border-color: #3b82f6;
-    background: #eff6ff;
-}
-
+.line-split-tab-card.tab-lini-ifm.active,
 .line-split-tab-card.tab-lini-manual.active {
-    border-color: #10b981;
-    background: #f0fdf4;
+    border-color: #0f172a;
+    background: #ffffff;
 }
 
 .tab-card-top {
@@ -1435,19 +1431,15 @@ a.btn-adjust-hpp:active {
 }
 
 .tab-card-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: #94a3b8;
     flex-shrink: 0;
 }
 
-.tab-lini-ifm .tab-card-dot {
-    background: #3b82f6;
-}
-
-.tab-lini-manual .tab-card-dot {
-    background: #10b981;
+.line-split-tab-card.active .tab-card-dot {
+    background: #0f172a;
 }
 
 .tab-card-name {
@@ -1458,20 +1450,12 @@ a.btn-adjust-hpp:active {
 
 .tab-card-active-pill {
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 700;
     padding: 0.15rem 0.5rem;
     border-radius: 4px;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-}
-
-.tab-lini-ifm .tab-card-active-pill {
-    background: #2563eb;
-    color: #ffffff;
-}
-
-.tab-lini-manual .tab-card-active-pill {
-    background: #059669;
+    background: #0f172a;
     color: #ffffff;
 }
 

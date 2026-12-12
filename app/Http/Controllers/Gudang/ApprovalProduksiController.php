@@ -136,10 +136,21 @@ class ApprovalProduksiController extends Controller
 
             $inputKg = (float) ($r->singkong_qty ?? 0);
             $kulitanKg = (float) ($r->kulitan_qty ?? 0);
+            $kupasanKg = (float) ($r->kupasan_qty ?? 0);
             $outputKg = (float) ($r->total_wip_qty ?? 0);
             $berkoKg = (float) ($r->total_berko_qty ?? 0);
-            $rendemenUtama = $inputKg > 0 ? round(($outputKg / $inputKg) * 100, 2) : (float) ($r->rendemen_persen ?? 0);
-            $rendemenKulit = $kulitanKg > 0 ? round(($outputKg / $kulitanKg) * 100, 2) : null;
+
+            $effectiveKulitKg = $kulitanKg > 0 ? $kulitanKg : $inputKg;
+            $effectiveKupasKg = ($kupasanKg > 0 && ($effectiveKulitKg <= 0 || abs($kupasanKg - ($effectiveKulitKg * 0.711)) <= 1.0))
+                ? $kupasanKg
+                : ($effectiveKulitKg > 0 ? round($effectiveKulitKg * 0.711, 4) : 0);
+
+            $isCampurRow = $kulitanKg > 0 && $kupasanKg > 0 && $inputKg > 0 && abs($inputKg - $kulitanKg) > 0.5 && abs($inputKg - $kupasanKg) > 0.5;
+            $isKupasRow = !$isCampurRow && $kupasanKg > 0 && abs($inputKg - $kupasanKg) < 0.1;
+
+            $rendemenKulit = $effectiveKulitKg > 0 ? round(($outputKg / $effectiveKulitKg) * 100, 2) : (float) ($r->rendemen_persen ?? 0);
+            $rendemenKupas = $effectiveKupasKg > 0 ? round(($outputKg / $effectiveKupasKg) * 100, 2) : $rendemenKulit;
+            $rendemenUtama = $isKupasRow ? $rendemenKupas : $rendemenKulit;
 
             return [
                 'id'              => (int) $r->produksi_id,
@@ -478,9 +489,10 @@ class ApprovalProduksiController extends Controller
             ])
             ->get();
 
-        // Resolve user names for created_by & verif_by
+        // Resolve user names for created_by, verif_by & atasan_reviewed_by
         $userIds = collect([$hdr->created_by])
             ->merge($outputs->pluck('verif_by'))
+            ->merge($outputs->pluck('atasan_reviewed_by'))
             ->filter(fn ($v) => is_numeric($v))
             ->map(fn ($v) => (int) $v)
             ->unique()
@@ -505,9 +517,16 @@ class ApprovalProduksiController extends Controller
         }
         $inputKg = (float) ($hdr->singkong_qty ?? 0);
         $kulitanKg = (float) ($hdr->kulitan_qty ?? 0);
+        $kupasanKg = (float) ($hdr->kupasan_qty ?? 0);
         $berkoKg = (float) ($hdr->total_berko_qty ?? 0);
-        $rendemenKupas = $inputKg > 0 ? round(($totalSetor / $inputKg) * 100, 2) : (float) ($hdr->rendemen_persen ?? 0);
-        $rendemenKulit = $kulitanKg > 0 ? round(($totalSetor / $kulitanKg) * 100, 2) : null;
+
+        $effectiveKulitKg = $kulitanKg > 0 ? $kulitanKg : $inputKg;
+        $effectiveKupasKg = ($kupasanKg > 0 && ($effectiveKulitKg <= 0 || abs($kupasanKg - ($effectiveKulitKg * 0.711)) <= 1.0))
+            ? $kupasanKg
+            : ($effectiveKulitKg > 0 ? round($effectiveKulitKg * 0.711, 4) : 0);
+
+        $rendemenKulit = $effectiveKulitKg > 0 ? round(($totalSetor / $effectiveKulitKg) * 100, 2) : (float) ($hdr->rendemen_persen ?? 0);
+        $rendemenKupas = $effectiveKupasKg > 0 ? round(($totalSetor / $effectiveKupasKg) * 100, 2) : $rendemenKulit;
 
         $verifiedRows = $outputs->filter(fn ($d) => in_array(strtoupper((string) $d->verif_status), ['VERIFIED', 'TERVERIFIKASI'], true));
         $revisiRows = $outputs->filter(fn ($d) => strtoupper((string) $d->verif_status) === 'REVISI');
@@ -562,6 +581,10 @@ class ApprovalProduksiController extends Controller
                 'verif_by'        => $resolveUser($d->verif_by),
                 'verif_at'        => $d->verif_at ? Carbon::parse($d->verif_at)->format('d/m/Y H:i') : null,
                 'verif_catatan'   => (string) ($d->verif_catatan ?: ''),
+                'atasan_reviewed' => (bool) ($d->atasan_reviewed_st ?? false),
+                'atasan_by'       => $resolveUser($d->atasan_reviewed_by ?? null),
+                'atasan_at'       => !empty($d->atasan_reviewed_at) ? Carbon::parse($d->atasan_reviewed_at)->format('d/m/Y H:i') : null,
+                'atasan_catatan'  => (string) ($d->atasan_catatan ?? ''),
             ];
         })->values();
 
@@ -588,6 +611,30 @@ class ApprovalProduksiController extends Controller
                 ->get();
         }
 
+        $hasKulitMat = false;
+        $hasKupasMat = false;
+        foreach ($materials as $m) {
+            $mNm = strtoupper((string) ($m->barang_nm ?? ''));
+            $mCd = strtoupper((string) ($m->barang_cd ?? ''));
+            if (str_contains($mNm, 'SINGKONG') || str_starts_with($mCd, 'BB-SK') || str_starts_with($mCd, 'BRG-RAW')) {
+                if (str_contains($mNm, 'KUPAS') || $mCd === 'BB-SK001') {
+                    $hasKupasMat = true;
+                } else {
+                    $hasKulitMat = true;
+                }
+            }
+        }
+        if ($hasKulitMat && $hasKupasMat) {
+            $singkongTipe = 'CAMPUR';
+        } elseif ($hasKupasMat) {
+            $singkongTipe = 'KUPAS';
+        } elseif ($hasKulitMat) {
+            $singkongTipe = 'KULIT';
+        } else {
+            $isCampurFb = $kulitanKg > 0 && $kupasanKg > 0 && $inputKg > 0 && abs($inputKg - $kulitanKg) > 0.5 && abs($inputKg - $kupasanKg) > 0.5;
+            $singkongTipe = $isCampurFb ? 'CAMPUR' : ($kupasanKg > 0 && abs($inputKg - $kupasanKg) < 0.1 ? 'KUPAS' : 'KULIT');
+        }
+
         return view('approval.produksi.show-wip', compact(
             'hdr',
             'creatorName',
@@ -597,6 +644,7 @@ class ApprovalProduksiController extends Controller
             'berkoKg',
             'rendemenKupas',
             'rendemenKulit',
+            'singkongTipe',
             'overallVerif',
             'totalTerimaGudang',
             'hasAnyTerima',
@@ -651,7 +699,7 @@ class ApprovalProduksiController extends Controller
             ])
             ->get();
 
-        $userIds = collect([$hdr->created_by, $hdr->verif_by])
+        $userIds = collect([$hdr->created_by, $hdr->verif_by, $hdr->atasan_reviewed_by ?? null])
             ->filter(fn ($v) => is_numeric($v))
             ->map(fn ($v) => (int) $v)
             ->unique()
@@ -670,6 +718,10 @@ class ApprovalProduksiController extends Controller
 
         $creatorName = $resolveUser($hdr->created_by);
         $verifByName = $resolveUser($hdr->verif_by);
+        $atasanReviewed = (bool) ($hdr->atasan_reviewed_st ?? false);
+        $atasanByName = $resolveUser($hdr->atasan_reviewed_by ?? null);
+        $atasanAtFmt = !empty($hdr->atasan_reviewed_at) ? Carbon::parse($hdr->atasan_reviewed_at)->format('d/m/Y H:i') : null;
+        $atasanCatatan = (string) ($hdr->atasan_catatan ?? '');
 
         $rawV = strtoupper((string) ($hdr->verif_status ?: 'PENDING'));
         $verifStatus = in_array($rawV, ['VERIFIED', 'TERVERIFIKASI'], true)
@@ -686,6 +738,10 @@ class ApprovalProduksiController extends Controller
             'materials',
             'creatorName',
             'verifByName',
+            'atasanReviewed',
+            'atasanByName',
+            'atasanAtFmt',
+            'atasanCatatan',
             'verifStatus',
             'setorKtn',
             'setorPcs',

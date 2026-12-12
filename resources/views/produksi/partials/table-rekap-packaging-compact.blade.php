@@ -9,7 +9,7 @@
                     Buku Jurnal Pengemasan Harian
                 </span>
             </div>
-            <span style="font-size: 0.725rem; background: #f0fdf4; color: #166534; padding: 0.2rem 0.55rem; border-radius: 4px; font-weight: 700; border: 1px solid #bbf7d0;">
+            <span style="font-size: 0.725rem; background: #f1f5f9; color: #334155; padding: 0.2rem 0.55rem; border-radius: 4px; font-weight: 700; border: 1px solid #cbd5e1;">
                 {{ $report['count'] }} Hari Kerja &bull; {{ $report['total_dokumen'] }} Dokumen PCK
             </span>
         </div>
@@ -31,15 +31,15 @@
     <table class="table-compact-hpp">
         <thead>
             <tr>
-                <th style="width: 13%;">Tanggal &amp; Hari</th>
-                <th style="width: 17%;">Target Produk &amp; Batch FG</th>
-                <th style="width: 12%; text-align: right;">Biaya Curah WIP</th>
-                <th style="width: 12%; text-align: right;">Biaya Kemasan</th>
-                <th style="width: 10%; text-align: right;">Upah Packing</th>
-                <th style="width: 13%; text-align: right;">Total Biaya Kemas</th>
-                <th style="width: 9%; text-align: center;">Hasil (FG)</th>
-                <th style="width: 11%; text-align: right;">HPP / Karton</th>
-                <th style="width: 6%; text-align: center;">Audit</th>
+                <th style="width: 11%;">Tanggal &amp; Hari</th>
+                <th style="width: 15%;">Target Produk &amp; Batch FG</th>
+                <th style="width: 10%; text-align: right;">Biaya Curah WIP</th>
+                <th style="width: 10%; text-align: right;">Biaya Kemasan</th>
+                <th style="width: 9%; text-align: right;">Upah Packing</th>
+                <th style="width: 12%; text-align: right;">Total Biaya Kemas</th>
+                <th style="width: 8%; text-align: center;">Hasil (FG)</th>
+                <th style="width: 10%; text-align: right;">HPP / Karton</th>
+                <th style="width: 8%; text-align: center;">Rincian</th>
                 <th style="width: 7%; text-align: center;">Aksi</th>
             </tr>
         </thead>
@@ -80,7 +80,7 @@
                                 @endif
                                 <a href="{{ route('produksi.packaging.hpp.create') }}" 
                                    class="btn btn-primary" 
-                                   style="font-size: 0.8rem; font-weight: 700; padding: 0.45rem 0.95rem; border-radius: 6px; background: #059669; border: 1px solid #047857; color: #ffffff; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;">
+                                   style="font-size: 0.8rem; font-weight: 700; padding: 0.45rem 0.95rem; border-radius: 6px; background: #0f172a; border: 1px solid #0f172a; color: #ffffff; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                                     <span>Kalkulasi HPP Kemas</span>
                                 </a>
@@ -119,7 +119,7 @@
                                 {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
                             </div>
                             <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem;">
-                                <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 3px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
+                                <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; white-space: nowrap;">
                                     {{ $d['count_dokumen'] }} Dokumen
                                 </span>
                                 <span style="font-size: 0.7rem; color: #64748b;">
@@ -211,14 +211,14 @@
                             </div>
                         </td>
 
-                        {{-- Tombol Expand Accordion Audit --}}
+                        {{-- Tombol Expand Accordion Rincian --}}
                         <td style="text-align: center;">
                             <button type="button" 
                                     class="btn-accordion-toggle" 
                                     id="btn-accordion-{{ $d['day'] }}"
                                     onclick="toggleCostAccordion({{ $d['day'] }}, this)" 
-                                    title="Tampilkan rincian audit komponen biaya akuntansi pengemasan">
-                                <span>Audit</span>
+                                    title="Tampilkan rincian cepat komponen biaya pengemasan">
+                                <span>Rincian</span>
                                 <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
                         </td>
@@ -236,12 +236,8 @@
                                 </button>
                                 <div id="{{ $pckMenuId }}" class="action-dropdown-menu">
                                     <a href="{{ route('produksi.packaging.show-hpp', $d['primary_pack_id']) }}" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>Lihat Lembar HPP Kemas</span>
-                                    </a>
-                                    <a href="{{ route('produksi.packaging.show', $d['primary_pack_id']) }}" class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        <span>Lihat Bukti Fisik Kemas</span>
+                                        <span>Lihat Lembar HPP Kemas</span>
                                     </a>
                                     @if(!empty($d['primary_produksi_id']))
                                         <a href="{{ route('produksi.packaging.hpp.terpadu', $d['primary_pack_id']) }}" class="action-dropdown-item">
@@ -469,14 +465,17 @@
                     </tr>
                     @else
                         {{-- 3. BARIS OPERASIONAL FISIK TERCATAT, LEMBAR HPP BELUM DIFINALISASI FINANCE --}}
-                        <tr class="main-data-row" style="background: #fffdf5; border-bottom: 1px solid #fef3c7;">
+                        @php
+                            $pckPabrikBadge = str_contains(strtoupper((string) ($d['primary_pack_no'] ?? '')), 'BMB') ? 'BMB' : 'MFI';
+                        @endphp
+                        <tr class="main-data-row" data-hpp-state="pending" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                             {{-- Tanggal & Hari --}}
                             <td>
                                 <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
                                     {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
                                 </div>
-                                <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem;">
-                                    <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 3px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
+                                <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem; flex-wrap: wrap;">
+                                    <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; white-space: nowrap;">
                                         {{ $d['count_dokumen'] }} Dokumen
                                     </span>
                                     <span style="font-size: 0.7rem; color: #64748b;">
@@ -485,27 +484,25 @@
                                 </div>
                             </td>
 
-                            {{-- Pesan Status Informatif: Hasil pengemasan belum dilakukan finalisasi HPP (Colspan 8) --}}
+                            {{-- Pesan Status: Hasil pengemasan belum dilakukan finalisasi HPP (Colspan 8) --}}
                             <td colspan="8" style="padding: 0.65rem 0.85rem; vertical-align: middle;">
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
-                                    <div style="display: flex; align-items: center; gap: 0.6rem;">
-                                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.8rem; font-weight: 800; flex-shrink: 0; border: 1px solid #fde68a;">
-                                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2"/></svg>
-                                        </span>
-                                        <div>
-                                            <div style="font-size: 0.825rem; font-weight: 700; color: #92400e;">
-                                                Hasil pengemasan fisik tercatat (Dokumen #{{ $d['primary_pack_no'] }} &bull; {{ $d['primary_product_nm'] }}), belum dilakukan penarikan &amp; finalisasi HPP.
-                                            </div>
-                                            <div style="font-size: 0.725rem; color: #b45309; margin-top: 2px;">
-                                                Data biaya dan HPP akan muncul di tabel ini setelah dilakukan penarikan data dan perhitungan HPP.
-                                            </div>
+                                    <div>
+                                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                            <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.38rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">{{ $pckPabrikBadge }}</span>
+                                            <span style="font-size: 0.8rem; font-weight: 600; color: #0f172a;">
+                                                {{ $d['primary_pack_no'] }} &bull; {{ $d['primary_product_nm'] }}
+                                            </span>
+                                        </div>
+                                        <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
+                                            Pengemasan fisik tercatat, belum difinalisasi HPP.
                                         </div>
                                     </div>
                                     <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $d['primary_pack_id']]) }}" 
                                        class="btn-tarik-finalisasi-hpp btn-loading-trigger"
-                                       style="font-size: 0.75rem; font-weight: 700; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0.35rem 0.75rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; transition: all 0.15s ease;">
+                                       style="font-size: 0.725rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.32rem 0.75rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
                                         <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        <span>Tarik &amp; Finalisasi HPP</span>
+                                        <span>Kalkulasi HPP</span>
                                     </a>
                                 </div>
                             </td>
@@ -520,9 +517,9 @@
                                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
                                 <div id="{{ $pendingMenuId }}" class="action-dropdown-menu">
-                                    <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $d['primary_pack_id']]) }}" class="action-dropdown-item btn-loading-trigger" style="color: #0284c7; font-weight: 700; background: #f0f9ff;">
+                                    <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $d['primary_pack_id']]) }}" class="action-dropdown-item btn-loading-trigger" style="color: #0f172a; font-weight: 700; background: #f8fafc;">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        <span>Tarik &amp; Finalisasi HPP</span>
+                                        <span>Kalkulasi HPP</span>
                                     </a>
                                     <a href="{{ route('produksi.packaging.show', $d['primary_pack_id']) }}" class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -541,20 +538,24 @@
                     @php
                         $isToday = $d['date'] === date('Y-m-d');
                     @endphp
-                    <tr style="background: {{ $isToday ? '#f0f9ff' : '#fbfcfd' }}; color: {{ $isToday ? '#0369a1' : '#94a3b8' }};">
+                    <tr style="background: {{ $isToday ? '#f8fafc' : '#fbfcfd' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }};">
                         <td>
-                            <div style="display: flex; align-items: center; gap: 0.35rem;">
-                                <span style="font-weight: {{ $isToday ? '700' : '600' }}; color: {{ $isToday ? '#0369a1' : '#94a3b8' }}; font-size: 0.8rem;">
+                            <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                                <span style="font-weight: {{ $isToday ? '700' : '600' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }}; font-size: 0.8rem; white-space: nowrap;">
                                     {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
                                 </span>
                                 @if($isToday)
-                                    <span style="font-size: 0.65rem; background: #e0f2fe; color: #0284c7; padding: 1px 5px; border-radius: 4px; font-weight: 700; border: 1px solid #bae6fd;">Hari Ini</span>
+                                    <span style="font-size: 0.625rem; background: #0f172a; color: #ffffff; padding: 1px 6px; border-radius: 4px; font-weight: 700; white-space: nowrap;">Hari Ini</span>
                                 @endif
                             </div>
-                            <span style="font-size: 0.685rem; color: #cbd5e1;">Tgl {{ $d['day'] }}</span>
+                            <span style="font-size: 0.685rem; color: #94a3b8;">Tgl {{ $d['day'] }}</span>
                         </td>
-                        <td colspan="7" style="text-align: center; font-size: 0.775rem; color: {{ $isToday ? '#0284c7' : '#94a3b8' }}; font-style: italic;">
-                            {{ $isToday ? 'Hari ini belum ada jadwal proses pengemasan' : '&mdash; Tidak ada jadwal proses pengemasan &mdash;' }}
+                        <td colspan="7" style="text-align: center; font-size: 0.775rem; color: {{ $isToday ? '#475569' : '#94a3b8' }}; font-style: italic;">
+                            @if($isToday)
+                                Hari ini belum ada jadwal proses pengemasan
+                            @else
+                                &mdash; Tidak ada jadwal proses pengemasan &mdash;
+                            @endif
                         </td>
                         <td style="text-align: center; color: #cbd5e1;">-</td>
                         <td style="text-align: center; color: #cbd5e1;">-</td>

@@ -7,6 +7,34 @@
 let currentPackagingData = null;
 
 document.addEventListener('DOMContentLoaded', function () {
+    // Hilangkan angka 0 otomatis saat fokus/ketik pada input angka agar tidak menjadi "04"
+    document.addEventListener('focusin', function (e) {
+        const el = e.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
+            if (el.value === '0') {
+                el.value = '';
+            }
+        }
+    });
+
+    document.addEventListener('input', function (e) {
+        const el = e.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
+            if (/^0+\d/.test(el.value)) {
+                el.value = el.value.replace(/^0+(?=\d)/, '');
+            }
+        }
+    });
+
+    document.addEventListener('focusout', function (e) {
+        const el = e.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
+            if (el.value.trim() === '') {
+                el.value = '0';
+            }
+        }
+    });
+
     const selectPack = document.getElementById('pack_id');
     if (selectPack && selectPack.value) {
         onPackagingSelectChange(selectPack.value);
@@ -143,6 +171,35 @@ function renderPackagingData(data) {
     let wipHtml = '';
     if (data.wip_items && data.wip_items.length > 0) {
         data.wip_items.forEach((item, idx) => {
+            const hargaWip = Number(item.harga_satuan) || 0;
+            const isWipLocked = hargaWip > 0;
+            const subtotalWip = Math.round(Number(item.subtotal) || (Number(item.qty_aktual) * hargaWip));
+            const wipPriceCell = isWipLocked
+                ? `
+                    <span style="font-family: ui-monospace, monospace; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                        Rp ${hargaWip.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})}
+                    </span>
+                    <input type="hidden"
+                           name="wip_items[${item.packdtl_id}][harga_satuan]"
+                           id="wip_harga_${item.packdtl_id}"
+                           value="${item.harga_satuan}"
+                           data-qty="${item.qty_aktual}"
+                           data-id="${item.packdtl_id}">
+                  `
+                : `
+                    <div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
+                        <span class="prefix-rp">Rp</span>
+                        <input type="number" step="any" min="0"
+                               name="wip_items[${item.packdtl_id}][harga_satuan]"
+                               id="wip_harga_${item.packdtl_id}"
+                               class="hpp-input text-right"
+                               value="${item.harga_satuan}"
+                               data-qty="${item.qty_aktual}"
+                               data-id="${item.packdtl_id}"
+                               oninput="onWipPriceChange(this)">
+                    </div>
+                  `;
+
             wipHtml += `
                 <tr>
                     <td style="text-align: center;">${idx + 1}</td>
@@ -150,24 +207,14 @@ function renderPackagingData(data) {
                         <strong style="color: #0f172a;">${item.barang_nm}</strong>
                         <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${item.barang_cd} &bull; Batch: ${item.batch_no}</div>
                     </td>
-                    <td style="text-align: right; font-weight: 700;">
+                    <td style="text-align: right; font-weight: 700; white-space: nowrap;">
                         ${Number(item.qty_aktual).toLocaleString('id-ID', {minimumFractionDigits: 1, maximumFractionDigits: 2})} kg
                     </td>
                     <td style="text-align: right;">
-                        <div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
-                            <span class="prefix-rp">Rp</span>
-                            <input type="number" step="any" min="0" 
-                                   name="wip_items[${item.packdtl_id}][harga_satuan]" 
-                                   id="wip_harga_${item.packdtl_id}" 
-                                   class="hpp-input text-right" 
-                                   value="${item.harga_satuan}" 
-                                   data-qty="${item.qty_aktual}" 
-                                   data-id="${item.packdtl_id}" 
-                                   oninput="onWipPriceChange(this)">
-                        </div>
+                        ${wipPriceCell}
                     </td>
-                    <td style="text-align: right; font-weight: 800; color: #0f172a;" id="wip_subtotal_${item.packdtl_id}">
-                        Rp ${Number(item.subtotal).toLocaleString('id-ID')}
+                    <td style="text-align: right; font-weight: 800; color: #0f172a; white-space: nowrap;" id="wip_subtotal_${item.packdtl_id}">
+                        Rp ${subtotalWip.toLocaleString('id-ID')}
                     </td>
                     <td style="text-align: center;">
                         <span class="pck-hpp-badge">
@@ -194,6 +241,37 @@ function renderPackagingData(data) {
     let kemasanHtml = '';
     if (data.kemasan_items && data.kemasan_items.length > 0) {
         data.kemasan_items.forEach((item, idx) => {
+            const hargaKemasan = Number(item.harga_satuan) || 0;
+            const isKemasanLocked = hargaKemasan > 0;
+            const subtotalKemasan = Math.round(Number(item.subtotal) || (Number(item.qty_aktual) * hargaKemasan));
+            const katUpper = String(item.kategori_bahan || '').toUpperCase();
+            const katLabel = katUpper === 'BUMBU' ? 'Bumbu' : 'Bahan Kemas';
+            const kemasanPriceCell = isKemasanLocked
+                ? `
+                    <span style="font-family: ui-monospace, monospace; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                        Rp ${hargaKemasan.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})}
+                    </span>
+                    <input type="hidden"
+                           name="kemasan_items[${item.packdtl_id}][harga_satuan]"
+                           id="kemasan_harga_${item.packdtl_id}"
+                           value="${item.harga_satuan}"
+                           data-qty="${item.qty_aktual}"
+                           data-id="${item.packdtl_id}">
+                  `
+                : `
+                    <div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
+                        <span class="prefix-rp">Rp</span>
+                        <input type="number" step="any" min="0"
+                               name="kemasan_items[${item.packdtl_id}][harga_satuan]"
+                               id="kemasan_harga_${item.packdtl_id}"
+                               class="hpp-input text-right"
+                               value="${item.harga_satuan}"
+                               data-qty="${item.qty_aktual}"
+                               data-id="${item.packdtl_id}"
+                               oninput="onKemasanPriceChange(this)">
+                    </div>
+                  `;
+
             kemasanHtml += `
                 <tr>
                     <td style="text-align: center;">${idx + 1}</td>
@@ -201,28 +279,18 @@ function renderPackagingData(data) {
                         <strong style="color: #0f172a;">${item.barang_nm}</strong>
                         <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${item.barang_cd} &bull; Tipe: ${item.kategori_bahan}</div>
                     </td>
-                    <td style="text-align: right; font-weight: 700;">
+                    <td style="text-align: right; font-weight: 700; white-space: nowrap;">
                         ${Number(item.qty_aktual).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})} ${item.satuan_cd}
                     </td>
                     <td style="text-align: right;">
-                        <div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
-                            <span class="prefix-rp">Rp</span>
-                            <input type="number" step="any" min="0" 
-                                   name="kemasan_items[${item.packdtl_id}][harga_satuan]" 
-                                   id="kemasan_harga_${item.packdtl_id}" 
-                                   class="hpp-input text-right" 
-                                   value="${item.harga_satuan}" 
-                                   data-qty="${item.qty_aktual}" 
-                                   data-id="${item.packdtl_id}" 
-                                   oninput="onKemasanPriceChange(this)">
-                        </div>
+                        ${kemasanPriceCell}
                     </td>
-                    <td style="text-align: right; font-weight: 800; color: #0f172a;" id="kemasan_subtotal_${item.packdtl_id}">
-                        Rp ${Number(item.subtotal).toLocaleString('id-ID')}
+                    <td style="text-align: right; font-weight: 800; color: #0f172a; white-space: nowrap;" id="kemasan_subtotal_${item.packdtl_id}">
+                        Rp ${subtotalKemasan.toLocaleString('id-ID')}
                     </td>
                     <td style="text-align: center;">
                         <span style="font-size: 0.7rem; font-weight: 600; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0;">
-                            Bahan Kemas
+                            ${katLabel}
                         </span>
                     </td>
                 </tr>

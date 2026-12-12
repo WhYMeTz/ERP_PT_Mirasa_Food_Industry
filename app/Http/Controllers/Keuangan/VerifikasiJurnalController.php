@@ -517,6 +517,8 @@ class VerifikasiJurnalController extends Controller
                     'supplier_nm'        => $hutang->supplier?->supplier_nm ?? 'Supplier',
                     'tgl_tagihan'        => $hutang->tgl_tagihan ? $hutang->tgl_tagihan->format('Y-m-d') : now()->toDateString(),
                     'total_tagihan'      => (float) $hutang->total_tagihan,
+                    'lampiran_url'       => $hutang->lampiran_path ? asset('storage/' . $hutang->lampiran_path) : null,
+                    'lampiran_name'      => $hutang->lampiran_path ? basename($hutang->lampiran_path) : null,
                     'entries'            => $entries,
                 ],
             ]);

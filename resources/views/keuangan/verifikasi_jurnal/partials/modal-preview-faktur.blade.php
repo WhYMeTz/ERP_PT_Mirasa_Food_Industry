@@ -34,6 +34,16 @@
                         <span class="vj-faktur-meta-label">Total Tagihan</span>
                         <strong id="pf_total_tagihan" class="vj-faktur-meta-val">Rp 0</strong>
                     </div>
+                    <div id="pf_lampiran_wrap">
+                        <span class="vj-faktur-meta-label">Lampiran Dokumen</span>
+                        <a id="pf_lampiran_link" href="#" target="_blank" rel="noopener" class="vj-btn vj-btn-secondary vj-btn-sm" style="display: none;">
+                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                            </svg>
+                            <span>Lihat Lampiran</span>
+                        </a>
+                        <span id="pf_lampiran_empty" class="vj-faktur-meta-sub">Tidak ada lampiran</span>
+                    </div>
                 </div>
 
                 <div class="vj-faktur-date-row">
@@ -45,8 +55,8 @@
                     <table class="vj-preview-table">
                         <thead>
                             <tr>
-                                <th style="min-width: 240px;">Akun COA</th>
-                                <th style="min-width: 200px;">Keterangan</th>
+                                <th style="width: 240px; min-width: 220px;">Akun COA</th>
+                                <th style="min-width: 360px;">Keterangan</th>
                                 <th class="text-right" style="width: 140px;">Debet (Rp)</th>
                                 <th class="text-right" style="width: 140px;">Kredit (Rp)</th>
                                 <th class="text-center" style="width: 56px;">Aksi</th>

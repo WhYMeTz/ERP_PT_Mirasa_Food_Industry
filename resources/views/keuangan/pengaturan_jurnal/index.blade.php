@@ -747,6 +747,10 @@
              ================================================================== --}}
         @php
             $gasSettings = $settingsGrouped->get('UTILITAS_GAS', collect())->keyBy('kunci');
+            $gasTemplateVal = old('settings.UTILITAS_GAS_TEMPLATE_KET', $gasSettings['UTILITAS_GAS_TEMPLATE_KET']->nilai_text ?? '{periode} ({pabrik}) - {no_faktur} - {supplier}');
+            $gasPresetStandard = '{periode} ({pabrik}) - {no_faktur} - {supplier}';
+            $gasPresetSimple = '{periode} - {supplier} ({no_faktur})';
+            $isGasCustom = ($gasTemplateVal !== $gasPresetStandard && $gasTemplateVal !== $gasPresetSimple);
 
             $gasDefs = [
                 'PEMBELIAN_AKUN_AKRUAL_GAS' => [
@@ -835,6 +839,52 @@
                 </div>
 
                 <div class="simulator-card-container">
+                    <div class="format-box-wrap">
+                        <div class="format-box-header">
+                            <span class="format-box-title">Susunan Narasi Jurnal</span>
+                            <span class="format-box-sub">Template Otomatis</span>
+                        </div>
+
+                        <div class="preset-options-list">
+                            <label class="preset-card-item {{ (!$isGasCustom && $gasTemplateVal === $gasPresetStandard) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_gas" value="{{ $gasPresetStandard }}" {{ (!$isGasCustom && $gasTemplateVal === $gasPresetStandard) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Lengkap (Rekomendasi)</div>
+                                    <div class="preset-item-desc">Periode, lokasi pabrik, nomor faktur, dan nama vendor gas.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isGasCustom && $gasTemplateVal === $gasPresetSimple) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_gas" value="{{ $gasPresetSimple }}" {{ (!$isGasCustom && $gasTemplateVal === $gasPresetSimple) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Ringkas Tagihan</div>
+                                    <div class="preset-item-desc">Periode pemakaian, nama vendor, dan nomor faktur.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ $isGasCustom ? 'selected' : '' }}">
+                                <input type="radio" name="preset_gas" value="CUSTOM" {{ $isGasCustom ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Kustom Manual</div>
+                                    <div class="preset-item-desc">Tulis kalimat bebas dengan variabel cepat.</div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="custom-input-wrap" id="customBox_UTILITAS_GAS" style="{{ $isGasCustom ? '' : 'display: none;' }}">
+                            <div class="custom-input-top">
+                                <span class="custom-input-heading">Variabel Cepat:</span>
+                                <div class="quick-chips-group">
+                                    <button type="button" class="quick-chip-btn" data-target="setting_UTILITAS_GAS_TEMPLATE_KET" data-tag="{periode}">+ Periode</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_UTILITAS_GAS_TEMPLATE_KET" data-tag="{pabrik}">+ Pabrik</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_UTILITAS_GAS_TEMPLATE_KET" data-tag="{no_faktur}">+ No Faktur</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_UTILITAS_GAS_TEMPLATE_KET" data-tag="{supplier}">+ Supplier</button>
+                                </div>
+                            </div>
+                            <input type="text" name="settings[UTILITAS_GAS_TEMPLATE_KET]" id="setting_UTILITAS_GAS_TEMPLATE_KET" class="template-text-field" value="{{ $gasTemplateVal }}" placeholder="Ketik format keterangan...">
+                        </div>
+                    </div>
+
                     <div class="voucher-slip-card">
                         <div class="voucher-card-top">
                             <div class="voucher-top-left">
@@ -846,8 +896,8 @@
 
                         <div class="voucher-card-inner">
                             <div class="voucher-narasi-container">
-                                <div class="voucher-narasi-caption">Contoh Narasi Jurnal:</div>
-                                <div class="voucher-narasi-value">Verifikasi Tagihan Gas CNG Bulanan - Periode Desember 2026</div>
+                                <div class="voucher-narasi-caption">Keterangan Narasi Jurnal:</div>
+                                <div class="voucher-narasi-value" id="preview_UTILITAS_GAS_TEMPLATE_KET">-</div>
                             </div>
 
                             <table class="voucher-ledger-table" id="slip_table_UTILITAS_GAS">

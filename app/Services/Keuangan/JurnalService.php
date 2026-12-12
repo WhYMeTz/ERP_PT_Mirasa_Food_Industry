@@ -11,6 +11,13 @@ use Illuminate\Support\Facades\DB;
 
 class JurnalService
 {
+    protected PeriodeAkuntansiService $periodeService;
+
+    public function __construct(?PeriodeAkuntansiService $periodeService = null)
+    {
+        $this->periodeService = $periodeService ?? app(PeriodeAkuntansiService::class);
+    }
+
     /**
      * Catat Transaksi Jurnal Umum Berpasangan (Double Entry)
      * 
@@ -31,6 +38,8 @@ class JurnalService
         array $entries,
         ?User $user = null
     ): DatJurnalHdr {
+        $this->periodeService->assertPeriodOpen($tglJurnal, 'pencatatan jurnal');
+
         return DB::transaction(function () use ($tipeTransaksi, $tglJurnal, $refNo, $refId, $keterangan, $entries, $user) {
             $userId = $user?->name ?? 'SYSTEM';
 
@@ -135,6 +144,9 @@ class JurnalService
         $userName = $user?->name ?? 'SYSTEM';
 
         foreach ($jurnals as $jurnal) {
+            if (!empty($jurnal->tgl_jurnal)) {
+                $this->periodeService->assertPeriodOpen((string) $jurnal->tgl_jurnal, 'pembatalan jurnal');
+            }
             foreach ($jurnal->details as $dtl) {
                 $coa = $dtl->coa;
                 if ($coa) {

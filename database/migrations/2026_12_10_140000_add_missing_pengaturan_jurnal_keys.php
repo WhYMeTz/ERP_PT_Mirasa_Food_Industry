@@ -79,6 +79,16 @@ return new class extends Migration
                 'urutan'       => 2,
             ],
             [
+                'grup'         => 'UTILITAS_GAS',
+                'kunci'        => 'UTILITAS_GAS_TEMPLATE_KET',
+                'label'        => 'Template Keterangan Jurnal Tagihan Gas (CNG)',
+                'deskripsi'    => 'Format keterangan baris jurnal tagihan gas CNG. Variabel: {periode}, {pabrik}, {no_faktur}, {supplier}.',
+                'tipe_nilai'   => 'TEXT',
+                'nilai_coa_id' => null,
+                'nilai_text'   => '{periode} ({pabrik}) - {no_faktur} - {supplier}',
+                'urutan'       => 3,
+            ],
+            [
                 'grup'         => 'PEMBELIAN',
                 'kunci'        => 'PEMBELIAN_AKUN_PPH_21',
                 'label'        => 'Potongan Pajak PPh Pasal 21 (Kredit)',
@@ -167,6 +177,7 @@ return new class extends Migration
             ->whereIn('kunci', [
                 'PEMBELIAN_AKUN_AKRUAL_GAS',
                 'UTILITAS_AKUN_SELISIH_GAS',
+                'UTILITAS_GAS_TEMPLATE_KET',
                 'PEMBELIAN_AKUN_PPH_21',
                 'PEMBELIAN_AKUN_PPH_4_2',
                 'PIUTANG_USAHA',

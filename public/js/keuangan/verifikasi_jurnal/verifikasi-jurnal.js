@@ -1300,6 +1300,20 @@ window.openFakturPreviewModal = async function (hutangId) {
         document.getElementById('pf_total_tagihan').textContent = formatRupiah(d.total_tagihan || 0);
         document.getElementById('pf_tgl_jurnal').value = d.tgl_tagihan || '';
 
+        const lampiranLink = document.getElementById('pf_lampiran_link');
+        const lampiranEmpty = document.getElementById('pf_lampiran_empty');
+        if (lampiranLink && lampiranEmpty) {
+            if (d.lampiran_url) {
+                lampiranLink.href = d.lampiran_url;
+                lampiranLink.style.display = 'inline-flex';
+                lampiranEmpty.style.display = 'none';
+            } else {
+                lampiranLink.href = '#';
+                lampiranLink.style.display = 'none';
+                lampiranEmpty.style.display = 'inline';
+            }
+        }
+
         renderFakturPreviewLines(d.entries || []);
 
         if (loadingEl) loadingEl.style.display = 'none';
@@ -1329,7 +1343,7 @@ function buildFakturPreviewRowHtml(entry, idx) {
                 </select>
             </td>
             <td>
-                <input type="text" class="vj-preview-input pf-ket-input" value="${escapeHtml(entry.keterangan || '')}">
+                <input type="text" class="vj-preview-input pf-ket-input" value="${escapeHtml(entry.keterangan || '')}" title="${escapeHtml(entry.keterangan || '')}" oninput="this.title = this.value">
             </td>
             <td>
                 <input type="number" step="1" min="0" class="vj-preview-input vj-preview-num pf-debet-input" value="${Math.round(entry.debet || 0)}" oninput="recalculateFakturPreviewTotals()">

@@ -337,6 +337,15 @@ class PengaturanJurnalService
                 'kode_akun_candidates' => ['5102'],
                 'urutan'               => 2,
             ],
+            [
+                'grup'       => 'UTILITAS_GAS',
+                'kunci'      => 'UTILITAS_GAS_TEMPLATE_KET',
+                'label'      => 'Template Keterangan Jurnal Tagihan Gas (CNG)',
+                'deskripsi'  => 'Format keterangan baris jurnal tagihan gas CNG. Variabel: {periode}, {pabrik}, {no_faktur}, {supplier}.',
+                'tipe_nilai' => 'TEXT',
+                'nilai_text' => '{periode} ({pabrik}) - {no_faktur} - {supplier}',
+                'urutan'     => 3,
+            ],
 
             // PENJUALAN & PIUTANG
             [

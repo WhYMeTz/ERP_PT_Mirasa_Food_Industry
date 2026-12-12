@@ -43,7 +43,7 @@ function initTabs() {
  * Visual Active Styling untuk Kartu Radio Preset.
  */
 function initPresetCardStyles() {
-    const radioGroups = ['preset_hpp', 'preset_fg', 'preset_ap'];
+    const radioGroups = ['preset_hpp', 'preset_fg', 'preset_ap', 'preset_gas'];
 
     radioGroups.forEach(function (groupName) {
         const radios = document.querySelectorAll('input[name="' + groupName + '"]');
@@ -132,6 +132,18 @@ function initLivePresetsAndTyping() {
                 satuan: 'kg',
                 harga: '2.400',
                 no_faktur: 'INV-202612-09'
+            }
+        },
+        {
+            inputId: 'setting_UTILITAS_GAS_TEMPLATE_KET',
+            previewId: 'preview_UTILITAS_GAS_TEMPLATE_KET',
+            customBoxId: 'customBox_UTILITAS_GAS',
+            radioName: 'preset_gas',
+            mock: {
+                periode: '2026-12',
+                pabrik: 'MFI',
+                no_faktur: 'CNG-202612-01',
+                supplier: 'PT Gas Energi Nusantara'
             }
         }
     ];

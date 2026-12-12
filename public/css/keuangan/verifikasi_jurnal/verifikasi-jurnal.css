@@ -1764,7 +1764,7 @@ a.vj-bkk-no:hover {
 }
 
 .vj-modal-lg {
-    max-width: 880px;
+    max-width: 1080px;
 }
 
 .vj-modal-header {
@@ -1924,6 +1924,11 @@ a.vj-bkk-no:hover {
     font-size: 0.78rem;
     color: #0f172a;
     background: #ffffff;
+}
+
+.pf-ket-input {
+    width: 100%;
+    min-width: 340px;
 }
 
 .vj-preview-num {

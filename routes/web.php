@@ -442,11 +442,26 @@ Route::middleware('auth')->group(function () {
             ->middleware('role:terima_view,gudang');
 
         // Retur Pembelian ke Supplier (Outbound Retur Cacat/Reject): (Berdasarkan izin 'retur_create')
-        Route::get('retur/batches', [ReturPembelianController::class, 'getBatches'])->name('retur.batches');
-        Route::get('retur/supplier-summary', [ReturPembelianController::class, 'getSupplierSummary'])->name('retur.supplier-summary');
-        Route::get('retur/non-po-grns', [ReturPembelianController::class, 'getNonPoGrns'])->name('retur.non-po-grns');
-        Route::get('retur/grn-data/{id}', [ReturPembelianController::class, 'getGrnData'])->name('retur.grn-data');
-        Route::get('retur/po-data/{poId}', [ReturPembelianController::class, 'getPoData'])->name('retur.po-data');
+        Route::get('retur/batches', [ReturPembelianController::class, 'getBatches'])
+            ->name('retur.batches')
+            ->middleware('role:retur_view,retur_create');
+        Route::get('retur/supplier-summary', [ReturPembelianController::class, 'getSupplierSummary'])
+            ->name('retur.supplier-summary')
+            ->middleware('role:retur_view,retur_create');
+        Route::get('retur/non-po-grns', [ReturPembelianController::class, 'getNonPoGrns'])
+            ->name('retur.non-po-grns')
+            ->middleware('role:retur_view,retur_create');
+        Route::get('retur/grn-data/{id}', [ReturPembelianController::class, 'getGrnData'])
+            ->name('retur.grn-data')
+            ->middleware('role:retur_view,retur_create');
+        Route::get('retur/po-data/{poId}', [ReturPembelianController::class, 'getPoData'])
+            ->name('retur.po-data')
+            ->middleware('role:retur_view,retur_create');
+        Route::get('retur/open-replace', [ReturPembelianController::class, 'getOpenReplaceReturs'])
+            ->name('retur.open_replace');
+        Route::get('retur/export', [ReturPembelianController::class, 'exportCsv'])
+            ->name('retur.export')
+            ->middleware('role:retur_view,retur_create');
         Route::get('retur/create', [ReturPembelianController::class, 'create'])
             ->name('retur.create')
             ->middleware('role:retur_create');
@@ -455,11 +470,20 @@ Route::middleware('auth')->group(function () {
             ->middleware('role:retur_create');
         Route::get('retur/{id}/berita-acara', [ReturPembelianController::class, 'beritaAcara'])
             ->name('retur.berita_acara')
-            ->middleware('role:retur_view');
+            ->middleware('role:retur_view,retur_create');
         Route::post('retur/{id}/void', [ReturPembelianController::class, 'void'])
             ->name('retur.void')
             ->middleware('role:retur_delete');
-        Route::resource('retur', ReturPembelianController::class)->only(['index', 'show'])->middleware('role:retur_view');
+        Route::post('retur/{id}/settle-refund', [ReturPembelianController::class, 'settleRefund'])
+            ->name('retur.settle-refund')
+            ->middleware('role:retur_create,hutang_create,bayar_create');
+        Route::post('retur/{id}/lampiran', [ReturPembelianController::class, 'uploadLampiran'])
+            ->name('retur.lampiran.upload')
+            ->middleware('role:retur_create');
+        Route::delete('retur/{id}/lampiran', [ReturPembelianController::class, 'deleteLampiran'])
+            ->name('retur.lampiran.delete')
+            ->middleware('role:retur_create');
+        Route::resource('retur', ReturPembelianController::class)->only(['index', 'show'])->middleware('role:retur_view,retur_create');
 
         // Barang Keluar (Pemakaian Bahan Baku / Outbound): (Berdasarkan izin 'pemakaian_create')
         Route::get('pemakaian/batches', [PemakaianController::class, 'getBatches'])->name('pemakaian.batches');

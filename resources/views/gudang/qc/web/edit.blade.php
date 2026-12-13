@@ -305,6 +305,8 @@
                         </div>
                     </div>
 
+                    @include('gudang.qc.partials.common.retur-replace-field')
+
                     <div class="qc-grid-4">
                         <div class="form-group" style="margin-bottom: 0;">
                             <label class="form-label">Nomor Surat Jalan / DO</label>

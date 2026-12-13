@@ -27,6 +27,7 @@ class DatQcInboundHdr extends Model
     protected $fillable = [
         'qc_no',
         'po_id',
+        'retur_id',
         'supplier_id',
         'gudang_id',
         'kategori_barang',
@@ -94,6 +95,11 @@ class DatQcInboundHdr extends Model
     public function po(): BelongsTo
     {
         return $this->belongsTo(DatPoHdr::class, 'po_id', 'po_id');
+    }
+
+    public function retur(): BelongsTo
+    {
+        return $this->belongsTo(DatReturHdr::class, 'retur_id', 'retur_id');
     }
 
     public function supplier(): BelongsTo

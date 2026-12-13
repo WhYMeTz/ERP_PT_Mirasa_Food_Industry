@@ -423,6 +423,8 @@
                             </select>
                         </div>
 
+                        @include('gudang.qc.partials.common.retur-replace-field')
+
                         {{-- SELECTOR ITEM BARANG DARI PO --}}
                         <input type="hidden" name="podtl_id" id="inputSelectedPodtlId" value="{{ old('podtl_id', $firstDetail?->podtl_id) }}">
                         <div id="boxPoItemsSelector" style="display: none; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 0.75rem 0.85rem; width: 100%; box-sizing: border-box;">

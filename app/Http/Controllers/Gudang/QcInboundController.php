@@ -218,7 +218,7 @@ class QcInboundController extends Controller
         // PO aktif yang siap diterima (APPROVED atau PARTIAL) yang sesuai dengan akses perusahaan akun
         $allowedGudangIds = $user->getAllowedGudangIds();
         $selectedPoId = $request->input('po_id');
-        $pos = DatPoHdr::with(['supplier', 'details.barang', 'details.qcDetails.header'])
+        $pos = DatPoHdr::with(['supplier', 'details.barang', 'details.qcDetails.header', 'details.returDetails.header'])
             ->where('deleted_st', false)
             ->whereIn('status_cd', ['APPROVED', 'PARTIAL'])
             ->when(!$user->isSuperAdmin(), function($q) use ($allowedGudangIds) {
@@ -395,7 +395,7 @@ class QcInboundController extends Controller
         $komoditas = strtoupper(trim((string) $request->input('komoditas', '')));
         $selectedPoId = $request->input('po_id');
 
-        $pos = DatPoHdr::with(['supplier', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'details.qcDetails.header'])
+        $pos = DatPoHdr::with(['supplier', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'details.qcDetails.header', 'details.returDetails.header'])
             ->where('deleted_st', false)
             ->whereIn('status_cd', ['APPROVED', 'PARTIAL'])
             ->when(!$user->isSuperAdmin(), function ($q) use ($allowedGudangIds) {
@@ -471,7 +471,7 @@ class QcInboundController extends Controller
                 $pesanQty = (float) $d->pesan_qty;
                 $terimaQty = (float) $d->terima_qty;
                 $qcTestedQty = (float) $d->qc_tested_qty;
-                $sisaBelumQc = max(0, $pesanQty - max($terimaQty, $qcTestedQty));
+                $sisaBelumQc = (float) $d->sisa_belum_qc_qty;
                 $isSelesaiQc = $sisaBelumQc <= 0 || ($terimaQty >= $pesanQty);
                 $qcStatus = $isSelesaiQc ? 'SELESAI' : ($qcTestedQty > 0 ? 'SEBAGIAN' : 'BELUM');
 
@@ -758,7 +758,7 @@ class QcInboundController extends Controller
             ->get();
 
         $allowedGudangIds = $user->getAllowedGudangIds();
-        $pos = DatPoHdr::with(['supplier', 'details.barang'])
+        $pos = DatPoHdr::with(['supplier', 'details.barang', 'details.qcDetails.header', 'details.returDetails.header'])
             ->where('deleted_st', false)
             ->where(function($q) use ($qc) {
                 $q->whereIn('status_cd', ['APPROVED', 'PARTIAL']);
@@ -1062,6 +1062,7 @@ class QcInboundController extends Controller
         $rules = [
             'supplier_id'               => 'required|exists:mst_supplier,supplier_id',
             'gudang_id'                 => 'required|exists:mst_gudang,gudang_id',
+            'retur_id'                  => 'nullable|integer|exists:dat_retur_hdr,retur_id',
             'items'                     => 'required|array|min:1',
             'items.*.barang_id'         => 'required|integer|exists:mst_barang,barang_id',
             'items.*.qty_timbang_gross' => ($isSingkong || $isMinyak || $isPlastik || $isKarton || $isBahanPenolong) ? 'required|numeric|gt:0' : 'nullable|numeric|min:0',

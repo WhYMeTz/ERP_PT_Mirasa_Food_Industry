@@ -319,6 +319,7 @@ class QcInboundService
             'supplier', 
             'gudang', 
             'po.details', 
+            'retur',
             'details.barang.satuanDasar',
             'details.poDetail',
             'pengujian2List.details.barang.satuanDasar',
@@ -635,6 +636,8 @@ class QcInboundService
             'nama_jenis'                  => $qc->nama_jenis,
             'po_id'                       => $qc->po_id,
             'po_no'                       => $qc->po?->po_no,
+            'retur_id'                    => $qc->retur_id,
+            'retur_no'                    => $qc->retur?->retur_no,
             'supplier_id'                 => $qc->supplier_id,
             'supplier_nm'                 => $qc->supplier?->supplier_nm,
             'gudang_id'                   => $qc->gudang_id,
@@ -722,7 +725,7 @@ class QcInboundService
                 return $recentDuplicate;
             }
 
-            $header = DatQcInboundHdr::create([
+            $qcPayload = [
                 'qc_no'                       => $qcNo,
                 'po_id'                       => !empty($data['po_id']) ? (int)$data['po_id'] : null,
                 'supplier_id'                 => (int) $data['supplier_id'],
@@ -764,7 +767,11 @@ class QcInboundService
                 'tgl_uji_goreng'              => ($data['status_uji_goreng'] ?? 'SELESAI') === 'SELESAI' ? now() : null,
                 'petugas_uji_goreng'          => ($data['status_uji_goreng'] ?? 'SELESAI') === 'SELESAI' ? $petugasQc : null,
                 'catatan_umum'                => !empty($data['catatan_umum']) ? trim($data['catatan_umum']) : null,
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('dat_qc_inbound_hdr', 'retur_id')) {
+                $qcPayload['retur_id'] = !empty($data['retur_id']) ? (int) $data['retur_id'] : null;
+            }
+            $header = DatQcInboundHdr::create($qcPayload);
 
             if ($formToken) {
                 \Illuminate\Support\Facades\Cache::put("qc_form_token_{$formToken}", $header->qc_id, 120);
@@ -1358,7 +1365,7 @@ class QcInboundService
             $namaRm = !empty($data['nama_jenis']) ? trim($data['nama_jenis']) : ($firstBarang?->barang_nm ?? $qc->nama_jenis);
 
             // 1. Periksa perubahan Header
-            $qc->fill([
+            $updateFill = [
                 'po_id'                       => !empty($data['po_id']) ? (int)$data['po_id'] : $qc->po_id,
                 'supplier_id'                 => !empty($data['supplier_id']) ? (int)$data['supplier_id'] : $qc->supplier_id,
                 'gudang_id'                   => !empty($data['gudang_id']) ? (int)$data['gudang_id'] : $qc->gudang_id,
@@ -1395,7 +1402,11 @@ class QcInboundService
                 'petugas_qc_nama'             => !empty($data['petugas_qc_nama']) ? trim($data['petugas_qc_nama']) : $qc->petugas_qc_nama,
                 'qc_supervisor_nama'          => !empty($data['qc_supervisor_nama']) ? trim($data['qc_supervisor_nama']) : $qc->qc_supervisor_nama,
                 'catatan_umum'                => !empty($data['catatan_umum']) ? trim($data['catatan_umum']) : $qc->catatan_umum,
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('dat_qc_inbound_hdr', 'retur_id') && array_key_exists('retur_id', $data)) {
+                $updateFill['retur_id'] = !empty($data['retur_id']) ? (int) $data['retur_id'] : null;
+            }
+            $qc->fill($updateFill);
             $isHeaderDirty = $qc->isDirty();
 
             // 2. Update Details

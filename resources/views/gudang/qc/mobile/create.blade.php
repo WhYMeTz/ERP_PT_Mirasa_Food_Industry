@@ -415,6 +415,8 @@
                         </select>
                     </div>
 
+                    @include('gudang.qc.partials.common.retur-replace-field')
+
                     <div class="form-group" style="margin-bottom: 0;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
                             <label class="form-label" style="font-weight: 700; margin: 0;">🏢 Perusahaan / Cabang Tujuan Bongkar <span style="color:#ef4444;">*</span></label>

@@ -292,17 +292,19 @@ class TerimaBarangController extends Controller
 
         $terima = $this->terimaService->getById((int)$id);
         $stockUsage = $this->terimaService->checkStockUsage($terima);
+        $replacementBillingInfo = app(\App\Services\Keuangan\HutangService::class)->getReplacementGrnBillingInfo($terima);
 
         if ($request->wantsJson()) {
             return response()->json([
-                'status'      => 'success',
-                'message'     => 'Detail penerimaan barang berhasil diambil.',
-                'data'        => $terima,
-                'stock_usage' => $stockUsage,
+                'status'                   => 'success',
+                'message'                  => 'Detail penerimaan barang berhasil diambil.',
+                'data'                     => $terima,
+                'stock_usage'              => $stockUsage,
+                'replacement_billing_info' => $replacementBillingInfo,
             ]);
         }
 
-        return view('gudang.terima.show', compact('terima', 'stockUsage'));
+        return view('gudang.terima.show', compact('terima', 'stockUsage', 'replacementBillingInfo'));
     }
 
     /**
@@ -353,6 +355,7 @@ class TerimaBarangController extends Controller
             'terima_no'        => 'required|string|max:50|unique:dat_terima_hdr,terima_no,' . $id . ',terima_id',
             'terima_tgl'       => 'required|date',
             'po_id'            => 'nullable|integer|exists:dat_po_hdr,po_id',
+            'retur_id'         => 'nullable|integer|exists:dat_retur_hdr,retur_id',
             'supplier_id'      => 'required|integer|exists:mst_supplier,supplier_id',
             'gudang_id'        => 'required|integer|exists:mst_gudang,gudang_id',
             'suratjalan_no'    => 'nullable|string|max:100',
@@ -365,6 +368,7 @@ class TerimaBarangController extends Controller
             'items'                 => 'required|array|min:1',
             'items.*.barang_id'     => 'required|integer|exists:mst_barang,barang_id',
             'items.*.podtl_id'      => 'nullable|integer|exists:dat_po_dtl,podtl_id',
+            'items.*.returdtl_id'   => 'nullable|integer|exists:dat_retur_dtl,returdtl_id',
             'items.*.batch_no'      => 'nullable|string|max:100',
             'items.*.expired_tgl'   => 'nullable|date',
             'items.*.grade_cd'      => 'nullable|string|max:20',

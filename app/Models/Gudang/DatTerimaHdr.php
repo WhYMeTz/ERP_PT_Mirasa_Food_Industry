@@ -22,6 +22,7 @@ class DatTerimaHdr extends Model
         'terima_tgl',
         'po_id',
         'qc_id',
+        'retur_id',
         'supplier_id',
         'gudang_id',
         'suratjalan_no',
@@ -81,6 +82,14 @@ class DatTerimaHdr extends Model
     public function qc(): BelongsTo
     {
         return $this->qcInbound();
+    }
+
+    /**
+     * Relasi ke Dokumen Retur Pembelian (REPLACE) jika penerimaan ini adalah barang pengganti
+     */
+    public function retur(): BelongsTo
+    {
+        return $this->belongsTo(DatReturHdr::class, 'retur_id', 'retur_id');
     }
 
 

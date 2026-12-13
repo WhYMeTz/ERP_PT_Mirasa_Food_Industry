@@ -15,6 +15,7 @@ use App\Services\Common\CodeGeneratorService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class TerimaBarangService
 {
@@ -37,7 +38,7 @@ class TerimaBarangService
         ?string $sumber = null
     ): LengthAwarePaginator
     {
-        $query = DatTerimaHdr::with(['supplier', 'gudang', 'po', 'details.barang.satuanDasar', 'qc.details', 'returs.details'])
+        $query = DatTerimaHdr::with(['supplier', 'gudang', 'po', 'retur', 'details.barang.satuanDasar', 'details.returDtl.header', 'qc.details', 'returs.details', 'returs.terimaPengganti'])
             ->where('deleted_st', false);
 
         if (is_array($gudangId)) {
@@ -110,7 +111,7 @@ class TerimaBarangService
         ?string $sumber = null
     ): LengthAwarePaginator
     {
-        $query = DatTerimaDtl::with(['header.supplier', 'header.gudang', 'header.po', 'header.qc.details', 'header.details.barang', 'header.returs.details', 'barang.jenisBarang', 'barang.satuanDasar'])
+        $query = DatTerimaDtl::with(['header.supplier', 'header.gudang', 'header.po', 'header.retur', 'header.qc.details', 'header.details.barang', 'header.returs.details', 'returDtl.header', 'barang.jenisBarang', 'barang.satuanDasar'])
             ->whereHas('header', function ($q) use ($gudangId, $tglDari, $tglSampai, $supplierId, $sumber) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
@@ -374,13 +375,18 @@ class TerimaBarangService
             'supplier',
             'gudang',
             'po',
+            'retur.penerimaan',
+            'retur.hutang',
             'qc.details',
             'details.barang.satuanDasar',
             'details.poDetail',
+            'details.returDtl.header',
             'hutangDetails.header',
             'revisiLog',
             'returs.details.barang.satuanDasar',
             'returs.gudang',
+            'returs.terimaPengganti',
+            'returs.hutang',
         ])->where('terima_id', $id)->firstOrFail();
     }
 
@@ -477,6 +483,7 @@ class TerimaBarangService
                     'barang_id'        => $barangId,
                     'podtl_id'         => !empty($item['podtl_id']) ? (int) $item['podtl_id'] : null,
                     'qcdtl_id'         => !empty($item['qcdtl_id']) ? (int) $item['qcdtl_id'] : null,
+                    'returdtl_id'      => !empty($item['returdtl_id']) ? (int) $item['returdtl_id'] : null,
                     'batch_no'         => $batchNo,
                     'expired_tgl'      => !empty($item['expired_tgl']) ? $item['expired_tgl'] : null,
                     'grade_cd'         => $itemGrade,
@@ -525,7 +532,7 @@ class TerimaBarangService
                 : (clone $terimaTglCarbon)->addDays($defaultTopHari)->toDateString();
 
             // 2. Simpan Header Penerimaan
-            $header = DatTerimaHdr::create([
+            $headerPayload = [
                 'terima_no'        => $terimaNo,
                 'terima_tgl'       => $data['terima_tgl'] ?? date('Y-m-d'),
                 'tgl_jatuh_tempo'  => $tglJatuhTempoCalc,
@@ -543,7 +550,14 @@ class TerimaBarangService
                 'ppn_persen'       => $hasPpn ? 11.00 : 0.00,
                 'ppn_nominal'      => 0.00,
                 'total_tagihan'    => $totalTagihan,
-            ]);
+            ];
+            if (Schema::hasColumn('dat_terima_hdr', 'retur_id')) {
+                $headerPayload['retur_id'] = !empty($data['retur_id']) ? (int) $data['retur_id'] : null;
+            }
+            $header = DatTerimaHdr::create($headerPayload);
+
+            $hasReturDtlCol = Schema::hasColumn('dat_terima_dtl', 'returdtl_id');
+            $returService = app(\App\Services\Gudang\ReturPembelianService::class);
 
             // 3. Loop detail item & suntik stok
             foreach ($processedItems as $row) {
@@ -562,7 +576,7 @@ class TerimaBarangService
                 }
 
                 // Simpan detail penerimaan (baik diterima maupun ditolak dicatat resmi pada dokumen GRN)
-                $dtl = DatTerimaDtl::create([
+                $dtlPayload = [
                     'terima_id'        => $header->terima_id,
                     'podtl_id'         => $row['podtl_id'],
                     'qcdtl_id'         => $row['qcdtl_id'] ?? null,
@@ -585,7 +599,11 @@ class TerimaBarangService
                     'ppn_nominal'      => $row['ppn_nominal'],
                     'subtotal_tagihan' => $row['subtotal_tagihan'],
                     'catatan_txt'      => $row['catatan_txt'],
-                ]);
+                ];
+                if ($hasReturDtlCol) {
+                    $dtlPayload['returdtl_id'] = $row['returdtl_id'] ?? null;
+                }
+                $dtl = DatTerimaDtl::create($dtlPayload);
 
                 // Suntik stok fisik & kartu stok HANYA jika kuantitas netto > 0 (barang afkir/reject tidak masuk stok)
                 $nettoQtyRow = max(0, (float) $row['terima_qty'] - (float) ($row['reject_qty'] ?? 0));
@@ -609,6 +627,12 @@ class TerimaBarangService
                             $poDtl->terima_qty = (float) $poDtl->terima_qty + $nettoQtyRow;
                             $poDtl->save();
                         }
+                    }
+
+                    if (!empty($dtl->returdtl_id)) {
+                        $returService->syncReplaceFromReturDtl((int) $dtl->returdtl_id, (float) $nettoQtyRow, (string) $terimaNo, auth()->user());
+                    } elseif (!empty($dtl->podtl_id)) {
+                        $returService->syncReplaceFromPoReceipt((int) $dtl->podtl_id, (float) $nettoQtyRow, (string) $terimaNo, auth()->user());
                     }
 
                     // Update harga beli acuan di Master Barang dengan harga terbaru
@@ -1147,6 +1171,13 @@ class TerimaBarangService
                             $poDtl->save();
                         }
                     }
+
+                    $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+                    if (!empty($dtl->returdtl_id)) {
+                        $returService->rollbackReplaceFromReturDtl((int) $dtl->returdtl_id, (float) $oldNetto, (string) $terima->terima_no, auth()->user());
+                    } elseif (!empty($dtl->podtl_id)) {
+                        $returService->rollbackReplaceFromPoReceipt((int) $dtl->podtl_id, (float) $oldNetto, (string) $terima->terima_no, auth()->user());
+                    }
                 }
             }
 
@@ -1231,6 +1262,7 @@ class TerimaBarangService
                     'barang_id'        => $barangId,
                     'podtl_id'         => !empty($item['podtl_id']) ? (int) $item['podtl_id'] : null,
                     'qcdtl_id'         => !empty($item['qcdtl_id']) ? (int) $item['qcdtl_id'] : null,
+                    'returdtl_id'      => !empty($item['returdtl_id']) ? (int) $item['returdtl_id'] : null,
                     'batch_no'         => $batchNo,
                     'expired_tgl'      => !empty($item['expired_tgl']) ? $item['expired_tgl'] : null,
                     'grade_cd'         => $itemGrade,
@@ -1270,7 +1302,7 @@ class TerimaBarangService
             $totalTagihan = round($totalSubtotalBruto, 2);
 
             // Update Header
-            $terima->update([
+            $updateHeaderPayload = [
                 'terima_no'        => !empty($data['terima_no']) ? trim($data['terima_no']) : $terima->terima_no,
                 'terima_tgl'       => $data['terima_tgl'] ?? $terima->terima_tgl,
                 'po_id'            => $poId,
@@ -1286,7 +1318,14 @@ class TerimaBarangService
                 'ppn_persen'       => $hasPpn ? 11.00 : 0.00,
                 'ppn_nominal'      => 0.00,
                 'total_tagihan'    => $totalTagihan,
-            ]);
+            ];
+            if (Schema::hasColumn('dat_terima_hdr', 'retur_id') && array_key_exists('retur_id', $data)) {
+                $updateHeaderPayload['retur_id'] = !empty($data['retur_id']) ? (int) $data['retur_id'] : null;
+            }
+            $terima->update($updateHeaderPayload);
+
+            $hasReturDtlCol = Schema::hasColumn('dat_terima_dtl', 'returdtl_id');
+            $returService = app(\App\Services\Gudang\ReturPembelianService::class);
 
             // Simpan detail baru & suntik stok baru
             foreach ($processedItems as $row) {
@@ -1303,7 +1342,7 @@ class TerimaBarangService
                     $batchNo = $batchNo ?: ('REJECT-' . date('Ymd'));
                 }
 
-                $dtl = DatTerimaDtl::create([
+                $dtlPayload = [
                     'terima_id'        => $terima->terima_id,
                     'podtl_id'         => $row['podtl_id'],
                     'qcdtl_id'         => $row['qcdtl_id'] ?? null,
@@ -1326,7 +1365,11 @@ class TerimaBarangService
                     'ppn_nominal'      => $row['ppn_nominal'],
                     'subtotal_tagihan' => $row['subtotal_tagihan'],
                     'catatan_txt'      => $row['catatan_txt'],
-                ]);
+                ];
+                if ($hasReturDtlCol) {
+                    $dtlPayload['returdtl_id'] = $row['returdtl_id'] ?? null;
+                }
+                $dtl = DatTerimaDtl::create($dtlPayload);
 
                 // Suntik stok fisik & kartu stok HANYA jika kuantitas netto > 0
                 $nettoQtyRow = max(0, (float) $row['terima_qty'] - (float) ($row['reject_qty'] ?? 0));
@@ -1350,6 +1393,12 @@ class TerimaBarangService
                             $poDtl->terima_qty = (float) $poDtl->terima_qty + $nettoQtyRow;
                             $poDtl->save();
                         }
+                    }
+
+                    if (!empty($dtl->returdtl_id)) {
+                        $returService->syncReplaceFromReturDtl((int) $dtl->returdtl_id, (float) $nettoQtyRow, (string) $terima->terima_no, auth()->user());
+                    } elseif (!empty($dtl->podtl_id)) {
+                        $returService->syncReplaceFromPoReceipt((int) $dtl->podtl_id, (float) $nettoQtyRow, (string) $terima->terima_no, auth()->user());
                     }
                 }
             }
@@ -1498,6 +1547,13 @@ class TerimaBarangService
                             $poDtl->terima_qty = max(0, (float) $poDtl->terima_qty - $dtlNetto);
                             $poDtl->save();
                         }
+                    }
+
+                    $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+                    if (!empty($dtl->returdtl_id)) {
+                        $returService->rollbackReplaceFromReturDtl((int) $dtl->returdtl_id, (float) $dtlNetto, (string) $terima->terima_no, auth()->user());
+                    } elseif (!empty($dtl->podtl_id)) {
+                        $returService->rollbackReplaceFromPoReceipt((int) $dtl->podtl_id, (float) $dtlNetto, (string) $terima->terima_no, auth()->user());
                     }
                 }
             }

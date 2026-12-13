@@ -1259,3 +1259,132 @@
     color: var(--po-slate-500);
     margin-left: 0.25rem;
 }
+
+.po-badge-retur-replace {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #94a3b8;
+    font-weight: 700;
+}
+
+.terima-replacement-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #0f172a;
+    border-radius: 12px;
+    padding: 0.875rem 1.125rem;
+    margin-bottom: 1.25rem;
+}
+
+.terima-replacement-banner-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.terima-replacement-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.terima-replacement-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.terima-replacement-code {
+    font-family: var(--po-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.terima-replacement-desc {
+    margin: 0.2rem 0 0;
+    font-size: 0.8125rem;
+    color: #475569;
+    line-height: 1.45;
+}
+
+.terima-retur-status-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+}
+
+.terima-retur-klaim-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.terima-retur-grn-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.terima-retur-grn-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: var(--po-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.terima-retur-grn-link:hover {
+    border-color: #0f172a;
+    background: #f8fafc;
+}
+
+.terima-retur-detail-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.terima-retur-detail-btn:hover {
+    border-color: #0f172a;
+    background: #f8fafc;
+}

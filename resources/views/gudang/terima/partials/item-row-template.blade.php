@@ -12,10 +12,12 @@
                 </div>
                 <div class="row-barang-hint" style="font-size: 0.68rem; margin-top: 2px; color: #64748b; display: none;"></div>
             </div>
+            <input type="hidden" name="items[__INDEX__][returdtl_id]" value="" class="item-returdtl-id">
             <input type="hidden" name="items[__INDEX__][harga_nominal]" value="0" class="item-harga">
             <input type="hidden" name="items[__INDEX__][diskon_persen]" value="0" class="item-diskon">
             <input type="hidden" name="items[__INDEX__][potongan_nominal]" value="0" class="item-potongan">
             <input type="hidden" name="items[__INDEX__][ppn_tipe]" value="NON_PPN" class="item-ppn-tipe">
+            <div class="row-retur-replace-badge" style="display: none; margin-top: 3px;"></div>
         </td>
         <td>
             <input type="text" name="items[__INDEX__][batch_no]" id="batch___INDEX__" value="" placeholder="Contoh: BC-... (ketik nomor batch faktur)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>

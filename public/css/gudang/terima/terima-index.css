@@ -1599,6 +1599,10 @@
     }
 }
 
+.terima-retur-badge-row {
+    margin-top: 0.25rem;
+}
+
 .terima-retur-badge {
     display: inline-flex;
     align-items: center;
@@ -1607,6 +1611,20 @@
     border: 1px solid #cbd5e1;
     font-size: 0.6875rem;
     font-weight: 600;
+    padding: 0.12rem 0.45rem;
+    border-radius: 9999px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.terima-retur-replace-badge {
+    display: inline-flex;
+    align-items: center;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #94a3b8;
+    font-size: 0.6875rem;
+    font-weight: 700;
     padding: 0.12rem 0.45rem;
     border-radius: 9999px;
     line-height: 1.25;

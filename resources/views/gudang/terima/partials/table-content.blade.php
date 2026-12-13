@@ -41,15 +41,28 @@
                                     <a href="{{ route('gudang.terima.show', $row->header?->terima_id) }}" class="terima-link-no">
                                         {{ $row->header?->terima_no ?? '-' }}
                                     </a>
-                                    @if ($row->header?->returs?->isNotEmpty())
+                                    @php
+                                        $itemHdr = $row->header;
+                                        $itemReturAsal = $itemHdr?->retur ?: $row->returDtl?->header;
+                                        $isPenggantiRetur = !empty($itemHdr?->retur_id) || !empty($row->returdtl_id) || $itemReturAsal !== null;
+                                    @endphp
+                                    @if ($isPenggantiRetur)
+                                        <div class="terima-retur-badge-row">
+                                            <span class="terima-retur-replace-badge" title="{{ $itemReturAsal?->retur_no ? 'Pengganti Retur: ' . $itemReturAsal->retur_no : 'Penerimaan Pengganti Retur' }}">
+                                                Pengganti Retur{{ $itemReturAsal?->retur_no ? ': ' . $itemReturAsal->retur_no : '' }}
+                                            </span>
+                                        </div>
+                                    @endif
+                                    @if ($itemHdr?->returs?->isNotEmpty())
                                         @php
-                                            $itemReturs = $row->header->returs;
+                                            $itemReturs = $itemHdr->returs;
                                             $itemReturNumbers = $itemReturs->pluck('retur_no')->filter()->implode(', ');
                                             $itemReturQty = (float) $itemReturs->flatMap(fn ($r) => $r->details)->sum('retur_qty');
+                                            $itemReturMethods = $itemReturs->pluck('tindakan_cd')->filter()->unique()->implode(', ');
                                         @endphp
-                                        <div style="margin-top: 0.25rem;">
-                                            <span class="terima-retur-badge" title="Retur: {{ $itemReturNumbers }} (Total: {{ number_format($itemReturQty, 2, ',', '.') }} {{ $satuan }})">
-                                                Ada Retur ({{ $itemReturs->count() }})
+                                        <div class="terima-retur-badge-row">
+                                            <span class="terima-retur-badge" title="Retur: {{ $itemReturNumbers }} ({{ $itemReturMethods }}) &bull; Total: {{ number_format($itemReturQty, 2, ',', '.') }} {{ $satuan }}">
+                                                Ada Retur ({{ $itemReturs->count() }})@if ($itemReturMethods) &middot; {{ $itemReturMethods }}@endif
                                             </span>
                                         </div>
                                     @endif
@@ -264,13 +277,23 @@
                                                 <a href="{{ route('gudang.terima.show', $item->terima_id) }}" class="terima-link-no">
                                                     {{ $item->terima_no }}
                                                 </a>
+                                                @php
+                                                    $hdrReturAsal = $item->retur ?: $item->details->first(fn ($d) => !empty($d->returdtl_id))?->returDtl?->header;
+                                                    $isHdrPengganti = !empty($item->retur_id) || $hdrReturAsal !== null;
+                                                @endphp
+                                                @if ($isHdrPengganti)
+                                                    <span class="terima-retur-replace-badge" title="{{ $hdrReturAsal?->retur_no ? 'Pengganti Retur: ' . $hdrReturAsal->retur_no : 'Penerimaan Pengganti Retur' }}">
+                                                        Pengganti Retur{{ $hdrReturAsal?->retur_no ? ': ' . $hdrReturAsal->retur_no : '' }}
+                                                    </span>
+                                                @endif
                                                 @if ($item->returs->isNotEmpty())
                                                     @php
                                                         $returNumbers = $item->returs->pluck('retur_no')->filter()->implode(', ');
                                                         $totalReturQty = (float) $item->returs->flatMap(fn ($r) => $r->details)->sum('retur_qty');
+                                                        $returMethods = $item->returs->pluck('tindakan_cd')->filter()->unique()->implode(', ');
                                                     @endphp
-                                                    <span class="terima-retur-badge" title="Retur: {{ $returNumbers }} (Total: {{ number_format($totalReturQty, 2, ',', '.') }} {{ $satuanUtama }})">
-                                                        Ada Retur ({{ $item->returs->count() }})
+                                                    <span class="terima-retur-badge" title="Retur: {{ $returNumbers }} ({{ $returMethods }}) &bull; Total: {{ number_format($totalReturQty, 2, ',', '.') }} {{ $satuanUtama }}">
+                                                        Ada Retur ({{ $item->returs->count() }})@if ($returMethods) &middot; {{ $returMethods }}@endif
                                                     </span>
                                                 @endif
                                                 @if ($totalHdrReject > 0)

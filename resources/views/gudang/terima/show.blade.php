@@ -44,6 +44,9 @@
         $sumAfkir = (float) $terima->details->sum('reject_qty');
         $sumNetto = max(0, $sumBruto - $sumAfkir);
         $satuanUtama = $terima->details->first()?->barang?->satuanDasar?->satuan_nm ?? 'KG';
+        $returAsal = $terima->retur ?: $terima->details->first(fn ($d) => !empty($d->returdtl_id))?->returDtl?->header;
+        $isPenggantiRetur = !empty($terima->retur_id) || $returAsal !== null;
+        $canViewRetur = Auth::user()?->isSuperAdmin() || Auth::user()?->canDo('retur_view');
 
         $returByBarangBatch = [];
         $returByBarang = [];
@@ -148,6 +151,12 @@
                     </span>
                 @endif
 
+                @if ($isPenggantiRetur)
+                    <span class="po-badge po-badge-retur-replace" title="Penerimaan Pengganti Retur{{ $returAsal?->retur_no ? ': ' . $returAsal->retur_no : '' }}">
+                        Pengganti Retur
+                    </span>
+                @endif
+
                 @if ($terima->returs->isNotEmpty())
                     <span class="po-badge po-badge-retur" title="Terdapat {{ $terima->returs->count() }} dokumen retur pembelian aktif">
                         Ada Retur ({{ $terima->returs->count() }})
@@ -248,6 +257,42 @@
             </div>
         </div>
     </div>
+
+    @if ($isPenggantiRetur)
+        <div class="terima-replacement-banner no-print">
+            <div class="terima-replacement-banner-main">
+                <div class="terima-replacement-icon">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                </div>
+                <div class="terima-replacement-content">
+                    <div class="terima-replacement-title">
+                        <span>Penerimaan Pengganti Retur (REPLACE)</span>
+                        @if ($returAsal)
+                            @if ($canViewRetur)
+                                <a href="{{ route('gudang.retur.show', $returAsal->retur_id) }}" class="terima-retur-link">
+                                    {{ $returAsal->retur_no }}
+                                </a>
+                            @else
+                                <span class="terima-replacement-code">{{ $returAsal->retur_no }}</span>
+                            @endif
+                        @endif
+                    </div>
+                    <p class="terima-replacement-desc">
+                        @if (!empty($replacementBillingInfo['is_non_billable']))
+                            <strong>Non-Billable (Pengganti Barang):</strong> Tagihan hutang untuk penerimaan asal sudah difakturkan, sehingga GRN pengganti ini tidak dapat ditagihkan ulang.
+                        @else
+                            Penerimaan fisik ini merupakan pengiriman barang pengganti atas dokumen retur pembelian di atas.
+                        @endif
+                    </p>
+                </div>
+            </div>
+            @if ($returAsal && $canViewRetur)
+                <a href="{{ route('gudang.retur.show', $returAsal->retur_id) }}" class="btn-pill-outline">
+                    <span>Lihat Dokumen Retur</span>
+                </a>
+            @endif
+        </div>
+    @endif
 
     {{-- 3. 4 KARTU METRIK KPI (MONOCHROMATIC SLATE GRID 4 KOLOM PERSIS PO SHOW) --}}
     <div class="po-metrics-grid no-print">
@@ -666,9 +711,6 @@
 
             {{-- KARTU RIWAYAT RETUR PEMBELIAN (KONDISIONAL) --}}
             @if ($terima->returs->isNotEmpty())
-                @php
-                    $canViewRetur = Auth::user()?->isSuperAdmin() || Auth::user()?->canDo('retur_view');
-                @endphp
                 <div class="po-card no-print">
                     <div class="po-card-header">
                         <h3 class="po-card-title">
@@ -684,16 +726,34 @@
                                 <tr>
                                     <th style="min-width: 140px;">No. Retur</th>
                                     <th style="width: 110px;">Tanggal</th>
-                                    <th style="min-width: 170px;">Tindakan</th>
+                                    <th style="min-width: 190px;">Metode &amp; Status Klaim</th>
                                     <th style="min-width: 220px;">Rincian Item &amp; Qty</th>
-                                    <th style="min-width: 130px;">Gudang</th>
                                     <th style="min-width: 130px; text-align: right;">Nominal Retur</th>
+                                    <th style="width: 110px; text-align: right;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($terima->returs as $r)
                                     @php
                                         $activeReturDetails = $r->details->filter(fn ($d) => !($d->deleted_st ?? false));
+                                        $statusKlaimText = '-';
+                                        if ($r->tindakan_cd === 'REPLACE') {
+                                            $rStatus = strtoupper((string) ($r->replace_status ?: 'PENDING'));
+                                            $statusKlaimText = match ($rStatus) {
+                                                'COMPLETED' => 'Pengganti Lengkap',
+                                                'PARTIAL'   => 'Pengganti Sebagian',
+                                                default     => 'Menunggu Pengganti',
+                                            };
+                                        } elseif ($r->tindakan_cd === 'CREDIT_NOTE') {
+                                            $statusKlaimText = $r->hutang
+                                                ? ('Dipotongkan: ' . $r->hutang->hutang_no)
+                                                : 'Siap Potong Tagihan';
+                                        } elseif ($r->tindakan_cd === 'REFUND_TUNAI') {
+                                            $statusKlaimText = strtoupper((string) ($r->refund_status ?? '')) === 'SETTLED'
+                                                ? 'Refund Lunas'
+                                                : 'Menunggu Refund';
+                                        }
+                                        $grnPenggantiList = $r->terimaPengganti ?? collect();
                                     @endphp
                                     <tr>
                                         <td style="vertical-align: top;">
@@ -711,9 +771,21 @@
                                             {{ $r->retur_tgl ? \Carbon\Carbon::parse($r->retur_tgl)->format('d/m/Y') : '-' }}
                                         </td>
                                         <td style="vertical-align: top;">
-                                            <span class="po-badge po-badge-draft" style="font-size: 0.725rem;">
-                                                {{ $r->tindakan_label }}
-                                            </span>
+                                            <div class="terima-retur-status-col">
+                                                <span class="po-badge po-badge-draft" style="font-size: 0.725rem;">
+                                                    {{ $r->tindakan_label }}
+                                                </span>
+                                                <span class="terima-retur-klaim-pill">{{ $statusKlaimText }}</span>
+                                                @if ($grnPenggantiList->isNotEmpty())
+                                                    <div class="terima-retur-grn-links">
+                                                        @foreach ($grnPenggantiList as $grnPengganti)
+                                                            <a href="{{ route('gudang.terima.show', $grnPengganti->terima_id) }}" class="terima-retur-grn-link" title="Lihat GRN Pengganti">
+                                                                GRN: {{ $grnPengganti->terima_no }}
+                                                            </a>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td style="vertical-align: top;">
                                             <div class="terima-retur-items-list">
@@ -734,11 +806,17 @@
                                                 @endforelse
                                             </div>
                                         </td>
-                                        <td style="vertical-align: top;">
-                                            {{ $r->gudang?->gudang_nm ?? '-' }}
-                                        </td>
                                         <td style="vertical-align: top; text-align: right; font-family: var(--po-font-mono); font-weight: 700; color: var(--po-slate-900); white-space: nowrap;">
                                             Rp {{ number_format((float) $r->total_nominal, 0, ',', '.') }}
+                                        </td>
+                                        <td style="vertical-align: top; text-align: right; white-space: nowrap;">
+                                            @if ($canViewRetur)
+                                                <a href="{{ route('gudang.retur.show', $r->retur_id) }}" class="terima-retur-detail-btn">
+                                                    Lihat Detail
+                                                </a>
+                                            @else
+                                                <span style="color: var(--po-slate-400); font-size: 0.75rem;">-</span>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

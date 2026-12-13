@@ -19,6 +19,7 @@ class DatTerimaDtl extends Model
         'terima_id',
         'podtl_id',
         'qcdtl_id',
+        'returdtl_id',
         'barang_id',
         'batch_no',
         'expired_tgl',
@@ -78,6 +79,14 @@ class DatTerimaDtl extends Model
     public function poDetail(): BelongsTo
     {
         return $this->belongsTo(DatPoDtl::class, 'podtl_id', 'podtl_id');
+    }
+
+    /**
+     * Relasi ke Detail Retur Pembelian (REPLACE) jika baris ini barang pengganti
+     */
+    public function returDtl(): BelongsTo
+    {
+        return $this->belongsTo(DatReturDtl::class, 'returdtl_id', 'returdtl_id');
     }
 
     /**

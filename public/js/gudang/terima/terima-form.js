@@ -309,6 +309,13 @@ function selectSupplier(supplierId) {
     if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
         saveTerimaCreateDraft();
     }
+
+    const poSelectEl = document.getElementById('po_id');
+    const currentPoId = poSelectEl ? poSelectEl.value : '';
+    const preselectReturId = formConfig.initialReturId || '';
+    if (typeof fetchOpenReplaceReturs === 'function') {
+        fetchOpenReplaceReturs(sup.id, currentPoId, preselectReturId);
+    }
 }
 
 function clearSelectedSupplier() {
@@ -320,6 +327,9 @@ function clearSelectedSupplier() {
         renderSupplierDropdown('');
         if (supDropdownList) supDropdownList.style.display = 'block';
         supSearchInput.focus();
+    }
+    if (typeof resetReturReplaceBar === 'function') {
+        resetReturReplaceBar();
     }
     if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
         saveTerimaCreateDraft();
@@ -2350,6 +2360,9 @@ function applyQcTicket(qcId) {
                 const poSelect = document.getElementById('po_id');
                 if (poSelect) poSelect.value = data.po_id;
             }
+            if (data.supplier_id && typeof fetchOpenReplaceReturs === 'function') {
+                fetchOpenReplaceReturs(data.supplier_id, data.po_id || '', data.retur_id || '');
+            }
 
             const sjInput = document.getElementById('suratjalan_no');
             if (sjInput) sjInput.value = data.surat_jalan_supplier || '';
@@ -2406,6 +2419,7 @@ function applyQcTicket(qcId) {
                         <td>
                             <input type="hidden" name="items[${idx}][podtl_id]" value="${it.podtl_id || ''}">
                             <input type="hidden" name="items[${idx}][qcdtl_id]" value="${it.qcdtl_id || ''}">
+                            <input type="hidden" name="items[${idx}][returdtl_id]" value="" class="item-returdtl-id">
                             <input type="hidden" name="items[${idx}][qcdtl_ids]" value="${(it.qcdtl_ids && Array.isArray(it.qcdtl_ids)) ? it.qcdtl_ids.join(',') : (it.qcdtl_ids || it.qcdtl_id || '')}">
                             <input type="hidden" name="items[${idx}][kadar_air_persen]" value="${it.kadar_air || 0}">
                             <input type="hidden" name="items[${idx}][refraksi_persen]" value="${rowRefraksiPersen}">
@@ -3016,3 +3030,191 @@ if (document.readyState === 'loading') {
 } else {
     initAllTerimaWorkstationFeatures();
 }
+
+// =========================================================================
+// 7. INTEGRASI REFERENSI RETUR KIRIM ULANG (REPLACE)
+// =========================================================================
+let openReplaceRetursCache = [];
+
+function resetReturReplaceBar() {
+    openReplaceRetursCache = [];
+    const bar = document.getElementById('returReplaceBar');
+    const select = document.getElementById('retur_id');
+    const info = document.getElementById('returReplaceInfo');
+    if (select) {
+        select.innerHTML = '<option value="">-- Tidak Ditautkan ke Retur --</option>';
+        select.value = '';
+    }
+    if (info) info.textContent = '';
+    if (bar) bar.style.display = 'none';
+    clearAllRowReturDtlLinks();
+}
+
+function clearAllRowReturDtlLinks() {
+    document.querySelectorAll('.terima-row').forEach(row => {
+        const input = row.querySelector('.item-returdtl-id');
+        if (input) input.value = '';
+        const badge = row.querySelector('.row-retur-replace-badge');
+        if (badge) {
+            badge.style.display = 'none';
+            badge.innerHTML = '';
+        }
+    });
+}
+
+function fetchOpenReplaceReturs(supplierId, poId = '', preselectReturId = '') {
+    const url = formConfig.openReplaceRetursUrl || '';
+    const bar = document.getElementById('returReplaceBar');
+    const select = document.getElementById('retur_id');
+    const info = document.getElementById('returReplaceInfo');
+    if (!url || !select || !supplierId) {
+        return;
+    }
+
+    const params = new URLSearchParams({ supplier_id: String(supplierId) });
+    if (poId) {
+        params.set('po_id', String(poId));
+    }
+
+    fetch(`${url}?${params.toString()}`, { headers: { 'Accept': 'application/json' } })
+        .then(res => res.json())
+        .then(json => {
+            const returs = Array.isArray(json.returs) ? json.returs : [];
+            openReplaceRetursCache = returs;
+
+            const existingSelected = preselectReturId ? String(preselectReturId) : (select.value || '');
+            const preservedOption = existingSelected
+                ? Array.from(select.options).find(o => o.value === existingSelected)
+                : null;
+            const preservedLabel = preservedOption ? preservedOption.textContent : '';
+
+            select.innerHTML = '<option value="">-- Tidak Ditautkan ke Retur --</option>';
+            let foundSelected = false;
+
+            returs.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = String(r.retur_id);
+                const poTag = r.po_no ? `PO ${r.po_no}` : 'Non-PO';
+                opt.textContent = `${r.retur_no} • ${poTag} (${r.retur_tgl_fmt || '-'} | Sisa: ${Number(r.total_sisa_qty || 0).toLocaleString('id-ID')})`;
+                if (existingSelected && String(r.retur_id) === existingSelected) {
+                    opt.selected = true;
+                    foundSelected = true;
+                }
+                select.appendChild(opt);
+            });
+
+            if (existingSelected && !foundSelected && preservedLabel) {
+                const opt = document.createElement('option');
+                opt.value = existingSelected;
+                opt.textContent = preservedLabel;
+                opt.selected = true;
+                select.appendChild(opt);
+                foundSelected = true;
+            }
+
+            if (bar) {
+                bar.style.display = (returs.length > 0 || foundSelected) ? 'flex' : 'none';
+            }
+            if (info) {
+                info.textContent = returs.length > 0
+                    ? `${returs.length} dokumen retur REPLACE terbuka tersedia untuk supplier ini.`
+                    : '';
+            }
+
+            if (foundSelected && select.value) {
+                syncReturDtlLinksToRows(select.value, false);
+            }
+        })
+        .catch(() => {});
+}
+
+function syncReturDtlLinksToRows(returId, allowAutofillEmpty = true) {
+    if (!returId) {
+        clearAllRowReturDtlLinks();
+        return;
+    }
+
+    const returObj = openReplaceRetursCache.find(r => String(r.retur_id) === String(returId));
+    if (!returObj || !Array.isArray(returObj.items)) {
+        return;
+    }
+
+    const poSelectEl = document.getElementById('po_id');
+    const isNonPo = !poSelectEl || !poSelectEl.value;
+    const rows = Array.from(document.querySelectorAll('.terima-row'));
+
+    // Jika mode Non-PO create dan hanya ada 1 baris kosong tanpa barang, auto-isi dari item retur REPLACE
+    if (allowAutofillEmpty && !isEditMode && isNonPo && rows.length === 1) {
+        const firstBarangId = rows[0].querySelector('.item-barang-id')?.value;
+        if (!firstBarangId && returObj.items.length > 0) {
+            const container = document.getElementById('terimaItemsContainer');
+            if (container) {
+                container.innerHTML = '';
+                terimaRowIndex = 0;
+                returObj.items.forEach((rit, idx) => {
+                    const newRow = addTerimaRow(false);
+                    if (!newRow) return;
+                    const barangObj = typeof findBarangById === 'function' ? findBarangById(rit.barang_id) : null;
+                    if (barangObj && typeof selectBarangItem === 'function') {
+                        selectBarangItem(newRow, barangObj, { isUserChange: false, preserveExisting: false });
+                    } else {
+                        const hid = newRow.querySelector('.item-barang-id');
+                        if (hid) hid.value = rit.barang_id;
+                    }
+                    const qtyInput = newRow.querySelector('.item-terima-qty');
+                    if (qtyInput) qtyInput.value = rit.sisa_replace_qty;
+                    const hargaInput = newRow.querySelector('.item-harga');
+                    if (hargaInput && rit.harga_satuan > 0) hargaInput.value = rit.harga_satuan;
+                    if (rit.grade_cd) {
+                        const gradeSel = newRow.querySelector('.po-grade-select');
+                        if (gradeSel) gradeSel.value = rit.grade_cd;
+                    }
+                });
+                if (typeof calculateTotalTerima === 'function') {
+                    calculateTotalTerima();
+                }
+            }
+        }
+    }
+
+    // Petakan returdtl_id ke setiap baris yang barang_id (dan podtl_id jika ada) cocok
+    document.querySelectorAll('.terima-row').forEach(row => {
+        const barangId = row.querySelector('.item-barang-id')?.value;
+        const podtlInput = row.querySelector('input[name$="[podtl_id]"]');
+        const podtlId = podtlInput ? podtlInput.value : '';
+        const returDtlInput = row.querySelector('.item-returdtl-id');
+        const badge = row.querySelector('.row-retur-replace-badge');
+
+        if (!barangId || !returDtlInput) return;
+
+        let matched = null;
+        if (podtlId) {
+            matched = returObj.items.find(it => String(it.podtl_id || '') === String(podtlId) && String(it.barang_id) === String(barangId));
+        }
+        if (!matched) {
+            matched = returObj.items.find(it => String(it.barang_id) === String(barangId));
+        }
+
+        if (matched) {
+            returDtlInput.value = matched.returdtl_id;
+            if (badge) {
+                badge.style.display = 'block';
+                badge.innerHTML = `<span class="badge" style="background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px;">Pengganti Retur ${escapeHtml(returObj.retur_no)} (Sisa: ${Number(matched.sisa_replace_qty).toLocaleString('id-ID')})</span>`;
+            }
+        } else {
+            returDtlInput.value = '';
+            if (badge) {
+                badge.style.display = 'none';
+                badge.innerHTML = '';
+            }
+        }
+    });
+}
+
+function onReturReplaceSelected(returId) {
+    syncReturDtlLinksToRows(returId, true);
+    if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
+        saveTerimaCreateDraft();
+    }
+}
+window.onReturReplaceSelected = onReturReplaceSelected;

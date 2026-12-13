@@ -310,6 +310,8 @@
                         class="po-field-input" placeholder="Contoh: Plat AA 2382 KL (Sopir: Kumar)">
                 </div>
             </div>
+
+            @include('gudang.terima.partials.retur-replace-bar')
         </div>
 
         @if (!$isEdit && $selectedPo)
@@ -422,7 +424,9 @@
                                     <td>
                                         @if ($dtl->podtl_id)
                                             <input type="hidden" name="items[{{ $idx }}][podtl_id]" value="{{ $dtl->podtl_id }}">
+                                            <input type="hidden" name="items[{{ $idx }}][returdtl_id]" value="{{ old("items.{$idx}.returdtl_id", $dtl->returdtl_id) }}" class="item-returdtl-id">
                                             <input type="hidden" name="items[{{ $idx }}][barang_id]" value="{{ $dtl->barang_id }}" class="item-barang-id">
+                                            <input type="hidden" name="items[{{ $idx }}][returdtl_id]" value="{{ old("items.{$idx}.returdtl_id", $dtl->returdtl_id) }}" class="item-returdtl-id">
                                             <input type="hidden" name="items[{{ $idx }}][harga_nominal]" value="{{ old("items.{$idx}.harga_nominal", (float) ($dtl->harga_nominal ?? 0)) }}" class="item-harga">
                                             <input type="hidden" name="items[{{ $idx }}][diskon_persen]" value="{{ old("items.{$idx}.diskon_persen", (float) ($dtl->diskon_persen ?? 0)) }}" class="item-diskon">
                                             <input type="hidden" name="items[{{ $idx }}][potongan_nominal]" value="{{ old("items.{$idx}.potongan_nominal", (float) ($dtl->potongan_nominal ?? 0)) }}" class="item-potongan">
@@ -473,6 +477,7 @@
                                                     @endif
                                                 </div>
                                             </div>
+                                            <input type="hidden" name="items[{{ $idx }}][returdtl_id]" value="{{ old("items.{$idx}.returdtl_id", $dtl->returdtl_id) }}" class="item-returdtl-id">
                                             <input type="hidden" name="items[{{ $idx }}][harga_nominal]" value="{{ old("items.{$idx}.harga_nominal", (float) ($dtl->harga_nominal ?? 0)) }}" class="item-harga">
                                             <input type="hidden" name="items[{{ $idx }}][diskon_persen]" value="{{ old("items.{$idx}.diskon_persen", (float) ($dtl->diskon_persen ?? 0)) }}" class="item-diskon">
                                             <input type="hidden" name="items[{{ $idx }}][potongan_nominal]" value="{{ old("items.{$idx}.potongan_nominal", (float) ($dtl->potongan_nominal ?? 0)) }}" class="item-potongan">
@@ -530,6 +535,7 @@
                                     <td class="row-num" style="font-weight: 700; text-align: center; color: #475569; background: #f8fafc;">{{ $idx + 1 }}</td>
                                     <td>
                                         <input type="hidden" name="items[{{ $idx }}][podtl_id]" value="{{ $pdtl->podtl_id }}">
+                                        <input type="hidden" name="items[{{ $idx }}][returdtl_id]" value="{{ old("items.{$idx}.returdtl_id") }}" class="item-returdtl-id">
                                         <input type="hidden" name="items[{{ $idx }}][barang_id]" value="{{ $pdtl->barang_id }}" class="item-barang-id">
                                         <input type="hidden" name="items[{{ $idx }}][harga_nominal]" value="{{ (float) $pdtl->harga_nominal }}" class="item-harga">
                                         <input type="hidden" name="items[{{ $idx }}][diskon_persen]" value="{{ old("items.{$idx}.diskon_persen", (float) ($pdtl->diskon_persen ?? 0)) }}" class="item-diskon">
@@ -609,10 +615,12 @@
                                             @endif
                                         </div>
                                     </div>
+                                    <input type="hidden" name="items[0][returdtl_id]" value="{{ old('items.0.returdtl_id') }}" class="item-returdtl-id">
                                     <input type="hidden" name="items[0][harga_nominal]" value="0" class="item-harga">
                                     <input type="hidden" name="items[0][diskon_persen]" value="0" class="item-diskon">
                                     <input type="hidden" name="items[0][potongan_nominal]" value="0" class="item-potongan">
                                     <input type="hidden" name="items[0][ppn_tipe]" value="NON_PPN" class="item-ppn-tipe">
+                                    <div class="row-retur-replace-badge" style="display: none; margin-top: 3px;"></div>
                                 </td>
                                 <td>
                                     <input type="text" name="items[0][batch_no]" id="batch_0" value="" placeholder="Contoh: BC-... (isi nomor batch)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
@@ -759,6 +767,8 @@
                     </button>
                 </div>
             </div>
+
+            @include('gudang.terima.partials.retur-replace-bar')
         </div>
     </form>
 
@@ -823,6 +833,8 @@
             'showUrl' => $isEdit ? route('gudang.terima.show', $terima->terima_id) : null,
             'qcSiapGudangUrl' => route('qc.inbound.siap_gudang'),
             'qcTicketDataBaseUrl' => url('qc/inbound/ticket-data'),
+            'openReplaceRetursUrl' => route('gudang.retur.open_replace'),
+            'initialReturId' => old('retur_id', $isEdit ? $terima->retur_id : request('retur_id')),
             'selectedPoId' => $selectedPo ? $selectedPo->po_id : null,
             'selectedPoDetailsCount' => $isEdit ? $terima->details->count() : ($selectedPo ? $selectedPo->details->count() : 1),
             'currentServerYearMonth' => date('Y-m'),

@@ -232,12 +232,37 @@
                                         $returQtyFmt = fmod($totalReturQty, 1.0) === 0.0
                                             ? number_format($totalReturQty, 0, ',', '.')
                                             : number_format($totalReturQty, 2, ',', '.');
+
+                                        $replaceReturs = $po->returs->where('tindakan_cd', 'REPLACE');
+                                        $replaceStatusLabel = null;
+                                        $replaceGrnNos = '';
+                                        if ($replaceReturs->isNotEmpty()) {
+                                            $statuses = $replaceReturs->map(fn ($r) => strtoupper((string) ($r->replace_status ?: 'PENDING')));
+                                            if ($statuses->every(fn ($s) => $s === 'COMPLETED')) {
+                                                $replaceStatusLabel = 'Pengganti Lengkap';
+                                            } elseif ($statuses->contains('PARTIAL') || $statuses->contains('COMPLETED')) {
+                                                $replaceStatusLabel = 'Pengganti Sebagian';
+                                            } else {
+                                                $replaceStatusLabel = 'Menunggu Pengganti';
+                                            }
+                                            $replaceGrnNos = $replaceReturs
+                                                ->flatMap(fn ($r) => $r->terimaPengganti ?? collect())
+                                                ->pluck('terima_no')
+                                                ->filter()
+                                                ->unique()
+                                                ->implode(', ');
+                                        }
                                     @endphp
-                                    <div style="margin-top: 3px;">
+                                    <div class="po-retur-badge-wrap">
                                         <span class="po-badge-retur" title="No. Retur: {{ $returNos }} &bull; Total Diretur: {{ $returQtyFmt }}">
                                             <span class="po-retur-dot"></span>
                                             <span>Ada Retur ({{ $returCount }})</span>
                                         </span>
+                                        @if ($replaceStatusLabel)
+                                            <span class="po-badge-retur-replace" title="{{ $replaceGrnNos ? 'GRN Pengganti: ' . $replaceGrnNos : 'Status Penggantian Barang Retur' }}">
+                                                {{ $replaceStatusLabel }}
+                                            </span>
+                                        @endif
                                     </div>
                                 @endif
                             </div>

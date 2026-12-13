@@ -986,7 +986,7 @@
                                         <tr>
                                             <th>No. Retur</th>
                                             <th>Tanggal</th>
-                                            <th>Tindakan</th>
+                                            <th>Tindakan &amp; Status Penggantian</th>
                                             <th>Rincian Item &amp; Qty</th>
                                             <th>Gudang</th>
                                             <th class="col-right">Nominal Retur</th>
@@ -996,6 +996,13 @@
                                         @foreach ($po->returs as $r)
                                             @php
                                                 $tglRetur = $r->retur_tgl ? \Carbon\Carbon::parse($r->retur_tgl) : null;
+                                                $replaceStatusCode = strtoupper((string) ($r->replace_status ?: 'PENDING'));
+                                                $replaceStatusText = match ($replaceStatusCode) {
+                                                    'COMPLETED' => 'Pengganti Lengkap',
+                                                    'PARTIAL'   => 'Pengganti Sebagian',
+                                                    default     => 'Menunggu Pengganti',
+                                                };
+                                                $grnPenggantiList = $r->terimaPengganti ?? collect();
                                             @endphp
                                             <tr>
                                                 <td class="col-top">
@@ -1011,7 +1018,21 @@
                                                     {{ $tglRetur ? $tglRetur->format('d/m/Y') : '-' }}
                                                 </td>
                                                 <td class="col-top">
-                                                    <span class="po-badge po-badge-neutral">{{ $r->tindakan_label }}</span>
+                                                    <div class="po-retur-tindakan-col">
+                                                        <span class="po-badge po-badge-neutral">{{ $r->tindakan_label }}</span>
+                                                        @if ($r->tindakan_cd === 'REPLACE')
+                                                            <span class="po-retur-replace-status">{{ $replaceStatusText }}</span>
+                                                            @if ($grnPenggantiList->isNotEmpty())
+                                                                <div class="po-retur-grn-links">
+                                                                    @foreach ($grnPenggantiList as $grnPengganti)
+                                                                        <a href="{{ route('gudang.terima.show', $grnPengganti->terima_id) }}" class="po-retur-grn-link" title="Lihat GRN Pengganti">
+                                                                            GRN: {{ $grnPengganti->terima_no }}
+                                                                        </a>
+                                                                    @endforeach
+                                                                </div>
+                                                            @endif
+                                                        @endif
+                                                    </div>
                                                 </td>
                                                 <td class="col-top">
                                                     <div class="po-retur-item-list">

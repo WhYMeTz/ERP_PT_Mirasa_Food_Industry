@@ -621,6 +621,14 @@
 }
 
 /* Retur Pembelian Badge */
+.po-retur-badge-wrap {
+    margin-top: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
 .po-badge-retur {
     background: #f8fafc;
     color: #334155;
@@ -632,6 +640,19 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    white-space: nowrap;
+}
+
+.po-badge-retur-replace {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #94a3b8;
+    border-radius: 9999px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    display: inline-flex;
+    align-items: center;
     white-space: nowrap;
 }
 

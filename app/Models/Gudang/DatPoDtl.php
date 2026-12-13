@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class DatPoDtl extends Model
 {
@@ -112,6 +113,54 @@ class DatPoDtl extends Model
     }
 
     /**
+     * Relasi ke detail retur pembelian yang terkait dengan baris PO ini
+     */
+    public function returDetails(): HasMany
+    {
+        return $this->hasMany(DatReturDtl::class, 'podtl_id', 'podtl_id')
+            ->where('deleted_st', false);
+    }
+
+    /**
+     * Sisa kuota retur REPLACE terbuka (belum diterima barang penggantinya) pada baris PO ini
+     */
+    public function getOpenReplaceQtyAttribute(): float
+    {
+        static $hasReplaceCols = null;
+        if ($hasReplaceCols === null) {
+            $hasReplaceCols = Schema::hasColumn('dat_retur_hdr', 'replace_status')
+                && Schema::hasColumn('dat_retur_dtl', 'replace_qty_received');
+        }
+        if (!$hasReplaceCols) {
+            return 0.0;
+        }
+
+        if ($this->relationLoaded('returDetails')) {
+            return (float) $this->returDetails
+                ->filter(function ($rd) {
+                    $hdr = $rd->header;
+                    return $hdr
+                        && !$hdr->deleted_st
+                        && $hdr->status_cd === 'COMPLETED'
+                        && $hdr->tindakan_cd === 'REPLACE'
+                        && in_array($hdr->replace_status, ['OPEN', 'PARTIAL'], true);
+                })
+                ->sum(fn ($rd) => max(0.0, (float) $rd->retur_qty - (float) ($rd->replace_qty_received ?? 0)));
+        }
+
+        return (float) DatReturDtl::where('podtl_id', $this->podtl_id)
+            ->where('deleted_st', false)
+            ->whereHas('header', function ($q) {
+                $q->where('deleted_st', false)
+                    ->where('status_cd', 'COMPLETED')
+                    ->where('tindakan_cd', 'REPLACE')
+                    ->whereIn('replace_status', ['OPEN', 'PARTIAL']);
+            })
+            ->selectRaw('COALESCE(SUM(GREATEST(0, retur_qty - COALESCE(replace_qty_received, 0))), 0) as open_qty')
+            ->value('open_qty');
+    }
+
+    /**
      * Total kuantitas yang telah diuji oleh QC (baik lolos, siap gudang, maupun diterima)
      */
     public function getQcTestedQtyAttribute(): float
@@ -133,12 +182,17 @@ class DatPoDtl extends Model
     }
 
     /**
-     * Sisa kuantitas PO yang belum diuji oleh QC
+     * Sisa kuantitas PO yang belum diuji oleh QC (memperhitungkan retur REPLACE terbuka)
      */
     public function getSisaBelumQcQtyAttribute(): float
     {
-        $tested = max($this->qc_tested_qty, (float) $this->terima_qty);
-        return max(0, (float) $this->pesan_qty - $tested);
+        if ((float) $this->terima_qty >= (float) $this->pesan_qty) {
+            return 0.0;
+        }
+
+        $effectiveQcTested = max(0.0, $this->qc_tested_qty - $this->open_replace_qty);
+        $tested = max($effectiveQcTested, (float) $this->terima_qty);
+        return max(0.0, (float) $this->pesan_qty - $tested);
     }
 
     /**

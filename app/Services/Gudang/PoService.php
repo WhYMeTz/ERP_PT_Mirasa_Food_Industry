@@ -64,7 +64,7 @@ class PoService
      */
     public function getAllPaginated(int $perPage = 15, ?string $search = null, ?string $status = null, int|array|null $gudangId = null, array $filters = []): LengthAwarePaginator
     {
-        $query = DatPoHdr::with(['supplier', 'gudang', 'approver', 'details.barang.satuanDasar', 'details.pajak', 'qcInbound.details', 'returs.details'])
+        $query = DatPoHdr::with(['supplier', 'gudang', 'approver', 'details.barang.satuanDasar', 'details.pajak', 'qcInbound.details', 'returs.details', 'returs.terimaPengganti'])
             ->where('deleted_st', false);
 
         if (is_array($gudangId)) {
@@ -150,6 +150,7 @@ class PoService
             'revisiLog',
             'returs.details.barang.satuanDasar',
             'returs.gudang',
+            'returs.terimaPengganti',
         ])->where('po_id', $id)->firstOrFail();
     }
 

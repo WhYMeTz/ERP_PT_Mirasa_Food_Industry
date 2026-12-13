@@ -480,12 +480,15 @@ class PackagingService
                 ? trim($data['pack_no']) 
                 : $this->codeGenerator->generatePackagingNo($packTgl);
 
-            // Generate Nomor Batch FG jika kosong (Format standar tanggal kemas: DDMMYY, contoh: 261126)
-            $batchNo = !empty($data['batch_no']) 
-                ? trim($data['batch_no']) 
-                : date('dmy', strtotime($packTgl));
+            // Generate Nomor Batch FG standar PT Mirasa (Format tanggal kemas: 'd m Y', contoh: 12 12 2026)
+            $batchNo = !empty($data['batch_no'])
+                ? trim($data['batch_no'])
+                : Carbon::parse($packTgl)->format('d m Y');
 
-            $expiredTgl = !empty($data['expired_tgl']) ? $data['expired_tgl'] : null;
+            // Default kadaluarsa standar PT Mirasa: +6 bulan dari tanggal kemas
+            $expiredTgl = !empty($data['expired_tgl'])
+                ? Carbon::parse($data['expired_tgl'])->toDateString()
+                : Carbon::parse($packTgl)->addMonths(6)->toDateString();
             $upahTk = (float) ($data['total_biaya_tenaga_kerja'] ?? 0);
             $jmlPersonil = (int) ($data['jumlah_personil'] ?? 0);
 
@@ -992,6 +995,34 @@ class PackagingService
 
                 $selisih = round($qtyTerima - $qtySetor, 4);
 
+                // Validasi & tetapkan Gudang Simpan Tujuan (wajib gudang aktif dari Master Gudang)
+                $requestedGudangId = !empty($payload['gudang_id']) ? (int) $payload['gudang_id'] : (int) $header->gudang_id;
+                $targetGudang = \App\Models\MasterData\MstGudang::where('gudang_id', $requestedGudangId)
+                    ->where('active_st', true)
+                    ->where('deleted_st', false)
+                    ->first();
+
+                if (!$targetGudang) {
+                    throw new Exception('Pilih gudang penyimpanan tujuan yang aktif terlebih dahulu sebelum memverifikasi penerimaan.');
+                }
+
+                // Standarisasi Nomor Batch FG (format 'd m Y') & Tanggal Kadaluarsa (+6 bulan) saat verifikasi gudang
+                $packDateBase = $header->pack_tgl ? Carbon::parse($header->pack_tgl) : now();
+                $inputBatchNo = isset($payload['batch_no']) ? trim((string) $payload['batch_no']) : '';
+                $finalBatchNo = $inputBatchNo !== ''
+                    ? $inputBatchNo
+                    : (!empty($header->batch_no) ? trim((string) $header->batch_no) : $packDateBase->format('d m Y'));
+
+                $inputExpTgl = isset($payload['expired_tgl']) ? trim((string) $payload['expired_tgl']) : '';
+                $finalExpiredTgl = $inputExpTgl !== ''
+                    ? Carbon::parse($inputExpTgl)->toDateString()
+                    : ($header->expired_tgl
+                        ? Carbon::parse($header->expired_tgl)->toDateString()
+                        : $packDateBase->copy()->addMonths(6)->toDateString());
+
+                $header->gudang_id = (int) $targetGudang->gudang_id;
+                $header->batch_no = $finalBatchNo;
+                $header->expired_tgl = $finalExpiredTgl;
                 $header->verif_status = 'VERIFIED';
                 $header->status_cd = 'POSTED';
                 $header->qty_terima_gudang = $qtyTerima;
@@ -1003,13 +1034,13 @@ class PackagingService
                 $header->save();
 
                 if ($qtyTerima > 0) {
-                    $ketIn = "Verifikasi Gudang FG ({$header->pack_no}) - HPP Rp " . number_format((float) $header->hpp_per_karton, 0, ',', '.') . "/Karton";
+                    $ketIn = "Verifikasi Gudang ({$targetGudang->gudang_nm}) - {$header->pack_no} - HPP Rp " . number_format((float) $header->hpp_per_karton, 0, ',', '.') . "/Karton";
                     $this->stokService->addStock(
-                        gudangId: (int) $header->gudang_id,
+                        gudangId: (int) $targetGudang->gudang_id,
                         barangId: (int) $header->barang_jadi_id,
                         batchNo: (string) $header->batch_no,
                         qty: $qtyTerima,
-                        expiredTgl: $header->expired_tgl ? Carbon::parse($header->expired_tgl)->toDateString() : null,
+                        expiredTgl: $finalExpiredTgl,
                         dokumenNo: (string) $header->pack_no,
                         keterangan: $ketIn,
                         hargaSatuan: (float) $header->hpp_per_karton

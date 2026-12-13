@@ -115,4 +115,102 @@ window.switchSjTab = function(tabName) {
     }
 };
 
+// Smart Live Search & Auto-Filter (Tanpa Tombol Filter)
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('sjFilterForm');
+    const searchInput = document.getElementById('search');
+    const statusSelect = document.getElementById('status');
+    const dateInput = document.getElementById('date');
+    const resetBtn = document.getElementById('btnResetSjFilter');
+    const tableContainer = document.getElementById('sjTableCardContainer');
+
+    if (!form || !tableContainer) return;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    function updateResetVisibility() {
+        if (!resetBtn) return;
+        const hasFilter = Boolean(
+            (searchInput && searchInput.value.trim() !== '') ||
+            (statusSelect && statusSelect.value !== '') ||
+            (dateInput && dateInput.value !== '')
+        );
+        resetBtn.style.borderColor = hasFilter ? '#0f172a' : '#cbd5e1';
+        resetBtn.style.color = hasFilter ? '#0f172a' : '#475569';
+    }
+
+    function fetchFilteredTable() {
+        updateResetVisibility();
+
+        if (activeController) {
+            activeController.abort();
+        }
+        activeController = new AbortController();
+
+        const params = new URLSearchParams();
+        params.set('tab', 'sj');
+        if (searchInput && searchInput.value.trim() !== '') params.set('search', searchInput.value.trim());
+        if (statusSelect && statusSelect.value !== '') params.set('status', statusSelect.value);
+        if (dateInput && dateInput.value !== '') params.set('date', dateInput.value);
+
+        const targetUrl = `${form.action}?${params.toString()}`;
+        window.history.replaceState({}, '', targetUrl);
+
+        tableContainer.style.opacity = '0.55';
+        tableContainer.style.transition = 'opacity 0.15s ease';
+
+        fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+        })
+            .then(res => res.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const newCard = doc.getElementById('sjTableCardContainer');
+                if (newCard) {
+                    tableContainer.innerHTML = newCard.innerHTML;
+                }
+                const newBadge = doc.querySelector('#tabBtnSj .sj-tab-badge');
+                const curBadge = document.querySelector('#tabBtnSj .sj-tab-badge');
+                if (newBadge && curBadge) {
+                    curBadge.textContent = newBadge.textContent;
+                }
+            })
+            .catch(err => {
+                if (err.name !== 'AbortError') {
+                    console.error('Error live-filtering Pengeluaran Barang:', err);
+                }
+            })
+            .finally(() => {
+                tableContainer.style.opacity = '1';
+            });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(fetchFilteredTable, 260);
+        });
+    }
+
+    if (statusSelect) {
+        statusSelect.addEventListener('change', fetchFilteredTable);
+    }
+
+    if (dateInput) {
+        dateInput.addEventListener('change', fetchFilteredTable);
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            if (searchInput) searchInput.value = '';
+            if (statusSelect) statusSelect.value = '';
+            if (dateInput) dateInput.value = '';
+            fetchFilteredTable();
+        });
+    }
+});
+
 

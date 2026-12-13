@@ -1004,14 +1004,6 @@
                                                 </a>
                                             </li>
                                             <li class="sb-tree-node">
-                                                <a href="{{ route('penjualan.retur.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.retur.*') ? 'active' : '' }}">
-                                                    <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
-                                                    </svg>
-                                                    <span class="sb-tree-label">Retur Penjualan</span>
-                                                </a>
-                                            </li>
-                                            <li class="sb-tree-node">
                                                 <a href="{{ route('penjualan.pengeluaran.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.pengeluaran.*') ? 'active' : '' }}">
                                                     <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
@@ -1043,6 +1035,14 @@
                                                     </a>
                                                 </li>
                                             @endif
+                                            <li class="sb-tree-node">
+                                                <a href="{{ route('penjualan.retur.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.retur.*') ? 'active' : '' }}">
+                                                    <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
+                                                    </svg>
+                                                    <span class="sb-tree-label">Retur Penjualan</span>
+                                                </a>
+                                            </li>
                                         </ul>
                                     </div>
                                 </div>

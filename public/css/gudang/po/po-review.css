@@ -108,7 +108,7 @@
 /* 2. Top 3 Minimal macOS KPI Cards */
 .mac-kpi-grid {
     display: grid;
-    grid-template-columns: 1.3fr 1fr 1fr;
+    grid-template-columns: 1.2fr 1fr 1fr;
     gap: 1.25rem;
     margin-bottom: 1.5rem;
 }
@@ -181,14 +181,21 @@
 /* 3. Detail Grid Layout */
 .mac-detail-grid {
     display: grid;
-    grid-template-columns: 1.2fr 1.8fr;
+    grid-template-columns: 1.2fr 1fr 1fr;
     gap: 1.25rem;
     margin-bottom: 1.5rem;
+}
+
+.mac-detail-grid > .mac-card:nth-child(2) {
+    grid-column: span 2;
 }
 
 @media (max-width: 980px) {
     .mac-detail-grid {
         grid-template-columns: 1fr;
+    }
+    .mac-detail-grid > .mac-card:nth-child(2) {
+        grid-column: span 1;
     }
 }
 

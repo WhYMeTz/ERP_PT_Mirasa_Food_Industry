@@ -1100,7 +1100,13 @@ class PackagingController extends Controller
             ->orderBy('pack_id', 'asc')
             ->get();
 
-        return view('produksi.packaging.show', compact('header', 'sameDatePackaging'));
+        // Ambil daftar gudang aktif dari Master Gudang untuk pilihan penyimpanan saat verifikasi
+        $activeGudangList = \App\Models\MasterData\MstGudang::where('active_st', true)
+            ->where('deleted_st', false)
+            ->orderBy('gudang_id', 'asc')
+            ->get();
+
+        return view('produksi.packaging.show', compact('header', 'sameDatePackaging', 'activeGudangList'));
     }
 
     /**
@@ -1398,9 +1404,12 @@ class PackagingController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil pengemasan ke gudang FG.');
 
         $validated = $request->validate([
-            'aksi'       => 'nullable|in:VERIFIED,REVISI,PENDING',
-            'qty_terima' => 'nullable|numeric|min:0',
-            'catatan'    => 'nullable|string|max:500',
+            'aksi'        => 'nullable|in:VERIFIED,REVISI,PENDING',
+            'qty_terima'  => 'nullable|numeric|min:0',
+            'gudang_id'   => 'nullable|integer|exists:mst_gudang,gudang_id',
+            'batch_no'    => 'nullable|string|max:100',
+            'expired_tgl' => 'nullable|date',
+            'catatan'     => 'nullable|string|max:500',
         ]);
 
         try {

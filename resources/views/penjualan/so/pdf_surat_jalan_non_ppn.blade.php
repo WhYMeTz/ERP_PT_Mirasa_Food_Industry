@@ -39,15 +39,17 @@
             border-collapse: collapse;
         }
         .kop-logo-cell {
-            width: 58px;
+            width: 11%;
             text-align: center;
             vertical-align: middle;
             padding: 3px;
             border-right: 1.5px solid #000000;
         }
         .kop-identity-cell {
+            width: 53.5%;
             padding: 3px 8px;
             vertical-align: middle;
+            border-right: 1.5px solid #000000;
         }
         .company-title {
             font-size: 11pt;
@@ -272,47 +274,47 @@
                 $totalKarton += $qty;
             }
 
-            $batchInfo = '';
-            if (!empty($dtl->batch_no)) {
-                $batchInfo = "Batch: {$dtl->batch_no}";
-                if (!empty($dtl->expired_tgl)) {
-                    $batchInfo .= " | Exp: " . \Carbon\Carbon::parse($dtl->expired_tgl)->format('d/m/Y');
+            $groupKey = (string) ($dtl->barang_id ?? $barangNm);
+            if (isset($items[$groupKey])) {
+                $items[$groupKey]['ikat']    += $ikat;
+                $items[$groupKey]['bungkus'] += $bungkus;
+                $items[$groupKey]['karton']  += $karton;
+                $items[$groupKey]['ball']    += $ball;
+                if (!empty($dtl->catatan_txt) && !str_contains($items[$groupKey]['catatan'], $dtl->catatan_txt)) {
+                    $items[$groupKey]['catatan'] = trim($items[$groupKey]['catatan'] . ($items[$groupKey]['catatan'] ? '; ' : '') . $dtl->catatan_txt);
                 }
+            } else {
+                $items[$groupKey] = [
+                    'nama'       => $barangNm,
+                    'batch_info' => '',
+                    'ikat'       => $ikat,
+                    'bungkus'    => $bungkus,
+                    'karton'     => $karton,
+                    'ball'       => $ball,
+                    'catatan'    => $dtl->catatan_txt ?? '',
+                ];
             }
-
-            $items[] = [
-                'nama'       => $barangNm,
-                'batch_info' => $batchInfo,
-                'ikat'       => $ikat,
-                'bungkus'    => $bungkus,
-                'karton'     => $karton,
-                'ball'       => $ball,
-                'catatan'    => $dtl->catatan_txt ?? '',
-            ];
         }
+        $items = array_values($items);
     @endphp
 
     {{-- KOP SURAT PERUSAHAAN (SESUAI BLANGKO RESMI EXCEL) --}}
     <table class="kop-box">
         <tr>
-            {{-- Kolom Kiri KOP (60%): Logo & Identitas Perusahaan --}}
-            <td class="kop-left-cell">
-                <table class="kop-identity-table">
-                    <tr>
-                        <td class="kop-logo-cell">
-                            @if(!empty($logoBase64))
-                                <img src="{{ $logoBase64 }}" alt="Logo PT Mirasa" style="width: 48px; height: 48px; display: block; margin: 0 auto;">
-                            @else
-                                <div style="width: 48px; height: 48px;"></div>
-                            @endif
-                        </td>
-                        <td class="kop-identity-cell">
-                            <div class="company-title">PT. MIRASA FOOD INDUSTRY</div>
-                            <div class="company-address">Jl. Munggur No. 2, Ambartawang, Mungkid, Magelang.</div>
-                            <div class="company-telp">Telp. 0293-3280554, 3280556 Fax. 0293-782614</div>
-                        </td>
-                    </tr>
-                </table>
+            {{-- Kolom Logo (11%) --}}
+            <td class="kop-logo-cell">
+                @if(!empty($logoBase64))
+                    <img src="{{ $logoBase64 }}" alt="Logo PT Mirasa" style="width: 48px; height: 48px; display: block; margin: 0 auto;">
+                @else
+                    <div style="width: 48px; height: 48px;"></div>
+                @endif
+            </td>
+
+            {{-- Kolom Identitas Perusahaan (53.5%) --}}
+            <td class="kop-identity-cell">
+                <div class="company-title">PT. MIRASA FOOD INDUSTRY</div>
+                <div class="company-address">Jl. Munggur No. 2, Ambartawang, Mungkid, Magelang.</div>
+                <div class="company-telp">Telp. 0293-3280554, 3280556 Fax. 0293-782614</div>
             </td>
 
             {{-- Kolom Kanan KOP (40%): ISO Document Control Box --}}

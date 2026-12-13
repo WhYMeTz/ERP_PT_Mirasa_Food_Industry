@@ -74,6 +74,32 @@
         if (modal) modal.style.display = 'none';
     };
 
+    window.changeReturPerPage = function (size) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('per_page', size);
+        url.searchParams.set('page', '1');
+
+        const perPageInput = document.querySelector('.retur-filter-form input[name="per_page"]');
+        if (perPageInput) {
+            perPageInput.value = String(size);
+        }
+
+        window.location.href = url.toString();
+    };
+
+    window.jumpToReturPage = function (maxPage) {
+        const input = document.getElementById('returJumpPageInput');
+        if (!input) return;
+
+        let page = parseInt(input.value, 10);
+        if (isNaN(page) || page < 1) page = 1;
+        if (page > maxPage) page = maxPage;
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', String(page));
+        window.location.href = url.toString();
+    };
+
     document.addEventListener('click', function () {
         document.querySelectorAll('.action-dropdown-menu').forEach(function (m) {
             m.style.display = 'none';

@@ -93,9 +93,11 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('gudang.retur.store') }}" id="returForm" novalidate>
+    <form method="POST" action="{{ route('gudang.retur.store') }}" id="returForm" enctype="multipart/form-data" novalidate>
         @csrf
         <input type="hidden" name="ppn_persen" id="ppnPersenInput" value="{{ old('ppn_persen', 0) }}">
+        <input type="hidden" name="pph_jenis" id="pphJenisInput" value="{{ old('pph_jenis', '') }}">
+        <input type="hidden" name="pph_persen" id="pphPersenInput" value="{{ old('pph_persen', 0) }}">
 
         {{-- 3. TOOLBAR CARD: PARAMETER DOKUMEN RETUR --}}
         <div class="po-toolbar-card">
@@ -237,7 +239,7 @@
                     <label for="nonPoGrnSelect" class="po-field-label">
                         Ref. GRN Non-PO (Opsional)
                     </label>
-                    <select name="terima_id" id="nonPoGrnSelect" class="form-control po-field-select" onchange="onNonPoGrnSelected()" disabled>
+                    <select id="nonPoGrnSelect" class="form-control po-field-select" onchange="onNonPoGrnSelected()" disabled>
                         <option value="">-- Pilih Manual / Tanpa GRN --</option>
                     </select>
                 </div>
@@ -351,7 +353,7 @@
                             <th style="width: 75px; text-align: center;">Satuan</th>
                             <th style="width: 125px; text-align: right;">Harga (Rp)</th>
                             <th style="width: 135px; text-align: right;">Subtotal (Rp)</th>
-                            <th style="min-width: 175px;">Alasan Cacat / Reject</th>
+                            <th style="min-width: 210px;">Alasan Cacat / Catatan <span style="color:#dc2626;">*</span></th>
                             <th style="width: 45px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
@@ -394,6 +396,24 @@
                 <textarea name="alasan_txt" id="alasan_txt" rows="4" class="form-control"
                     placeholder="Tuliskan catatan kondisi barang, alasan pengembalian, atau instruksi pengiriman ulang..."
                     style="border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.8125rem; padding: 0.6rem 0.75rem; width: 100%; box-sizing: border-box;">{{ old('alasan_txt') }}</textarea>
+
+                <div class="retur-lampiran-box">
+                    <div class="retur-lampiran-header">
+                        <label for="lampiranInput" class="po-field-label retur-lampiran-label">
+                            Bukti Foto / Scan SJ Retur (Opsional)
+                        </label>
+                        <span class="retur-lampiran-hint">JPG, JPEG, PNG, WEBP, atau PDF (Maks. 5 MB)</span>
+                    </div>
+                    <input type="file"
+                        name="lampiran"
+                        id="lampiranInput"
+                        accept=".jpg,.jpeg,.png,.webp,.pdf"
+                        class="form-control retur-lampiran-input">
+                    <div id="lampiranPreviewInfo" class="retur-lampiran-preview" style="display: none;">
+                        <span id="lampiranFileName"></span>
+                        <button type="button" id="btnClearLampiranInput" class="retur-lampiran-clear">Hapus pilihan</button>
+                    </div>
+                </div>
             </div>
 
             <div class="po-financial-card">
@@ -417,8 +437,13 @@
                 </div>
 
                 <div class="po-financial-row" id="summaryPpnRow" style="display: none;">
-                    <span style="color: #64748b; font-weight: 600;">PPN (<span id="summaryPpnLabel">0</span>%):</span>
+                    <span style="color: #64748b; font-weight: 600;">PPN (+) (<span id="summaryPpnLabel">0</span>%):</span>
                     <strong id="summaryPpn" style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">Rp 0</strong>
+                </div>
+
+                <div class="po-financial-row" id="summaryPphRow" style="display: none;">
+                    <span id="summaryPphLabel" style="color: #64748b; font-weight: 600;">PPh (-):</span>
+                    <strong id="summaryPph" style="font-family: monospace; font-size: 0.95rem; color: #dc2626;">- Rp 0</strong>
                 </div>
 
                 <div class="po-grand-total-box">

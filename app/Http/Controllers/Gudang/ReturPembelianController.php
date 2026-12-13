@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Gudang\StoreReturRequest;
 use App\Models\Gudang\DatPoHdr;
 use App\Models\Gudang\DatReturHdr;
+use App\Models\Gudang\DatStokLedger;
+use App\Models\Keuangan\MstKasBank;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstSupplier;
 use App\Services\Common\CodeGeneratorService;
@@ -15,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReturPembelianController extends Controller
 {
@@ -24,22 +27,21 @@ class ReturPembelianController extends Controller
         protected CodeGeneratorService $codeGenerator
     ) {}
 
-    public function index(Request $request): View|JsonResponse
+    private function resolveIndexFilters(Request $request): array
     {
-        $perPage = (int) $request->input('per_page', 20);
         $search = $request->input('search');
         $supplierId = $request->input('supplier_id') ? (int) $request->input('supplier_id') : null;
         $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
         $tindakan = $request->input('tindakan');
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
-        $viewType = $request->input('view', 'item'); // 'item' (Excel Grid) atau 'header' (Per Dokumen)
-        $kategori = $request->input('kategori'); // BAHAN_BAKU, BAHAN_PENOLONG, KEMASAN
+        $kategori = $request->input('kategori');
+        $status = $request->input('status');
+        $claimStatus = $request->input('claim_status');
 
         $user = auth()->user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
-
         $requestedGudangId = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
 
         if ($requestedGudangId !== null) {
@@ -55,6 +57,49 @@ class ReturPembelianController extends Controller
             $gudangId = null;
         }
 
+        return compact(
+            'search',
+            'supplierId',
+            'barangId',
+            'tindakan',
+            'startDate',
+            'endDate',
+            'kategori',
+            'status',
+            'claimStatus',
+            'gudangList',
+            'effectiveGudang',
+            'gudangId'
+        );
+    }
+
+    private function guardGudangAccess(?int $gudangId, bool $forceJson = false, string $message = 'Anda tidak memiliki hak akses ke gudang ini.'): ?JsonResponse
+    {
+        $user = auth()->user();
+        if ($user && !$user->canAccessGudang($gudangId)) {
+            if ($forceJson || request()->wantsJson() || request()->expectsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $message,
+                ], 403);
+            }
+            abort(403, $message);
+        }
+
+        return null;
+    }
+
+    public function index(Request $request): View|JsonResponse
+    {
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 20, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+        $viewType = $request->input('view', 'item'); // 'item' (Excel Grid) atau 'header' (Per Dokumen)
+
+        $filters = $this->resolveIndexFilters($request);
+        extract($filters);
+
         if ($viewType === 'header') {
             $dataList = $this->returService->getAllPaginated(
                 $perPage,
@@ -65,7 +110,9 @@ class ReturPembelianController extends Controller
                 $startDate,
                 $endDate,
                 $barangId,
-                $kategori
+                $kategori,
+                $status,
+                $claimStatus
             );
         } else {
             $dataList = $this->returService->getItemListPaginated(
@@ -77,7 +124,9 @@ class ReturPembelianController extends Controller
                 $startDate,
                 $endDate,
                 $barangId,
-                $kategori
+                $kategori,
+                $status,
+                $claimStatus
             );
         }
 
@@ -86,7 +135,8 @@ class ReturPembelianController extends Controller
 
         // Hitung KPI
         $today = now()->toDateString();
-        $kpiQuery = DatReturHdr::where('deleted_st', false);
+        $kpiQuery = DatReturHdr::where('deleted_st', false)
+            ->where('status_cd', '!=', 'CANCELLED');
         if (is_array($effectiveGudang)) {
             $kpiQuery->whereIn('gudang_id', $effectiveGudang);
         } elseif ($effectiveGudang !== null) {
@@ -102,6 +152,8 @@ class ReturPembelianController extends Controller
             $kpiQuery->whereDate('retur_tgl', '<=', $endDate);
         }
 
+        $refundRetur = (clone $kpiQuery)->where('tindakan_cd', 'REFUND_TUNAI')->count();
+
         $kpiRaw = $kpiQuery->selectRaw("
             COUNT(*) as total_retur,
             COUNT(CASE WHEN retur_tgl = ? THEN 1 END) as today_retur,
@@ -115,6 +167,7 @@ class ReturPembelianController extends Controller
             'today'         => (int) ($kpiRaw->today_retur ?? 0),
             'replace'       => (int) ($kpiRaw->replace_retur ?? 0),
             'credit_note'   => (int) ($kpiRaw->credit_retur ?? 0),
+            'refund_tunai'  => $refundRetur,
             'total_nominal' => (float) ($kpiRaw->total_nominal ?? 0),
         ];
 
@@ -145,9 +198,111 @@ class ReturPembelianController extends Controller
             'endDate',
             'viewType',
             'kategori',
+            'status',
+            'claimStatus',
+            'perPage',
             'ringkasan',
             'kpis'
         ));
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $filters = $this->resolveIndexFilters($request);
+        $items = $this->returService->getExportItems(
+            $filters['search'],
+            $filters['supplierId'],
+            $filters['effectiveGudang'],
+            $filters['tindakan'],
+            $filters['startDate'],
+            $filters['endDate'],
+            $filters['barangId'],
+            $filters['kategori'],
+            $filters['status'],
+            $filters['claimStatus']
+        );
+
+        $filename = 'retur-pembelian-' . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($items) {
+            $handle = fopen('php://output', 'w');
+            // UTF-8 BOM agar karakter & angka terbuka rapi di Microsoft Excel
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'No',
+                'No Retur',
+                'Tanggal Retur',
+                'Status Dokumen',
+                'Tindakan Penyelesaian',
+                'Status Klaim',
+                'Supplier',
+                'Gudang',
+                'No PO',
+                'No Surat Jalan',
+                'Kode Barang',
+                'Nama Barang',
+                'Batch',
+                'Grade',
+                'Qty Retur',
+                'Satuan',
+                'Harga Satuan',
+                'Subtotal Nilai',
+                'Alasan Reject',
+                'Catatan',
+            ]);
+
+            foreach ($items as $idx => $item) {
+                $hdr = $item->header;
+                $statusDok = $hdr?->status_cd ?? '-';
+                $tindakanLabel = $hdr?->tindakan_label ?? ($hdr?->tindakan_cd ?? '-');
+
+                $claimLabel = '-';
+                if ($statusDok === 'CANCELLED') {
+                    $claimLabel = 'Dibatalkan';
+                } elseif ($hdr?->tindakan_cd === 'CREDIT_NOTE') {
+                    $claimLabel = !empty($hdr->hutang_id) ? 'Sudah Potong Hutang' : 'Belum Diklaim';
+                } elseif ($hdr?->tindakan_cd === 'REFUND_TUNAI') {
+                    $claimLabel = strtoupper((string) ($hdr->refund_status ?? 'PENDING')) === 'SETTLED'
+                        ? 'Refund Lunas'
+                        : 'Menunggu Refund';
+                } elseif ($hdr?->tindakan_cd === 'REPLACE') {
+                    $claimLabel = 'Kirim Ulang (Replace)';
+                }
+
+                $satuan = $item->satuan_cd
+                    ?? $item->barang?->satuanDasar?->satuan_nm
+                    ?? $item->barang?->satuan_cd
+                    ?? '-';
+
+                fputcsv($handle, [
+                    $idx + 1,
+                    $hdr?->retur_no ?? '-',
+                    $hdr?->retur_tgl ? $hdr->retur_tgl->format('Y-m-d') : '-',
+                    $statusDok,
+                    $tindakanLabel,
+                    $claimLabel,
+                    $hdr?->supplier?->supplier_nm ?? '-',
+                    $hdr?->gudang?->gudang_nm ?? '-',
+                    $hdr?->po?->po_no ?? 'Non-PO',
+                    $hdr?->suratjalan_supplier_no ?? '-',
+                    $item->barang?->barang_cd ?? '-',
+                    $item->barang?->barang_nm ?? '-',
+                    $item->batch_no ?? '-',
+                    $item->grade_cd ?? '-',
+                    number_format((float) $item->retur_qty, 2, '.', ''),
+                    $satuan,
+                    number_format((float) $item->harga_satuan, 2, '.', ''),
+                    number_format((float) $item->subtotal_nominal, 2, '.', ''),
+                    $item->alasan_reject ?? '-',
+                    $item->catatan_txt ?? '-',
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function create(Request $request): View
@@ -260,7 +415,11 @@ class ReturPembelianController extends Controller
     public function store(StoreReturRequest $request): RedirectResponse|JsonResponse
     {
         try {
-            $retur = $this->returService->store($request->validated());
+            $payload = $request->validated();
+            if ($request->hasFile('lampiran')) {
+                $payload['lampiran_file'] = $request->file('lampiran');
+            }
+            $retur = $this->returService->store($payload);
 
             if ($request->wantsJson()) {
                 return response()->json([
@@ -281,20 +440,50 @@ class ReturPembelianController extends Controller
     public function show(int $id): View|JsonResponse
     {
         $retur = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $retur->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+        $retur->loadMissing([
+            'supplier',
+            'gudang',
+            'po',
+            'terima',
+            'hutang',
+            'refundKasBank',
+            'refundJurnal',
+            'details.barang.satuanDasar',
+        ]);
+
+        $stokLedgers = DatStokLedger::where('dokumen_no', $retur->retur_no)
+            ->where('deleted_st', false)
+            ->with(['barang.satuanDasar', 'gudang'])
+            ->orderBy('ledger_id')
+            ->get();
+
+        $kasBankList = MstKasBank::where('deleted_st', false)
+            ->where('active_st', true)
+            ->orderBy('nama_akun')
+            ->get();
 
         if (request()->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Detail retur pembelian berhasil diambil.',
                 'data'    => $retur,
+                'ledgers' => $stokLedgers,
             ]);
         }
 
-        return view('gudang.retur.show', compact('retur'));
+        return view('gudang.retur.show', compact('retur', 'stokLedgers', 'kasBankList'));
     }
 
     public function void(Request $request, int $id): RedirectResponse|JsonResponse
     {
+        $returDoc = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $returDoc->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+
         try {
             $retur = $this->returService->void(
                 $id,
@@ -325,12 +514,128 @@ class ReturPembelianController extends Controller
         }
     }
 
+    public function settleRefund(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        $returDoc = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $returDoc->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'refund_tgl'     => ['required', 'date'],
+            'kas_bank_id'    => ['required', 'integer', 'exists:mst_kas_bank,kas_bank_id'],
+            'refund_nominal' => ['required', 'numeric', 'gt:0'],
+            'refund_ref_no'  => ['nullable', 'string', 'max:100'],
+            'catatan'        => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $retur = $this->returService->settleRefund($id, $validated, auth()->user());
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => "Penerimaan refund {$retur->retur_no} berhasil dicatat.",
+                    'data'    => $retur,
+                ]);
+            }
+
+            return redirect()
+                ->route('gudang.retur.show', $retur->retur_id)
+                ->with('success', "Penerimaan refund untuk dokumen {$retur->retur_no} berhasil dicatat dan dijurnal.");
+        } catch (\Exception $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->withErrors(['error' => $e->getMessage()])->withInput();
+        }
+    }
+
+    public function uploadLampiran(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        $returDoc = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $returDoc->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+
+        $request->validate([
+            'lampiran' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ], [
+            'lampiran.required' => 'Pilih berkas lampiran terlebih dahulu.',
+            'lampiran.mimes'    => 'Lampiran harus berformat JPG, JPEG, PNG, WEBP, atau PDF.',
+            'lampiran.max'      => 'Ukuran lampiran maksimal 5 MB.',
+        ]);
+
+        try {
+            $retur = $this->returService->updateLampiran($id, $request->file('lampiran'), auth()->user());
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => "Lampiran dokumen {$retur->retur_no} berhasil disimpan.",
+                    'data'    => $retur,
+                ]);
+            }
+
+            return redirect()
+                ->route('gudang.retur.show', $retur->retur_id)
+                ->with('success', "Lampiran dokumen {$retur->retur_no} berhasil disimpan.");
+        } catch (\Exception $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function deleteLampiran(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        $returDoc = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $returDoc->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+
+        try {
+            $retur = $this->returService->deleteLampiran($id, auth()->user());
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => "Lampiran dokumen {$retur->retur_no} berhasil dihapus.",
+                    'data'    => $retur,
+                ]);
+            }
+
+            return redirect()
+                ->route('gudang.retur.show', $retur->retur_id)
+                ->with('success', "Lampiran dokumen {$retur->retur_no} berhasil dihapus.");
+        } catch (\Exception $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
     /**
      * Cetak Berita Acara Penolakan Bahan Baku Singkong (HACCP Form: MFI/HACCP-04/FRM-03/041/VIII/2021)
      */
     public function beritaAcara(int $id): View
     {
         $retur = $this->returService->getById($id);
+        $this->guardGudangAccess((int) $retur->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.');
         return view('gudang.retur.berita_acara', compact('retur'));
     }
 
@@ -345,6 +650,9 @@ class ReturPembelianController extends Controller
 
         if (!$gudangId) {
             return response()->json(['status' => 'error', 'message' => 'Gudang wajib dipilih.'], 422);
+        }
+        if ($denied = $this->guardGudangAccess($gudangId, true)) {
+            return $denied;
         }
 
         $batches = $this->returService->getAvailableBatches($gudangId, $barangId, $supplierId);
@@ -389,6 +697,9 @@ class ReturPembelianController extends Controller
         if (!$gudangId) {
             return response()->json(['status' => 'error', 'message' => 'Gudang wajib dipilih.'], 422);
         }
+        if ($denied = $this->guardGudangAccess($gudangId, true)) {
+            return $denied;
+        }
 
         return response()->json([
             'status' => 'success',
@@ -407,6 +718,9 @@ class ReturPembelianController extends Controller
         if (!$gudangId) {
             return response()->json(['status' => 'error', 'message' => 'Gudang wajib dipilih.'], 422);
         }
+        if ($denied = $this->guardGudangAccess($gudangId, true)) {
+            return $denied;
+        }
 
         $grns = $this->returService->getNonPoGrns($gudangId, $supplierId);
 
@@ -422,6 +736,9 @@ class ReturPembelianController extends Controller
     public function getGrnData(int $id): JsonResponse
     {
         $data = $this->returService->getGrnData($id);
+        if ($denied = $this->guardGudangAccess((int) ($data['gudang_id'] ?? 0), true, 'Anda tidak memiliki hak akses ke gudang dokumen GRN ini.')) {
+            return $denied;
+        }
 
         return response()->json([
             'status' => 'success',
@@ -438,8 +755,13 @@ class ReturPembelianController extends Controller
         $po = DatPoHdr::with([
             'supplier',
             'details.barang.satuanDasar',
+            'details.pajak',
             'penerimaan.details'
         ])->findOrFail($poId);
+
+        if ($denied = $this->guardGudangAccess((int) $po->gudang_id, true, 'Anda tidak memiliki hak akses ke gudang dokumen PO ini.')) {
+            return $denied;
+        }
 
         $items = [];
         $sjList = [];
@@ -480,6 +802,11 @@ class ReturPembelianController extends Controller
                     }
                 }
 
+                $itemTax = $this->returService->resolveSourceTaxInfo(
+                    $dtl->pajak_id ? (int) $dtl->pajak_id : null,
+                    (float) ($dtl->ppn_persen ?? 0)
+                );
+
                 $items[] = [
                     'podtl_id'      => $dtl->podtl_id,
                     'barang_id'     => $dtl->barang_id,
@@ -488,18 +815,26 @@ class ReturPembelianController extends Controller
                     'satuan'        => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
                     'terima_qty'    => (float) $dtl->terima_qty,
                     'harga_nominal' => (float) $dtl->harga_nominal,
-                    'ppn_persen'    => (float) ($dtl->ppn_persen ?? 0),
+                    'ppn_persen'    => $itemTax['ppn_persen'],
+                    'pph_persen'    => $itemTax['pph_persen'],
+                    'pph_jenis'     => $itemTax['pph_jenis'],
                     'batches'       => array_values(array_unique($receivedBatches)),
                 ];
             }
         }
 
-        $firstPpnDtl = $po->details->first(fn ($d) => (float) ($d->ppn_persen ?? 0) > 0);
-        $poPpnPersen = $firstPpnDtl
-            ? (float) $firstPpnDtl->ppn_persen
-            : (((float) ($po->dpp_nominal ?? 0) > 0 && (float) ($po->ppn_nominal ?? 0) > 0)
-                ? round(((float) $po->ppn_nominal / (float) $po->dpp_nominal) * 100, 2)
-                : 0.0);
+        $firstTaxDtl = $po->details->first(fn ($d) => !empty($d->pajak_id) || (float) ($d->ppn_persen ?? 0) > 0);
+        if ($firstTaxDtl) {
+            $poTax = $this->returService->resolveSourceTaxInfo(
+                $firstTaxDtl->pajak_id ? (int) $firstTaxDtl->pajak_id : null,
+                (float) ($firstTaxDtl->ppn_persen ?? 0)
+            );
+        } elseif ((float) ($po->dpp_nominal ?? 0) > 0 && (float) ($po->ppn_nominal ?? 0) > 0) {
+            $fallbackPct = round(((float) $po->ppn_nominal / (float) $po->dpp_nominal) * 100, 2);
+            $poTax = $this->returService->resolveSourceTaxInfo(null, $fallbackPct);
+        } else {
+            $poTax = ['ppn_persen' => 0.0, 'pph_persen' => 0.0, 'pph_jenis' => null];
+        }
 
         return response()->json([
             'status' => 'success',
@@ -509,12 +844,36 @@ class ReturPembelianController extends Controller
                 'supplier_id'            => $po->supplier_id,
                 'supplier_nm'            => $po->supplier?->supplier_nm,
                 'gudang_id'              => $po->gudang_id,
-                'ppn_persen'             => $poPpnPersen,
+                'ppn_persen'             => $poTax['ppn_persen'],
+                'pph_persen'             => $poTax['pph_persen'],
+                'pph_jenis'              => $poTax['pph_jenis'],
                 'suratjalan_supplier_no' => $sjString,
                 'billing_status'         => $this->returService->resolveBillingStatus(null, $po->po_no),
                 'grns'                   => $grns,
                 'items'                  => $items,
             ],
+        ]);
+    }
+
+    /**
+     * API AJAX untuk mengambil daftar retur REPLACE terbuka (OPEN/PARTIAL) milik supplier tertentu.
+     */
+    public function getOpenReplaceReturs(Request $request): JsonResponse
+    {
+        $supplierId = (int) $request->input('supplier_id');
+        if ($supplierId <= 0) {
+            return response()->json([
+                'status' => 'success',
+                'returs' => [],
+            ]);
+        }
+
+        $poId = $request->filled('po_id') ? (int) $request->input('po_id') : null;
+        $returs = $this->returService->getOpenReplaceRetursForSupplier($supplierId, $poId);
+
+        return response()->json([
+            'status' => 'success',
+            'returs' => $returs,
         ]);
     }
 }

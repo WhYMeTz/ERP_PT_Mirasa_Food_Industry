@@ -23,8 +23,11 @@ class StoreReturRequest extends FormRequest
             'tindakan_cd'            => 'required_without:metode_penyelesaian|string|in:REPLACE,CREDIT_NOTE,REFUND_TUNAI',
             'metode_penyelesaian'    => 'nullable|string|in:REPLACE,CREDIT_NOTE,REFUND_TUNAI',
             'ppn_persen'             => 'nullable|numeric|min:0|max:100',
+            'pph_jenis'              => 'nullable|string|max:50',
+            'pph_persen'             => 'nullable|numeric|min:0|max:100',
             'suratjalan_supplier_no' => 'nullable|string|max:100',
             'alasan_txt'             => 'nullable|string',
+            'lampiran'               => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
 
             'items'                  => 'required|array|min:1',
             'items.*.barang_id'      => 'required|integer|exists:mst_barang,barang_id',
@@ -34,6 +37,8 @@ class StoreReturRequest extends FormRequest
             'items.*.retur_qty'      => 'required|numeric|gt:0',
             'items.*.harga_satuan'   => 'nullable|numeric|min:0',
             'items.*.ppn_persen'     => 'nullable|numeric|min:0|max:100',
+            'items.*.pph_persen'     => 'nullable|numeric|min:0|max:100',
+            'items.*.pph_jenis'      => 'nullable|string|max:50',
             'items.*.alasan_reject'  => 'required|string|max:255',
             'items.*.catatan_txt'    => 'nullable|string',
         ];
@@ -53,6 +58,8 @@ class StoreReturRequest extends FormRequest
             'items.*.retur_qty.required' => 'Kuantitas retur wajib diisi.',
             'items.*.retur_qty.gt'       => 'Kuantitas retur harus lebih besar dari 0.',
             'items.*.alasan_reject.required' => 'Alasan cacat / reject wajib diisi untuk setiap item yang diretur.',
+            'lampiran.mimes'                 => 'Lampiran harus berformat JPG, JPEG, PNG, WEBP, atau PDF.',
+            'lampiran.max'                   => 'Ukuran lampiran maksimal 5 MB.',
         ];
     }
 }

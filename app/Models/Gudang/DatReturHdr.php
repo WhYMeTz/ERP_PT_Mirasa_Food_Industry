@@ -30,9 +30,22 @@ class DatReturHdr extends Model
         'dpp_nominal',
         'ppn_persen',
         'ppn_nominal',
+        'pph_jenis',
+        'pph_persen',
+        'pph_nominal',
         'total_nominal',
         'status_cd',
+        'refund_status',
+        'refund_tgl',
+        'refund_nominal',
+        'refund_kas_bank_id',
+        'refund_ref_no',
+        'refund_jurnal_id',
+        'refund_settled_by',
+        'refund_settled_at',
+        'replace_status',
         'alasan_txt',
+        'lampiran_path',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -45,9 +58,14 @@ class DatReturHdr extends Model
         'dpp_nominal'   => 'decimal:4',
         'ppn_persen'    => 'decimal:2',
         'ppn_nominal'   => 'decimal:4',
-        'total_nominal' => 'decimal:4',
-        'deleted_st'    => 'boolean',
-        'active_st'     => 'boolean',
+        'pph_persen'    => 'decimal:2',
+        'pph_nominal'   => 'decimal:4',
+        'total_nominal'     => 'decimal:4',
+        'refund_tgl'        => 'date',
+        'refund_nominal'    => 'decimal:4',
+        'refund_settled_at' => 'datetime',
+        'deleted_st'        => 'boolean',
+        'active_st'         => 'boolean',
     ];
 
     /**
@@ -103,6 +121,41 @@ class DatReturHdr extends Model
         return $this->belongsTo(\App\Models\Keuangan\DatHutangHdr::class, 'hutang_id', 'hutang_id');
     }
 
+    public function refundKasBank(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Keuangan\MstKasBank::class, 'refund_kas_bank_id', 'kas_bank_id');
+    }
+
+    public function refundJurnal(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Keuangan\DatJurnalHdr::class, 'refund_jurnal_id', 'jurnal_id');
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(DatReturAuditLog::class, 'retur_id', 'retur_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('audit_id');
+    }
+
+    /**
+     * Relasi ke tiket QC Inbound pengganti (jika tindakan REPLACE)
+     */
+    public function qcPengganti(): HasMany
+    {
+        return $this->hasMany(DatQcInboundHdr::class, 'retur_id', 'retur_id')
+            ->where('deleted_st', false);
+    }
+
+    /**
+     * Relasi ke dokumen Penerimaan Barang (GRN) pengganti (jika tindakan REPLACE)
+     */
+    public function terimaPengganti(): HasMany
+    {
+        return $this->hasMany(DatTerimaHdr::class, 'retur_id', 'retur_id')
+            ->where('deleted_st', false);
+    }
+
     /**
      * Helper status label
      */
@@ -114,5 +167,38 @@ class DatReturHdr extends Model
             'REFUND_TUNAI' => 'Refund Tunai / Transfer Supplier',
             default        => $this->tindakan_cd,
         };
+    }
+
+    /**
+     * Resolve nama user dari ID numerik atau string nama
+     */
+    protected static function resolveUserName($value, string $fallback = '-'): string
+    {
+        if ($value === null || $value === '') {
+            return $fallback;
+        }
+
+        if (is_numeric($value)) {
+            static $userCache = [];
+            $id = (int) $value;
+            if (!array_key_exists($id, $userCache)) {
+                $user = \App\Models\User::find($id);
+                $userCache[$id] = $user?->name ?? ('User #' . $id);
+            }
+
+            return $userCache[$id];
+        }
+
+        return (string) $value;
+    }
+
+    public function getCreatorNameAttribute(): string
+    {
+        return self::resolveUserName($this->created_by, 'SYSTEM');
+    }
+
+    public function getUpdaterNameAttribute(): string
+    {
+        return self::resolveUserName($this->updated_by, '-');
     }
 }

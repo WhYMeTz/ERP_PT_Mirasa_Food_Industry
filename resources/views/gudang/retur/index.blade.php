@@ -14,7 +14,11 @@
             Catatan pengembalian bahan baku dan bahan penolong cacat mutu ke supplier (pemotongan stok dan penyesuaian PO/tagihan).
         </p>
     </div>
-    <div>
+    <div class="retur-header-actions">
+        <a href="{{ route('gudang.retur.export', request()->query()) }}" class="retur-btn-export" title="Export data retur pembelian ke CSV">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Export CSV</span>
+        </a>
         @if (Auth::user()?->canCreateRetur())
             <a href="{{ route('gudang.retur.create') }}" class="retur-btn-create">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -83,7 +87,7 @@
             </div>
         </div>
         <div class="retur-kpi-sub">
-            {{ $kpis['replace'] }} minta kirim ulang &bull; {{ $kpis['credit_note'] }} potong tagihan
+            {{ $kpis['replace'] ?? 0 }} kirim ulang &bull; {{ $kpis['credit_note'] ?? 0 }} potong tagihan &bull; {{ $kpis['refund_tunai'] ?? 0 }} refund
         </div>
     </div>
 </div>
@@ -153,6 +157,7 @@
         <form action="{{ route('gudang.retur.index') }}" method="GET" class="retur-filter-form">
             <input type="hidden" name="view" value="{{ $viewType }}">
             <input type="hidden" name="kategori" value="{{ $kategori ?? '' }}">
+            <input type="hidden" name="per_page" value="{{ $perPage ?? 15 }}">
 
             <div class="retur-filter-search">
                 <input type="text" name="search" value="{{ $search ?? '' }}"
@@ -191,6 +196,22 @@
                 </select>
             </div>
 
+            <div class="retur-filter-select">
+                <select name="status" class="form-control retur-filter-input" title="Filter Status Dokumen">
+                    <option value="">-- Semua Status --</option>
+                    <option value="COMPLETED" {{ ($status ?? '') === 'COMPLETED' ? 'selected' : '' }}>COMPLETED</option>
+                    <option value="CANCELLED" {{ ($status ?? '') === 'CANCELLED' ? 'selected' : '' }}>CANCELLED</option>
+                </select>
+            </div>
+
+            <div class="retur-filter-select">
+                <select name="claim_status" class="form-control retur-filter-input" title="Filter Status Klaim / Penyelesaian">
+                    <option value="">-- Semua Status Klaim --</option>
+                    <option value="PENDING" {{ ($claimStatus ?? '') === 'PENDING' ? 'selected' : '' }}>Belum Diklaim / Menunggu</option>
+                    <option value="SETTLED" {{ ($claimStatus ?? '') === 'SETTLED' ? 'selected' : '' }}>Sudah Diklaim / Selesai</option>
+                </select>
+            </div>
+
             @if ($gudangList->count() > 1)
                 <div class="retur-filter-select">
                     <select name="gudang_id" class="form-control retur-filter-input">
@@ -215,8 +236,8 @@
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     <span>Filter</span>
                 </button>
-                @if ($search || $supplierId || $barangId || $tindakan || $gudangId || $startDate || $endDate || $kategori)
-                    <a href="{{ route('gudang.retur.index', ['view' => $viewType]) }}" class="retur-btn-reset" title="Reset Semua Filter">
+                @if ($search || $supplierId || $barangId || $tindakan || ($status ?? '') || ($claimStatus ?? '') || $gudangId || $startDate || $endDate || $kategori)
+                    <a href="{{ route('gudang.retur.index', ['view' => $viewType, 'per_page' => $perPage ?? 15]) }}" class="retur-btn-reset" title="Reset Semua Filter">
                         <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                         <span>Reset</span>
                     </a>
@@ -251,7 +272,11 @@
                         @php
                             $hdr = $item->header;
                             $menuId = 'returItemActionMenu_' . ($item->returdtl_id ?? ($item->retur_id . '_' . $index));
-                            $canVoid = $hdr && $hdr->status_cd === 'COMPLETED' && empty($hdr->hutang_id) && Auth::user()?->canDeleteRetur();
+                            $canVoid = $hdr
+                                && $hdr->status_cd === 'COMPLETED'
+                                && empty($hdr->hutang_id)
+                                && strtoupper((string) ($hdr->refund_status ?? '')) !== 'SETTLED'
+                                && Auth::user()?->canDeleteRetur();
                         @endphp
                         <tr>
                             <td style="text-align: center; color: #64748b; font-size: 0.8rem;">
@@ -330,8 +355,35 @@
                                                 Sudah Potong Hutang
                                             </a>
                                         @else
+                                            @php
+                                                $agingBase = $hdr->retur_tgl ?? $hdr->created_at;
+                                                $agingDays = $agingBase ? max(0, (int) \Carbon\Carbon::parse($agingBase)->startOfDay()->diffInDays(now()->startOfDay(), false)) : 0;
+                                            @endphp
                                             <span class="retur-badge retur-badge-pending">Belum Diklaim</span>
+                                            <span class="retur-badge retur-badge-aging">Menunggu {{ $agingDays }} hari</span>
                                         @endif
+                                    @elseif ($hdr?->tindakan_cd === 'REFUND_TUNAI' && $hdr?->status_cd !== 'CANCELLED')
+                                        @if (strtoupper((string) ($hdr->refund_status ?? 'PENDING')) === 'SETTLED')
+                                            <span class="retur-badge retur-badge-completed">Refund Lunas</span>
+                                        @else
+                                            @php
+                                                $agingBase = $hdr->retur_tgl ?? $hdr->created_at;
+                                                $agingDays = $agingBase ? max(0, (int) \Carbon\Carbon::parse($agingBase)->startOfDay()->diffInDays(now()->startOfDay(), false)) : 0;
+                                            @endphp
+                                            <span class="retur-badge retur-badge-pending">Menunggu Refund</span>
+                                            <span class="retur-badge retur-badge-aging">Menunggu {{ $agingDays }} hari</span>
+                                        @endif
+                                    @elseif ($hdr?->tindakan_cd === 'REPLACE' && $hdr?->status_cd !== 'CANCELLED')
+                                        @php
+                                            $repStatus = strtoupper((string) ($hdr->replace_status ?? 'OPEN'));
+                                            $repLabel = match ($repStatus) {
+                                                'COMPLETED' => 'Pengganti Lengkap',
+                                                'PARTIAL'   => 'Pengganti Sebagian',
+                                                default     => 'Menunggu Pengganti',
+                                            };
+                                            $repClass = $repStatus === 'COMPLETED' ? 'retur-badge-completed' : 'retur-badge-pending';
+                                        @endphp
+                                        <span class="retur-badge {{ $repClass }}">{{ $repLabel }}</span>
                                     @endif
                                 </div>
                             </td>
@@ -405,7 +457,10 @@
                     @forelse ($dataList as $retur)
                         @php
                             $menuId = 'returHdrActionMenu_' . $retur->retur_id;
-                            $canVoid = $retur->status_cd === 'COMPLETED' && empty($retur->hutang_id) && Auth::user()?->canDeleteRetur();
+                            $canVoid = $retur->status_cd === 'COMPLETED'
+                                && empty($retur->hutang_id)
+                                && strtoupper((string) ($retur->refund_status ?? '')) !== 'SETTLED'
+                                && Auth::user()?->canDeleteRetur();
                         @endphp
                         <tr>
                             <td>
@@ -486,8 +541,35 @@
                                                 Sudah Potong Hutang
                                             </a>
                                         @else
+                                            @php
+                                                $agingBase = $retur->retur_tgl ?? $retur->created_at;
+                                                $agingDays = $agingBase ? max(0, (int) \Carbon\Carbon::parse($agingBase)->startOfDay()->diffInDays(now()->startOfDay(), false)) : 0;
+                                            @endphp
                                             <span class="retur-badge retur-badge-pending">Belum Diklaim</span>
+                                            <span class="retur-badge retur-badge-aging">Menunggu {{ $agingDays }} hari</span>
                                         @endif
+                                    @elseif ($retur->tindakan_cd === 'REFUND_TUNAI' && $retur->status_cd !== 'CANCELLED')
+                                        @if (strtoupper((string) ($retur->refund_status ?? 'PENDING')) === 'SETTLED')
+                                            <span class="retur-badge retur-badge-completed">Refund Lunas</span>
+                                        @else
+                                            @php
+                                                $agingBase = $retur->retur_tgl ?? $retur->created_at;
+                                                $agingDays = $agingBase ? max(0, (int) \Carbon\Carbon::parse($agingBase)->startOfDay()->diffInDays(now()->startOfDay(), false)) : 0;
+                                            @endphp
+                                            <span class="retur-badge retur-badge-pending">Menunggu Refund</span>
+                                            <span class="retur-badge retur-badge-aging">Menunggu {{ $agingDays }} hari</span>
+                                        @endif
+                                    @elseif ($retur->tindakan_cd === 'REPLACE' && $retur->status_cd !== 'CANCELLED')
+                                        @php
+                                            $repStatus = strtoupper((string) ($retur->replace_status ?? 'OPEN'));
+                                            $repLabel = match ($repStatus) {
+                                                'COMPLETED' => 'Pengganti Lengkap',
+                                                'PARTIAL'   => 'Pengganti Sebagian',
+                                                default     => 'Menunggu Pengganti',
+                                            };
+                                            $repClass = $repStatus === 'COMPLETED' ? 'retur-badge-completed' : 'retur-badge-pending';
+                                        @endphp
+                                        <span class="retur-badge {{ $repClass }}">{{ $repLabel }}</span>
                                     @endif
                                 </div>
                             </td>
@@ -534,11 +616,7 @@
         </div>
     @endif
 
-    @if ($dataList->hasPages())
-        <div class="retur-pagination-wrap">
-            {{ $dataList->links() }}
-        </div>
-    @endif
+    @include('gudang.retur.partials.pagination-modern')
 </div>
 
 @include('gudang.retur.partials.modal-void-retur')

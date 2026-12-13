@@ -2,6 +2,7 @@
 
 namespace App\Services\Keuangan;
 
+use App\Models\Gudang\DatReturHdr;
 use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Keuangan\DatHutangAuditLog;
 use App\Models\Keuangan\DatHutangHdr;
@@ -469,19 +470,227 @@ class HutangService
     }
 
     /**
+     * Scope helper untuk Header Hutang aktif (tidak dihapus dan tidak dibatalkan)
+     */
+    protected function scopeActiveHutangHeader(Builder $query, ?int $excludeHutangId = null): Builder
+    {
+        return $query->where('deleted_st', false)
+            ->whereRaw("COALESCE(status_cd, '') NOT IN ('DIBATALKAN', 'CANCELLED')")
+            ->when($excludeHutangId, fn ($q) => $q->where('hutang_id', '!=', $excludeHutangId));
+    }
+
+    /**
+     * Ambil daftar terima_id yang sudah masuk ke tagihan hutang aktif
+     */
+    protected function getBilledTerimaIds(?int $excludeHutangId = null): array
+    {
+        return DatHutangDtl::where('deleted_st', false)
+            ->whereNotNull('terima_id')
+            ->whereHas('header', function ($q) use ($excludeHutangId) {
+                $this->scopeActiveHutangHeader($q, $excludeHutangId);
+            })
+            ->pluck('terima_id')
+            ->unique()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Periksa apakah sebuah GRN merupakan penerimaan pengganti retur (REPLACE) yang tagihan asalnya sudah difakturkan.
+     * Mengembalikan info alasan non-billable jika tidak boleh ditagihkan ulang, atau null jika aman ditagihkan.
+     */
+    public function getReplacementGrnBillingInfo(
+        DatTerimaHdr $terima,
+        ?int $excludeHutangId = null,
+        ?array $billedTerimaIds = null
+    ): ?array {
+        $terima->loadMissing(['retur', 'details.returDtl.header', 'po.details']);
+
+        $billedTerimaIds ??= $this->getBilledTerimaIds($excludeHutangId);
+
+        $activeDetails = $terima->details->filter(fn ($d) => !($d->deleted_st ?? false));
+        $grnNettoQty = (float) $activeDetails->sum(fn ($d) => max(0, (float) $d->terima_qty - (float) ($d->reject_qty ?? 0)));
+
+        $referencedReturs = collect();
+        if (!empty($terima->retur_id) && $terima->retur) {
+            $referencedReturs->push($terima->retur);
+        }
+        foreach ($activeDetails as $dtl) {
+            if (!empty($dtl->returdtl_id) && $dtl->returDtl?->header) {
+                $referencedReturs->push($dtl->returDtl->header);
+            }
+        }
+        $referencedReturs = $referencedReturs
+            ->filter(fn ($r) => $r && !($r->deleted_st ?? false) && strtoupper((string) ($r->status_cd ?? '')) !== 'CANCELLED')
+            ->unique('retur_id')
+            ->values();
+
+        // Helper lokal untuk menghitung qty yang sudah ditagihkan pada PO tertentu
+        $getPoBillingSnapshot = function (int $poId, ?string $poNo = null) use ($excludeHutangId): array {
+            $poTerimaIds = DatTerimaHdr::where('deleted_st', false)
+                ->where('po_id', $poId)
+                ->pluck('terima_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $billedQty = 0.0;
+            $hasBilledOnPo = false;
+
+            if (!empty($poTerimaIds)) {
+                $billedQty = (float) DatHutangDtl::where('deleted_st', false)
+                    ->whereIn('terima_id', $poTerimaIds)
+                    ->whereHas('header', function ($q) use ($excludeHutangId) {
+                        $this->scopeActiveHutangHeader($q, $excludeHutangId);
+                    })
+                    ->sum('qty');
+                $hasBilledOnPo = $billedQty > 0;
+            }
+
+            if (!$hasBilledOnPo && !empty($poNo)) {
+                $hasBilledOnPo = DatHutangHdr::query()
+                    ->where('po_no', $poNo)
+                    ->tap(fn ($q) => $this->scopeActiveHutangHeader($q, $excludeHutangId))
+                    ->exists();
+            }
+
+            return [
+                'has_billed' => $hasBilledOnPo,
+                'billed_qty' => $billedQty,
+            ];
+        };
+
+        // 1. Cek referensi retur langsung (retur_id di header atau returdtl_id di detail)
+        foreach ($referencedReturs as $retur) {
+            $returNo = $retur->retur_no ?: ('#' . $retur->retur_id);
+            $asalTerimaId = !empty($retur->terima_id) ? (int) $retur->terima_id : null;
+
+            if ($asalTerimaId && in_array($asalTerimaId, $billedTerimaIds, true)) {
+                return [
+                    'is_non_billable' => true,
+                    'retur_id'        => (int) $retur->retur_id,
+                    'retur_no'        => $returNo,
+                    'terima_asal_id'  => $asalTerimaId,
+                    'reason'          => "GRN {$terima->terima_no} merupakan penerimaan pengganti retur ({$returNo}) yang tagihan asalnya sudah difakturkan, sehingga tidak dapat ditagihkan ulang.",
+                ];
+            }
+
+            $poId = !empty($retur->po_id) ? (int) $retur->po_id : (!empty($terima->po_id) ? (int) $terima->po_id : null);
+            if ($poId) {
+                $po = $terima->po_id === $poId ? $terima->po : \App\Models\Gudang\DatPoHdr::with('details')->find($poId);
+                $poNo = $po?->po_no;
+                $pesanQty = $po ? (float) $po->details->filter(fn ($d) => !($d->deleted_st ?? false))->sum('pesan_qty') : 0.0;
+                $poSnapshot = $getPoBillingSnapshot($poId, $poNo);
+
+                if ($poSnapshot['has_billed'] && $pesanQty > 0 && ($poSnapshot['billed_qty'] + $grnNettoQty) > ($pesanQty + 0.0001)) {
+                    return [
+                        'is_non_billable' => true,
+                        'retur_id'        => (int) $retur->retur_id,
+                        'retur_no'        => $returNo,
+                        'terima_asal_id'  => $asalTerimaId,
+                        'reason'          => "GRN {$terima->terima_no} merupakan penerimaan pengganti retur ({$returNo}) pada PO {$poNo} yang tagihan asalnya sudah difakturkan, sehingga tidak dapat ditagihkan ulang.",
+                    ];
+                }
+            }
+        }
+
+        // 2. Cek jalur PO tanpa retur_id/returdtl_id eksplisit: GRN menerima kuota sisa dari retur REPLACE aktif/selesai pada podtl_id
+        if ($referencedReturs->isEmpty() && !empty($terima->po_id)) {
+            $podtlIds = $activeDetails->pluck('podtl_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+            if (!empty($podtlIds)) {
+                $replaceReturs = DatReturHdr::with('details')
+                    ->where('deleted_st', false)
+                    ->where('tindakan_cd', 'REPLACE')
+                    ->where('status_cd', 'COMPLETED')
+                    ->whereHas('details', function ($q) use ($podtlIds) {
+                        $q->where('deleted_st', false)
+                            ->whereIn('podtl_id', $podtlIds);
+                    })
+                    ->get();
+
+                if ($replaceReturs->isNotEmpty()) {
+                    $po = $terima->po;
+                    $poNo = $po?->po_no;
+                    $pesanQty = $po ? (float) $po->details->filter(fn ($d) => !($d->deleted_st ?? false))->sum('pesan_qty') : 0.0;
+                    $poSnapshot = $getPoBillingSnapshot((int) $terima->po_id, $poNo);
+
+                    if ($poSnapshot['has_billed'] && $pesanQty > 0 && ($poSnapshot['billed_qty'] + $grnNettoQty) > ($pesanQty + 0.0001)) {
+                        $firstRetur = $replaceReturs->first();
+                        $returNo = $firstRetur->retur_no ?: ('#' . $firstRetur->retur_id);
+
+                        return [
+                            'is_non_billable' => true,
+                            'retur_id'        => (int) $firstRetur->retur_id,
+                            'retur_no'        => $returNo,
+                            'terima_asal_id'  => !empty($firstRetur->terima_id) ? (int) $firstRetur->terima_id : null,
+                            'reason'          => "GRN {$terima->terima_no} merupakan penerimaan pengganti retur ({$returNo}) yang tagihan asalnya sudah difakturkan, sehingga tidak dapat ditagihkan ulang.",
+                        ];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function isReplacementGrnAlreadyBilled(DatTerimaHdr $terima, ?int $excludeHutangId = null): bool
+    {
+        return $this->getReplacementGrnBillingInfo($terima, $excludeHutangId) !== null;
+    }
+
+    /**
+     * Kumpulkan terima_id dari GRN pengganti retur yang sudah tidak boleh ditagihkan lagi
+     */
+    protected function resolveNonBillableReplacementGrnIds(?int $excludeHutangId = null, ?array $billedTerimaIds = null): array
+    {
+        $billedTerimaIds ??= $this->getBilledTerimaIds($excludeHutangId);
+
+        $replacePoIds = DatReturHdr::where('deleted_st', false)
+            ->where('tindakan_cd', 'REPLACE')
+            ->where('status_cd', 'COMPLETED')
+            ->whereNotNull('po_id')
+            ->pluck('po_id')
+            ->unique()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        $candidates = DatTerimaHdr::with(['retur', 'details.returDtl.header', 'po.details'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'COMPLETED')
+            ->when(!empty($billedTerimaIds), fn ($q) => $q->whereNotIn('terima_id', $billedTerimaIds))
+            ->where(function ($q) use ($replacePoIds) {
+                $q->whereNotNull('retur_id')
+                    ->orWhereHas('details', function ($dq) {
+                        $dq->where('deleted_st', false)
+                            ->whereNotNull('returdtl_id');
+                    })
+                    ->when(!empty($replacePoIds), fn ($pq) => $pq->orWhereIn('po_id', $replacePoIds));
+            })
+            ->get();
+
+        $nonBillableIds = [];
+        foreach ($candidates as $grn) {
+            if ($this->getReplacementGrnBillingInfo($grn, $excludeHutangId, $billedTerimaIds) !== null) {
+                $nonBillableIds[] = (int) $grn->terima_id;
+            }
+        }
+
+        return $nonBillableIds;
+    }
+
+    /**
      * Hitung rekap jumlah Penerimaan Barang (GRN) yang belum ditagihkan per supplier
      */
     public function getUnbilledSupplierSummary(): array
     {
-        $billedTerimaIds = DatHutangDtl::where('deleted_st', false)
-            ->whereNotNull('terima_id')
-            ->pluck('terima_id')
-            ->unique()
-            ->toArray();
+        $billedTerimaIds = $this->getBilledTerimaIds();
+        $nonBillableIds = $this->resolveNonBillableReplacementGrnIds(null, $billedTerimaIds);
+        $excludedIds = array_values(array_unique(array_merge($billedTerimaIds, $nonBillableIds)));
 
         return DatTerimaHdr::where('deleted_st', false)
             ->where('status_cd', 'COMPLETED')
-            ->whereNotIn('terima_id', $billedTerimaIds)
+            ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('terima_id', $excludedIds))
             ->selectRaw('supplier_id, COUNT(*) as total_grn')
             ->groupBy('supplier_id')
             ->pluck('total_grn', 'supplier_id')
@@ -493,13 +702,10 @@ class HutangService
      */
     public function getUnbilledGrnList(?int $supplierId = null, ?int $excludeHutangId = null): array
     {
-        // Ambil terima_id yang sudah ada di dat_hutang_dtl aktif (kecuali milik draft yang sedang diedit)
-        $billedTerimaIds = DatHutangDtl::where('deleted_st', false)
-            ->whereNotNull('terima_id')
-            ->when($excludeHutangId, fn ($q) => $q->where('hutang_id', '!=', $excludeHutangId))
-            ->pluck('terima_id')
-            ->unique()
-            ->toArray();
+        // Ambil terima_id yang sudah ada di dat_hutang_dtl aktif serta GRN pengganti retur yang tagihan asalnya sudah difakturkan
+        $billedTerimaIds = $this->getBilledTerimaIds($excludeHutangId);
+        $nonBillableIds = $this->resolveNonBillableReplacementGrnIds($excludeHutangId, $billedTerimaIds);
+        $excludedIds = array_values(array_unique(array_merge($billedTerimaIds, $nonBillableIds)));
 
         $query = DatTerimaHdr::with([
             'supplier',
@@ -511,7 +717,7 @@ class HutangService
         ])
             ->where('deleted_st', false)
             ->where('status_cd', 'COMPLETED')
-            ->whereNotIn('terima_id', $billedTerimaIds);
+            ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('terima_id', $excludedIds));
 
         if ($supplierId) {
             $query->where('supplier_id', $supplierId);
@@ -819,6 +1025,28 @@ class HutangService
                 throw new Exception("Minimal harus ada 1 item barang yang ditagihkan.");
             }
 
+            $terimaIds = collect($items)
+                ->pluck('terima_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (!empty($terimaIds)) {
+                $billedTerimaIds = $this->getBilledTerimaIds();
+                $terimaRecords = DatTerimaHdr::with(['retur', 'details.returDtl.header', 'po.details'])
+                    ->whereIn('terima_id', $terimaIds)
+                    ->get();
+
+                foreach ($terimaRecords as $terimaRecord) {
+                    $replacementInfo = $this->getReplacementGrnBillingInfo($terimaRecord, null, $billedTerimaIds);
+                    if ($replacementInfo !== null) {
+                        throw new Exception($replacementInfo['reason']);
+                    }
+                }
+            }
+
             $totalBruto = 0;
             $totalDiskon = 0;
             $totalPotonganItem = 0;
@@ -932,6 +1160,7 @@ class HutangService
             }
 
             $potonganRetur = 0;
+            $returPphTotal = 0.0;
             $appliedReturIds = [];
             if (!empty($payload['retur_ids']) && is_array($payload['retur_ids'])) {
                 $returRecords = \App\Models\Gudang\DatReturHdr::whereIn('retur_id', $payload['retur_ids'])
@@ -944,6 +1173,7 @@ class HutangService
                     ->get();
                 foreach ($returRecords as $ret) {
                     $potonganRetur += (float)$ret->total_nominal;
+                    $returPphTotal += (float) ($ret->pph_nominal ?? 0);
                     $appliedReturIds[] = $ret->retur_id;
                 }
             } else {
@@ -977,8 +1207,12 @@ class HutangService
                 }
             }
 
-            // Formula Grand Total Tagihan: Akumulasi Seluruh Netto Item - Potongan Retur Global + Biaya Ongkir - PPh Dipotong
-            $totalNettoAkhir = max(0, round(($totalNetto - $potonganRetur) + $biayaOngkir - $totalPph, 2));
+            $grossPph = $totalPph;
+            $returPphApplied = $grossPph > 0 ? min($grossPph, round($returPphTotal, 2)) : 0.0;
+            $totalPph = max(0.0, round($grossPph - $returPphApplied, 2));
+
+            // Formula Grand Total Tagihan: Akumulasi Seluruh Netto Item - Potongan Retur Global + Biaya Ongkir - PPh Dipotong Bruto
+            $totalNettoAkhir = max(0, round(($totalNetto - $potonganRetur) + $biayaOngkir - $grossPph, 2));
 
             // Perhitungan pelunasan dengan Uang Muka / Down Payment (DP)
             $totalDibayar = min($totalNettoAkhir, $uangMukaNominal);
@@ -1032,6 +1266,17 @@ class HutangService
                         'updated_by' => $user->name ?? 'SYSTEM',
                         'updated_at' => now(),
                     ]);
+
+                $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+                foreach ($appliedReturIds as $rId) {
+                    $returService->recordAuditLog(
+                        (int) $rId,
+                        'CLAIMED_TO_HUTANG',
+                        $user,
+                        ['hutang_id' => $hdr->hutang_id, 'hutang_no' => $hdr->hutang_no],
+                        "Credit Note ditautkan ke faktur hutang {$hdr->hutang_no}."
+                    );
+                }
             }
 
             foreach ($processedItems as $pItem) {
@@ -1122,7 +1367,77 @@ class HutangService
         $jurnalEntries = [];
 
         $activeDetails = $hutang->details->where('deleted_st', false)->values();
-        $totalPphHeader = round((float) ($hutang->total_pph ?? 0), 2);
+        $potonganRetur = (float) $hutang->total_potongan_retur;
+        $returHeaders = collect();
+        $returDppBaku = 0.0;
+        $returDppPenolong = 0.0;
+        $returPpn = 0.0;
+        $returPph = 0.0;
+        $returPphJenis = null;
+        $debetPphRetur = 0.0;
+        $returScale = 0.0;
+        $returRawNet = 0.0;
+
+        $pphJenisHeaderUpper = strtoupper(trim((string) ($hutang->pph_jenis ?? '')));
+        $hasInvoicePph = (round((float) ($hutang->total_pph ?? 0), 2) > 0)
+            || ($pphJenisHeaderUpper !== '' && $pphJenisHeaderUpper !== 'NON_PPH' && (float) ($hutang->pph_persen ?? 0) > 0);
+
+        if ($potonganRetur > 0) {
+            $returHeaders = \App\Models\Gudang\DatReturHdr::with(['details.barang.jenisBarang'])
+                ->where('hutang_id', $hutang->hutang_id)
+                ->where('deleted_st', false)
+                ->where('status_cd', '!=', 'CANCELLED')
+                ->get();
+
+            if ($returHeaders->isNotEmpty()) {
+                foreach ($returHeaders as $retHdr) {
+                    $returPpn += (float) ($retHdr->ppn_nominal ?? 0);
+                    $retHdrPph = (float) ($retHdr->pph_nominal ?? 0);
+                    if ($retHdrPph > 0) {
+                        $returPph += $retHdrPph;
+                        if (!$returPphJenis && !empty($retHdr->pph_jenis)) {
+                            $returPphJenis = $retHdr->pph_jenis;
+                        }
+                    }
+                    foreach ($retHdr->details->where('deleted_st', false) as $rdtl) {
+                        $dppDtl = (float) ($rdtl->dpp_nominal ?? 0) > 0
+                            ? (float) $rdtl->dpp_nominal
+                            : ((float) $rdtl->retur_qty * (float) $rdtl->harga_satuan);
+
+                        $barangObj = $rdtl->barang;
+                        $isPenolong = false;
+                        if ($barangObj && $barangObj->jenisBarang) {
+                            $jenisCd = strtoupper($barangObj->jenisBarang->jenis_barang_cd ?? '');
+                            $isPenolong = in_array($jenisCd, ['BP', 'PACK', 'SUPP']);
+                        } else {
+                            $descLower = strtolower((string) ($barangObj?->barang_nm ?? ''));
+                            $isPenolong = str_contains($descLower, 'karton')
+                                || str_contains($descLower, 'plastik')
+                                || str_contains($descLower, 'bumbu')
+                                || str_contains($descLower, 'minyak')
+                                || str_contains($descLower, 'dus')
+                                || str_contains($descLower, 'lakban');
+                        }
+
+                        if ($isPenolong) {
+                            $returDppPenolong += $dppDtl;
+                        } else {
+                            $returDppBaku += $dppDtl;
+                        }
+                    }
+                }
+
+                $returRawNet = $returDppBaku + $returDppPenolong + $returPpn - $returPph;
+                if ($returRawNet > 0) {
+                    $returScale = round($potonganRetur, 2) / $returRawNet;
+                    if ($hasInvoicePph && $returPph > 0) {
+                        $debetPphRetur = round($returPph * $returScale, 2);
+                    }
+                }
+            }
+        }
+
+        $totalPphHeader = round((float) ($hutang->total_pph ?? 0) + $debetPphRetur, 2);
         $sumDppForPph = (float) $activeDetails->sum('dpp_nominal');
         $remainingPphToDeduct = $totalPphHeader;
         $lastDeductibleIdx = -1;
@@ -1271,7 +1586,6 @@ class HutangService
         }
 
         // 4. Penyesuaian Potongan Retur Global (jika ada)
-        $potonganRetur = (float) $hutang->total_potongan_retur;
         if ($potonganRetur > 0) {
             $jurnalEntries[] = [
                 'kode_akun'  => $akunHutang,
@@ -1280,57 +1594,30 @@ class HutangService
                 'keterangan' => "Potongan Retur Pembelian - {$noFakturSupp} - {$suppName}",
             ];
 
-            $returHeaders = \App\Models\Gudang\DatReturHdr::with(['details.barang.jenisBarang'])
-                ->where('hutang_id', $hutang->hutang_id)
-                ->where('deleted_st', false)
-                ->where('status_cd', '!=', 'CANCELLED')
-                ->get();
-
             if ($returHeaders->isNotEmpty()) {
-                $returDppBaku = 0.0;
-                $returDppPenolong = 0.0;
-                $returPpn = 0.0;
-
-                foreach ($returHeaders as $retHdr) {
-                    $returPpn += (float) ($retHdr->ppn_nominal ?? 0);
-                    foreach ($retHdr->details->where('deleted_st', false) as $rdtl) {
-                        $dppDtl = (float) ($rdtl->dpp_nominal ?? 0) > 0
-                            ? (float) $rdtl->dpp_nominal
-                            : ((float) $rdtl->retur_qty * (float) $rdtl->harga_satuan);
-
-                        $barangObj = $rdtl->barang;
-                        $isPenolong = false;
-                        if ($barangObj && $barangObj->jenisBarang) {
-                            $jenisCd = strtoupper($barangObj->jenisBarang->jenis_barang_cd ?? '');
-                            $isPenolong = in_array($jenisCd, ['BP', 'PACK', 'SUPP']);
-                        } else {
-                            $descLower = strtolower((string) ($barangObj?->barang_nm ?? ''));
-                            $isPenolong = str_contains($descLower, 'karton')
-                                || str_contains($descLower, 'plastik')
-                                || str_contains($descLower, 'bumbu')
-                                || str_contains($descLower, 'minyak')
-                                || str_contains($descLower, 'dus')
-                                || str_contains($descLower, 'lakban');
-                        }
-
-                        if ($isPenolong) {
-                            $returDppPenolong += $dppDtl;
-                        } else {
-                            $returDppBaku += $dppDtl;
-                        }
-                    }
-                }
-
-                $rawSum = $returDppBaku + $returDppPenolong + $returPpn;
-                if ($rawSum > 0) {
+                if ($returRawNet > 0) {
                     $targetTotal = round($potonganRetur, 2);
-                    $kreditPpn = round($targetTotal * ($returPpn / $rawSum), 2);
-                    $kreditPenolong = round($targetTotal * ($returDppPenolong / $rawSum), 2);
-                    $kreditBaku = round($targetTotal - $kreditPpn - $kreditPenolong, 2);
+                    $scale = $returScale;
+                    $debetPph = $debetPphRetur;
+                    $totalTargetKredit = round($targetTotal + $debetPph, 2);
+
+                    $kreditPpn = $returPpn > 0 ? round($returPpn * $scale, 2) : 0.0;
+                    $kreditPenolong = $returDppPenolong > 0 ? round($returDppPenolong * $scale, 2) : 0.0;
+                    $kreditBaku = round($totalTargetKredit - $kreditPpn - $kreditPenolong, 2);
 
                     if ($kreditBaku < 0) {
-                        $kreditPenolong = max(0.0, round($targetTotal - $kreditPpn, 2));
+                        $kreditPenolong = max(0.0, round($totalTargetKredit - $kreditPpn, 2));
                         $kreditBaku = 0.0;
+                    }
+
+                    if ($debetPph > 0) {
+                        $akunPphRetur = $this->resolvePphCoaKode($returPphJenis ?? ($hutang->pph_jenis ?? null), $akunPph22, $akunPph23);
+                        $jurnalEntries[] = [
+                            'kode_akun'  => $akunPphRetur,
+                            'debet'      => $debetPph,
+                            'kredit'     => 0,
+                            'keterangan' => "Pembalikan Hutang PPh Retur Pembelian - {$noFakturSupp} - {$suppName}",
+                        ];
                     }
 
                     if ($kreditBaku > 0) {
@@ -2712,6 +2999,28 @@ class HutangService
                 throw new Exception("Minimal harus ada 1 item barang yang ditagihkan.");
             }
 
+            $terimaIds = collect($items)
+                ->pluck('terima_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (!empty($terimaIds)) {
+                $billedTerimaIds = $this->getBilledTerimaIds();
+                $terimaRecords = DatTerimaHdr::with(['retur', 'details.returDtl.header', 'po.details'])
+                    ->whereIn('terima_id', $terimaIds)
+                    ->get();
+
+                foreach ($terimaRecords as $terimaRecord) {
+                    $replacementInfo = $this->getReplacementGrnBillingInfo($terimaRecord, null, $billedTerimaIds);
+                    if ($replacementInfo !== null) {
+                        throw new Exception($replacementInfo['reason']);
+                    }
+                }
+            }
+
             $totalBruto = 0;
             $totalDiskon = 0;
             $totalPotonganItem = 0;
@@ -2835,6 +3144,7 @@ class HutangService
             $returChanged = ($requestedReturIds !== $existingReturIds) || ((int) $hutang->supplier_id !== $supplierId);
 
             $potonganRetur = 0;
+            $returPphTotal = 0.0;
             $appliedReturIds = [];
             if ($returChanged) {
                 if (!empty($existingReturIds)) {
@@ -2844,6 +3154,17 @@ class HutangService
                             'updated_by' => $actorName,
                             'updated_at' => now(),
                         ]);
+
+                    $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+                    foreach ($existingReturIds as $rId) {
+                        $returService->recordAuditLog(
+                            (int) $rId,
+                            'UNCLAIMED_FROM_HUTANG',
+                            $user,
+                            ['hutang_id' => null, 'previous_hutang_no' => $hutang->hutang_no],
+                            "Tautan Credit Note dilepas dari faktur hutang {$hutang->hutang_no}."
+                        );
+                    }
                 }
 
                 if (!empty($requestedReturIds)) {
@@ -2857,6 +3178,7 @@ class HutangService
                         ->get();
                     foreach ($returRecords as $ret) {
                         $potonganRetur += (float) $ret->total_nominal;
+                        $returPphTotal += (float) ($ret->pph_nominal ?? 0);
                         $appliedReturIds[] = $ret->retur_id;
                     }
                 } else {
@@ -2866,6 +3188,7 @@ class HutangService
                 if (!empty($existingReturIds)) {
                     foreach ($existingReturRecords as $ret) {
                         $potonganRetur += (float) $ret->total_nominal;
+                        $returPphTotal += (float) ($ret->pph_nominal ?? 0);
                     }
                 } else {
                     $potonganRetur = (float) ($payload['total_potongan_retur'] ?? 0);
@@ -2896,7 +3219,11 @@ class HutangService
                 }
             }
 
-            $totalNettoAkhir = max(0, round(($totalNetto - $potonganRetur) + $biayaOngkir - $totalPph, 2));
+            $grossPph = $totalPph;
+            $returPphApplied = $grossPph > 0 ? min($grossPph, round($returPphTotal, 2)) : 0.0;
+            $totalPph = max(0.0, round($grossPph - $returPphApplied, 2));
+
+            $totalNettoAkhir = max(0, round(($totalNetto - $potonganRetur) + $biayaOngkir - $grossPph, 2));
             $totalDibayar = min($totalNettoAkhir, $uangMukaNominal);
             $sisaHutang = max(0, $totalNettoAkhir - $totalDibayar);
             $statusBayar = ($sisaHutang <= 0 && $totalNettoAkhir > 0)
@@ -2986,6 +3313,17 @@ class HutangService
                         'updated_by' => $actorName,
                         'updated_at' => now(),
                     ]);
+
+                $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+                foreach ($appliedReturIds as $rId) {
+                    $returService->recordAuditLog(
+                        (int) $rId,
+                        'CLAIMED_TO_HUTANG',
+                        $user,
+                        ['hutang_id' => $hutang->hutang_id, 'hutang_no' => $hutang->hutang_no],
+                        "Credit Note ditautkan ke faktur hutang {$hutang->hutang_no}."
+                    );
+                }
             }
 
             if ($itemsChanged) {
@@ -3073,12 +3411,28 @@ class HutangService
                 ->findOrFail($hutang->hutang_id);
 
             // Lepaskan tautan Credit Note Retur agar tidak terkunci dan bisa dipakai lagi
-            \App\Models\Gudang\DatReturHdr::where('hutang_id', $lockedHutang->hutang_id)
-                ->update([
-                    'hutang_id'  => null,
-                    'updated_by' => $actorName,
-                    'updated_at' => now(),
-                ]);
+            $unlinkedReturIds = \App\Models\Gudang\DatReturHdr::where('hutang_id', $lockedHutang->hutang_id)
+                ->pluck('retur_id')
+                ->all();
+            if (!empty($unlinkedReturIds)) {
+                \App\Models\Gudang\DatReturHdr::whereIn('retur_id', $unlinkedReturIds)
+                    ->update([
+                        'hutang_id'  => null,
+                        'updated_by' => $actorName,
+                        'updated_at' => now(),
+                    ]);
+
+                $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+                foreach ($unlinkedReturIds as $rId) {
+                    $returService->recordAuditLog(
+                        (int) $rId,
+                        'UNCLAIMED_FROM_HUTANG',
+                        $user,
+                        ['hutang_id' => null, 'previous_hutang_no' => $lockedHutang->hutang_no],
+                        "Tautan Credit Note dilepas karena faktur hutang {$lockedHutang->hutang_no} dibatalkan."
+                    );
+                }
+            }
 
             $oldStatus = $lockedHutang->status_cd ?: 'DRAFT';
             $catatanBaru = $lockedHutang->catatan;

@@ -14,6 +14,8 @@
     let rowCounter = 0;
     let currentCategoryFilter = 'ALL';
     let currentPpnPersen = 0;
+    let currentPphPersen = 0;
+    let currentPphJenis = '';
     let currentPoData = null;
     let currentLoadedGrnNo = '';
     let currentBillingStatus = null;
@@ -48,6 +50,45 @@
 
     function formatRupiah(nominal) {
         return 'Rp ' + Math.round(parseFloat(nominal || 0)).toLocaleString('id-ID');
+    }
+
+    function syncTaxInputs(ppnPersen, pphPersen, pphJenis) {
+        currentPpnPersen = parseFloat(ppnPersen || 0) || 0;
+        currentPphPersen = parseFloat(pphPersen || 0) || 0;
+        currentPphJenis = pphJenis ? String(pphJenis).trim() : '';
+
+        const ppnInput = document.getElementById('ppnPersenInput');
+        if (ppnInput) ppnInput.value = currentPpnPersen;
+
+        const pphInput = document.getElementById('pphPersenInput');
+        if (pphInput) pphInput.value = currentPphPersen;
+
+        const pphJenisInput = document.getElementById('pphJenisInput');
+        if (pphJenisInput) pphJenisInput.value = currentPphJenis;
+    }
+
+    function formatPphLabel(pphJenis, pphPersen) {
+        const pctText = Number(pphPersen || 0).toLocaleString('id-ID', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        }) + '%';
+        const code = String(pphJenis || '').trim().toUpperCase();
+        if (code.includes('PPH-22') || code.includes('PPH22')) {
+            return `PPh 22 (${pctText})`;
+        }
+        if (code.includes('PPH-23') || code.includes('PPH23')) {
+            return `PPh 23 (${pctText})`;
+        }
+        if (code.includes('PPH-21') || code.includes('PPH21')) {
+            return `PPh 21 (${pctText})`;
+        }
+        if (code.includes('PPH-4') || code.includes('PPH4')) {
+            return `PPh 4(2) (${pctText})`;
+        }
+        if (code) {
+            return `${code} (${pctText})`;
+        }
+        return `PPh (${pctText})`;
     }
 
     function notifyToast(type, title, message) {
@@ -139,6 +180,9 @@
             const gradeEl = document.getElementById(`grade_input_${rowId}`);
             const qtyEl = document.getElementById(`qty_${rowId}`);
             const hargaEl = document.getElementById(`harga_${rowId}`);
+            const ppnEl = document.getElementById(`ppn_persen_${rowId}`);
+            const pphEl = document.getElementById(`pph_persen_${rowId}`);
+            const pphJenisEl = document.getElementById(`pph_jenis_${rowId}`);
             const alasanEl = document.getElementById(`alasan_${rowId}`) || tr.querySelector('.item-alasan-reject');
 
             items.push({
@@ -148,6 +192,9 @@
                 grade_cd: gradeEl ? gradeEl.value : '',
                 retur_qty: qtyEl ? qtyEl.value : '',
                 harga_satuan: hargaEl ? hargaEl.value : '',
+                ppn_persen: ppnEl ? ppnEl.value : '',
+                pph_persen: pphEl ? pphEl.value : '',
+                pph_jenis: pphJenisEl ? pphJenisEl.value : '',
                 alasan_reject: alasanEl ? alasanEl.value : ''
             });
         });
@@ -163,6 +210,9 @@
             retur_tgl: returTgl,
             suratjalan_supplier_no: sjNo,
             catatan: catatan,
+            ppn_persen: currentPpnPersen,
+            pph_persen: currentPphPersen,
+            pph_jenis: currentPphJenis,
             toggle_supplier_stock_only: toggleSupplierStockOnly,
             items: items,
             updated_at: Date.now()
@@ -178,7 +228,12 @@
         if (draft.tindakan_cd && draft.tindakan_cd !== 'REPLACE') return true;
         if (Array.isArray(draft.items)) {
             return draft.items.some(function (it) {
-                return Boolean(it.barang_id || it.batch_no || it.retur_qty || (it.alasan_reject && String(it.alasan_reject).trim() !== ''));
+                return Boolean(
+                    it.barang_id
+                    || it.batch_no
+                    || it.retur_qty
+                    || (it.alasan_reject && String(it.alasan_reject).trim() !== '')
+                );
             });
         }
         return false;
@@ -217,9 +272,13 @@
         }
 
         const ppnInput = document.getElementById('ppnPersenInput');
-        if (ppnInput && ppnInput.value) {
-            currentPpnPersen = parseFloat(ppnInput.value) || 0;
-        }
+        const pphInput = document.getElementById('pphPersenInput');
+        const pphJenisInput = document.getElementById('pphJenisInput');
+        syncTaxInputs(
+            ppnInput && ppnInput.value ? ppnInput.value : 0,
+            pphInput && pphInput.value ? pphInput.value : 0,
+            pphJenisInput && pphJenisInput.value ? pphJenisInput.value : ''
+        );
 
         initSupplierSearchEvents();
 
@@ -252,6 +311,32 @@
                 if (e.target === modalConfirm) {
                     window.closeConfirmReturModal();
                 }
+            });
+        }
+
+        const lampiranInput = document.getElementById('lampiranInput');
+        const lampiranPreviewInfo = document.getElementById('lampiranPreviewInfo');
+        const lampiranFileName = document.getElementById('lampiranFileName');
+        const btnClearLampiranInput = document.getElementById('btnClearLampiranInput');
+
+        if (lampiranInput && lampiranPreviewInfo && lampiranFileName) {
+            lampiranInput.addEventListener('change', function () {
+                const file = lampiranInput.files && lampiranInput.files[0];
+                if (file) {
+                    const sizeKb = Math.max(1, Math.round(file.size / 1024));
+                    lampiranFileName.textContent = `${file.name} (${sizeKb} KB)`;
+                    lampiranPreviewInfo.style.display = 'flex';
+                } else {
+                    lampiranFileName.textContent = '';
+                    lampiranPreviewInfo.style.display = 'none';
+                }
+            });
+        }
+        if (btnClearLampiranInput && lampiranInput) {
+            btnClearLampiranInput.addEventListener('click', function () {
+                lampiranInput.value = '';
+                if (lampiranFileName) lampiranFileName.textContent = '';
+                if (lampiranPreviewInfo) lampiranPreviewInfo.style.display = 'none';
             });
         }
 
@@ -485,16 +570,52 @@
         };
 
         const itemCount = document.getElementById('summaryTotalItem')?.textContent || '0 Item';
+        const dppText = document.getElementById('summaryDpp')?.textContent || 'Rp 0';
         const grandTotal = document.getElementById('summaryGrandTotal')?.textContent || 'Rp 0';
 
         const elSup = document.getElementById('confirmSupplierName');
         const elTindakan = document.getElementById('confirmTindakanLabel');
         const elCount = document.getElementById('confirmItemCount');
+        const elDpp = document.getElementById('confirmDppNominal');
+        const elPpnRow = document.getElementById('confirmPpnRow');
+        const elPpnLbl = document.getElementById('confirmPpnLabel');
+        const elPpnVal = document.getElementById('confirmPpnNominal');
+        const elPphRow = document.getElementById('confirmPphRow');
+        const elPphLbl = document.getElementById('confirmPphLabel');
+        const elPphVal = document.getElementById('confirmPphNominal');
         const elTotal = document.getElementById('confirmTotalNominal');
 
         if (elSup) elSup.textContent = supplierText;
         if (elTindakan) elTindakan.textContent = tindakanMap[tindakanVal] || tindakanVal;
         if (elCount) elCount.textContent = itemCount;
+        if (elDpp) elDpp.textContent = dppText;
+
+        const summaryPpnRow = document.getElementById('summaryPpnRow');
+        const summaryPpnLbl = document.getElementById('summaryPpnLabel')?.textContent || '0';
+        const summaryPpnVal = document.getElementById('summaryPpn')?.textContent || 'Rp 0';
+        if (elPpnRow) {
+            if (summaryPpnRow && summaryPpnRow.style.display !== 'none') {
+                elPpnRow.style.display = 'flex';
+                if (elPpnLbl) elPpnLbl.textContent = `PPN (+) (${summaryPpnLbl}%)`;
+                if (elPpnVal) elPpnVal.textContent = summaryPpnVal;
+            } else {
+                elPpnRow.style.display = 'none';
+            }
+        }
+
+        const summaryPphRow = document.getElementById('summaryPphRow');
+        const summaryPphLbl = document.getElementById('summaryPphLabel')?.textContent || formatPphLabel(currentPphJenis, currentPphPersen) + ':';
+        const summaryPphVal = document.getElementById('summaryPph')?.textContent || '- Rp 0';
+        if (elPphRow) {
+            if (summaryPphRow && summaryPphRow.style.display !== 'none') {
+                elPphRow.style.display = 'flex';
+                if (elPphLbl) elPphLbl.textContent = summaryPphLbl.replace(/:$/, '');
+                if (elPphVal) elPphVal.textContent = summaryPphVal;
+            } else {
+                elPphRow.style.display = 'none';
+            }
+        }
+
         if (elTotal) elTotal.textContent = grandTotal;
 
         modal.style.display = 'flex';
@@ -557,8 +678,14 @@
 
         if (type === 'NON_PO') {
             if (nonPoGrnGroup) nonPoGrnGroup.style.display = 'block';
-            if (nonPoGrnSelect) nonPoGrnSelect.disabled = false;
-            if (terimaSelect) terimaSelect.disabled = true;
+            if (nonPoGrnSelect) {
+                nonPoGrnSelect.disabled = false;
+                nonPoGrnSelect.setAttribute('name', 'terima_id');
+            }
+            if (terimaSelect) {
+                terimaSelect.disabled = true;
+                terimaSelect.removeAttribute('name');
+            }
             if (nonPoTools) nonPoTools.style.display = 'inline-flex';
             if (btnOpenModal) btnOpenModal.style.display = supId ? 'inline-flex' : 'none';
         } else {
@@ -566,8 +693,12 @@
             if (nonPoGrnSelect) {
                 nonPoGrnSelect.value = '';
                 nonPoGrnSelect.disabled = true;
+                nonPoGrnSelect.removeAttribute('name');
             }
-            if (terimaSelect) terimaSelect.disabled = false;
+            if (terimaSelect) {
+                terimaSelect.disabled = false;
+                terimaSelect.setAttribute('name', 'terima_id');
+            }
             if (nonPoTools) nonPoTools.style.display = 'none';
             if (btnOpenModal) btnOpenModal.style.display = 'none';
         }
@@ -629,13 +760,24 @@
 
                     if (isPoMode) {
                         const grnPpn = parseFloat(grnData.ppn_persen || 0);
-                        currentPpnPersen = grnPpn > 0 ? grnPpn : parseFloat(currentPoData?.ppn_persen || 0);
+                        const grnPph = parseFloat(grnData.pph_persen || 0);
+                        const grnPphJenis = grnData.pph_jenis || '';
+                        if (grnPpn > 0 || grnPph > 0) {
+                            syncTaxInputs(grnPpn, grnPph, grnPphJenis);
+                        } else {
+                            syncTaxInputs(
+                                parseFloat(currentPoData?.ppn_persen || 0),
+                                parseFloat(currentPoData?.pph_persen || 0),
+                                currentPoData?.pph_jenis || ''
+                            );
+                        }
                     } else {
-                        currentPpnPersen = parseFloat(grnData.ppn_persen || 0);
+                        syncTaxInputs(
+                            parseFloat(grnData.ppn_persen || 0),
+                            parseFloat(grnData.pph_persen || 0),
+                            grnData.pph_jenis || ''
+                        );
                     }
-
-                    const ppnInput = document.getElementById('ppnPersenInput');
-                    if (ppnInput) ppnInput.value = currentPpnPersen;
 
                     if (Object.prototype.hasOwnProperty.call(grnData, 'billing_status')) {
                         updateBillingStatusUI(grnData.billing_status || null);
@@ -692,9 +834,7 @@
 
         if (!terimaId) {
             currentLoadedGrnNo = '';
-            currentPpnPersen = 0;
-            const ppnInput = document.getElementById('ppnPersenInput');
-            if (ppnInput) ppnInput.value = 0;
+            syncTaxInputs(0, 0, '');
             updateBillingStatusUI(null);
             updateTotals();
             return;
@@ -731,10 +871,24 @@
 
         const maxQty = parseFloat(grnItem.max_retur_qty || grnItem.sisa_grn_qty || 0);
         const stokSisa = parseFloat(grnItem.stok_sisa_qty || 0);
+        const itemPpnPersen = grnItem.ppn_persen !== undefined && grnItem.ppn_persen !== null
+            ? (parseFloat(grnItem.ppn_persen) || 0)
+            : currentPpnPersen;
+        const itemPphPersen = grnItem.pph_persen !== undefined && grnItem.pph_persen !== null
+            ? (parseFloat(grnItem.pph_persen) || 0)
+            : currentPphPersen;
+        const itemPphJenis = grnItem.pph_jenis !== undefined && grnItem.pph_jenis !== null
+            ? String(grnItem.pph_jenis || '')
+            : currentPphJenis;
         const podtlHidden = grnItem.podtl_id
             ? `<input type="hidden" name="items[${rowId}][podtl_id]" value="${grnItem.podtl_id}">`
             : '';
         const gradeHidden = `<input type="hidden" name="items[${rowId}][grade_cd]" id="grade_input_${rowId}" value="${escapeHtml(grnItem.grade_cd || '')}">`;
+        const taxHidden = `
+            <input type="hidden" name="items[${rowId}][ppn_persen]" id="ppn_persen_${rowId}" class="item-ppn-persen" value="${itemPpnPersen}">
+            <input type="hidden" name="items[${rowId}][pph_persen]" id="pph_persen_${rowId}" class="item-pph-persen" value="${itemPphPersen}">
+            <input type="hidden" name="items[${rowId}][pph_jenis]" id="pph_jenis_${rowId}" class="item-pph-jenis" value="${escapeHtml(itemPphJenis)}">
+        `;
         const gradeBadgeHtml = grnItem.grade_cd
             ? `<span style="display: inline-block; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.675rem; font-weight: 700; padding: 1px 6px;">Grade ${escapeHtml(grnItem.grade_cd)}</span>`
             : '';
@@ -749,6 +903,7 @@
             <td>
                 ${podtlHidden}
                 ${gradeHidden}
+                ${taxHidden}
                 <input type="hidden" name="items[${rowId}][barang_id]" class="item-barang-id" value="${grnItem.barang_id}">
                 <div style="font-weight: 700; color: #0f172a; font-size: 0.8125rem; line-height: 1.3;">
                     ${escapeHtml(grnItem.barang_nm)} <span style="color:#64748b; font-size:0.725rem; font-family: monospace;">(${escapeHtml(grnItem.barang_cd || '-')})</span>
@@ -779,7 +934,7 @@
                 <span id="subtotal_text_${rowId}">Rp 0</span>
             </td>
             <td>
-                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / cacat..." required>
+                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / catatan..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
@@ -846,9 +1001,7 @@
             if (poSelect) poSelect.value = '';
             if (grnGroup) grnGroup.style.display = 'none';
             if (terimaSelect) terimaSelect.innerHTML = '<option value="">-- Semua GRN pada PO ini --</option>';
-            currentPpnPersen = 0;
-            const ppnInput = document.getElementById('ppnPersenInput');
-            if (ppnInput) ppnInput.value = 0;
+            syncTaxInputs(0, 0, '');
             updateBillingStatusUI(null);
             syncNonPoUiControls();
             fetchNonPoGrnsForSupplier();
@@ -973,9 +1126,7 @@
         if (!poId) {
             currentPoData = null;
             currentLoadedGrnNo = '';
-            currentPpnPersen = 0;
-            const ppnInput = document.getElementById('ppnPersenInput');
-            if (ppnInput) ppnInput.value = 0;
+            syncTaxInputs(0, 0, '');
             populateGrnDropdown([]);
             updateBillingStatusUI(null);
             updateTotals();
@@ -1005,9 +1156,11 @@
                         }
                     }
 
-                    currentPpnPersen = parseFloat(poData.ppn_persen || 0);
-                    const ppnInput = document.getElementById('ppnPersenInput');
-                    if (ppnInput) ppnInput.value = currentPpnPersen;
+                    syncTaxInputs(
+                        parseFloat(poData.ppn_persen || 0),
+                        parseFloat(poData.pph_persen || 0),
+                        poData.pph_jenis || ''
+                    );
 
                     if (poData.gudang_id) {
                         const gdSelect = document.getElementById('gudang_id');
@@ -1097,6 +1250,16 @@
         const tbody = document.getElementById('itemTableBody');
         const rowId = rowCounter++;
 
+        const itemPpnPersen = poItem.ppn_persen !== undefined && poItem.ppn_persen !== null
+            ? (parseFloat(poItem.ppn_persen) || 0)
+            : currentPpnPersen;
+        const itemPphPersen = poItem.pph_persen !== undefined && poItem.pph_persen !== null
+            ? (parseFloat(poItem.pph_persen) || 0)
+            : currentPphPersen;
+        const itemPphJenis = poItem.pph_jenis !== undefined && poItem.pph_jenis !== null
+            ? String(poItem.pph_jenis || '')
+            : currentPphJenis;
+
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
         tr.innerHTML = `
@@ -1107,6 +1270,9 @@
                 <input type="hidden" name="items[${rowId}][podtl_id]" value="${poItem.podtl_id}">
                 <input type="hidden" name="items[${rowId}][grade_cd]" id="grade_input_${rowId}" value="">
                 <input type="hidden" name="items[${rowId}][barang_id]" class="item-barang-id" value="${poItem.barang_id}">
+                <input type="hidden" name="items[${rowId}][ppn_persen]" id="ppn_persen_${rowId}" class="item-ppn-persen" value="${itemPpnPersen}">
+                <input type="hidden" name="items[${rowId}][pph_persen]" id="pph_persen_${rowId}" class="item-pph-persen" value="${itemPphPersen}">
+                <input type="hidden" name="items[${rowId}][pph_jenis]" id="pph_jenis_${rowId}" class="item-pph-jenis" value="${escapeHtml(itemPphJenis)}">
                 <div style="font-weight: 700; color: #0f172a; font-size: 0.8125rem; line-height: 1.3;">
                     ${escapeHtml(poItem.barang_nm)} <span style="color:#64748b; font-size:0.725rem; font-family: monospace;">(${escapeHtml(poItem.barang_cd)})</span>
                 </div>
@@ -1135,7 +1301,7 @@
                 <span id="subtotal_text_${rowId}">Rp 0</span>
             </td>
             <td>
-                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / cacat..." required>
+                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / catatan..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
@@ -1637,6 +1803,16 @@
             : (defaultSatuan || '-');
         const initialCode = selectedBarang?.barang_cd || '';
 
+        const itemPpnPersen = options.ppn_persen !== undefined && options.ppn_persen !== null && options.ppn_persen !== ''
+            ? (parseFloat(options.ppn_persen) || 0)
+            : currentPpnPersen;
+        const itemPphPersen = options.pph_persen !== undefined && options.pph_persen !== null && options.pph_persen !== ''
+            ? (parseFloat(options.pph_persen) || 0)
+            : currentPphPersen;
+        const itemPphJenis = options.pph_jenis !== undefined && options.pph_jenis !== null
+            ? String(options.pph_jenis || '')
+            : currentPphJenis;
+
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
         tr.innerHTML = `
@@ -1647,6 +1823,9 @@
                 <div class="barang-combobox" data-combobox>
                     <input type="hidden" name="items[${rowId}][barang_id]" class="item-barang-id" value="${barangId || ''}">
                     <input type="hidden" name="items[${rowId}][grade_cd]" id="grade_input_${rowId}" value="${escapeHtml(preselectGradeCd || '')}">
+                    <input type="hidden" name="items[${rowId}][ppn_persen]" id="ppn_persen_${rowId}" class="item-ppn-persen" value="${itemPpnPersen}">
+                    <input type="hidden" name="items[${rowId}][pph_persen]" id="pph_persen_${rowId}" class="item-pph-persen" value="${itemPphPersen}">
+                    <input type="hidden" name="items[${rowId}][pph_jenis]" id="pph_jenis_${rowId}" class="item-pph-jenis" value="${escapeHtml(itemPphJenis)}">
                     <div class="barang-combobox-input-wrap">
                         <input type="text" class="form-control item-barang-search" value="${escapeHtml(initialText)}" placeholder="Cari nama atau kode barang..." autocomplete="off">
                         <button type="button" class="barang-combobox-toggle" tabindex="-1" aria-label="Buka daftar barang">
@@ -1677,7 +1856,7 @@
                 <span id="subtotal_text_${rowId}">Rp 0</span>
             </td>
             <td>
-                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / cacat..." required>
+                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / catatan..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
@@ -1744,12 +1923,20 @@
             if (matchIdx !== -1) {
                 usedIndices.add(matchIdx);
                 const saved = savedItems[matchIdx];
+                const podtlInput = tr.querySelector(`input[name="items[${rowId}][podtl_id]"]`);
+                if (podtlInput && saved.podtl_id !== undefined && saved.podtl_id !== '') {
+                    podtlInput.value = saved.podtl_id;
+                }
                 if (saved.batch_no && batchSelect) {
                     const hasOpt = Array.from(batchSelect.options).some(opt => opt.value === saved.batch_no);
                     if (hasOpt) {
                         batchSelect.value = saved.batch_no;
                         onBatchSelected(rowId);
                     }
+                }
+                const gradeEl = document.getElementById(`grade_input_${rowId}`);
+                if (gradeEl && saved.grade_cd !== undefined && saved.grade_cd !== '') {
+                    gradeEl.value = saved.grade_cd;
                 }
                 const qtyEl = document.getElementById(`qty_${rowId}`);
                 if (qtyEl && saved.retur_qty !== undefined && saved.retur_qty !== '') {
@@ -1758,6 +1945,18 @@
                 const hargaEl = document.getElementById(`harga_${rowId}`);
                 if (hargaEl && saved.harga_satuan !== undefined && saved.harga_satuan !== '') {
                     hargaEl.value = saved.harga_satuan;
+                }
+                const ppnEl = document.getElementById(`ppn_persen_${rowId}`);
+                if (ppnEl && saved.ppn_persen !== undefined && saved.ppn_persen !== '') {
+                    ppnEl.value = saved.ppn_persen;
+                }
+                const pphEl = document.getElementById(`pph_persen_${rowId}`);
+                if (pphEl && saved.pph_persen !== undefined && saved.pph_persen !== '') {
+                    pphEl.value = saved.pph_persen;
+                }
+                const pphJenisEl = document.getElementById(`pph_jenis_${rowId}`);
+                if (pphJenisEl && saved.pph_jenis !== undefined && saved.pph_jenis !== '') {
+                    pphJenisEl.value = saved.pph_jenis;
                 }
                 const alasanEl = document.getElementById(`alasan_${rowId}`) || tr.querySelector('.item-alasan-reject');
                 if (alasanEl && saved.alasan_reject !== undefined) {
@@ -1769,7 +1968,12 @@
 
         const remainingItems = savedItems.filter(function (item, idx) {
             if (usedIndices.has(idx)) return false;
-            return Boolean(item.barang_id || item.batch_no || item.retur_qty || (item.alasan_reject && String(item.alasan_reject).trim() !== ''));
+            return Boolean(
+                item.barang_id
+                || item.batch_no
+                || item.retur_qty
+                || (item.alasan_reject && String(item.alasan_reject).trim() !== '')
+            );
         });
 
         if (remainingItems.length > 0 && existingRows.length === 0) {
@@ -1784,6 +1988,14 @@
                     { skipFocus: true }
                 );
                 if (rowId !== null) {
+                    const podtlInput = document.querySelector(`#row_${rowId} input[name="items[${rowId}][podtl_id]"]`);
+                    if (podtlInput && item.podtl_id !== undefined && item.podtl_id !== '') {
+                        podtlInput.value = item.podtl_id;
+                    }
+                    const gradeEl = document.getElementById(`grade_input_${rowId}`);
+                    if (gradeEl && item.grade_cd !== undefined && item.grade_cd !== '') {
+                        gradeEl.value = item.grade_cd;
+                    }
                     const qtyEl = document.getElementById(`qty_${rowId}`);
                     if (qtyEl && item.retur_qty !== undefined && item.retur_qty !== '') {
                         qtyEl.value = item.retur_qty;
@@ -1884,6 +2096,14 @@
                             { skipFocus: true }
                         );
                         if (rowId !== null) {
+                            const podtlInput = document.querySelector(`#row_${rowId} input[name="items[${rowId}][podtl_id]"]`);
+                            if (podtlInput && item.podtl_id !== undefined && item.podtl_id !== '') {
+                                podtlInput.value = item.podtl_id;
+                            }
+                            const gradeEl = document.getElementById(`grade_input_${rowId}`);
+                            if (gradeEl && item.grade_cd !== undefined && item.grade_cd !== '') {
+                                gradeEl.value = item.grade_cd;
+                            }
                             const qtyEl = document.getElementById(`qty_${rowId}`);
                             if (qtyEl && item.retur_qty !== undefined && item.retur_qty !== '') {
                                 qtyEl.value = item.retur_qty;
@@ -1915,6 +2135,14 @@
             const catatanEl = document.getElementById('alasan_txt');
             if (catatanEl && typeof draft.catatan === 'string') {
                 catatanEl.value = draft.catatan;
+            }
+
+            if (draft.ppn_persen !== undefined || draft.pph_persen !== undefined || draft.pph_jenis !== undefined) {
+                syncTaxInputs(
+                    draft.ppn_persen !== undefined ? draft.ppn_persen : currentPpnPersen,
+                    draft.pph_persen !== undefined ? draft.pph_persen : currentPphPersen,
+                    draft.pph_jenis !== undefined ? draft.pph_jenis : currentPphJenis
+                );
             }
 
             renumberRows();
@@ -1976,9 +2204,7 @@
 
             currentPoData = null;
             currentLoadedGrnNo = '';
-            currentPpnPersen = 0;
-            const ppnInput = document.getElementById('ppnPersenInput');
-            if (ppnInput) ppnInput.value = 0;
+            syncTaxInputs(0, 0, '');
             updateBillingStatusUI(null);
 
             const tbody = document.getElementById('itemTableBody');
@@ -2009,6 +2235,14 @@
         const row = document.getElementById(`row_${rowId}`);
         if (row) {
             row.remove();
+            if (draft.ppn_persen !== undefined || draft.pph_persen !== undefined || draft.pph_jenis !== undefined) {
+                syncTaxInputs(
+                    draft.ppn_persen !== undefined ? draft.ppn_persen : currentPpnPersen,
+                    draft.pph_persen !== undefined ? draft.pph_persen : currentPphPersen,
+                    draft.pph_jenis !== undefined ? draft.pph_jenis : currentPphJenis
+                );
+            }
+
             renumberRows();
             updateTotals();
             scheduleDraftSave();
@@ -2287,8 +2521,12 @@
         let totalItems = 0;
         let totalQty = 0;
         let totalDpp = 0;
+        let ppnNominal = 0;
+        let pphNominal = 0;
+        const pphJenisSet = new Set();
 
         document.querySelectorAll('#itemTableBody tr').forEach(tr => {
+            if (tr.dataset.infoRow === '1') return;
             const rowId = tr.id.replace('row_', '');
             const qty = parseFloat(document.getElementById(`qty_${rowId}`)?.value || 0);
             const harga = parseFloat(document.getElementById(`harga_${rowId}`)?.value || 0);
@@ -2296,15 +2534,45 @@
             if (qty > 0) {
                 totalItems++;
                 totalQty += qty;
-                totalDpp += (qty * harga);
+                const dppItem = Math.round(qty * harga * 100) / 100;
+                const ppnEl = document.getElementById(`ppn_persen_${rowId}`);
+                const pphEl = document.getElementById(`pph_persen_${rowId}`);
+                const pphJenisEl = document.getElementById(`pph_jenis_${rowId}`);
+
+                const itemPpnPersen = ppnEl && ppnEl.value !== '' ? (parseFloat(ppnEl.value) || 0) : currentPpnPersen;
+                const itemPphPersen = pphEl && pphEl.value !== '' ? (parseFloat(pphEl.value) || 0) : currentPphPersen;
+                const itemPphJenis = pphJenisEl ? String(pphJenisEl.value || '') : currentPphJenis;
+
+                const ppnItem = itemPpnPersen > 0 ? Math.round(dppItem * (itemPpnPersen / 100) * 100) / 100 : 0;
+                const pphItem = itemPphPersen > 0 ? Math.round(dppItem * (itemPphPersen / 100) * 100) / 100 : 0;
+
+                totalDpp += dppItem;
+                ppnNominal += ppnItem;
+                pphNominal += pphItem;
+                if (itemPphPersen > 0 && itemPphJenis) {
+                    pphJenisSet.add(itemPphJenis);
+                }
             }
         });
 
-        const ppnNominal = currentPpnPersen > 0 ? (totalDpp * (currentPpnPersen / 100)) : 0;
-        const grandTotal = totalDpp + ppnNominal;
+        totalDpp = Math.round(totalDpp * 100) / 100;
+        ppnNominal = Math.round(ppnNominal * 100) / 100;
+        pphNominal = Math.round(pphNominal * 100) / 100;
+        const grandTotal = Math.max(0, Math.round((totalDpp + ppnNominal - pphNominal) * 100) / 100);
+
+        const effectivePpnPersen = totalDpp > 0 && ppnNominal > 0
+            ? Math.round((ppnNominal / totalDpp) * 10000) / 100
+            : currentPpnPersen;
+        const effectivePphPersen = totalDpp > 0 && pphNominal > 0
+            ? Math.round((pphNominal / totalDpp) * 10000) / 100
+            : currentPphPersen;
+        const effectivePphJenis = pphJenisSet.size === 1
+            ? Array.from(pphJenisSet)[0]
+            : (pphJenisSet.size > 1 ? 'PPh' : currentPphJenis);
 
         const formattedDpp = formatRupiah(totalDpp);
         const formattedPpn = formatRupiah(ppnNominal);
+        const formattedPph = '- ' + formatRupiah(pphNominal);
         const formattedGrand = formatRupiah(grandTotal);
         const formattedQty = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
@@ -2336,12 +2604,25 @@
         const ppnLbl = document.getElementById('summaryPpnLabel');
         const ppnVal = document.getElementById('summaryPpn');
         if (ppnRow) {
-            if (currentPpnPersen > 0) {
+            if (ppnNominal > 0 || currentPpnPersen > 0) {
                 ppnRow.style.display = 'flex';
-                if (ppnLbl) ppnLbl.textContent = currentPpnPersen.toLocaleString('id-ID');
+                if (ppnLbl) ppnLbl.textContent = effectivePpnPersen.toLocaleString('id-ID');
                 if (ppnVal) ppnVal.textContent = formattedPpn;
             } else {
                 ppnRow.style.display = 'none';
+            }
+        }
+
+        const pphRow = document.getElementById('summaryPphRow');
+        const pphLbl = document.getElementById('summaryPphLabel');
+        const pphVal = document.getElementById('summaryPph');
+        if (pphRow) {
+            if (pphNominal > 0 || currentPphPersen > 0) {
+                pphRow.style.display = 'flex';
+                if (pphLbl) pphLbl.textContent = formatPphLabel(effectivePphJenis, effectivePphPersen) + ':';
+                if (pphVal) pphVal.textContent = formattedPph;
+            } else {
+                pphRow.style.display = 'none';
             }
         }
 

@@ -247,9 +247,30 @@
     \Carbon\Carbon::setLocale('id');
 
     $faktur = $faktur ?? null;
-    $items = isset($faktur) && $faktur->details && $faktur->details->isNotEmpty() 
-        ? $faktur->details 
+    $rawItems = isset($faktur) && $faktur->details && $faktur->details->isNotEmpty()
+        ? $faktur->details
         : ($order->details ?? collect());
+    $mergedItems = [];
+    foreach ($rawItems as $rawDtl) {
+        $gKey = ($rawDtl->barang_id ?? ($rawDtl->barang_nm ?? '')) . '::' . (string) ((float) ($rawDtl->harga_satuan ?? 0));
+        $q = (float) ($rawDtl->qty ?? ($rawDtl->pesan_qty ?? 0));
+        $h = (float) ($rawDtl->harga_satuan ?? 0);
+        $sub = (float) ($rawDtl->subtotal ?? ($rawDtl->subtotal_netto ?? ($q * $h)));
+        if (isset($mergedItems[$gKey])) {
+            $mergedItems[$gKey]->qty = (float) $mergedItems[$gKey]->qty + $q;
+            $mergedItems[$gKey]->pesan_qty = (float) $mergedItems[$gKey]->pesan_qty + $q;
+            $mergedItems[$gKey]->subtotal = (float) $mergedItems[$gKey]->subtotal + $sub;
+            $mergedItems[$gKey]->subtotal_netto = (float) $mergedItems[$gKey]->subtotal_netto + $sub;
+        } else {
+            $clone = clone $rawDtl;
+            $clone->qty = $q;
+            $clone->pesan_qty = $q;
+            $clone->subtotal = $sub;
+            $clone->subtotal_netto = $sub;
+            $mergedItems[$gKey] = $clone;
+        }
+    }
+    $items = collect(array_values($mergedItems));
 
     $fakturNo = preg_replace('/-\d+$/', '', $faktur?->faktur_no ?? ($order->faktur_no ?: '-'));
     $poNo = $order->customer_po_no ?: ($order->so_no ?: '-');

@@ -75,6 +75,28 @@ document.addEventListener('DOMContentLoaded', function() {
     if (window.appConfig && window.appConfig.autoOpenPdf) {
         window.open(window.appConfig.autoOpenPdf, '_blank');
     }
+
+    // Segmented Tabs switching (selaras dengan PO Pembelian)
+    document.querySelectorAll('.po-tab-btn[data-tab-target]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const target = this.getAttribute('data-tab-target');
+            const card = this.closest('.po-card');
+            if (!card) return;
+
+            card.querySelectorAll('.po-tab-btn[data-tab-target]').forEach(b => {
+                b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
+            });
+            card.querySelectorAll('.po-tab-panel[data-tab-panel]').forEach(p => {
+                p.classList.remove('active');
+            });
+
+            this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
+            const activePanel = card.querySelector(`.po-tab-panel[data-tab-panel="${target}"]`);
+            if (activePanel) activePanel.classList.add('active');
+        });
+    });
 });
 
 function openModalArmada() {

@@ -644,21 +644,25 @@ function addRow(data = {}) {
         ? `<option value="${curSatuan}" selected>${curSatuan}</option>`
         : '';
 
+    const kirimQty = parseFloat(data.kirim_qty || 0);
+    const isLockedDelivered = kirimQty > 0;
+    const minQtyAttr = isLockedDelivered ? kirimQty : 0.001;
+
+    const rowPpnDefault = data.ppn_tipe || document.getElementById('ppnTipeHeader')?.value || 'NON_PPN';
+
     tr.innerHTML = `
         <td style="text-align: center; color: #64748b; font-size: 0.8rem;" class="row-num">${tbody.children.length + 1}</td>
         <td>
-            <select name="items[${idx}][barang_id]" class="form-control item-barang-select" required style="font-size: 0.8125rem; width: 100%;">
+            <select name="items[${idx}][barang_id]" class="form-control item-barang-select" required ${isLockedDelivered ? 'tabindex="-1"' : ''} style="font-size: 0.8125rem; width: 100%; ${isLockedDelivered ? 'pointer-events: none; background: #f8fafc; color: #0f172a; font-weight: 700;' : ''}">
                 <option value="">-- Pilih Nama Barang --</option>
                 ${optionsHtml}
             </select>
             <div class="item-meta-bar" style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; min-height: 20px;">
                 <span class="item-barang-code-badge" style="font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-variant-numeric: tabular-nums; display: none;">-</span>
+                ${isLockedDelivered ? `<span style="font-size: 0.7rem; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px;">Terkirim: ${kirimQty} ${curSatuan || 'Karton'}</span>` : ''}
                 <span class="item-stok-badge" style="font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; display: none;"></span>
             </div>
             <input type="hidden" class="item-barang-code" value="">
-        </td>
-        <td>
-            <input type="number" step="any" min="0.001" name="items[${idx}][pesan_qty]" value="${data.pesan_qty || 1}" required class="form-control item-qty" style="text-align: right; font-weight: 700;">
         </td>
         <td>
             <select name="items[${idx}][satuan]" class="form-control item-satuan" style="font-size: 0.775rem; font-weight: 600; text-align: center; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 0.35rem 0.35rem; width: 100%; min-width: 95px; color: #1e293b; cursor: pointer;">
@@ -678,27 +682,27 @@ function addRow(data = {}) {
             </select>
         </td>
         <td>
+            <input type="number" step="any" min="${minQtyAttr}" name="items[${idx}][pesan_qty]" value="${data.pesan_qty || 1}" required class="form-control item-qty" style="text-align: right; font-weight: 700;">
+            ${isLockedDelivered ? `<div style="font-size: 0.68rem; color: #b45309; font-weight: 700; text-align: right; margin-top: 2px;">Min: ${kirimQty}</div>` : ''}
+        </td>
+        <td>
             <input type="number" step="any" min="0" name="items[${idx}][harga_satuan]" value="${data.harga_satuan || 0}" required class="form-control item-harga" style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">
         </td>
         <td>
             <input type="number" step="any" min="0" max="100" name="items[${idx}][diskon_persen]" value="${data.diskon_persen || 0}" class="form-control item-diskon" style="text-align: right;">
         </td>
-        <td>
-            <input type="number" step="any" min="0" name="items[${idx}][potongan_nominal]" value="${data.potongan_nominal || 0}" class="form-control item-potongan" style="text-align: right;">
-        </td>
-        <td>
-            <select name="items[${idx}][ppn_tipe]" class="form-control item-ppn" style="font-size: 0.775rem; font-weight: 600; text-align: center; width: 100%; min-width: 105px; padding: 0.35rem 0.4rem; cursor: pointer;">
-                <option value="NON_PPN" ${(data.ppn_tipe || document.getElementById('ppnTipeHeader')?.value || 'NON_PPN') === 'NON_PPN' ? 'selected' : ''}>Non PPN</option>
-                <option value="PPN_11" ${(data.ppn_tipe || document.getElementById('ppnTipeHeader')?.value || 'NON_PPN') === 'PPN_11' ? 'selected' : ''}>PPN 11%</option>
-            </select>
-        </td>
         <td style="text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; font-weight: 700; color: #0f172a;">
             <span class="item-subtotal-text">Rp 0</span>
+            <input type="hidden" name="items[${idx}][potongan_nominal]" value="${data.potongan_nominal || 0}" class="item-potongan">
+            <input type="hidden" name="items[${idx}][ppn_tipe]" value="${rowPpnDefault}" class="item-ppn">
         </td>
         <td style="text-align: center;">
-            <button type="button" class="btn-remove-row" style="background: transparent; border: none; color: #ef4444; cursor: pointer; padding: 0.2rem; display: inline-flex; align-items: center;" title="Hapus Baris">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-            </button>
+            ${isLockedDelivered
+                ? `<span title="Item sudah terkirim fisik dan terkunci" style="color: #94a3b8; display: inline-flex; align-items: center; cursor: not-allowed;">
+                       <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                   </span>`
+                : `<button type="button" class="btn-remove-row" style="width: 24px; height: 24px; border-radius: 9999px; background: #fee2e2; border: 1px solid #fecaca; color: #dc2626; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem; line-height: 1; transition: all 0.15s ease;" title="Hapus Baris">&times;</button>`
+            }
         </td>
     `;
 
@@ -961,6 +965,11 @@ function calculateGrandTotal() {
     if (elGrand) elGrand.textContent = formatRupiah(grandTotal);
     if (elSideQty) elSideQty.textContent = formatNumber(totalQty);
 
+    const elFootQty = document.getElementById('tableFooterTotalQty');
+    const elFootSub = document.getElementById('tableFooterSubtotal');
+    if (elFootQty) elFootQty.textContent = formatNumber(totalQty);
+    if (elFootSub) elFootSub.textContent = formatRupiah(totalDpp);
+
     // Live KPI Widget di Bar Navigasi Atas (Siku Kanan Atas)
     const elTopGrand = document.getElementById('topLiveGrandTotal');
     const elTopCount = document.getElementById('topLiveItemCount');
@@ -1096,33 +1105,173 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('btnClearAllRows')?.addEventListener('click', scheduleSoDraftSave);
     }
 
-    // Interlocking Submit Guard untuk Pelanggaran TOP & Status Pajak (PPN)
+    // Validasi Form Standar PO Pembelian (novalidate + inline error + ERP Toast)
+    function clearSoFieldError(element) {
+        if (!element) return;
+        element.classList.remove('po-input-error');
+        element.style.borderColor = '';
+        element.style.boxShadow = '';
+        const next = element.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applySoFieldError(element, message) {
+        if (!element) return;
+        element.classList.add('po-input-error');
+        let msgEl = element.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            element.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = message;
+
+        const clearHandler = function () {
+            clearSoFieldError(element);
+            element.removeEventListener('input', clearHandler);
+            element.removeEventListener('change', clearHandler);
+        };
+        element.addEventListener('input', clearHandler);
+        element.addEventListener('change', clearHandler);
+    }
+
+    function clearAllSoValidationErrors() {
+        document.querySelectorAll('.po-input-error').forEach(el => {
+            el.classList.remove('po-input-error');
+            el.style.borderColor = '';
+            el.style.boxShadow = '';
+        });
+        document.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+    }
+
+    function validateSoForm() {
+        clearAllSoValidationErrors();
+        const errors = [];
+        let firstErrorElement = null;
+
+        function markError(element, message) {
+            if (element) {
+                applySoFieldError(element, message);
+                if (!firstErrorElement) firstErrorElement = element;
+            }
+            errors.push(message);
+        }
+
+        const soTgl = document.getElementById('so_tgl');
+        if (soTgl && !soTgl.disabled && !soTgl.value) {
+            markError(soTgl, 'Tanggal PO wajib diisi.');
+        }
+
+        const customerSelect = document.getElementById('customerSelect');
+        if (customerSelect && !customerSelect.disabled && !customerSelect.value) {
+            markError(customerSelect, 'Pelanggan / Customer wajib dipilih.');
+        }
+
+        const selPpn = document.getElementById('ppnTipeHeader');
+        if (selPpn && !selPpn.disabled && !selPpn.value) {
+            markError(selPpn, 'Status Pajak Faktur (PPN) wajib dipilih.');
+        }
+
+        const rows = document.querySelectorAll('#itemsBody tr');
+        if (rows.length === 0) {
+            errors.push('Minimal harus ada 1 baris item produk dalam PO Penjualan.');
+        } else {
+            rows.forEach((tr, idx) => {
+                const rowNum = idx + 1;
+                const prodSel = tr.querySelector('.item-barang-select');
+                const qtyInp = tr.querySelector('.item-qty');
+                const priceInp = tr.querySelector('.item-harga');
+
+                if (prodSel && !prodSel.disabled && !prodSel.value) {
+                    markError(prodSel, `Baris #${rowNum}: Produk wajib dipilih.`);
+                }
+                if (qtyInp && !qtyInp.disabled) {
+                    const qVal = parseFloat(qtyInp.value);
+                    if (!qtyInp.value || isNaN(qVal) || qVal <= 0) {
+                        markError(qtyInp, `Baris #${rowNum}: Kuantitas harus lebih dari 0.`);
+                    }
+                }
+                if (priceInp && !priceInp.disabled) {
+                    const pVal = parseFloat(priceInp.value);
+                    if (priceInp.value === '' || isNaN(pVal) || pVal < 0) {
+                        markError(priceInp, `Baris #${rowNum}: Harga satuan wajib diisi.`);
+                    }
+                }
+            });
+        }
+
+        if (currentTopCheckData && currentTopCheckData.needs_override) {
+            const chk = document.getElementById('chkTopOverride');
+            if (!chk || !chk.checked) {
+                const warnCard = document.getElementById('customerTopWarningCard');
+                errors.push('Pelanggan memiliki tunggakan TOP — centang persetujuan pengecualian terlebih dahulu.');
+                if (!firstErrorElement && warnCard) firstErrorElement = warnCard;
+            }
+        }
+
+        return { isValid: errors.length === 0, errors, firstErrorElement };
+    }
+
+    let soSubmitConfirmed = false;
     if (formPo) {
         formPo.addEventListener('submit', function(e) {
-            const selPpn = document.getElementById('ppnTipeHeader');
-            if (selPpn && !selPpn.value) {
+            if (soSubmitConfirmed) {
+                clearSoCreateDraft();
+                return true;
+            }
+
+            const validation = validateSoForm();
+            if (!validation.isValid) {
                 e.preventDefault();
-                alert('⚠️ Status Pajak Faktur (PPN) wajib dipilih.\n\nSilakan tentukan apakah transaksi pesanan ini "Ber-PPN (11%)" atau "Non-PPN" sebelum menyimpan dokumen.');
-                selPpn.focus();
-                selPpn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                selPpn.style.outline = '2px solid #ef4444';
-                setTimeout(() => selPpn.style.outline = '', 3000);
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Terdapat ' + validation.errors.length + ' data yang belum lengkap:',
+                        items: validation.errors,
+                        duration: 7000
+                    });
+                }
+                if (validation.firstErrorElement) {
+                    validation.firstErrorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { validation.firstErrorElement.focus(); } catch (err) {}
+                }
                 return false;
             }
 
-            if (currentTopCheckData && currentTopCheckData.needs_override) {
-                const chk = document.getElementById('chkTopOverride');
-                if (!chk || !chk.checked) {
-                    e.preventDefault();
-                    alert(`⚠️ PERINGATAN SYARAT PEMBAYARAN:\n\n${currentTopCheckData.title}\n${currentTopCheckData.badge_label}\n\nPelanggan memiliki tunggakan yang melanggar batas TOP.\nJika Anda telah mengonfirmasi pengecualian ini kepada Manajer Keuangan / Penjualan, silakan centang kotak persetujuan pada kartu peringatan di atas sebelum menyimpan.`);
-                    const warnCard = document.getElementById('customerTopWarningCard');
-                    if (warnCard) {
-                        warnCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        warnCard.style.outline = '3px solid #dc2626';
-                        setTimeout(() => warnCard.style.outline = '', 3000);
+            if (typeof window.openErpSubmitConfirm === 'function') {
+                e.preventDefault();
+                const custSel = document.getElementById('customerSelect');
+                const custText = custSel && custSel.selectedIndex >= 0
+                    ? custSel.options[custSel.selectedIndex].textContent.trim()
+                    : (document.querySelector('.so-locked-cust-name')?.textContent?.trim() || 'Pelanggan');
+                const rowCount = document.querySelectorAll('#itemsBody tr').length;
+                const totQty = document.getElementById('sideTotalQty')?.textContent?.trim() || '0';
+                const ppnVal = document.getElementById('ppnTipeHeader')?.value || '';
+                const ppnLabel = ppnVal === 'PPN_11' ? 'Ber-PPN (11%)' : 'Non-PPN (0%)';
+                const grandTotalTxt = document.getElementById('lblTotalTagihan')?.textContent?.trim() || 'Rp 0';
+                const isEdit = !document.getElementById('soDraftRestoreBanner');
+
+                window.openErpSubmitConfirm({
+                    title: isEdit ? 'Konfirmasi Perbarui PO Penjualan' : 'Konfirmasi Simpan PO Penjualan',
+                    subtitle: 'Pastikan data pelanggan, item produk, pajak, dan total tagihan sudah sesuai.',
+                    confirmLabel: isEdit ? 'Ya, Perbarui PO' : 'Ya, Simpan PO',
+                    summaryRows: [
+                        { label: 'Pelanggan / Customer', value: custText },
+                        { label: 'Rincian Pesanan', value: `${rowCount} item · ${totQty} Karton` },
+                        { label: 'Pajak Faktur (PPN)', value: ppnLabel },
+                        { label: 'Total Tagihan Akhir', value: grandTotalTxt, highlight: true },
+                    ],
+                    onConfirm: function () {
+                        soSubmitConfirmed = true;
+                        clearSoCreateDraft();
+                        const btnSubmit = document.getElementById('btnSubmitPo');
+                        if (btnSubmit) btnSubmit.disabled = true;
+                        formPo.submit();
                     }
-                    return false;
-                }
+                });
+                return false;
             }
 
             clearSoCreateDraft();

@@ -36,7 +36,7 @@ class PenjualanBahanPenolongService
         ?string $startDate = null,
         ?string $endDate = null
     ): LengthAwarePaginator {
-        $query = DatSoHdr::with(['customer', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'pengeluaran', 'faktur'])
+        $query = DatSoHdr::with(['customer', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'pengeluaran.details', 'faktur'])
             ->where('deleted_st', false)
             ->where(function ($q) {
                 $q->where('customer_po_no', 'like', 'PENJUALAN BAHAN PENOLONG%')
@@ -83,7 +83,7 @@ class PenjualanBahanPenolongService
         ?string $startDate = null,
         ?string $endDate = null
     ): Collection {
-        $query = DatSoHdr::with(['customer', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'pengeluaran', 'faktur'])
+        $query = DatSoHdr::with(['customer', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'pengeluaran.details', 'faktur'])
             ->where('deleted_st', false)
             ->where(function ($q) {
                 $q->where('customer_po_no', 'like', 'PENJUALAN BAHAN PENOLONG%')
@@ -205,20 +205,28 @@ class PenjualanBahanPenolongService
             ->orderBy('barang_nm')
             ->get();
 
-        // Ambil pemetaan sisa stok batch aktif per gudang dan per barang
-        $stocks = DatStokBatch::where('deleted_st', false)
+        // Ambil pemetaan sisa stok & daftar batch aktif per gudang dan per barang (urut FEFO/FIFO)
+        $activeBatches = DatStokBatch::where('deleted_st', false)
             ->where('sisa_qty', '>', 0)
-            ->select('gudang_id', 'barang_id', DB::raw('SUM(sisa_qty) as total_sisa'))
-            ->groupBy('gudang_id', 'barang_id')
-            ->get();
+            ->orderByRaw('expired_tgl ASC NULLS LAST')
+            ->orderBy('created_at', 'asc')
+            ->get(['gudang_id', 'barang_id', 'batch_no', 'sisa_qty', 'expired_tgl']);
 
         $stockMatrix = [];
-        foreach ($stocks as $s) {
-            $stockMatrix[$s->barang_id][$s->gudang_id] = (float) $s->total_sisa;
+        $batchMatrix = [];
+        foreach ($activeBatches as $sb) {
+            $qtyVal = (float) $sb->sisa_qty;
+            $stockMatrix[$sb->barang_id][$sb->gudang_id] = ($stockMatrix[$sb->barang_id][$sb->gudang_id] ?? 0) + $qtyVal;
+            $batchMatrix[$sb->barang_id][$sb->gudang_id][] = [
+                'batch_no'    => $sb->batch_no,
+                'sisa_qty'    => $qtyVal,
+                'expired_tgl' => $sb->expired_tgl ? date('d/m/Y', strtotime((string) $sb->expired_tgl)) : null,
+            ];
         }
 
         foreach ($barangs as $b) {
             $b->stocks_by_gudang = $stockMatrix[$b->barang_id] ?? [];
+            $b->batches_by_gudang = $batchMatrix[$b->barang_id] ?? [];
             if ($defaultGudangId) {
                 $b->ready_stock = (float) ($b->stocks_by_gudang[$defaultGudangId] ?? 0);
             } else {
@@ -283,15 +291,28 @@ class PenjualanBahanPenolongService
                 }
 
                 $barang = MstBarang::with(['satuanDasar', 'jenisBarang'])->findOrFail($barangId);
+                $selectedBatchNo = trim((string) ($row['batch_no'] ?? ''));
 
-                // Cek ketersediaan stok fisik di Gudang pengeluaran
-                $availableStock = (float) DatStokBatch::where('gudang_id', $gudangId)
-                    ->where('barang_id', $barangId)
-                    ->where('deleted_st', false)
-                    ->sum('sisa_qty');
+                // Cek ketersediaan stok fisik di Gudang pengeluaran (per batch spesifik jika dipilih, atau total FIFO)
+                if ($selectedBatchNo !== '') {
+                    $availableBatchStock = (float) DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $barangId)
+                        ->where('batch_no', $selectedBatchNo)
+                        ->where('deleted_st', false)
+                        ->sum('sisa_qty');
 
-                if ($qty > $availableStock) {
-                    throw new Exception("Stok untuk '{$barang->barang_nm}' di {$gudang->gudang_nm} tidak mencukupi (Tersedia: " . number_format($availableStock, 2) . ", Diminta: " . number_format($qty, 2) . ").");
+                    if ($qty > $availableBatchStock) {
+                        throw new Exception("Stok Batch '{$selectedBatchNo}' untuk '{$barang->barang_nm}' di {$gudang->gudang_nm} tidak mencukupi (Tersedia: " . number_format($availableBatchStock, 2) . ", Diminta: " . number_format($qty, 2) . ").");
+                    }
+                } else {
+                    $availableStock = (float) DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $barangId)
+                        ->where('deleted_st', false)
+                        ->sum('sisa_qty');
+
+                    if ($qty > $availableStock) {
+                        throw new Exception("Stok untuk '{$barang->barang_nm}' di {$gudang->gudang_nm} tidak mencukupi (Tersedia: " . number_format($availableStock, 2) . ", Diminta: " . number_format($qty, 2) . ").");
+                    }
                 }
 
                 $itemBruto = round($qty * $hargaSatuan, 2);
@@ -313,6 +334,7 @@ class PenjualanBahanPenolongService
                 $calculatedItems[] = [
                     'barang_id'        => $barangId,
                     'barang'           => $barang,
+                    'batch_no'         => $selectedBatchNo !== '' ? $selectedBatchNo : null,
                     'qty'              => $qty,
                     'harga_satuan'     => $hargaSatuan,
                     'diskon_persen'    => $diskonPersen,
@@ -333,7 +355,9 @@ class PenjualanBahanPenolongService
 
             $potonganHeader = (float) ($data['potongan_nominal'] ?? 0);
             if ($potonganHeader > 0) {
-                $totalTagihan = max(0, $totalTagihan - $potonganHeader);
+                $dppNominal = max(0, round($dppNominal - $potonganHeader, 2));
+                $ppnNominal = $isPpn ? round($dppNominal * ($ppnPersen / 100), 2) : 0;
+                $totalTagihan = round($dppNominal + $ppnNominal, 2);
             }
 
             $metodeBayar = strtoupper(trim($data['metode_bayar'] ?? 'TUNAI'));
@@ -421,13 +445,28 @@ class PenjualanBahanPenolongService
             $pengeluaranDetails = [];
             foreach ($soDetails as $item) {
                 $ketStok = "Penjualan Bahan Penolong {$soNo} (SJ: {$suratJalanNo}) Pembeli: {$namaPembeli} Asal: {$gudang->gudang_nm}";
-                $deductions = $this->stokService->deductStockFifo(
-                    gudangId: $gudangId,
-                    barangId: (int) $item['barang_id'],
-                    totalQty: (float) $item['qty'],
-                    dokumenNo: $suratJalanNo,
-                    keterangan: $ketStok
-                );
+                if (!empty($item['batch_no'])) {
+                    $this->stokService->deductStock(
+                        gudangId: $gudangId,
+                        barangId: (int) $item['barang_id'],
+                        batchNo: (string) $item['batch_no'],
+                        qty: (float) $item['qty'],
+                        dokumenNo: $suratJalanNo,
+                        keterangan: $ketStok
+                    );
+                    $deductions = [[
+                        'batch_no'     => (string) $item['batch_no'],
+                        'qty_deducted' => (float) $item['qty'],
+                    ]];
+                } else {
+                    $deductions = $this->stokService->deductStockFifo(
+                        gudangId: $gudangId,
+                        barangId: (int) $item['barang_id'],
+                        totalQty: (float) $item['qty'],
+                        dokumenNo: $suratJalanNo,
+                        keterangan: $ketStok
+                    );
+                }
 
                 if (empty($deductions)) {
                     $pDtl = DatPengeluaranDtl::create([

@@ -9,9 +9,11 @@ use App\Models\MasterData\MstGudang;
 use App\Models\Penjualan\DatSoHdr;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Penjualan\PenjualanBahanPenolongService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -116,9 +118,10 @@ class PenjualanBahanPenolongController extends Controller
             'customer_id'      => 'nullable|exists:mst_customer,customer_id',
             'nama_pembeli'     => 'nullable|string|max:150',
             'nopol_kendaraan'  => 'nullable|string|max:50',
-            'metode_bayar'     => 'required|string|in:TUNAI,TRANSFER,TEMPO',
+            'metode_bayar'     => 'required|string|in:TUNAI,TRANSFER,QRIS',
             'items'            => 'required|array|min:1',
             'items.*.barang_id'=> 'required|exists:mst_barang,barang_id',
+            'items.*.batch_no' => 'nullable|string|max:100',
             'items.*.qty'      => 'required|numeric|min:0.01',
             'items.*.harga_satuan' => 'required|numeric|min:0',
             'items.*.diskon_persen' => 'nullable|numeric|min:0|max:100',
@@ -157,6 +160,7 @@ class PenjualanBahanPenolongController extends Controller
             'details.barang.jenisBarang',
             'pengeluaran.faktur',
             'pengeluaran.gudang',
+            'pengeluaran.details',
             'faktur.details'
         ])->where('deleted_st', false)->findOrFail($id);
 
@@ -164,9 +168,9 @@ class PenjualanBahanPenolongController extends Controller
     }
 
     /**
-     * Cetak Nota Penjualan Resmi / Bukti Serah Terima
+     * Cetak Nota Penjualan Resmi / Bukti Serah Terima (PDF 1/4 A4 Landscape)
      */
-    public function cetakNota(int $id): View
+    public function cetakNota(int $id): Response
     {
         $order = DatSoHdr::with([
             'customer',
@@ -176,6 +180,10 @@ class PenjualanBahanPenolongController extends Controller
             'faktur'
         ])->where('deleted_st', false)->findOrFail($id);
 
-        return view('penjualan.bahan_penolong.nota', compact('order'));
+        $safeNo = str_replace(['/', '\\', ' '], '-', (string) $order->so_no);
+
+        return Pdf::loadView('penjualan.langsung.nota', compact('order'))
+            ->setPaper('a6', 'landscape')
+            ->stream("Nota-Bahan-Penolong-{$safeNo}.pdf");
     }
 }

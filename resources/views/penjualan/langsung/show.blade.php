@@ -3,251 +3,382 @@
 @section('title', 'Detail Penjualan Langsung ' . $order->so_no . ' - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/penjualan/direct-sales-index.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/penjualan/direct-sales-show.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-show.css') }}?v={{ file_exists(public_path('css/gudang/po/po-show.css')) ? filemtime(public_path('css/gudang/po/po-show.css')) : time() }}">
 @endpush
 
 @section('content')
-<div class="ds-show-container">
-    {{-- HEADER --}}
-    <div class="ds-show-header">
-        <div>
-            <a href="{{ route('penjualan.langsung.index') }}" class="ds-back-btn" style="display: inline-flex; align-items: center; gap: 0.35rem; color: #64748b; font-size: 0.825rem; font-weight: 600; text-decoration: none; margin-bottom: 0.35rem;">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Kembali ke Daftar Penjualan Langsung
-            </a>
-            <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $order->so_no }}</h1>
-                <span class="ds-badge selesai">Selesai</span>
-                <span class="ds-badge selesai">Lunas</span>
-                @if (strtoupper($order->top_txt) === 'TRANSFER')
-                    <span class="ds-badge transfer">Transfer</span>
-                @elseif (strtoupper($order->top_txt) === 'QRIS')
-                    <span class="ds-badge qris" style="background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; font-weight: 700;">QRIS</span>
-                @else
-                    <span class="ds-badge tunai">Tunai</span>
-                @endif
-            </div>
-            <p style="color: #64748b; font-size: 0.85rem; margin-top: 0.25rem; margin-bottom: 0;">
-                Transaksi penjualan langsung pabrik &bull; Tanggal {{ \Carbon\Carbon::parse($order->so_tgl)->format('d F Y') }}
-            </p>
-        </div>
+@php
+    $firstPengeluaran = $order->pengeluaran ? $order->pengeluaran->first() : null;
+    $firstFaktur = $order->faktur;
 
-        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <a href="{{ route('penjualan.langsung.cetak-nota', $order->so_id) }}" target="_blank" class="btn btn-primary" style="background: #059669; border-color: #059669; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px; color: #fff; text-decoration: none;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                Cetak Nota / Faktur Penjualan
-            </a>
+    $isSales = str_contains(strtoupper($order->customer_po_no ?? ''), 'SALES')
+        || str_contains(strtoupper($order->catatan_txt ?? ''), 'SALES KELILING');
+    $metodeBayar = strtoupper((string) ($order->top_txt ?: 'TUNAI'));
 
-            @php
-                $firstPengeluaran = $order->pengeluaran ? $order->pengeluaran->first() : null;
-                $firstFaktur = $order->faktur;
-            @endphp
+    $totalItem = $order->details->count();
+    $totalQty = (float) $order->details->sum('pesan_qty');
+    $totalPotonganShow = (float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0);
 
-            @if ($firstPengeluaran)
-                <a href="{{ route('penjualan.pengeluaran.export-pdf', $firstPengeluaran->pengeluaran_id) }}" target="_blank" class="btn" style="background: #ffffff; border: 1px solid #cbd5e1; color: #334155; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.85rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px; text-decoration: none;">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                    Surat Jalan (PDF)
+    $formatQty = static function ($qty): string {
+        $val = (float) $qty;
+        return fmod($val, 1.0) === 0.0
+            ? number_format($val, 0, ',', '.')
+            : number_format($val, 2, ',', '.');
+    };
+@endphp
+
+<div class="po-show-wrapper">
+
+    {{-- 1. BREADCRUMB --}}
+    <nav class="po-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('penjualan.langsung.index') }}">Komersial &amp; Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('penjualan.langsung.index') }}">Penjualan Langsung</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">{{ $order->so_no }}</span>
+    </nav>
+
+    {{-- 2. HEADER BAR (STANDAR MONOKROM OBSIDIAN SLATE) --}}
+    <div class="po-header-bar no-print">
+        <div class="po-header-info">
+            <div class="po-header-title">
+                <a href="{{ route('penjualan.langsung.index') }}"
+                   class="po-back-link"
+                   aria-label="Kembali ke daftar penjualan langsung"
+                   title="Kembali ke Daftar Penjualan Langsung">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
                 </a>
-            @endif
 
-            @if ($firstFaktur)
-                <a href="{{ route('penjualan.faktur.export-pdf', $firstFaktur->faktur_id) }}" target="_blank" class="btn" style="background: #ffffff; border: 1px solid #cbd5e1; color: #334155; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.85rem; font-weight: 600; font-size: 0.875rem; border-radius: 6px; text-decoration: none;">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    Faktur Resmi (PDF)
-                </a>
-            @endif
+                <h1>{{ $order->so_no }}</h1>
+
+                <div class="po-header-pills">
+                    <span class="po-badge po-badge-completed">Dikeluarkan (100%)</span>
+                    <span class="po-badge po-badge-completed">Lunas</span>
+                    <span class="po-badge po-badge-draft">{{ ucfirst(strtolower($metodeBayar)) }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="po-header-actions">
+            <button type="button"
+                    onclick="openNotaPdfModal('{{ route('penjualan.langsung.cetak-nota', $order->so_id) }}', '{{ $order->so_no }}')"
+                    class="btn-pill-outline"
+                    title="Pratinjau &amp; Cetak Nota Penjualan (PDF)">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Cetak Nota Penjualan</span>
+            </button>
         </div>
     </div>
 
-    @if (session('success'))
-        <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 0.85rem 1.15rem; margin-bottom: 1.25rem; color: #065f46; display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem;">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    {{-- 3 KARTU INFORMASI --}}
-    <div class="ds-info-grid">
-        {{-- KARTU 1: PELANGGAN --}}
-        <div class="ds-info-card">
-            <div class="ds-info-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                Informasi Pelanggan &amp; Jalur
-            </div>
-            @php
-                $isSales = str_contains(strtoupper($order->customer_po_no ?? ''), 'SALES') || str_contains(strtoupper($order->catatan_txt ?? ''), 'SALES KELILING');
-            @endphp
-            <div class="ds-info-row">
-                <span class="ds-info-label">Kategori:</span>
-                <span class="ds-info-value">
-                    @if ($isSales)
-                        <span style="font-size: 0.75rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 4px;">PENJUALAN SALES</span>
-                    @else
-                        <span style="font-size: 0.75rem; font-weight: 700; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px;">UMUM PABRIK</span>
-                    @endif
-                </span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Akun Mitra:</span>
-                <span class="ds-info-value">{{ $order->customer->customer_nm ?? 'Pelanggan Umum' }}</span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">{{ $isSales ? 'Sales / Toko:' : 'Nama Pembeli:' }}</span>
-                <span class="ds-info-value">{{ $order->supir_nm ?? '-' }}</span>
-            </div>
-            @if ($isSales)
-                <div class="ds-info-row">
-                    <span class="ds-info-label">Armada Sales:</span>
-                    <span class="ds-info-value">{{ $order->nopol_kendaraan ?? '-' }}</span>
+    <div class="no-print">
+        @if (session('success'))
+            <div class="po-alert-banner po-alert-success">
+                <div class="po-alert-inner">
+                    <div class="po-alert-icon">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <h4 class="po-alert-title">{{ session('success') }}</h4>
+                    </div>
                 </div>
-            @endif
+            </div>
+        @endif
+
+        {{-- 3. 4 KARTU KPI STANDAR --}}
+        <div class="po-metrics-grid">
+            <div class="po-metric-card">
+                <div class="po-metric-top">
+                    <div class="po-metric-header-left">
+                        <span class="po-metric-icon">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </span>
+                        <span class="po-metric-label">Total Nilai Transaksi</span>
+                    </div>
+                </div>
+                <div class="po-metric-value">Rp {{ number_format((float) $order->total_tagihan, 0, ',', '.') }}</div>
+                <div class="po-metric-footer tabular-nums">{{ $totalItem }} item produk &middot; {{ $formatQty($totalQty) }} karton</div>
+            </div>
+
+            <div class="po-metric-card">
+                <div class="po-metric-top">
+                    <div class="po-metric-header-left">
+                        <span class="po-metric-icon">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </span>
+                        <span class="po-metric-label">Status Pembayaran</span>
+                    </div>
+                    <span class="po-badge po-badge-completed">Lunas</span>
+                </div>
+                <div class="po-metric-value po-metric-value-emerald">{{ ucfirst(strtolower($metodeBayar)) }}</div>
+                <div class="po-metric-footer">Pelunasan langsung saat transaksi</div>
+            </div>
+
+            <div class="po-metric-card">
+                <div class="po-metric-top">
+                    <div class="po-metric-header-left">
+                        <span class="po-metric-icon">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                        </span>
+                        <span class="po-metric-label">Realisasi Stok Gudang</span>
+                    </div>
+                    <span class="po-badge po-badge-completed">100%</span>
+                </div>
+                <div class="po-metric-value">{{ $formatQty($totalQty) }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">ctn</span></div>
+                <div class="po-metric-footer">Terpotong FEFO dari Gudang FG</div>
+            </div>
+
+            <div class="po-metric-card">
+                <div class="po-metric-top">
+                    <div class="po-metric-header-left">
+                        <span class="po-metric-icon">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        </span>
+                        <span class="po-metric-label">Tanggal Transaksi</span>
+                    </div>
+                </div>
+                <div class="po-metric-value po-metric-value-sm">{{ \Carbon\Carbon::parse($order->so_tgl)->format('d/m/Y') }}</div>
+                <div class="po-metric-footer tabular-nums">
+                    Rekam: <span class="po-metric-footer-strong">{{ $order->created_at ? \Carbon\Carbon::parse($order->created_at)->format('d/m/Y H:i') . ' WIB' : '-' }}</span>
+                </div>
+            </div>
         </div>
 
-        {{-- KARTU 2: PARAMETER DOKUMEN --}}
-        <div class="ds-info-card">
-            <div class="ds-info-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                Waktu &amp; Petugas Penjualan
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Tanggal Transaksi:</span>
-                <span class="ds-info-value">{{ \Carbon\Carbon::parse($order->so_tgl)->format('d/m/Y') }}</span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Petugas / Pembuat:</span>
-                <span class="ds-info-value">{{ $order->created_by ?? 'Admin Penjualan' }}</span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Waktu Rekam:</span>
-                <span class="ds-info-value">{{ $order->created_at ? \Carbon\Carbon::parse($order->created_at)->format('d/m/Y H:i') . ' WIB' : '-' }}</span>
-            </div>
-        </div>
+        {{-- 4. WORKSPACE 2 KOLOM (KIRI UTAMA + KANAN SIDEBAR STICKY) --}}
+        <div class="po-workspace-grid">
 
-        {{-- KARTU 3: INTEGRASI ERP --}}
-        <div class="ds-info-card">
-            <div class="ds-info-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                Integrasi Otomatis ERP
+            {{-- LEFT MAIN COLUMN --}}
+            <div class="po-main-column">
+
+                {{-- CARD 1: RINCIAN ITEM PRODUK TERJUAL + KALKULASI --}}
+                <div class="po-card">
+                    <div class="po-card-header">
+                        <h3 class="po-card-title">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            <span>Rincian Item Produk Terjual</span>
+                            <span class="po-card-subtitle">({{ $totalItem }} item)</span>
+                        </h3>
+                    </div>
+
+                    <div class="po-table-responsive">
+                        <table class="po-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-no">#</th>
+                                    <th>Produk Jadi (FG)</th>
+                                    <th class="col-right">Qty Terjual</th>
+                                    <th class="col-right">Harga Satuan</th>
+                                    <th class="col-center">Diskon</th>
+                                    <th class="col-right">Subtotal Netto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($order->details as $idx => $item)
+                                    @php
+                                        $satuanTxt = $item->satuan ?: ($item->barang?->satuanDasar?->satuan_nm ?? 'Karton');
+                                    @endphp
+                                    <tr>
+                                        <td class="col-no">{{ $idx + 1 }}</td>
+                                        <td>
+                                            <span class="po-item-name">{{ $item->barang->barang_nm ?? "Barang #{$item->barang_id}" }}</span>
+                                            <span class="po-item-code">{{ $item->barang->barang_cd ?? '-' }}</span>
+                                        </td>
+                                        <td class="col-right text-mono">
+                                            <span class="po-qty-val">{{ $formatQty($item->pesan_qty ?? 0) }}</span>
+                                            <span class="po-qty-unit">{{ $satuanTxt }}</span>
+                                        </td>
+                                        <td class="col-right text-mono">
+                                            Rp {{ number_format((float) $item->harga_satuan, 0, ',', '.') }}
+                                        </td>
+                                        <td class="col-center">
+                                            @if ((float) ($item->diskon_persen ?? 0) > 0)
+                                                <span class="po-badge po-badge-pending">{{ number_format($item->diskon_persen, 1) }}%</span>
+                                            @else
+                                                <span class="po-qty-sisa-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td class="col-right po-subtotal-val">
+                                            Rp {{ number_format((float) $item->subtotal_netto, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {{-- RINGKASAN FINANSIAL --}}
+                    <div class="po-items-footer-bar">
+                        <div class="po-items-footer-meta">
+                            <div class="po-footer-meta-title">Ringkasan Transaksi</div>
+                            <div class="po-footer-meta-list">
+                                <span>{{ $totalItem }} baris item &middot; Total {{ $formatQty($totalQty) }} karton</span>
+                                <span>Status Pembayaran: <strong style="color: #059669;">LUNAS ({{ $metodeBayar }})</strong></span>
+                                <span>Seluruh nominal dalam Rupiah (IDR)</span>
+                            </div>
+                        </div>
+
+                        <div class="po-financial-breakdown">
+                            <div class="po-breakdown-row">
+                                <span>Subtotal Bruto</span>
+                                <strong>Rp {{ number_format((float) $order->subtotal_bruto, 0, ',', '.') }}</strong>
+                            </div>
+
+                            @if ($totalPotonganShow > 0)
+                                <div class="po-breakdown-row po-breakdown-row-deduct">
+                                    <span>Potongan &amp; Diskon</span>
+                                    <strong>- Rp {{ number_format($totalPotonganShow, 0, ',', '.') }}</strong>
+                                </div>
+                            @endif
+
+                            @if ((float) ($order->ppn_nominal ?? 0) > 0)
+                                <div class="po-breakdown-divider"></div>
+                                <div class="po-breakdown-row">
+                                    <span>Dasar Pengenaan Pajak (DPP)</span>
+                                    <strong>Rp {{ number_format((float) $order->dpp_nominal, 0, ',', '.') }}</strong>
+                                </div>
+                                <div class="po-breakdown-row">
+                                    <span>PPN ({{ $order->ppn_persen }}%)</span>
+                                    <strong>+ Rp {{ number_format((float) $order->ppn_nominal, 0, ',', '.') }}</strong>
+                                </div>
+                            @endif
+
+                            <div class="po-breakdown-grand-total">
+                                <span>Total Tagihan</span>
+                                <strong>Rp {{ number_format((float) $order->total_tagihan, 0, ',', '.') }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- CARD 2: RINGKASAN PEMBAYARAN & CATATAN --}}
+                @php
+                    $rawLog = $firstFaktur?->catatan_txt ?? '';
+                    $uangDiterimaTxt = 'Rp ' . number_format((float) $order->total_tagihan, 0, ',', '.');
+                    $kembalianTxt = 'Rp 0';
+                    if (preg_match('/Uang Diterima:\s*(Rp\s*[0-9\.]+)/i', $rawLog, $mTerima)) {
+                        $uangDiterimaTxt = rtrim(trim($mTerima[1]), ',.');
+                    }
+
+                    // Bersihkan prefix sistem otomatis "[UMUM PABRIK] Pembeli: ... | Gudang: ..." agar hanya catatan asli user yang tampil
+                    $cleanCatatan = trim((string) ($order->catatan_txt ?? ''));
+                    if (preg_match('/^\[[^\]]+\]\s*Pembeli:[^|]+\|\s*Gudang:[^|\n]+(?:\s*\|\s*)?(.*)$/is', $cleanCatatan, $mNote)) {
+                        $cleanCatatan = trim($mNote[1] ?? '');
+                    }
+                @endphp
+                <div class="po-card">
+                    <div class="po-card-header">
+                        <h3 class="po-card-title">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                            <span>Ringkasan Pembayaran &amp; Catatan</span>
+                        </h3>
+                        <span class="po-badge po-badge-completed">Lunas &middot; {{ ucfirst(strtolower($metodeBayar)) }}</span>
+                    </div>
+                    <div style="padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.85rem;">
+                                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">Metode Pembayaran</div>
+                                <div style="font-size: 0.9rem; font-weight: 700; color: #0f172a; margin-top: 2px;">{{ ucfirst(strtolower($metodeBayar)) }}</div>
+                            </div>
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.85rem;">
+                                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">Uang Diterima</div>
+                                <div style="font-size: 0.9rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; margin-top: 2px;">{{ $uangDiterimaTxt }}</div>
+                            </div>
+                        </div>
+
+                        @if ($cleanCatatan !== '')
+                            <div style="border-top: 1px solid #f1f5f9; padding-top: 0.75rem;">
+                                <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; margin-bottom: 0.25rem;">Catatan Tambahan</div>
+                                <div style="font-size: 0.825rem; color: #334155; line-height: 1.5;">{{ $cleanCatatan }}</div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+
             </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Gudang Asal:</span>
-                <span class="ds-info-value" style="color: #0284c7; font-weight: 700;">{{ $firstPengeluaran?->gudang?->gudang_nm ?? '-' }}</span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Surat Jalan (DO):</span>
-                <span class="ds-info-value" style="color: #059669;">{{ $firstPengeluaran->pengeluaran_no ?? $order->surat_jalan_no ?? '-' }}</span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Faktur Piutang:</span>
-                <span class="ds-info-value" style="color: #7c3aed;">{{ $firstFaktur->faktur_no ?? $order->faktur_no ?? '-' }}</span>
-            </div>
-            <div class="ds-info-row">
-                <span class="ds-info-label">Pemotongan Stok:</span>
-                <span class="ds-info-value" style="color: #059669;">FIFO Terpotong (Gudang FG)</span>
-            </div>
+
+            {{-- RIGHT STICKY SIDEBAR --}}
+            <aside class="po-side-column">
+                <div class="po-side-card">
+
+                    {{-- SEKSI 1: INFORMASI PELANGGAN & JALUR --}}
+                    @php
+                        $custNmShow = trim((string) ($order->customer->customer_nm ?? 'Pelanggan Umum'));
+                        $pembeliNmShow = trim((string) ($order->supir_nm ?? ''));
+                        $showPembeliRow = $pembeliNmShow !== '' && $pembeliNmShow !== '-' && strcasecmp($pembeliNmShow, $custNmShow) !== 0;
+                    @endphp
+                    <div class="po-side-section">
+                        <div class="po-side-section-header">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                            <h4 class="po-side-section-title">Informasi Pelanggan &amp; Jalur</h4>
+                        </div>
+                        <span class="po-side-primary-name">{{ $custNmShow }}</span>
+                        <span class="po-side-code">{{ $isSales ? 'Penjualan Sales' : 'Umum Pabrik' }}</span>
+
+                        @if ($showPembeliRow || $isSales)
+                            <div class="po-side-dl">
+                                @if ($showPembeliRow)
+                                    <div class="po-side-dl-row">
+                                        <span class="po-side-label">{{ $isSales ? 'Sales / Toko' : 'Nama Pembeli' }}</span>
+                                        <span class="po-side-value po-side-value-strong">{{ $pembeliNmShow }}</span>
+                                    </div>
+                                @endif
+                                @if ($isSales)
+                                    <div class="po-side-dl-row">
+                                        <span class="po-side-label">Armada Sales</span>
+                                        <span class="po-side-value">{{ $order->nopol_kendaraan ?: '-' }}</span>
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- SEKSI 2: GUDANG & STOK KELUAR --}}
+                    <div class="po-side-section">
+                        <div class="po-side-section-header">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            <h4 class="po-side-section-title">Gudang &amp; Stok Keluar</h4>
+                        </div>
+                        <span class="po-side-primary-name">{{ $firstPengeluaran?->gudang?->gudang_nm ?? 'PT Mirasa Food Industry' }}</span>
+                        <span class="po-side-code">Gudang Barang Jadi (FG)</span>
+
+                        <div class="po-side-dl">
+                            <div class="po-side-dl-row">
+                                <span class="po-side-label">Pemotongan Stok</span>
+                                <span class="po-side-value">
+                                    <span class="po-badge po-badge-completed">FEFO Terpotong</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- SEKSI 3: METADATA DOKUMEN --}}
+                    <div class="po-side-section">
+                        <div class="po-side-section-header">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <h4 class="po-side-section-title">Metadata Dokumen</h4>
+                        </div>
+                        <div class="po-side-dl">
+                            <div class="po-side-dl-row">
+                                <span class="po-side-label">Petugas / Pembuat</span>
+                                <span class="po-side-value po-side-value-strong">{{ $order->created_by ?? 'Admin Penjualan' }}</span>
+                            </div>
+                            <div class="po-side-dl-row">
+                                <span class="po-side-label">Waktu Transaksi</span>
+                                <span class="po-side-value tabular-nums">
+                                    {{ \Carbon\Carbon::parse($order->so_tgl)->format('d/m/Y') }}{{ $order->created_at ? ', ' . \Carbon\Carbon::parse($order->created_at)->format('H:i') . ' WIB' : '' }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </aside>
+
         </div>
     </div>
 
-    {{-- TABEL RINCIAN BARANG --}}
-    <div class="ds-table-card" style="margin-bottom: 1.25rem;">
-        <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 0.875rem; color: #0f172a;">
-            Rincian Item Produk Terjual
-        </div>
-        <div class="ds-table-wrapper">
-            <table class="ds-table">
-                <thead>
-                    <tr>
-                        <th style="width: 40px; text-align: center;">No</th>
-                        <th>Kode &amp; Nama Produk</th>
-                        <th style="text-align: center; width: 120px;">Qty Terjual</th>
-                        <th style="text-align: right; width: 140px;">Harga Satuan</th>
-                        <th style="text-align: center; width: 100px;">Diskon (%)</th>
-                        <th style="text-align: right; width: 150px;">Subtotal Netto</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($order->details as $idx => $item)
-                        <tr>
-                            <td style="text-align: center; color: #64748b;">{{ $idx + 1 }}</td>
-                            <td>
-                                <div style="font-weight: 700; color: #0f172a;">{{ $item->barang->barang_nm ?? "Barang #{$item->barang_id}" }}</div>
-                                <div style="font-size: 0.72rem; color: #64748b;">Kode: {{ $item->barang->barang_cd ?? '-' }}</div>
-                            </td>
-                            <td style="text-align: center; font-weight: 600;">
-                                {{ number_format((float) ($item->pesan_qty ?? 0), 0) }} {{ $item->satuan ?: ($item->barang->satuanDasar?->satuan_nm ?? 'Karton') }}
-                            </td>
-                            <td style="text-align: right; font-feature-settings: 'tnum';">
-                                Rp {{ number_format($item->harga_satuan, 0, ',', '.') }}
-                            </td>
-                            <td style="text-align: center;">
-                                {{ $item->diskon_persen > 0 ? number_format($item->diskon_persen, 1) . '%' : '-' }}
-                            </td>
-                            <td style="text-align: right; font-weight: 700; color: #0f172a; font-feature-settings: 'tnum';">
-                                Rp {{ number_format($item->subtotal_netto, 0, ',', '.') }}
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- KARTU REKAPITULASI KEUANGAN & PEMBAYARAN --}}
-    <div style="display: grid; grid-template-columns: 1fr 380px; gap: 1.25rem; align-items: start;">
-        <div class="ds-card">
-            <div class="ds-card-header">
-                <h3 class="ds-card-title">Catatan &amp; Riwayat Pembayaran</h3>
-            </div>
-            <div class="ds-card-body" style="font-size: 0.85rem; color: #475569;">
-                <div style="margin-bottom: 0.75rem;">
-                    <strong>Catatan:</strong>
-                    <div>{{ $order->catatan_txt ?: 'Tidak ada catatan tambahan.' }}</div>
-                </div>
-                @if ($firstFaktur && !empty($firstFaktur->catatan_txt))
-                    <div style="padding: 0.75rem; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; font-size: 0.8rem;">
-                        <strong>Log Pelunasan:</strong> {{ $firstFaktur->catatan_txt }}
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        <div class="ds-card">
-            <div class="ds-card-header">
-                <h3 class="ds-card-title">Rincian Nilai Faktur</h3>
-            </div>
-            <div class="ds-card-body" style="padding: 1rem;">
-                <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.825rem; color: #475569;">
-                    <span>Subtotal Bruto</span>
-                    <span style="font-weight: 600; color: #0f172a;">Rp {{ number_format($order->subtotal_bruto, 0, ',', '.') }}</span>
-                </div>
-                @php $totalPotonganShow = (float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0); @endphp
-                @if ($totalPotonganShow > 0)
-                    <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.825rem; color: #dc2626;">
-                        <span>Potongan &amp; Diskon</span>
-                        <span>- Rp {{ number_format($totalPotonganShow, 0, ',', '.') }}</span>
-                    </div>
-                @endif
-                @if ($order->ppn_nominal > 0)
-                    <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.825rem; color: #475569;">
-                        <span>DPP</span>
-                        <span>Rp {{ number_format($order->dpp_nominal, 0, ',', '.') }}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.825rem; color: #7c3aed;">
-                        <span>PPN ({{ $order->ppn_persen }}%)</span>
-                        <span style="font-weight: 600;">Rp {{ number_format($order->ppn_nominal, 0, ',', '.') }}</span>
-                    </div>
-                @endif
-                <div style="display: flex; justify-content: space-between; padding: 0.75rem 0 0.35rem; margin-top: 0.5rem; border-top: 2px dashed #cbd5e1; font-size: 1.1rem; font-weight: 800; color: #0f172a;">
-                    <span>Total Tagihan</span>
-                    <span style="color: #059669;">Rp {{ number_format($order->total_tagihan, 0, ',', '.') }}</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.825rem; color: #059669; font-weight: 700;">
-                    <span>Status Pembayaran</span>
-                    <span>LUNAS ({{ strtoupper($order->top_txt) }})</span>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
+
+@include('penjualan.langsung.partials.modal-preview-nota')
 @endsection

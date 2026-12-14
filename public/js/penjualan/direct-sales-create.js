@@ -294,24 +294,124 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ══════════════════════════════════════════════════════════════════════
-    // 4. SUBMIT FORM VALIDATION
+    // 4. SUBMIT FORM VALIDATION (STANDAR PO PEMBELIAN: INLINE ERROR + TOAST)
     // ══════════════════════════════════════════════════════════════════════
+    function clearDsFieldError(el) {
+        if (!el) return;
+        el.classList.remove('po-input-error');
+        const next = el.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applyDsFieldError(el, msg) {
+        if (!el) return;
+        el.classList.add('po-input-error');
+        let msgEl = el.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            el.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = msg;
+
+        const clearHandler = function () {
+            clearDsFieldError(el);
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
+    let dsSubmitConfirmed = false;
     if (directSalesForm) {
         directSalesForm.addEventListener('submit', function (e) {
-            const rows = tableBody.querySelectorAll('.item-row');
-            let hasValidItem = false;
+            if (dsSubmitConfirmed) return;
 
-            rows.forEach(row => {
-                const select = row.querySelector('.product-select');
-                const qty = parseFloat(row.querySelector('.qty-input')?.value) || 0;
-                if (select && select.value && qty > 0) {
-                    hasValidItem = true;
+            document.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            document.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+
+            const errors = [];
+            let firstErrorEl = null;
+            const markErr = (el, msg) => {
+                if (el) {
+                    applyDsFieldError(el, msg);
+                    if (!firstErrorEl) firstErrorEl = el;
                 }
-            });
+                errors.push(msg);
+            };
 
-            if (!hasValidItem) {
+            const tglInp = document.getElementById('tgl_transaksi');
+            if (tglInp && !tglInp.value) markErr(tglInp, 'Tanggal transaksi wajib diisi.');
+
+            const gdgSel = document.getElementById('gudang_id');
+            if (gdgSel && !gdgSel.value) markErr(gdgSel, 'Perusahaan / Gudang wajib dipilih.');
+
+            const rows = tableBody.querySelectorAll('.item-row');
+            if (rows.length === 0) {
+                errors.push('Minimal harus ada 1 baris produk siap jual.');
+            } else {
+                rows.forEach((row, idx) => {
+                    const rowNum = idx + 1;
+                    const select = row.querySelector('.product-select');
+                    const qtyInp = row.querySelector('.qty-input');
+                    const priceInp = row.querySelector('.price-input');
+                    const qty = parseFloat(qtyInp?.value);
+                    const price = parseFloat(priceInp?.value);
+
+                    if (select && !select.value) markErr(select, `Baris #${rowNum}: Produk siap jual wajib dipilih.`);
+                    if (qtyInp && (!qtyInp.value || isNaN(qty) || qty <= 0)) markErr(qtyInp, `Baris #${rowNum}: Qty harus lebih dari 0.`);
+                    if (priceInp && (priceInp.value === '' || isNaN(price) || price < 0)) markErr(priceInp, `Baris #${rowNum}: Harga satuan wajib diisi.`);
+                });
+            }
+
+            if (errors.length > 0) {
                 e.preventDefault();
-                alert('Silakan pilih minimal 1 produk siap jual dengan kuantitas lebih dari 0.');
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+                        items: errors,
+                        duration: 7000
+                    });
+                }
+                if (firstErrorEl) {
+                    firstErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { firstErrorEl.focus(); } catch (err) {}
+                }
+                return;
+            }
+
+            if (typeof window.openErpSubmitConfirm === 'function') {
+                e.preventDefault();
+                const pembeliTxt = (document.getElementById('nama_pembeli')?.value || '').trim() || 'Pelanggan Umum';
+                const metodeTxt = document.getElementById('metodeBayar')?.value || 'TUNAI';
+                const grandTotalTxt = document.getElementById('displayGrandTotal')?.textContent?.trim() || 'Rp 0';
+
+                window.openErpSubmitConfirm({
+                    title: 'Konfirmasi Penjualan Langsung',
+                    subtitle: 'Transaksi akan langsung memotong stok Gudang FG (FEFO) dan menerbitkan Nota Kontan lunas.',
+                    confirmLabel: 'Ya, Selesaikan Penjualan',
+                    summaryRows: [
+                        { label: 'Pembeli', value: pembeliTxt },
+                        { label: 'Jumlah Item', value: `${rows.length} baris produk` },
+                        { label: 'Metode Pembayaran', value: metodeTxt },
+                        { label: 'Total Tagihan Akhir', value: grandTotalTxt, highlight: true },
+                    ],
+                    onConfirm: function () {
+                        dsSubmitConfirmed = true;
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.innerHTML = `
+                                <svg class="animate-spin" width="18" height="18" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                <span>Memproses Penjualan...</span>
+                            `;
+                        }
+                        directSalesForm.submit();
+                    }
+                });
                 return;
             }
 

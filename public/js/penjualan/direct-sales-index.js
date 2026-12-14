@@ -99,3 +99,90 @@ document.addEventListener('keydown', function (e) {
         closeAllActionDropdowns();
     }
 });
+
+// =========================================================================
+// SMART LIVE SEARCH & AUTO-FILTER TANGGAL (TANPA TOMBOL FILTER/CARI)
+// =========================================================================
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('dsFilterForm');
+    const searchInput = document.getElementById('dsSmartSearchInput');
+    const startDate = document.getElementById('dsStartDate');
+    const endDate = document.getElementById('dsEndDate');
+    const tableRegion = document.getElementById('dsTableRegion');
+    const totalBadge = document.getElementById('dsTotalCountBadge');
+
+    if (!form || !tableRegion) return;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    const runLiveFilter = () => {
+        if (activeController) {
+            activeController.abort();
+        }
+        activeController = new AbortController();
+
+        const params = new URLSearchParams();
+        const q = (searchInput?.value || '').trim();
+        const s = startDate?.value || '';
+        const e = endDate?.value || '';
+        if (q) params.set('search', q);
+        if (s) params.set('start_date', s);
+        if (e) params.set('end_date', e);
+
+        const baseUrl = form.getAttribute('action') || window.location.pathname;
+        const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+
+        tableRegion.style.opacity = '0.55';
+        tableRegion.style.transition = 'opacity 0.15s ease';
+
+        fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+        })
+            .then(res => res.text())
+            .then(html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newRegion = doc.getElementById('dsTableRegion');
+                const newBadge = doc.getElementById('dsTotalCountBadge');
+
+                if (newRegion) {
+                    tableRegion.innerHTML = newRegion.innerHTML;
+                }
+                if (newBadge && totalBadge) {
+                    totalBadge.innerHTML = newBadge.innerHTML;
+                }
+                window.history.replaceState({}, '', targetUrl);
+            })
+            .catch(err => {
+                if (err.name !== 'AbortError') {
+                    console.error('Direct sales smart filter error:', err);
+                }
+            })
+            .finally(() => {
+                tableRegion.style.opacity = '1';
+            });
+    };
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runLiveFilter, 250);
+        });
+    }
+
+    [startDate, endDate].forEach(el => {
+        if (el) {
+            el.addEventListener('change', function () {
+                clearTimeout(debounceTimer);
+                runLiveFilter();
+            });
+        }
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearTimeout(debounceTimer);
+        runLiveFilter();
+    });
+});

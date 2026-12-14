@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const metodeBayarHidden = document.getElementById('metodeBayar');
     const tabTunai = document.getElementById('tabTunai');
     const tabTransfer = document.getElementById('tabTransfer');
-    const tabTempo = document.getElementById('tabTempo');
+    const tabQris = document.getElementById('tabQris');
 
     let rowCounter = 0;
 
@@ -56,9 +56,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             });
 
-            // Update badge stok pada baris aktif
+            // Update badge stok & daftar batch pada baris aktif
             const row = sel.closest('.item-row');
             if (row) {
+                populateBatchOptions(row, selectedGudangId);
                 const opt = sel.options[sel.selectedIndex];
                 if (opt && opt.value) {
                     const stock = parseFloat(opt.dataset.stock) || 0;
@@ -100,19 +101,57 @@ document.addEventListener('DOMContentLoaded', function () {
     function updateStockBadge(stockInfoEl, stock, unit) {
         if (!stockInfoEl) return;
         if (stock > 0) {
-            stockInfoEl.innerHTML = `<span style="display: inline-block; background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.725rem;">
-                Tersedia ${stock.toLocaleString('id-ID')} ${unit}
-            </span>`;
+            stockInfoEl.innerHTML = `<div style="display: inline-flex; flex-direction: column; align-items: center; gap: 4px;">
+                <span style="display: inline-block; background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 9999px; font-weight: 700; font-size: 0.72rem; white-space: nowrap;">
+                    Tersedia ${stock.toLocaleString('id-ID')} ${unit}
+                </span>
+                <button type="button" class="btn-ambil-semua-bp" data-stock="${stock}" title="Isi Qty dengan seluruh stok tersedia">
+                    Ambil Semua
+                </button>
+            </div>`;
         } else {
-            stockInfoEl.innerHTML = `<span style="display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.725rem;">
+            stockInfoEl.innerHTML = `<span style="display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 8px; border-radius: 9999px; font-weight: 700; font-size: 0.72rem; white-space: nowrap;">
                 Stok Kosong
             </span>`;
         }
     }
 
+    function populateBatchOptions(row, selectedGudangId) {
+        const prodSelect = row.querySelector('.product-select');
+        const batchSelect = row.querySelector('.batch-select');
+        if (!prodSelect || !batchSelect) return;
+
+        const opt = prodSelect.options[prodSelect.selectedIndex];
+        batchSelect.innerHTML = '<option value="">Otomatis (FIFO)</option>';
+
+        if (!opt || !opt.value) return;
+
+        let batchesMap = {};
+        try {
+            batchesMap = JSON.parse(opt.dataset.batches || '{}');
+        } catch (e) {
+            batchesMap = {};
+        }
+
+        const gudangId = selectedGudangId || (gudangSelect ? gudangSelect.value : '');
+        const list = batchesMap[gudangId] || [];
+        const unit = opt.dataset.unit || '';
+
+        list.forEach(b => {
+            const o = document.createElement('option');
+            o.value = b.batch_no;
+            o.dataset.stock = b.sisa_qty;
+            const qtyStr = parseFloat(b.sisa_qty).toLocaleString('id-ID');
+            const expStr = b.expired_tgl ? ` · Exp ${b.expired_tgl}` : '';
+            o.textContent = `${b.batch_no} (${qtyStr} ${unit}${expStr})`;
+            batchSelect.appendChild(o);
+        });
+    }
+
     // Event Handler untuk Row
     function bindRowEvents(row) {
         const prodSelect = row.querySelector('.product-select');
+        const batchSelect = row.querySelector('.batch-select');
         const qtyInput = row.querySelector('.qty-input');
         const priceInput = row.querySelector('.price-input');
         const discInput = row.querySelector('.disc-input');
@@ -123,12 +162,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (prodSelect) {
             prodSelect.addEventListener('change', function () {
                 const opt = this.options[this.selectedIndex];
+                const currentGudangId = gudangSelect ? gudangSelect.value : '';
+                populateBatchOptions(row, currentGudangId);
+
                 if (opt && opt.value) {
                     const price = parseFloat(opt.dataset.price) || 0;
                     const stock = parseFloat(opt.dataset.stock) || 0;
                     const unit = opt.dataset.unit || '-';
 
-                    if (priceInput && (!priceInput.value || parseFloat(priceInput.value) === 0)) {
+                    if (priceInput) {
                         priceInput.value = price;
                     }
                     if (unitDisplay) unitDisplay.textContent = unit;
@@ -139,6 +181,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 calculateRowSubtotal(row);
                 calculateGrandTotals();
+            });
+        }
+
+        if (batchSelect) {
+            batchSelect.addEventListener('change', function () {
+                const prodOpt = prodSelect ? prodSelect.options[prodSelect.selectedIndex] : null;
+                if (!prodOpt || !prodOpt.value) return;
+                const unit = prodOpt.dataset.unit || '-';
+                const batchOpt = this.options[this.selectedIndex];
+
+                if (batchOpt && batchOpt.value) {
+                    const bStock = parseFloat(batchOpt.dataset.stock) || 0;
+                    updateStockBadge(stockInfo, bStock, unit);
+                } else {
+                    const totalStock = parseFloat(prodOpt.dataset.stock) || 0;
+                    updateStockBadge(stockInfo, totalStock, unit);
+                }
             });
         }
 
@@ -249,6 +308,28 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Event delegation tombol "Ambil Semua"
+    if (tableBody) {
+        tableBody.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-ambil-semua-bp');
+            if (!btn) return;
+            const row = btn.closest('.item-row');
+            const qtyInput = row ? row.querySelector('.qty-input') : null;
+            const stockVal = parseFloat(btn.dataset.stock) || 0;
+            if (!qtyInput || stockVal <= 0) return;
+
+            qtyInput.value = stockVal;
+            calculateRowSubtotal(row);
+            calculateGrandTotals();
+
+            qtyInput.style.transition = 'background-color 0.25s ease';
+            qtyInput.style.backgroundColor = '#f0fdf4';
+            setTimeout(() => {
+                qtyInput.style.backgroundColor = '';
+            }, 350);
+        });
+    }
+
     // Inisialisasi baris pertama yang sudah ada di HTML
     const initialRows = tableBody.querySelectorAll('.item-row');
     initialRows.forEach(row => bindRowEvents(row));
@@ -263,7 +344,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Tab Metode Pembayaran
     function setActiveTab(activeBtn, methodValue) {
-        [tabTunai, tabTransfer, tabTempo].forEach(b => {
+        [tabTunai, tabTransfer, tabQris].forEach(b => {
             if (b) b.classList.remove('active');
         });
         if (activeBtn) activeBtn.classList.add('active');
@@ -280,9 +361,132 @@ document.addEventListener('DOMContentLoaded', function () {
             setActiveTab(this, 'TRANSFER');
         });
     }
-    if (tabTempo) {
-        tabTempo.addEventListener('click', function () {
-            setActiveTab(this, 'TEMPO');
+    if (tabQris) {
+        tabQris.addEventListener('click', function () {
+            setActiveTab(this, 'QRIS');
+        });
+    }
+
+    // Validasi Form Standar PO Pembelian (novalidate + inline error + ERP Toast)
+    const bpForm = document.getElementById('bpForm');
+    const submitBtnBp = document.getElementById('btnSubmitBp');
+
+    function clearBpFieldError(el) {
+        if (!el) return;
+        el.classList.remove('po-input-error');
+        const next = el.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applyBpFieldError(el, msg) {
+        if (!el) return;
+        el.classList.add('po-input-error');
+        let msgEl = el.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            el.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = msg;
+
+        const clearHandler = function () {
+            clearBpFieldError(el);
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
+    let bpSubmitConfirmed = false;
+    if (bpForm) {
+        bpForm.addEventListener('submit', function (e) {
+            if (bpSubmitConfirmed) return;
+
+            document.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            document.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+
+            const errors = [];
+            let firstErrorEl = null;
+            const markErr = (el, msg) => {
+                if (el) {
+                    applyBpFieldError(el, msg);
+                    if (!firstErrorEl) firstErrorEl = el;
+                }
+                errors.push(msg);
+            };
+
+            const tglInp = document.getElementById('tgl_transaksi');
+            if (tglInp && !tglInp.value) markErr(tglInp, 'Tanggal transaksi wajib diisi.');
+
+            const gdgSel = document.getElementById('gudang_id');
+            if (gdgSel && !gdgSel.value) markErr(gdgSel, 'Gudang asal barang wajib dipilih.');
+
+            const rows = tableBody ? tableBody.querySelectorAll('.item-row') : [];
+            if (rows.length === 0) {
+                errors.push('Minimal harus ada 1 baris bahan penolong / bumbu.');
+            } else {
+                rows.forEach((row, idx) => {
+                    const rowNum = idx + 1;
+                    const select = row.querySelector('.product-select');
+                    const qtyInp = row.querySelector('.qty-input');
+                    const priceInp = row.querySelector('.price-input');
+                    const qty = parseFloat(qtyInp?.value);
+                    const price = parseFloat(priceInp?.value);
+
+                    if (select && !select.value) markErr(select, `Baris #${rowNum}: Bahan penolong / bumbu wajib dipilih.`);
+                    if (qtyInp && (!qtyInp.value || isNaN(qty) || qty <= 0)) markErr(qtyInp, `Baris #${rowNum}: Qty harus lebih dari 0.`);
+                    if (priceInp && (priceInp.value === '' || isNaN(price) || price < 0)) markErr(priceInp, `Baris #${rowNum}: Harga satuan wajib diisi.`);
+                });
+            }
+
+            if (errors.length > 0) {
+                e.preventDefault();
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+                        items: errors,
+                        duration: 7000
+                    });
+                }
+                if (firstErrorEl) {
+                    firstErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { firstErrorEl.focus(); } catch (err) {}
+                }
+                return;
+            }
+
+            if (typeof window.openErpSubmitConfirm === 'function') {
+                e.preventDefault();
+                const pembeliTxt = (document.getElementById('nama_pembeli')?.value || '').trim() || 'Pelanggan Umum';
+                const metodeTxt = document.getElementById('metodeBayar')?.value || 'TUNAI';
+                const grandTotalTxt = document.getElementById('displayGrandTotal')?.textContent?.trim() || 'Rp 0';
+
+                window.openErpSubmitConfirm({
+                    title: 'Konfirmasi Penjualan Bahan Penolong',
+                    subtitle: 'Transaksi akan langsung memotong stok gudang bahan/kemasan sesuai batch dan menerbitkan Nota Kontan lunas.',
+                    confirmLabel: 'Ya, Proses Penjualan',
+                    summaryRows: [
+                        { label: 'Pembeli', value: pembeliTxt },
+                        { label: 'Jumlah Item', value: `${rows.length} baris bahan/bumbu` },
+                        { label: 'Metode Pembayaran', value: metodeTxt },
+                        { label: 'Total Tagihan Akhir', value: grandTotalTxt, highlight: true },
+                    ],
+                    onConfirm: function () {
+                        bpSubmitConfirmed = true;
+                        if (submitBtnBp) submitBtnBp.disabled = true;
+                        bpForm.submit();
+                    }
+                });
+                return;
+            }
+
+            if (submitBtnBp) {
+                submitBtnBp.disabled = true;
+            }
         });
     }
 

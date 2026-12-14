@@ -13,7 +13,9 @@ use App\Services\Penjualan\PengeluaranBarangService;
 use App\Services\Penjualan\SoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Services\Penjualan\FakturPenjualanService;
+use Carbon\Carbon;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -60,8 +62,9 @@ class SoController extends Controller
             }
         }
 
-        // Status Counts & Metrik Konsisten dengan PO Pembelian
+        // Status Counts & Metrik Konsisten dengan PO Pembelian (khusus PO Penjualan reguler, tanpa PJL/PBP)
         $rawCounts = DatSoHdr::where('deleted_st', false)
+            ->regularSoOnly()
             ->selectRaw("
                 COUNT(*) as all_count,
                 COUNT(CASE WHEN status_cd = 'PENDING_APPROVAL' THEN 1 END) as pending_approval_count,
@@ -86,9 +89,9 @@ class SoController extends Controller
         // KPI Ringkasan Metrik
         $kpi = [
             'total_so'       => $statusCounts['all'],
-            'so_bulan_ini'   => DatSoHdr::active()->whereMonth('so_tgl', date('m'))->whereYear('so_tgl', date('Y'))->count(),
+            'so_bulan_ini'   => DatSoHdr::active()->regularSoOnly()->whereMonth('so_tgl', date('m'))->whereYear('so_tgl', date('Y'))->count(),
             'total_omzet'    => $statusCounts['total_omzet'],
-            'so_pending'     => DatSoHdr::active()->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])->count(),
+            'so_pending'     => DatSoHdr::active()->regularSoOnly()->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])->count(),
         ];
 
         // Master data untuk filter pencarian (Hanya Barang Hasil Produksi / FG)
@@ -203,11 +206,229 @@ class SoController extends Controller
         $this->fakturService->consolidateSplitFaktursForSo($id);
 
         $order = $this->soService->getById($id);
+        $order->loadMissing(['revisiLog', 'returns.details.barang', 'returns.gudang']);
         $stockMap = $this->soService->getStockAvailabilityMap($order->details->pluck('barang_id')->toArray());
         $kasBanks = \App\Models\Keuangan\MstKasBank::active()->orderBy('nama_akun')->get();
         $gudangs = \App\Models\MasterData\MstGudang::active()->orderBy('gudang_nm')->get();
 
         return view('penjualan.so.show', compact('order', 'stockMap', 'kasBanks', 'gudangs'));
+    }
+
+    /**
+     * AJAX: Ambil rincian lengkap PO Penjualan untuk Modal Preview Cepat (selaras dengan PO Pembelian).
+     */
+    public function ajaxDetail(int $id): JsonResponse
+    {
+        if (!auth()->user()?->canAccessSo()) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        try {
+            $order = $this->soService->getById($id);
+            $order->loadMissing(['customer', 'details.barang.satuanDasar', 'pengeluaran', 'fakturs', 'revisiLog']);
+            $customer = $order->customer;
+
+            $totalPesan = (float) $order->details->sum('pesan_qty');
+            $totalKirim = (float) $order->details->sum('kirim_qty');
+            $totalSisa = max(0, $totalPesan - $totalKirim);
+            $kirimPct = $totalPesan > 0 ? min(100, (int) round(($totalKirim / $totalPesan) * 100)) : 0;
+
+            $statusCd = $order->status_cd;
+            $statusLabel = match (true) {
+                $statusCd === 'COMPLETED' || $kirimPct >= 100 => 'Dikeluarkan (100%)',
+                $statusCd === 'PARTIAL' || ($totalKirim > 0 && $kirimPct < 100) => "Sebagian Dikeluarkan ({$kirimPct}%)",
+                $statusCd === 'PROCESSING' => 'Diproses (0%)',
+                $statusCd === 'PENDING_APPROVAL' => 'Menunggu Verifikasi Atasan',
+                $statusCd === 'REVISION' => 'Perlu Revisi',
+                $statusCd === 'REJECTED' => 'Ditolak Atasan',
+                $statusCd === 'APPROVED' => 'Disetujui (Siap Kirim)',
+                $statusCd === 'DRAFT' => 'Draft',
+                default => 'Dibatalkan',
+            };
+
+            $klas = $customer?->klasifikasi ?? 'MANUAL';
+            $klasLabel = match ($klas) {
+                'IFM'                   => 'IFM',
+                'MIDI_ALFA', 'IDM_ALFA' => 'Midi / Alfa',
+                'IDM'                   => 'IDM',
+                'SALES'                 => 'Sales',
+                'UMUM'                  => 'Umum',
+                'TOKO_MITRA'            => 'Toko / Mitra',
+                default                 => 'Manual',
+            };
+
+            $ppnTipe = strtoupper((string) ($order->ppn_tipe ?? 'NON_PPN'));
+            $ppnPersen = (float) ($order->ppn_persen ?? 0);
+            $hasPpn = ($ppnTipe === 'PPN_11' || $ppnPersen > 0 || (float) $order->ppn_nominal > 0);
+            $ppnRateStr = $ppnPersen > 0 ? rtrim(rtrim(number_format($ppnPersen, 2, '.', ''), '0'), '.') : '11';
+            $taxSchemeLabel = $hasPpn ? 'PPN ' . $ppnRateStr . '%' : 'Non-PPN (0%)';
+            $taxBadgeLabel = $hasPpn ? 'PPN ' . $ppnRateStr . '%' : 'Bebas (0%)';
+
+            $validSjs = collect($order->pengeluaran ?? [])
+                ->where('deleted_st', false)
+                ->where('status_cd', '!=', 'BATAL')
+                ->sortByDesc('pengeluaran_id')
+                ->values();
+
+            $validFakturs = collect($order->fakturs ?? [])
+                ->where('deleted_st', false)
+                ->where('status_cd', '!=', 'BATAL')
+                ->sortByDesc('faktur_id')
+                ->values();
+
+            $activeSj = $validSjs->first();
+            $activeFaktur = $validFakturs->first();
+
+            $primaryPdfUrl = null;
+            $primaryPdfLabel = null;
+            if ($activeFaktur) {
+                $primaryPdfUrl = route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id);
+                $primaryPdfLabel = 'Cetak Faktur (PDF)';
+            } elseif ($activeSj) {
+                $primaryPdfUrl = route('penjualan.pengeluaran.export-pdf', $activeSj->pengeluaran_id);
+                $primaryPdfLabel = 'Cetak Surat Jalan';
+            }
+
+            $alamatParts = array_filter([
+                $customer?->kontak_no ? 'Kontak: ' . $customer->kontak_no : null,
+                $customer?->alamat_txt ?: null,
+                $customer?->wilayah ?: null,
+            ]);
+
+            $items = $order->details->map(function ($d) {
+                $pesan = (float) $d->pesan_qty;
+                $kirim = (float) $d->kirim_qty;
+                $harga = (float) $d->harga_satuan;
+                $subNetto = (float) ($d->subtotal_netto ?: ($pesan * $harga));
+                return [
+                    'barang_nm'      => $d->barang?->barang_nm ?? '-',
+                    'barang_cd'      => $d->barang?->barang_cd ?? '-',
+                    'pesan_qty'      => $pesan,
+                    'kirim_qty'      => $kirim,
+                    'sisa_qty'       => max(0, $pesan - $kirim),
+                    'satuan'         => $d->satuan ?: ($d->barang?->satuanDasar?->satuan_nm ?? 'Karton'),
+                    'harga_satuan'   => $harga,
+                    'diskon_persen'  => (float) ($d->diskon_persen ?? 0),
+                    'diskon_nominal' => (float) ($d->diskon_nominal ?? 0),
+                    'subtotal_nilai' => $subNetto,
+                ];
+            })->values();
+
+            $subtotalBruto = (float) ($order->subtotal_bruto ?: $items->sum(fn($i) => $i['pesan_qty'] * $i['harga_satuan']));
+            $diskonTotal = (float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0);
+            $dppNominal = (float) ($order->dpp_nominal ?: max(0, $subtotalBruto - $diskonTotal));
+
+            $versionNo = (int) ($order->version_no ?? 1);
+            $createdAt = $order->created_at ? Carbon::parse($order->created_at) : null;
+            $updatedAt = $order->updated_at ? Carbon::parse($order->updated_at) : null;
+            $isModified = $versionNo > 1;
+
+            // Resolve updated_by display name if numeric user ID
+            $updatedByDisplay = $order->updated_by ?: ($order->created_by ?: 'System');
+            if (is_numeric($updatedByDisplay)) {
+                $uObj = \App\Models\User::find((int) $updatedByDisplay);
+                if ($uObj) {
+                    $updatedByDisplay = $uObj->nama_lengkap ?: $uObj->name ?: $updatedByDisplay;
+                }
+            }
+
+            $createdByDisplay = $order->created_by ?: 'System';
+            if (is_numeric($createdByDisplay)) {
+                $cObj = \App\Models\User::find((int) $createdByDisplay);
+                if ($cObj) {
+                    $createdByDisplay = $cObj->nama_lengkap ?: $cObj->name ?: $createdByDisplay;
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'data'    => [
+                    'so_id'                  => $order->so_id,
+                    'so_no'                  => $order->so_no,
+                    'customer_po_no'         => $order->customer_po_no ?: '-',
+                    'status_cd'              => $statusCd,
+                    'status_label'           => $statusLabel,
+                    'so_tgl_fmt'             => $order->so_tgl ? Carbon::parse($order->so_tgl)->locale('id')->translatedFormat('d M Y') : '-',
+                    'tgl_kirim_estimasi_fmt' => $order->tgl_kirim_estimasi ? Carbon::parse($order->tgl_kirim_estimasi)->locale('id')->translatedFormat('d M Y') : '-',
+                    'top_txt'                => $order->top_txt ?: ($customer?->top_txt ?: 'Standar Customer'),
+                    'created_by'             => $createdByDisplay,
+                    'approved_by'            => $order->approved_by ?: ($statusCd === 'PENDING_APPROVAL' ? 'Menunggu Persetujuan' : '-'),
+                    'approved_at_fmt'        => $order->approved_at ? Carbon::parse($order->approved_at)->locale('id')->translatedFormat('d M Y, H:i') : 'Belum',
+                    'approval_notes'         => $order->approval_notes ?: '',
+                    'tax_scheme_label'       => $taxSchemeLabel,
+                    'has_ppn'                => $hasPpn,
+                    'tax_badge_label'        => $taxBadgeLabel,
+                    'catatan_txt'            => $order->catatan_txt ?: '',
+                    'supir_nm'               => $order->supir_nm ?: ($activeSj?->supir_nm ?: 'Belum ditentukan'),
+                    'nopol_kendaraan'        => $order->nopol_kendaraan ?: ($activeSj?->nopol_kendaraan ?: '-'),
+                    'ekspedisi_nm'           => $activeSj?->ekspedisi_nm ?: 'Truk Box MFI (Internal)',
+                    'customer'               => [
+                        'nama'        => $customer?->customer_nm ?? '-',
+                        'kode'        => $customer?->customer_cd ?? '-',
+                        'klasifikasi' => $klasLabel,
+                        'alamat_full' => !empty($alamatParts) ? implode(' • ', $alamatParts) : 'Alamat belum terdata',
+                    ],
+                    'progress'               => [
+                        'total_pesan' => $totalPesan,
+                        'total_kirim' => $totalKirim,
+                        'total_sisa'  => $totalSisa,
+                        'kirim_pct'   => $kirimPct,
+                    ],
+                    'financial'              => [
+                        'subtotal_nilai' => $subtotalBruto,
+                        'diskon_nilai'   => $diskonTotal,
+                        'dpp_nilai'      => $dppNominal,
+                        'ppn_nominal'    => (float) ($order->ppn_nominal ?? 0),
+                        'total_tagihan'  => (float) ($order->total_tagihan ?? 0),
+                    ],
+                    'items'                  => $items,
+                    'surat_jalans'           => $validSjs->map(fn($sj) => [
+                        'pengeluaran_no'  => $sj->pengeluaran_no,
+                        'pengeluaran_tgl' => $sj->pengeluaran_tgl ? Carbon::parse($sj->pengeluaran_tgl)->locale('id')->translatedFormat('d M Y') : '-',
+                        'supir_nm'        => $sj->supir_nm ?: '-',
+                        'nopol_kendaraan' => $sj->nopol_kendaraan ?: '',
+                        'status_cd'       => $sj->status_cd ?: 'DIKELUARKAN',
+                        'total_qty'       => (float) $sj->total_qty,
+                        'show_url'        => route('penjualan.pengeluaran.show', $sj->pengeluaran_id),
+                        'pdf_url'         => route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id),
+                    ])->values(),
+                    'fakturs'                => $validFakturs->map(fn($f) => [
+                        'faktur_no'         => $f->faktur_no,
+                        'faktur_tgl'        => $f->faktur_tgl ? Carbon::parse($f->faktur_tgl)->locale('id')->translatedFormat('d M Y') : '-',
+                        'status_pembayaran' => $f->status_pembayaran ?? 'BELUM_LUNAS',
+                        'total_tagihan'     => (float) $f->total_tagihan,
+                        'show_url'          => route('penjualan.faktur.show', $f->faktur_id),
+                        'pdf_url'           => route('penjualan.faktur.export-pdf', $f->faktur_id),
+                    ])->values(),
+                    'revisi_log'             => collect($order->revisiLog ?? [])->map(fn($log) => [
+                        'revisi_no'           => $log->revisi_no ?: 'REV',
+                        'revisi_tgl_fmt'      => $log->revisi_tgl ? Carbon::parse($log->revisi_tgl)->locale('id')->translatedFormat('d M Y') : '-',
+                        'user_nama'           => $log->user_nama ?: 'System',
+                        'user_role'           => $log->user_role ?: 'Staf',
+                        'kategori_perubahan'  => $log->kategori_perubahan ?: 'KOMPREHENSIF',
+                        'alasan_edit'         => $log->alasan_edit ?: '',
+                        'ringkasan_perubahan' => $log->ringkasan_perubahan ?: '',
+                        'perubahan_json'      => is_array($log->perubahan_json) ? $log->perubahan_json : [],
+                    ])->values(),
+                    'audit_trail'            => [
+                        'version_no'     => $versionNo,
+                        'is_modified'    => $isModified,
+                        'created_by'     => $createdByDisplay,
+                        'created_at_fmt' => $createdAt ? $createdAt->locale('id')->translatedFormat('d M Y, H:i') : '-',
+                        'updated_by'     => $updatedByDisplay,
+                        'updated_at_fmt' => $updatedAt ? $updatedAt->locale('id')->translatedFormat('d M Y, H:i') : '-',
+                        'approval_notes' => $order->approval_notes ?: '',
+                    ],
+                    'urls'                   => [
+                        'show'              => route('penjualan.so.show', $order->so_id),
+                        'primary_pdf'       => $primaryPdfUrl,
+                        'primary_pdf_label' => $primaryPdfLabel,
+                    ],
+                ],
+            ]);
+        } catch (Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Gagal memuat detail PO Penjualan: ' . $e->getMessage()], 404);
+        }
     }
 
     /**

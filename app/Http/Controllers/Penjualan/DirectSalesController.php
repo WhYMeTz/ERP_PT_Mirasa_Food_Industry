@@ -133,6 +133,7 @@ class DirectSalesController extends Controller
 
             'items'                    => 'required|array|min:1',
             'items.*.barang_id'        => 'required|integer|exists:mst_barang,barang_id',
+            'items.*.batch_no'         => 'nullable|string|max:100',
             'items.*.qty'              => 'required|numeric|min:0.0001',
             'items.*.harga_satuan'     => 'required|numeric|min:0',
             'items.*.diskon_persen'    => 'nullable|numeric|min:0|max:100',

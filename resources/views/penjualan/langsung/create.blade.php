@@ -118,7 +118,7 @@
                             <tr>
                                 <th style="width: 35px; text-align: center;">No</th>
                                 <th style="min-width: 260px;">Produk Siap Jual</th>
-                                <th style="width: 140px; text-align: center;">Ketersediaan Stok</th>
+                                <th style="width: 160px; text-align: center;">Ketersediaan Stok</th>
                                 <th style="width: 100px; text-align: center;">Qty</th>
                                 <th style="width: 80px; text-align: center;">Satuan</th>
                                 <th style="width: 135px; text-align: right;">Harga Satuan (Rp)</th>
@@ -139,6 +139,7 @@
                                                 data-price="{{ $prod->harga_jual ?? 0 }}"
                                                 data-stock="{{ $prod->ready_stock }}"
                                                 data-stocks='@json($prod->stocks_by_gudang)'
+                                                data-batches='@json($prod->batches_by_gudang)'
                                                 data-name="{{ $prod->barang_nm }}"
                                                 data-code="{{ $prod->barang_cd }}"
                                                 data-unit="{{ $prod->satuanDasar?->satuan_nm ?? '-' }}">
@@ -146,6 +147,8 @@
                                             </option>
                                         @endforeach
                                     </select>
+                                    <input type="hidden" name="items[0][batch_no]" class="batch-input" value="">
+                                    <div class="bp-batch-inline-wrap" style="display: none;"></div>
                                 </td>
                                 <td style="text-align: center;">
                                     <div class="stock-info">-</div>
@@ -285,6 +288,7 @@
                     data-price="{{ $prod->harga_jual ?? 0 }}"
                     data-stock="{{ $prod->ready_stock }}"
                     data-stocks='@json($prod->stocks_by_gudang)'
+                    data-batches='@json($prod->batches_by_gudang)'
                     data-name="{{ $prod->barang_nm }}"
                     data-code="{{ $prod->barang_cd }}"
                     data-unit="{{ $prod->satuanDasar?->satuan_nm ?? '-' }}">
@@ -292,6 +296,8 @@
                 </option>
             @endforeach
         </select>
+        <input type="hidden" name="items[__INDEX__][batch_no]" class="batch-input" value="">
+        <div class="bp-batch-inline-wrap" style="display: none;"></div>
     </td>
     <td style="text-align: center;">
         <div class="stock-info">-</div>

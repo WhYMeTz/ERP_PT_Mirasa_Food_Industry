@@ -115,9 +115,8 @@
                         <thead>
                             <tr>
                                 <th style="width: 35px; text-align: center;">No</th>
-                                <th style="min-width: 240px;">Bahan Penolong / Bumbu / Kemasan</th>
-                                <th style="width: 185px;">Batch (Opsional)</th>
-                                <th style="width: 135px; text-align: center;">Ketersediaan Stok</th>
+                                <th style="min-width: 260px;">Bahan Penolong / Bumbu / Kemasan</th>
+                                <th style="width: 160px; text-align: center;">Ketersediaan Stok</th>
                                 <th style="width: 100px; text-align: center;">Qty</th>
                                 <th style="width: 80px; text-align: center;">Satuan</th>
                                 <th style="width: 135px; text-align: right;">Harga Satuan (Rp)</th>
@@ -146,11 +145,8 @@
                                             </option>
                                         @endforeach
                                     </select>
-                                </td>
-                                <td>
-                                    <select name="items[0][batch_no]" class="ds-ctrl batch-select" style="font-size: 0.775rem;">
-                                        <option value="">Otomatis (FIFO)</option>
-                                    </select>
+                                    <input type="hidden" name="items[0][batch_no]" class="batch-input" value="">
+                                    <div class="bp-batch-inline-wrap" style="display: none;"></div>
                                 </td>
                                 <td style="text-align: center;">
                                     <div class="stock-info">-</div>
@@ -299,11 +295,8 @@
                     </option>
                 @endforeach
             </select>
-        </td>
-        <td>
-            <select name="items[__INDEX__][batch_no]" class="ds-ctrl batch-select" style="font-size: 0.775rem;">
-                <option value="">Otomatis (FIFO)</option>
-            </select>
+            <input type="hidden" name="items[__INDEX__][batch_no]" class="batch-input" value="">
+            <div class="bp-batch-inline-wrap" style="display: none;"></div>
         </td>
         <td style="text-align: center;">
             <div class="stock-info">-</div>

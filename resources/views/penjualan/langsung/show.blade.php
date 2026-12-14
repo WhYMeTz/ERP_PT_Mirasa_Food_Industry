@@ -9,6 +9,9 @@
 @section('content')
 @php
     $firstPengeluaran = $order->pengeluaran ? $order->pengeluaran->first() : null;
+    $pengeluaranDetailsBySodtl = $order->pengeluaran
+        ? $order->pengeluaran->flatMap(fn ($p) => $p->details ?? collect())->groupBy('sodtl_id')
+        : collect();
     $firstFaktur = $order->faktur;
 
     $isSales = str_contains(strtoupper($order->customer_po_no ?? ''), 'SALES')
@@ -180,9 +183,24 @@
                                     @endphp
                                     <tr>
                                         <td class="col-no">{{ $idx + 1 }}</td>
+                                        @php
+                                            $itemBatches = $pengeluaranDetailsBySodtl->get($item->sodtl_id, collect());
+                                        @endphp
                                         <td>
                                             <span class="po-item-name">{{ $item->barang->barang_nm ?? "Barang #{$item->barang_id}" }}</span>
                                             <span class="po-item-code">{{ $item->barang->barang_cd ?? '-' }}</span>
+                                            @if ($itemBatches->isNotEmpty())
+                                                <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px;">
+                                                    @foreach ($itemBatches as $bDtl)
+                                                        @php
+                                                            $bExp = $bDtl->expired_tgl;
+                                                        @endphp
+                                                        <span style="display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; font-size: 0.68rem; font-weight: 600; padding: 1px 7px; border-radius: 9999px; font-family: monospace;">
+                                                            Batch: {{ $bDtl->batch_no ?: '-' }} ({{ $formatQty($bDtl->kirim_qty) }} {{ $satuanTxt }}@if($bExp) &middot; Exp {{ \Carbon\Carbon::parse($bExp)->format('d/m/Y') }}@endif)
+                                                        </span>
+                                                    @endforeach
+                                                </div>
+                                            @endif
                                         </td>
                                         <td class="col-right text-mono">
                                             <span class="po-qty-val">{{ $formatQty($item->pesan_qty ?? 0) }}</span>

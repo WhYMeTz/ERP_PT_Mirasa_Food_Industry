@@ -372,15 +372,21 @@
                                             $itemNames = $kartonItems->map(fn($d) => $d->barang?->barang_nm)->filter()->unique()->implode(', ');
                                             $totalSisa = $kartonItems->sum(fn($d) => $d->sisa_belum_qc_qty);
                                             $isSelectedPo = old('po_id', $qc->po_id ?? $selectedPo?->po_id) == $p->po_id;
+                                            $openReplaceReturs = $p->details->flatMap->returDetails->filter(function ($rd) {
+                                                $hdr = $rd->header;
+                                                return $hdr && !$hdr->deleted_st && $hdr->status_cd === 'COMPLETED' && $hdr->tindakan_cd === 'REPLACE' && in_array($hdr->replace_status, ['OPEN', 'PARTIAL'], true) && max(0.0, (float) $rd->retur_qty - (float) ($rd->replace_qty_received ?? 0)) > 0.0001;
+                                            });
+                                            $openReplaceQty = (float) $openReplaceReturs->sum(fn($rd) => max(0.0, (float) $rd->retur_qty - (float) ($rd->replace_qty_received ?? 0)));
+                                            $openReplaceReturNos = $openReplaceReturs->map(fn($rd) => $rd->header?->retur_no)->filter()->unique()->values()->all();
                                         @endphp
                                         <option value="{{ $p->po_id }}"
                                                 data-komoditas="{{ implode(',', $poCats) }}"
                                                 data-supplier-id="{{ $p->supplier_id }}"
                                                 data-supplier-nm="{{ $p->supplier?->supplier_nm }}"
                                                 data-gudang-id="{{ $p->gudang_id }}"
-                                                data-search="{{ strtolower($p->po_no . ' ' . ($p->supplier?->supplier_nm ?? '') . ' ' . $itemNames) }}"
+                                                data-search="{{ strtolower($p->po_no . ' ' . ($p->supplier?->supplier_nm ?? '') . ' ' . $itemNames . ' ' . implode(' ', $openReplaceReturNos)) }}"
                                                 {{ $isSelectedPo ? 'selected' : '' }}>
-                                            {{ $p->po_no }} &bull; {{ $p->supplier?->supplier_nm }} ({{ $itemNames ?: 'Item Box' }} - Sisa: {{ number_format($totalSisa, 0, ',', '.') }})
+                                            {{ $p->po_no }} &bull; {{ $p->supplier?->supplier_nm }} ({{ $itemNames ?: 'Item Box' }} - Sisa: {{ number_format($totalSisa, 0, ',', '.') }})@if($openReplaceQty > 0) [Pengganti Retur: {{ implode(', ', $openReplaceReturNos) }} &bull; Sisa: {{ number_format($openReplaceQty, 0, ',', '.') }}]@endif
                                         </option>
                                     @endforeach
                                 @endif

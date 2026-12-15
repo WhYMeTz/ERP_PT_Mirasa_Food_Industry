@@ -2361,7 +2361,10 @@ function applyQcTicket(qcId) {
                 if (poSelect) poSelect.value = data.po_id;
             }
             if (data.supplier_id && typeof fetchOpenReplaceReturs === 'function') {
-                fetchOpenReplaceReturs(data.supplier_id, data.po_id || '', data.retur_id || '');
+                fetchOpenReplaceReturs(data.supplier_id, data.po_id || '', data.retur_id || '', {
+                    fromQcTicket: true,
+                    qcReturId: data.retur_id || ''
+                });
             }
 
             const sjInput = document.getElementById('suratjalan_no');
@@ -3035,12 +3038,52 @@ if (document.readyState === 'loading') {
 // 7. INTEGRASI REFERENSI RETUR KIRIM ULANG (REPLACE)
 // =========================================================================
 let openReplaceRetursCache = [];
+let openReplaceFetchSeq = 0;
+
+function setReturSelectLocked(isLocked, lockedVal = '') {
+    const select = document.getElementById('retur_id');
+    const hidden = document.getElementById('retur_id_locked_hidden');
+    const badge = document.getElementById('returLockedBadge');
+    if (!select) return;
+
+    if (isLocked) {
+        const val = (lockedVal !== undefined && lockedVal !== null && lockedVal !== '')
+            ? String(lockedVal)
+            : String(select.value || '');
+        if (val && Array.from(select.options).some(o => o.value === val)) {
+            select.value = val;
+        }
+        select.disabled = true;
+        select.classList.add('is-locked-field');
+        select.removeAttribute('name');
+        if (hidden) {
+            hidden.setAttribute('name', 'retur_id');
+            hidden.value = val;
+        }
+        if (badge) {
+            badge.style.display = 'inline-flex';
+        }
+    } else {
+        select.disabled = false;
+        select.classList.remove('is-locked-field');
+        select.setAttribute('name', 'retur_id');
+        if (hidden) {
+            hidden.removeAttribute('name');
+            hidden.value = '';
+        }
+        if (badge) {
+            badge.style.display = 'none';
+        }
+    }
+}
 
 function resetReturReplaceBar() {
     openReplaceRetursCache = [];
+    openReplaceFetchSeq += 1;
     const bar = document.getElementById('returReplaceBar');
     const select = document.getElementById('retur_id');
     const info = document.getElementById('returReplaceInfo');
+    setReturSelectLocked(false, '');
     if (select) {
         select.innerHTML = '<option value="">-- Tidak Ditautkan ke Retur --</option>';
         select.value = '';
@@ -3062,7 +3105,7 @@ function clearAllRowReturDtlLinks() {
     });
 }
 
-function fetchOpenReplaceReturs(supplierId, poId = '', preselectReturId = '') {
+function fetchOpenReplaceReturs(supplierId, poId = '', preselectReturId = '', options = {}) {
     const url = formConfig.openReplaceRetursUrl || '';
     const bar = document.getElementById('returReplaceBar');
     const select = document.getElementById('retur_id');
@@ -3071,6 +3114,7 @@ function fetchOpenReplaceReturs(supplierId, poId = '', preselectReturId = '') {
         return;
     }
 
+    const seq = ++openReplaceFetchSeq;
     const params = new URLSearchParams({ supplier_id: String(supplierId) });
     if (poId) {
         params.set('po_id', String(poId));
@@ -3079,6 +3123,9 @@ function fetchOpenReplaceReturs(supplierId, poId = '', preselectReturId = '') {
     fetch(`${url}?${params.toString()}`, { headers: { 'Accept': 'application/json' } })
         .then(res => res.json())
         .then(json => {
+            if (seq !== openReplaceFetchSeq) {
+                return;
+            }
             const returs = Array.isArray(json.returs) ? json.returs : [];
             openReplaceRetursCache = returs;
 
@@ -3111,6 +3158,25 @@ function fetchOpenReplaceReturs(supplierId, poId = '', preselectReturId = '') {
                 select.appendChild(opt);
                 foundSelected = true;
             }
+
+            if (poId && returs.length === 1 && !foundSelected && !existingSelected) {
+                select.value = String(returs[0].retur_id);
+                foundSelected = true;
+            }
+
+            const activeQcId = document.getElementById('input_qc_id')?.value || '';
+            const qcReturId = options.qcReturId
+                ? String(options.qcReturId)
+                : (currentLoadedQcTicket && currentLoadedQcTicket.retur_id ? String(currentLoadedQcTicket.retur_id) : '');
+            const initialReturId = formConfig.initialReturId ? String(formConfig.initialReturId) : '';
+            const hasActivePoOrQc = Boolean(poId) || Boolean(activeQcId);
+
+            const lockedByQc = Boolean(qcReturId) && Boolean(select.value);
+            const lockedByInitial = Boolean(initialReturId) && hasActivePoOrQc && Boolean(select.value);
+            const lockedBySinglePoRetur = Boolean(poId) && returs.length === 1 && Boolean(select.value);
+            const shouldLock = lockedByQc || lockedByInitial || lockedBySinglePoRetur;
+
+            setReturSelectLocked(shouldLock, select.value);
 
             if (bar) {
                 bar.style.display = (returs.length > 0 || foundSelected) ? 'flex' : 'none';

@@ -5,9 +5,12 @@ namespace App\Services\Gudang;
 use App\Models\Gudang\DatAdjustmentDtl;
 use App\Models\Gudang\DatAdjustmentHdr;
 use App\Models\Gudang\DatStokBatch;
+use App\Models\Gudang\DatStokLedger;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Services\Common\CodeGeneratorService;
+use App\Services\Keuangan\JurnalService;
+use App\Services\Keuangan\PengaturanJurnalService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,8 +21,13 @@ class AdjustmentService
 {
     public function __construct(
         protected StokService $stokService,
-        protected CodeGeneratorService $codeGenerator
-    ) {}
+        protected CodeGeneratorService $codeGenerator,
+        protected ?JurnalService $jurnalService = null,
+        protected ?PengaturanJurnalService $pengaturanJurnalService = null
+    ) {
+        $this->jurnalService = $jurnalService ?? app(JurnalService::class);
+        $this->pengaturanJurnalService = $pengaturanJurnalService ?? app(PengaturanJurnalService::class);
+    }
 
     /**
      * Mengambil query daftar rincian adjustment sesuai blueprint.
@@ -141,7 +149,7 @@ class AdjustmentService
      */
     public function getMetrics(array $filters = []): array
     {
-        $base = DatAdjustmentDtl::whereHas('header', function (Builder $q) use ($filters) {
+        $applyHeaderFilters = function (Builder $q) use ($filters) {
             $q->where('deleted_st', false);
             if (!empty($filters['gudang_id'])) {
                 $q->where('gudang_id', $filters['gudang_id']);
@@ -151,28 +159,47 @@ class AdjustmentService
             } elseif (!empty($filters['adj_tgl'])) {
                 $q->whereDate('adj_tgl', $filters['adj_tgl']);
             }
+        };
+
+        $activeNonVoidDetails = DatAdjustmentDtl::whereHas('header', function (Builder $q) use ($applyHeaderFilters) {
+            $applyHeaderFilters($q);
+            $q->where('status_cd', '!=', 'VOID');
+        });
+
+        $postedDetails = DatAdjustmentDtl::whereHas('header', function (Builder $q) use ($applyHeaderFilters) {
+            $applyHeaderFilters($q);
+            $q->whereIn('status_cd', ['COMPLETED', 'POSTED']);
         });
 
         $totalDokumen = DatAdjustmentHdr::active()
+            ->where('status_cd', '!=', 'VOID')
             ->when(!empty($filters['gudang_id']), fn($q) => $q->where('gudang_id', $filters['gudang_id']))
             ->when(!empty($filters['tgl_mulai']) && !empty($filters['tgl_selesai']), fn($q) => $q->whereBetween('adj_tgl', [$filters['tgl_mulai'], $filters['tgl_selesai']]))
             ->when(!empty($filters['adj_tgl']), fn($q) => $q->whereDate('adj_tgl', $filters['adj_tgl']))
             ->count();
 
-        $totalItem = (clone $base)->count();
+        $draftCount = DatAdjustmentHdr::active()
+            ->where('status_cd', 'DRAFT')
+            ->when(!empty($filters['gudang_id']), fn($q) => $q->where('gudang_id', $filters['gudang_id']))
+            ->when(!empty($filters['tgl_mulai']) && !empty($filters['tgl_selesai']), fn($q) => $q->whereBetween('adj_tgl', [$filters['tgl_mulai'], $filters['tgl_selesai']]))
+            ->when(!empty($filters['adj_tgl']), fn($q) => $q->whereDate('adj_tgl', $filters['adj_tgl']))
+            ->count();
 
-        $totalDefisitNilai = (float) (clone $base)
+        $totalItem = (clone $activeNonVoidDetails)->count();
+
+        $totalDefisitNilai = (float) (clone $postedDetails)
             ->where('selisih_qty', '<', 0)
             ->sum('total_selisih_nilai');
 
-        $totalSurplusNilai = (float) (clone $base)
+        $totalSurplusNilai = (float) (clone $postedDetails)
             ->where('selisih_qty', '>', 0)
             ->sum('total_selisih_nilai');
 
-        $netSelisihNilai = (float) (clone $base)->sum('total_selisih_nilai');
+        $netSelisihNilai = (float) (clone $postedDetails)->sum('total_selisih_nilai');
 
         return [
             'total_dokumen'        => $totalDokumen,
+            'draft_count'          => $draftCount,
             'total_item'           => $totalItem,
             'total_defisit_nilai'  => abs($totalDefisitNilai),
             'total_surplus_nilai'  => $totalSurplusNilai,
@@ -206,14 +233,26 @@ class AdjustmentService
         $batches = DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
             ->where('sisa_qty', '>', 0)
+            ->where('deleted_st', false)
             ->orderBy('batch_no')
-            ->get(['batch_no', 'sisa_qty', 'harga_satuan', 'expired_tgl']);
+            ->get(['batch_no', 'grade_cd', 'sisa_qty', 'harga_satuan', 'expired_tgl'])
+            ->map(function ($b) use ($barang) {
+                return [
+                    'batch_no'     => $b->batch_no,
+                    'grade_cd'     => $b->grade_cd ?: ($barang->hasGrade() ? 'A' : 'NON-GRADE'),
+                    'sisa_qty'     => (float) $b->sisa_qty,
+                    'harga_satuan' => (float) $b->harga_satuan,
+                    'expired_tgl'  => $b->expired_tgl ? \Carbon\Carbon::parse($b->expired_tgl)->format('Y-m-d') : null,
+                ];
+            })
+            ->values();
 
         return [
             'barang_id'         => $barang->barang_id,
             'barang_cd'         => $barang->barang_cd,
             'barang_nm'         => $barang->barang_nm,
             'satuan_cd'         => $barang->satuanDasar->satuan_cd ?? 'KG',
+            'has_grade'         => $barang->hasGrade(),
             'stok_sistem_qty'   => $stokSistem,
             'harga_satuan'      => $hargaSatuan,
             'total_sistem_nilai'=> round($stokSistem * $hargaSatuan, 2),
@@ -328,7 +367,68 @@ class AdjustmentService
     }
 
     /**
-     * Membuat dan memposting dokumen Penyesuaian Stok (Adjustment).
+     * Mengambil seluruh batch stok aktif (> 0) di gudang tertentu untuk kebutuhan Opname Massal.
+     */
+    public function getBulkStokForOpname(int $gudangId, ?string $jenisCd = null): array
+    {
+        $query = DatStokBatch::query()
+            ->join('mst_barang', 'dat_stok_batch.barang_id', '=', 'mst_barang.barang_id')
+            ->leftJoin('mst_jenis_barang', 'mst_barang.jenis_barang_id', '=', 'mst_jenis_barang.jenis_barang_id')
+            ->leftJoin('mst_satuan', 'mst_barang.satuan_dasar_id', '=', 'mst_satuan.satuan_id')
+            ->where('dat_stok_batch.gudang_id', $gudangId)
+            ->where('dat_stok_batch.deleted_st', false)
+            ->where('dat_stok_batch.sisa_qty', '>', 0);
+
+        if ($jenisCd !== null && trim($jenisCd) !== '') {
+            $query->where('mst_jenis_barang.jenis_barang_cd', trim($jenisCd));
+        }
+
+        $rows = $query
+            ->orderBy('mst_barang.barang_nm', 'asc')
+            ->orderBy('dat_stok_batch.expired_tgl', 'asc')
+            ->orderBy('dat_stok_batch.batch_no', 'asc')
+            ->get([
+                'dat_stok_batch.barang_id',
+                'mst_barang.barang_cd',
+                'mst_barang.barang_nm',
+                'mst_barang.harga_beli_standar',
+                'mst_jenis_barang.jenis_barang_cd as jenis_cd',
+                'mst_jenis_barang.jenis_barang_nm as jenis_nm',
+                'mst_satuan.satuan_nm',
+                'mst_satuan.satuan_cd',
+                'dat_stok_batch.batch_no',
+                'dat_stok_batch.grade_cd',
+                'dat_stok_batch.expired_tgl',
+                'dat_stok_batch.sisa_qty',
+                'dat_stok_batch.harga_satuan',
+            ]);
+
+        return $rows->map(function ($row) {
+            $hasGrade = MstBarang::checkHasGrade($row->barang_nm, $row->barang_cd);
+            $defaultGrade = $hasGrade ? 'A' : 'NON-GRADE';
+            $hargaSatuan = (float) $row->harga_satuan > 0
+                ? (float) $row->harga_satuan
+                : (float) ($row->harga_beli_standar ?? 0);
+
+            return [
+                'barang_id'    => (int) $row->barang_id,
+                'barang_cd'    => $row->barang_cd,
+                'barang_nm'    => $row->barang_nm,
+                'jenis_cd'     => $row->jenis_cd ?? '',
+                'jenis_nm'     => $row->jenis_nm ?? '',
+                'has_grade'    => $hasGrade,
+                'satuan_nm'    => $row->satuan_nm ?? $row->satuan_cd ?? 'KG',
+                'batch_no'     => $row->batch_no ?? '',
+                'grade_cd'     => $row->grade_cd ?: $defaultGrade,
+                'expired_tgl'  => $row->expired_tgl ? \Carbon\Carbon::parse($row->expired_tgl)->format('Y-m-d') : null,
+                'sisa_qty'     => (float) $row->sisa_qty,
+                'harga_satuan' => $hargaSatuan,
+            ];
+        })->values()->toArray();
+    }
+
+    /**
+     * Membuat dan memposting dokumen Penyesuaian Stok (Adjustment), atau menyimpan sebagai DRAFT Worksheet.
      * Wajib DB::transaction() sesuai AGENTS.md.
      */
     public function storeAdjustment(array $data, ?string $userName = null): DatAdjustmentHdr
@@ -339,138 +439,398 @@ class AdjustmentService
             $kategoriAdj = $data['kategori_adj'] ?? 'OPNAME_RUTIN';
             $catatanTxt = $data['catatan_txt'] ?? null;
             $items = $data['items'] ?? [];
+            $saveAsDraft = (bool) ($data['save_as_draft'] ?? false);
 
             if (empty($items)) {
                 throw new Exception("Minimal harus ada satu barang yang disesuaikan.");
             }
 
-            // Validasi peruntukan gudang (Gudang Barang Jadi hanya untuk Finished Goods)
             $gudang = MstGudang::findOrFail($gudangId);
-            if ($gudang->tipe_gudang_cd === 'FG') {
-                foreach ($items as $item) {
-                    $brg = MstBarang::with('jenisBarang')->find($item['barang_id']);
-                    if ($brg && $brg->jenisBarang && !in_array($brg->jenisBarang->jenis_barang_cd, ['FG', 'WIP'])) {
-                        throw new Exception("Barang '{$brg->barang_nm}' adalah {$brg->jenisBarang->jenis_barang_nm}. Gudang Barang Jadi (FG) hanya diperuntukkan bagi produk jadi / hasil produksi.");
-                    }
-                }
-            }
+            $this->validateGudangItems($gudang, $items);
 
             // Generate Nomor Dokumen: ADJ-YYYYMM-0001
             $prefix = 'ADJ-' . date('Ym', strtotime($adjTgl)) . '-';
             $adjNo = $this->codeGenerator->generate('dat_adjustment_hdr', 'adj_no', $prefix, 4);
 
-            $totalItem = 0;
-            $totalSelisihQty = 0;
-            $totalSelisihNilai = 0;
+            $actorName = $userName ?? auth()->user()?->name ?? 'System';
 
             // 1. Buat Header Dokumen
             $header = DatAdjustmentHdr::create([
-                'adj_no'             => $adjNo,
-                'adj_tgl'            => $adjTgl,
-                'gudang_id'          => $gudangId,
-                'kategori_adj'       => $kategoriAdj,
-                'catatan_txt'        => $catatanTxt,
-                'total_item'         => count($items),
-                'total_selisih_qty'  => 0,
-                'total_selisih_nilai'=> 0,
-                'status_cd'          => 'POSTED',
-                'created_by'         => $userName ?? auth()->user()?->name ?? 'System',
-                'updated_by'         => $userName ?? auth()->user()?->name ?? 'System',
+                'adj_no'              => $adjNo,
+                'adj_tgl'             => $adjTgl,
+                'gudang_id'           => $gudangId,
+                'kategori_adj'        => $kategoriAdj,
+                'catatan_txt'         => $catatanTxt,
+                'total_item'          => count($items),
+                'total_selisih_qty'   => 0,
+                'total_selisih_nilai' => 0,
+                'status_cd'           => $saveAsDraft ? 'DRAFT' : 'COMPLETED',
+                'approved_by'         => $saveAsDraft ? null : $actorName,
+                'approved_at'         => $saveAsDraft ? null : now(),
+                'created_by'          => $actorName,
+                'updated_by'          => $actorName,
             ]);
 
-            // 2. Proses Setiap Item Barang
-            foreach ($items as $item) {
-                $barangId = (int) $item['barang_id'];
-                $batchNo = !empty($item['batch_no']) ? trim($item['batch_no']) : null;
-                $stokSistem = (float) ($item['stok_sistem_qty'] ?? 0);
-                $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
-                $stokFisik = (float) ($item['stok_fisik_qty'] ?? 0);
-                $alasanTxt = !empty($item['alasan_txt']) ? trim($item['alasan_txt']) : null;
+            $this->replaceHeaderDetails($header, $items, $actorName);
 
-                // Perhitungan matematis blueprint
-                // f = d * e
-                $totalSistemNilai = round($stokSistem * $hargaSatuan, 2);
-                // i = g * h
-                $totalFisikNilai = round($stokFisik * $hargaSatuan, 2);
-                // j = g - d
-                $selisihQty = $stokFisik - $stokSistem;
-                // l = j * k
-                $totalSelisihNilaiItem = round($selisihQty * $hargaSatuan, 2);
-
-                $totalItem++;
-                $totalSelisihQty += $selisihQty;
-                $totalSelisihNilai += $totalSelisihNilaiItem;
-
-                // Simpan Detail
-                DatAdjustmentDtl::create([
-                    'adj_id'             => $header->adj_id,
-                    'barang_id'          => $barangId,
-                    'batch_no'           => $batchNo,
-                    'stok_sistem_qty'    => $stokSistem,
-                    'harga_satuan'       => $hargaSatuan,
-                    'total_sistem_nilai' => $totalSistemNilai,
-                    'stok_fisik_qty'     => $stokFisik,
-                    'total_fisik_nilai'  => $totalFisikNilai,
-                    'selisih_qty'        => $selisihQty,
-                    'total_selisih_nilai'=> $totalSelisihNilaiItem,
-                    'alasan_txt'         => $alasanTxt,
-                    'created_by'         => $userName ?? auth()->user()?->name ?? 'System',
-                    'updated_by'         => $userName ?? auth()->user()?->name ?? 'System',
-                ]);
-
-                // Eksekusi Pembaruan Stok Nyata ke StokService & Ledger
-                if ($selisihQty > 0) {
-                    // Surplus: Stok Fisik lebih banyak -> Tambahkan stok ke sistem
-                    $batchTarget = $batchNo ?: ('ADJ-' . date('ymd', strtotime($adjTgl)) . '-' . $barangId);
-                    $ket = "Penyesuaian Stok Surplus ({$adjNo})" . ($alasanTxt ? ": {$alasanTxt}" : "");
-
-                    $this->stokService->addStock(
-                        gudangId: $gudangId,
-                        barangId: $barangId,
-                        batchNo: $batchTarget,
-                        qty: $selisihQty,
-                        expiredTgl: null,
-                        dokumenNo: $adjNo,
-                        keterangan: $ket,
-                        hargaSatuan: $hargaSatuan
-                    );
-                } elseif ($selisihQty < 0) {
-                    // Defisit (Penyusutan/Kerusakan): Kurangi stok dari sistem
-                    $qtyToDeduct = abs($selisihQty);
-                    $ket = "Penyesuaian Stok Susut/Defisit ({$adjNo})" . ($alasanTxt ? ": {$alasanTxt}" : "");
-
-                    if ($batchNo) {
-                        // Jika spesifik nomor batch
-                        $this->stokService->deductStock(
-                            gudangId: $gudangId,
-                            barangId: $barangId,
-                            batchNo: $batchNo,
-                            qty: $qtyToDeduct,
-                            dokumenNo: $adjNo,
-                            keterangan: $ket
-                        );
-                    } else {
-                        // Jika tidak ada nomor batch spesifik, gunakan FIFO pemotongan batch yang ada
-                        $this->stokService->deductStockFifo(
-                            gudangId: $gudangId,
-                            barangId: $barangId,
-                            totalQty: $qtyToDeduct,
-                            dokumenNo: $adjNo,
-                            keterangan: $ket
-                        );
-                    }
-                }
+            // Jika DRAFT Worksheet, belum memotong/menambah stok maupun menerbitkan jurnal
+            if (!$saveAsDraft) {
+                $header->load(['details.barang.jenisBarang']);
+                $this->executeStockAndJournalPosting($header, $gudang, auth()->user());
             }
 
-            // Update akumulasi total di Header
+            return $header;
+        });
+    }
+
+    /**
+     * Memperbarui dokumen Worksheet Stock Opname yang berstatus DRAFT,
+     * dan opsional langsung memposting jika save_as_draft bernilai false.
+     */
+    public function updateDraft(int $adjId, array $data, $user): DatAdjustmentHdr
+    {
+        return DB::transaction(function () use ($adjId, $data, $user) {
+            $header = DatAdjustmentHdr::with('details')->lockForUpdate()->findOrFail($adjId);
+
+            if ($header->status_cd !== 'DRAFT') {
+                throw new Exception("Hanya dokumen berstatus DRAFT yang dapat diperbarui (status saat ini: {$header->status_cd}).");
+            }
+
+            $gudangId = (int) $data['gudang_id'];
+            $adjTgl = $data['adj_tgl'] ?? ($header->adj_tgl ? $header->adj_tgl->format('Y-m-d') : now()->format('Y-m-d'));
+            $kategoriAdj = $data['kategori_adj'] ?? $header->kategori_adj ?? 'OPNAME_RUTIN';
+            $catatanTxt = $data['catatan_txt'] ?? null;
+            $items = $data['items'] ?? [];
+            $saveAsDraft = (bool) ($data['save_as_draft'] ?? true);
+
+            if (empty($items)) {
+                throw new Exception("Minimal harus ada satu barang yang disesuaikan.");
+            }
+
+            $gudang = MstGudang::findOrFail($gudangId);
+            $this->validateGudangItems($gudang, $items);
+
+            $actorName = $user?->name ?? auth()->user()?->name ?? 'System';
+
             $header->update([
-                'total_item'          => $totalItem,
+                'adj_tgl'      => $adjTgl,
+                'gudang_id'    => $gudangId,
+                'kategori_adj' => $kategoriAdj,
+                'catatan_txt'  => $catatanTxt,
+                'updated_by'   => $actorName,
+                'updated_dt'   => now(),
+                'version_no'   => ($header->version_no ?? 1) + 1,
+            ]);
+
+            $this->replaceHeaderDetails($header, $items, $actorName);
+
+            if (!$saveAsDraft) {
+                $header->load(['details.barang.jenisBarang']);
+                $this->executeStockAndJournalPosting($header, $gudang, $user);
+
+                $header->update([
+                    'status_cd'   => 'COMPLETED',
+                    'approved_by' => $actorName,
+                    'approved_at' => now(),
+                    'updated_by'  => $actorName,
+                ]);
+            }
+
+            return $header->fresh(['details.barang.satuanDasar', 'gudang']);
+        });
+    }
+
+    /**
+     * Validasi peruntukan gudang terhadap jenis barang yang disesuaikan.
+     */
+    protected function validateGudangItems(MstGudang $gudang, array $items): void
+    {
+        if ($gudang->tipe_gudang_cd === 'FG') {
+            foreach ($items as $item) {
+                $brg = MstBarang::with('jenisBarang')->find($item['barang_id']);
+                if ($brg && $brg->jenisBarang && !in_array($brg->jenisBarang->jenis_barang_cd, ['FG', 'WIP'])) {
+                    throw new Exception("Barang '{$brg->barang_nm}' adalah {$brg->jenisBarang->jenis_barang_nm}. Gudang Barang Jadi (FG) hanya diperuntukkan bagi produk jadi / hasil produksi.");
+                }
+            }
+        }
+    }
+
+    /**
+     * Mengganti seluruh baris detail dokumen Adjustment dan menghitung ulang ringkasan header.
+     */
+    protected function replaceHeaderDetails(DatAdjustmentHdr $header, array $items, string $actorName): void
+    {
+        DatAdjustmentDtl::where('adj_id', $header->adj_id)->delete();
+
+        $totalItem = 0;
+        $totalSelisihQty = 0;
+        $totalSelisihNilai = 0;
+
+        foreach ($items as $item) {
+            $barangId = (int) $item['barang_id'];
+            $batchNo = !empty($item['batch_no']) ? trim((string) $item['batch_no']) : null;
+            $stokSistem = (float) ($item['stok_sistem_qty'] ?? 0);
+            $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
+            $stokFisik = (float) ($item['stok_fisik_qty'] ?? 0);
+            $alasanTxt = !empty($item['alasan_txt']) ? trim((string) $item['alasan_txt']) : null;
+            $expiredTgl = !empty($item['expired_tgl']) ? trim((string) $item['expired_tgl']) : null;
+
+            $barang = MstBarang::with('jenisBarang')->find($barangId);
+            if (!empty($item['grade_cd'])) {
+                $gradeCd = strtoupper(trim((string) $item['grade_cd']));
+                if (in_array($gradeCd, ['NON_GRADE', 'NON GRADE'], true)) {
+                    $gradeCd = 'NON-GRADE';
+                }
+            } else {
+                $gradeCd = $barang?->hasGrade() ? 'A' : 'NON-GRADE';
+            }
+
+            $totalSistemNilai = round($stokSistem * $hargaSatuan, 2);
+            $totalFisikNilai = round($stokFisik * $hargaSatuan, 2);
+            $selisihQty = $stokFisik - $stokSistem;
+            $totalSelisihNilaiItem = round($selisihQty * $hargaSatuan, 2);
+
+            $totalItem++;
+            $totalSelisihQty += $selisihQty;
+            $totalSelisihNilai += $totalSelisihNilaiItem;
+
+            DatAdjustmentDtl::create([
+                'adj_id'              => $header->adj_id,
+                'barang_id'           => $barangId,
+                'batch_no'            => $batchNo,
+                'grade_cd'            => $gradeCd,
+                'expired_tgl'         => $expiredTgl,
+                'stok_sistem_qty'     => $stokSistem,
+                'harga_satuan'        => $hargaSatuan,
+                'total_sistem_nilai'  => $totalSistemNilai,
+                'stok_fisik_qty'      => $stokFisik,
+                'total_fisik_nilai'   => $totalFisikNilai,
+                'selisih_qty'         => $selisihQty,
+                'total_selisih_nilai' => $totalSelisihNilaiItem,
+                'alasan_txt'          => $alasanTxt,
+                'created_by'          => $actorName,
+                'updated_by'          => $actorName,
+            ]);
+        }
+
+        $header->update([
+            'total_item'          => $totalItem,
+            'total_selisih_qty'   => $totalSelisihQty,
+            'total_selisih_nilai' => $totalSelisihNilai,
+        ]);
+    }
+
+    /**
+     * Menyetujui & Memposting Worksheet Stock Opname yang berstatus DRAFT menjadi COMPLETED.
+     */
+    public function approveAdjustment(int $adjId, $user): DatAdjustmentHdr
+    {
+        return DB::transaction(function () use ($adjId, $user) {
+            $header = DatAdjustmentHdr::with(['details.barang.jenisBarang', 'gudang'])
+                ->lockForUpdate()
+                ->findOrFail($adjId);
+
+            if ($header->status_cd !== 'DRAFT') {
+                throw new Exception("Hanya dokumen berstatus DRAFT yang dapat disetujui dan diposting (status saat ini: {$header->status_cd}).");
+            }
+
+            $gudang = $header->gudang ?? MstGudang::findOrFail($header->gudang_id);
+            $actorName = $user?->name ?? 'System';
+
+            // Segarkan stok sistem aktual berdasarkan saldo DatStokBatch terkini sebelum posting
+            $totalSelisihQty = 0;
+            $totalSelisihNilai = 0;
+
+            foreach ($header->details as $dtl) {
+                $batchQuery = DatStokBatch::where('gudang_id', $header->gudang_id)
+                    ->where('barang_id', $dtl->barang_id)
+                    ->where('deleted_st', false);
+
+                if (!empty($dtl->batch_no)) {
+                    $batchQuery->where('batch_no', trim($dtl->batch_no));
+                }
+                if (!empty($dtl->grade_cd)) {
+                    $batchQuery->where('grade_cd', strtoupper(trim($dtl->grade_cd)));
+                }
+
+                $stokSistemAktual = (float) $batchQuery->sum('sisa_qty');
+                $stokFisik = (float) $dtl->stok_fisik_qty;
+                $hargaSatuan = (float) $dtl->harga_satuan;
+
+                $totalSistemNilai = round($stokSistemAktual * $hargaSatuan, 2);
+                $totalFisikNilai = round($stokFisik * $hargaSatuan, 2);
+                $selisihQty = $stokFisik - $stokSistemAktual;
+                $totalSelisihNilaiItem = round($selisihQty * $hargaSatuan, 2);
+
+                $dtl->update([
+                    'stok_sistem_qty'     => $stokSistemAktual,
+                    'total_sistem_nilai'  => $totalSistemNilai,
+                    'total_fisik_nilai'   => $totalFisikNilai,
+                    'selisih_qty'         => $selisihQty,
+                    'total_selisih_nilai' => $totalSelisihNilaiItem,
+                    'updated_by'          => $actorName,
+                ]);
+
+                $totalSelisihQty += $selisihQty;
+                $totalSelisihNilai += $totalSelisihNilaiItem;
+            }
+
+            $header->update([
                 'total_selisih_qty'   => $totalSelisihQty,
                 'total_selisih_nilai' => $totalSelisihNilai,
             ]);
 
+            $header->load(['details.barang.jenisBarang']);
+            $this->executeStockAndJournalPosting($header, $gudang, $user);
+
+            $header->update([
+                'status_cd'   => 'COMPLETED',
+                'approved_by' => $actorName,
+                'approved_at' => now(),
+                'updated_by'  => $actorName,
+            ]);
+
             return $header;
         });
+    }
+
+    /**
+     * Mengeksekusi mutasi stok (StokService) dan penerbitan jurnal akuntansi (JurnalService)
+     * untuk dokumen Adjustment.
+     */
+    protected function executeStockAndJournalPosting(DatAdjustmentHdr $header, MstGudang $gudang, $actorUser = null): void
+    {
+        $adjNo = $header->adj_no;
+        $adjTgl = $header->adj_tgl ? $header->adj_tgl->format('Y-m-d') : now()->format('Y-m-d');
+        $gudangId = (int) $header->gudang_id;
+
+        $surplusByCoa = [];
+        $defisitByCoa = [];
+
+        $akunBaku = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PERSEDIAAN', '1150');
+        $akunPenolong = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1153');
+        $akunWip = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_WIP', '1151');
+        $akunFg = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_FG', '1152');
+        $akunDefisit = $this->pengaturanJurnalService->getCoaKode('ADJUSTMENT_AKUN_SELISIH_DEFISIT', '6110');
+        $akunSurplus = $this->pengaturanJurnalService->getCoaKode('ADJUSTMENT_AKUN_SELISIH_SURPLUS', '6114');
+
+        foreach ($header->details as $dtl) {
+            $barangId = (int) $dtl->barang_id;
+            $batchNo = !empty($dtl->batch_no) ? trim($dtl->batch_no) : null;
+            $hargaSatuan = (float) $dtl->harga_satuan;
+            $selisihQty = (float) $dtl->selisih_qty;
+            $alasanTxt = $dtl->alasan_txt;
+            $barang = $dtl->barang ?? MstBarang::with('jenisBarang')->find($barangId);
+            $gradeCd = $dtl->grade_cd ?: ($barang?->hasGrade() ? 'A' : 'NON-GRADE');
+
+            if ($selisihQty > 0) {
+                $batchTarget = $batchNo ?: ('ADJ-' . date('ymd', strtotime($adjTgl)) . '-' . $barangId);
+                $expiredTgl = $dtl->expired_tgl ? \Carbon\Carbon::parse($dtl->expired_tgl)->format('Y-m-d') : null;
+                $ket = "Penyesuaian Stok Surplus ({$adjNo})" . ($alasanTxt ? ": {$alasanTxt}" : "");
+
+                $this->stokService->addStock(
+                    gudangId: $gudangId,
+                    barangId: $barangId,
+                    batchNo: $batchTarget,
+                    qty: $selisihQty,
+                    expiredTgl: $expiredTgl,
+                    dokumenNo: $adjNo,
+                    keterangan: $ket,
+                    hargaSatuan: $hargaSatuan,
+                    gradeCd: $gradeCd
+                );
+            } elseif ($selisihQty < 0) {
+                $qtyToDeduct = abs($selisihQty);
+                $ket = "Penyesuaian Stok Susut/Defisit ({$adjNo})" . ($alasanTxt ? ": {$alasanTxt}" : "");
+
+                if ($batchNo) {
+                    $this->stokService->deductStock(
+                        gudangId: $gudangId,
+                        barangId: $barangId,
+                        batchNo: $batchNo,
+                        qty: $qtyToDeduct,
+                        dokumenNo: $adjNo,
+                        keterangan: $ket,
+                        gradeCd: $gradeCd
+                    );
+                } else {
+                    $this->stokService->deductStockFifo(
+                        gudangId: $gudangId,
+                        barangId: $barangId,
+                        totalQty: $qtyToDeduct,
+                        dokumenNo: $adjNo,
+                        keterangan: $ket,
+                        gradeCd: !empty($dtl->grade_cd) ? $gradeCd : null
+                    );
+                }
+            }
+
+            $nilaiAbs = round(abs($selisihQty) * $hargaSatuan, 2);
+            if ($nilaiAbs > 0) {
+                $coaPersediaan = $this->resolveInventoryCoaKode($barang, $akunBaku, $akunPenolong, $akunWip, $akunFg);
+                if ($selisihQty > 0) {
+                    $surplusByCoa[$coaPersediaan] = ($surplusByCoa[$coaPersediaan] ?? 0) + $nilaiAbs;
+                } elseif ($selisihQty < 0) {
+                    $defisitByCoa[$coaPersediaan] = ($defisitByCoa[$coaPersediaan] ?? 0) + $nilaiAbs;
+                }
+            }
+        }
+
+        $jurnalEntries = [];
+        $totalSurplusNilai = array_sum($surplusByCoa);
+        $totalDefisitNilai = array_sum($defisitByCoa);
+
+        if ($totalSurplusNilai > 0) {
+            foreach ($surplusByCoa as $kodeCoa => $nominal) {
+                if ($nominal > 0) {
+                    $jurnalEntries[] = [
+                        'kode_akun'  => $kodeCoa,
+                        'debet'      => $nominal,
+                        'kredit'     => 0,
+                        'keterangan' => "Penyesuaian Stok Surplus ({$adjNo}) - {$gudang->gudang_nm}",
+                    ];
+                }
+            }
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunSurplus,
+                'debet'      => 0,
+                'kredit'     => round($totalSurplusNilai, 2),
+                'keterangan' => "Selisih Surplus Opname Stok ({$adjNo}) - {$gudang->gudang_nm}",
+            ];
+        }
+
+        if ($totalDefisitNilai > 0) {
+            $jurnalEntries[] = [
+                'kode_akun'  => $akunDefisit,
+                'debet'      => round($totalDefisitNilai, 2),
+                'kredit'     => 0,
+                'keterangan' => "Beban Selisih Defisit / Susut Stok ({$adjNo}) - {$gudang->gudang_nm}",
+            ];
+            foreach ($defisitByCoa as $kodeCoa => $nominal) {
+                if ($nominal > 0) {
+                    $jurnalEntries[] = [
+                        'kode_akun'  => $kodeCoa,
+                        'debet'      => 0,
+                        'kredit'     => $nominal,
+                        'keterangan' => "Penyesuaian Stok Susut/Defisit ({$adjNo}) - {$gudang->gudang_nm}",
+                    ];
+                }
+            }
+        }
+
+        if (!empty($jurnalEntries)) {
+            $jurnal = $this->jurnalService->catatJurnal(
+                'ADJUSTMENT_STOK',
+                $adjTgl,
+                $adjNo,
+                $header->adj_id,
+                "Penyesuaian Stok ({$adjNo}) - {$gudang->gudang_nm}",
+                $jurnalEntries,
+                $actorUser ?? auth()->user()
+            );
+
+            $header->update(['jurnal_id' => $jurnal->jurnal_id]);
+        }
     }
 
     /**
@@ -479,7 +839,7 @@ class AdjustmentService
     public function voidAdjustment(int $adjId, ?string $reason = null, ?string $userName = null): DatAdjustmentHdr
     {
         return DB::transaction(function () use ($adjId, $reason, $userName) {
-            $header = DatAdjustmentHdr::with('details')->findOrFail($adjId);
+            $header = DatAdjustmentHdr::with('details')->lockForUpdate()->findOrFail($adjId);
 
             if ($header->status_cd === 'VOID') {
                 throw new Exception("Dokumen penyesuaian ini sudah dibatalkan sebelumnya.");
@@ -487,12 +847,23 @@ class AdjustmentService
 
             $user = $userName ?? auth()->user()?->name ?? 'System';
 
+            if ($header->status_cd === 'DRAFT') {
+                $header->update([
+                    'status_cd'   => 'VOID',
+                    'catatan_txt' => trim($header->catatan_txt . " [DIBATALKAN: " . ($reason ?? 'Tanpa alasan') . "]"),
+                    'updated_by'  => $user,
+                ]);
+
+                return $header;
+            }
+
             // Rollback mutasi stok untuk tiap detail
             foreach ($header->details as $dtl) {
                 $selisihQty = (float) $dtl->selisih_qty;
                 $barangId = $dtl->barang_id;
                 $gudangId = $header->gudang_id;
                 $dokVoid = "VOID-" . $header->adj_no;
+                $defaultGrade = $dtl->grade_cd ?: (MstBarang::find($barangId)?->hasGrade() ? 'A' : 'NON-GRADE');
 
                 if ($selisihQty > 0) {
                     // Waktu itu surplus (tambah stok), sekarang kurangi kembali
@@ -503,23 +874,69 @@ class AdjustmentService
                         batchNo: $batchTarget,
                         qty: $selisihQty,
                         dokumenNo: $dokVoid,
-                        keterangan: "Pembatalan Adjustment Masuk {$header->adj_no}: " . ($reason ?? 'Batal Opname')
+                        keterangan: "Pembatalan Adjustment Masuk {$header->adj_no}: " . ($reason ?? 'Batal Opname'),
+                        gradeCd: $defaultGrade
                     );
                 } elseif ($selisihQty < 0) {
                     // Waktu itu defisit (kurangi stok), sekarang kembalikan stok
                     $qtyToRestore = abs($selisihQty);
-                    $batchTarget = $dtl->batch_no ?: ('ADJ-RESTORE-' . $barangId);
-                    $this->stokService->addStock(
-                        gudangId: $gudangId,
-                        barangId: $barangId,
-                        batchNo: $batchTarget,
-                        qty: $qtyToRestore,
-                        expiredTgl: null,
-                        dokumenNo: $dokVoid,
-                        keterangan: "Pembatalan Adjustment Susut {$header->adj_no}: " . ($reason ?? 'Batal Opname'),
-                        hargaSatuan: (float) $dtl->harga_satuan
-                    );
+                    $ketRestore = "Pembatalan Adjustment Susut {$header->adj_no}: " . ($reason ?? 'Batal Opname');
+
+                    if (!empty($dtl->batch_no)) {
+                        $this->stokService->addStock(
+                            gudangId: $gudangId,
+                            barangId: $barangId,
+                            batchNo: $dtl->batch_no,
+                            qty: $qtyToRestore,
+                            expiredTgl: null,
+                            dokumenNo: $dokVoid,
+                            keterangan: $ketRestore,
+                            hargaSatuan: (float) $dtl->harga_satuan,
+                            gradeCd: $defaultGrade
+                        );
+                    } else {
+                        // Cari batch & grade asli yang terpotong via FIFO di DatStokLedger
+                        $ledgerEntries = DatStokLedger::where('dokumen_no', $header->adj_no)
+                            ->where('gudang_id', $gudangId)
+                            ->where('barang_id', $barangId)
+                            ->where('tipe_transaksi_cd', 'OUT')
+                            ->where('deleted_st', false)
+                            ->orderBy('ledger_id', 'asc')
+                            ->get();
+
+                        if ($ledgerEntries->isNotEmpty()) {
+                            foreach ($ledgerEntries as $entry) {
+                                $this->stokService->addStock(
+                                    gudangId: $gudangId,
+                                    barangId: $barangId,
+                                    batchNo: $entry->batch_no,
+                                    qty: (float) $entry->qty,
+                                    expiredTgl: null,
+                                    dokumenNo: $dokVoid,
+                                    keterangan: $ketRestore,
+                                    hargaSatuan: (float) $dtl->harga_satuan,
+                                    gradeCd: $entry->grade_cd ?? $defaultGrade
+                                );
+                            }
+                        } else {
+                            $this->stokService->addStock(
+                                gudangId: $gudangId,
+                                barangId: $barangId,
+                                batchNo: 'ADJ-RESTORE-' . $barangId,
+                                qty: $qtyToRestore,
+                                expiredTgl: null,
+                                dokumenNo: $dokVoid,
+                                keterangan: $ketRestore,
+                                hargaSatuan: (float) $dtl->harga_satuan,
+                                gradeCd: $defaultGrade
+                            );
+                        }
+                    }
                 }
+            }
+
+            if (!empty($header->jurnal_id)) {
+                $this->jurnalService->batalkanJurnal($header->adj_no, auth()->user());
             }
 
             $header->update([
@@ -530,5 +947,41 @@ class AdjustmentService
 
             return $header;
         });
+    }
+
+    /**
+     * Menentukan kode akun COA persediaan berdasarkan jenis barang (Bahan Baku, Penolong/Kemasan, WIP, FG).
+     */
+    protected function resolveInventoryCoaKode(
+        ?MstBarang $barang,
+        string $akunBaku,
+        string $akunPenolong,
+        string $akunWip,
+        string $akunFg
+    ): string {
+        if (!$barang) {
+            return $akunBaku;
+        }
+
+        $jenisCd = strtoupper(trim((string) ($barang->jenisBarang?->jenis_barang_cd ?? '')));
+        if ($jenisCd === 'FG') {
+            return $akunFg;
+        }
+        if ($jenisCd === 'WIP') {
+            return $akunWip;
+        }
+        if (in_array($jenisCd, ['BP', 'PACK', 'SUPP'], true)) {
+            return $akunPenolong;
+        }
+        if (in_array($jenisCd, ['RAW', 'BB'], true)) {
+            return $akunBaku;
+        }
+
+        $namaLower = strtolower((string) $barang->barang_nm);
+        if (str_contains($namaLower, 'karton') || str_contains($namaLower, 'plastik') || str_contains($namaLower, 'bumbu') || str_contains($namaLower, 'minyak') || str_contains($namaLower, 'lakban')) {
+            return $akunPenolong;
+        }
+
+        return $akunBaku;
     }
 }

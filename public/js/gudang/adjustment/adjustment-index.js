@@ -64,6 +64,18 @@ function toggleSmartActionDropdown(btn, event, menuId) {
 }
 
 /**
+ * Resolve URL aksi dari window.adjIndexConfig atau fallback path standar.
+ */
+function resolveAdjustmentActionUrl(templateKey, fallbackPath, adjId) {
+    const cfg = window.adjIndexConfig || {};
+    const template = cfg[templateKey];
+    if (typeof template === 'string' && template.length > 0) {
+        return template.replace('__ID__', encodeURIComponent(String(adjId)));
+    }
+    return fallbackPath;
+}
+
+/**
  * Buka Modal Konfirmasi Pembatalan (Void)
  */
 function openVoidModal(adjId, adjNo) {
@@ -72,7 +84,7 @@ function openVoidModal(adjId, adjNo) {
 
     const form = document.getElementById('formVoidAdjustment');
     if (form) {
-        form.action = '/gudang/adjustment/' + adjId + '/void';
+        form.action = resolveAdjustmentActionUrl('voidUrlTemplate', '/gudang/adjustment/' + adjId + '/void', adjId);
     }
 
     const labelNo = document.getElementById('voidAdjNoLabel');
@@ -88,6 +100,36 @@ function openVoidModal(adjId, adjNo) {
  */
 function closeVoidModal() {
     const modal = document.getElementById('modalVoidAdjustment');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
+
+/**
+ * Buka Modal Konfirmasi Persetujuan & Posting Worksheet (DRAFT)
+ */
+function openApproveModal(adjId, adjNo) {
+    const modal = document.getElementById('modalApproveAdjustment');
+    if (!modal) return;
+
+    const form = document.getElementById('formApproveAdjustment');
+    if (form) {
+        form.action = resolveAdjustmentActionUrl('approveUrlTemplate', '/gudang/adjustment/' + adjId + '/approve', adjId);
+    }
+
+    const labelNo = document.getElementById('approveAdjNoLabel');
+    if (labelNo) {
+        labelNo.textContent = adjNo;
+    }
+
+    modal.style.display = 'flex';
+}
+
+/**
+ * Tutup Modal Konfirmasi Persetujuan
+ */
+function closeApproveModal() {
+    const modal = document.getElementById('modalApproveAdjustment');
     if (modal) {
         modal.style.display = 'none';
     }

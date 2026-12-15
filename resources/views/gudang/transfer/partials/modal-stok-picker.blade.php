@@ -1,15 +1,17 @@
 {{-- Modal Katalog & Picker Stok Gudang Asal --}}
-<div id="modalStokPicker" class="stok-modal-backdrop" style="display: none;">
+<div id="modalStokPicker" class="stok-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="stokPickerModalTitle">
     <div class="stok-modal-dialog">
         <div class="stok-modal-header">
             <div>
-                <h3 class="stok-modal-title">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <h3 id="stokPickerModalTitle" class="stok-modal-title">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                    </svg>
                     <span>Katalog Stok Gudang Asal</span>
                 </h3>
                 <p class="stok-modal-subtitle">Pilih barang dan nomor batch yang tersedia untuk langsung dimasukkan ke daftar transfer.</p>
             </div>
-            <button type="button" class="btn-close-modal" onclick="closeStokPickerModal()" title="Tutup Modal">&times;</button>
+            <button type="button" class="btn-close-modal" onclick="closeStokPickerModal()" title="Tutup Modal" aria-label="Tutup Modal">&times;</button>
         </div>
 
         <div class="stok-modal-body">
@@ -20,21 +22,23 @@
                         Semua (<span id="modalCountAll">0</span>)
                     </button>
                     <button type="button" class="btn-picker-tab" data-category="BAHAN_BAKU" onclick="filterModalCategory('BAHAN_BAKU')">
-                        🌾 Bahan Baku (<span id="modalCountBB">0</span>)
+                        Bahan Baku (<span id="modalCountBB">0</span>)
                     </button>
                     <button type="button" class="btn-picker-tab" data-category="BAHAN_PENOLONG" onclick="filterModalCategory('BAHAN_PENOLONG')">
-                        🧪 Bahan Penolong (<span id="modalCountBP">0</span>)
+                        Bahan Penolong (<span id="modalCountBP">0</span>)
                     </button>
                     <button type="button" class="btn-picker-tab" data-category="WIP" onclick="filterModalCategory('WIP')">
-                        🏭 Stok WIP (<span id="modalCountWIP">0</span>)
+                        Stok WIP (<span id="modalCountWIP">0</span>)
                     </button>
                     <button type="button" class="btn-picker-tab" data-category="FG" onclick="filterModalCategory('FG')">
-                        📦 Barang Jadi (FG) (<span id="modalCountFG">0</span>)
+                        Barang Jadi (FG) (<span id="modalCountFG">0</span>)
                     </button>
                 </div>
 
                 <div class="picker-search-box">
-                    <svg width="16" height="16" fill="none" stroke="#64748b" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
                     <input type="text" id="modalSearchInput" placeholder="Cari kode/nama barang, batch..." oninput="filterModalSearch(this.value)">
                 </div>
             </div>
@@ -44,19 +48,19 @@
                 <table class="picker-table">
                     <thead>
                         <tr>
-                            <th style="width: 40px; text-align: center;">
+                            <th class="col-picker-check">
                                 <input type="checkbox" id="modalSelectAll" onchange="toggleSelectAllModal(this)">
                             </th>
-                            <th style="width: 140px;">Kategori</th>
+                            <th class="col-picker-cat">Kategori</th>
                             <th>Nama Barang &amp; Kode</th>
-                            <th style="width: 180px;">Nomor Batch &amp; Grade</th>
-                            <th style="width: 130px; text-align: right;">Sisa Stok</th>
-                            <th style="width: 160px; text-align: right;">Qty Transfer</th>
+                            <th class="col-picker-batch">Nomor Batch &amp; Grade</th>
+                            <th class="col-picker-sisa">Sisa Stok</th>
+                            <th class="col-picker-qty">Qty Transfer</th>
                         </tr>
                     </thead>
                     <tbody id="modalBatchesBody">
                         <tr>
-                            <td colspan="6" style="text-align: center; color: #94a3b8; padding: 2.5rem;">
+                            <td colspan="6" class="picker-empty-cell">
                                 Silakan pilih Gudang Asal terlebih dahulu.
                             </td>
                         </tr>
@@ -66,15 +70,17 @@
         </div>
 
         <div class="stok-modal-footer">
-            <div style="font-size: 0.8125rem; color: #475569;">
-                Terpilih: <strong id="modalSelectedCount" style="color: #0d9488;">0</strong> item batch
+            <div class="picker-selected-info">
+                Terpilih: <strong id="modalSelectedCount">0</strong> item batch
             </div>
-            <div style="display: flex; gap: 0.5rem;">
-                <button type="button" class="btn btn-secondary" onclick="closeStokPickerModal()" style="font-size: 0.8125rem; font-weight: 600;">
+            <div class="picker-footer-actions">
+                <button type="button" class="btn-pill-outline" onclick="closeStokPickerModal()">
                     Batal
                 </button>
-                <button type="button" class="btn btn-primary" onclick="confirmModalSelection()" style="background: #0d9488; border-color: #0f766e; color: #fff; font-size: 0.8125rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <button type="button" class="btn-pill-dark" onclick="confirmModalSelection()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
                     <span>Tambahkan ke Tabel Transfer</span>
                 </button>
             </div>

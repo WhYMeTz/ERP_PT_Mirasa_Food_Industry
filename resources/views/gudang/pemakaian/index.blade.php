@@ -297,7 +297,7 @@
                                     <span class="badge" style="background: #fef3c7; color: #92400e; font-size: 0.675rem; padding: 0.1rem 0.35rem; font-weight: 700; border: 1px solid #fde68a; margin-left: 0.25rem;">PROSES</span>
                                 @endif
                                 @if($row->header?->is_ada_koreksi)
-                                    <span class="badge" style="background: #fffbeb; color: #b45309; font-size: 0.675rem; padding: 0.1rem 0.35rem; font-weight: 700; border: 1px solid #fde68a; margin-left: 0.25rem;" title="Data telah dikoreksi verifikator">🔄 Koreksi</span>
+                                    <span class="badge" style="background: #fffbeb; color: #b45309; font-size: 0.675rem; padding: 0.1rem 0.35rem; font-weight: 700; border: 1px solid #fde68a; margin-left: 0.25rem;" title="Data telah dikoreksi verifikator">Koreksi</span>
                                 @endif
                             </td>
                             <td>
@@ -320,7 +320,7 @@
                                     </div>
                                     @if($row->header?->gudangTujuan)
                                         <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; font-size: 0.7rem; display: inline-block;" title="Gudang Tujuan Produksi: {{ $row->header->gudangTujuan->gudang_nm }}">
-                                            🏬 {{ $row->header->gudangTujuan->gudang_nm }}
+                                            {{ $row->header->gudangTujuan->gudang_nm }}
                                         </span>
                                     @endif
                                 </div>
@@ -379,7 +379,7 @@
                             <td style="text-align: center;">
                                 @if(($row->header?->status_st ?? 'POSTED') === 'DRAFT')
                                     <span class="badge" style="background: #fef3c7; color: #92400e; font-weight: 700; border: 1.5px solid #fde68a; font-size: 0.725rem; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                        <span>🏭</span> PROSES
+                                        PROSES
                                     </span>
                                 @else
                                     <span class="badge" style="background: #ecfdf5; color: #065f46; font-weight: 700; border: 1.5px solid #a7f3d0; font-size: 0.725rem; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.25rem;">
@@ -468,7 +468,7 @@
                                         </a>
                                         @if($hdr->is_ada_koreksi)
                                             <span class="badge" style="background: #fffbeb; color: #b45309; border: 1.5px solid #fde68a; font-size: 0.675rem; font-weight: 700; padding: 1px 5px; border-radius: 4px;" title="Dokumen ini telah disesuaikan">
-                                                🔄 Ada Koreksi
+                                                Ada Koreksi
                                             </span>
                                         @endif
                                     </div>
@@ -508,7 +508,7 @@
                                     </div>
                                     @if($hdr->gudangTujuan)
                                         <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; font-size: 0.725rem; padding: 0.15rem 0.45rem; border-radius: 4px; display: inline-block;" title="Gudang Tujuan Produksi: {{ $hdr->gudangTujuan->gudang_nm }}">
-                                            🏬 {{ $hdr->gudangTujuan->gudang_nm }}
+                                            {{ $hdr->gudangTujuan->gudang_nm }}
                                         </span>
                                     @endif
                                 </div>
@@ -609,22 +609,22 @@
 
             @if(session('success'))
                 <div style="background:#dcfce7; border:1px solid #86efac; color:#14532d; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem;">
-                    ✅ {{ session('success') }}
+                    {{ session('success') }}
                 </div>
             @endif
             @if(session('warning'))
                 <div style="background:#fef9c3; border:1px solid #fde68a; color:#713f12; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem;">
-                    ⚠️ {{ session('warning') }}
+                    {{ session('warning') }}
                 </div>
             @endif
             @if(session('error'))
                 <div style="background:#fee2e2; border:1px solid #fca5a5; color:#7f1d1d; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem;">
-                    ❌ {{ session('error') }}
+                    {{ session('error') }}
                 </div>
             @endif
 
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:0.9rem 1rem; margin-bottom:1.25rem; font-size:0.83rem; color:#475569;">
-                <div style="font-weight:700; color:#0f172a; margin-bottom:0.4rem;">📋 Cara Import:</div>
+                <div style="font-weight:700; color:#0f172a; margin-bottom:0.4rem;">Cara Import:</div>
                 <ol style="margin:0; padding-left:1.25rem; line-height:1.8;">
                     <li>Download template resmi terlebih dahulu</li>
                     <li>Isi data di sheet <strong>Barang Keluar</strong> mulai baris ke-7</li>

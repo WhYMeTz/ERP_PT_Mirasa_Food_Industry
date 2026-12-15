@@ -6,9 +6,13 @@ use App\Models\Gudang\DatStokBatch;
 use App\Models\Gudang\DatStokLedger;
 use App\Models\Gudang\DatTerimaDtl;
 use App\Models\Gudang\DatQcInboundHdr;
+use App\Models\Gudang\DatQcInboundDtl;
 use App\Models\Gudang\DatPakaiDtl;
+use App\Models\Keuangan\DatJurnalDtl;
+use App\Models\Keuangan\MstCoa;
 use App\Models\Produksi\DatProduksiDtl;
 use App\Models\MasterData\MstBarang;
+use App\Services\Keuangan\PengaturanJurnalService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -51,6 +55,7 @@ class StokService
             ->where('barang_id', $barangId)
             ->where('batch_no', $batchNo)
             ->where('grade_cd', $gradeCd)
+            ->where('deleted_st', false)
             ->lockForUpdate()
             ->first();
 
@@ -80,6 +85,7 @@ class StokService
         // Hitung total saldo berjalan barang ini di gudang tersebut
         $totalSaldoAkhir = (float) DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
+            ->where('deleted_st', false)
             ->sum('sisa_qty');
 
         // Catat ke kartu stok mutasi (Ledger)
@@ -118,7 +124,8 @@ class StokService
 
         $query = DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
-            ->where('batch_no', $batchNo);
+            ->where('batch_no', $batchNo)
+            ->where('deleted_st', false);
 
         if (!empty($gradeCd)) {
             $query->where('grade_cd', strtoupper(trim($gradeCd)));
@@ -138,6 +145,7 @@ class StokService
         // Hitung saldo akhir berjalan
         $totalSaldoAkhir = (float) DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
+            ->where('deleted_st', false)
             ->sum('sisa_qty');
 
         // Catat ke kartu stok mutasi (Ledger)
@@ -213,7 +221,9 @@ class StokService
     {
         $query = DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
-            ->where('sisa_qty', '>', 0);
+            ->where('sisa_qty', '>', 0)
+            ->where('deleted_st', false)
+            ->whereRaw("COALESCE(status_batch, 'RELEASED') = 'RELEASED'");
 
         if (!empty($gradeCd)) {
             $query->where('grade_cd', strtoupper(trim($gradeCd)));
@@ -299,6 +309,20 @@ class StokService
             ->where('sisa_qty', '>', 0)
             ->count();
 
+        $today = now()->toDateString();
+        $h7 = now()->addDays(7)->toDateString();
+        $h30 = now()->addDays(30)->toDateString();
+
+        $fefoStats = (clone $batchQuery)
+            ->where('sisa_qty', '>', 0)
+            ->selectRaw("
+                COUNT(CASE WHEN expired_tgl IS NOT NULL AND expired_tgl < ? THEN 1 END) as expired_count,
+                COUNT(CASE WHEN expired_tgl IS NOT NULL AND expired_tgl >= ? AND expired_tgl <= ? THEN 1 END) as near_expired_7,
+                COUNT(CASE WHEN expired_tgl IS NOT NULL AND expired_tgl >= ? AND expired_tgl <= ? THEN 1 END) as near_expired_30,
+                COUNT(CASE WHEN UPPER(COALESCE(status_batch, 'RELEASED')) IN ('QUARANTINE', 'HOLD') THEN 1 END) as quarantine_count
+            ", [$today, $today, $h7, $today, $h30])
+            ->first();
+
         // Hitung status SKU barang
         $sub = (clone $batchQuery)->selectRaw('barang_id, SUM(sisa_qty) as total_sisa')->groupBy('barang_id');
 
@@ -310,18 +334,22 @@ class StokService
             ->selectRaw('
                 COUNT(*) as total_sku,
                 COUNT(CASE WHEN COALESCE(s.total_sisa, 0) > 0 THEN 1 END) as sku_tersedia,
-                COUNT(CASE WHEN COALESCE(s.total_sisa, 0) > 0 AND COALESCE(s.total_sisa, 0) <= mst_barang.batas_minimum_qty THEN 1 END) as sku_menipis,
+                COUNT(CASE WHEN mst_barang.batas_minimum_qty > 0 AND COALESCE(s.total_sisa, 0) > 0 AND COALESCE(s.total_sisa, 0) <= mst_barang.batas_minimum_qty THEN 1 END) as sku_menipis,
                 COUNT(CASE WHEN COALESCE(s.total_sisa, 0) <= 0 THEN 1 END) as sku_habis
             ')
             ->first();
 
         return [
-            'total_nilai'   => $totalNilaiPersediaan,
-            'batch_aktif'   => $totalBatchAktif,
-            'total_sku'     => (int) ($barangStats->total_sku ?? 0),
-            'sku_tersedia'  => (int) ($barangStats->sku_tersedia ?? 0),
-            'sku_menipis'   => (int) ($barangStats->sku_menipis ?? 0),
-            'sku_habis'     => (int) ($barangStats->sku_habis ?? 0),
+            'total_nilai'      => $totalNilaiPersediaan,
+            'batch_aktif'      => $totalBatchAktif,
+            'total_sku'        => (int) ($barangStats->total_sku ?? 0),
+            'sku_tersedia'     => (int) ($barangStats->sku_tersedia ?? 0),
+            'sku_menipis'      => (int) ($barangStats->sku_menipis ?? 0),
+            'sku_habis'        => (int) ($barangStats->sku_habis ?? 0),
+            'expired_count'    => (int) ($fefoStats->expired_count ?? 0),
+            'near_expired_7'   => (int) ($fefoStats->near_expired_7 ?? 0),
+            'near_expired_30'  => (int) ($fefoStats->near_expired_30 ?? 0),
+            'quarantine_count' => (int) ($fefoStats->quarantine_count ?? 0),
         ];
     }
 
@@ -334,7 +362,8 @@ class StokService
         ?string $search = null,
         ?string $status = null,
         ?int $jenisBarangId = null,
-        ?string $scope = null
+        ?string $scope = null,
+        ?string $fefoFilter = null
     ): LengthAwarePaginator {
         $subquery = DatStokBatch::selectRaw('
             barang_id,
@@ -394,11 +423,19 @@ class StokService
         if ($status === 'tersedia') {
             $query->whereRaw('COALESCE(stok_agg.total_sisa_qty, 0) > 0');
         } elseif ($status === 'menipis') {
-            $query->whereRaw('COALESCE(stok_agg.total_sisa_qty, 0) > 0 AND COALESCE(stok_agg.total_sisa_qty, 0) <= mst_barang.batas_minimum_qty');
+            $query->whereRaw('mst_barang.batas_minimum_qty > 0 AND COALESCE(stok_agg.total_sisa_qty, 0) > 0 AND COALESCE(stok_agg.total_sisa_qty, 0) <= mst_barang.batas_minimum_qty');
         } elseif ($status === 'habis') {
             $query->whereRaw('COALESCE(stok_agg.total_sisa_qty, 0) <= 0');
         } elseif ($status === 'aman') {
-            $query->whereRaw('COALESCE(stok_agg.total_sisa_qty, 0) > mst_barang.batas_minimum_qty');
+            $query->whereRaw('COALESCE(stok_agg.total_sisa_qty, 0) > 0 AND (mst_barang.batas_minimum_qty <= 0 OR COALESCE(stok_agg.total_sisa_qty, 0) > mst_barang.batas_minimum_qty)');
+        }
+
+        if (!empty($fefoFilter)) {
+            $query->whereHas('stokBatches', function ($sq) use ($gudangId, $fefoFilter) {
+                $this->applyGudangFilter($sq, $gudangId);
+                $sq->where('deleted_st', false)->where('sisa_qty', '>', 0);
+                $this->applyFefoFilter($sq, $fefoFilter);
+            });
         }
 
         return $query->orderByRaw('CASE WHEN COALESCE(stok_agg.total_sisa_qty, 0) > 0 THEN 1 ELSE 0 END DESC')
@@ -415,7 +452,8 @@ class StokService
         ?string $search = null,
         ?string $status = null,
         ?int $jenisBarangId = null,
-        ?string $scope = null
+        ?string $scope = null,
+        ?string $fefoFilter = null
     ): LengthAwarePaginator {
         $query = DatStokBatch::with(['barang.satuanDasar', 'barang.jenisBarang', 'gudang'])
             ->where('deleted_st', false);
@@ -429,6 +467,11 @@ class StokService
 
         $this->applyGudangFilter($query, $gudangId);
         $this->applyBatchScopeFilter($query, $scope);
+
+        if (!empty($fefoFilter)) {
+            $query->where('sisa_qty', '>', 0);
+            $this->applyFefoFilter($query, $fefoFilter);
+        }
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -458,7 +501,8 @@ class StokService
     public function getKartuStok(int $barangId, int|array|null $gudangId = null, ?string $startDate = null, ?string $endDate = null, int $perPage = 25): LengthAwarePaginator
     {
         $query = DatStokLedger::with(['gudang', 'barang.satuanDasar'])
-            ->where('barang_id', $barangId);
+            ->where('barang_id', $barangId)
+            ->where('deleted_st', false);
 
         $this->applyGudangFilter($query, $gudangId);
 
@@ -473,6 +517,92 @@ class StokService
         return $query->orderBy('transaksi_tgl', 'desc')
             ->orderBy('ledger_id', 'desc')
             ->paginate($perPage);
+    }
+
+    /**
+     * Mengambil seluruh data kartu stok (Ledger) tanpa paginasi untuk keperluan Export Excel / PDF.
+     */
+    public function getKartuStokForExport(
+        int $barangId,
+        int|array|null $gudangId = null,
+        ?string $startDate = null,
+        ?string $endDate = null
+    ): Collection {
+        $query = DatStokLedger::with(['gudang', 'barang.satuanDasar'])
+            ->where('barang_id', $barangId)
+            ->where('deleted_st', false);
+
+        $this->applyGudangFilter($query, $gudangId);
+
+        if ($startDate) {
+            $query->whereDate('transaksi_tgl', '>=', $startDate);
+        }
+
+        if ($endDate) {
+            $query->whereDate('transaksi_tgl', '<=', $endDate);
+        }
+
+        return $query->orderBy('transaksi_tgl', 'desc')
+            ->orderBy('ledger_id', 'desc')
+            ->get();
+    }
+
+    /**
+     * Terapkan filter Near-Expired (FEFO) & Status Karantina pada query DatStokBatch.
+     */
+    protected function applyFefoFilter($query, string $fefoFilter): void
+    {
+        $today = now()->toDateString();
+        $h7 = now()->addDays(7)->toDateString();
+        $h30 = now()->addDays(30)->toDateString();
+
+        switch ($fefoFilter) {
+            case 'expired':
+                $query->whereNotNull('expired_tgl')->where('expired_tgl', '<', $today);
+                break;
+            case 'h7':
+                $query->whereNotNull('expired_tgl')
+                      ->where('expired_tgl', '>=', $today)
+                      ->where('expired_tgl', '<=', $h7);
+                break;
+            case 'h30':
+                $query->whereNotNull('expired_tgl')
+                      ->where('expired_tgl', '>=', $today)
+                      ->where('expired_tgl', '<=', $h30);
+                break;
+            case 'quarantine':
+                $query->whereRaw("UPPER(COALESCE(status_batch, 'RELEASED')) IN ('QUARANTINE', 'HOLD')");
+                break;
+            case 'released':
+                $query->whereRaw("UPPER(COALESCE(status_batch, 'RELEASED')) = 'RELEASED'");
+                break;
+        }
+    }
+
+    /**
+     * Mengubah status batch (RELEASED / QUARANTINE / HOLD) di dalam transaksi database.
+     */
+    public function updateBatchStatus(int $stokId, string $statusBatch, ?string $alasan = null, $user = null): DatStokBatch
+    {
+        $normalized = strtoupper(trim($statusBatch));
+        if (!in_array($normalized, ['RELEASED', 'QUARANTINE', 'HOLD'], true)) {
+            throw new Exception("Status batch tidak valid. Gunakan RELEASED, QUARANTINE, atau HOLD.");
+        }
+
+        return DB::transaction(function () use ($stokId, $normalized, $alasan, $user) {
+            $batch = DatStokBatch::where('deleted_st', false)
+                ->lockForUpdate()
+                ->findOrFail($stokId);
+
+            $actor = is_object($user) ? ($user->name ?? 'System') : ($user ?: (auth()->user()?->name ?? 'System'));
+
+            $batch->update([
+                'status_batch' => $normalized,
+                'updated_by'   => $actor,
+            ]);
+
+            return $batch->fresh(['gudang', 'barang']);
+        });
     }
 
     /**
@@ -917,15 +1047,23 @@ class StokService
         foreach ($terimaRaw as $td) {
             if ($td->header?->qcInbound) {
                 $qcHdrIds[] = $td->header->qcInbound->qc_id;
+            } elseif ($td->header?->qc_id) {
+                $qcHdrIds[] = $td->header->qc_id;
             }
         }
 
-        // Query QC langsung via batch_no
-        $directQc = DatQcInboundHdr::with(['supplier', 'details.barang'])
-            ->where(function ($q) use ($batchNo) {
-                $q->where('batch_no', $batchNo)
-                  ->orWhereHas('details', fn($qd) => $qd->where('batch_no', $batchNo));
-            })
+        // Kumpulkan qc_id dari dat_terima_dtl.qcdtl_id (mis. tiket QC tahap 2 / multi-tiket)
+        $qcdtlIds = $terimaRaw->pluck('qcdtl_id')->filter()->unique()->values();
+        if ($qcdtlIds->isNotEmpty()) {
+            $qcIdsFromDtl = DatQcInboundDtl::whereIn('qcdtl_id', $qcdtlIds)
+                ->where('deleted_st', false)
+                ->pluck('qc_id')
+                ->toArray();
+            $qcHdrIds = array_merge($qcHdrIds, $qcIdsFromDtl);
+        }
+
+        // Query QC langsung via DatQcInboundHdr.batch_no
+        $directQc = DatQcInboundHdr::where('batch_no', $batchNo)
             ->where('deleted_st', false)
             ->get();
 
@@ -935,15 +1073,28 @@ class StokService
 
         $qcHdrIds = array_unique(array_filter($qcHdrIds));
         if (!empty($qcHdrIds)) {
-            $qcRecords = DatQcInboundHdr::with(['supplier', 'details.barang', 'gudang'])
+            $qcRecords = DatQcInboundHdr::with([
+                'supplier',
+                'details' => function ($q) {
+                    $q->where('deleted_st', false)->with('barang');
+                },
+                'gudang',
+            ])
                 ->whereIn('qc_id', $qcHdrIds)
                 ->where('deleted_st', false)
                 ->orderBy('tgl_periksa', 'desc')
                 ->get();
 
-            $qcList = $qcRecords->map(function ($qc) {
-                $dtlList = $qc->details->map(function ($qd) {
+            $qcList = $qcRecords->map(function ($qc) use ($barangId) {
+                $filteredDetails = $qc->details->where('deleted_st', false);
+                if ($barangId) {
+                    $filteredDetails = $filteredDetails->where('barang_id', $barangId);
+                }
+
+                $dtlList = $filteredDetails->values()->map(function ($qd) {
                     return [
+                        'qcdtl_id'          => $qd->qcdtl_id,
+                        'barang_id'         => $qd->barang_id,
                         'barang_nm'         => $qd->barang?->barang_nm ?? '-',
                         'qty_gross'         => (float) $qd->qty_timbang_gross,
                         'kadar_air_persen'  => (float) $qd->kadar_air_persen,
@@ -1110,6 +1261,262 @@ class StokService
             ],
             'ledger' => $ledgerTimeline,
         ];
+    }
+
+    /**
+     * Rekonsiliasi Persediaan:
+     * 1. Nilai stok dat_stok_batch (sisa_qty * harga_satuan) vs saldo buku besar COA Persediaan.
+     * 2. Kuantitas dat_stok_batch.sisa_qty vs agregasi mutasi IN/OUT di dat_stok_ledger.
+     */
+    public function getRekonsiliasiStokCoa(?int $gudangId = null, ?array $allowedGudangIds = null): array
+    {
+        $pengaturan = app(PengaturanJurnalService::class);
+
+        $coaGroups = [
+            [
+                'kunci'       => 'PEMBELIAN_AKUN_PERSEDIAAN',
+                'label'       => 'Persediaan Bahan Baku',
+                'kode_akun'   => $pengaturan->getCoaKode('PEMBELIAN_AKUN_PERSEDIAAN', '1150'),
+            ],
+            [
+                'kunci'       => 'PEMBELIAN_AKUN_PENOLONG',
+                'label'       => 'Persediaan Bahan Penolong & Kemasan',
+                'kode_akun'   => $pengaturan->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1153'),
+            ],
+            [
+                'kunci'       => 'HPP_WIP_AKUN_WIP',
+                'label'       => 'Persediaan Barang Setengah Jadi (WIP)',
+                'kode_akun'   => $pengaturan->getCoaKode('HPP_WIP_AKUN_WIP', '1151'),
+            ],
+            [
+                'kunci'       => 'HPP_FG_AKUN_FG',
+                'label'       => 'Persediaan Barang Jadi (FG)',
+                'kode_akun'   => $pengaturan->getCoaKode('HPP_FG_AKUN_FG', '1152'),
+            ],
+        ];
+
+        $akunBaku = $coaGroups[0]['kode_akun'];
+        $akunPenolong = $coaGroups[1]['kode_akun'];
+        $akunWip = $coaGroups[2]['kode_akun'];
+        $akunFg = $coaGroups[3]['kode_akun'];
+
+        // 1. Hitung total nilai dat_stok_batch per kelompok akun COA Persediaan
+        $batchQuery = DatStokBatch::with(['barang.jenisBarang'])
+            ->where('deleted_st', false)
+            ->where('sisa_qty', '>', 0);
+
+        if ($gudangId !== null) {
+            $batchQuery->where('gudang_id', $gudangId);
+        } elseif ($allowedGudangIds !== null) {
+            $batchQuery->whereIn('gudang_id', empty($allowedGudangIds) ? [-1] : $allowedGudangIds);
+        }
+
+        $nilaiPerKode = [];
+        foreach ($coaGroups as $grp) {
+            $nilaiPerKode[$grp['kode_akun']] = 0.0;
+        }
+
+        foreach ($batchQuery->get() as $batch) {
+            $nilai = (float) $batch->sisa_qty * (float) $batch->harga_satuan;
+            $kodeCoa = $this->resolveInventoryCoaKodeForReconciliation(
+                $batch->barang,
+                $akunBaku,
+                $akunPenolong,
+                $akunWip,
+                $akunFg
+            );
+            $nilaiPerKode[$kodeCoa] = ($nilaiPerKode[$kodeCoa] ?? 0.0) + $nilai;
+        }
+
+        // Ambil master COA & agregasi saldo buku besar (SUM(debet) - SUM(kredit)) dari DatJurnalDtl aktif
+        $kodeAkuns = array_values(array_unique(array_column($coaGroups, 'kode_akun')));
+        $coaMap = MstCoa::whereIn('kode_akun', $kodeAkuns)
+            ->where('deleted_st', false)
+            ->get()
+            ->keyBy('kode_akun');
+
+        $coaIds = $coaMap->pluck('coa_id')->filter()->values()->all();
+        $ledgerBalances = collect();
+        if (!empty($coaIds)) {
+            $ledgerBalances = DatJurnalDtl::query()
+                ->join('dat_jurnal_hdr', 'dat_jurnal_dtl.jurnal_id', '=', 'dat_jurnal_hdr.jurnal_id')
+                ->whereIn('dat_jurnal_dtl.coa_id', $coaIds)
+                ->where('dat_jurnal_dtl.deleted_st', false)
+                ->where('dat_jurnal_dtl.active_st', true)
+                ->where('dat_jurnal_hdr.deleted_st', false)
+                ->where('dat_jurnal_hdr.active_st', true)
+                ->selectRaw('dat_jurnal_dtl.coa_id, COALESCE(SUM(dat_jurnal_dtl.debet), 0) - COALESCE(SUM(dat_jurnal_dtl.kredit), 0) as saldo_coa')
+                ->groupBy('dat_jurnal_dtl.coa_id')
+                ->pluck('saldo_coa', 'coa_id');
+        }
+
+        $coaReconciliation = [];
+        $totalNilaiStok = 0.0;
+        $totalSaldoCoa = 0.0;
+
+        foreach ($coaGroups as $grp) {
+            $kode = $grp['kode_akun'];
+            $coa = $coaMap->get($kode);
+            $nilaiStok = round($nilaiPerKode[$kode] ?? 0.0, 2);
+            $saldoCoa = $coa ? round((float) ($ledgerBalances->get($coa->coa_id) ?? 0.0), 2) : 0.0;
+            $selisih = round($nilaiStok - $saldoCoa, 2);
+
+            $totalNilaiStok += $nilaiStok;
+            $totalSaldoCoa += $saldoCoa;
+
+            $coaReconciliation[] = [
+                'kunci'      => $grp['kunci'],
+                'label'      => $grp['label'],
+                'kode_akun'  => $kode,
+                'nama_akun'  => $coa?->nama_akun ?? '-',
+                'nilai_stok' => $nilaiStok,
+                'saldo_coa'  => $saldoCoa,
+                'selisih'    => $selisih,
+                'status'     => abs($selisih) <= 1 ? 'MATCH' : 'SELISIH',
+            ];
+        }
+
+        $totalSelisihCoa = round($totalNilaiStok - $totalSaldoCoa, 2);
+
+        // 2. Rekonsiliasi Kuantitas Batch vs Kartu Stok (DatStokLedger)
+        $batchAggQuery = DB::table('dat_stok_batch')
+            ->where('deleted_st', false)
+            ->selectRaw("gudang_id, barang_id, batch_no, COALESCE(grade_cd, 'NON-GRADE') as grade_cd, SUM(sisa_qty) as batch_qty")
+            ->groupBy('gudang_id', 'barang_id', 'batch_no', DB::raw("COALESCE(grade_cd, 'NON-GRADE')"));
+
+        $ledgerAggQuery = DB::table('dat_stok_ledger')
+            ->where('deleted_st', false)
+            ->selectRaw("gudang_id, barang_id, batch_no, COALESCE(grade_cd, 'NON-GRADE') as grade_cd, SUM(CASE WHEN tipe_transaksi_cd = 'IN' THEN qty ELSE -qty END) as ledger_qty")
+            ->groupBy('gudang_id', 'barang_id', 'batch_no', DB::raw("COALESCE(grade_cd, 'NON-GRADE')"));
+
+        if ($gudangId !== null) {
+            $batchAggQuery->where('gudang_id', $gudangId);
+            $ledgerAggQuery->where('gudang_id', $gudangId);
+        } elseif ($allowedGudangIds !== null) {
+            $ids = empty($allowedGudangIds) ? [-1] : $allowedGudangIds;
+            $batchAggQuery->whereIn('gudang_id', $ids);
+            $ledgerAggQuery->whereIn('gudang_id', $ids);
+        }
+
+        $combined = [];
+        foreach ($batchAggQuery->get() as $row) {
+            $key = $row->gudang_id . '|' . $row->barang_id . '|' . $row->batch_no . '|' . $row->grade_cd;
+            $combined[$key] = [
+                'gudang_id'  => (int) $row->gudang_id,
+                'barang_id'  => (int) $row->barang_id,
+                'batch_no'   => $row->batch_no,
+                'grade_cd'   => $row->grade_cd,
+                'batch_qty'  => (float) $row->batch_qty,
+                'ledger_qty' => 0.0,
+            ];
+        }
+
+        foreach ($ledgerAggQuery->get() as $row) {
+            $key = $row->gudang_id . '|' . $row->barang_id . '|' . $row->batch_no . '|' . $row->grade_cd;
+            if (!isset($combined[$key])) {
+                $combined[$key] = [
+                    'gudang_id'  => (int) $row->gudang_id,
+                    'barang_id'  => (int) $row->barang_id,
+                    'batch_no'   => $row->batch_no,
+                    'grade_cd'   => $row->grade_cd,
+                    'batch_qty'  => 0.0,
+                    'ledger_qty' => (float) $row->ledger_qty,
+                ];
+            } else {
+                $combined[$key]['ledger_qty'] = (float) $row->ledger_qty;
+            }
+        }
+
+        $discrepanciesRaw = [];
+        $gudangIds = [];
+        $barangIds = [];
+        foreach ($combined as $item) {
+            $diff = $item['batch_qty'] - $item['ledger_qty'];
+            if (abs($diff) > 0.0001) {
+                $item['selisih_qty'] = round($diff, 4);
+                $discrepanciesRaw[] = $item;
+                $gudangIds[$item['gudang_id']] = true;
+                $barangIds[$item['barang_id']] = true;
+            }
+        }
+
+        $gudangNames = !empty($gudangIds)
+            ? DB::table('mst_gudang')->whereIn('gudang_id', array_keys($gudangIds))->pluck('gudang_nm', 'gudang_id')
+            : collect();
+        $barangMap = !empty($barangIds)
+            ? MstBarang::with('satuanDasar')->whereIn('barang_id', array_keys($barangIds))->get()->keyBy('barang_id')
+            : collect();
+
+        $discrepancies = array_map(function ($item) use ($gudangNames, $barangMap) {
+            $barang = $barangMap->get($item['barang_id']);
+            return [
+                'gudang_id'   => $item['gudang_id'],
+                'gudang_nm'   => $gudangNames->get($item['gudang_id']) ?? '-',
+                'barang_id'   => $item['barang_id'],
+                'barang_cd'   => $barang?->barang_cd ?? '-',
+                'barang_nm'   => $barang?->barang_nm ?? '-',
+                'satuan_nm'   => $barang?->satuanDasar?->satuan_nm ?? 'Unit',
+                'batch_no'    => $item['batch_no'],
+                'grade_cd'    => $item['grade_cd'],
+                'batch_qty'   => round($item['batch_qty'], 4),
+                'ledger_qty'  => round($item['ledger_qty'], 4),
+                'selisih_qty' => $item['selisih_qty'],
+            ];
+        }, $discrepanciesRaw);
+
+        return [
+            'coa_reconciliation' => $coaReconciliation,
+            'coa_totals'         => [
+                'total_nilai_stok' => round($totalNilaiStok, 2),
+                'total_saldo_coa'  => round($totalSaldoCoa, 2),
+                'total_selisih'    => $totalSelisihCoa,
+            ],
+            'batch_ledger_discrepancies' => $discrepancies,
+            'summary' => [
+                'total_coa_selisih'             => $totalSelisihCoa,
+                'total_batch_discrepancy_count' => count($discrepancies),
+                'is_gudang_filtered'            => $gudangId !== null,
+            ],
+        ];
+    }
+
+    /**
+     * Pemetaan barang ke kode akun COA Persediaan untuk rekonsiliasi.
+     */
+    protected function resolveInventoryCoaKodeForReconciliation(
+        ?MstBarang $barang,
+        string $akunBaku,
+        string $akunPenolong,
+        string $akunWip,
+        string $akunFg
+    ): string {
+        if (!$barang) {
+            return $akunBaku;
+        }
+
+        $jenisCd = strtoupper(trim((string) ($barang->jenisBarang?->jenis_barang_cd ?? '')));
+        if ($jenisCd === 'WIP') {
+            return $akunWip;
+        }
+        if ($jenisCd === 'FG') {
+            return $akunFg;
+        }
+        if (in_array($jenisCd, ['BP', 'PACK', 'SUPP'], true)) {
+            return $akunPenolong;
+        }
+
+        $namaLower = strtolower((string) $barang->barang_nm);
+        if (
+            str_contains($namaLower, 'karton')
+            || str_contains($namaLower, 'plastik')
+            || str_contains($namaLower, 'bumbu')
+            || str_contains($namaLower, 'minyak')
+            || str_contains($namaLower, 'lakban')
+        ) {
+            return $akunPenolong;
+        }
+
+        return $akunBaku;
     }
 }
 

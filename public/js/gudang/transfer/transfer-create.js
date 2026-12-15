@@ -9,6 +9,7 @@ let availableBatches = [];
 let rowIndexCounter = 0;
 let currentCategoryFilter = 'ALL';
 let currentSearchQuery = '';
+let isTransferFormSubmitting = false;
 
 // State untuk Modal Picker
 let modalCategoryFilter = 'ALL';
@@ -19,7 +20,356 @@ document.addEventListener('DOMContentLoaded', function() {
     if (asalSelect && asalSelect.value) {
         fetchAvailableBatches(asalSelect.value);
     }
+
+    const tujuanSelect = document.getElementById('gudang_tujuan_id');
+    if (tujuanSelect) {
+        tujuanSelect.addEventListener('change', updateLiveSummary);
+    }
+
+    document.querySelectorAll('input[name="is_transit"]').forEach(radio => {
+        radio.addEventListener('change', updateLiveSummary);
+    });
+
+    updateLiveSummary();
+
+    const formTransfer = document.getElementById('formTransfer');
+    if (formTransfer) {
+        formTransfer.addEventListener('submit', function(e) {
+            if (isTransferFormSubmitting) {
+                e.preventDefault();
+                return false;
+            }
+
+            const validation = validateTransferForm();
+            if (!validation.isValid) {
+                e.preventDefault();
+
+                if (validation.errors.length === 1) {
+                    showTransferToast(validation.errors[0], 'error');
+                } else {
+                    showTransferToast({
+                        type: 'error',
+                        title: `Terdapat ${validation.errors.length} data yang perlu diperiksa:`,
+                        items: validation.errors,
+                        duration: 7000
+                    });
+                }
+
+                if (validation.errors.length > 1 || typeof window.showErpToast !== 'function') {
+                    showTransferFormAlert(validation.errors);
+                }
+
+                if (validation.firstErrorElement) {
+                    validation.firstErrorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try {
+                        validation.firstErrorElement.focus({ preventScroll: true });
+                    } catch (err) {
+                        try { validation.firstErrorElement.focus(); } catch (e2) {}
+                    }
+                }
+                return false;
+            }
+
+            setTransferSubmitLoading(true);
+            return true;
+        });
+    }
 });
+
+function resolveBatchGrade(batch) {
+    if (batch && batch.grade_cd !== undefined && batch.grade_cd !== null && String(batch.grade_cd).trim() !== '') {
+        const raw = String(batch.grade_cd).trim().toUpperCase();
+        if (raw === 'NON_GRADE' || raw === 'NON GRADE') return 'NON-GRADE';
+        return raw;
+    }
+    return 'NON-GRADE';
+}
+
+function getBatchCompositeKey(barangId, batchNo, gradeCd) {
+    return `${String(barangId || '').trim()}|${String(batchNo || '').trim()}|${String(gradeCd || 'NON-GRADE').trim().toUpperCase()}`;
+}
+
+function escapeHtmlAttr(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function showTransferToast(message, type = 'warning') {
+    if (typeof window.showErpToast !== 'function') return;
+
+    if (message && typeof message === 'object' && !Array.isArray(message)) {
+        window.showErpToast(message);
+        return;
+    }
+
+    const resolvedType = type || 'warning';
+    const title = resolvedType === 'error'
+        ? 'Terjadi Kesalahan'
+        : (resolvedType === 'success' ? 'Berhasil' : 'Perhatian');
+
+    if (Array.isArray(message)) {
+        window.showErpToast({
+            type: resolvedType,
+            title: `Terdapat ${message.length} data yang perlu diperiksa:`,
+            items: message,
+            duration: 7000
+        });
+        return;
+    }
+
+    window.showErpToast({
+        type: resolvedType,
+        title: title,
+        message: String(message || ''),
+        duration: 5000
+    });
+}
+
+function showTransferFormAlert(errorsOrMessage) {
+    const banner = document.getElementById('transferFormAlert') || document.getElementById('transferClientErrorBanner');
+    if (!banner) return;
+
+    if (Array.isArray(errorsOrMessage) && errorsOrMessage.length > 1) {
+        const itemsHtml = errorsOrMessage.map(err => `<li>${escapeHtmlAttr(err)}</li>`).join('');
+        banner.style.display = 'block';
+        banner.innerHTML = `
+            <div class="transfer-alert-heading">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="transfer-alert-icon" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <span>Mohon periksa kembali formulir transfer antar-gudang:</span>
+            </div>
+            <ul class="transfer-alert-list">${itemsHtml}</ul>
+        `;
+    } else {
+        const singleMsg = Array.isArray(errorsOrMessage) ? (errorsOrMessage[0] || '') : String(errorsOrMessage || '');
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="transfer-alert-icon" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+            <div class="transfer-alert-text">${escapeHtmlAttr(singleMsg)}</div>
+        `;
+    }
+}
+
+function clearTransferFieldError(el) {
+    if (!el || !el.classList) return;
+    el.classList.remove('is-invalid');
+}
+
+function applyTransferFieldError(el) {
+    if (!el || !el.classList) return;
+    el.classList.add('is-invalid');
+
+    if (el.dataset && el.dataset.transferClearBound !== '1') {
+        el.dataset.transferClearBound = '1';
+        const clearHandler = function () {
+            clearTransferFieldError(el);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+}
+
+function clearAllTransferValidationErrors() {
+    const banner = document.getElementById('transferFormAlert') || document.getElementById('transferClientErrorBanner');
+    if (banner) {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+    }
+    document.querySelectorAll('#formTransfer .is-invalid, .is-invalid').forEach(el => {
+        el.classList.remove('is-invalid');
+    });
+}
+
+function setTransferSubmitLoading(isLoading) {
+    const btn = document.getElementById('btnSubmitTransfer');
+    if (isLoading) {
+        isTransferFormSubmitting = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('is-loading');
+            if (!btn.dataset.originalHtml) {
+                btn.dataset.originalHtml = btn.innerHTML;
+            }
+            btn.innerHTML = `
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" style="animation: transferSpin 1s linear infinite; display: inline-block;" aria-hidden="true">
+                    <circle style="opacity: 0.25;" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path style="opacity: 0.75;" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Menyimpan &amp; Memproses...</span>
+            `;
+        }
+    } else {
+        isTransferFormSubmitting = false;
+        if (btn) {
+            btn.disabled = false;
+            btn.classList.remove('is-loading');
+            if (btn.dataset.originalHtml) {
+                btn.innerHTML = btn.dataset.originalHtml;
+            }
+        }
+    }
+}
+
+function showTransferValidationError(message, targetEl = null, type = 'warning') {
+    showTransferFormAlert(message);
+
+    const banner = document.getElementById('transferFormAlert') || document.getElementById('transferClientErrorBanner');
+    if (banner) {
+        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    if (targetEl) {
+        applyTransferFieldError(targetEl);
+    }
+
+    showTransferToast(message, type);
+}
+
+function clearTransferValidationError() {
+    clearAllTransferValidationErrors();
+}
+
+function getExistingCompositeKeys(excludeRowIdx = null) {
+    const keys = new Set();
+    const rows = document.querySelectorAll('#itemsBody tr');
+    rows.forEach(row => {
+        const rowId = row.id ? row.id.replace('itemRow_', '') : '';
+        if (excludeRowIdx !== null && String(rowId) === String(excludeRowIdx)) return;
+
+        const barangInput = row.querySelector('input[name*="[barang_id]"]');
+        const batchSelect = row.querySelector('.select-batch');
+        const gradeInput = row.querySelector('input[name*="[grade_cd]"]');
+
+        const barangId = barangInput ? barangInput.value : '';
+        const batchNo = batchSelect ? batchSelect.value : '';
+        const gradeCd = gradeInput && gradeInput.value ? gradeInput.value : 'NON-GRADE';
+
+        if (barangId && batchNo) {
+            keys.add(getBatchCompositeKey(barangId, batchNo, gradeCd));
+        }
+    });
+    return keys;
+}
+
+function validateTransferForm() {
+    clearAllTransferValidationErrors();
+
+    const errors = [];
+    let firstErrorElement = null;
+
+    function markError(el, message) {
+        if (el) {
+            applyTransferFieldError(el);
+            if (!firstErrorElement) {
+                firstErrorElement = el;
+            }
+        }
+        errors.push(message);
+    }
+
+    // 1. Validasi Gudang Asal
+    const asalSelect = document.getElementById('gudang_asal_id');
+    const asalVal = asalSelect ? String(asalSelect.value || '').trim() : '';
+    if (!asalVal) {
+        markError(asalSelect, 'Gudang Asal (Pengirim) wajib dipilih.');
+    }
+
+    // 2. Validasi Gudang Tujuan (wajib & tidak boleh sama dengan Gudang Asal)
+    const tujuanSelect = document.getElementById('gudang_tujuan_id');
+    const tujuanVal = tujuanSelect ? String(tujuanSelect.value || '').trim() : '';
+    if (!tujuanVal) {
+        markError(tujuanSelect, 'Gudang Tujuan (Penerima) wajib dipilih.');
+    } else if (asalVal && tujuanVal === asalVal) {
+        markError(tujuanSelect, 'Gudang Tujuan tidak boleh sama dengan Gudang Asal.');
+    }
+
+    // 3. Validasi Tanggal Mutasi
+    const tglInput = document.getElementById('transfer_tgl');
+    const tglVal = tglInput ? String(tglInput.value || '').trim() : '';
+    if (!tglVal) {
+        markError(tglInput, 'Tanggal Mutasi wajib diisi.');
+    }
+
+    // 4-6. Validasi Baris Item Transfer
+    const rows = document.querySelectorAll('#itemsBody tr');
+    const seenKeys = new Map();
+    let validItemCount = 0;
+
+    if (rows.length === 0) {
+        errors.push('Minimal harus ada 1 baris barang dengan barang dan batch terpilih.');
+    } else {
+        rows.forEach((row, idx) => {
+            const rowNum = idx + 1;
+            const barangSelect = row.querySelector('.select-barang');
+            const barangInput = row.querySelector('input[name*="[barang_id]"]');
+            const batchSelect = row.querySelector('.select-batch');
+            const gradeInput = row.querySelector('input[name*="[grade_cd]"]');
+            const qtyInput = row.querySelector('input[name*="[qty_transfer]"]');
+
+            const barangId = String((barangInput && barangInput.value) || (barangSelect && barangSelect.value) || '').trim();
+            const batchNo = batchSelect ? String(batchSelect.value || '').trim() : '';
+            const gradeCd = gradeInput && gradeInput.value ? String(gradeInput.value).trim() : 'NON-GRADE';
+
+            if (!barangId) {
+                markError(barangSelect || barangInput, `Baris #${rowNum}: Barang asal wajib dipilih.`);
+            }
+
+            if (!batchNo) {
+                markError(batchSelect, `Baris #${rowNum}: Nomor batch stok wajib dipilih.`);
+            }
+
+            if (barangId && batchNo) {
+                validItemCount++;
+                const key = getBatchCompositeKey(barangId, batchNo, gradeCd);
+                if (seenKeys.has(key)) {
+                    const firstRowNum = seenKeys.get(key);
+                    markError(
+                        batchSelect,
+                        `Baris #${rowNum}: Duplikasi batch ${batchNo} (Grade ${gradeCd}) dengan baris #${firstRowNum}. Gabungkan kuantitasnya dalam satu baris.`
+                    );
+                    if (barangSelect) applyTransferFieldError(barangSelect);
+                } else {
+                    seenKeys.set(key, rowNum);
+                }
+            }
+
+            const rawQty = qtyInput ? String(qtyInput.value || '').trim() : '';
+            const qty = parseFloat(rawQty);
+            if (!qtyInput || rawQty === '' || isNaN(qty) || qty <= 0) {
+                markError(qtyInput, `Baris #${rowNum}: Qty ditransfer wajib diisi angka lebih dari 0.`);
+            } else if (batchNo && batchSelect) {
+                const selectedOpt = batchSelect.options[batchSelect.selectedIndex];
+                const sisaAttr = selectedOpt ? selectedOpt.getAttribute('data-sisa') : null;
+                const sisaQty = sisaAttr !== null && sisaAttr !== '' ? parseFloat(sisaAttr) : parseFloat(qtyInput.max || '');
+                if (!isNaN(sisaQty) && qty > sisaQty) {
+                    markError(qtyInput, `Baris #${rowNum}: Qty ditransfer (${qty}) melebihi sisa stok batch (${sisaQty}).`);
+                }
+            }
+        });
+
+        if (validItemCount === 0 && errors.length === 0) {
+            errors.push('Minimal harus ada 1 baris item dengan barang dan batch terpilih.');
+        }
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors: errors,
+        firstErrorElement: firstErrorElement
+    };
+}
+
+function validateTransferRowsBeforeSubmit() {
+    const result = validateTransferForm();
+    return result.isValid ? null : result.errors[0];
+}
 
 /**
  * Pengelompokan Kategori Barang
@@ -95,10 +445,16 @@ function fetchAvailableBatches(gudangId) {
     const statusNotice = document.getElementById('batchLoadingNotice');
     if (statusNotice) statusNotice.style.display = 'inline-block';
 
-    fetch(`/gudang/transfer/batches?gudang_id=${gudangId}`)
+    const baseBatchesUrl = (window.transferConfig && window.transferConfig.batchesUrl)
+        ? window.transferConfig.batchesUrl
+        : '/gudang/transfer/batches';
+    const sep = baseBatchesUrl.includes('?') ? '&' : '?';
+
+    fetch(`${baseBatchesUrl}${sep}gudang_id=${encodeURIComponent(gudangId)}`)
         .then(res => res.json())
         .then(res => {
             if (res.status === 'success') {
+                clearTransferValidationError();
                 availableBatches = (res.data || []).map(b => {
                     b._catGroup = getCategoryGroup(b);
                     return b;
@@ -112,12 +468,12 @@ function fetchAvailableBatches(gudangId) {
                     addItemRow();
                 }
             } else {
-                alert('Gagal memuat daftar stok barang: ' + (res.message || ''));
+                showTransferValidationError('Gagal memuat daftar stok barang: ' + (res.message || ''), document.getElementById('gudang_asal_id'), 'error');
             }
         })
         .catch(err => {
             console.error(err);
-            alert('Terjadi kesalahan jaringan saat memuat daftar stok barang.');
+            showTransferValidationError('Terjadi kesalahan jaringan saat memuat daftar stok barang.', document.getElementById('gudang_asal_id'), 'error');
         })
         .finally(() => {
             if (statusNotice) statusNotice.style.display = 'none';
@@ -269,8 +625,8 @@ function refreshBarangDropdowns() {
 function addItemRow(preset = null) {
     const asalSelect = document.getElementById('gudang_asal_id');
     if (!asalSelect || !asalSelect.value) {
-        alert('Silakan pilih Gudang Asal terlebih dahulu.');
-        asalSelect.focus();
+        showTransferValidationError('Silakan pilih Gudang Asal terlebih dahulu.', asalSelect, 'warning');
+        if (asalSelect) asalSelect.focus();
         return;
     }
 
@@ -301,7 +657,7 @@ function addItemRow(preset = null) {
                 ${barangOptionsHtml}
             </select>
             <input type="hidden" name="items[${rowIdx}][barang_id]" id="barangId_${rowIdx}">
-            <input type="hidden" name="items[${rowIdx}][grade_cd]" id="gradeCd_${rowIdx}" value="A">
+            <input type="hidden" name="items[${rowIdx}][grade_cd]" id="gradeCd_${rowIdx}" value="">
         </td>
         <td style="width: 25%;">
             <select name="items[${rowIdx}][batch_no]" id="batchSelect_${rowIdx}" class="form-control select-batch" required onchange="onBatchSelected(this, ${rowIdx})">
@@ -310,7 +666,7 @@ function addItemRow(preset = null) {
             <div id="batchSubtext_${rowIdx}" class="batch-info-subtext"></div>
         </td>
         <td style="width: 13%; text-align: right;">
-            <span id="sisaDisplay_${rowIdx}" style="font-weight: 800; color: #0f766e; font-family: monospace; font-size: 0.9rem;">-</span>
+            <span id="sisaDisplay_${rowIdx}" style="font-weight: 800; color: #0f172a; font-family: monospace; font-size: 0.9rem;">-</span>
             <div id="satuanDisplay_${rowIdx}" style="font-size: 0.7rem; color: #64748b;"></div>
         </td>
         <td style="width: 16%;">
@@ -337,6 +693,8 @@ function addItemRow(preset = null) {
     if (preset) {
         applyPresetToRow(rowIdx, preset);
     }
+
+    updateLiveSummary();
 }
 
 /**
@@ -346,6 +704,7 @@ function onBarangSelected(selectEl, rowIdx) {
     const barangId = selectEl.value;
     const batchSelect = document.getElementById(`batchSelect_${rowIdx}`);
     const barangIdInput = document.getElementById(`barangId_${rowIdx}`);
+    const gradeCdInput = document.getElementById(`gradeCd_${rowIdx}`);
     const subtext = document.getElementById(`batchSubtext_${rowIdx}`);
 
     if (barangIdInput) barangIdInput.value = barangId;
@@ -354,6 +713,7 @@ function onBarangSelected(selectEl, rowIdx) {
 
     if (!barangId) {
         batchSelect.innerHTML = '<option value="">-- Pilih Batch Stok --</option>';
+        if (gradeCdInput) gradeCdInput.value = '';
         if (subtext) subtext.innerHTML = '';
         resetRowMetric(rowIdx);
         return;
@@ -369,18 +729,21 @@ function onBarangSelected(selectEl, rowIdx) {
         batches.forEach((b, idx) => {
             const sisa = parseFloat(b.sisa_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
             const satuan = b.barang && b.barang.satuan_dasar ? b.barang.satuan_dasar.satuan_nm : '';
-            const grade = b.grade_cd || 'A';
+            const grade = resolveBatchGrade(b);
+            const compositeKey = getBatchCompositeKey(b.barang_id, b.batch_no, grade);
+            const gradeLabel = grade === 'NON-GRADE' ? 'NON-GRADE' : `Grd ${grade}`;
             const isFifo = idx === 0 ? ' [FIFO Terlama]' : '';
             const exp = b.expired_tgl ? ` | Exp: ${formatTglSingkat(b.expired_tgl)}` : '';
 
-            optionsHtml += `<option value="${b.batch_no}" 
-                data-grade="${grade}" 
+            optionsHtml += `<option value="${escapeHtmlAttr(b.batch_no)}" 
+                data-composite-key="${escapeHtmlAttr(compositeKey)}"
+                data-grade="${escapeHtmlAttr(grade)}" 
                 data-sisa="${b.sisa_qty}" 
-                data-satuan="${satuan}"
-                data-tgl="${b.created_at || ''}"
-                data-exp="${b.expired_tgl || ''}"
+                data-satuan="${escapeHtmlAttr(satuan)}"
+                data-tgl="${escapeHtmlAttr(b.created_at || '')}"
+                data-exp="${escapeHtmlAttr(b.expired_tgl || '')}"
                 data-fifo="${idx === 0 ? '1' : '0'}">
-                ${b.batch_no} &bull; Grd ${grade} &bull; Sisa: ${sisa} ${satuan}${isFifo}${exp}
+                ${escapeHtmlAttr(b.batch_no)} &bull; ${escapeHtmlAttr(gradeLabel)} &bull; Sisa: ${sisa} ${escapeHtmlAttr(satuan)}${isFifo}${exp}
             </option>`;
         });
     }
@@ -401,6 +764,7 @@ function onBarangSelected(selectEl, rowIdx) {
  */
 function onBatchSelected(selectEl, rowIdx) {
     const selectedOpt = selectEl.options[selectEl.selectedIndex];
+    const barangIdInput = document.getElementById(`barangId_${rowIdx}`);
     const gradeCdInput = document.getElementById(`gradeCd_${rowIdx}`);
     const sisaDisplay = document.getElementById(`sisaDisplay_${rowIdx}`);
     const satuanDisplay = document.getElementById(`satuanDisplay_${rowIdx}`);
@@ -408,11 +772,26 @@ function onBatchSelected(selectEl, rowIdx) {
     const subtext = document.getElementById(`batchSubtext_${rowIdx}`);
 
     if (!selectedOpt || !selectedOpt.value) {
+        if (gradeCdInput) gradeCdInput.value = '';
         resetRowMetric(rowIdx);
         return;
     }
 
-    const grade = selectedOpt.getAttribute('data-grade') || 'A';
+    const grade = selectedOpt.getAttribute('data-grade') || 'NON-GRADE';
+    const barangId = barangIdInput ? barangIdInput.value : '';
+    const compositeKey = selectedOpt.getAttribute('data-composite-key') || getBatchCompositeKey(barangId, selectedOpt.value, grade);
+
+    const existingKeys = getExistingCompositeKeys(rowIdx);
+    if (existingKeys.has(compositeKey)) {
+        showTransferValidationError(`Batch ${selectedOpt.value} (Grade ${grade}) sudah dipilih pada baris lain. Gabungkan kuantitasnya pada baris tersebut.`);
+        selectEl.value = '';
+        if (gradeCdInput) gradeCdInput.value = '';
+        resetRowMetric(rowIdx);
+        return;
+    }
+
+    clearTransferValidationError();
+
     const sisa = parseFloat(selectedOpt.getAttribute('data-sisa') || 0);
     const satuan = selectedOpt.getAttribute('data-satuan') || '';
     const exp = selectedOpt.getAttribute('data-exp');
@@ -450,7 +829,8 @@ function applyMaxQty(rowIdx) {
     const qtyInput = document.getElementById(`qtyInput_${rowIdx}`);
     const batchSelect = document.getElementById(`batchSelect_${rowIdx}`);
     if (!batchSelect || !batchSelect.value) {
-        alert('Pilih batch stok terlebih dahulu.');
+        showTransferValidationError('Pilih batch stok terlebih dahulu.', batchSelect, 'warning');
+        if (batchSelect) batchSelect.focus();
         return;
     }
 
@@ -474,7 +854,7 @@ function onQtyChange(rowIdx) {
     const max = parseFloat(qtyInput.max || 0);
 
     if (max > 0 && val > max) {
-        alert(`Kuantitas transfer (${val}) melebihi sisa stok yang tersedia (${max})!`);
+        showTransferValidationError(`Kuantitas transfer (${val}) melebihi sisa stok yang tersedia (${max})!`, qtyInput, 'warning');
         qtyInput.value = max;
     }
 
@@ -517,15 +897,31 @@ function updateLiveSummary() {
         }
     });
 
-    const displayQty = document.getElementById('liveTotalQty');
-    const displayRows = document.getElementById('liveTotalRows');
+    const formattedQty = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    if (displayQty) {
-        displayQty.textContent = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-    }
-    if (displayRows) {
-        displayRows.textContent = totalRows;
-    }
+    const setEl = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+
+    setEl('liveTotalQty', formattedQty);
+    setEl('liveTotalRows', totalRows);
+    setEl('topLiveItemCount', `${totalRows} Item`);
+    setEl('topLiveQtyCount', formattedQty);
+    setEl('badgeItemCount', `(${totalRows} item)`);
+    setEl('summaryTotalItem', `${totalRows} Item`);
+    setEl('summaryTotalQty', formattedQty);
+
+    const transitChecked = document.querySelector('input[name="is_transit"]:checked');
+    const metodeLabel = (transitChecked && transitChecked.value === '1') ? 'Kirim (In-Transit)' : 'Langsung Diterima';
+    setEl('summaryMetode', metodeLabel);
+
+    const asalSelect = document.getElementById('gudang_asal_id');
+    const tujuanSelect = document.getElementById('gudang_tujuan_id');
+    const asalText = asalSelect && asalSelect.value ? asalSelect.options[asalSelect.selectedIndex].text.trim() : '';
+    const tujuanText = tujuanSelect && tujuanSelect.value ? tujuanSelect.options[tujuanSelect.selectedIndex].text.split(' - ')[0].trim() : '';
+    const ruteText = (asalText && tujuanText) ? `${asalText} -> ${tujuanText}` : '-';
+    setEl('summaryRute', ruteText);
 }
 
 function formatTglSingkat(isoStr) {
@@ -547,8 +943,8 @@ function formatTglSingkat(isoStr) {
 function openStokPickerModal() {
     const asalSelect = document.getElementById('gudang_asal_id');
     if (!asalSelect || !asalSelect.value) {
-        alert('Silakan pilih Gudang Asal terlebih dahulu.');
-        asalSelect.focus();
+        showTransferValidationError('Silakan pilih Gudang Asal terlebih dahulu.', asalSelect, 'warning');
+        if (asalSelect) asalSelect.focus();
         return;
     }
 
@@ -630,22 +1026,25 @@ function renderModalBatches() {
         const satuan = b.barang && b.barang.satuan_dasar ? b.barang.satuan_dasar.satuan_nm : 'Unit';
         const barangNm = b.barang ? b.barang.barang_nm : `Barang #${b.barang_id}`;
         const barangCd = b.barang ? b.barang.barang_cd : '-';
+        const grade = resolveBatchGrade(b);
+        const compositeKey = getBatchCompositeKey(b.barang_id, b.batch_no, grade);
         const exp = b.expired_tgl ? ` | Exp: ${formatTglSingkat(b.expired_tgl)}` : '';
 
         html += `
-            <tr data-batch-no="${b.batch_no}">
+            <tr data-composite-key="${escapeHtmlAttr(compositeKey)}" data-batch-no="${escapeHtmlAttr(b.batch_no)}" data-grade="${escapeHtmlAttr(grade)}">
                 <td style="text-align: center;">
-                    <input type="checkbox" class="modal-batch-checkbox" value="${b.batch_no}" 
+                    <input type="checkbox" class="modal-batch-checkbox" value="${escapeHtmlAttr(compositeKey)}" 
+                           data-composite-key="${escapeHtmlAttr(compositeKey)}"
                            data-idx="${idx}" onchange="onModalCheckboxChange(this, ${idx})">
                 </td>
                 <td>${getCategoryBadgeHtml(b._catGroup)}</td>
                 <td>
-                    <div style="font-weight: 700; color: #0f172a;">${barangNm}</div>
-                    <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">${barangCd}</div>
+                    <div style="font-weight: 700; color: #0f172a;">${escapeHtmlAttr(barangNm)}</div>
+                    <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">${escapeHtmlAttr(barangCd)}</div>
                 </td>
                 <td>
-                    <div style="font-family: monospace; font-weight: 800; color: #0f766e;">${b.batch_no}</div>
-                    <div style="font-size: 0.7rem; color: #64748b;">Grade: <strong>${b.grade_cd || 'A'}</strong>${exp}</div>
+                    <div style="font-family: monospace; font-weight: 800; color: #0f172a;">${escapeHtmlAttr(b.batch_no)}</div>
+                    <div style="font-size: 0.7rem; color: #64748b;">Grade: <strong>${escapeHtmlAttr(grade)}</strong>${exp}</div>
                 </td>
                 <td style="text-align: right;">
                     <div style="font-family: monospace; font-weight: 800; color: #047857;">${sisaFormatted}</div>
@@ -724,9 +1123,12 @@ function updateModalSelectedCounter() {
 function confirmModalSelection() {
     const checkedBoxes = document.querySelectorAll('#modalBatchesBody .modal-batch-checkbox:checked');
     if (checkedBoxes.length === 0) {
-        alert('Silakan centang minimal 1 nomor batch.');
+        showTransferValidationError('Silakan centang minimal 1 nomor batch dari katalog stok.');
+        closeStokPickerModal();
         return;
     }
+
+    clearTransferValidationError();
 
     // Cek baris kosong pertama di tabel utama untuk di-reuse
     const existingRows = document.querySelectorAll('#itemsBody tr');
@@ -739,11 +1141,23 @@ function confirmModalSelection() {
         }
     }
 
+    const existingKeys = getExistingCompositeKeys();
+    const skippedDuplicates = [];
+
     checkedBoxes.forEach(cb => {
         const row = cb.closest('tr');
-        const batchNo = cb.value;
-        const batchObj = availableBatches.find(b => b.batch_no === batchNo);
+        const compositeKey = cb.getAttribute('data-composite-key') || cb.value;
+        const batchObj = availableBatches.find(
+            b => getBatchCompositeKey(b.barang_id, b.batch_no, resolveBatchGrade(b)) === compositeKey
+        );
         if (!batchObj) return;
+
+        const grade = resolveBatchGrade(batchObj);
+        if (existingKeys.has(compositeKey)) {
+            skippedDuplicates.push(`${batchObj.batch_no} (${grade})`);
+            return;
+        }
+        existingKeys.add(compositeKey);
 
         const qtyInput = row.querySelector('input[type="number"]');
         const qtyVal = qtyInput && parseFloat(qtyInput.value) > 0 ? parseFloat(qtyInput.value) : parseFloat(batchObj.sisa_qty || 0);
@@ -751,7 +1165,7 @@ function confirmModalSelection() {
         const preset = {
             barang_id: batchObj.barang_id,
             batch_no: batchObj.batch_no,
-            grade_cd: batchObj.grade_cd || 'A',
+            grade_cd: grade,
             qty_transfer: qtyVal
         };
 
@@ -765,6 +1179,10 @@ function confirmModalSelection() {
 
     closeStokPickerModal();
     updateLiveSummary();
+
+    if (skippedDuplicates.length > 0) {
+        showTransferValidationError(`Batch berikut dilewati karena sudah ada di daftar transfer: ${skippedDuplicates.join(', ')}`);
+    }
 }
 
 /**
@@ -779,7 +1197,15 @@ function applyPresetToRow(rowIdx, preset) {
 
     const batchSelect = document.getElementById(`batchSelect_${rowIdx}`);
     if (batchSelect) {
-        batchSelect.value = preset.batch_no;
+        const targetKey = getBatchCompositeKey(preset.barang_id, preset.batch_no, preset.grade_cd);
+        const matchingOption = Array.from(batchSelect.options).find(
+            opt => opt.getAttribute('data-composite-key') === targetKey
+        );
+        if (matchingOption) {
+            matchingOption.selected = true;
+        } else {
+            batchSelect.value = preset.batch_no;
+        }
         onBatchSelected(batchSelect, rowIdx);
     }
 

@@ -1,6 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Input Retur Pembelian - ERP PT Mirasa')
+@php
+    $isEdit = $isEdit ?? false;
+@endphp
+
+@section('title', $isEdit ? "Edit Retur Pembelian #{$retur->retur_no} - ERP PT Mirasa" : 'Input Retur Pembelian - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/retur/retur-create.css') }}?v={{ file_exists(public_path('css/gudang/retur/retur-create.css')) ? filemtime(public_path('css/gudang/retur/retur-create.css')) : time() }}">
@@ -14,8 +18,11 @@
         'KEMASAN' => $barangList->where('kategori_kelompok', 'KEMASAN')->count(),
     ];
 
-    $activeSupplierId = old('supplier_id', $selectedPo?->supplier_id);
+    $activeSupplierId = old('supplier_id', $isEdit ? $retur->supplier_id : $selectedPo?->supplier_id);
     $activeSupplier = $activeSupplierId ? $supplierList->firstWhere('supplier_id', $activeSupplierId) : null;
+    $defaultSourceType = old('source_type', $isEdit ? ($retur->po_id ? 'PO' : 'NON_PO') : 'PO');
+    $defaultTindakanCd = old('tindakan_cd', $isEdit ? $retur->tindakan_cd : 'REPLACE');
+    $defaultReturTgl = old('retur_tgl', $isEdit && $retur->retur_tgl ? ($retur->retur_tgl instanceof \Carbon\CarbonInterface ? $retur->retur_tgl->format('Y-m-d') : date('Y-m-d', strtotime((string) $retur->retur_tgl))) : date('Y-m-d'));
 @endphp
 
 @section('content')
@@ -25,24 +32,28 @@
         <a href="{{ route('gudang.retur.index') }}">Gudang &amp; Logistik</a>
         <span class="breadcrumb-separator">/</span>
         <a href="{{ route('gudang.retur.index') }}">Retur Pembelian</a>
+        @if ($isEdit)
+            <span class="breadcrumb-separator">/</span>
+            <a href="{{ route('gudang.retur.show', $retur->retur_id) }}">{{ $retur->retur_no }}</a>
+        @endif
         <span class="breadcrumb-separator">/</span>
-        <span class="breadcrumb-current">Baru</span>
+        <span class="breadcrumb-current">{{ $isEdit ? 'Edit' : 'Baru' }}</span>
     </nav>
 
     {{-- 2. HEADER BAR --}}
     <div class="po-header-bar">
         <div class="po-header-info">
             <div class="po-header-title">
-                <a href="{{ route('gudang.retur.index') }}"
+                <a href="{{ $isEdit ? route('gudang.retur.show', $retur->retur_id) : route('gudang.retur.index') }}"
                    class="po-back-link"
-                   aria-label="Kembali ke daftar retur pembelian">
+                   aria-label="{{ $isEdit ? 'Kembali ke detail retur pembelian' : 'Kembali ke daftar retur pembelian' }}">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                     </svg>
                 </a>
-                <h1>Input Retur Pembelian</h1>
-                <span class="po-pill-badge">Retur Outbound</span>
-                <span class="po-pill-badge po-pill-code" title="Estimasi Nomor Dokumen Retur">{{ $nextReturNo }}</span>
+                <h1>{{ $isEdit ? "Edit Retur Pembelian #{$retur->retur_no}" : 'Input Retur Pembelian' }}</h1>
+                <span class="po-pill-badge">{{ $isEdit ? 'Mode Edit' : 'Retur Outbound' }}</span>
+                <span class="po-pill-badge po-pill-code" title="Nomor Dokumen Retur">{{ $nextReturNo }}</span>
                 <span id="returDraftBadge" class="retur-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
                     <span class="retur-draft-dot" aria-hidden="true"></span>
                     <span>Draft Tersimpan</span>
@@ -93,11 +104,14 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('gudang.retur.store') }}" id="returForm" enctype="multipart/form-data" novalidate>
+    <form method="POST" action="{{ $isEdit ? route('gudang.retur.update', $retur->retur_id) : route('gudang.retur.store') }}" id="returForm" enctype="multipart/form-data" novalidate>
         @csrf
-        <input type="hidden" name="ppn_persen" id="ppnPersenInput" value="{{ old('ppn_persen', 0) }}">
-        <input type="hidden" name="pph_jenis" id="pphJenisInput" value="{{ old('pph_jenis', '') }}">
-        <input type="hidden" name="pph_persen" id="pphPersenInput" value="{{ old('pph_persen', 0) }}">
+        @if ($isEdit)
+            @method('PUT')
+        @endif
+        <input type="hidden" name="ppn_persen" id="ppnPersenInput" value="{{ old('ppn_persen', $isEdit ? ($retur->ppn_persen ?? 0) : 0) }}">
+        <input type="hidden" name="pph_jenis" id="pphJenisInput" value="{{ old('pph_jenis', $isEdit ? ($retur->pph_jenis ?? '') : '') }}">
+        <input type="hidden" name="pph_persen" id="pphPersenInput" value="{{ old('pph_persen', $isEdit ? ($retur->pph_persen ?? 0) : 0) }}">
 
         {{-- 3. TOOLBAR CARD: PARAMETER DOKUMEN RETUR --}}
         <div class="po-toolbar-card">
@@ -112,27 +126,27 @@
                 {{-- Radio Pills: Sumber Asal & Tindakan Retur --}}
                 <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
                     <div class="retur-pill-group" title="Sumber Dokumen Asal">
-                        <label class="retur-pill-label {{ old('source_type', 'PO') === 'PO' ? 'active' : '' }}" id="pillSourcePo">
-                            <input type="radio" name="source_type" value="PO" {{ old('source_type', 'PO') === 'PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
+                        <label class="retur-pill-label {{ $defaultSourceType === 'PO' ? 'active' : '' }}" id="pillSourcePo">
+                            <input type="radio" name="source_type" value="PO" {{ $defaultSourceType === 'PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
                             <span>Dari PO Terkait</span>
                         </label>
-                        <label class="retur-pill-label {{ old('source_type') === 'NON_PO' ? 'active' : '' }}" id="pillSourceNonPo">
-                            <input type="radio" name="source_type" value="NON_PO" {{ old('source_type') === 'NON_PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
+                        <label class="retur-pill-label {{ $defaultSourceType === 'NON_PO' ? 'active' : '' }}" id="pillSourceNonPo">
+                            <input type="radio" name="source_type" value="NON_PO" {{ $defaultSourceType === 'NON_PO' ? 'checked' : '' }} onchange="onSourceTypeChanged()">
                             <span>Non-PO (Bebas)</span>
                         </label>
                     </div>
 
                     <div class="retur-pill-group" title="Kesepakatan Penanganan Retur">
-                        <label class="retur-pill-label {{ old('tindakan_cd', 'REPLACE') === 'REPLACE' ? 'active-success' : '' }}" id="pillTindakanReplace">
-                            <input type="radio" name="tindakan_cd" value="REPLACE" {{ old('tindakan_cd', 'REPLACE') === 'REPLACE' ? 'checked' : '' }} onchange="onTindakanChanged()">
+                        <label class="retur-pill-label {{ $defaultTindakanCd === 'REPLACE' ? 'active-success' : '' }}" id="pillTindakanReplace">
+                            <input type="radio" name="tindakan_cd" value="REPLACE" {{ $defaultTindakanCd === 'REPLACE' ? 'checked' : '' }} onchange="onTindakanChanged()">
                             <span>Kirim Ulang (Replace)</span>
                         </label>
-                        <label class="retur-pill-label {{ old('tindakan_cd') === 'CREDIT_NOTE' ? 'active-amber' : '' }}" id="pillTindakanCredit">
-                            <input type="radio" name="tindakan_cd" value="CREDIT_NOTE" {{ old('tindakan_cd') === 'CREDIT_NOTE' ? 'checked' : '' }} onchange="onTindakanChanged()">
+                        <label class="retur-pill-label {{ $defaultTindakanCd === 'CREDIT_NOTE' ? 'active-amber' : '' }}" id="pillTindakanCredit">
+                            <input type="radio" name="tindakan_cd" value="CREDIT_NOTE" {{ $defaultTindakanCd === 'CREDIT_NOTE' ? 'checked' : '' }} onchange="onTindakanChanged()">
                             <span>Potong Tagihan (Credit Note)</span>
                         </label>
-                        <label class="retur-pill-label {{ old('tindakan_cd') === 'REFUND_TUNAI' ? 'active-slate' : '' }}" id="pillTindakanRefund">
-                            <input type="radio" name="tindakan_cd" value="REFUND_TUNAI" {{ old('tindakan_cd') === 'REFUND_TUNAI' ? 'checked' : '' }} onchange="onTindakanChanged()">
+                        <label class="retur-pill-label {{ $defaultTindakanCd === 'REFUND_TUNAI' ? 'active-slate' : '' }}" id="pillTindakanRefund">
+                            <input type="radio" name="tindakan_cd" value="REFUND_TUNAI" {{ $defaultTindakanCd === 'REFUND_TUNAI' ? 'checked' : '' }} onchange="onTindakanChanged()">
                             <span>Refund Tunai / Transfer</span>
                         </label>
                     </div>
@@ -147,7 +161,7 @@
                         <label id="lblSupplierHeader" for="supplier_search_input" class="po-field-label" style="margin-bottom: 0;">
                             Mitra Supplier <span style="color:#dc2626;">*</span>
                         </label>
-                        <a href="javascript:void(0)" onclick="openSupplierModal()"
+                        <a href="javascript:void(0)" id="btnOpenSupplierModalLink" onclick="openSupplierModal()"
                             style="font-size: 0.7rem; color: #0284c7; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.2rem;"
                             title="Buka Daftar Master Supplier">
                             <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -173,7 +187,8 @@
                                 <span id="disp_sup_contact" style="display: none;"></span>
                             </div>
                         </div>
-                        <button type="button" onclick="clearSelectedSupplier()" class="btn btn-sm"
+                        <span id="supplierLockBadge" class="rt-lock-badge" style="display: none;">Terkunci dari PO</span>
+                        <button type="button" id="btnChangeSupplier" onclick="clearSelectedSupplier()" class="btn btn-sm"
                             style="background: #ffffff; border: 1px solid #86efac; color: #15803d; font-size: 0.675rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
                             Ganti
                         </button>
@@ -261,6 +276,7 @@
                                 </option>
                             @endforeach
                         </select>
+                        <input type="hidden" id="gudang_id_locked_hidden" value="" disabled>
                     @endif
                 </div>
 
@@ -271,7 +287,7 @@
                             <label for="retur_tgl" class="po-field-label">
                                 Tgl Retur <span style="color:#dc2626;">*</span>
                             </label>
-                            <input type="date" id="retur_tgl" name="retur_tgl" value="{{ old('retur_tgl', date('Y-m-d')) }}" class="form-control po-field-input" required>
+                            <input type="date" id="retur_tgl" name="retur_tgl" value="{{ $defaultReturTgl }}" class="form-control po-field-input" required>
                         </div>
                         <div>
                             <label for="suratjalan_supplier_no" class="po-field-label">
@@ -299,7 +315,7 @@
                     <span style="font-size: 0.725rem; color: #64748b;" id="badgeItemCount">(0 item)</span>
 
                     {{-- Category Segmented Filter --}}
-                    <div class="category-segmented-control" role="group" aria-label="Filter Kategori Barang">
+                    <div id="returCategoryFilterGroup" class="category-segmented-control" role="group" aria-label="Filter Kategori Barang">
                         <button type="button" class="category-segment-btn active" data-category="ALL" onclick="filterBarangCategory('ALL', this)">
                             <span>Semua</span>
                             <span class="category-segment-count">{{ $categoryCounts['ALL'] }}</span>
@@ -333,7 +349,7 @@
                 </div>
 
                 <div style="display: flex; gap: 0.4rem; align-items: center;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="addRow()" style="background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 600; font-size: 0.75rem; border-radius: 6px; padding: 0.3rem 0.7rem;">
+                    <button type="button" id="btnAddRowHeader" class="btn btn-secondary btn-sm" onclick="addRow()" style="background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 600; font-size: 0.75rem; border-radius: 6px; padding: 0.3rem 0.7rem;">
                         + Baris Kosong
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm btn-reset-table" onclick="resetReturPage()" style="background: #ffffff; border: 1px solid #cbd5e1; color: #64748b; font-weight: 600; font-size: 0.75rem; border-radius: 6px; padding: 0.3rem 0.7rem;" title="Reset seluruh formulir dan tabel item">
@@ -353,7 +369,6 @@
                             <th style="width: 75px; text-align: center;">Satuan</th>
                             <th style="width: 125px; text-align: right;">Harga (Rp)</th>
                             <th style="width: 135px; text-align: right;">Subtotal (Rp)</th>
-                            <th style="min-width: 210px;">Alasan Cacat / Catatan <span style="color:#dc2626;">*</span></th>
                             <th style="width: 45px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
@@ -371,14 +386,14 @@
                             <td style="text-align: right; padding: 0.65rem 0.85rem; font-size: 0.95rem; color: #0f172a; font-family: monospace;">
                                 <span id="totalNominalText">Rp 0</span>
                             </td>
-                            <td colspan="2"></td>
+                            <td></td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
 
-            <div style="padding: 0.65rem 1.15rem; background: #ffffff; border-top: 1px solid #f1f5f9;">
-                <button type="button" class="btn-add-row-wide" onclick="addRow()">
+            <div id="addRowWideWrapper" style="padding: 0.65rem 1.15rem; background: #ffffff; border-top: 1px solid #f1f5f9;">
+                <button type="button" id="btnAddRowWide" class="btn-add-row-wide" onclick="addRow()">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
                     </svg>
@@ -391,11 +406,12 @@
         <div class="po-bottom-grid">
             <div class="po-notes-card">
                 <label for="alasan_txt" class="po-field-label">
-                    Alasan Umum Retur / Catatan Memo Lapangan
+                    Alasan Retur / Penolakan <span style="color:#dc2626;">*</span>
                 </label>
-                <textarea name="alasan_txt" id="alasan_txt" rows="4" class="form-control"
-                    placeholder="Tuliskan catatan kondisi barang, alasan pengembalian, atau instruksi pengiriman ulang..."
-                    style="border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.8125rem; padding: 0.6rem 0.75rem; width: 100%; box-sizing: border-box;">{{ old('alasan_txt') }}</textarea>
+                <div id="returReasonChips" class="rt-reason-chips" aria-label="Saran cepat alasan retur"></div>
+                <textarea name="alasan_txt" id="alasan_txt" rows="4" class="form-control" required
+                    placeholder="Tuliskan alasan retur / penolakan barang atau instruksi penanganan..."
+                    style="border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.8125rem; padding: 0.6rem 0.75rem; width: 100%; box-sizing: border-box;">{{ old('alasan_txt', $isEdit ? ($retur->alasan_txt ?? '') : '') }}</textarea>
 
                 <div class="retur-lampiran-box">
                     <div class="retur-lampiran-header">
@@ -404,6 +420,11 @@
                         </label>
                         <span class="retur-lampiran-hint">JPG, JPEG, PNG, WEBP, atau PDF (Maks. 5 MB)</span>
                     </div>
+                    @if ($isEdit && !empty($retur->lampiran_path))
+                        <div class="retur-lampiran-existing" style="font-size: 0.75rem; color: #475569; margin-bottom: 0.35rem;">
+                            Lampiran saat ini: <strong>{{ basename($retur->lampiran_path) }}</strong> (biarkan kosong jika tidak ingin mengganti)
+                        </div>
+                    @endif
                     <input type="file"
                         name="lampiran"
                         id="lampiranInput"
@@ -457,14 +478,14 @@
                 </div>
 
                 <div class="po-action-bar">
-                    <a href="{{ route('gudang.retur.index') }}" class="btn-dock-cancel">
+                    <a href="{{ $isEdit ? route('gudang.retur.show', $retur->retur_id) : route('gudang.retur.index') }}" class="btn-dock-cancel">
                         Batal
                     </a>
                     <button type="submit" id="btnSubmitRetur" class="btn-dock-submit">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
                         </svg>
-                        <span>Terbitkan Dokumen Retur</span>
+                        <span>{{ $isEdit ? 'Simpan Perubahan Retur' : 'Terbitkan Dokumen Retur' }}</span>
                     </button>
                 </div>
             </div>
@@ -474,20 +495,14 @@
     @include('gudang.retur.partials.modal-supplier-retur')
     @include('gudang.retur.partials.modal-confirm-retur')
     @include('gudang.retur.partials.modal-supplier-stock-retur')
-
-    <datalist id="alasanRejectSuggestions">
-        <option value="Singkong Busuk / Basah"></option>
-        <option value="Berserat / Keras (Gagal Goreng)"></option>
-        <option value="Kualitas / Grade Tidak Sesuai"></option>
-        <option value="Kemasan Rusak / Bocor"></option>
-        <option value="Kadaluarsa / Expired"></option>
-        <option value="Barang Salah Kirim"></option>
-    </datalist>
 </div>
 
 @push('scripts')
     <script>
         window.returConfig = {
+            isEdit: {{ $isEdit ? 'true' : 'false' }},
+            editReturId: {{ $isEdit ? (int) $retur->retur_id : 'null' }},
+            editData: @json($editReturData ?? null),
             masterBarang: @json($barangList),
             suppliers: @json($suppliersJson),
             activeSupplierId: @json($activeSupplierId ? (int) $activeSupplierId : null),

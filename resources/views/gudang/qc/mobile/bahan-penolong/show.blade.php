@@ -114,6 +114,9 @@
         <div class="bp-hero-badges">
             <span class="bp-pill bp-pill-commodity {{ $commodityClass }}">{{ $commodityLabel }}</span>
             <span class="bp-pill bp-pill-doc font-mono">{{ $docCode }}</span>
+            @if (!empty($qc->retur))
+                <span class="bp-pill" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">Pengganti Retur: {{ $qc->retur->retur_no }}</span>
+            @endif
         </div>
 
         <div class="bp-hero-title-row">

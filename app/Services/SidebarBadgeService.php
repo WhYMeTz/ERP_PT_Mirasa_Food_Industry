@@ -51,6 +51,8 @@ class SidebarBadgeService
                     'po_id'        => !empty($ticket['po_id']) ? (int) $ticket['po_id'] : null,
                     'qc_no'        => $ticket['qc_no'] ?? '-',
                     'po_no'        => $ticket['po_no'] ?? 'Non-PO',
+                    'retur_id'     => !empty($ticket['retur_id']) ? (int) $ticket['retur_id'] : null,
+                    'retur_no'     => $ticket['retur_no'] ?? null,
                     'sj_no'        => $ticket['surat_jalan_supplier'] ?? null,
                     'tgl'          => $ticket['tgl_periksa'] ?? '-',
                     'tgl_raw'      => $ticket['tgl_periksa_raw'] ?? '',
@@ -67,7 +69,7 @@ class SidebarBadgeService
 
         $qcPoIds = $qcTickets->pluck('po_id')->filter()->unique()->values()->all();
 
-        $poQuery = DatPoHdr::with(['supplier', 'gudang', 'details.barang.satuanDasar'])
+        $poQuery = DatPoHdr::with(['supplier', 'gudang', 'details.barang.satuanDasar', 'returs.details'])
             ->where('deleted_st', false)
             ->whereIn('status_cd', ['APPROVED', 'OPEN', 'ORDERED', 'PARTIAL']);
 
@@ -121,22 +123,57 @@ class SidebarBadgeService
                     fn ($d) => !$d->deleted_st && (float) $d->terima_qty > 0.0001
                 );
 
+                $activeReturs = $po->returs
+                    ->filter(fn ($r) => !$r->deleted_st && strtoupper((string) $r->status_cd) !== 'CANCELLED')
+                    ->values();
+
+                $returCount = $activeReturs->count();
+                $hasRetur = $returCount > 0;
+                $returNos = $activeReturs->pluck('retur_no')->filter()->implode(', ');
+
+                $openReplaceReturs = $activeReturs->filter(function ($r) {
+                    return strtoupper((string) $r->tindakan_cd) === 'REPLACE'
+                        && in_array(strtoupper((string) ($r->replace_status ?? '')), ['OPEN', 'PARTIAL'], true);
+                })->values();
+
+                $openReplaceQty = 0.0;
+                foreach ($openReplaceReturs as $ret) {
+                    foreach ($ret->details as $rd) {
+                        if ($rd->deleted_st) {
+                            continue;
+                        }
+                        $openReplaceQty += max(0.0, (float) $rd->retur_qty - (float) ($rd->replace_qty_received ?? 0));
+                    }
+                }
+                $openReplaceQty = round($openReplaceQty, 4);
+
+                $openReplaceReturId = $openReplaceReturs->isNotEmpty()
+                    ? (int) $openReplaceReturs->first()->retur_id
+                    : null;
+                $openReplaceReturNos = $openReplaceReturs->pluck('retur_no')->filter()->implode(', ');
+
                 return [
-                    'type'         => 'PO',
-                    'qc_id'        => null,
-                    'po_id'        => (int) $po->po_id,
-                    'qc_no'        => null,
-                    'po_no'        => $po->po_no ?? '-',
-                    'sj_no'        => null,
-                    'tgl'          => $po->po_tgl ? Carbon::parse($po->po_tgl)->format('d/m/Y') : '-',
-                    'tgl_raw'      => $po->po_tgl ? Carbon::parse($po->po_tgl)->format('Y-m-d') : '',
-                    'supplier_nm'  => $po->supplier?->supplier_nm ?? '-',
-                    'gudang_id'    => !empty($po->gudang_id) ? (int) $po->gudang_id : null,
-                    'gudang_nm'    => $po->gudang?->gudang_nm ?? '-',
-                    'item_summary' => $itemSummary !== '' ? $itemSummary : '-',
-                    'sisa_qty'     => $sisaQty,
-                    'satuan'       => $satuan,
-                    'is_parsial'   => $po->status_cd === 'PARTIAL' || $hasReceivedAny,
+                    'type'                   => 'PO',
+                    'qc_id'                  => null,
+                    'po_id'                  => (int) $po->po_id,
+                    'qc_no'                  => null,
+                    'po_no'                  => $po->po_no ?? '-',
+                    'sj_no'                  => null,
+                    'tgl'                    => $po->po_tgl ? Carbon::parse($po->po_tgl)->format('d/m/Y') : '-',
+                    'tgl_raw'                => $po->po_tgl ? Carbon::parse($po->po_tgl)->format('Y-m-d') : '',
+                    'supplier_nm'            => $po->supplier?->supplier_nm ?? '-',
+                    'gudang_id'              => !empty($po->gudang_id) ? (int) $po->gudang_id : null,
+                    'gudang_nm'              => $po->gudang?->gudang_nm ?? '-',
+                    'item_summary'           => $itemSummary !== '' ? $itemSummary : '-',
+                    'sisa_qty'               => $sisaQty,
+                    'satuan'                 => $satuan,
+                    'is_parsial'             => $po->status_cd === 'PARTIAL' || $hasReceivedAny,
+                    'has_retur'              => $hasRetur,
+                    'retur_count'            => $returCount,
+                    'open_replace_qty'       => $openReplaceQty,
+                    'open_replace_retur_id'  => $openReplaceReturId,
+                    'open_replace_retur_nos' => $openReplaceReturNos,
+                    'retur_nos'              => $returNos,
                 ];
             })
             ->filter()

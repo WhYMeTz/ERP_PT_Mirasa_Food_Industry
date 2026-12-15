@@ -88,6 +88,9 @@
 
                 {{-- Baris 2: Parameter Mutu Ringkas / Quick Insights --}}
                 <div class="qc-card-insights">
+                    @if (!empty($qc->retur))
+                        <span class="insight-pill insight-warning">Pengganti Retur: {{ $qc->retur->retur_no }}</span>
+                    @endif
                     @if ($kat === 'SINGKONG')
                         @php
                             $grade = $cardItemDtl?->grade_cd ?? 'A';

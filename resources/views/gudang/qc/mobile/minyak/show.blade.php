@@ -88,6 +88,10 @@
                     FFA {{ number_format($ffaQc, 2) }}%
                 </span>
             @endif
+
+            @if (!empty($qc->retur))
+                <span class="mk-pill" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">Pengganti Retur: {{ $qc->retur->retur_no }}</span>
+            @endif
         </div>
 
         <div class="mk-hero-title-row">

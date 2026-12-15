@@ -1,10 +1,10 @@
 /* =========================================================================
- * ERP PT MIRASA - BERITA ACARA PENOLAKAN / RETUR BARANG
+ * ERP PT MIRASA - BERITA ACARA PENOLAKAN BARANG (STANDAR RESMI HACCP)
  * Print-Ready A4 Enterprise Layout
  * ========================================================================= */
 
 .ba-wrapper {
-    max-width: 850px;
+    max-width: 820px;
     margin: 0 auto;
     padding-bottom: 3rem;
 }
@@ -26,6 +26,17 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+.ba-toolbar-divider {
+    font-size: 0.875rem;
+    color: #cbd5e1;
+}
+
+.ba-toolbar-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #0f172a;
 }
 
 .ba-btn-back {
@@ -65,12 +76,13 @@
     position: relative;
     overflow: hidden;
     background: #ffffff;
-    border: 1.5px solid #000000;
-    padding: 2.25rem 2.5rem;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    padding: 2.5rem 2.75rem;
     font-family: 'Times New Roman', Times, serif;
     color: #000000;
     line-height: 1.5;
-    font-size: 10.5pt;
+    font-size: 11pt;
 }
 
 .ba-void-watermark {
@@ -95,100 +107,83 @@
     print-color-adjust: exact;
 }
 
+/* Kop Surat Resmi */
 .ba-kop-table {
     width: 100%;
     border-collapse: collapse;
-    border: 1.5px solid #000000;
-    margin-bottom: 2rem;
+    border: 1px solid #000000;
+    margin-bottom: 1.75rem;
+}
+
+.ba-kop-table td {
+    border: 1px solid #000000;
 }
 
 .ba-kop-logo-cell {
-    width: 130px;
+    width: 125px;
     text-align: center;
     vertical-align: middle;
-    padding: 0.6rem 0.5rem;
-    border: 1.5px solid #000000;
+    padding: 0.5rem 0.45rem;
 }
 
 .ba-kop-logo {
-    width: 72px;
-    height: 72px;
+    width: 68px;
+    height: 68px;
     object-fit: contain;
     display: block;
     margin: 0 auto;
 }
 
 .ba-kop-tagline {
-    font-family: Arial, sans-serif;
-    font-size: 8pt;
-    font-weight: 800;
-    color: #0f172a;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #000000;
     margin-top: 4px;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
 }
 
-.ba-kop-title-cell {
+.ba-kop-company-cell {
     text-align: center;
     vertical-align: middle;
-    padding: 0.5rem 1rem;
-    border: 1.5px solid #000000;
-}
-
-.ba-kop-company {
-    font-family: Arial, sans-serif;
-    font-size: 14pt;
-    font-weight: 900;
-    letter-spacing: 0.5px;
-    color: #000000;
-}
-
-.ba-kop-form-name {
-    font-family: Arial, sans-serif;
+    padding: 0.45rem 0.75rem;
     font-size: 13pt;
-    font-weight: 800;
-    margin-top: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
     color: #000000;
 }
 
-.ba-kop-doc-cell {
-    width: 250px;
-    vertical-align: top;
-    padding: 0;
-    border: 1.5px solid #000000;
-    font-family: Arial, sans-serif;
+.ba-kop-form-cell {
+    text-align: center;
+    vertical-align: middle;
+    padding: 0.5rem 0.75rem;
+    font-size: 11.5pt;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #000000;
+}
+
+.ba-kop-doc-row {
+    width: 245px;
+    padding: 3px 8px;
     font-size: 8.5pt;
+    line-height: 1.3;
+    vertical-align: middle;
+    color: #000000;
 }
 
-.ba-kop-doc-inner {
-    width: 100%;
-    border-collapse: collapse;
-    border: none;
-}
-
-.ba-kop-doc-inner tr {
-    border-bottom: 1px solid #000000;
-}
-
-.ba-kop-doc-inner tr:last-child {
-    border-bottom: none;
-}
-
-.ba-kop-doc-inner td {
-    padding: 4px 6px;
-    border: none;
-    vertical-align: top;
-}
-
+/* Judul Surat */
 .ba-title-block {
     text-align: center;
-    margin-bottom: 1.75rem;
+    margin-bottom: 1.5rem;
 }
 
 .ba-title-main {
-    font-size: 13pt;
-    font-weight: 800;
+    font-size: 12.5pt;
+    font-weight: 700;
     text-decoration: underline;
-    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
 }
 
 .ba-title-no {
@@ -196,100 +191,93 @@
     margin-top: 0.2rem;
 }
 
+/* Paragraf & Rincian */
+.ba-paragraph {
+    margin: 0 0 1rem 0;
+    text-align: justify;
+    text-indent: 2.5rem;
+    line-height: 1.55;
+    font-size: 11pt;
+}
+
+.ba-paragraph-reason {
+    margin-top: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.ba-reject-reason {
+    font-weight: 700;
+    font-style: italic;
+    text-transform: uppercase;
+}
+
+.ba-thanks {
+    margin: 0 0 1.75rem 0;
+    font-size: 11pt;
+}
+
 .ba-detail-table {
     margin-left: 2.5rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
     border-collapse: collapse;
     border: none;
     font-size: 11pt;
-    width: 85%;
+    width: calc(100% - 2.5rem);
 }
 
 .ba-detail-table td {
-    padding: 3px 0;
+    padding: 2.5px 0;
     border: none;
-}
-
-.ba-item-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 1rem;
-    font-size: 9.75pt;
-}
-
-.ba-item-table th,
-.ba-item-table td {
-    border: 1px solid #000000;
-    padding: 5px 7px;
     vertical-align: top;
 }
 
-.ba-item-table th {
-    background: #f8fafc;
-    font-family: Arial, sans-serif;
-    font-size: 8.75pt;
-    font-weight: 700;
-    text-align: left;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+.ba-detail-label {
+    width: 140px;
 }
 
-.ba-grade-tag {
-    display: inline-block;
-    background: #f1f5f9;
-    color: #0f172a;
-    border: 1px solid #94a3b8;
-    border-radius: 3px;
-    font-family: Arial, sans-serif;
-    font-size: 7.5pt;
-    font-weight: 700;
-    padding: 0 4px;
-    margin-left: 4px;
+.ba-detail-colon {
+    width: 18px;
+    text-align: center;
 }
 
-.ba-finance-wrap {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 1.25rem;
+.ba-detail-value {
+    font-weight: 400;
 }
 
-.ba-finance-table {
-    width: 310px;
-    border-collapse: collapse;
-    font-size: 10pt;
-}
-
-.ba-finance-table td {
-    padding: 4px 8px;
-    border: 1px solid #000000;
-}
-
-.ba-finance-total td {
-    font-weight: 800;
-    background: #f8fafc;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+/* Tanggal & Blok Tanda Tangan 2x2 */
+.ba-date-row {
+    text-align: right;
+    padding-right: 12%;
+    margin-bottom: 1.5rem;
+    font-size: 11pt;
 }
 
 .ba-sign-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2.5rem 1.5rem;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.75rem 3rem;
     text-align: center;
-    font-size: 10.5pt;
-    padding: 0 0.5rem;
+    font-size: 11pt;
+    padding: 0 1rem;
+}
+
+.ba-sign-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 
 .ba-sign-title {
     font-weight: 700;
-    margin-bottom: 4.5rem;
+    margin-bottom: 0.25rem;
 }
 
-.ba-sign-line {
-    border-top: 1px solid #000000;
-    width: 75%;
-    margin: 0 auto;
-    padding-top: 0.25rem;
+.ba-sign-space {
+    height: 60px;
+    width: 100%;
+}
+
+.ba-sign-name {
     font-weight: 700;
 }
 
@@ -298,9 +286,11 @@
         size: A4 portrait;
         margin: 15mm 15mm;
     }
+
     .no-print, header, footer, .pill-nav, nav, .sidebar {
         display: none !important;
     }
+
     body {
         background: #ffffff !important;
         padding: 0 !important;
@@ -308,12 +298,20 @@
         font-size: 11pt !important;
         color: #000000 !important;
     }
+
+    .ba-wrapper {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
     .ba-sheet {
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
         max-width: 100% !important;
+        page-break-inside: avoid;
     }
+
     table {
         page-break-inside: avoid;
     }

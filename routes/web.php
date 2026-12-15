@@ -468,6 +468,12 @@ Route::middleware('auth')->group(function () {
         Route::post('retur', [ReturPembelianController::class, 'store'])
             ->name('retur.store')
             ->middleware('role:retur_create');
+        Route::get('retur/{id}/edit', [ReturPembelianController::class, 'edit'])
+            ->name('retur.edit')
+            ->middleware('role:retur_edit,retur_create');
+        Route::match(['put', 'patch'], 'retur/{id}', [ReturPembelianController::class, 'update'])
+            ->name('retur.update')
+            ->middleware('role:retur_edit,retur_create');
         Route::get('retur/{id}/berita-acara', [ReturPembelianController::class, 'beritaAcara'])
             ->name('retur.berita_acara')
             ->middleware('role:retur_view,retur_create');
@@ -486,9 +492,15 @@ Route::middleware('auth')->group(function () {
         Route::resource('retur', ReturPembelianController::class)->only(['index', 'show'])->middleware('role:retur_view,retur_create');
 
         // Barang Keluar (Pemakaian Bahan Baku / Outbound): (Berdasarkan izin 'pemakaian_create')
-        Route::get('pemakaian/batches', [PemakaianController::class, 'getBatches'])->name('pemakaian.batches');
-        Route::get('pemakaian/alokasi-resep', [PemakaianController::class, 'alokasiResepFifo'])->name('pemakaian.alokasi-resep');
-        Route::get('pemakaian/check-duplicate', [PemakaianController::class, 'checkDuplicate'])->name('pemakaian.check-duplicate');
+        Route::get('pemakaian/batches', [PemakaianController::class, 'getBatches'])
+            ->name('pemakaian.batches')
+            ->middleware('role:pemakaian_view,pemakaian_create');
+        Route::get('pemakaian/alokasi-resep', [PemakaianController::class, 'alokasiResepFifo'])
+            ->name('pemakaian.alokasi-resep')
+            ->middleware('role:pemakaian_view,pemakaian_create');
+        Route::get('pemakaian/check-duplicate', [PemakaianController::class, 'checkDuplicate'])
+            ->name('pemakaian.check-duplicate')
+            ->middleware('role:pemakaian_view,pemakaian_create');
         Route::get('pemakaian/export-rekap-pdf', [PemakaianController::class, 'exportRekapPdf'])
             ->name('pemakaian.export-rekap-pdf')
             ->middleware('role:pemakaian_view');
@@ -527,36 +539,56 @@ Route::middleware('auth')->group(function () {
         // Transfer Antar-Gudang (Mutasi Stok Real-Time Antar Lokasi Simpan)
         Route::get('transfer/batches', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'getBatches'])
             ->name('transfer.batches')
-            ->middleware('role:gudang,pemakaian_view');
+            ->middleware('role:transfer_view,transfer_create,stok_view,gudang,pemakaian_view');
+        Route::get('transfer/export', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'exportCsv'])
+            ->name('transfer.export')
+            ->middleware('role:transfer_view,transfer_create,stok_view,gudang');
         Route::get('transfer/create', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'create'])
             ->name('transfer.create')
-            ->middleware('role:gudang,pemakaian_create');
+            ->middleware('role:transfer_create,gudang,pemakaian_create');
         Route::post('transfer', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'store'])
             ->name('transfer.store')
-            ->middleware('role:gudang,pemakaian_create');
+            ->middleware('role:transfer_create,gudang,pemakaian_create');
+        Route::post('transfer/{id}/receive', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'receive'])
+            ->name('transfer.receive')
+            ->middleware('role:transfer_create,gudang,pemakaian_create');
+        Route::get('transfer/{id}/pdf', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'pdf'])
+            ->name('transfer.pdf')
+            ->middleware('role:transfer_view,transfer_create,stok_view,gudang,pemakaian_view');
         Route::post('transfer/{id}/void', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'void'])
             ->name('transfer.void')
-            ->middleware('role:gudang,pemakaian_delete,SUPERADMIN');
+            ->middleware('role:transfer_void,gudang,pemakaian_delete,SUPERADMIN');
         Route::resource('transfer', \App\Http\Controllers\Gudang\TransferGudangController::class)
             ->only(['index', 'show'])
-            ->middleware('role:gudang,pemakaian_view');
+            ->middleware('role:transfer_view,transfer_create,stok_view,gudang,pemakaian_view');
 
         // Monitoring Persediaan: Lacak Stok, Kartu Stok & Rekapitulasi Persediaan (Berdasarkan izin 'stok_view')
         Route::get('stok', [StokController::class, 'index'])->name('stok.index')->middleware('role:stok_view');
+        Route::get('stok/export-excel', [StokController::class, 'exportExcel'])->name('stok.export-excel')->middleware('role:stok_view');
+        Route::get('stok/export-pdf', [StokController::class, 'exportPdf'])->name('stok.export-pdf')->middleware('role:stok_view');
+        Route::post('stok/batch/{id}/status', [StokController::class, 'updateBatchStatus'])->name('stok.batch-status')->middleware('role:stok_view,adjustment_create,gudang');
         Route::get('stok/rekap', [StokController::class, 'rekap'])->name('stok.rekap')->middleware('role:stok_view');
         Route::get('stok/rekap/export-excel', [StokController::class, 'exportRekapExcel'])->name('stok.rekap.export-excel')->middleware('role:stok_view');
         Route::get('stok/rekap/export-pdf', [StokController::class, 'exportRekapPdf'])->name('stok.rekap.export-pdf')->middleware('role:stok_view');
         Route::get('stok/ledger', [StokController::class, 'ledger'])->name('stok.ledger')->middleware('role:stok_view');
+        Route::get('stok/ledger/export-excel', [StokController::class, 'exportLedgerExcel'])->name('stok.ledger.export-excel')->middleware('role:stok_view');
+        Route::get('stok/ledger/export-pdf', [StokController::class, 'exportLedgerPdf'])->name('stok.ledger.export-pdf')->middleware('role:stok_view');
+        Route::get('stok/rekonsiliasi', [StokController::class, 'rekonsiliasi'])->name('stok.rekonsiliasi')->middleware('role:stok_view,gudang');
         Route::get('stok/batch-detail/{batch_no}', [StokController::class, 'batchDetail'])->name('stok.batch-detail')->middleware('role:stok_view');
 
         // Penyesuaian Persediaan (Stock Adjustment / Opname)
-        Route::get('adjustment/ajax-item-info', [AdjustmentController::class, 'ajaxItemInfo'])->name('adjustment.ajax-item-info')->middleware('role:stok_view,gudang');
-        Route::get('adjustment/ajax-barang-by-gudang', [AdjustmentController::class, 'ajaxBarangByGudang'])->name('adjustment.ajax-barang-by-gudang')->middleware('role:stok_view,gudang');
-        Route::get('adjustment', [AdjustmentController::class, 'index'])->name('adjustment.index')->middleware('role:stok_view,gudang');
-        Route::get('adjustment/create', [AdjustmentController::class, 'create'])->name('adjustment.create')->middleware('role:stok_view,gudang');
-        Route::post('adjustment', [AdjustmentController::class, 'store'])->name('adjustment.store')->middleware('role:stok_view,gudang');
-        Route::get('adjustment/{id}', [AdjustmentController::class, 'show'])->name('adjustment.show')->middleware('role:stok_view,gudang');
-        Route::post('adjustment/{id}/void', [AdjustmentController::class, 'void'])->name('adjustment.void')->middleware('role:stok_view,gudang');
+        Route::get('adjustment/ajax-item-info', [AdjustmentController::class, 'ajaxItemInfo'])->name('adjustment.ajax-item-info')->middleware('role:adjustment_view,adjustment_create');
+        Route::get('adjustment/ajax-barang-by-gudang', [AdjustmentController::class, 'ajaxBarangByGudang'])->name('adjustment.ajax-barang-by-gudang')->middleware('role:adjustment_view,adjustment_create');
+        Route::get('adjustment/ajax-bulk-stok', [AdjustmentController::class, 'ajaxBulkStok'])->name('adjustment.ajax_bulk_stok')->middleware('role:adjustment_view,adjustment_create');
+        Route::get('adjustment', [AdjustmentController::class, 'index'])->name('adjustment.index')->middleware('role:adjustment_view,adjustment_create');
+        Route::get('adjustment/create', [AdjustmentController::class, 'create'])->name('adjustment.create')->middleware('role:adjustment_create');
+        Route::post('adjustment', [AdjustmentController::class, 'store'])->name('adjustment.store')->middleware('role:adjustment_create');
+        Route::get('adjustment/{id}/edit', [AdjustmentController::class, 'edit'])->name('adjustment.edit')->middleware('role:adjustment_create');
+        Route::match(['put', 'patch'], 'adjustment/{id}', [AdjustmentController::class, 'update'])->name('adjustment.update')->middleware('role:adjustment_create');
+        Route::get('adjustment/{id}', [AdjustmentController::class, 'show'])->name('adjustment.show')->middleware('role:adjustment_view,adjustment_create');
+        Route::post('adjustment/{id}/approve', [AdjustmentController::class, 'approve'])->name('adjustment.approve')->middleware('role:adjustment_create,adjustment_void,adjustment_approve');
+        Route::get('adjustment/{id}/worksheet-pdf', [AdjustmentController::class, 'worksheetPdf'])->name('adjustment.worksheet-pdf')->middleware('role:adjustment_view,adjustment_create');
+        Route::post('adjustment/{id}/void', [AdjustmentController::class, 'void'])->name('adjustment.void')->middleware('role:adjustment_void');
     });
 
     // Produksi & HPP Harian (Sesuai Excel Asli PT Mirasa)

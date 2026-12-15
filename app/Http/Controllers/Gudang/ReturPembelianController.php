@@ -437,6 +437,192 @@ class ReturPembelianController extends Controller
         }
     }
 
+    public function edit(int $id): View|RedirectResponse|JsonResponse
+    {
+        $retur = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $retur->gudang_id, false, 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+
+        $editCheck = $this->returService->isEditable($retur);
+        if (!$editCheck['editable']) {
+            return redirect()
+                ->route('gudang.retur.show', $retur->retur_id)
+                ->with('error', $editCheck['reason'] ?? 'Dokumen retur ini tidak dapat diedit.');
+        }
+
+        $retur->loadMissing(['supplier', 'gudang', 'po', 'terima', 'details.barang.satuanDasar']);
+
+        $selectedPoId = $retur->po_id ? (int) $retur->po_id : null;
+        $selectedPo = $retur->po;
+        $defaultSj = (string) ($retur->suratjalan_supplier_no ?? '');
+
+        $user = auth()->user();
+        $userGudangId = ($user && !$user->isSuperAdmin()) ? $user->gudang_id : null;
+        $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $supplierList = MstSupplier::active()
+            ->with('jenisSupplier')
+            ->orderBy('supplier_nm')
+            ->get();
+
+        $defaultGudangId = (int) (old('gudang_id', $retur->gudang_id) ?: ($userGudangId ?: ($gudangList->first()?->gudang_id ?? 0)));
+        $supplierSummary = $defaultGudangId ? $this->returService->getSupplierStockSummary($defaultGudangId) : [];
+
+        $suppliersJson = $supplierList->map(function ($sup) use ($supplierSummary) {
+            $stat = $supplierSummary[(int) $sup->supplier_id] ?? [
+                'total_batch'        => 0,
+                'po_batch_count'     => 0,
+                'non_po_batch_count' => 0,
+                'total_sisa_qty'     => 0,
+                'po_sisa_qty'        => 0,
+                'non_po_sisa_qty'    => 0,
+            ];
+
+            return [
+                'id'                 => (int) $sup->supplier_id,
+                'code'               => $sup->supplier_cd ?? '',
+                'name'               => $sup->supplier_nm,
+                'category'           => $sup->jenisSupplier?->jenis_supplier_cd ?? 'OTHER',
+                'categoryName'       => $sup->jenisSupplier?->jenis_supplier_nm ?? 'Lainnya',
+                'contact'            => $sup->kontak_no ?? '-',
+                'address'            => $sup->alamat_txt ?? '',
+                'topHari'            => $sup->top_hari ? (int) $sup->top_hari : 0,
+                'total_batch'        => $stat['total_batch'],
+                'po_batch_count'     => $stat['po_batch_count'],
+                'non_po_batch_count' => $stat['non_po_batch_count'],
+                'total_sisa_qty'     => $stat['total_sisa_qty'],
+                'po_sisa_qty'        => $stat['po_sisa_qty'],
+                'non_po_sisa_qty'    => $stat['non_po_sisa_qty'],
+            ];
+        })->values()->all();
+
+        $barangList = MstBarang::active()
+            ->bahanBaku()
+            ->with(['satuanDasar', 'jenisBarang'])
+            ->orderBy('barang_nm')
+            ->get()
+            ->map(function ($b) {
+                $cd = strtoupper((string) ($b->jenisBarang?->jenis_barang_cd ?? ''));
+                $nm = strtoupper((string) $b->barang_nm);
+                if (in_array($cd, ['BB', 'RAW']) || str_contains($nm, 'SINGKONG') || str_contains($nm, 'UBI')) {
+                    $b->kategori_kelompok = 'BAHAN_BAKU';
+                } elseif ($cd === 'PACK' || str_contains($nm, 'KARTON') || str_contains($nm, 'PLASTIK') || str_contains($nm, 'LAKBAN')) {
+                    $b->kategori_kelompok = 'KEMASAN';
+                } else {
+                    $b->kategori_kelompok = 'BAHAN_PENOLONG';
+                }
+                return $b;
+            });
+
+        $poList = DatPoHdr::with(['supplier', 'details.barang.satuanDasar'])
+            ->where(function ($q) use ($selectedPoId) {
+                $q->whereIn('status_cd', ['PARTIAL', 'COMPLETED', 'CLOSED']);
+                if ($selectedPoId) {
+                    $q->orWhere('po_id', $selectedPoId);
+                }
+            })
+            ->where('deleted_st', false)
+            ->orderBy('po_tgl', 'desc')
+            ->get();
+
+        $poBillingBadges = $this->returService->resolveBillingBadgesByPoNos(
+            $poList->pluck('po_no')->filter()->unique()->values()->all()
+        );
+        foreach ($poList as $poItem) {
+            $poItem->billing_badge = $poBillingBadges[trim((string) $poItem->po_no)] ?? 'Belum Faktur';
+        }
+
+        $nextReturNo = $retur->retur_no;
+        $isEdit = true;
+        $editReturData = [
+            'retur_id'               => (int) $retur->retur_id,
+            'retur_no'               => $retur->retur_no,
+            'retur_tgl'              => $retur->retur_tgl instanceof \Carbon\CarbonInterface ? $retur->retur_tgl->format('Y-m-d') : (string) $retur->retur_tgl,
+            'source_type'            => $retur->po_id ? 'PO' : 'NON_PO',
+            'tindakan_cd'            => $retur->tindakan_cd,
+            'supplier_id'            => (int) $retur->supplier_id,
+            'gudang_id'              => (int) $retur->gudang_id,
+            'po_id'                  => $retur->po_id ? (int) $retur->po_id : null,
+            'terima_id'              => $retur->terima_id ? (int) $retur->terima_id : null,
+            'suratjalan_supplier_no' => $retur->suratjalan_supplier_no ?? '',
+            'alasan_txt'             => $retur->alasan_txt ?? '',
+            'ppn_persen'             => (float) ($retur->ppn_persen ?? 0),
+            'pph_jenis'              => $retur->pph_jenis ?? '',
+            'pph_persen'             => (float) ($retur->pph_persen ?? 0),
+            'lampiran_path'          => $retur->lampiran_path ? basename($retur->lampiran_path) : null,
+            'items'                  => $retur->details
+                ->where('deleted_st', false)
+                ->values()
+                ->map(fn ($d) => [
+                    'barang_id'     => (int) $d->barang_id,
+                    'podtl_id'      => $d->podtl_id ? (int) $d->podtl_id : null,
+                    'batch_no'      => $d->batch_no,
+                    'grade_cd'      => $d->grade_cd ?? '',
+                    'retur_qty'     => (float) $d->retur_qty,
+                    'harga_satuan'  => (float) $d->harga_satuan,
+                    'ppn_persen'    => (float) ($d->ppn_persen ?? 0),
+                    'pph_persen'    => (float) ($d->pph_persen ?? 0),
+                    'alasan_reject' => $d->alasan_reject ?? '',
+                    'catatan_txt'   => $d->catatan_txt ?? '',
+                ])
+                ->all(),
+        ];
+
+        return view('gudang.retur.create', compact(
+            'gudangList',
+            'userGudangId',
+            'supplierList',
+            'suppliersJson',
+            'barangList',
+            'poList',
+            'selectedPo',
+            'defaultSj',
+            'nextReturNo',
+            'isEdit',
+            'retur',
+            'editReturData'
+        ));
+    }
+
+    public function update(StoreReturRequest $request, int $id): RedirectResponse|JsonResponse
+    {
+        $retur = $this->returService->getById($id);
+        if ($denied = $this->guardGudangAccess((int) $retur->gudang_id, $request->wantsJson(), 'Anda tidak memiliki hak akses ke gudang dokumen ini.')) {
+            return $denied;
+        }
+
+        try {
+            $payload = $request->validated();
+            if ($deniedTarget = $this->guardGudangAccess((int) $payload['gudang_id'], $request->wantsJson(), 'Anda tidak memiliki hak akses ke gudang tujuan yang dipilih.')) {
+                return $deniedTarget;
+            }
+
+            $lampiranFile = $request->hasFile('lampiran') ? $request->file('lampiran') : null;
+            $updated = $this->returService->update($id, $payload, $lampiranFile);
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => "Perubahan dokumen retur {$updated->retur_no} berhasil disimpan.",
+                    'data'    => $updated,
+                ]);
+            }
+
+            return redirect()
+                ->route('gudang.retur.show', $updated->retur_id)
+                ->with('success', "Perubahan dokumen retur {$updated->retur_no} berhasil disimpan.");
+        } catch (\Exception $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->withInput()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
     public function show(int $id): View|JsonResponse
     {
         $retur = $this->returService->getById($id);
@@ -647,6 +833,7 @@ class ReturPembelianController extends Controller
         $gudangId = (int) $request->input('gudang_id');
         $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
         $supplierId = $request->input('supplier_id') ? (int) $request->input('supplier_id') : null;
+        $excludeReturId = $request->input('exclude_retur_id') ? (int) $request->input('exclude_retur_id') : null;
 
         if (!$gudangId) {
             return response()->json(['status' => 'error', 'message' => 'Gudang wajib dipilih.'], 422);
@@ -655,7 +842,7 @@ class ReturPembelianController extends Controller
             return $denied;
         }
 
-        $batches = $this->returService->getAvailableBatches($gudangId, $barangId, $supplierId);
+        $batches = $this->returService->getAvailableBatches($gudangId, $barangId, $supplierId, $excludeReturId);
 
         return response()->json([
             'status' => 'success',
@@ -733,9 +920,10 @@ class ReturPembelianController extends Controller
     /**
      * Endpoint API untuk mengambil detail item & batch dari dokumen GRN tertentu.
      */
-    public function getGrnData(int $id): JsonResponse
+    public function getGrnData(int $id, Request $request): JsonResponse
     {
-        $data = $this->returService->getGrnData($id);
+        $excludeReturId = $request->query('exclude_retur_id') ? (int) $request->query('exclude_retur_id') : null;
+        $data = $this->returService->getGrnData($id, $excludeReturId);
         if ($denied = $this->guardGudangAccess((int) ($data['gudang_id'] ?? 0), true, 'Anda tidak memiliki hak akses ke gudang dokumen GRN ini.')) {
             return $denied;
         }
@@ -750,8 +938,9 @@ class ReturPembelianController extends Controller
      * Endpoint API untuk mengambil detail barang & batch yang sudah diterima dari dokumen PO terpilih.
      * Digunakan untuk auto-populate baris formulir retur secara otomatis.
      */
-    public function getPoData(int $poId): JsonResponse
+    public function getPoData(int $poId, Request $request): JsonResponse
     {
+        $excludeReturId = $request->query('exclude_retur_id') ? (int) $request->query('exclude_retur_id') : null;
         $po = DatPoHdr::with([
             'supplier',
             'details.barang.satuanDasar',
@@ -761,6 +950,22 @@ class ReturPembelianController extends Controller
 
         if ($denied = $this->guardGudangAccess((int) $po->gudang_id, true, 'Anda tidak memiliki hak akses ke gudang dokumen PO ini.')) {
             return $denied;
+        }
+
+        $excludedReplaceByPodtl = [];
+        if ($excludeReturId) {
+            $excludedRetur = DatReturHdr::with('details')
+                ->where('retur_id', $excludeReturId)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'COMPLETED')
+                ->first();
+            if ($excludedRetur && $excludedRetur->tindakan_cd === 'REPLACE' && (int) $excludedRetur->po_id === $poId) {
+                foreach ($excludedRetur->details->where('deleted_st', false) as $ed) {
+                    if ($ed->podtl_id) {
+                        $excludedReplaceByPodtl[(int) $ed->podtl_id] = ($excludedReplaceByPodtl[(int) $ed->podtl_id] ?? 0.0) + (float) $ed->retur_qty;
+                    }
+                }
+            }
         }
 
         $items = [];
@@ -787,9 +992,16 @@ class ReturPembelianController extends Controller
         }
         $sjString = implode(', ', array_unique(array_filter($sjList)));
 
+        $podtlIds = $po->details
+            ->filter(fn ($d) => ((float) $d->terima_qty + (float) ($excludedReplaceByPodtl[(int) $d->podtl_id] ?? 0.0)) > 0)
+            ->pluck('podtl_id')
+            ->all();
+        $nonReplaceByPodtl = $this->returService->getNonReplaceReturnedByPodtlIds($podtlIds, $excludeReturId);
+
         foreach ($po->details as $dtl) {
+            $effectiveTerimaQty = (float) $dtl->terima_qty + (float) ($excludedReplaceByPodtl[(int) $dtl->podtl_id] ?? 0.0);
             // Hanya muat item yang kuantitas terimanya sudah lebih dari 0
-            if ((float) $dtl->terima_qty > 0) {
+            if ($effectiveTerimaQty > 0) {
                 // Kumpulkan batch yang pernah diterima khusus untuk item barang ini
                 $receivedBatches = [];
                 if ($po->penerimaan) {
@@ -807,18 +1019,23 @@ class ReturPembelianController extends Controller
                     (float) ($dtl->ppn_persen ?? 0)
                 );
 
+                $terimaQty = round($effectiveTerimaQty, 4);
+                $prevNonReplace = (float) ($nonReplaceByPodtl[(int) $dtl->podtl_id] ?? 0.0);
+                $sisaReturQty = round(max(0.0, $terimaQty - $prevNonReplace), 4);
+
                 $items[] = [
-                    'podtl_id'      => $dtl->podtl_id,
-                    'barang_id'     => $dtl->barang_id,
-                    'barang_nm'     => $dtl->barang?->barang_nm,
-                    'barang_cd'     => $dtl->barang?->barang_cd,
-                    'satuan'        => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
-                    'terima_qty'    => (float) $dtl->terima_qty,
-                    'harga_nominal' => (float) $dtl->harga_nominal,
-                    'ppn_persen'    => $itemTax['ppn_persen'],
-                    'pph_persen'    => $itemTax['pph_persen'],
-                    'pph_jenis'     => $itemTax['pph_jenis'],
-                    'batches'       => array_values(array_unique($receivedBatches)),
+                    'podtl_id'       => $dtl->podtl_id,
+                    'barang_id'      => $dtl->barang_id,
+                    'barang_nm'      => $dtl->barang?->barang_nm,
+                    'barang_cd'      => $dtl->barang?->barang_cd,
+                    'satuan'         => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
+                    'terima_qty'     => $terimaQty,
+                    'sisa_retur_qty' => $sisaReturQty,
+                    'harga_nominal'  => (float) $dtl->harga_nominal,
+                    'ppn_persen'     => $itemTax['ppn_persen'],
+                    'pph_persen'     => $itemTax['pph_persen'],
+                    'pph_jenis'      => $itemTax['pph_jenis'],
+                    'batches'        => array_values(array_unique($receivedBatches)),
                 ];
             }
         }

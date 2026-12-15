@@ -1,0 +1,354 @@
+/**
+ * =========================================================================
+ * ERP PT MIRASA - DETAIL DOKUMEN STOCK ADJUSTMENT (SHOW)
+ * Clean Enterprise Minimalist (WaveDash / Linear Standard)
+ * Palette: #ffffff / #f8fafc / #f1f5f9 / #e2e8f0 / #0f172a
+ * =========================================================================
+ */
+
+.adj-show-wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding-bottom: 3rem;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.adj-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8125rem;
+    color: #64748b;
+    margin-bottom: 0.75rem;
+}
+
+.adj-breadcrumb a {
+    color: #64748b;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.adj-breadcrumb a:hover {
+    color: #0f172a;
+}
+
+.adj-breadcrumb-sep {
+    color: #cbd5e1;
+    font-size: 0.75rem;
+}
+
+.adj-breadcrumb-current {
+    color: #0f172a;
+    font-weight: 600;
+}
+
+.adj-show-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.adj-show-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.adj-show-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    margin: 0;
+    line-height: 1.25;
+}
+
+.adj-show-subtitle {
+    color: #64748b;
+    font-size: 0.8125rem;
+    margin: 0.35rem 0 0 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.adj-show-subtitle strong {
+    color: #0f172a;
+}
+
+.adj-show-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.btn-pill-danger-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1.15rem;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #dc2626;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-pill-danger-outline:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+/* KPI Summary Cards */
+.adj-show-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 1100px) {
+    .adj-show-kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 560px) {
+    .adj-show-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.adj-show-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.adj-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.adj-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.adj-section-title svg {
+    color: #64748b;
+}
+
+/* Metadata Grid */
+.adj-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    background: #f8fafc;
+    padding: 1.125rem;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+}
+
+.adj-meta-label {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: block;
+}
+
+.adj-meta-value {
+    margin: 0.25rem 0 0 0;
+    font-weight: 600;
+    color: #0f172a;
+    font-size: 0.875rem;
+}
+
+.adj-meta-value.is-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+}
+
+.adj-meta-value.is-note {
+    font-weight: 400;
+    color: #475569;
+    font-size: 0.825rem;
+}
+
+.adj-jurnal-link {
+    color: #0f172a;
+    text-decoration: underline;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+}
+
+.adj-jurnal-link:hover {
+    color: #334155;
+}
+
+/* Detail Table */
+.adj-show-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.adj-show-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.adj-show-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.75rem 0.75rem;
+    border-bottom: 1.5px solid #e2e8f0;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.adj-show-table tbody td {
+    padding: 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    vertical-align: middle;
+}
+
+.adj-show-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.adj-show-table .is-center {
+    text-align: center;
+}
+
+.adj-show-table .is-right {
+    text-align: right;
+}
+
+.adj-show-row-num {
+    text-align: center;
+    color: #64748b;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.adj-show-item-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.adj-show-item-name {
+    color: #0f172a;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.adj-show-item-sub {
+    font-size: 0.725rem;
+    color: #64748b;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.adj-unit-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.18rem 0.5rem;
+    font-size: 0.725rem;
+    font-weight: 700;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+}
+
+/* Signature Grid (Print & View) */
+.adj-signature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    margin-top: 3rem;
+    text-align: center;
+}
+
+.adj-signature-role {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.adj-signature-space {
+    height: 60px;
+}
+
+.adj-signature-name {
+    margin: 0;
+    font-weight: 700;
+    color: #0f172a;
+    text-decoration: underline;
+    font-size: 0.85rem;
+}
+
+.adj-signature-title {
+    margin: 0.2rem 0 0 0;
+    font-size: 0.725rem;
+    color: #64748b;
+}
+
+@media print {
+    .adj-show-actions,
+    .navbar,
+    .pill-nav-container,
+    .btn-action-trigger,
+    .no-print,
+    .adj-breadcrumb {
+        display: none !important;
+    }
+
+    .adj-show-card {
+        border: 1px solid #000000 !important;
+        box-shadow: none !important;
+        padding: 1rem !important;
+    }
+
+    body {
+        background: #ffffff !important;
+    }
+}

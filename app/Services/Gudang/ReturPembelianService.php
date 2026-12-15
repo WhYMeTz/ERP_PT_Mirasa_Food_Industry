@@ -28,6 +28,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ReturPembelianService
 {
@@ -565,17 +566,53 @@ class ReturPembelianService
             $supplier = MstSupplier::findOrFail($supplierId);
 
             // Generate nomor retur secara atomik di dalam transaksi
+            $returTgl = !empty($data['retur_tgl']) ? (string) $data['retur_tgl'] : null;
             $candidateNo = !empty($data['retur_no']) ? trim((string) $data['retur_no']) : null;
-            if ($candidateNo && !DatReturHdr::where('retur_no', $candidateNo)->lockForUpdate()->exists()) {
+            $isValidCandidateFormat = $candidateNo && preg_match('/^\d{3,}\/RET\/MFI\/\d{2}\/\d{2}$/i', $candidateNo);
+
+            if ($isValidCandidateFormat && !DatReturHdr::where('retur_no', $candidateNo)->lockForUpdate()->exists()) {
                 $returNo = $candidateNo;
             } else {
-                $returNo = $this->codeGenerator->generateReturNo();
+                $returNo = $this->codeGenerator->generateReturNo($returTgl);
                 while (DatReturHdr::where('retur_no', $returNo)->lockForUpdate()->exists()) {
-                    $returNo = $this->codeGenerator->generateReturNo();
+                    $returNo = $this->codeGenerator->generateReturNo($returTgl);
                 }
             }
 
-            $poHdr = $poId ? DatPoHdr::with('details.pajak')->find($poId) : null;
+            $poHdr = null;
+            if ($poId) {
+                $poHdr = DatPoHdr::with('details.pajak')
+                    ->where('deleted_st', false)
+                    ->findOrFail($poId);
+                if ($supplierId !== (int) $poHdr->supplier_id) {
+                    throw new Exception("Supplier pada retur tidak sesuai dengan supplier pada PO {$poHdr->po_no}.");
+                }
+                if ($gudangId !== (int) $poHdr->gudang_id) {
+                    throw new Exception("Gudang pada retur tidak sesuai dengan gudang pada PO {$poHdr->po_no}.");
+                }
+            }
+
+            $terimaHdr = null;
+            if ($terimaId) {
+                $terimaHdr = DatTerimaHdr::with(['details.poDetail.pajak', 'po.details.pajak'])
+                    ->where('deleted_st', false)
+                    ->where('status_cd', '!=', 'CANCELLED')
+                    ->findOrFail($terimaId);
+                if ($poId && (int) $terimaHdr->po_id !== $poId) {
+                    throw new Exception("Dokumen GRN {$terimaHdr->terima_no} tidak terkait dengan PO yang dipilih.");
+                }
+                if ($supplierId !== (int) $terimaHdr->supplier_id) {
+                    throw new Exception("Supplier pada retur tidak sesuai dengan supplier pada GRN {$terimaHdr->terima_no}.");
+                }
+                if ($gudangId !== (int) $terimaHdr->gudang_id) {
+                    throw new Exception("Gudang pada retur tidak sesuai dengan gudang pada GRN {$terimaHdr->terima_no}.");
+                }
+            }
+
+            $suratJalanNo = $data['suratjalan_supplier_no'] ?? null;
+            if ($terimaHdr && !empty($terimaHdr->suratjalan_no)) {
+                $suratJalanNo = $terimaHdr->suratjalan_no;
+            }
 
             // Cek status faktur hutang sebelum mengizinkan CREDIT_NOTE
             if ($tindakanCd === 'CREDIT_NOTE' && ($terimaId || $poHdr)) {
@@ -607,17 +644,14 @@ class ReturPembelianService
                     $poDefaultPphPersen = $poTax['pph_persen'];
                     $poDefaultPphJenis = $poTax['pph_jenis'];
                 }
-            } elseif ($terimaId) {
-                $grnTaxHdr = DatTerimaHdr::with(['details.poDetail.pajak', 'po.details.pajak'])->find($terimaId);
-                if ($grnTaxHdr) {
-                    $firstGrnDtl = $grnTaxHdr->details->first(fn ($d) => !empty($d->poDetail?->pajak_id) || (float) ($d->ppn_persen ?? 0) > 0);
-                    $pajakIdSrc = $firstGrnDtl?->poDetail?->pajak_id ? (int) $firstGrnDtl->poDetail->pajak_id : null;
-                    $rawPctSrc = $firstGrnDtl ? (float) ($firstGrnDtl->ppn_persen ?? $grnTaxHdr->ppn_persen ?? 0) : (float) ($grnTaxHdr->ppn_persen ?? 0);
-                    $grnTax = $this->resolveSourceTaxInfo($pajakIdSrc, $rawPctSrc);
-                    $poDefaultPpnPersen = $grnTax['ppn_persen'];
-                    $poDefaultPphPersen = $grnTax['pph_persen'];
-                    $poDefaultPphJenis = $grnTax['pph_jenis'];
-                }
+            } elseif ($terimaHdr) {
+                $firstGrnDtl = $terimaHdr->details->first(fn ($d) => !empty($d->poDetail?->pajak_id) || (float) ($d->ppn_persen ?? 0) > 0);
+                $pajakIdSrc = $firstGrnDtl?->poDetail?->pajak_id ? (int) $firstGrnDtl->poDetail->pajak_id : null;
+                $rawPctSrc = $firstGrnDtl ? (float) ($firstGrnDtl->ppn_persen ?? $terimaHdr->ppn_persen ?? 0) : (float) ($terimaHdr->ppn_persen ?? 0);
+                $grnTax = $this->resolveSourceTaxInfo($pajakIdSrc, $rawPctSrc);
+                $poDefaultPpnPersen = $grnTax['ppn_persen'];
+                $poDefaultPphPersen = $grnTax['pph_persen'];
+                $poDefaultPphJenis = $grnTax['pph_jenis'];
             }
 
             // Resolve input pajak header dari request (jika dikirim)
@@ -655,7 +689,9 @@ class ReturPembelianService
                 $gradeCdInput = !empty($item['grade_cd']) ? strtoupper(trim((string) $item['grade_cd'])) : null;
                 $returQty = (float) ($item['retur_qty'] ?? 0);
                 $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
-                $alasanReject = trim((string) ($item['alasan_reject'] ?? 'Cacat Mutu'));
+                $alasanItem = trim((string) ($item['alasan_reject'] ?? ''));
+                $alasanHeader = Str::limit(trim((string) ($data['alasan_txt'] ?? '')), 255, '');
+                $alasanReject = $alasanItem !== '' ? $alasanItem : ($alasanHeader !== '' ? $alasanHeader : 'Retur Pembelian');
 
                 if ($returQty <= 0) {
                     continue;
@@ -663,6 +699,10 @@ class ReturPembelianService
 
                 if (empty($batchNo)) {
                     throw new Exception("Nomor batch wajib ditentukan untuk setiap item barang yang diretur.");
+                }
+
+                if ($poId && !$podtlId) {
+                    throw new Exception("Setiap item retur pada mode PO wajib memiliki referensi Detail PO (podtl_id) yang valid.");
                 }
 
                 // Validasi qty diterima & barang_id terhadap PO Detail
@@ -704,13 +744,20 @@ class ReturPembelianService
                 }
 
                 // Validasi qty terhadap GRN (jika terima_id diberikan)
+                $terimaDtl = null;
                 if ($terimaId) {
-                    $batchExistsInGrn = DatTerimaDtl::where('terima_id', $terimaId)
+                    $terimaDtlQuery = DatTerimaDtl::with('poDetail.pajak')
+                        ->where('terima_id', $terimaId)
                         ->where('barang_id', $barangId)
                         ->where('batch_no', $batchNo)
-                        ->where('deleted_st', false)
-                        ->exists();
-                    if (!$batchExistsInGrn) {
+                        ->where('deleted_st', false);
+                    if ($gradeCdInput !== null && Schema::hasColumn('dat_terima_dtl', 'grade_cd')) {
+                        $terimaDtl = (clone $terimaDtlQuery)->where('grade_cd', $gradeCdInput)->first()
+                            ?? $terimaDtlQuery->first();
+                    } else {
+                        $terimaDtl = $terimaDtlQuery->first();
+                    }
+                    if (!$terimaDtl) {
                         throw new Exception("Kombinasi barang dan nomor batch '{$batchNo}' tidak tercatat pada dokumen GRN yang dipilih.");
                     }
 
@@ -757,16 +804,37 @@ class ReturPembelianService
                     throw new Exception("Stok batch '{$batchNo}' ({$namaBarang}) tidak mencukupi untuk diretur. Stok tersedia: {$sisaStok}, diminta retur: {$returQty}.");
                 }
 
-                // Jika harga satuan tidak diisi, ambil harga dari stok batch atau master barang
-                if ($hargaSatuan <= 0 && $stokBatch && (float) $stokBatch->harga_satuan > 0) {
-                    $hargaSatuan = (float) $stokBatch->harga_satuan;
+                // Kunci harga satuan dari sumber (Prioritas 1: GRN, Prioritas 2: PO, Prioritas 3: Non-PO bebas)
+                $sourceHarga = null;
+                if ($terimaDtl) {
+                    $hargaGrn = (float) ($terimaDtl->harga_netto ?? 0) > 0
+                        ? (float) $terimaDtl->harga_netto
+                        : (float) ($terimaDtl->harga_nominal ?? 0);
+                    if ($hargaGrn > 0) {
+                        $sourceHarga = $hargaGrn;
+                    }
                 }
-                if ($hargaSatuan <= 0) {
-                    $barang = MstBarang::find($barangId);
-                    $hargaSatuan = (float) ($barang?->harga_beli_standar ?? 0);
+                if ($sourceHarga === null && $poDtl) {
+                    $hargaPo = (float) ($poDtl->harga_netto ?? 0) > 0
+                        ? (float) $poDtl->harga_netto
+                        : (float) ($poDtl->harga_nominal ?? 0);
+                    if ($hargaPo > 0) {
+                        $sourceHarga = $hargaPo;
+                    }
+                }
+                if ($sourceHarga !== null) {
+                    $hargaSatuan = $sourceHarga;
+                } else {
+                    if ($hargaSatuan <= 0 && $stokBatch && (float) $stokBatch->harga_satuan > 0) {
+                        $hargaSatuan = (float) $stokBatch->harga_satuan;
+                    }
+                    if ($hargaSatuan <= 0) {
+                        $barang = MstBarang::find($barangId);
+                        $hargaSatuan = (float) ($barang?->harga_beli_standar ?? 0);
+                    }
                 }
 
-                // Hitung PPN (+) & PPh (-) item
+                // Hitung PPN (+) & PPh (-) item (kunci dari sumber jika PO/GRN)
                 $dtlTax = null;
                 if ($poDtl) {
                     $dtlTax = $this->resolveSourceTaxInfo(
@@ -774,18 +842,19 @@ class ReturPembelianService
                         (float) ($poDtl->ppn_persen ?? 0)
                     );
                 }
+                $grnTax = null;
+                if ($terimaDtl) {
+                    $grnPajakId = $terimaDtl->poDetail?->pajak_id ? (int) $terimaDtl->poDetail->pajak_id : null;
+                    $grnRawPct = (float) ($terimaDtl->ppn_persen ?? $terimaHdr?->ppn_persen ?? 0);
+                    $grnTax = $this->resolveSourceTaxInfo($grnPajakId, $grnRawPct);
+                }
+                $sourceTax = $dtlTax ?? $grnTax;
 
-                if ($dtlTax !== null) {
-                    $itemPpnPersen = (isset($item['ppn_persen']) && $item['ppn_persen'] !== null && $item['ppn_persen'] !== '')
-                        ? (float) $item['ppn_persen']
-                        : $dtlTax['ppn_persen'];
-                    $itemPphPersen = (isset($item['pph_persen']) && $item['pph_persen'] !== null && $item['pph_persen'] !== '')
-                        ? (float) $item['pph_persen']
-                        : $dtlTax['pph_persen'];
+                if ($sourceTax !== null) {
+                    $itemPpnPersen = (float) $sourceTax['ppn_persen'];
+                    $itemPphPersen = (float) $sourceTax['pph_persen'];
                     if (empty($resolvedHeaderPphJenis) && $itemPphPersen > 0) {
-                        $resolvedHeaderPphJenis = !empty($item['pph_jenis'])
-                            ? trim((string) $item['pph_jenis'])
-                            : $dtlTax['pph_jenis'];
+                        $resolvedHeaderPphJenis = $sourceTax['pph_jenis'];
                     }
                 } else {
                     if (isset($item['ppn_persen']) && $item['ppn_persen'] !== null && $item['ppn_persen'] !== '') {
@@ -849,13 +918,14 @@ class ReturPembelianService
                 throw new Exception("Tidak ada item dengan kuantitas retur valid (> 0).");
             }
 
+            $hasLockedSourceTax = ($poHdr !== null || $terimaHdr !== null);
             $headerPpnPersen = $totalDpp > 0 && $totalPpn > 0
                 ? round(($totalPpn / $totalDpp) * 100, 2)
-                : max(0.0, min(100.0, (float) ($reqPpnPersen ?? $poDefaultPpnPersen)));
+                : max(0.0, min(100.0, (float) ($hasLockedSourceTax ? $poDefaultPpnPersen : ($reqPpnPersen ?? $poDefaultPpnPersen))));
 
             $headerPphPersen = $totalDpp > 0 && $totalPph > 0
                 ? round(($totalPph / $totalDpp) * 100, 2)
-                : max(0.0, min(100.0, (float) ($reqPphPersen ?? $poDefaultPphPersen)));
+                : max(0.0, min(100.0, (float) ($hasLockedSourceTax ? $poDefaultPphPersen : ($reqPphPersen ?? $poDefaultPphPersen))));
 
             $headerTotalNominal = max(0.0, round($totalDpp + $totalPpn - $totalPph, 2));
 
@@ -873,7 +943,7 @@ class ReturPembelianService
                 'po_id'                  => $poId,
                 'terima_id'              => $terimaId,
                 'tindakan_cd'            => $tindakanCd,
-                'suratjalan_supplier_no' => $data['suratjalan_supplier_no'] ?? null,
+                'suratjalan_supplier_no' => $suratJalanNo,
                 'dpp_nominal'            => round($totalDpp, 2),
                 'ppn_persen'             => $headerPpnPersen,
                 'ppn_nominal'            => round($totalPpn, 2),
@@ -995,6 +1065,765 @@ class ReturPembelianService
             );
 
             return $header->fresh(['details.barang', 'supplier', 'gudang', 'po']);
+        });
+    }
+
+    /**
+     * Mengecek apakah dokumen retur pembelian memenuhi syarat untuk diedit.
+     *
+     * @return array{editable: bool, reason: ?string}
+     */
+    public function isEditable(DatReturHdr $retur): array
+    {
+        if ($retur->status_cd !== 'COMPLETED') {
+            return [
+                'editable' => false,
+                'reason'   => "Dokumen retur {$retur->retur_no} berstatus {$retur->status_cd} dan tidak dapat diedit.",
+            ];
+        }
+
+        if ($retur->hutang_id !== null) {
+            return [
+                'editable' => false,
+                'reason'   => "Dokumen retur {$retur->retur_no} sudah ditautkan ke Faktur Hutang dan tidak dapat diedit.",
+            ];
+        }
+
+        if ($retur->tindakan_cd === 'REFUND_TUNAI' && strtoupper((string) ($retur->refund_status ?? '')) === 'SETTLED') {
+            return [
+                'editable' => false,
+                'reason'   => "Dokumen retur {$retur->retur_no} sudah menerima pelunasan refund tunai (SETTLED) dan tidak dapat diedit.",
+            ];
+        }
+
+        if ($retur->tindakan_cd === 'REPLACE') {
+            if (
+                Schema::hasColumn('dat_retur_hdr', 'replace_status')
+                && in_array(strtoupper((string) ($retur->replace_status ?? '')), ['PARTIAL', 'COMPLETED'], true)
+            ) {
+                return [
+                    'editable' => false,
+                    'reason'   => "Dokumen retur {$retur->retur_no} tidak dapat diedit karena barang pengganti sudah diterima.",
+                ];
+            }
+
+            $retur->loadMissing('details');
+            $hasReceivedReplace = $retur->details
+                ->where('deleted_st', false)
+                ->contains(fn ($d) => (float) ($d->replace_qty_received ?? 0) > 0.0001);
+
+            if ($hasReceivedReplace) {
+                return [
+                    'editable' => false,
+                    'reason'   => "Dokumen retur {$retur->retur_no} tidak dapat diedit karena barang pengganti sudah diterima.",
+                ];
+            }
+        }
+
+        return [
+            'editable' => true,
+            'reason'   => null,
+        ];
+    }
+
+    /**
+     * Mengecek apakah terdapat perubahan aktual pada header, tindakan, item, atau lampiran retur.
+     */
+    protected function hasReturChanges(DatReturHdr $retur, array $data, ?UploadedFile $lampiranFile = null): bool
+    {
+        if ($lampiranFile instanceof UploadedFile) {
+            return true;
+        }
+
+        $oldTgl = $retur->retur_tgl instanceof \Carbon\CarbonInterface
+            ? $retur->retur_tgl->format('Y-m-d')
+            : date('Y-m-d', strtotime((string) $retur->retur_tgl));
+        $newTgl = !empty($data['retur_tgl']) ? date('Y-m-d', strtotime((string) $data['retur_tgl'])) : $oldTgl;
+
+        if ($oldTgl !== $newTgl) {
+            return true;
+        }
+        if ((int) $retur->supplier_id !== (int) ($data['supplier_id'] ?? 0)) {
+            return true;
+        }
+        if ((int) $retur->gudang_id !== (int) ($data['gudang_id'] ?? 0)) {
+            return true;
+        }
+
+        $oldPoId = $retur->po_id ? (int) $retur->po_id : null;
+        $newPoId = !empty($data['po_id']) ? (int) $data['po_id'] : null;
+        if ($oldPoId !== $newPoId) {
+            return true;
+        }
+
+        $oldTerimaId = $retur->terima_id ? (int) $retur->terima_id : null;
+        $newTerimaId = !empty($data['terima_id']) ? (int) $data['terima_id'] : null;
+        if ($oldTerimaId !== $newTerimaId) {
+            return true;
+        }
+
+        $newTindakan = $data['tindakan_cd'] ?? $data['metode_penyelesaian'] ?? 'REPLACE';
+        if ((string) $retur->tindakan_cd !== (string) $newTindakan) {
+            return true;
+        }
+
+        if (trim((string) ($retur->suratjalan_supplier_no ?? '')) !== trim((string) ($data['suratjalan_supplier_no'] ?? ''))) {
+            return true;
+        }
+        if (trim((string) ($retur->alasan_txt ?? '')) !== trim((string) ($data['alasan_txt'] ?? ''))) {
+            return true;
+        }
+
+        $oldItems = $retur->details
+            ->where('deleted_st', false)
+            ->map(fn ($d) => [
+                'barang_id'    => (int) $d->barang_id,
+                'podtl_id'     => $d->podtl_id ? (int) $d->podtl_id : null,
+                'batch_no'     => trim((string) $d->batch_no),
+                'grade_cd'     => strtoupper(trim((string) ($d->grade_cd ?? ''))),
+                'retur_qty'    => round((float) $d->retur_qty, 4),
+                'harga_satuan' => round((float) $d->harga_satuan, 4),
+            ])
+            ->sortBy(fn ($i) => $i['barang_id'] . '|' . ($i['podtl_id'] ?? '') . '|' . $i['batch_no'] . '|' . $i['grade_cd'])
+            ->values()
+            ->all();
+
+        $newItems = collect($data['items'] ?? [])
+            ->filter(fn ($i) => (float) ($i['retur_qty'] ?? 0) > 0)
+            ->map(fn ($i) => [
+                'barang_id'    => (int) ($i['barang_id'] ?? 0),
+                'podtl_id'     => !empty($i['podtl_id']) ? (int) $i['podtl_id'] : null,
+                'batch_no'     => trim((string) ($i['batch_no'] ?? '')),
+                'grade_cd'     => strtoupper(trim((string) ($i['grade_cd'] ?? ''))),
+                'retur_qty'    => round((float) ($i['retur_qty'] ?? 0), 4),
+                'harga_satuan' => round((float) ($i['harga_satuan'] ?? 0), 4),
+            ])
+            ->sortBy(fn ($i) => $i['barang_id'] . '|' . ($i['podtl_id'] ?? '') . '|' . $i['batch_no'] . '|' . $i['grade_cd'])
+            ->values()
+            ->all();
+
+        if ($oldItems !== $newItems) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Memperbarui dokumen retur pembelian (Full Edit: rollback mutasi lama lalu re-apply mutasi baru).
+     */
+    public function update(int $returId, array $data, ?UploadedFile $lampiranFile = null): DatReturHdr
+    {
+        return DB::transaction(function () use ($returId, $data, $lampiranFile) {
+            $retur = DatReturHdr::with(['details', 'supplier'])
+                ->where('retur_id', $returId)
+                ->where('deleted_st', false)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $editCheck = $this->isEditable($retur);
+            if (!$editCheck['editable']) {
+                throw new Exception($editCheck['reason'] ?? "Dokumen retur {$retur->retur_no} tidak dapat diedit.");
+            }
+
+            if (!$this->hasReturChanges($retur, $data, $lampiranFile)) {
+                return $retur->fresh(['details.barang', 'supplier', 'gudang', 'po']);
+            }
+
+            $items = $data['items'] ?? [];
+            if (empty($items)) {
+                throw new Exception("Minimal harus ada 1 item barang yang diretur.");
+            }
+
+            $oldDetails = $retur->details->where('deleted_st', false)->values();
+            $beforeSnapshot = [
+                'retur_tgl'              => $retur->retur_tgl instanceof \Carbon\CarbonInterface ? $retur->retur_tgl->format('Y-m-d') : (string) $retur->retur_tgl,
+                'supplier_id'            => (int) $retur->supplier_id,
+                'gudang_id'              => (int) $retur->gudang_id,
+                'po_id'                  => $retur->po_id ? (int) $retur->po_id : null,
+                'terima_id'              => $retur->terima_id ? (int) $retur->terima_id : null,
+                'tindakan_cd'            => $retur->tindakan_cd,
+                'suratjalan_supplier_no' => $retur->suratjalan_supplier_no,
+                'alasan_txt'             => $retur->alasan_txt,
+                'total_nominal'          => (float) $retur->total_nominal,
+                'items'                  => $oldDetails->map(fn ($d) => [
+                    'barang_id'    => (int) $d->barang_id,
+                    'podtl_id'     => $d->podtl_id ? (int) $d->podtl_id : null,
+                    'batch_no'     => $d->batch_no,
+                    'grade_cd'     => $d->grade_cd,
+                    'retur_qty'    => (float) $d->retur_qty,
+                    'harga_satuan' => (float) $d->harga_satuan,
+                ])->all(),
+            ];
+
+            // 1. Rollback mutasi stok & PO dari dokumen lama
+            $ketRollback = "Rollback Edit Retur {$retur->retur_no}";
+            foreach ($oldDetails as $oldDtl) {
+                $ledgerOut = DatStokLedger::where('dokumen_no', $retur->retur_no)
+                    ->where('gudang_id', $retur->gudang_id)
+                    ->where('barang_id', $oldDtl->barang_id)
+                    ->where('batch_no', $oldDtl->batch_no)
+                    ->where('tipe_transaksi_cd', 'OUT')
+                    ->when(!empty($oldDtl->grade_cd), fn ($q) => $q->where('grade_cd', $oldDtl->grade_cd))
+                    ->orderByDesc('ledger_id')
+                    ->first();
+
+                $targetGrade = $oldDtl->grade_cd ?? $ledgerOut?->grade_cd;
+                $stokBatchOld = DatStokBatch::where('gudang_id', $retur->gudang_id)
+                    ->where('barang_id', $oldDtl->barang_id)
+                    ->where('batch_no', $oldDtl->batch_no)
+                    ->where('deleted_st', false)
+                    ->when($targetGrade, fn ($q, $g) => $q->where('grade_cd', $g))
+                    ->first();
+
+                $gradeCdOld = $oldDtl->grade_cd ?? $ledgerOut?->grade_cd ?? $stokBatchOld?->grade_cd;
+                $expiredTglOld = $stokBatchOld?->expired_tgl ? $stokBatchOld->expired_tgl->format('Y-m-d') : null;
+
+                $this->stokService->addStock(
+                    (int) $retur->gudang_id,
+                    (int) $oldDtl->barang_id,
+                    (string) $oldDtl->batch_no,
+                    (float) $oldDtl->retur_qty,
+                    $expiredTglOld,
+                    $retur->retur_no . '-EDIT',
+                    $ketRollback,
+                    (float) $oldDtl->harga_satuan,
+                    $gradeCdOld
+                );
+
+                if ($retur->tindakan_cd === 'REPLACE' && $retur->po_id && $oldDtl->podtl_id) {
+                    $oldPoDtl = DatPoDtl::where('podtl_id', $oldDtl->podtl_id)->lockForUpdate()->first();
+                    if ($oldPoDtl) {
+                        if ((float) $oldPoDtl->terima_qty + (float) $oldDtl->retur_qty > (float) $oldPoDtl->pesan_qty + 0.0001) {
+                            throw new Exception("Retur {$retur->retur_no} tidak dapat diedit karena barang pengganti sudah diterima pada GRN baru.");
+                        }
+                        $oldPoDtl->terima_qty = (float) $oldPoDtl->terima_qty + (float) $oldDtl->retur_qty;
+                        $oldPoDtl->save();
+                    }
+                }
+            }
+
+            if ($retur->tindakan_cd === 'REPLACE' && $retur->po_id) {
+                $oldPoHdr = DatPoHdr::with('details')->where('po_id', $retur->po_id)->lockForUpdate()->first();
+                if ($oldPoHdr) {
+                    $semuaTuntas = true;
+                    $adaYangDiterima = false;
+                    foreach ($oldPoHdr->details as $pdtl) {
+                        if ((float) $pdtl->terima_qty < (float) $pdtl->pesan_qty) {
+                            $semuaTuntas = false;
+                        }
+                        if ((float) $pdtl->terima_qty > 0) {
+                            $adaYangDiterima = true;
+                        }
+                    }
+
+                    if ($semuaTuntas && $adaYangDiterima) {
+                        $oldPoHdr->status_cd = 'COMPLETED';
+                    } elseif ($adaYangDiterima) {
+                        $oldPoHdr->status_cd = 'PARTIAL';
+                    } else {
+                        $oldPoHdr->status_cd = 'APPROVED';
+                    }
+                    $oldPoHdr->save();
+                }
+            }
+
+            DatReturDtl::where('retur_id', $retur->retur_id)->delete();
+
+            // 2. Validasi & Re-apply dokumen baru
+            $gudangId = (int) $data['gudang_id'];
+            $supplierId = (int) $data['supplier_id'];
+            $poId = !empty($data['po_id']) ? (int) $data['po_id'] : null;
+            $terimaId = !empty($data['terima_id']) ? (int) $data['terima_id'] : null;
+            $tindakanCd = $data['tindakan_cd'] ?? $data['metode_penyelesaian'] ?? 'REPLACE';
+
+            $supplier = MstSupplier::findOrFail($supplierId);
+
+            $poHdr = null;
+            if ($poId) {
+                $poHdr = DatPoHdr::with('details.pajak')
+                    ->where('deleted_st', false)
+                    ->findOrFail($poId);
+                if ($supplierId !== (int) $poHdr->supplier_id) {
+                    throw new Exception("Supplier pada retur tidak sesuai dengan supplier pada PO {$poHdr->po_no}.");
+                }
+                if ($gudangId !== (int) $poHdr->gudang_id) {
+                    throw new Exception("Gudang pada retur tidak sesuai dengan gudang pada PO {$poHdr->po_no}.");
+                }
+            }
+
+            $terimaHdr = null;
+            if ($terimaId) {
+                $terimaHdr = DatTerimaHdr::with(['details.poDetail.pajak', 'po.details.pajak'])
+                    ->where('deleted_st', false)
+                    ->where('status_cd', '!=', 'CANCELLED')
+                    ->findOrFail($terimaId);
+                if ($poId && (int) $terimaHdr->po_id !== $poId) {
+                    throw new Exception("Dokumen GRN {$terimaHdr->terima_no} tidak terkait dengan PO yang dipilih.");
+                }
+                if ($supplierId !== (int) $terimaHdr->supplier_id) {
+                    throw new Exception("Supplier pada retur tidak sesuai dengan supplier pada GRN {$terimaHdr->terima_no}.");
+                }
+                if ($gudangId !== (int) $terimaHdr->gudang_id) {
+                    throw new Exception("Gudang pada retur tidak sesuai dengan gudang pada GRN {$terimaHdr->terima_no}.");
+                }
+            }
+
+            $suratJalanNo = $data['suratjalan_supplier_no'] ?? null;
+            if ($terimaHdr && !empty($terimaHdr->suratjalan_no)) {
+                $suratJalanNo = $terimaHdr->suratjalan_no;
+            }
+
+            if ($tindakanCd === 'CREDIT_NOTE' && ($terimaId || $poHdr)) {
+                $billing = $this->resolveBillingStatus($terimaId, $poHdr?->po_no);
+                if (!$billing['credit_note_allowed']) {
+                    $hutangNo = $billing['hutang_no'] ?? '-';
+                    $statusLabel = $billing['billing_badge'] ?? ($billing['status'] ?? 'POSTED/LUNAS');
+                    throw new Exception("Dokumen penerimaan/PO ini sudah memiliki faktur hutang berstatus {$statusLabel} ({$hutangNo}). Metode CREDIT_NOTE tidak dapat digunakan; silakan gunakan REPLACE (tukar barang) atau REFUND_TUNAI.");
+                }
+            }
+
+            $poDefaultPpnPersen = 0.0;
+            $poDefaultPphPersen = 0.0;
+            $poDefaultPphJenis = null;
+            if ($poHdr) {
+                $firstTaxDtl = $poHdr->details->first(fn ($d) => !empty($d->pajak_id) || (float) ($d->ppn_persen ?? 0) > 0);
+                if ($firstTaxDtl) {
+                    $poTax = $this->resolveSourceTaxInfo(
+                        $firstTaxDtl->pajak_id ? (int) $firstTaxDtl->pajak_id : null,
+                        (float) ($firstTaxDtl->ppn_persen ?? 0)
+                    );
+                    $poDefaultPpnPersen = $poTax['ppn_persen'];
+                    $poDefaultPphPersen = $poTax['pph_persen'];
+                    $poDefaultPphJenis = $poTax['pph_jenis'];
+                } elseif ((float) ($poHdr->dpp_nominal ?? 0) > 0 && (float) ($poHdr->ppn_nominal ?? 0) > 0) {
+                    $hdrPct = round(((float) $poHdr->ppn_nominal / (float) $poHdr->dpp_nominal) * 100, 2);
+                    $poTax = $this->resolveSourceTaxInfo(null, $hdrPct);
+                    $poDefaultPpnPersen = $poTax['ppn_persen'];
+                    $poDefaultPphPersen = $poTax['pph_persen'];
+                    $poDefaultPphJenis = $poTax['pph_jenis'];
+                }
+            } elseif ($terimaHdr) {
+                $firstGrnDtl = $terimaHdr->details->first(fn ($d) => !empty($d->poDetail?->pajak_id) || (float) ($d->ppn_persen ?? 0) > 0);
+                $pajakIdSrc = $firstGrnDtl?->poDetail?->pajak_id ? (int) $firstGrnDtl->poDetail->pajak_id : null;
+                $rawPctSrc = $firstGrnDtl ? (float) ($firstGrnDtl->ppn_persen ?? $terimaHdr->ppn_persen ?? 0) : (float) ($terimaHdr->ppn_persen ?? 0);
+                $grnTax = $this->resolveSourceTaxInfo($pajakIdSrc, $rawPctSrc);
+                $poDefaultPpnPersen = $grnTax['ppn_persen'];
+                $poDefaultPphPersen = $grnTax['pph_persen'];
+                $poDefaultPphJenis = $grnTax['pph_jenis'];
+            }
+
+            $reqPphJenis = !empty($data['pph_jenis']) ? trim((string) $data['pph_jenis']) : null;
+            $reqPphPersen = isset($data['pph_persen']) && $data['pph_persen'] !== null && $data['pph_persen'] !== ''
+                ? max(0.0, min(100.0, (float) $data['pph_persen']))
+                : null;
+            $reqPpnPersen = isset($data['ppn_persen']) && $data['ppn_persen'] !== null && $data['ppn_persen'] !== ''
+                ? max(0.0, min(100.0, (float) $data['ppn_persen']))
+                : null;
+
+            if ($poDefaultPphPersen > 0 && ($reqPphPersen === null || $reqPphPersen <= 0) && $reqPpnPersen !== null && abs($reqPpnPersen - $poDefaultPphPersen) < 0.01) {
+                $reqPphPersen = $poDefaultPphPersen;
+                $reqPphJenis = $reqPphJenis ?? $poDefaultPphJenis;
+                $reqPpnPersen = 0.0;
+            }
+
+            $resolvedHeaderPphJenis = $reqPphJenis ?? $poDefaultPphJenis;
+
+            $totalDpp = 0.0;
+            $totalPpn = 0.0;
+            $totalPph = 0.0;
+            $totalNominal = 0.0;
+            $validatedItems = [];
+            $qtyPerPodtl = [];
+            $prevNonReplacePerPodtl = [];
+            $qtyPerGrnBarang = [];
+
+            foreach ($items as $item) {
+                $barangId = (int) $item['barang_id'];
+                $podtlId = !empty($item['podtl_id']) ? (int) $item['podtl_id'] : null;
+                $batchNo = trim((string) ($item['batch_no'] ?? ''));
+                $gradeCdInput = !empty($item['grade_cd']) ? strtoupper(trim((string) $item['grade_cd'])) : null;
+                $returQty = (float) ($item['retur_qty'] ?? 0);
+                $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
+                $alasanItem = trim((string) ($item['alasan_reject'] ?? ''));
+                $alasanHeader = Str::limit(trim((string) ($data['alasan_txt'] ?? '')), 255, '');
+                $alasanReject = $alasanItem !== '' ? $alasanItem : ($alasanHeader !== '' ? $alasanHeader : 'Retur Pembelian');
+
+                if ($returQty <= 0) {
+                    continue;
+                }
+
+                if (empty($batchNo)) {
+                    throw new Exception("Nomor batch wajib ditentukan untuk setiap item barang yang diretur.");
+                }
+
+                if ($poId && !$podtlId) {
+                    throw new Exception("Setiap item retur pada mode PO wajib memiliki referensi Detail PO (podtl_id) yang valid.");
+                }
+
+                $poDtl = null;
+                if ($podtlId) {
+                    $poDtl = DatPoDtl::where('podtl_id', $podtlId)->lockForUpdate()->first();
+                    if (!$poDtl) {
+                        throw new Exception("Detail PO #{$podtlId} tidak ditemukan.");
+                    }
+                    if ($poId && (int) $poDtl->po_id !== $poId) {
+                        throw new Exception("Detail PO #{$podtlId} tidak sesuai dengan PO yang dipilih.");
+                    }
+                    if ((int) $poDtl->barang_id !== $barangId) {
+                        throw new Exception("Barang pada item retur tidak sesuai dengan barang pada Detail PO #{$podtlId}.");
+                    }
+
+                    $qtyPerPodtl[$podtlId] = ($qtyPerPodtl[$podtlId] ?? 0.0) + $returQty;
+                    if ($qtyPerPodtl[$podtlId] > (float) $poDtl->terima_qty + 0.0001) {
+                        throw new Exception("Qty retur melebihi qty diterima pada PO (Diterima: {$poDtl->terima_qty}, Diminta retur: {$qtyPerPodtl[$podtlId]}).");
+                    }
+
+                    if (in_array($tindakanCd, ['CREDIT_NOTE', 'REFUND_TUNAI'], true)) {
+                        if (!isset($prevNonReplacePerPodtl[$podtlId])) {
+                            $prevNonReplacePerPodtl[$podtlId] = (float) DatReturDtl::where('podtl_id', $podtlId)
+                                ->where('deleted_st', false)
+                                ->whereHas('header', function ($hq) {
+                                    $hq->where('deleted_st', false)
+                                       ->where('status_cd', '!=', 'CANCELLED')
+                                       ->whereIn('tindakan_cd', ['CREDIT_NOTE', 'REFUND_TUNAI']);
+                                })
+                                ->sum('retur_qty');
+                        }
+                        $totalNonReplaceRetur = $qtyPerPodtl[$podtlId] + $prevNonReplacePerPodtl[$podtlId];
+                        if ($totalNonReplaceRetur > (float) $poDtl->terima_qty + 0.0001) {
+                            $sisaKuotaPo = max(0.0, (float) $poDtl->terima_qty - $prevNonReplacePerPodtl[$podtlId]);
+                            throw new Exception("Qty retur ({$qtyPerPodtl[$podtlId]}) ditambah akumulasi retur Credit Note/Refund sebelumnya ({$prevNonReplacePerPodtl[$podtlId]}) melebihi qty diterima pada PO ({$poDtl->terima_qty}). Sisa kuota retur PO: {$sisaKuotaPo}.");
+                        }
+                    }
+                }
+
+                $terimaDtl = null;
+                if ($terimaId) {
+                    $terimaDtlQuery = DatTerimaDtl::with('poDetail.pajak')
+                        ->where('terima_id', $terimaId)
+                        ->where('barang_id', $barangId)
+                        ->where('batch_no', $batchNo)
+                        ->where('deleted_st', false);
+                    if ($gradeCdInput !== null && Schema::hasColumn('dat_terima_dtl', 'grade_cd')) {
+                        $terimaDtl = (clone $terimaDtlQuery)->where('grade_cd', $gradeCdInput)->first()
+                            ?? $terimaDtlQuery->first();
+                    } else {
+                        $terimaDtl = $terimaDtlQuery->first();
+                    }
+                    if (!$terimaDtl) {
+                        throw new Exception("Kombinasi barang dan nomor batch '{$batchNo}' tidak tercatat pada dokumen GRN yang dipilih.");
+                    }
+
+                    $grnQuery = DatTerimaDtl::where('terima_id', $terimaId)
+                        ->where('barang_id', $barangId)
+                        ->where('deleted_st', false);
+                    if ($podtlId && $grnQuery->clone()->where('podtl_id', $podtlId)->exists()) {
+                        $grnQuery->where('podtl_id', $podtlId);
+                    }
+                    $grnReceivedQty = (float) $grnQuery->sum('terima_qty');
+
+                    $prevReturQty = (float) DatReturDtl::where('barang_id', $barangId)
+                        ->where('deleted_st', false)
+                        ->whereHas('header', function ($hq) use ($terimaId) {
+                            $hq->where('terima_id', $terimaId)
+                               ->where('deleted_st', false)
+                               ->where('status_cd', '!=', 'CANCELLED');
+                        })
+                        ->sum('retur_qty');
+
+                    $qtyPerGrnBarang[$barangId] = ($qtyPerGrnBarang[$barangId] ?? 0.0) + $returQty;
+                    $sisaGrnBisaRetur = max(0, $grnReceivedQty - $prevReturQty);
+                    if ($qtyPerGrnBarang[$barangId] > $sisaGrnBisaRetur + 0.0001) {
+                        throw new Exception("Qty retur melebihi sisa qty penerimaan GRN yang dapat diretur (Sisa GRN: {$sisaGrnBisaRetur}, Diminta retur: {$qtyPerGrnBarang[$barangId]}).");
+                    }
+                }
+
+                $stokQuery = DatStokBatch::where('gudang_id', $gudangId)
+                    ->where('barang_id', $barangId)
+                    ->where('batch_no', $batchNo)
+                    ->where('deleted_st', false);
+
+                if ($gradeCdInput) {
+                    $stokQuery->where('grade_cd', $gradeCdInput);
+                }
+
+                $stokBatch = $stokQuery->orderByDesc('sisa_qty')->lockForUpdate()->first();
+
+                $sisaStok = $stokBatch ? (float) $stokBatch->sisa_qty : 0;
+                if ($sisaStok < $returQty) {
+                    $barang = MstBarang::find($barangId);
+                    $namaBarang = $barang ? $barang->barang_nm : "Barang ID #{$barangId}";
+                    throw new Exception("Stok batch '{$batchNo}' ({$namaBarang}) tidak mencukupi untuk diretur. Stok tersedia: {$sisaStok}, diminta retur: {$returQty}.");
+                }
+
+                $sourceHarga = null;
+                if ($terimaDtl) {
+                    $hargaGrn = (float) ($terimaDtl->harga_netto ?? 0) > 0
+                        ? (float) $terimaDtl->harga_netto
+                        : (float) ($terimaDtl->harga_nominal ?? 0);
+                    if ($hargaGrn > 0) {
+                        $sourceHarga = $hargaGrn;
+                    }
+                }
+                if ($sourceHarga === null && $poDtl) {
+                    $hargaPo = (float) ($poDtl->harga_netto ?? 0) > 0
+                        ? (float) $poDtl->harga_netto
+                        : (float) ($poDtl->harga_nominal ?? 0);
+                    if ($hargaPo > 0) {
+                        $sourceHarga = $hargaPo;
+                    }
+                }
+                if ($sourceHarga !== null) {
+                    $hargaSatuan = $sourceHarga;
+                } else {
+                    if ($hargaSatuan <= 0 && $stokBatch && (float) $stokBatch->harga_satuan > 0) {
+                        $hargaSatuan = (float) $stokBatch->harga_satuan;
+                    }
+                    if ($hargaSatuan <= 0) {
+                        $barang = MstBarang::find($barangId);
+                        $hargaSatuan = (float) ($barang?->harga_beli_standar ?? 0);
+                    }
+                }
+
+                $dtlTax = null;
+                if ($poDtl) {
+                    $dtlTax = $this->resolveSourceTaxInfo(
+                        $poDtl->pajak_id ? (int) $poDtl->pajak_id : null,
+                        (float) ($poDtl->ppn_persen ?? 0)
+                    );
+                }
+                $grnTax = null;
+                if ($terimaDtl) {
+                    $grnPajakId = $terimaDtl->poDetail?->pajak_id ? (int) $terimaDtl->poDetail->pajak_id : null;
+                    $grnRawPct = (float) ($terimaDtl->ppn_persen ?? $terimaHdr?->ppn_persen ?? 0);
+                    $grnTax = $this->resolveSourceTaxInfo($grnPajakId, $grnRawPct);
+                }
+                $sourceTax = $dtlTax ?? $grnTax;
+
+                if ($sourceTax !== null) {
+                    $itemPpnPersen = (float) $sourceTax['ppn_persen'];
+                    $itemPphPersen = (float) $sourceTax['pph_persen'];
+                    if (empty($resolvedHeaderPphJenis) && $itemPphPersen > 0) {
+                        $resolvedHeaderPphJenis = $sourceTax['pph_jenis'];
+                    }
+                } else {
+                    if (isset($item['ppn_persen']) && $item['ppn_persen'] !== null && $item['ppn_persen'] !== '') {
+                        $itemPpnPersen = (float) $item['ppn_persen'];
+                    } elseif ($reqPpnPersen !== null) {
+                        $itemPpnPersen = $reqPpnPersen;
+                    } else {
+                        $itemPpnPersen = $poDefaultPpnPersen;
+                    }
+
+                    if (isset($item['pph_persen']) && $item['pph_persen'] !== null && $item['pph_persen'] !== '') {
+                        $itemPphPersen = (float) $item['pph_persen'];
+                    } elseif ($reqPphPersen !== null) {
+                        $itemPphPersen = $reqPphPersen;
+                    } else {
+                        $itemPphPersen = $poDefaultPphPersen;
+                    }
+                    if (empty($resolvedHeaderPphJenis) && $itemPphPersen > 0 && !empty($item['pph_jenis'])) {
+                        $resolvedHeaderPphJenis = trim((string) $item['pph_jenis']);
+                    }
+                }
+
+                if ($dtlTax && $dtlTax['pph_persen'] > 0 && $itemPphPersen <= 0 && abs($itemPpnPersen - $dtlTax['pph_persen']) < 0.01) {
+                    $itemPphPersen = $dtlTax['pph_persen'];
+                    $itemPpnPersen = 0.0;
+                }
+
+                $itemPpnPersen = max(0.0, min(100.0, (float) $itemPpnPersen));
+                $itemPphPersen = max(0.0, min(100.0, (float) $itemPphPersen));
+
+                $dppItem = round($returQty * $hargaSatuan, 2);
+                $ppnItem = $itemPpnPersen > 0 ? round($dppItem * ($itemPpnPersen / 100), 2) : 0.0;
+                $pphItem = $itemPphPersen > 0 ? round($dppItem * ($itemPphPersen / 100), 2) : 0.0;
+                $subtotal = max(0.0, round($dppItem + $ppnItem - $pphItem, 2));
+
+                $totalDpp += $dppItem;
+                $totalPpn += $ppnItem;
+                $totalPph += $pphItem;
+                $totalNominal += $subtotal;
+
+                $validatedItems[] = [
+                    'barang_id'        => $barangId,
+                    'podtl_id'         => $podtlId,
+                    'batch_no'         => $batchNo,
+                    'grade_cd'         => $stokBatch->grade_cd,
+                    'retur_qty'        => $returQty,
+                    'harga_satuan'     => $hargaSatuan,
+                    'dpp_nominal'      => $dppItem,
+                    'ppn_persen'       => $itemPpnPersen,
+                    'ppn_nominal'      => $ppnItem,
+                    'pph_persen'       => $itemPphPersen,
+                    'pph_nominal'      => $pphItem,
+                    'subtotal_nominal' => $subtotal,
+                    'alasan_reject'    => $alasanReject,
+                    'catatan_txt'      => $item['catatan_txt'] ?? null,
+                ];
+            }
+
+            if (empty($validatedItems)) {
+                throw new Exception("Tidak ada item dengan kuantitas retur valid (> 0).");
+            }
+
+            $hasLockedSourceTax = ($poHdr !== null || $terimaHdr !== null);
+            $headerPpnPersen = $totalDpp > 0 && $totalPpn > 0
+                ? round(($totalPpn / $totalDpp) * 100, 2)
+                : max(0.0, min(100.0, (float) ($hasLockedSourceTax ? $poDefaultPpnPersen : ($reqPpnPersen ?? $poDefaultPpnPersen))));
+
+            $headerPphPersen = $totalDpp > 0 && $totalPph > 0
+                ? round(($totalPph / $totalDpp) * 100, 2)
+                : max(0.0, min(100.0, (float) ($hasLockedSourceTax ? $poDefaultPphPersen : ($reqPphPersen ?? $poDefaultPphPersen))));
+
+            $headerTotalNominal = max(0.0, round($totalDpp + $totalPpn - $totalPph, 2));
+
+            $lampiranPath = $retur->lampiran_path ?? null;
+            if ($lampiranFile instanceof UploadedFile) {
+                $lampiranPath = $this->storeLampiranFile($lampiranFile, $lampiranPath);
+            }
+
+            $retur->retur_tgl = $data['retur_tgl'] ?? $retur->retur_tgl;
+            $retur->supplier_id = $supplierId;
+            $retur->gudang_id = $gudangId;
+            $retur->po_id = $poId;
+            $retur->terima_id = $terimaId;
+            $retur->tindakan_cd = $tindakanCd;
+            $retur->suratjalan_supplier_no = $suratJalanNo;
+            $retur->alasan_txt = $data['alasan_txt'] ?? null;
+            $retur->dpp_nominal = round($totalDpp, 2);
+            $retur->ppn_persen = $headerPpnPersen;
+            $retur->ppn_nominal = round($totalPpn, 2);
+            $retur->total_nominal = $headerTotalNominal;
+
+            if (Schema::hasColumn('dat_retur_hdr', 'refund_status')) {
+                $retur->refund_status = $tindakanCd === 'REFUND_TUNAI' ? 'PENDING' : null;
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'replace_status')) {
+                $retur->replace_status = $tindakanCd === 'REPLACE' ? 'OPEN' : null;
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'lampiran_path')) {
+                $retur->lampiran_path = $lampiranPath;
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'pph_jenis')) {
+                $retur->pph_jenis = $headerPphPersen > 0 ? $resolvedHeaderPphJenis : null;
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'pph_persen')) {
+                $retur->pph_persen = $headerPphPersen;
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'pph_nominal')) {
+                $retur->pph_nominal = round($totalPph, 2);
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'updated_dt')) {
+                $retur->updated_dt = now();
+            }
+            if (Schema::hasColumn('dat_retur_hdr', 'version_no')) {
+                $retur->version_no = ((int) ($retur->version_no ?? 1)) + 1;
+            }
+            $retur->updated_by = auth()->user()?->name ?? 'SYSTEM';
+            $retur->save();
+
+            $hasGradeColumn = Schema::hasColumn('dat_retur_dtl', 'grade_cd');
+            $hasDtlPphPersen = Schema::hasColumn('dat_retur_dtl', 'pph_persen');
+            $hasDtlPphNominal = Schema::hasColumn('dat_retur_dtl', 'pph_nominal');
+            $hasReplaceQtyCol = Schema::hasColumn('dat_retur_dtl', 'replace_qty_received');
+            foreach ($validatedItems as $valItem) {
+                $gradeCd = $valItem['grade_cd'] ?? null;
+                $dtlPayload = $valItem;
+                if (!$hasGradeColumn) {
+                    unset($dtlPayload['grade_cd']);
+                }
+                if (!$hasDtlPphPersen) {
+                    unset($dtlPayload['pph_persen']);
+                }
+                if (!$hasDtlPphNominal) {
+                    unset($dtlPayload['pph_nominal']);
+                }
+                if ($hasReplaceQtyCol) {
+                    $dtlPayload['replace_qty_received'] = 0;
+                }
+
+                DatReturDtl::create(array_merge($dtlPayload, [
+                    'retur_id' => $retur->retur_id,
+                ]));
+
+                $ket = "Edit Retur Barang {$retur->retur_no} ke {$supplier->supplier_nm} (Batch: {$valItem['batch_no']}, Alasan: {$valItem['alasan_reject']})";
+                $this->stokService->deductStock(
+                    $gudangId,
+                    $valItem['barang_id'],
+                    $valItem['batch_no'],
+                    $valItem['retur_qty'],
+                    $retur->retur_no,
+                    $ket,
+                    $gradeCd
+                );
+
+                if ($poId && !empty($valItem['podtl_id'])) {
+                    $poDtl = DatPoDtl::where('podtl_id', $valItem['podtl_id'])->lockForUpdate()->first();
+                    if ($poDtl && $tindakanCd === 'REPLACE') {
+                        $poDtl->terima_qty = max(0, (float) $poDtl->terima_qty - $valItem['retur_qty']);
+                        $poDtl->save();
+                    }
+                }
+            }
+
+            if ($poId && $tindakanCd === 'REPLACE') {
+                $poHdr = DatPoHdr::with('details')->where('po_id', $poId)->lockForUpdate()->first();
+                if ($poHdr) {
+                    $semuaTuntas = true;
+                    $adaYangDiterima = false;
+                    foreach ($poHdr->details as $pdtl) {
+                        if ((float) $pdtl->terima_qty < (float) $pdtl->pesan_qty) {
+                            $semuaTuntas = false;
+                        }
+                        if ((float) $pdtl->terima_qty > 0) {
+                            $adaYangDiterima = true;
+                        }
+                    }
+
+                    if (!$adaYangDiterima) {
+                        $poHdr->status_cd = 'APPROVED';
+                        $poHdr->save();
+                    } elseif (!$semuaTuntas) {
+                        $poHdr->status_cd = 'PARTIAL';
+                        $poHdr->save();
+                    }
+                }
+            }
+
+            $afterSnapshot = [
+                'retur_tgl'              => $retur->retur_tgl instanceof \Carbon\CarbonInterface ? $retur->retur_tgl->format('Y-m-d') : (string) $retur->retur_tgl,
+                'supplier_id'            => (int) $retur->supplier_id,
+                'gudang_id'              => (int) $retur->gudang_id,
+                'po_id'                  => $retur->po_id ? (int) $retur->po_id : null,
+                'terima_id'              => $retur->terima_id ? (int) $retur->terima_id : null,
+                'tindakan_cd'            => $retur->tindakan_cd,
+                'suratjalan_supplier_no' => $retur->suratjalan_supplier_no,
+                'alasan_txt'             => $retur->alasan_txt,
+                'total_nominal'          => (float) $retur->total_nominal,
+                'items'                  => collect($validatedItems)->map(fn ($i) => [
+                    'barang_id'    => (int) $i['barang_id'],
+                    'podtl_id'     => $i['podtl_id'],
+                    'batch_no'     => $i['batch_no'],
+                    'grade_cd'     => $i['grade_cd'],
+                    'retur_qty'    => (float) $i['retur_qty'],
+                    'harga_satuan' => (float) $i['harga_satuan'],
+                ])->all(),
+            ];
+
+            $this->recordAuditLog(
+                $retur->retur_id,
+                'EDITED',
+                auth()->user(),
+                [
+                    'before' => $beforeSnapshot,
+                    'after'  => $afterSnapshot,
+                ],
+                "Dokumen retur {$retur->retur_no} diperbarui melalui fitur Edit Retur."
+            );
+
+            return $retur->fresh(['details.barang', 'supplier', 'gudang', 'po']);
         });
     }
 
@@ -1137,12 +1966,45 @@ class ReturPembelianService
      * Mengambil daftar batch barang yang tersedia (sisa_qty > 0) di suatu gudang.
      * Menyematkan metadata histori penerimaan (GRN & Supplier) untuk mode Non-PO per Supplier.
      */
-    public function getAvailableBatches(int $gudangId, ?int $barangId = null, ?int $supplierId = null): Collection
+    public function getAvailableBatches(int $gudangId, ?int $barangId = null, ?int $supplierId = null, ?int $excludeReturId = null): Collection
     {
+        $excludedQtyByBatch = [];
+        $excludedBatchPairs = [];
+        if ($excludeReturId) {
+            $excludedRetur = DatReturHdr::with('details')
+                ->where('retur_id', $excludeReturId)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'COMPLETED')
+                ->first();
+            if ($excludedRetur && (int) $excludedRetur->gudang_id === $gudangId) {
+                foreach ($excludedRetur->details->where('deleted_st', false) as $d) {
+                    $g = strtoupper(trim((string) ($d->grade_cd ?? '')));
+                    $k = $d->barang_id . '|' . $d->batch_no . '|' . $g;
+                    $excludedQtyByBatch[$k] = ($excludedQtyByBatch[$k] ?? 0.0) + (float) $d->retur_qty;
+                    $excludedBatchPairs[$d->barang_id . '|' . $d->batch_no] = [
+                        'barang_id' => (int) $d->barang_id,
+                        'batch_no'  => (string) $d->batch_no,
+                    ];
+                }
+            }
+        }
+
         $query = DatStokBatch::with(['barang.satuanDasar'])
             ->where('gudang_id', $gudangId)
             ->where('deleted_st', false)
-            ->where('sisa_qty', '>', 0);
+            ->where(function ($q) use ($excludedBatchPairs) {
+                $q->where('sisa_qty', '>', 0);
+                if (!empty($excludedBatchPairs)) {
+                    $q->orWhere(function ($sq) use ($excludedBatchPairs) {
+                        foreach ($excludedBatchPairs as $pair) {
+                            $sq->orWhere(function ($pq) use ($pair) {
+                                $pq->where('barang_id', $pair['barang_id'])
+                                   ->where('batch_no', $pair['batch_no']);
+                            });
+                        }
+                    });
+                }
+            });
 
         if ($barangId) {
             $query->where('barang_id', $barangId);
@@ -1151,6 +2013,17 @@ class ReturPembelianService
         $batches = $query->orderBy('barang_id')
             ->orderBy('created_at', 'desc')
             ->get();
+
+        if (!empty($excludedQtyByBatch)) {
+            $batches->each(function ($b) use ($excludedQtyByBatch) {
+                $g = strtoupper(trim((string) ($b->grade_cd ?? '')));
+                $k = $b->barang_id . '|' . $b->batch_no . '|' . $g;
+                if (isset($excludedQtyByBatch[$k])) {
+                    $b->sisa_qty = round((float) $b->sisa_qty + $excludedQtyByBatch[$k], 4);
+                }
+            });
+            $batches = $batches->filter(fn ($b) => (float) $b->sisa_qty > 0)->values();
+        }
 
         if ($batches->isEmpty()) {
             return $batches;
@@ -1660,7 +2533,7 @@ class ReturPembelianService
     /**
      * Mengambil detail item & batch dari dokumen GRN tertentu beserta sisa qty yang belum diretur.
      */
-    public function getGrnData(int $terimaId): array
+    public function getGrnData(int $terimaId, ?int $excludeReturId = null): array
     {
         $grn = DatTerimaHdr::with(['supplier', 'po.details.pajak', 'details.barang.satuanDasar', 'details.poDetail.pajak'])
             ->where('deleted_st', false)
@@ -1669,14 +2542,34 @@ class ReturPembelianService
 
         $returnedByBarang = DatReturDtl::query()
             ->where('deleted_st', false)
-            ->whereHas('header', function ($hq) use ($terimaId) {
+            ->whereHas('header', function ($hq) use ($terimaId, $excludeReturId) {
                 $hq->where('terima_id', $terimaId)
                     ->where('deleted_st', false)
-                    ->where('status_cd', '!=', 'CANCELLED');
+                    ->where('status_cd', '!=', 'CANCELLED')
+                    ->when($excludeReturId, fn ($q) => $q->where('retur_id', '!=', $excludeReturId));
             })
             ->selectRaw('barang_id, SUM(retur_qty) as total_retur')
             ->groupBy('barang_id')
             ->pluck('total_retur', 'barang_id');
+
+        $excludedQtyByBatch = [];
+        $excludedQtyByFallback = [];
+        if ($excludeReturId) {
+            $excludedRetur = DatReturHdr::with('details')
+                ->where('retur_id', $excludeReturId)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'COMPLETED')
+                ->first();
+            if ($excludedRetur && (int) $excludedRetur->gudang_id === (int) $grn->gudang_id) {
+                foreach ($excludedRetur->details->where('deleted_st', false) as $d) {
+                    $g = strtoupper(trim((string) ($d->grade_cd ?? '')));
+                    $k = $d->barang_id . '|' . $d->batch_no . '|' . $g;
+                    $fk = $d->barang_id . '|' . $d->batch_no;
+                    $excludedQtyByBatch[$k] = ($excludedQtyByBatch[$k] ?? 0.0) + (float) $d->retur_qty;
+                    $excludedQtyByFallback[$fk] = ($excludedQtyByFallback[$fk] ?? 0.0) + (float) $d->retur_qty;
+                }
+            }
+        }
 
         $receivedByBarang = $grn->details
             ->where('deleted_st', false)
@@ -1685,7 +2578,7 @@ class ReturPembelianService
 
         $activeBatchRows = DatStokBatch::where('gudang_id', $grn->gudang_id)
             ->where('deleted_st', false)
-            ->where('sisa_qty', '>', 0)
+            ->when(!$excludeReturId, fn ($q) => $q->where('sisa_qty', '>', 0))
             ->get();
 
         $activeBatches = $activeBatchRows->keyBy(
@@ -1730,6 +2623,9 @@ class ReturPembelianService
             $stokSisa = $stokBatch
                 ? (float) $stokBatch->sisa_qty
                 : ($fallbackBatch ? (float) $fallbackBatch['sisa_qty'] : 0.0);
+            if ($excludeReturId) {
+                $stokSisa += (float) ($excludedQtyByBatch[$batchKey] ?? $excludedQtyByFallback[$fallbackKey] ?? 0.0);
+            }
             $expiredTgl = $stokBatch && $stokBatch->expired_tgl
                 ? $stokBatch->expired_tgl->format('d/m/Y')
                 : (($fallbackBatch['expired_tgl'] ?? null) ? $fallbackBatch['expired_tgl']->format('d/m/Y') : null);
@@ -1811,6 +2707,35 @@ class ReturPembelianService
             'billing_status'         => $this->resolveBillingStatus($grn->terima_id, $grn->po?->po_no),
             'items'                  => $items,
         ];
+    }
+
+    /**
+     * Mengambil total qty retur aktif metode non-REPLACE (CREDIT_NOTE / REFUND_TUNAI) per podtl_id.
+     *
+     * @param  array<int|string>  $podtlIds
+     * @return array<int, float>
+     */
+    public function getNonReplaceReturnedByPodtlIds(array $podtlIds, ?int $excludeReturId = null): array
+    {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $podtlIds), fn (int $id) => $id > 0)));
+        if (empty($cleanIds)) {
+            return [];
+        }
+
+        return DatReturDtl::query()
+            ->whereIn('podtl_id', $cleanIds)
+            ->where('deleted_st', false)
+            ->whereHas('header', function ($hq) use ($excludeReturId) {
+                $hq->where('deleted_st', false)
+                    ->where('status_cd', '!=', 'CANCELLED')
+                    ->whereIn('tindakan_cd', ['CREDIT_NOTE', 'REFUND_TUNAI'])
+                    ->when($excludeReturId, fn ($q) => $q->where('retur_id', '!=', $excludeReturId));
+            })
+            ->selectRaw('podtl_id, SUM(retur_qty) as total_retur')
+            ->groupBy('podtl_id')
+            ->pluck('total_retur', 'podtl_id')
+            ->map(fn ($qty) => round((float) $qty, 4))
+            ->all();
     }
 
     /**

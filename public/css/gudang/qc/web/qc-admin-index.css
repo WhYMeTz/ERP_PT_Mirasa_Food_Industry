@@ -1226,3 +1226,87 @@
     color: #64748b;
     font-weight: 600;
 }
+
+/* Penanda Khusus Tiket QC Pengganti Retur Pembelian (REPLACE) */
+.qc-table-clean tr.qc-main-row.is-retur-row td:first-child {
+    box-shadow: inset 3px 0 0 #d97706;
+}
+
+.qc-web-retur-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    background: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    white-space: nowrap;
+    text-decoration: none;
+    line-height: 1.35;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+a.qc-web-retur-pill:hover {
+    background: #fef3c7;
+    color: #78350f;
+    border-color: #fcd34d;
+}
+
+.qc-web-retur-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d97706;
+    flex-shrink: 0;
+}
+
+.qc-web-retur-info-bar {
+    margin-bottom: 1rem;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.qc-web-retur-info-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #78350f;
+}
+
+.qc-web-retur-info-sub {
+    font-size: 0.75rem;
+    color: #92400e;
+    margin-top: 2px;
+}
+
+.qc-web-retur-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.qc-web-retur-link:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}

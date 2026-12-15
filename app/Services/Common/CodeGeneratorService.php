@@ -844,12 +844,50 @@ class CodeGeneratorService
     }
 
     /**
-     * Generate Nomor Dokumen Retur Pembelian ke Supplier (format: RET-YYYYMM-0001)
+     * Generate Nomor Dokumen Retur Pembelian ke Supplier sesuai standar resmi PT Mirasa Food Industry:
+     * Format: {seq:3}/RET/MFI/{mm}/{yy}
+     * Contoh: 001/RET/MFI/12/26
+     * Reset nomor urut ke 001 setiap awal bulan baru berdasarkan tanggal dokumen.
      */
-    public function generateReturNo(): string
+    public function generateReturNo(?string $date = null, ?int $excludeReturId = null): string
     {
-        $prefix = 'RET-' . date('Ym') . '-';
-        return $this->generate('dat_retur_hdr', 'retur_no', $prefix, 4);
+        $timestamp = strtotime($date ?: date('Y-m-d')) ?: time();
+        $month = date('m', $timestamp);
+        $year = date('y', $timestamp);
+        $suffix = "/RET/MFI/{$month}/{$year}";
+
+        $query = DB::table('dat_retur_hdr')
+            ->where('retur_no', 'LIKE', '%' . $suffix);
+
+        if ($excludeReturId) {
+            $query->where('retur_id', '!=', $excludeReturId);
+        }
+
+        $existing = $query->pluck('retur_no');
+
+        $maxNumber = 0;
+        $regex = '/^(\d+)\/RET\/MFI\/' . $month . '\/' . $year . '$/i';
+
+        foreach ($existing as $returNo) {
+            if (preg_match($regex, trim((string) $returNo), $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                }
+            }
+        }
+
+        do {
+            $maxNumber++;
+            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
+            $checkQuery = DB::table('dat_retur_hdr')->where('retur_no', $generated);
+            if ($excludeReturId) {
+                $checkQuery->where('retur_id', '!=', $excludeReturId);
+            }
+            $exists = $checkQuery->exists();
+        } while ($exists);
+
+        return $generated;
     }
 
     /**

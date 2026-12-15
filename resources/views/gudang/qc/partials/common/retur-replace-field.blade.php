@@ -2,17 +2,19 @@
     $currentQcReturId = old('retur_id', $qc->retur_id ?? request('retur_id'));
     $currentQcReturObj = (isset($qc) && $qc?->retur) ? $qc->retur : null;
 @endphp
-<div id="qcReturReplaceWrap" class="form-group" style="margin-bottom: 0; display: {{ $currentQcReturId ? 'block' : 'none' }}; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.65rem 0.75rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
-        <label for="qcReturSelect" style="font-size: 0.78rem; font-weight: 700; color: #0f172a; margin: 0;">
-            Referensi Retur Kirim Ulang (REPLACE) <span style="font-size: 0.72rem; color: #64748b; font-weight: normal;">(Opsional)</span>
+<div id="qcReturReplaceWrap" class="form-group qc-retur-replace-wrap {{ $currentQcReturId ? '' : 'is-hidden' }}">
+    <div class="qc-retur-replace-header">
+        <label for="qcReturSelect" class="qc-retur-replace-label">
+            Referensi Retur Kirim Ulang (REPLACE) <span class="qc-retur-replace-opt">(Opsional)</span>
         </label>
-        <span id="qcReturReplaceInfo" style="font-size: 0.7rem; color: #475569; font-weight: 600;"></span>
+        <div class="qc-retur-replace-meta">
+            <span id="qcReturLockedBadge" class="qc-retur-locked-badge is-hidden">Terkunci</span>
+            <span id="qcReturReplaceInfo" class="qc-retur-replace-info"></span>
+        </div>
     </div>
-    <select name="retur_id" id="qcReturSelect" class="form-control"
+    <select name="retur_id" id="qcReturSelect" class="form-control qc-retur-replace-select"
         data-open-replace-url="{{ route('gudang.retur.open_replace') }}"
-        data-initial-retur-id="{{ $currentQcReturId }}"
-        style="font-weight: 600; font-size: 0.82rem; width: 100%; box-sizing: border-box;">
+        data-initial-retur-id="{{ $currentQcReturId }}">
         <option value="">-- Tidak Ditautkan ke Retur --</option>
         @if ($currentQcReturObj)
             <option value="{{ $currentQcReturObj->retur_id }}" selected>
@@ -20,9 +22,14 @@
             </option>
         @endif
     </select>
+    <input type="hidden" id="qcReturIdLockedHidden" value="{{ $currentQcReturId ?? '' }}">
+    <div id="qcReturInfoBanner" class="qc-retur-info-banner is-hidden" aria-live="polite"></div>
 </div>
 
 @once
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/gudang/qc/common/qc-retur-replace.css') }}?v={{ filemtime(public_path('css/gudang/qc/common/qc-retur-replace.css')) }}">
+    @endpush
     @push('scripts')
         <script src="{{ asset('js/gudang/qc/common/qc-retur-replace.js') }}?v={{ filemtime(public_path('js/gudang/qc/common/qc-retur-replace.js')) }}"></script>
     @endpush

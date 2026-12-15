@@ -4,6 +4,8 @@ namespace App\Services\Gudang;
 
 use App\Models\Gudang\DatKemasanSirkularDtl;
 use App\Models\Gudang\DatKemasanSirkularHdr;
+use App\Models\Gudang\DatStokBatch;
+use App\Models\Gudang\DatStokLedger;
 use App\Models\MasterData\MstBarang;
 use App\Models\Penjualan\DatPengeluaranHdr;
 use App\Services\Common\CodeGeneratorService;
@@ -315,13 +317,27 @@ class KemasanSirkularService
                 throw new Exception("Dokumen penerimaan ini sudah dibatalkan sebelumnya.");
             }
 
-            foreach ($header->details as $dtl) {
+            $dateSuffix = Carbon::parse($header->sirkular_tgl)->format('ymd');
+
+            foreach ($header->details as $idx => $dtl) {
+                $seqStr = str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT);
+
                 // Rollback stok baru
                 if ($dtl->baru_qty > 0 && $dtl->barang_asal_id) {
+                    $batchBaru = $this->resolveBatchForVoid(
+                        gudangId: (int) $header->gudang_id,
+                        barangId: (int) $dtl->barang_asal_id,
+                        dokumenNo: $header->sirkular_no,
+                        preferredBatch: "BARU-{$dateSuffix}-{$seqStr}",
+                        fallbackBatches: ["BARU-{$dateSuffix}-01"],
+                        prefixPattern: 'BARU-%',
+                        gradeCd: 'A'
+                    );
+
                     $this->stokService->deductStock(
                         gudangId: $header->gudang_id,
                         barangId: $dtl->barang_asal_id,
-                        batchNo: "BARU-" . Carbon::parse($header->sirkular_tgl)->format('ymd') . "-01",
+                        batchNo: $batchBaru,
                         qty: (float) $dtl->baru_qty,
                         dokumenNo: $header->sirkular_no,
                         keterangan: "Rollback Pembatalan (Void) Penerimaan Kemasan Baru: {$reason}",
@@ -370,10 +386,24 @@ class KemasanSirkularService
 
                 // Rollback stok afkir limit 5x
                 if ($dtl->afkir_siklus_qty > 0 && $dtl->barang_rusak_id) {
+                    $batchAfkir = $this->resolveBatchForVoid(
+                        gudangId: (int) $header->gudang_id,
+                        barangId: (int) $dtl->barang_rusak_id,
+                        dokumenNo: $header->sirkular_no,
+                        preferredBatch: "AFK-{$dateSuffix}-{$seqStr}",
+                        fallbackBatches: [
+                            "AFK-{$dateSuffix}-01",
+                            "AFK5-{$dateSuffix}-{$seqStr}",
+                            "AFK5-{$dateSuffix}-01",
+                        ],
+                        prefixPattern: 'AFK%',
+                        gradeCd: 'R'
+                    );
+
                     $this->stokService->deductStock(
                         gudangId: $header->gudang_id,
                         barangId: $dtl->barang_rusak_id,
-                        batchNo: "AFK5-" . Carbon::parse($header->sirkular_tgl)->format('ymd') . "-01",
+                        batchNo: $batchAfkir,
                         qty: (float) $dtl->afkir_siklus_qty,
                         dokumenNo: $header->sirkular_no,
                         keterangan: "Rollback Pembatalan (Void) Penerimaan Kemasan Afkir Limit 5x: {$reason}",
@@ -390,6 +420,69 @@ class KemasanSirkularService
 
             return $header;
         });
+    }
+
+    /**
+     * Resolusi batch_no untuk rollback void kemasan sirkular:
+     * prioritas pola indeks store(), lalu DatStokLedger dokumen, lalu fallback batch lama.
+     */
+    protected function resolveBatchForVoid(
+        int $gudangId,
+        int $barangId,
+        string $dokumenNo,
+        string $preferredBatch,
+        array $fallbackBatches,
+        string $prefixPattern,
+        string $gradeCd
+    ): string {
+        $existsPreferred = DatStokBatch::where('gudang_id', $gudangId)
+            ->where('barang_id', $barangId)
+            ->where('batch_no', $preferredBatch)
+            ->where('grade_cd', $gradeCd)
+            ->where('deleted_st', false)
+            ->exists();
+
+        if ($existsPreferred) {
+            return $preferredBatch;
+        }
+
+        $ledgerBatches = DatStokLedger::where('dokumen_no', $dokumenNo)
+            ->where('gudang_id', $gudangId)
+            ->where('barang_id', $barangId)
+            ->where('tipe_transaksi_cd', 'IN')
+            ->where('grade_cd', $gradeCd)
+            ->where('batch_no', 'LIKE', $prefixPattern)
+            ->where('deleted_st', false)
+            ->orderBy('ledger_id', 'asc')
+            ->pluck('batch_no');
+
+        foreach ($ledgerBatches as $ledgerBatchNo) {
+            $existsLedgerBatch = DatStokBatch::where('gudang_id', $gudangId)
+                ->where('barang_id', $barangId)
+                ->where('batch_no', $ledgerBatchNo)
+                ->where('grade_cd', $gradeCd)
+                ->where('deleted_st', false)
+                ->exists();
+
+            if ($existsLedgerBatch) {
+                return $ledgerBatchNo;
+            }
+        }
+
+        foreach ($fallbackBatches as $fallbackBatch) {
+            $existsFallback = DatStokBatch::where('gudang_id', $gudangId)
+                ->where('barang_id', $barangId)
+                ->where('batch_no', $fallbackBatch)
+                ->where('grade_cd', $gradeCd)
+                ->where('deleted_st', false)
+                ->exists();
+
+            if ($existsFallback) {
+                return $fallbackBatch;
+            }
+        }
+
+        return $preferredBatch;
     }
 }
 

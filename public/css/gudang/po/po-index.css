@@ -503,6 +503,15 @@
     background: #0284c7;
 }
 
+.po-status-partial-retur {
+    background: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fef3c7;
+}
+.po-status-partial-retur .po-status-dot {
+    background: #d97706;
+}
+
 .po-status-pending-approval {
     background: #fffbeb;
     color: #92400e;
@@ -564,6 +573,7 @@
 
 /* Minimalist Linear Progress Bar */
 .po-progress-track {
+    display: flex;
     width: 100%;
     max-width: 160px;
     height: 4px;
@@ -575,13 +585,20 @@
 
 .po-progress-bar {
     height: 100%;
-    border-radius: 9999px;
+    flex-shrink: 0;
     background: #0f172a;
     transition: width 0.3s ease;
 }
 
 .po-progress-bar.is-completed {
     background: #059669;
+}
+
+.po-progress-bar-retur {
+    height: 100%;
+    flex-shrink: 0;
+    background: #d97706;
+    transition: width 0.3s ease;
 }
 
 /* Micro-Pill QC Inbound */
@@ -629,10 +646,11 @@
     gap: 4px;
 }
 
-.po-badge-retur {
+.po-badge-retur,
+.po-badge-retur-replace {
     background: #f8fafc;
-    color: #334155;
-    border: 1px solid #cbd5e1;
+    color: #475569;
+    border: 1px solid #e2e8f0;
     border-radius: 9999px;
     font-size: 0.65rem;
     font-weight: 600;
@@ -640,19 +658,6 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    white-space: nowrap;
-}
-
-.po-badge-retur-replace {
-    background: #ffffff;
-    color: #0f172a;
-    border: 1px solid #94a3b8;
-    border-radius: 9999px;
-    font-size: 0.65rem;
-    font-weight: 600;
-    padding: 2px 7px;
-    display: inline-flex;
-    align-items: center;
     white-space: nowrap;
 }
 
@@ -1444,6 +1449,817 @@
         min-width: 150px;
     }
 }
+
+/* ==========================================================================
+   6. POPUP DETAIL PO LENGKAP (SETARA SHOW.BLADE.PHP)
+   ========================================================================== */
+.mac-po-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.mac-po-title-no {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #0f172a;
+}
+
+.mac-po-loading-state,
+.mac-po-error-state {
+    text-align: center;
+    padding: 3.5rem 1.25rem;
+}
+
+.mac-po-spinner {
+    display: inline-block;
+    width: 34px;
+    height: 34px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #0f172a;
+    border-radius: 50%;
+    animation: spinPo 0.8s linear infinite;
+}
+
+.mac-po-loading-text {
+    color: #64748b;
+    font-size: 0.8125rem;
+    margin-top: 0.85rem;
+    font-weight: 600;
+}
+
+.mac-po-error-icon {
+    width: 42px;
+    height: 42px;
+    margin: 0 auto 0.75rem;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mac-po-error-title {
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mac-po-error-desc {
+    margin: 0 0 1rem;
+    font-size: 0.8125rem;
+    color: #64748b;
+}
+
+/* Status Banner */
+.mac-po-alert-banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.95rem 1.15rem;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    margin-bottom: 1rem;
+}
+
+.mac-po-alert-banner.is-success {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.mac-po-alert-banner.is-warning {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.mac-po-alert-banner.is-info {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+.mac-po-alert-banner.is-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.mac-po-alert-inner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex: 1;
+    min-width: 240px;
+}
+
+.mac-po-alert-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.mac-po-alert-banner.is-danger .mac-po-alert-icon {
+    color: #dc2626;
+    border-color: #fecaca;
+}
+
+.mac-po-alert-banner.is-warning .mac-po-alert-icon {
+    color: #b45309;
+    border-color: #fde68a;
+}
+
+.mac-po-alert-banner.is-success .mac-po-alert-icon {
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+.mac-po-alert-title {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mac-po-alert-desc {
+    margin: 0.25rem 0 0;
+    font-size: 0.8rem;
+    color: #475569;
+    line-height: 1.45;
+}
+
+.mac-po-alert-reason {
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.65rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    color: #0f172a;
+    line-height: 1.45;
+}
+
+.mac-po-alert-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+/* 4 KPI Summary Grid */
+.mac-po-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 960px) {
+    .mac-po-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .mac-po-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.mac-po-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.9rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.mac-po-kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.mac-po-kpi-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+
+.mac-po-kpi-value {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.mac-po-kpi-value.is-emerald {
+    color: #059669;
+}
+
+.mac-po-kpi-value.is-amber {
+    color: #b45309;
+}
+
+.mac-po-kpi-value.is-rose {
+    color: #dc2626;
+}
+
+.mac-po-kpi-value-sm {
+    font-size: 1.02rem;
+}
+
+.mac-po-kpi-footer {
+    font-size: 0.75rem;
+    color: #64748b;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.mac-po-progress-track {
+    width: 100%;
+    height: 5px;
+    background: #e2e8f0;
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.mac-po-progress-fill {
+    height: 100%;
+    background: #0f172a;
+    border-radius: 9999px;
+    transition: width 0.3s ease;
+}
+
+.mac-po-progress-fill.is-emerald {
+    background: #059669;
+}
+
+.mac-po-kv-compact {
+    margin-top: 0.65rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed #e2e8f0;
+}
+
+/* Table Header & Scroll */
+.mac-po-table-header {
+    padding: 0.75rem 1rem;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.mac-po-table-scroll {
+    overflow-x: auto;
+}
+
+.mac-po-table th.col-no,
+.mac-po-table td.col-no {
+    width: 36px;
+    text-align: center;
+    color: #64748b;
+}
+
+.mac-po-table th.col-right,
+.mac-po-table td.col-right {
+    text-align: right;
+}
+
+.mac-po-table th.col-center,
+.mac-po-table td.col-center {
+    text-align: center;
+}
+
+.mac-po-table td.col-top {
+    vertical-align: top;
+}
+
+.mac-po-item-name {
+    display: block;
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+}
+
+.mac-po-item-code {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.715rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.mac-po-qty-val {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mac-po-qty-val.is-received {
+    color: #059669;
+}
+
+.mac-po-qty-val.is-sisa-amber {
+    color: #b45309;
+}
+
+.mac-po-qty-val.is-sisa-rose {
+    color: #dc2626;
+}
+
+.mac-po-qty-val.is-sisa-muted {
+    color: #94a3b8;
+}
+
+.mac-po-qty-unit {
+    font-size: 0.725rem;
+    color: #64748b;
+    margin-left: 2px;
+}
+
+.mac-po-qty-retur-sub {
+    font-size: 0.7rem;
+    color: #dc2626;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+.mac-po-price-sub {
+    font-size: 0.7rem;
+    color: #dc2626;
+    margin-top: 2px;
+}
+
+.mac-po-tax-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    white-space: nowrap;
+}
+
+.mac-po-tax-pill.is-potong {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.mac-po-tax-pill.is-inc {
+    background: #f0fdf4;
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+.mac-po-subtotal-val {
+    font-weight: 800;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+}
+
+/* Badges */
+.mac-po-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.mac-po-badge-sm {
+    padding: 1px 6px;
+    font-size: 0.65rem;
+    margin-top: 2px;
+}
+
+.mac-po-badge-success {
+    background: #f0fdf4;
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+.mac-po-badge-warning {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+}
+
+.mac-po-badge-danger {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.mac-po-badge-info {
+    background: #f0f9ff;
+    color: #0369a1;
+    border-color: #bae6fd;
+}
+
+.mac-po-badge-dark {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+/* Financial Grid & Notes */
+.mac-po-fin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.15rem;
+}
+
+.mac-po-fin-left {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.mac-po-notes-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.mac-po-note-label {
+    display: block;
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: #64748b;
+    margin-bottom: 0.2rem;
+}
+
+.mac-po-note-text {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
+.mac-po-note-divider {
+    padding-top: 0.65rem;
+    border-top: 1px dashed #e2e8f0;
+}
+
+.mac-fin-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.mac-fin-key {
+    color: #64748b;
+}
+
+.mac-fin-key-strong {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.mac-fin-val {
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.mac-fin-val.mac-fin-deduct {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.mac-fin-sub {
+    display: block;
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.mac-fin-row-highlight {
+    background: #f8fafc;
+    margin: 0.2rem -0.5rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 6px;
+}
+
+.mac-fin-total-label {
+    display: block;
+    font-size: 0.725rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+
+.mac-fin-total-sub {
+    color: #94a3b8;
+    font-size: 0.7rem;
+}
+
+.mac-fin-total-val {
+    color: #0f172a;
+    font-size: 1.2rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 800;
+}
+
+/* Segmented Tabs inside Modal */
+.mac-po-tabs-card {
+    margin-bottom: 0;
+}
+
+.mac-po-tabs-header {
+    padding: 0.75rem 1rem;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.mac-po-segmented-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.mac-po-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font-size: 0.775rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mac-po-tab-btn:hover {
+    color: #0f172a;
+}
+
+.mac-po-tab-btn.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.mac-po-tab-count {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.mac-po-tab-btn.active .mac-po-tab-count {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.mac-po-tab-panel {
+    display: none;
+}
+
+.mac-po-tab-panel.active {
+    display: block;
+}
+
+.mac-po-empty-compact {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #64748b;
+    font-size: 0.8125rem;
+}
+
+.mac-po-empty-compact strong {
+    display: block;
+    color: #0f172a;
+    margin-bottom: 0.2rem;
+}
+
+.mac-po-link-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+    text-decoration: underline;
+    text-decoration-color: #cbd5e1;
+    text-underline-offset: 2px;
+}
+
+.mac-po-link-code:hover {
+    text-decoration-color: #0f172a;
+}
+
+.mac-po-cell-sub {
+    font-size: 0.725rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.mac-po-btn-table {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.725rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.mac-po-btn-table:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.mac-po-qc-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-content: flex-end;
+}
+
+.mac-po-rev-reason {
+    font-size: 0.75rem;
+    color: #475569;
+    margin-bottom: 0.35rem;
+}
+
+.mac-po-rev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.mac-po-rev-item {
+    font-size: 0.74rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mac-po-rev-label {
+    font-weight: 600;
+    color: #334155;
+}
+
+.mac-po-rev-diff {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+}
+
+.mac-po-rev-old {
+    color: #dc2626;
+    text-decoration: line-through;
+    background: #fef2f2;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.mac-po-rev-new {
+    color: #15803d;
+    font-weight: 700;
+    background: #f0fdf4;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.mac-po-retur-tindakan {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.mac-po-retur-replace-status {
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: #334155;
+}
+
+.mac-po-retur-grn-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.mac-po-retur-grn-link {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    text-decoration: none;
+}
+
+.mac-po-retur-grn-link:hover {
+    border-color: #0f172a;
+}
+
+.mac-po-retur-item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.mac-po-retur-item-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.775rem;
+}
+
+.mac-po-retur-item-qty {
+    color: #475569;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.mac-po-footer-info {
+    font-size: 0.775rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.mac-po-footer-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.mac-po-btn-danger-outline {
+    border-color: #fecaca !important;
+    color: #b91c1c !important;
+}
+
+.mac-po-btn-danger-outline:hover {
+    background: #fef2f2 !important;
+    border-color: #fca5a5 !important;
+}
+
 
 
 

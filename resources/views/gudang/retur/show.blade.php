@@ -13,6 +13,12 @@
     $isRefundSettled = $isRefundTunai && strtoupper((string) ($retur->refund_status ?? '')) === 'SETTLED';
     $canSettleRefund = $isRefundTunai && !$isCancelled && !$isRefundSettled && (Auth::user()?->canCreateRetur() || Auth::user()?->canCreateHutang() || Auth::user()?->canDo('bayar_create'));
     $canVoid = $retur->status_cd === 'COMPLETED' && empty($retur->hutang_id) && !$isRefundSettled && Auth::user()?->canDeleteRetur();
+    $hasReceivedReplace = $retur->tindakan_cd === 'REPLACE'
+        && (
+            in_array(strtoupper((string) ($retur->replace_status ?? '')), ['PARTIAL', 'COMPLETED'], true)
+            || $retur->details->where('deleted_st', false)->contains(fn ($d) => (float) ($d->replace_qty_received ?? 0) > 0.0001)
+        );
+    $canEdit = $retur->status_cd === 'COMPLETED' && empty($retur->hutang_id) && !$isRefundSettled && !$hasReceivedReplace && Auth::user()?->canEditRetur();
 
     $dppNominal = (float) ($retur->dpp_nominal ?? 0);
     $ppnPersen = (float) ($retur->ppn_persen ?? 0);
@@ -56,6 +62,14 @@
 
     $primarySatuan = $retur->details->first()?->barang?->satuanDasar?->satuan_nm ?? 'Unit';
     $allSameSatuan = $retur->details->pluck('barang.satuanDasar.satuan_nm')->filter()->unique()->count() <= 1;
+
+    $headerAlasan = trim((string) ($retur->alasan_txt ?? ''));
+    $uniqueDetailAlasan = $retur->details->pluck('alasan_reject')
+        ->map(static fn ($val) => trim((string) $val))
+        ->filter()
+        ->unique();
+    $displayAlasanUtama = $headerAlasan !== '' ? $headerAlasan : $uniqueDetailAlasan->implode(', ');
+    $hasMultipleDetailAlasan = $uniqueDetailAlasan->count() > 1;
 
     $createdAtFormatted = $retur->created_dt
         ? \Carbon\Carbon::parse($retur->created_dt)->format('d/m/Y H:i')
@@ -166,6 +180,13 @@
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Cetak Berita Acara Retur</span>
             </a>
+
+            @if ($canEdit)
+                <a href="{{ route('gudang.retur.edit', $retur->retur_id) }}" class="btn-pill-outline">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit Retur</span>
+                </a>
+            @endif
 
             @if ($canVoid)
                 <button type="button"
@@ -328,17 +349,30 @@
                                 <th>Batch &amp; Grade</th>
                                 <th class="col-right">Qty Retur</th>
                                 <th class="col-right">Harga Satuan</th>
-                                <th>Alasan Cacat / Reject</th>
                                 <th class="col-right">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($retur->details as $index => $item)
+                                @php
+                                    $itemAlasan = trim((string) ($item->alasan_reject ?? ''));
+                                    $showItemAlasan = $itemAlasan !== '' && (
+                                        ($headerAlasan !== '' && $itemAlasan !== $headerAlasan)
+                                        || ($headerAlasan === '' && $hasMultipleDetailAlasan)
+                                    );
+                                    $itemCatatan = trim((string) ($item->catatan_txt ?? ''));
+                                @endphp
                                 <tr>
                                     <td class="col-no tabular-nums">{{ $index + 1 }}</td>
                                     <td>
                                         <span class="rt-item-name">{{ $item->barang?->barang_nm ?? '-' }}</span>
                                         <div class="rt-item-code text-mono">{{ $item->barang?->barang_cd ?? '-' }}</div>
+                                        @if ($showItemAlasan)
+                                            <div class="rt-cell-sub">Alasan: {{ $itemAlasan }}</div>
+                                        @endif
+                                        @if ($itemCatatan !== '')
+                                            <div class="rt-cell-sub">{{ $itemCatatan }}</div>
+                                        @endif
                                     </td>
                                     <td>
                                         <div class="rt-batch-wrap">
@@ -359,16 +393,6 @@
                                     </td>
                                     <td class="col-right text-mono">
                                         Rp {{ number_format((float) $item->harga_satuan, 0, ',', '.') }}
-                                    </td>
-                                    <td>
-                                        @if ($item->alasan_reject)
-                                            <div class="rt-reject-title">{{ $item->alasan_reject }}</div>
-                                        @else
-                                            <span class="rt-cell-muted">-</span>
-                                        @endif
-                                        @if ($item->catatan_txt)
-                                            <div class="rt-cell-sub">{{ $item->catatan_txt }}</div>
-                                        @endif
                                     </td>
                                     <td class="col-right rt-subtotal-val text-mono">
                                         Rp {{ number_format((float) $item->subtotal_nominal, 0, ',', '.') }}
@@ -818,14 +842,14 @@
                     </div>
                 </div>
 
-                {{-- SEKSI 2: ALASAN UMUM / CATATAN LAPANGAN --}}
+                {{-- SEKSI 2: ALASAN RETUR / PENOLAKAN --}}
                 <div class="rt-side-section">
                     <div class="rt-side-section-header">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <h4 class="rt-side-section-title">Alasan Umum / Catatan Lapangan</h4>
+                        <h4 class="rt-side-section-title">Alasan Retur / Penolakan</h4>
                     </div>
-                    @if (!empty($retur->alasan_txt))
-                        <p class="rt-side-note">{{ $retur->alasan_txt }}</p>
+                    @if ($displayAlasanUtama !== '')
+                        <p class="rt-side-note">{{ $displayAlasanUtama }}</p>
                     @else
                         <span class="rt-side-note-muted">Tidak ada catatan tambahan.</span>
                     @endif
@@ -883,6 +907,13 @@
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             <span>Cetak Berita Acara Retur</span>
                         </a>
+
+                        @if ($canEdit)
+                            <a href="{{ route('gudang.retur.edit', $retur->retur_id) }}" class="btn-pill-outline btn-full-width">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                <span>Edit Retur</span>
+                            </a>
+                        @endif
 
                         @if ($canVoid)
                             <button type="button"

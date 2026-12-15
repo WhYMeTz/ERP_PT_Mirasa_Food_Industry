@@ -1,0 +1,268 @@
+.rekon-container {
+    width: 100%;
+}
+
+.rekon-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.rekon-title {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    letter-spacing: -0.02em;
+}
+
+.rekon-subtitle {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.84rem;
+    color: #64748b;
+}
+
+.rekon-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.rekon-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.9rem;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #0f172a;
+    font-size: 0.825rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.rekon-btn-outline:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.rekon-btn-solid {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.95rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 0.825rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.rekon-btn-solid:hover {
+    background: #1e293b;
+}
+
+.rekon-filter-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.rekon-filter-group {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.rekon-field label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.35rem;
+}
+
+.rekon-select {
+    min-width: 240px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    color: #0f172a;
+    background: #ffffff;
+}
+
+.rekon-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.rekon-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+}
+
+.rekon-kpi-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+
+.rekon-kpi-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-family: 'Consolas', monospace;
+    margin-top: 0.35rem;
+}
+
+.rekon-kpi-note {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.35rem;
+}
+
+.rekon-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    margin-bottom: 1.25rem;
+    overflow: hidden;
+}
+
+.rekon-card-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.rekon-card-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.rekon-card-desc {
+    font-size: 0.78rem;
+    color: #64748b;
+    margin: 0.15rem 0 0 0;
+}
+
+.rekon-table-wrap {
+    overflow-x: auto;
+}
+
+.rekon-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.rekon-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.rekon-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #0f172a;
+    vertical-align: middle;
+}
+
+.rekon-table tfoot td {
+    background: #f8fafc;
+    font-weight: 800;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: none;
+}
+
+.rekon-num {
+    text-align: right;
+    font-family: 'Consolas', monospace;
+    white-space: nowrap;
+}
+
+.rekon-code {
+    font-family: 'Consolas', monospace;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.rekon-badge-match {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.rekon-badge-diff {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+
+.rekon-empty {
+    padding: 2rem 1.25rem;
+    text-align: center;
+    color: #475569;
+    font-size: 0.875rem;
+}
+
+.rekon-info-banner {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.8rem;
+    color: #475569;
+    margin-bottom: 1.25rem;
+}

@@ -459,6 +459,29 @@ class QcInboundController extends Controller
             ];
             $fallbackLabel = $fallbackMap[$komoditas] ?? ($isAllKomoditas ? 'Item PO' : $komoditas);
             $displayItems = $itemNames ?: $fallbackLabel;
+
+            $openReplaceReturs = $po->details
+                ->flatMap(fn($d) => $d->returDetails)
+                ->filter(function ($rd) {
+                    $hdr = $rd->header;
+                    return $hdr
+                        && !$hdr->deleted_st
+                        && $hdr->status_cd === 'COMPLETED'
+                        && $hdr->tindakan_cd === 'REPLACE'
+                        && in_array($hdr->replace_status, ['OPEN', 'PARTIAL'], true)
+                        && max(0.0, (float) $rd->retur_qty - (float) ($rd->replace_qty_received ?? 0)) > 0.0001;
+                });
+            $openReplaceQty = (float) $openReplaceReturs->sum(
+                fn($rd) => max(0.0, (float) $rd->retur_qty - (float) ($rd->replace_qty_received ?? 0))
+            );
+            $openReplaceReturNos = $openReplaceReturs
+                ->map(fn($rd) => $rd->header?->retur_no)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $hasOpenReplace = $openReplaceQty > 0.0001;
+
             $optionLabel = sprintf(
                 '%s • %s (%s - Sisa: %s)',
                 $po->po_no,
@@ -466,6 +489,13 @@ class QcInboundController extends Controller
                 $displayItems,
                 number_format($totalSisa, 0, ',', '.')
             );
+            if ($hasOpenReplace) {
+                $optionLabel .= sprintf(
+                    ' [Pengganti Retur: %s • Sisa: %s]',
+                    implode(', ', $openReplaceReturNos),
+                    number_format($openReplaceQty, 0, ',', '.')
+                );
+            }
 
             $items = $matchedDetails->map(function ($d) {
                 $pesanQty = (float) $d->pesan_qty;
@@ -494,18 +524,21 @@ class QcInboundController extends Controller
             $firstItem = $items[0] ?? null;
 
             return [
-                'po_id'        => $po->po_id,
-                'po_no'        => $po->po_no,
-                'supplier_id'  => $po->supplier_id,
-                'supplier_nm'  => $supplierNm,
-                'gudang_id'    => $po->gudang_id,
-                'komoditas'    => $poCats,
-                'option_label' => $optionLabel,
-                'barang_id'    => $firstItem['barang_id'] ?? null,
-                'barang_nm'    => $itemNames ?: ($firstItem['barang_nm'] ?? null),
-                'sisa_qty'     => $totalSisa,
-                'search'       => strtolower($po->po_no . ' ' . $supplierNm . ' ' . $itemNames),
-                'items'        => $items,
+                'po_id'                  => $po->po_id,
+                'po_no'                  => $po->po_no,
+                'supplier_id'            => $po->supplier_id,
+                'supplier_nm'            => $supplierNm,
+                'gudang_id'              => $po->gudang_id,
+                'komoditas'              => $poCats,
+                'option_label'           => $optionLabel,
+                'barang_id'              => $firstItem['barang_id'] ?? null,
+                'barang_nm'              => $itemNames ?: ($firstItem['barang_nm'] ?? null),
+                'sisa_qty'               => $totalSisa,
+                'has_open_replace'       => $hasOpenReplace,
+                'open_replace_qty'       => $openReplaceQty,
+                'open_replace_retur_nos' => $openReplaceReturNos,
+                'search'                 => strtolower($po->po_no . ' ' . $supplierNm . ' ' . $itemNames . ' ' . implode(' ', $openReplaceReturNos)),
+                'items'                  => $items,
             ];
         })->filter()->values()->all();
 
@@ -667,12 +700,14 @@ class QcInboundController extends Controller
             'supplier',
             'gudang',
             'po',
+            'retur',
             'details.barang.satuanDasar',
             'details.poDetail',
             'terima',
             'parentQc.supplier',
             'parentQc.gudang',
             'parentQc.po',
+            'parentQc.retur',
             'parentQc.details.barang.satuanDasar',
             'parentQc.pengujian2List.details.barang.satuanDasar',
             'pengujian2List.details.barang.satuanDasar',
@@ -710,6 +745,8 @@ class QcInboundController extends Controller
             'supplier',
             'gudang',
             'po',
+            'retur',
+            'parentQc.retur',
             'details.barang.satuanDasar',
             'details.barang.jenisBarang',
             'pengujian2List.details.barang',
@@ -729,11 +766,13 @@ class QcInboundController extends Controller
             'supplier',
             'gudang',
             'po',
+            'retur',
             'details.barang.satuanDasar',
             'details.poDetail',
             'terima',
             'parentQc.details',
             'parentQc.supplier',
+            'parentQc.retur',
             'pengujian2List.details.barang.satuanDasar',
             'pengujian2List.supplier',
         ])->where('deleted_st', false)->findOrFail($id);

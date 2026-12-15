@@ -168,6 +168,7 @@ class UpdateCoaBaruSeeder extends Seeder
                 'HPP_FG_AKUN_KEMASAN'         => $coaMap['1153'] ?? null, // Persediaan Bahan Penolong & Kemasan
                 'HPP_FG_AKUN_TENAGA_KERJA'    => $coaMap['2102'] ?? null, // Hutang Gaji
                 'HPP_FG_AKUN_OVERHEAD'        => $coaMap['2100'] ?? null, // Overhead Kemas
+                'TRANSFER_AKUN_ANTAR_ENTITAS' => $coaMap['1121'] ?? ($coaMap['2101'] ?? ($coaMap['2100'] ?? null)), // Piutang/Hutang Antar Entitas
             ];
 
             foreach ($settingUpdates as $kunci => $coaId) {
@@ -243,6 +244,43 @@ class UpdateCoaBaruSeeder extends Seeder
                         'nilai_coa_id' => $coaMap['1122'],
                         'deskripsi'    => 'Akun uang muka/DP pembelian yang dikreditkan saat tagihan supplier terbit (mengurangi kewajiban hutang).',
                         'urutan'       => 5,
+                        'created_by'   => 'SYSTEM_SYNC',
+                        'updated_by'   => 'SYSTEM_SYNC',
+                        'active_st'    => true,
+                        'deleted_st'   => false,
+                    ]
+                );
+            }
+
+            // Setting Akun Selisih Stock Opname / Adjustment
+            if (isset($coaMap['6110'])) {
+                MstPengaturanJurnal::updateOrCreate(
+                    ['kunci' => 'ADJUSTMENT_AKUN_SELISIH_DEFISIT'],
+                    [
+                        'label'        => 'Beban Selisih Defisit / Susut Opname (Debet)',
+                        'grup'         => 'GUDANG_ADJUSTMENT',
+                        'tipe_nilai'   => 'COA',
+                        'nilai_coa_id' => $coaMap['6110'],
+                        'deskripsi'    => 'Akun debet otomatis saat hasil opname fisik lebih kecil dari stok sistem (defisit/susut).',
+                        'urutan'       => 1,
+                        'created_by'   => 'SYSTEM_SYNC',
+                        'updated_by'   => 'SYSTEM_SYNC',
+                        'active_st'    => true,
+                        'deleted_st'   => false,
+                    ]
+                );
+            }
+
+            if (isset($coaMap['6114'])) {
+                MstPengaturanJurnal::updateOrCreate(
+                    ['kunci' => 'ADJUSTMENT_AKUN_SELISIH_SURPLUS'],
+                    [
+                        'label'        => 'Pendapatan Selisih Surplus Opname (Kredit)',
+                        'grup'         => 'GUDANG_ADJUSTMENT',
+                        'tipe_nilai'   => 'COA',
+                        'nilai_coa_id' => $coaMap['6114'],
+                        'deskripsi'    => 'Akun kredit otomatis saat hasil opname fisik lebih besar dari stok sistem (surplus).',
+                        'urutan'       => 2,
                         'created_by'   => 'SYSTEM_SYNC',
                         'updated_by'   => 'SYSTEM_SYNC',
                         'active_st'    => true,

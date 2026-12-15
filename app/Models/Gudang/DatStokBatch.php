@@ -25,6 +25,7 @@ class DatStokBatch extends Model
         'qty_awal',
         'harga_satuan',
         'sisa_qty',
+        'status_batch',
         'created_by',
         'updated_by',
         'deleted_by',

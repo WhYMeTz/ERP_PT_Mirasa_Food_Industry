@@ -17,6 +17,7 @@ class MstGudang extends Model
         'gudang_cd',
         'gudang_nm',
         'tipe_gudang_cd',
+        'entity_cd',
         'alamat_txt',
         'telepon',
         'created_by',

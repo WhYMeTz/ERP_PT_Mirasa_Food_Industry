@@ -145,6 +145,7 @@ class PoService
             'details.barang.satuanBesar',
             'details.pajak',
             'penerimaan.details',
+            'penerimaan.gudang',
             'qcInbound.details.barang.satuanDasar',
             'qcInbound.terima',
             'revisiLog',

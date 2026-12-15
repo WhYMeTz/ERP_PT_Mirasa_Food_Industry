@@ -9,17 +9,81 @@ use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
+use App\Services\Keuangan\JurnalService;
+use App\Services\Keuangan\PengaturanJurnalService;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class TransferGudangService
 {
+    protected JurnalService $jurnalService;
+    protected PengaturanJurnalService $pengaturanJurnalService;
+
     public function __construct(
         protected StokService $stokService,
-        protected CodeGeneratorService $codeGenerator
-    ) {}
+        protected CodeGeneratorService $codeGenerator,
+        ?JurnalService $jurnalService = null,
+        ?PengaturanJurnalService $pengaturanJurnalService = null
+    ) {
+        $this->jurnalService = $jurnalService ?? app(JurnalService::class);
+        $this->pengaturanJurnalService = $pengaturanJurnalService ?? app(PengaturanJurnalService::class);
+    }
+
+    /**
+     * Terapkan filter pencarian & hak akses gudang ke query header transfer
+     */
+    protected function applyHeaderFilters(Builder $query, array $filters = [], string $alias = ''): Builder
+    {
+        if (isset($filters['allowed_gudang_ids']) && is_array($filters['allowed_gudang_ids'])) {
+            $allowedIds = $filters['allowed_gudang_ids'];
+            $query->where(function ($q) use ($allowedIds, $alias) {
+                $q->whereIn($alias . 'gudang_asal_id', $allowedIds)
+                  ->orWhereIn($alias . 'gudang_tujuan_id', $allowedIds);
+            });
+        }
+
+        if (!empty($filters['search'])) {
+            $search = trim($filters['search']);
+            $query->where(function ($q) use ($search, $alias) {
+                $q->where($alias . 'transfer_no', 'ILIKE', "%{$search}%")
+                  ->orWhere($alias . 'no_surat_jalan', 'ILIKE', "%{$search}%")
+                  ->orWhere($alias . 'no_segel', 'ILIKE', "%{$search}%")
+                  ->orWhere($alias . 'sopir_nama', 'ILIKE', "%{$search}%")
+                  ->orWhere($alias . 'nopol_kendaraan', 'ILIKE', "%{$search}%")
+                  ->orWhere($alias . 'catatan_txt', 'ILIKE', "%{$search}%");
+            });
+        }
+
+        if (!empty($filters['gudang_asal_id'])) {
+            $query->where($alias . 'gudang_asal_id', $filters['gudang_asal_id']);
+        }
+
+        if (!empty($filters['gudang_tujuan_id'])) {
+            $query->where($alias . 'gudang_tujuan_id', $filters['gudang_tujuan_id']);
+        }
+
+        if (!empty($filters['status_st'])) {
+            if ($filters['status_st'] === 'SELESAI') {
+                $query->whereIn($alias . 'status_st', ['COMPLETED', 'POSTED']);
+            } else {
+                $query->where($alias . 'status_st', $filters['status_st']);
+            }
+        }
+
+        if (!empty($filters['start_date'])) {
+            $query->whereDate($alias . 'transfer_tgl', '>=', $filters['start_date']);
+        }
+
+        if (!empty($filters['end_date'])) {
+            $query->whereDate($alias . 'transfer_tgl', '<=', $filters['end_date']);
+        }
+
+        return $query;
+    }
 
     /**
      * Ambil daftar dokumen transfer dengan filter & paginasi
@@ -28,6 +92,48 @@ class TransferGudangService
     {
         $query = DatTransferHdr::with(['gudangAsal', 'gudangTujuan', 'details.barang.satuanDasar'])
             ->where('deleted_st', false);
+
+        $this->applyHeaderFilters($query, $filters);
+
+        return $query->orderBy('transfer_tgl', 'desc')
+            ->orderBy('transfer_id', 'desc')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Ambil seluruh baris item transfer untuk keperluan Export CSV sesuai filter aktif
+     */
+    public function getExportItems(array $filters = []): Collection
+    {
+        $query = DatTransferDtl::with(['header.gudangAsal', 'header.gudangTujuan', 'barang.satuanDasar'])
+            ->join('dat_transfer_hdr as hdr', 'hdr.transfer_id', '=', 'dat_transfer_dtl.transfer_id')
+            ->select('dat_transfer_dtl.*')
+            ->where('dat_transfer_dtl.deleted_st', false)
+            ->where('hdr.deleted_st', false);
+
+        $this->applyHeaderFilters($query, $filters, 'hdr.');
+
+        return $query->orderBy('hdr.transfer_tgl', 'desc')
+            ->orderBy('hdr.transfer_id', 'desc')
+            ->orderBy('dat_transfer_dtl.transfer_dtl_id', 'asc')
+            ->get();
+    }
+
+    /**
+     * Hitung ringkasan KPI status dokumen transfer (menghormati allowed_gudang_ids & filter non-status)
+     */
+    public function getKpiCounts(array $filters = []): array
+    {
+        $query = DatTransferHdr::query()->where('deleted_st', false);
+
+        if (isset($filters['allowed_gudang_ids']) && is_array($filters['allowed_gudang_ids'])) {
+            $allowedIds = $filters['allowed_gudang_ids'];
+            $query->where(function ($q) use ($allowedIds) {
+                $q->whereIn('gudang_asal_id', $allowedIds)
+                  ->orWhereIn('gudang_tujuan_id', $allowedIds);
+            });
+        }
 
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
@@ -48,10 +154,6 @@ class TransferGudangService
             $query->where('gudang_tujuan_id', $filters['gudang_tujuan_id']);
         }
 
-        if (!empty($filters['status_st'])) {
-            $query->where('status_st', $filters['status_st']);
-        }
-
         if (!empty($filters['start_date'])) {
             $query->whereDate('transfer_tgl', '>=', $filters['start_date']);
         }
@@ -60,10 +162,21 @@ class TransferGudangService
             $query->whereDate('transfer_tgl', '<=', $filters['end_date']);
         }
 
-        return $query->orderBy('transfer_tgl', 'desc')
-            ->orderBy('transfer_id', 'desc')
-            ->paginate($perPage)
-            ->withQueryString();
+        $rows = $query->selectRaw('status_st, COUNT(*) as agg_total')
+            ->groupBy('status_st')
+            ->pluck('agg_total', 'status_st');
+
+        $inTransit = (int) ($rows['IN_TRANSIT'] ?? 0);
+        $completed = (int) ($rows['COMPLETED'] ?? 0) + (int) ($rows['POSTED'] ?? 0);
+        $void = (int) ($rows['VOID'] ?? 0);
+        $total = $inTransit + $completed + $void;
+
+        return [
+            'total'      => $total,
+            'in_transit' => $inTransit,
+            'completed'  => $completed,
+            'void'       => $void,
+        ];
     }
 
     /**
@@ -74,8 +187,8 @@ class TransferGudangService
         return DatTransferHdr::with([
             'gudangAsal', 
             'gudangTujuan', 
-            'details.barang.satuanDasar', 
-            'creator'
+            'details.barang.satuanDasar',
+            'jurnal',
         ])
         ->where('deleted_st', false)
         ->findOrFail($id);
@@ -88,7 +201,9 @@ class TransferGudangService
     {
         $query = DatStokBatch::with(['barang.satuanDasar', 'barang.jenisBarang'])
             ->where('gudang_id', $gudangId)
-            ->where('sisa_qty', '>', 0);
+            ->where('sisa_qty', '>', 0)
+            ->where('deleted_st', false)
+            ->whereRaw("COALESCE(status_batch, 'RELEASED') = 'RELEASED'");
 
         if ($barangId) {
             $query->where('barang_id', $barangId);
@@ -123,6 +238,7 @@ class TransferGudangService
 
             $transferTgl = !empty($data['transfer_tgl']) ? $data['transfer_tgl'] : date('Y-m-d');
             $transferNo = !empty($data['transfer_no']) ? trim($data['transfer_no']) : $this->codeGenerator->generateTransferNo($transferTgl);
+            $isTransit = (bool) ($data['is_transit'] ?? false);
 
             // Cek duplikasi nomor transfer
             if (DatTransferHdr::where('transfer_no', $transferNo)->exists()) {
@@ -136,10 +252,11 @@ class TransferGudangService
                 'gudang_asal_id'   => $gudangAsalId,
                 'gudang_tujuan_id' => $gudangTujuanId,
                 'no_surat_jalan'   => !empty($data['no_surat_jalan']) ? trim($data['no_surat_jalan']) : null,
+                'no_segel'         => !empty($data['no_segel']) ? trim($data['no_segel']) : null,
                 'sopir_nama'       => !empty($data['sopir_nama']) ? trim($data['sopir_nama']) : null,
                 'nopol_kendaraan'  => !empty($data['nopol_kendaraan']) ? trim($data['nopol_kendaraan']) : null,
                 'catatan_txt'      => !empty($data['catatan_txt']) ? trim($data['catatan_txt']) : null,
-                'status_st'        => 'POSTED',
+                'status_st'        => $isTransit ? 'IN_TRANSIT' : 'POSTED',
                 'total_qty'        => 0,
                 'total_nilai'      => 0,
                 'created_by'       => $user->name ?? 'SYSTEM',
@@ -148,12 +265,12 @@ class TransferGudangService
 
             $totalQty = 0;
             $totalNilai = 0;
+            $processedKeys = [];
 
             // 2. Loop detail item transfer
             foreach ($items as $item) {
                 $barangId = (int) $item['barang_id'];
                 $batchNo = trim($item['batch_no'] ?? '');
-                $gradeCd = !empty($item['grade_cd']) ? strtoupper(trim($item['grade_cd'])) : 'A';
                 $qtyTransfer = (float) ($item['qty_transfer'] ?? 0);
 
                 if ($qtyTransfer <= 0) {
@@ -164,18 +281,49 @@ class TransferGudangService
                     throw new Exception("Nomor batch wajib dipilih untuk setiap barang yang dipindahkan.");
                 }
 
-                // Kunci & periksa batch di gudang asal
-                $stokAsal = DatStokBatch::where('gudang_id', $gudangAsalId)
+                $barang = null;
+                $gradeCdInput = !empty($item['grade_cd']) ? strtoupper(trim((string) $item['grade_cd'])) : null;
+                if ($gradeCdInput !== null && in_array($gradeCdInput, ['NON_GRADE', 'NON GRADE'], true)) {
+                    $gradeCdInput = 'NON-GRADE';
+                }
+
+                $stokAsalQuery = DatStokBatch::where('gudang_id', $gudangAsalId)
                     ->where('barang_id', $barangId)
                     ->where('batch_no', $batchNo)
-                    ->where('grade_cd', $gradeCd)
-                    ->lockForUpdate()
-                    ->first();
+                    ->where('deleted_st', false);
+
+                if ($gradeCdInput !== null) {
+                    $gradeCd = $gradeCdInput;
+                    $stokAsal = (clone $stokAsalQuery)->where('grade_cd', $gradeCd)->lockForUpdate()->first();
+                } else {
+                    $barang = MstBarang::find($barangId);
+                    $defaultGrade = $barang?->hasGrade() ? 'A' : 'NON-GRADE';
+                    $stokAsal = (clone $stokAsalQuery)->where('grade_cd', $defaultGrade)->lockForUpdate()->first();
+                    if (!$stokAsal) {
+                        $stokAsal = (clone $stokAsalQuery)->orderByDesc('sisa_qty')->lockForUpdate()->first();
+                    }
+                    $gradeCd = $stokAsal?->grade_cd ?? $defaultGrade;
+                }
+
+                $compositeKey = "{$barangId}|{$batchNo}|{$gradeCd}";
+                if (isset($processedKeys[$compositeKey])) {
+                    $barang = $barang ?? MstBarang::find($barangId);
+                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                    throw new Exception("Duplikasi item transfer terdeteksi untuk barang '{$barangNm}', batch '{$batchNo}', grade '{$gradeCd}'. Gabungkan kuantitasnya dalam satu baris.");
+                }
+                $processedKeys[$compositeKey] = true;
 
                 if (!$stokAsal) {
-                    $barang = MstBarang::find($barangId);
+                    $barang = $barang ?? MstBarang::find($barangId);
                     $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
                     throw new Exception("Batch '{$batchNo}' untuk barang '{$barangNm}' tidak ditemukan di gudang asal ({$gudangAsal->gudang_nm}).");
+                }
+
+                $statusBatch = strtoupper((string) ($stokAsal->status_batch ?? 'RELEASED'));
+                if ($statusBatch !== 'RELEASED') {
+                    $barang = $barang ?? MstBarang::find($barangId);
+                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
+                    throw new Exception("Batch '{$batchNo}' untuk barang '{$barangNm}' berstatus '{$statusBatch}' dan tidak dapat ditransfer (hanya batch berstatus RELEASED yang diizinkan).");
                 }
 
                 $sisaQtyAsal = (float) $stokAsal->sisa_qty;
@@ -201,19 +349,21 @@ class TransferGudangService
                     gradeCd: $gradeCd
                 );
 
-                // B. Tambah stok di Gudang Tujuan
-                $ketIn = "Transfer Masuk ({$transferNo}) dari {$gudangAsal->gudang_nm}";
-                $this->stokService->addStock(
-                    gudangId: $gudangTujuanId,
-                    barangId: $barangId,
-                    batchNo: $batchNo,
-                    qty: $qtyTransfer,
-                    hargaSatuan: $hargaSatuan,
-                    dokumenNo: $transferNo,
-                    expiredTgl: $expiredTgl ? $expiredTgl->format('Y-m-d') : null,
-                    keterangan: $ketIn,
-                    gradeCd: $gradeCd
-                );
+                // B. Tambah stok di Gudang Tujuan (hanya jika langsung diterima / bukan In-Transit)
+                if (!$isTransit) {
+                    $ketIn = "Transfer Masuk ({$transferNo}) dari {$gudangAsal->gudang_nm}";
+                    $this->stokService->addStock(
+                        gudangId: $gudangTujuanId,
+                        barangId: $barangId,
+                        batchNo: $batchNo,
+                        qty: $qtyTransfer,
+                        hargaSatuan: $hargaSatuan,
+                        dokumenNo: $transferNo,
+                        expiredTgl: $expiredTgl ? $expiredTgl->format('Y-m-d') : null,
+                        keterangan: $ketIn,
+                        gradeCd: $gradeCd
+                    );
+                }
 
                 // C. Catat baris detail transfer
                 DatTransferDtl::create([
@@ -223,6 +373,8 @@ class TransferGudangService
                     'grade_cd'     => $gradeCd,
                     'expired_tgl'  => $expiredTgl,
                     'qty_transfer' => $qtyTransfer,
+                    'qty_terima'   => $isTransit ? null : $qtyTransfer,
+                    'qty_selisih'  => 0,
                     'harga_satuan' => $hargaSatuan,
                     'total_harga'  => $totalHarga,
                     'catatan_txt'  => !empty($item['catatan_txt']) ? trim($item['catatan_txt']) : null,
@@ -244,13 +396,94 @@ class TransferGudangService
                 'total_nilai' => $totalNilai,
             ]);
 
+            if (!$isTransit) {
+                $header->load(['details.barang.jenisBarang', 'gudangAsal', 'gudangTujuan']);
+                $this->createTransferJournalIfNeeded($header, $user);
+            }
+
+            return $header;
+        });
+    }
+
+    /**
+     * Konfirmasi Penerimaan Barang Transfer (Tahap 2: IN_TRANSIT -> COMPLETED)
+     * Menambahkan stok ke gudang tujuan sesuai qty_terima dan mencatat susut/selisih bila ada.
+     */
+    public function receiveTransfer(int $transferId, ?string $notes, User $user, array $itemsInput = []): DatTransferHdr
+    {
+        return DB::transaction(function () use ($transferId, $notes, $user, $itemsInput) {
+            $header = DatTransferHdr::with(['details.barang.jenisBarang', 'gudangAsal', 'gudangTujuan'])
+                ->lockForUpdate()
+                ->findOrFail($transferId);
+
+            if ($header->status_st !== 'IN_TRANSIT') {
+                throw new Exception("Hanya dokumen transfer berstatus IN_TRANSIT yang dapat dikonfirmasi penerimaannya (status saat ini: {$header->status_st}).");
+            }
+
+            $gudangAsalNm = $header->gudangAsal?->gudang_nm ?? 'Gudang Asal';
+            foreach ($header->details as $dtl) {
+                $qtyKirim = (float) $dtl->qty_transfer;
+                if ($qtyKirim <= 0) {
+                    continue;
+                }
+
+                $dtlKey = $dtl->transfer_dtl_id;
+                if (isset($itemsInput[$dtlKey]['qty_terima']) && $itemsInput[$dtlKey]['qty_terima'] !== '') {
+                    $qtyTerima = round((float) $itemsInput[$dtlKey]['qty_terima'], 4);
+                    if ($qtyTerima < 0) {
+                        throw new Exception("Kuantitas terima tidak boleh bernilai negatif.");
+                    }
+                    if ($qtyTerima > $qtyKirim + 0.0001) {
+                        $barangNm = $dtl->barang?->barang_nm ?? "Barang #{$dtl->barang_id}";
+                        throw new Exception("Kuantitas terima untuk '{$barangNm}' ({$qtyTerima}) tidak boleh melebihi kuantitas kirim ({$qtyKirim}).");
+                    }
+                    $qtyTerima = min($qtyKirim, $qtyTerima);
+                } else {
+                    $qtyTerima = $qtyKirim;
+                }
+
+                $qtySelisih = max(0, round($qtyKirim - $qtyTerima, 4));
+                $dtl->update([
+                    'qty_terima'  => $qtyTerima,
+                    'qty_selisih' => $qtySelisih,
+                    'updated_by'  => $user->name ?? 'SYSTEM',
+                ]);
+
+                if ($qtyTerima > 0) {
+                    $ketIn = "Transfer Masuk Diterima ({$header->transfer_no}) dari {$gudangAsalNm}";
+                    $this->stokService->addStock(
+                        gudangId: (int) $header->gudang_tujuan_id,
+                        barangId: (int) $dtl->barang_id,
+                        batchNo: $dtl->batch_no,
+                        qty: $qtyTerima,
+                        hargaSatuan: (float) $dtl->harga_satuan,
+                        dokumenNo: $header->transfer_no,
+                        expiredTgl: $dtl->expired_tgl ? $dtl->expired_tgl->format('Y-m-d') : null,
+                        keterangan: $ketIn,
+                        gradeCd: $dtl->grade_cd
+                    );
+                }
+            }
+
+            $header->update([
+                'status_st'     => 'COMPLETED',
+                'received_by'   => $user->name ?? 'SYSTEM',
+                'received_at'   => now(),
+                'receive_notes' => $notes ? trim($notes) : null,
+                'updated_by'    => $user->name ?? 'SYSTEM',
+            ]);
+
+            $header->load(['details.barang.jenisBarang', 'gudangAsal', 'gudangTujuan']);
+            $this->createTransferJournalIfNeeded($header, $user);
+
             return $header;
         });
     }
 
     /**
      * Batalkan / Void Transaksi Transfer Antar-Gudang
-     * Membalikkan mutasi stok: mengurangi dari gudang tujuan dan mengembalikan ke gudang asal.
+     * Membalikkan mutasi stok: jika IN_TRANSIT hanya mengembalikan ke gudang asal,
+     * jika POSTED/COMPLETED mengurangi dari gudang tujuan dan mengembalikan ke gudang asal.
      */
     public function voidTransfer(int $transferId, string $alasan, User $user): DatTransferHdr
     {
@@ -265,66 +498,256 @@ class TransferGudangService
 
             $gudangAsal = $header->gudangAsal;
             $gudangTujuan = $header->gudangTujuan;
+            $wasInTransit = ($header->status_st === 'IN_TRANSIT');
 
-            // 1. Validasi stok di gudang tujuan masih cukup untuk dibalikkan
-            foreach ($header->details as $dtl) {
-                $stokTujuan = DatStokBatch::where('gudang_id', $header->gudang_tujuan_id)
-                    ->where('barang_id', $dtl->barang_id)
-                    ->where('batch_no', $dtl->batch_no)
-                    ->where('grade_cd', $dtl->grade_cd)
-                    ->lockForUpdate()
-                    ->first();
+            // 1. Jika sudah diterima/posted, validasi stok di gudang tujuan masih cukup untuk dibalikkan
+            if (!$wasInTransit) {
+                foreach ($header->details as $dtl) {
+                    $dibutuhkan = $dtl->qty_terima !== null ? (float) $dtl->qty_terima : (float) $dtl->qty_transfer;
+                    if ($dibutuhkan <= 0) {
+                        continue;
+                    }
 
-                $tersedia = $stokTujuan ? (float) $stokTujuan->sisa_qty : 0;
-                $dibutuhkan = (float) $dtl->qty_transfer;
+                    $stokTujuan = DatStokBatch::where('gudang_id', $header->gudang_tujuan_id)
+                        ->where('barang_id', $dtl->barang_id)
+                        ->where('batch_no', $dtl->batch_no)
+                        ->where('grade_cd', $dtl->grade_cd)
+                        ->where('deleted_st', false)
+                        ->lockForUpdate()
+                        ->first();
 
-                if ($tersedia < $dibutuhkan) {
-                    $barangNm = $dtl->barang?->barang_nm ?? "Barang #{$dtl->barang_id}";
-                    throw new Exception("Tidak dapat membatalkan transfer. Barang '{$barangNm}' batch '{$dtl->batch_no}' di gudang tujuan ({$gudangTujuan->gudang_nm}) sudah terpakai/berkurang (Tersedia: {$tersedia}, Dibutuhkan: {$dibutuhkan}).");
+                    $tersedia = $stokTujuan ? (float) $stokTujuan->sisa_qty : 0;
+
+                    if ($tersedia < $dibutuhkan) {
+                        $barangNm = $dtl->barang?->barang_nm ?? "Barang #{$dtl->barang_id}";
+                        throw new Exception("Tidak dapat membatalkan transfer. Barang '{$barangNm}' batch '{$dtl->batch_no}' di gudang tujuan ({$gudangTujuan->gudang_nm}) sudah terpakai/berkurang (Tersedia: {$tersedia}, Dibutuhkan: {$dibutuhkan}).");
+                    }
                 }
             }
 
             // 2. Balikkan mutasi stok
             foreach ($header->details as $dtl) {
-                $qty = (float) $dtl->qty_transfer;
+                $qtyKirim = (float) $dtl->qty_transfer;
+                $qtyTujuan = $dtl->qty_terima !== null ? (float) $dtl->qty_terima : $qtyKirim;
                 $harga = (float) $dtl->harga_satuan;
 
-                // Kurangi dari Gudang Tujuan (Rollback)
-                $ketOut = "VOID Transfer ({$header->transfer_no}) - Batal kirim ke {$gudangTujuan->gudang_nm}";
-                $this->stokService->deductStock(
-                    gudangId: $header->gudang_tujuan_id,
-                    barangId: $dtl->barang_id,
-                    batchNo: $dtl->batch_no,
-                    qty: $qty,
-                    dokumenNo: $header->transfer_no,
-                    keterangan: $ketOut,
-                    gradeCd: $dtl->grade_cd
-                );
+                // Kurangi dari Gudang Tujuan (hanya jika bukan IN_TRANSIT dan qtyTujuan > 0)
+                if (!$wasInTransit && $qtyTujuan > 0) {
+                    $ketOut = "VOID Transfer ({$header->transfer_no}) - Batal kirim ke {$gudangTujuan->gudang_nm}";
+                    $this->stokService->deductStock(
+                        gudangId: $header->gudang_tujuan_id,
+                        barangId: $dtl->barang_id,
+                        batchNo: $dtl->batch_no,
+                        qty: $qtyTujuan,
+                        dokumenNo: $header->transfer_no,
+                        keterangan: $ketOut,
+                        gradeCd: $dtl->grade_cd
+                    );
+                }
 
-                // Tambahkan kembali ke Gudang Asal
-                $ketIn = "VOID Transfer ({$header->transfer_no}) - Pemulihan stok di {$gudangAsal->gudang_nm}";
-                $this->stokService->addStock(
-                    gudangId: $header->gudang_asal_id,
-                    barangId: $dtl->barang_id,
-                    batchNo: $dtl->batch_no,
-                    qty: $qty,
-                    hargaSatuan: $harga,
-                    dokumenNo: $header->transfer_no,
-                    expiredTgl: $dtl->expired_tgl ? $dtl->expired_tgl->format('Y-m-d') : null,
-                    keterangan: $ketIn,
-                    gradeCd: $dtl->grade_cd
-                );
+                // Tambahkan kembali ke Gudang Asal sejumlah qty kirim
+                if ($qtyKirim > 0) {
+                    $ketIn = "VOID Transfer ({$header->transfer_no}) - Pemulihan stok di {$gudangAsal->gudang_nm}";
+                    $this->stokService->addStock(
+                        gudangId: $header->gudang_asal_id,
+                        barangId: $dtl->barang_id,
+                        batchNo: $dtl->batch_no,
+                        qty: $qtyKirim,
+                        hargaSatuan: $harga,
+                        dokumenNo: $header->transfer_no,
+                        expiredTgl: $dtl->expired_tgl ? $dtl->expired_tgl->format('Y-m-d') : null,
+                        keterangan: $ketIn,
+                        gradeCd: $dtl->grade_cd
+                    );
+                }
             }
 
-            // 3. Update status header menjadi VOID
+            // 3. Batalkan jurnal terkait bila ada
+            if (!empty($header->jurnal_id)) {
+                $this->jurnalService->batalkanJurnal($header->transfer_no, $user);
+            }
+
+            // 4. Update status header menjadi VOID
             $catatanVoid = trim($header->catatan_txt . "\n[VOID oleh " . ($user->name ?? 'User') . " pada " . now()->format('d/m/Y H:i') . "]: " . $alasan);
             $header->update([
                 'status_st'   => 'VOID',
+                'jurnal_id'   => null,
                 'catatan_txt' => $catatanVoid,
                 'updated_by'  => $user->name ?? 'SYSTEM',
             ]);
 
             return $header;
         });
+    }
+
+    /**
+     * Terbitkan jurnal otomatis jika transfer lintas entitas (MFI <-> BMB) atau terdapat selisih/susut terima.
+     */
+    protected function createTransferJournalIfNeeded(DatTransferHdr $header, User $user): void
+    {
+        if (!empty($header->jurnal_id)) {
+            return;
+        }
+
+        $entityAsal = $this->resolveEntityCode($header->gudangAsal);
+        $entityTujuan = $this->resolveEntityCode($header->gudangTujuan);
+        $isCrossEntity = ($entityAsal !== '' && $entityTujuan !== '' && $entityAsal !== $entityTujuan);
+
+        $akunBaku = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PERSEDIAAN', '1150');
+        $akunPenolong = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1153');
+        $akunWip = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_WIP', '1151');
+        $akunFg = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_FG', '1152');
+        $akunAntarEntitas = $this->pengaturanJurnalService->getCoaKode('TRANSFER_AKUN_ANTAR_ENTITAS', '1121');
+        $akunDefisit = $this->pengaturanJurnalService->getCoaKode('ADJUSTMENT_AKUN_SELISIH_DEFISIT', '6110');
+
+        $kreditByCoa = [];
+        $totalNilaiTerima = 0.0;
+        $totalNilaiSelisih = 0.0;
+
+        foreach ($header->details as $dtl) {
+            $hargaSatuan = (float) $dtl->harga_satuan;
+            $qtyKirim = (float) $dtl->qty_transfer;
+            $qtyTerima = $dtl->qty_terima !== null ? (float) $dtl->qty_terima : $qtyKirim;
+            $qtySelisih = max(0.0, $qtyKirim - $qtyTerima);
+
+            $nilaiKirim = round($qtyKirim * $hargaSatuan, 2);
+            $nilaiTerima = round($qtyTerima * $hargaSatuan, 2);
+            $nilaiSelisih = round(max(0.0, $nilaiKirim - $nilaiTerima), 2);
+
+            if ($nilaiKirim <= 0) {
+                continue;
+            }
+
+            $coaPersediaan = $this->resolveInventoryCoaKode($dtl->barang, $akunBaku, $akunPenolong, $akunWip, $akunFg);
+
+            if ($isCrossEntity) {
+                $kreditByCoa[$coaPersediaan] = round(($kreditByCoa[$coaPersediaan] ?? 0) + $nilaiKirim, 2);
+                $totalNilaiTerima = round($totalNilaiTerima + $nilaiTerima, 2);
+                $totalNilaiSelisih = round($totalNilaiSelisih + $nilaiSelisih, 2);
+            } elseif ($qtySelisih > 0 && $nilaiSelisih > 0) {
+                $kreditByCoa[$coaPersediaan] = round(($kreditByCoa[$coaPersediaan] ?? 0) + $nilaiSelisih, 2);
+                $totalNilaiSelisih = round($totalNilaiSelisih + $nilaiSelisih, 2);
+            }
+        }
+
+        $totalKredit = round(array_sum($kreditByCoa), 2);
+        if ($totalKredit <= 0) {
+            return;
+        }
+
+        $entries = [];
+        if ($isCrossEntity && $totalNilaiTerima > 0) {
+            $entries[] = [
+                'kode_akun'  => $akunAntarEntitas,
+                'debet'      => $totalNilaiTerima,
+                'kredit'     => 0,
+                'keterangan' => "Mutasi Antar Entitas ({$entityAsal} -> {$entityTujuan}) - {$header->transfer_no}",
+            ];
+        }
+
+        if ($totalNilaiSelisih > 0) {
+            $entries[] = [
+                'kode_akun'  => $akunDefisit,
+                'debet'      => $totalNilaiSelisih,
+                'kredit'     => 0,
+                'keterangan' => "Beban Selisih/Susut Transfer ({$header->transfer_no})",
+            ];
+        }
+
+        foreach ($kreditByCoa as $kodeCoa => $nominal) {
+            if ($nominal > 0) {
+                $entries[] = [
+                    'kode_akun'  => $kodeCoa,
+                    'debet'      => 0,
+                    'kredit'     => $nominal,
+                    'keterangan' => $isCrossEntity
+                        ? "Pengeluaran Persediaan Transfer Lintas Entitas ({$header->transfer_no})"
+                        : "Penyesuaian Persediaan Susut Transfer ({$header->transfer_no})",
+                ];
+            }
+        }
+
+        $tglJurnal = $header->transfer_tgl ? Carbon::parse($header->transfer_tgl)->format('Y-m-d') : now()->format('Y-m-d');
+        $ketHeader = $isCrossEntity
+            ? "Transfer Lintas Entitas {$entityAsal} ke {$entityTujuan} ({$header->transfer_no})"
+            : "Selisih Susut Transfer ({$header->transfer_no})";
+
+        $jurnal = $this->jurnalService->catatJurnal(
+            'TRANSFER_GUDANG',
+            $tglJurnal,
+            $header->transfer_no,
+            $header->transfer_id,
+            $ketHeader,
+            $entries,
+            $user
+        );
+
+        $header->update(['jurnal_id' => $jurnal->jurnal_id]);
+    }
+
+    /**
+     * Resolusi kode entitas gudang (MFI / BMB)
+     */
+    protected function resolveEntityCode(?MstGudang $gudang): string
+    {
+        if (!$gudang) {
+            return '';
+        }
+
+        if (!empty($gudang->entity_cd)) {
+            return strtoupper(trim((string) $gudang->entity_cd));
+        }
+
+        $combined = trim(($gudang->gudang_cd ?? '') . ' ' . ($gudang->gudang_nm ?? ''));
+        if (stripos($combined, 'BMB') !== false || stripos($combined, 'Bahtera') !== false) {
+            return 'BMB';
+        }
+        if (stripos($combined, 'MFI') !== false || stripos($combined, 'Mirasa') !== false) {
+            return 'MFI';
+        }
+
+        return '';
+    }
+
+    /**
+     * Menentukan kode akun COA persediaan berdasarkan jenis barang
+     */
+    protected function resolveInventoryCoaKode(
+        ?MstBarang $barang,
+        string $akunBaku,
+        string $akunPenolong,
+        string $akunWip,
+        string $akunFg
+    ): string {
+        if (!$barang) {
+            return $akunBaku;
+        }
+
+        $jenisCd = strtoupper(trim((string) ($barang->jenisBarang?->jenis_barang_cd ?? '')));
+        if ($jenisCd === 'FG') {
+            return $akunFg;
+        }
+        if ($jenisCd === 'WIP') {
+            return $akunWip;
+        }
+        if (in_array($jenisCd, ['BP', 'PACK', 'SUPP'], true)) {
+            return $akunPenolong;
+        }
+        if (in_array($jenisCd, ['RAW', 'BB'], true)) {
+            return $akunBaku;
+        }
+
+        $namaLower = strtolower((string) $barang->barang_nm);
+        if (
+            str_contains($namaLower, 'karton')
+            || str_contains($namaLower, 'plastik')
+            || str_contains($namaLower, 'bumbu')
+            || str_contains($namaLower, 'minyak')
+            || str_contains($namaLower, 'lakban')
+        ) {
+            return $akunPenolong;
+        }
+
+        return $akunBaku;
     }
 }

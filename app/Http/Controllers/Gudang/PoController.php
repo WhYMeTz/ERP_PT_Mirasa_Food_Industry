@@ -318,10 +318,110 @@ class PoController extends Controller
         $po = $this->poService->getById($id);
 
         if ($request->wantsJson()) {
+            $user = Auth::user();
+            $totalSisa = (float) $po->total_sisa_qty;
+            $isLateEta = $po->tgl_estimasi_datang
+                && !in_array($po->status_cd, ['COMPLETED', 'CLOSED', 'CANCELLED'])
+                && $totalSisa > 0
+                && \Carbon\Carbon::parse($po->tgl_estimasi_datang)->endOfDay()->lt(now());
+
+            $canEdit = ($user?->isSuperAdmin() || $user?->canEditPo())
+                && (!in_array($po->status_cd, ['COMPLETED', 'CLOSED', 'CANCELLED']) || $user?->isSuperAdmin());
+            $canViewRetur = (bool) ($user?->canAccessRetur() || $user?->canDo('retur_view'));
+
+            $poData = $po->toArray();
+            $poData['persentase_terima'] = (float) $po->persentase_terima;
+            $poData['realisasi_nominal'] = (float) $po->realisasi_nominal;
+            $poData['total_sisa_qty'] = $totalSisa;
+            $poData['is_over_po'] = $po->isOverPo();
+            $poData['over_po_diff_qty'] = (float) $po->over_po_diff_qty;
+            $poData['is_sent_to_supplier'] = $po->isSentToSupplier();
+            $poData['is_late_eta'] = $isLateEta;
+
+            $detailsById = $po->details->keyBy('podtl_id');
+            if (!empty($poData['details']) && is_array($poData['details'])) {
+                foreach ($poData['details'] as &$dtlRow) {
+                    $dtlModel = $detailsById->get($dtlRow['podtl_id'] ?? null);
+                    if ($dtlModel) {
+                        $dtlRow['sisa_qty'] = (float) $dtlModel->sisa_qty;
+                        $dtlRow['is_over_po'] = $dtlModel->isOverPo();
+                        $dtlRow['over_qty'] = (float) $dtlModel->over_qty;
+                    }
+                    $taxCd = $dtlRow['pajak']['pajak_cd'] ?? ($dtlRow['ppn_tipe'] ?? '');
+                    $sifatPajak = $dtlRow['pajak']['sifat_pajak'] ?? '';
+                    if ($sifatPajak === 'POTONG' || str_contains(strtoupper((string) $taxCd), 'PPH')) {
+                        $dtlRow['tax_short_label'] = DatPoHdr::formatShortPphName((string) $taxCd);
+                    } else {
+                        $dtlRow['tax_short_label'] = strlen((string) $taxCd) > 12 ? substr((string) $taxCd, 0, 12) : (string) $taxCd;
+                    }
+                }
+                unset($dtlRow);
+            }
+
+            $penerimaanById = $po->penerimaan->keyBy('terima_id');
+            if (!empty($poData['penerimaan']) && is_array($poData['penerimaan'])) {
+                foreach ($poData['penerimaan'] as &$terimaRow) {
+                    $terimaModel = $penerimaanById->get($terimaRow['terima_id'] ?? null);
+                    if ($terimaModel) {
+                        $terimaRow['show_url'] = route('gudang.terima.show', $terimaModel->terima_id);
+                    }
+                }
+                unset($terimaRow);
+            }
+
+            $qcById = $po->qcInbound->keyBy('qc_id');
+            if (!empty($poData['qc_inbound']) && is_array($poData['qc_inbound'])) {
+                foreach ($poData['qc_inbound'] as &$qcRow) {
+                    $qcModel = $qcById->get($qcRow['qc_id'] ?? null);
+                    if ($qcModel) {
+                        $qcRow['show_url'] = route('qc.inbound.show', $qcModel->qc_id);
+                        $qcRow['haccp_url'] = route('gudang.qc.haccp_cetak', $qcModel->qc_id);
+                    }
+                }
+                unset($qcRow);
+            }
+
+            $retursById = $po->returs->keyBy('retur_id');
+            if (!empty($poData['returs']) && is_array($poData['returs'])) {
+                foreach ($poData['returs'] as &$returRow) {
+                    $returModel = $retursById->get($returRow['retur_id'] ?? null);
+                    if ($returModel) {
+                        $returRow['tindakan_label'] = $returModel->tindakan_label;
+                        $returRow['show_url'] = route('gudang.retur.show', $returModel->retur_id);
+                        $returRow['berita_acara_url'] = route('gudang.retur.berita_acara', $returModel->retur_id);
+                        $penggantiById = $returModel->terimaPengganti->keyBy('terima_id');
+                        if (!empty($returRow['terima_pengganti']) && is_array($returRow['terima_pengganti'])) {
+                            foreach ($returRow['terima_pengganti'] as &$grnPenggantiRow) {
+                                $grnModel = $penggantiById->get($grnPenggantiRow['terima_id'] ?? null);
+                                if ($grnModel) {
+                                    $grnPenggantiRow['show_url'] = route('gudang.terima.show', $grnModel->terima_id);
+                                }
+                            }
+                            unset($grnPenggantiRow);
+                        }
+                    }
+                }
+                unset($returRow);
+            }
+
+            $poData['permissions'] = [
+                'can_edit'       => (bool) $canEdit,
+                'can_view_retur' => $canViewRetur,
+            ];
+
+            $poData['urls'] = [
+                'show'          => route('gudang.po.show', $po->po_id),
+                'edit'          => route('gudang.po.edit', $po->po_id),
+                'export_pdf'    => route('gudang.po.export-pdf', $po->po_id),
+                'berita_acara'  => route('gudang.po.berita_acara', $po->po_id),
+                'terima_create' => route('gudang.terima.create', ['po_id' => $po->po_id]),
+                'qc_index'      => route('qc.inbound.index'),
+            ];
+
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Detail Purchase Order berhasil diambil.',
-                'data'    => $po,
+                'data'    => $poData,
             ]);
         }
 

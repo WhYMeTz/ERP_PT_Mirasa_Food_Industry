@@ -20,6 +20,13 @@
                         $totalTerima = (float) $po->details->sum('terima_qty');
                         $totalSisa = (float) $po->total_sisa_qty;
                         $canReceive = in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL']) && $totalSisa > 0;
+                        $openReplaceQty = $po->returs
+                            ->where('tindakan_cd', 'REPLACE')
+                            ->whereIn('replace_status', ['OPEN', 'PARTIAL'])
+                            ->sum(fn($r) => $r->details->sum(fn($d) => max(0, (float) $d->retur_qty - (float) ($d->replace_qty_received ?? 0))));
+                        $replacePct = $totalPesan > 0 && $openReplaceQty > 0
+                            ? min(max(0, 100 - min(100, $pct)), round(($openReplaceQty / $totalPesan) * 100, 2))
+                            : 0;
                     @endphp
                     <tr style="border-bottom: 1px solid #f1f5f9;">
                         <td style="text-align: center; color: #64748b; font-size: 0.85rem;">
@@ -116,10 +123,17 @@
                                             <span>Disetujui</span>
                                         </span>
                                     @elseif ($po->status_cd == 'PARTIAL')
-                                        <span class="po-status-indicator po-status-partial">
-                                            <span class="po-status-dot"></span>
-                                            <span>Masuk Sebagian ({{ $pct }}%)</span>
-                                        </span>
+                                        @if ($openReplaceQty > 0)
+                                            <span class="po-status-indicator po-status-partial-retur">
+                                                <span class="po-status-dot"></span>
+                                                <span>Masuk Sebagian &bull; Retur ({{ $pct }}%)</span>
+                                            </span>
+                                        @else
+                                            <span class="po-status-indicator po-status-partial">
+                                                <span class="po-status-dot"></span>
+                                                <span>Masuk Sebagian ({{ $pct }}%)</span>
+                                            </span>
+                                        @endif
                                     @elseif ($po->status_cd == 'PENDING_APPROVAL')
                                         <span class="po-status-indicator po-status-pending-approval">
                                             <span class="po-status-dot"></span>
@@ -162,6 +176,9 @@
                                 {{-- Progress Bar Ramping & Tenang --}}
                                 <div class="po-progress-track">
                                     <div class="po-progress-bar {{ in_array($po->status_cd, ['COMPLETED', 'CLOSED']) ? 'is-completed' : '' }}" style="width: {{ min(100, $pct) }}%;"></div>
+                                    @if ($replacePct > 0)
+                                        <div class="po-progress-bar-retur" style="width: {{ $replacePct }}%;" title="Menunggu pengganti retur: {{ fmod((float) $openReplaceQty, 1.0) === 0.0 ? number_format((float) $openReplaceQty, 0, ',', '.') : number_format((float) $openReplaceQty, 2, ',', '.') }} ({{ $replacePct }}%)"></div>
+                                    @endif
                                 </div>
                                 <div class="po-table-subtext">
                                     @if ($po->status_cd == 'PENDING_APPROVAL')
@@ -177,9 +194,17 @@
                                             Tuntas diterima
                                         @endif
                                     @elseif ($po->status_cd == 'PARTIAL')
-                                        Masuk {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }}
+                                        @if ($openReplaceQty > 0)
+                                            Masuk {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Sisa {{ number_format($openReplaceQty, 0, ',', '.') }} pengganti retur
+                                        @else
+                                            Masuk {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }}
+                                        @endif
                                     @elseif (in_array($po->status_cd, ['APPROVED', 'OPEN']))
-                                        Menunggu kedatangan truk
+                                        @if ($openReplaceQty > 0)
+                                            Menunggu pengganti retur ({{ number_format($openReplaceQty, 0, ',', '.') }})
+                                        @else
+                                            Menunggu kedatangan truk
+                                        @endif
                                     @elseif ($po->status_cd == 'CLOSED')
                                         Realisasi {{ number_format($totalTerima, 0) }} / {{ number_format($totalPesan, 0) }} &bull; Sisa dibatalkan
                                     @else
@@ -235,15 +260,19 @@
 
                                         $replaceReturs = $po->returs->where('tindakan_cd', 'REPLACE');
                                         $replaceStatusLabel = null;
+                                        $replaceDotColor = '#d97706';
                                         $replaceGrnNos = '';
                                         if ($replaceReturs->isNotEmpty()) {
                                             $statuses = $replaceReturs->map(fn ($r) => strtoupper((string) ($r->replace_status ?: 'PENDING')));
                                             if ($statuses->every(fn ($s) => $s === 'COMPLETED')) {
                                                 $replaceStatusLabel = 'Pengganti Lengkap';
+                                                $replaceDotColor = '#16a34a';
                                             } elseif ($statuses->contains('PARTIAL') || $statuses->contains('COMPLETED')) {
                                                 $replaceStatusLabel = 'Pengganti Sebagian';
+                                                $replaceDotColor = '#0284c7';
                                             } else {
                                                 $replaceStatusLabel = 'Menunggu Pengganti';
+                                                $replaceDotColor = '#d97706';
                                             }
                                             $replaceGrnNos = $replaceReturs
                                                 ->flatMap(fn ($r) => $r->terimaPengganti ?? collect())
@@ -260,7 +289,8 @@
                                         </span>
                                         @if ($replaceStatusLabel)
                                             <span class="po-badge-retur-replace" title="{{ $replaceGrnNos ? 'GRN Pengganti: ' . $replaceGrnNos : 'Status Penggantian Barang Retur' }}">
-                                                {{ $replaceStatusLabel }}
+                                                <span class="po-retur-dot" style="background: {{ $replaceDotColor }};"></span>
+                                                <span>{{ $replaceStatusLabel }}</span>
                                             </span>
                                         @endif
                                     </div>
@@ -324,6 +354,24 @@
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                         <span style="font-weight: 700; color: #dc2626;">Berita Acara Pembatalan</span>
                                     </a>
+                                @endif
+
+                                {{-- JIKA ADA RETUR PEMBELIAN: CETAK BERITA ACARA RETUR --}}
+                                @if ($po->returs->isNotEmpty() && Auth::user()?->canAccessRetur())
+                                    @if ($po->returs->count() === 1)
+                                        @php $firstRetur = $po->returs->first(); @endphp
+                                        <a href="{{ route('gudang.retur.berita_acara', $firstRetur->retur_id) }}" target="_blank" class="action-dropdown-item" title="Berita Acara Retur ({{ $firstRetur->retur_no }})">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                            <span>Berita Acara Retur</span>
+                                        </a>
+                                    @else
+                                        @foreach ($po->returs as $retur)
+                                            <a href="{{ route('gudang.retur.berita_acara', $retur->retur_id) }}" target="_blank" class="action-dropdown-item">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                                <span>Berita Acara Retur ({{ $retur->retur_no }})</span>
+                                            </a>
+                                        @endforeach
+                                    @endif
                                 @endif
 
                                 {{-- 2. KELOMPOK OPERASIONAL: APPROVAL, EMAIL SUPPLIER, TERIMA BARANG, BATAL SISA --}}

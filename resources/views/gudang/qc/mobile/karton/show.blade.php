@@ -108,6 +108,10 @@
             @else
                 <span class="kt-pill kt-pill-grade-reject">REJECT</span>
             @endif
+
+            @if (!empty($qc->retur))
+                <span class="kt-pill" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">Pengganti Retur: {{ $qc->retur->retur_no }}</span>
+            @endif
         </div>
 
         <div class="kt-hero-title-row">

@@ -456,6 +456,11 @@ class User extends Authenticatable
         return $this->isSuperAdmin() || $this->canDo('retur_create');
     }
 
+    public function canEditRetur(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('retur_edit') || $this->canDo('retur_create');
+    }
+
     public function canDeleteRetur(): bool
     {
         return $this->isSuperAdmin() || $this->canDo('retur_delete');
@@ -549,9 +554,42 @@ class User extends Authenticatable
         return $this->isSuperAdmin() || $this->canDo('adjustment_create');
     }
 
+    public function canApproveAdjustment(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('adjustment_approve') || $this->canDo('adjustment_create');
+    }
+
     public function canVoidAdjustment(): bool
     {
         return $this->isSuperAdmin() || $this->canDo('adjustment_void');
+    }
+
+    /**
+     * Hak akses Transfer Antar-Gudang
+     */
+    public function canAccessTransfer(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->canDo('transfer_view')
+            || $this->canDo('transfer_create')
+            || $this->canDo('stok_view')
+            || $this->hasRole('gudang');
+    }
+
+    public function canCreateTransfer(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->canDo('transfer_create')
+            || $this->canDo('pemakaian_create')
+            || $this->hasRole('gudang');
+    }
+
+    public function canVoidTransfer(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->canDo('transfer_void')
+            || $this->canDo('pemakaian_delete')
+            || $this->hasRole('gudang');
     }
 
     /**

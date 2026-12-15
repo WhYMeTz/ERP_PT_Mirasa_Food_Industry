@@ -357,6 +357,37 @@ class PengaturanJurnalService
                 'kode_akun_candidates' => ['1120', '1103'],
                 'urutan'               => 1,
             ],
+
+            // ADJUSTMENT / PENYESUAIAN STOK
+            [
+                'grup'                 => 'ADJUSTMENT_STOK',
+                'kunci'                => 'ADJUSTMENT_AKUN_SELISIH_DEFISIT',
+                'label'                => 'Beban Selisih Opname / Penyusutan Stok (Debet)',
+                'deskripsi'            => 'Akun beban penyesuaian persediaan saat terjadi defisit atau penyusutan stok gudang.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['6110', '6108'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'ADJUSTMENT_STOK',
+                'kunci'                => 'ADJUSTMENT_AKUN_SELISIH_SURPLUS',
+                'label'                => 'Pendapatan Selisih Opname / Surplus Stok (Kredit)',
+                'deskripsi'            => 'Akun penampung selisih lebih saat terjadi surplus stok opname gudang.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['6114', '6110'],
+                'urutan'               => 2,
+            ],
+
+            // TRANSFER ANTAR-GUDANG LINTAS ENTITAS
+            [
+                'grup'                 => 'TRANSFER_GUDANG',
+                'kunci'                => 'TRANSFER_AKUN_ANTAR_ENTITAS',
+                'label'                => 'Akun Perantara Mutasi Antar Entitas (MFI / BMB)',
+                'deskripsi'            => 'Akun piutang/hutang perantara saat terjadi transfer stok lintas entitas hukum (MFI <-> BMB).',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1121', '2101', '2100'],
+                'urutan'               => 1,
+            ],
         ];
     }
 

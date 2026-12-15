@@ -49,6 +49,87 @@ document.addEventListener('DOMContentLoaded', function () {
         el.addEventListener('change', clearHandler);
     }
 
+    let sampleDraftMgr = null;
+    if (typeof window.initPenjualanAutoDraft === 'function' && form) {
+        sampleDraftMgr = window.initPenjualanAutoDraft({
+            storageKey: 'erp_penjualan_sample_draft_v1',
+            formId: 'sampleCreateForm',
+            skipRestore: Boolean(window.sampleHasServerErrors),
+            serialize: function () {
+                const penerima = document.getElementById('penerimaInput')?.value || '';
+                const keperluan = form.querySelector('[name="keperluan_txt"]')?.value || '';
+                const catatanHdr = form.querySelector('[name="catatan_txt"]')?.value || '';
+                const items = [];
+                let hasProd = false;
+                document.querySelectorAll('.sample-item-row').forEach(row => {
+                    const barangId = row.querySelector('.sample-product-select')?.value || '';
+                    const batchNo = row.querySelector('.sample-batch-select')?.value || 'AUTO_FIFO';
+                    const qty = row.querySelector('.sample-qty-input')?.value || '1';
+                    const cat = row.querySelector('input[name*="[catatan_txt]"]')?.value || '';
+                    if (barangId) hasProd = true;
+                    items.push({ barang_id: barangId, batch_no: batchNo, qty, catatan_txt: cat });
+                });
+
+                if (!penerima.trim() && !keperluan.trim() && !catatanHdr.trim() && !hasProd) {
+                    return null;
+                }
+
+                return {
+                    pengeluaran_tgl: document.getElementById('pengeluaranTgl')?.value || '',
+                    tipe_pengeluaran_cd: document.getElementById('tipePengeluaran')?.value || 'SAMPLE',
+                    penerima_nm: penerima,
+                    keperluan_txt: keperluan,
+                    catatan_txt: catatanHdr,
+                    items
+                };
+            },
+            restore: function (draft) {
+                const tglEl = document.getElementById('pengeluaranTgl');
+                if (tglEl && draft.pengeluaran_tgl) tglEl.value = draft.pengeluaran_tgl;
+                const tipeEl = document.getElementById('tipePengeluaran');
+                if (tipeEl && draft.tipe_pengeluaran_cd) tipeEl.value = draft.tipe_pengeluaran_cd;
+                const penEl = document.getElementById('penerimaInput');
+                if (penEl && typeof draft.penerima_nm === 'string') penEl.value = draft.penerima_nm;
+                const kepEl = form.querySelector('[name="keperluan_txt"]');
+                if (kepEl && typeof draft.keperluan_txt === 'string') kepEl.value = draft.keperluan_txt;
+                const catEl = form.querySelector('[name="catatan_txt"]');
+                if (catEl && typeof draft.catatan_txt === 'string') catEl.value = draft.catatan_txt;
+
+                if (Array.isArray(draft.items) && draft.items.length > 0 && tableBody) {
+                    tableBody.innerHTML = '';
+                    sampleRowIndex = 0;
+                    draft.items.forEach(saved => {
+                        addSampleRow();
+                        const row = tableBody.querySelector('.sample-item-row:last-child');
+                        if (!row) return;
+                        const rowIdParts = row.id.split('_');
+                        const rIdx = parseInt(rowIdParts[1], 10);
+                        const prodSel = row.querySelector('.sample-product-select');
+                        if (prodSel && saved.barang_id) {
+                            prodSel.value = saved.barang_id;
+                            handleProductSelectChange(rIdx);
+                        }
+                        const batchSel = document.getElementById(`batchSelect_${rIdx}`);
+                        if (batchSel && saved.batch_no) batchSel.value = saved.batch_no;
+                        const qtyInp = document.getElementById(`qtyInput_${rIdx}`);
+                        if (qtyInp && saved.qty !== undefined) qtyInp.value = saved.qty;
+                        const rowCat = row.querySelector('input[name*="[catatan_txt]"]');
+                        if (rowCat && typeof saved.catatan_txt === 'string') rowCat.value = saved.catatan_txt;
+                    });
+                    calculateSampleTotal();
+                }
+                return true;
+            }
+        });
+
+        btnAdd?.addEventListener('click', () => sampleDraftMgr?.scheduleSave());
+        tableBody?.addEventListener('click', (e) => {
+            if (e.target.closest('button[onclick*="removeSampleRow"]')) {
+                sampleDraftMgr?.scheduleSave();
+            }
+        });
+    }
+
     let sampleSubmitConfirmed = false;
     if (form) {
         form.addEventListener('submit', function (e) {
@@ -133,6 +214,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     ],
                     onConfirm: function () {
                         sampleSubmitConfirmed = true;
+                        sampleDraftMgr?.clearStorage();
                         const btn = document.getElementById('btnSubmitSample');
                         if (btn) btn.disabled = true;
                         form.submit();

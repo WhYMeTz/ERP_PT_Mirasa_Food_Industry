@@ -98,9 +98,8 @@ class PengeluaranBarangService
                     ->orWhereHas('order', fn($oq) => $oq->regularSoOnly());
             });
 
-        // 1. Antrean PO menunggu pengeluaran fisik (Gudang FG) yang belum 100% terkirim
+        // 1. Antrean pesanan (termasuk kirim pengganti retur Replace) menunggu pengeluaran fisik
         $readyOrdersCount = DatSoHdr::where('deleted_st', false)
-            ->regularSoOnly()
             ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
             ->whereHas('details', function ($q) {
                 $q->whereRaw('COALESCE(pesan_qty, 0) > COALESCE(kirim_qty, 0)');
@@ -534,11 +533,63 @@ class PengeluaranBarangService
                 'version_no'         => $order->version_no + 1,
             ]);
 
-            // Terbitkan Faktur Penjualan komersial secara otomatis berbarengan dengan terbitnya Surat Jalan
-            $header->load(['customer', 'order.details', 'details.orderDetail', 'details.barang.satuanDasar']);
-            $this->fakturService->autoCreateFromPengeluaran($header, $userName);
+            // Cek apakah pengiriman ini memenuhi antrean pengganti Retur Penjualan (TUKAR_GULING)
+            $openReplaceReturs = \App\Models\Penjualan\DatSoReturHdr::where('so_id', $order->so_id)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'CONFIRMED')
+                ->where('tindakan_cd', 'TUKAR_GULING')
+                ->whereIn('replace_status', ['OPEN', 'PARTIAL'])
+                ->orderBy('retur_id')
+                ->lockForUpdate()
+                ->get();
 
-            Log::info("Surat Jalan {$suratJalanNo} (ID: {$header->pengeluaran_id}) dan Faktur Penjualan otomatis berhasil diterbitkan untuk SO {$order->so_no} oleh " . ($userName ?? 'System'));
+            $isPureReplacementShipment = false;
+            if ($openReplaceReturs->isNotEmpty()) {
+                $remainingShipQty = (float) $totalKirimQtyHeader;
+                $allocatedToReplace = 0.0;
+                $replacedReturNos = [];
+
+                foreach ($openReplaceReturs as $retHdr) {
+                    if ($remainingShipQty <= 0.0001) {
+                        break;
+                    }
+                    $needQty = max(0, (float) $retHdr->total_qty - (float) ($retHdr->replace_qty_sent ?? 0));
+                    if ($needQty <= 0.0001) {
+                        continue;
+                    }
+                    $alloc = min($needQty, $remainingShipQty);
+                    $newSent = round((float) ($retHdr->replace_qty_sent ?? 0) + $alloc, 4);
+                    $isDone = $newSent + 0.0001 >= (float) $retHdr->total_qty;
+
+                    $retHdr->update([
+                        'replace_qty_sent'       => $newSent,
+                        'replace_status'         => $isDone ? 'SETTLED' : 'PARTIAL',
+                        'replace_settled_at'     => $isDone ? now() : null,
+                        'replace_pengeluaran_id' => $header->pengeluaran_id,
+                        'updated_by'             => $userName ?? auth()->user()?->nama_lengkap ?? 'System',
+                    ]);
+
+                    $allocatedToReplace += $alloc;
+                    $remainingShipQty = round($remainingShipQty - $alloc, 4);
+                    $replacedReturNos[] = $retHdr->retur_no;
+                }
+
+                if ($allocatedToReplace > 0 && $remainingShipQty <= 0.0001) {
+                    $isPureReplacementShipment = true;
+                    $header->update([
+                        'catatan_txt' => trim(($header->catatan_txt ? $header->catatan_txt . "\n" : '') . '[PENGIRIMAN PENGGANTI TUKAR GULING ' . implode(', ', $replacedReturNos) . ' — Tanpa Tagihan Faktur Ulang]'),
+                    ]);
+                }
+            }
+
+            // Terbitkan Faktur Penjualan komersial secara otomatis KECUALI jika ini murni pengiriman pengganti Tukar Guling
+            $header->load(['customer', 'order.details', 'details.orderDetail', 'details.barang.satuanDasar']);
+            if (!$isPureReplacementShipment) {
+                $this->fakturService->autoCreateFromPengeluaran($header, $userName);
+                Log::info("Surat Jalan {$suratJalanNo} (ID: {$header->pengeluaran_id}) dan Faktur Penjualan otomatis berhasil diterbitkan untuk SO {$order->so_no} oleh " . ($userName ?? 'System'));
+            } else {
+                Log::info("Surat Jalan Pengganti Tukar Guling {$suratJalanNo} (ID: {$header->pengeluaran_id}) diterbitkan tanpa faktur ulang untuk SO {$order->so_no} oleh " . ($userName ?? 'System'));
+            }
 
             return $header;
         });

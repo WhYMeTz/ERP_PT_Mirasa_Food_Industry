@@ -4,43 +4,79 @@
 
 @section('content')
 <style>
+    /* OPEN-CANVAS EXECUTIVE HEADER (SELARAS SELURUH PORTAL ATASAN) */
     .so-exec-header {
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        margin-bottom: 1.15rem;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        margin-bottom: 1.25rem;
+        box-shadow: none;
     }
     .so-exec-header-top {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
         gap: 1rem;
         flex-wrap: wrap;
-        padding: 0.72rem 1.25rem;
+        padding: 0;
     }
     .so-header-left {
         display: flex;
-        align-items: baseline;
-        gap: 0.55rem;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+    .so-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #71717a;
+    }
+    .so-kicker-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #18181b;
+    }
+    .so-title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
         flex-wrap: wrap;
     }
     .so-title {
-        font-size: 1.05rem;
+        font-size: 1.65rem;
         font-weight: 700;
-        color: #111827;
+        color: #18181b;
         margin: 0;
-        letter-spacing: -0.015em;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
     }
-    .so-company-sub {
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: #6b7280;
+    .so-period-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.22rem 0.65rem;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #52525b;
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
     }
-    .so-company-sub::before {
-        content: "/";
-        margin-right: 0.5rem;
-        color: #d1d5db;
+    .so-exec-header .so-dp-trigger {
+        height: 36px;
+        border-radius: 10px;
+        border-color: #e4e4e7;
+        color: #18181b;
+        font-weight: 600;
+        padding: 0 0.85rem;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    }
+    .so-kpi-row .macos-kpi-card {
+        border-radius: 16px;
+        border-color: #e4e4e7;
     }
     .so-kpi-row {
         display: grid;
@@ -335,12 +371,18 @@
         </div>
     @endif
 
-    {{-- 1. CONTROL PANEL HEADER --}}
+    {{-- 1. OPEN-CANVAS EXECUTIVE HEADER (SELARAS SELURUH PORTAL ATASAN) --}}
     <div class="so-exec-header">
         <div class="so-exec-header-top">
             <div class="so-header-left">
-                <h1 class="so-title">Verifikasi PO Penjualan</h1>
-                <span class="so-company-sub">Otorisasi Pesanan Pelanggan</span>
+                <div class="so-kicker">
+                    <span class="so-kicker-dot"></span>
+                    <span>Pusat Persetujuan &bull; Otorisasi Pesanan Pelanggan</span>
+                </div>
+                <div class="so-title-row">
+                    <h1 class="so-title">Verifikasi PO Penjualan</h1>
+                    <span class="so-period-pill">{{ $periodText }}</span>
+                </div>
             </div>
 
             <form id="soDateForm" method="GET" action="{{ route('gudang.po.approval_center.so') }}" style="margin: 0;">
@@ -461,7 +503,6 @@
         <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
             <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Daftar PO Penjualan</div>
-                <div style="font-size: 0.78rem; color: #64748b;">Klik <strong>Tinjau</strong> untuk memeriksa piutang pelanggan, stok FG, harga, lalu menyetujui atau meminta revisi.</div>
             </div>
 
             <form method="GET" action="{{ route('gudang.po.approval_center.so') }}" class="file-toolbar-right-actions" style="margin: 0;">

@@ -1063,7 +1063,7 @@ class SoService
 
             $tglRetur = $data['retur_tgl'] ?? now()->toDateString();
             $returNo = $this->codeGenerator->generateSoReturNo($tglRetur);
-            $tindakanCd = in_array($data['tindakan_cd'] ?? '', ['POTONG_TAGIHAN', 'TUKAR_GULING'])
+            $tindakanCd = in_array($data['tindakan_cd'] ?? '', ['POTONG_TAGIHAN', 'TUKAR_GULING', 'REFUND_TUNAI'], true)
                 ? $data['tindakan_cd']
                 : 'POTONG_TAGIHAN';
 
@@ -1135,22 +1135,41 @@ class SoService
 
                 $subtotalRow = round($qtyRetur * $effectiveUnitPrice, 2);
 
-                // Kembalikan fisik stok ke gudang HANYA jika dialokasikan masuk persediaan (Sortir KW 2)
+                // Pertahankan nomor batch produksi asli (traceability BPOM/HACCP); fallback ke batch SJ atau RET-{SO_NO} hanya jika kosong
+                $shippedBatch = \App\Models\Penjualan\DatPengeluaranDtl::whereHas('header', function ($q) use ($header) {
+                    $q->where('so_id', $header->so_id)->where('status_cd', '!=', 'BATAL');
+                })
+                    ->where('barang_id', $dtl->barang_id)
+                    ->whereNotNull('batch_no')
+                    ->where('batch_no', '!=', '')
+                    ->value('batch_no');
+
+                $itemBatch = !empty($item['batch_no'])
+                    ? trim((string) $item['batch_no'])
+                    : (!empty($shippedBatch) ? trim((string) $shippedBatch) : $batchNo);
+
+                // Kembalikan fisik stok ke gudang HANYA jika dialokasikan masuk persediaan menggunakan batch asli
                 if ($qtyMasuk > 0) {
-                    $ket = "Retur Penjualan SO {$header->so_no} (Masuk Stok Sortir/KW2) - " . ($data['alasan_txt'] ?? 'Retur Customer');
+                    $origBatch = \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $dtl->barang_id)
+                        ->where('batch_no', $itemBatch)
+                        ->first();
+                    $expiredTgl = $origBatch?->expired_tgl ? $origBatch->expired_tgl->format('Y-m-d') : null;
+                    $gradeCd = $origBatch?->grade_cd;
+
+                    $ket = "Retur Penjualan SO {$header->so_no} (Masuk Stok) - " . ($data['alasan_txt'] ?? 'Retur Customer');
                     $this->stokService->addStock(
                         gudangId: $gudangId,
                         barangId: $dtl->barang_id,
-                        batchNo: $batchNo,
+                        batchNo: $itemBatch,
                         qty: $qtyMasuk,
-                        expiredTgl: null,
+                        expiredTgl: $expiredTgl,
                         dokumenNo: $returNo,
                         keterangan: $ket,
-                        hargaSatuan: (float) $dtl->harga_satuan
+                        hargaSatuan: (float) $dtl->harga_satuan,
+                        gradeCd: $gradeCd
                     );
                 }
-
-                $itemBatch = !empty($item['batch_no']) ? trim((string)$item['batch_no']) : $batchNo;
 
                 $detailsToSave[] = [
                     'sodtl_id'               => $sodtlId,
@@ -1162,7 +1181,7 @@ class SoService
                     'perlakuan_cd'           => $perlakuanCd,
                     'harga_satuan'           => $effectiveUnitPrice,
                     'subtotal_nilai'         => $subtotalRow,
-                    'kondisi_cd'             => $item['kondisi_cd'] ?? 'RUSAK_KEMASAN',
+                    'kondisi_cd'             => !empty($item['kondisi_cd']) ? $item['kondisi_cd'] : $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null),
                     'catatan_txt'            => $item['catatan_txt'] ?? null,
                 ];
 
@@ -1178,6 +1197,47 @@ class SoService
 
             $userName = $user instanceof \App\Models\User ? ($user->name ?? $user->nama_lengkap) : ($user ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System');
 
+            // Validasi ketat POTONG_TAGIHAN (Standar SAP/Odoo): tidak boleh potong piutang jika faktur sudah LUNAS
+            $activeFaktursForCredit = collect();
+            if ($tindakanCd === 'POTONG_TAGIHAN') {
+                $activeFaktursForCredit = DatFakturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->whereNotIn('status_pembayaran', ['BATAL', 'TAK_TERTAGIH'])
+                    ->orderByDesc('sisa_piutang')
+                    ->orderByDesc('faktur_id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $totalSisaPiutang = (float) $activeFaktursForCredit->sum('sisa_piutang');
+                if ($totalSisaPiutang <= 0.01) {
+                    throw new Exception("Faktur untuk pesanan {$header->so_no} sudah berstatus LUNAS (sisa piutang Rp 0). Metode Potong Tagihan tidak dapat digunakan; silakan pilih Kirim Ulang (Replace) atau Refund Tunai / Transfer.");
+                }
+                if ($totalNilaiRetur > $totalSisaPiutang + 0.01) {
+                    throw new Exception("Nilai retur (Rp " . number_format($totalNilaiRetur, 0, ',', '.') . ") melebihi sisa piutang berjalan (Rp " . number_format($totalSisaPiutang, 0, ',', '.') . "). Gunakan Kirim Ulang (Replace) atau Refund Tunai untuk nilai yang sudah terbayar.");
+                }
+            }
+
+            // Validasi ketat REFUND_TUNAI (Standar SAP/Odoo): tidak boleh refund melebihi uang yang sudah dibayar customer
+            if ($tindakanCd === 'REFUND_TUNAI') {
+                $totalDibayarFaktur = (float) DatFakturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->whereNotIn('status_pembayaran', ['BATAL', 'TAK_TERTAGIH'])
+                    ->sum('total_dibayar');
+                $alreadyRefunded = (float) DatSoReturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->where('status_cd', 'CONFIRMED')
+                    ->where('tindakan_cd', 'REFUND_TUNAI')
+                    ->sum('total_nilai');
+                $availableRefund = max(0, round($totalDibayarFaktur - $alreadyRefunded, 2));
+
+                if ($availableRefund <= 0.01) {
+                    throw new Exception("Faktur untuk pesanan {$header->so_no} belum memiliki pembayaran masuk yang dapat di-refund (dana tersedia Rp 0). Metode Refund Tunai tidak dapat digunakan; gunakan Potong Tagihan (Credit Note) atau Kirim Ulang (Replace).");
+                }
+                if ($totalNilaiRetur > $availableRefund + 0.01) {
+                    throw new Exception("Nilai retur (Rp " . number_format($totalNilaiRetur, 0, ',', '.') . ") melebihi dana pembayaran customer yang tersedia untuk refund (Rp " . number_format($availableRefund, 0, ',', '.') . "). Gunakan Potong Tagihan atau Kirim Ulang untuk selisihnya.");
+                }
+            }
+
             $returHdr = DatSoReturHdr::create([
                 'retur_no'                   => $returNo,
                 'retur_tgl'                  => $tglRetur,
@@ -1185,6 +1245,9 @@ class SoService
                 'customer_id'                => $header->customer_id,
                 'gudang_id'                  => $gudangId,
                 'tindakan_cd'                => $tindakanCd,
+                'refund_status'              => $tindakanCd === 'REFUND_TUNAI' ? 'PENDING' : null,
+                'replace_status'             => $tindakanCd === 'TUKAR_GULING' ? 'OPEN' : null,
+                'replace_qty_sent'           => 0,
                 'total_qty'                  => $totalQtyRetur,
                 'total_qty_masuk_persediaan' => $totalQtyMasuk,
                 'total_qty_dimusnahkan'      => $totalQtyMusnah,
@@ -1202,24 +1265,19 @@ class SoService
                 DatSoReturDtl::create($dtlData);
             }
 
-            // Sinkronisasi pengurangan tagihan & piutang pada Faktur Penjualan aktif jika tindakan = POTONG_TAGIHAN
+            // 1. POTONG_TAGIHAN: Kurangi sisa piutang & total tagihan pada Faktur aktif
             if ($tindakanCd === 'POTONG_TAGIHAN' && $totalNilaiRetur > 0) {
-                $activeFakturs = DatFakturHdr::where('so_id', $header->so_id)
-                    ->where('deleted_st', false)
-                    ->where('status_pembayaran', '!=', 'BATAL')
-                    ->orderByDesc('sisa_piutang')
-                    ->orderByDesc('faktur_id')
-                    ->lockForUpdate()
-                    ->get();
-
                 $remainingCredit = (float) $totalNilaiRetur;
-                foreach ($activeFakturs as $fk) {
+                foreach ($activeFaktursForCredit as $fk) {
                     if ($remainingCredit <= 0) {
                         break;
                     }
-                    $curTagihan = (float) $fk->total_tagihan;
-                    $deductAmt = min($curTagihan, $remainingCredit);
-                    $newTagihan = max(0, round($curTagihan - $deductAmt, 2));
+                    $curSisa = (float) $fk->sisa_piutang;
+                    if ($curSisa <= 0) {
+                        continue;
+                    }
+                    $deductAmt = min($curSisa, $remainingCredit);
+                    $newTagihan = max(0, round((float) $fk->total_tagihan - $deductAmt, 2));
                     $curDibayar = (float) $fk->total_dibayar;
                     $newSisa = max(0, round($newTagihan - $curDibayar, 2));
 
@@ -1247,13 +1305,34 @@ class SoService
                 }
             }
 
+            // 2. TUKAR_GULING: Kurangi kirim_qty di SO Detail & buka kembali SO ke PARTIAL agar masuk antrean Pengeluaran Barang
+            if ($tindakanCd === 'TUKAR_GULING') {
+                foreach ($detailsToSave as $dtlData) {
+                    $soDtl = DatSoDtl::where('sodtl_id', $dtlData['sodtl_id'])->lockForUpdate()->first();
+                    if ($soDtl) {
+                        $newKirim = max(0, round((float) $soDtl->kirim_qty - (float) $dtlData['qty_retur'], 4));
+                        $soDtl->update(['kirim_qty' => $newKirim]);
+                    }
+                }
+                $recalcTerkirim = (float) DatSoDtl::where('so_id', $header->so_id)->sum('kirim_qty');
+                $header->status_cd = 'PARTIAL';
+                $header->total_terkirim_qty = $recalcTerkirim;
+            }
+
             // Catat ke log catatan SO
-            $actionLabel = $tindakanCd === 'POTONG_TAGIHAN' ? 'Potong Tagihan' : 'Tukar Guling';
+            $actionLabel = match ($tindakanCd) {
+                'POTONG_TAGIHAN' => 'Potong Tagihan',
+                'TUKAR_GULING'   => 'Kirim Ulang (Buka Antrean Kirim Pengganti)',
+                'REFUND_TUNAI'   => 'Refund Tunai (Menunggu Pengeluaran Kas/Bank)',
+                default          => $tindakanCd,
+            };
             $note = ($header->catatan_txt ? $header->catatan_txt . "\n" : "") .
                 "[RETUR PENJUALAN {$returNo}]: {$totalQtyRetur} unit diretur ({$actionLabel}).";
             $header->update([
-                'catatan_txt' => $note,
-                'version_no'  => $header->version_no + 1,
+                'status_cd'          => $header->status_cd,
+                'total_terkirim_qty' => $header->total_terkirim_qty,
+                'catatan_txt'        => $note,
+                'version_no'         => $header->version_no + 1,
             ]);
 
             Log::info("Retur Penjualan {$returNo} untuk SO {$header->so_no} berhasil dicatat: {$totalQtyRetur} unit, Rp {$totalNilaiRetur} oleh {$userName}");
@@ -1273,6 +1352,12 @@ class SoService
             if ($retur->status_cd !== 'CONFIRMED') {
                 throw new Exception("Hanya dokumen retur dengan status Terkonfirmasi yang dapat dibatalkan.");
             }
+            if ($retur->tindakan_cd === 'REFUND_TUNAI' && strtoupper((string) $retur->refund_status) === 'SETTLED') {
+                throw new Exception("Dokumen retur {$retur->retur_no} tidak dapat dibatalkan karena dana Refund Tunai sudah dicairkan ke customer.");
+            }
+            if ($retur->tindakan_cd === 'TUKAR_GULING' && (float) ($retur->replace_qty_sent ?? 0) > 0) {
+                throw new Exception("Dokumen retur {$retur->retur_no} tidak dapat dibatalkan karena barang pengganti Kirim Ulang (Replace) sudah sebagian/seluruhnya dikirim.");
+            }
 
             // Keluarkan kembali stok fisik dari gudang retur (hanya untuk kuantitas yang pernah masuk persediaan)
             foreach ($retur->details as $dtl) {
@@ -1282,10 +1367,15 @@ class SoService
                 }
 
                 if ($qtyMasuk > 0) {
-                    // Stok retur selalu dimasukkan ke batch RET-{so_no}; cek batch tersebut dulu sebelum fallback ke dtl->batch_no
-                    $retBatchNo = $retur->order ? ('RET-' . $retur->order->so_no) : null;
+                    // Prioritaskan batch asli yang tersimpan di detail retur; fallback ke RET-{so_no} untuk data retur lama
                     $targetBatchNo = $dtl->batch_no;
-                    if ($retBatchNo) {
+                    $origExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
+                        ->where('barang_id', $dtl->barang_id)
+                        ->where('batch_no', $targetBatchNo)
+                        ->where('sisa_qty', '>=', $qtyMasuk)
+                        ->exists();
+                    if (!$origExists && $retur->order) {
+                        $retBatchNo = 'RET-' . $retur->order->so_no;
                         $retBatchExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
                             ->where('barang_id', $dtl->barang_id)
                             ->where('batch_no', $retBatchNo)
@@ -1305,6 +1395,24 @@ class SoService
                         keterangan: "Pembatalan Retur Penjualan {$retur->retur_no}: {$reason}"
                     );
                 }
+            }
+
+            // Jika TUKAR_GULING di-void sebelum pengganti dikirim, kembalikan kirim_qty & evaluasi status SO
+            if ($retur->tindakan_cd === 'TUKAR_GULING' && $retur->order) {
+                foreach ($retur->details as $dtl) {
+                    $soDtl = DatSoDtl::where('sodtl_id', $dtl->sodtl_id)->lockForUpdate()->first();
+                    if ($soDtl) {
+                        $restoredKirim = min((float) $soDtl->pesan_qty, round((float) $soDtl->kirim_qty + (float) $dtl->qty_retur, 4));
+                        $soDtl->update(['kirim_qty' => $restoredKirim]);
+                    }
+                }
+                $allDtls = DatSoDtl::where('so_id', $retur->so_id)->get();
+                $allDone = $allDtls->every(fn($d) => (float) $d->kirim_qty >= (float) $d->pesan_qty);
+                $retur->order->update([
+                    'status_cd'          => $allDone ? 'COMPLETED' : 'PARTIAL',
+                    'total_terkirim_qty' => (float) $allDtls->sum('kirim_qty'),
+                    'version_no'         => ($retur->order->version_no ?? 1) + 1,
+                ]);
             }
 
             // Kembalikan nilai tagihan & piutang pada Faktur Penjualan aktif jika retur yang di-void bertipe POTONG_TAGIHAN
@@ -1359,6 +1467,650 @@ class SoService
     }
 
     /**
+     * Catat pencairan dana pengembalian (Refund Tunai / Transfer Bank) kepada customer untuk Retur Penjualan.
+     * Mencatat mutasi kas keluar (BKK) dan mengurangi saldo akun Kas/Bank terkait secara atomik.
+     */
+    public function settleSalesReturnRefund(int $returId, array $data, $user): DatSoReturHdr
+    {
+        return DB::transaction(function () use ($returId, $data, $user) {
+            $retur = DatSoReturHdr::with(['customer', 'order'])->lockForUpdate()->findOrFail($returId);
+
+            if ($retur->status_cd !== 'CONFIRMED') {
+                throw new Exception("Hanya dokumen retur berstatus Terkonfirmasi yang dapat diproses pencairan refund-nya.");
+            }
+            if ($retur->tindakan_cd !== 'REFUND_TUNAI') {
+                throw new Exception("Dokumen retur {$retur->retur_no} bukan bertipe Refund Tunai.");
+            }
+            if (strtoupper((string) $retur->refund_status) === 'SETTLED') {
+                throw new Exception("Dana refund untuk retur {$retur->retur_no} sudah pernah dicairkan sebelumnya.");
+            }
+
+            $nominal = round((float) $retur->total_nilai, 2);
+            if ($nominal <= 0) {
+                throw new Exception("Nilai retur adalah Rp 0 sehingga tidak ada dana refund yang perlu dicairkan.");
+            }
+
+            $kasBankId = (int) ($data['kas_bank_id'] ?? 0);
+            $kasBank = \App\Models\Keuangan\MstKasBank::where('deleted_st', false)
+                ->where('active_st', true)
+                ->lockForUpdate()
+                ->findOrFail($kasBankId);
+
+            $metodeBayar = strtoupper((string) ($data['metode_bayar'] ?? 'TRANSFER'));
+            if (!in_array($metodeBayar, ['CASH', 'TRANSFER'], true)) {
+                $metodeBayar = $kasBank->tipe_akun === 'KAS' ? 'CASH' : 'TRANSFER';
+            }
+
+            if ($metodeBayar === 'CASH' && strtoupper((string) $kasBank->tipe_akun) !== 'KAS') {
+                throw new Exception("Metode pembayaran Tunai harus menggunakan akun bertipe KAS.");
+            }
+            if ($metodeBayar === 'TRANSFER' && strtoupper((string) $kasBank->tipe_akun) !== 'BANK') {
+                throw new Exception("Metode pembayaran Transfer Bank harus menggunakan akun bertipe BANK.");
+            }
+
+            $saldoSebelum = round((float) $kasBank->saldo_berjalan, 2);
+            if (strtoupper((string) $kasBank->tipe_akun) === 'KAS' && $saldoSebelum < $nominal) {
+                throw new Exception("Saldo akun kas '{$kasBank->nama_akun}' (Rp " . number_format($saldoSebelum, 0, ',', '.') . ") tidak mencukupi untuk refund sebesar Rp " . number_format($nominal, 0, ',', '.') . ".");
+            }
+
+            $saldoSesudah = round($saldoSebelum - $nominal, 2);
+            $userName = $user instanceof \App\Models\User
+                ? ($user->name ?? $user->nama_lengkap ?? 'System')
+                : (is_string($user) ? $user : (auth()->user()?->name ?? 'System'));
+
+            $tglBayar = !empty($data['tgl_bayar']) ? $data['tgl_bayar'] : now()->toDateString();
+            $refNo = $metodeBayar === 'TRANSFER' && !empty($data['ref_no']) ? trim((string) $data['ref_no']) : null;
+            $catatan = !empty($data['catatan']) ? trim((string) $data['catatan']) : null;
+
+            $kasBank->update([
+                'saldo_berjalan' => $saldoSesudah,
+                'updated_by'     => $userName,
+                'version_no'     => ($kasBank->version_no ?? 1) + 1,
+            ]);
+
+            $custNm = $retur->customer?->customer_nm ?? 'Customer';
+            $soNo = $retur->order?->so_no ?? '-';
+            $ketMutasi = "Refund Retur Penjualan {$retur->retur_no} (SO: {$soNo}) ke {$custNm}";
+            if ($refNo) {
+                $ketMutasi .= " [Ref: {$refNo}]";
+            }
+            if ($catatan) {
+                $ketMutasi .= " — {$catatan}";
+            }
+
+            $mutasi = \App\Models\Keuangan\DatKasMutasi::create([
+                'kas_bank_id'     => $kasBank->kas_bank_id,
+                'tgl_mutasi'      => $tglBayar,
+                'tipe_mutasi'     => 'KELUAR',
+                'nominal'         => $nominal,
+                'saldo_sebelum'   => $saldoSebelum,
+                'saldo_sesudah'   => $saldoSesudah,
+                'jenis_transaksi' => 'REFUND_RETUR_PENJUALAN',
+                'ref_no'          => $retur->retur_no,
+                'ref_id'          => $retur->retur_id,
+                'keterangan'      => $ketMutasi,
+                'created_by'      => $userName,
+                'active_st'       => true,
+                'deleted_st'      => false,
+                'version_no'      => 1,
+            ]);
+
+            $retur->update([
+                'refund_status'        => 'SETTLED',
+                'refund_settled_at'    => now(),
+                'refund_settled_by'    => $userName,
+                'refund_kas_bank_id'   => $kasBank->kas_bank_id,
+                'refund_kas_mutasi_id' => $mutasi->mutasi_id,
+                'refund_metode_bayar'  => $metodeBayar,
+                'refund_ref_no'        => $refNo,
+                'refund_catatan'       => $catatan,
+                'updated_by'           => $userName,
+                'version_no'           => ($retur->version_no ?? 1) + 1,
+            ]);
+
+            Log::info("Refund Retur Penjualan {$retur->retur_no} sebesar Rp {$nominal} berhasil dicairkan melalui {$kasBank->nama_akun} oleh {$userName}");
+
+            return $retur->fresh(['customer', 'order', 'refundKasBank']);
+        });
+    }
+
+    /**
+     * Menentukan kode kondisi barang secara otomatis dari teks alasan retur bila kolom kondisi tidak diisi terpisah.
+     */
+    protected function inferSalesReturnKondisi(?string $alasan): string
+    {
+        $txt = strtolower(trim((string) ($alasan ?? '')));
+        if ($txt === '') {
+            return 'RUSAK_KEMASAN';
+        }
+        if (str_contains($txt, 'kadaluarsa') || str_contains($txt, 'expired')) {
+            return 'KADALUARSA';
+        }
+        if (str_contains($txt, 'remuk') || str_contains($txt, 'melempem')) {
+            return 'REMUK_MELEMPEM';
+        }
+        if (str_contains($txt, 'salah kirim') || str_contains($txt, 'lebih kirim') || str_contains($txt, 'varian')) {
+            return 'SALAH_KIRIM';
+        }
+        if (str_contains($txt, 'reject')) {
+            return 'REJECT_CUSTOMER';
+        }
+        return 'RUSAK_KEMASAN';
+    }
+
+    /**
+     * Mengecek apakah dokumen retur penjualan memenuhi syarat untuk diedit.
+     *
+     * @return array{editable: bool, reason: ?string}
+     */
+    public function isSalesReturnEditable(DatSoReturHdr $retur): array
+    {
+        if ($retur->status_cd !== 'CONFIRMED') {
+            return [
+                'editable' => false,
+                'reason'   => "Dokumen retur {$retur->retur_no} berstatus {$retur->status_cd} dan tidak dapat diedit.",
+            ];
+        }
+
+        if ($retur->tindakan_cd === 'REFUND_TUNAI' && strtoupper((string) ($retur->refund_status ?? '')) === 'SETTLED') {
+            return [
+                'editable' => false,
+                'reason'   => "Dokumen retur {$retur->retur_no} tidak dapat diedit karena dana Refund Tunai sudah dicairkan (SETTLED).",
+            ];
+        }
+
+        if (
+            $retur->tindakan_cd === 'TUKAR_GULING'
+            && (
+                (float) ($retur->replace_qty_sent ?? 0) > 0.0001
+                || in_array(strtoupper((string) ($retur->replace_status ?? '')), ['PARTIAL', 'SETTLED'], true)
+            )
+        ) {
+            return [
+                'editable' => false,
+                'reason'   => "Dokumen retur {$retur->retur_no} tidak dapat diedit karena barang pengganti Kirim Ulang (Replace) sudah dikirim.",
+            ];
+        }
+
+        return [
+            'editable' => true,
+            'reason'   => null,
+        ];
+    }
+
+    /**
+     * Deteksi apakah terdapat perubahan aktual pada header/item retur penjualan (No-Op Check).
+     */
+    protected function hasSalesReturnChanges(DatSoReturHdr $retur, array $data): bool
+    {
+        $oldTgl = $retur->retur_tgl instanceof \Carbon\CarbonInterface
+            ? $retur->retur_tgl->format('Y-m-d')
+            : date('Y-m-d', strtotime((string) $retur->retur_tgl));
+        $newTgl = !empty($data['retur_tgl']) ? date('Y-m-d', strtotime((string) $data['retur_tgl'])) : $oldTgl;
+
+        if ($oldTgl !== $newTgl) {
+            return true;
+        }
+        if ((int) $retur->gudang_id !== (int) ($data['gudang_id'] ?? $retur->gudang_id)) {
+            return true;
+        }
+        if ((string) $retur->tindakan_cd !== (string) ($data['tindakan_cd'] ?? $retur->tindakan_cd)) {
+            return true;
+        }
+        if (trim((string) ($retur->alasan_txt ?? '')) !== trim((string) ($data['alasan_txt'] ?? ''))) {
+            return true;
+        }
+
+        $oldItems = $retur->details
+            ->map(fn($d) => [
+                'sodtl_id'     => (int) $d->sodtl_id,
+                'qty_retur'    => round((float) $d->qty_retur, 4),
+                'perlakuan_cd' => strtoupper(trim((string) ($d->perlakuan_cd ?: 'MASUK_PERSEDIAAN'))),
+                'kondisi_cd'   => strtoupper(trim((string) ($d->kondisi_cd ?: 'RUSAK_KEMASAN'))),
+                'batch_no'     => trim((string) ($d->batch_no ?? '')),
+            ])
+            ->sortBy('sodtl_id')
+            ->values()
+            ->all();
+
+        $defaultBatch = $retur->order ? ('RET-' . $retur->order->so_no) : '';
+        $inferredKondisi = $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null);
+        $newItems = collect($data['items'] ?? [])
+            ->filter(fn($i) => (float) ($i['qty_retur'] ?? 0) > 0)
+            ->map(fn($i) => [
+                'sodtl_id'     => (int) ($i['sodtl_id'] ?? 0),
+                'qty_retur'    => round((float) ($i['qty_retur'] ?? 0), 4),
+                'perlakuan_cd' => strtoupper(trim((string) ($i['perlakuan_cd'] ?? 'MASUK_PERSEDIAAN'))),
+                'kondisi_cd'   => strtoupper(trim((string) (!empty($i['kondisi_cd']) ? $i['kondisi_cd'] : $inferredKondisi))),
+                'batch_no'     => trim((string) (!empty($i['batch_no']) ? $i['batch_no'] : $defaultBatch)),
+            ])
+            ->sortBy('sodtl_id')
+            ->values()
+            ->all();
+
+        return $oldItems !== $newItems;
+    }
+
+    /**
+     * Mengecek apakah perubahan edit menyentuh mutasi stok, gudang, qty, disposisi, atau tindakan komersial.
+     * Jika false (hanya ubah alasan/tanggal/catatan), update dilakukan tanpa rollback & re-apply Kartu Stok.
+     */
+    protected function hasSalesReturnStockOrCommercialChanges(DatSoReturHdr $retur, array $data): bool
+    {
+        if ((int) $retur->gudang_id !== (int) ($data['gudang_id'] ?? $retur->gudang_id)) {
+            return true;
+        }
+        if ((string) $retur->tindakan_cd !== (string) ($data['tindakan_cd'] ?? $retur->tindakan_cd)) {
+            return true;
+        }
+
+        $oldCore = $retur->details
+            ->map(fn($d) => [
+                'sodtl_id'     => (int) $d->sodtl_id,
+                'qty_retur'    => round((float) $d->qty_retur, 4),
+                'perlakuan_cd' => strtoupper(trim((string) ($d->perlakuan_cd ?: 'MASUK_PERSEDIAAN'))),
+            ])
+            ->sortBy('sodtl_id')
+            ->values()
+            ->all();
+
+        $newCore = collect($data['items'] ?? [])
+            ->filter(fn($i) => (float) ($i['qty_retur'] ?? 0) > 0)
+            ->map(fn($i) => [
+                'sodtl_id'     => (int) ($i['sodtl_id'] ?? 0),
+                'qty_retur'    => round((float) ($i['qty_retur'] ?? 0), 4),
+                'perlakuan_cd' => strtoupper(trim((string) ($i['perlakuan_cd'] ?? 'MASUK_PERSEDIAAN'))),
+            ])
+            ->sortBy('sodtl_id')
+            ->values()
+            ->all();
+
+        return $oldCore !== $newCore;
+    }
+
+    /**
+     * Memperbarui dokumen Retur Penjualan (Metadata Fast-Path jika stok/qty tidak berubah,
+     * atau Atomic Rollback & Re-Apply jika gudang/qty/disposisi/tindakan berubah).
+     *
+     * @return array{retur: DatSoReturHdr, changed: bool}
+     */
+    public function updateSalesReturn(int $returId, array $data, $user): array
+    {
+        return DB::transaction(function () use ($returId, $data, $user) {
+            $retur = DatSoReturHdr::with(['details.barang', 'order.details.barang.satuanDasar', 'customer'])
+                ->where('deleted_st', false)
+                ->lockForUpdate()
+                ->findOrFail($returId);
+
+            $editCheck = $this->isSalesReturnEditable($retur);
+            if (!$editCheck['editable']) {
+                throw new Exception($editCheck['reason'] ?? "Dokumen retur {$retur->retur_no} tidak dapat diedit.");
+            }
+
+            if (!$this->hasSalesReturnChanges($retur, $data)) {
+                return ['retur' => $retur, 'changed' => false];
+            }
+
+            $userName = $user instanceof \App\Models\User
+                ? ($user->name ?? $user->nama_lengkap ?? 'System')
+                : (is_string($user) ? $user : (auth()->user()?->name ?? 'System'));
+
+            // FAST PATH: Jika hanya mengubah alasan/tanggal/nomor batch tampilan tanpa mengubah qty, gudang, disposisi, atau tindakan
+            if (!$this->hasSalesReturnStockOrCommercialChanges($retur, $data)) {
+                $tglRetur = $data['retur_tgl'] ?? ($retur->retur_tgl instanceof \Carbon\CarbonInterface ? $retur->retur_tgl->format('Y-m-d') : $retur->retur_tgl);
+                $inferredKondisi = $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null);
+                $itemsBySodtl = collect($data['items'] ?? [])->keyBy(fn($i) => (int) ($i['sodtl_id'] ?? 0));
+
+                $retur->update([
+                    'retur_tgl'  => $tglRetur,
+                    'alasan_txt' => $data['alasan_txt'] ?? null,
+                    'updated_by' => $userName,
+                    'version_no' => ($retur->version_no ?? 1) + 1,
+                ]);
+
+                foreach ($retur->details as $dtl) {
+                    $incoming = $itemsBySodtl->get((int) $dtl->sodtl_id);
+                    $newKondisi = !empty($incoming['kondisi_cd']) ? $incoming['kondisi_cd'] : $inferredKondisi;
+                    $newBatch = !empty($incoming['batch_no']) ? trim((string) $incoming['batch_no']) : $dtl->batch_no;
+                    $dtl->update([
+                        'kondisi_cd' => $newKondisi,
+                        'batch_no'   => $newBatch,
+                    ]);
+                }
+
+                Log::info("Metadata Retur Penjualan {$retur->retur_no} diperbarui tanpa mutasi ulang stok oleh {$userName}");
+
+                return ['retur' => $retur->fresh(['details.barang', 'order', 'customer']), 'changed' => true];
+            }
+
+            $header = DatSoHdr::with(['details.barang.satuanDasar', 'customer'])
+                ->lockForUpdate()
+                ->findOrFail($retur->so_id);
+
+            // 1. ROLLBACK MUTASI LAMA (Stok, Tukar Guling SO, & Potong Tagihan Faktur)
+            foreach ($retur->details as $oldDtl) {
+                $qtyMasukOld = (float) ($oldDtl->qty_masuk_persediaan ?? 0);
+                if ($oldDtl->qty_masuk_persediaan === null && (float) ($oldDtl->qty_dimusnahkan ?? 0) == 0) {
+                    $qtyMasukOld = (float) $oldDtl->qty_retur;
+                }
+
+                if ($qtyMasukOld > 0) {
+                    $targetBatchNo = $oldDtl->batch_no;
+                    $origExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
+                        ->where('barang_id', $oldDtl->barang_id)
+                        ->where('batch_no', $targetBatchNo)
+                        ->where('sisa_qty', '>=', $qtyMasukOld)
+                        ->exists();
+                    if (!$origExists) {
+                        $retBatchNo = 'RET-' . $header->so_no;
+                        $retBatchExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
+                            ->where('barang_id', $oldDtl->barang_id)
+                            ->where('batch_no', $retBatchNo)
+                            ->where('sisa_qty', '>=', $qtyMasukOld)
+                            ->exists();
+                        if ($retBatchExists) {
+                            $targetBatchNo = $retBatchNo;
+                        }
+                    }
+
+                    $this->stokService->deductStock(
+                        gudangId: (int) $retur->gudang_id,
+                        barangId: (int) $oldDtl->barang_id,
+                        batchNo: $targetBatchNo,
+                        qty: $qtyMasukOld,
+                        dokumenNo: $retur->retur_no . '-EDIT',
+                        keterangan: "Rollback Edit Retur Penjualan {$retur->retur_no}"
+                    );
+                }
+            }
+
+            if ($retur->tindakan_cd === 'TUKAR_GULING') {
+                foreach ($retur->details as $oldDtl) {
+                    $soDtl = DatSoDtl::where('sodtl_id', $oldDtl->sodtl_id)->lockForUpdate()->first();
+                    if ($soDtl) {
+                        $restoredKirim = min((float) $soDtl->pesan_qty, round((float) $soDtl->kirim_qty + (float) $oldDtl->qty_retur, 4));
+                        $soDtl->update(['kirim_qty' => $restoredKirim]);
+                    }
+                }
+                $allDtls = DatSoDtl::where('so_id', $header->so_id)->get();
+                $allDone = $allDtls->every(fn($d) => (float) $d->kirim_qty >= (float) $d->pesan_qty);
+                $header->status_cd = $allDone ? 'COMPLETED' : 'PARTIAL';
+                $header->total_terkirim_qty = (float) $allDtls->sum('kirim_qty');
+                $header->save();
+                $header->load('details.barang.satuanDasar');
+            }
+
+            if ($retur->tindakan_cd === 'POTONG_TAGIHAN' && (float) $retur->total_nilai > 0) {
+                $targetFaktur = DatFakturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->where('status_pembayaran', '!=', 'BATAL')
+                    ->orderByDesc('faktur_id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($targetFaktur) {
+                    $restoreAmt = (float) $retur->total_nilai;
+                    $newTagihan = round((float) $targetFaktur->total_tagihan + $restoreAmt, 2);
+                    $curDibayar = (float) $targetFaktur->total_dibayar;
+                    $newSisa = max(0, round($newTagihan - $curDibayar, 2));
+
+                    $newStatus = $targetFaktur->status_pembayaran;
+                    if ($targetFaktur->status_pembayaran !== 'TAK_TERTAGIH') {
+                        if ($newSisa <= 0) {
+                            $newStatus = 'LUNAS';
+                        } elseif ($curDibayar > 0) {
+                            $newStatus = 'SEBAGIAN';
+                        } else {
+                            $newStatus = 'BELUM_LUNAS';
+                        }
+                    }
+
+                    $targetFaktur->update([
+                        'total_tagihan'     => $newTagihan,
+                        'sisa_piutang'      => $newSisa,
+                        'status_pembayaran' => $newStatus,
+                        'updated_by'        => $userName,
+                        'version_no'        => ($targetFaktur->version_no ?? 1) + 1,
+                    ]);
+                }
+            }
+
+            DatSoReturDtl::where('retur_id', $retur->retur_id)->delete();
+
+            // 2. VALIDASI & RE-APPLY MUTASI BARU
+            $defaultGudangId = \App\Models\MasterData\MstGudang::where('gudang_cd', 'GDG-FG')->value('gudang_id') ?? 6;
+            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : $defaultGudangId;
+            $tglRetur = $data['retur_tgl'] ?? now()->toDateString();
+            $tindakanCd = in_array($data['tindakan_cd'] ?? '', ['POTONG_TAGIHAN', 'TUKAR_GULING', 'REFUND_TUNAI'], true)
+                ? $data['tindakan_cd']
+                : 'POTONG_TAGIHAN';
+
+            $rawItems = $data['items'] ?? [];
+            if (empty($rawItems)) {
+                throw new Exception("Pilih setidaknya 1 item barang yang akan diretur.");
+            }
+
+            $detailsToSave = [];
+            $totalQtyRetur = 0;
+            $totalQtyMasuk = 0;
+            $totalQtyMusnah = 0;
+            $totalNilaiRetur = 0;
+            $batchNo = 'RET-' . $header->so_no;
+
+            foreach ($rawItems as $item) {
+                $sodtlId = (int) ($item['sodtl_id'] ?? 0);
+                $qtyRetur = (float) ($item['qty_retur'] ?? 0);
+                if ($qtyRetur <= 0) {
+                    continue;
+                }
+
+                $dtl = $header->details->firstWhere('sodtl_id', $sodtlId);
+                if (!$dtl) {
+                    throw new Exception("Item pesanan dengan ID {$sodtlId} tidak ditemukan pada dokumen SO ini.");
+                }
+
+                $alreadyReturQty = (float) DatSoReturDtl::where('sodtl_id', $sodtlId)
+                    ->where('retur_id', '!=', $retur->retur_id)
+                    ->whereHas('header', fn($q) => $q->where('status_cd', 'CONFIRMED')->where('deleted_st', false))
+                    ->sum('qty_retur');
+
+                $maxReturnable = max(0, (float) $dtl->kirim_qty - $alreadyReturQty);
+                if ($qtyRetur > $maxReturnable + 0.0001) {
+                    $barangNm = $dtl->barang?->barang_nm ?? "Item #{$sodtlId}";
+                    throw new Exception("Kuantitas retur untuk '{$barangNm}' ({$qtyRetur}) melebihi sisa barang yang terkirim ({$maxReturnable}).");
+                }
+
+                $perlakuanCd = trim((string) ($item['perlakuan_cd'] ?? 'MASUK_PERSEDIAAN'));
+                if (!in_array($perlakuanCd, ['MASUK_PERSEDIAAN', 'DIMUSNAHKAN'], true)) {
+                    $perlakuanCd = 'MASUK_PERSEDIAAN';
+                }
+
+                $qtyMasuk = $perlakuanCd === 'DIMUSNAHKAN' ? 0 : $qtyRetur;
+                $qtyMusnah = $perlakuanCd === 'DIMUSNAHKAN' ? $qtyRetur : 0;
+
+                $effectiveUnitPrice = (float) $dtl->pesan_qty > 0
+                    ? ((float) $dtl->subtotal_tagihan / (float) $dtl->pesan_qty)
+                    : (float) $dtl->harga_satuan;
+
+                $subtotalRow = round($qtyRetur * $effectiveUnitPrice, 2);
+
+                $shippedBatch = \App\Models\Penjualan\DatPengeluaranDtl::whereHas('header', function ($q) use ($header) {
+                    $q->where('so_id', $header->so_id)->where('status_cd', '!=', 'BATAL');
+                })
+                    ->where('barang_id', $dtl->barang_id)
+                    ->whereNotNull('batch_no')
+                    ->where('batch_no', '!=', '')
+                    ->value('batch_no');
+
+                $itemBatch = !empty($item['batch_no'])
+                    ? trim((string) $item['batch_no'])
+                    : (!empty($shippedBatch) ? trim((string) $shippedBatch) : $batchNo);
+
+                if ($qtyMasuk > 0) {
+                    $origBatch = \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $dtl->barang_id)
+                        ->where('batch_no', $itemBatch)
+                        ->first();
+                    $expiredTgl = $origBatch?->expired_tgl ? $origBatch->expired_tgl->format('Y-m-d') : null;
+                    $gradeCd = $origBatch?->grade_cd;
+
+                    $ket = "Edit Retur Penjualan SO {$header->so_no} (Masuk Stok) - " . ($data['alasan_txt'] ?? 'Retur Customer');
+                    $this->stokService->addStock(
+                        gudangId: $gudangId,
+                        barangId: (int) $dtl->barang_id,
+                        batchNo: $itemBatch,
+                        qty: $qtyMasuk,
+                        expiredTgl: $expiredTgl,
+                        dokumenNo: $retur->retur_no . '-EDIT',
+                        keterangan: $ket,
+                        hargaSatuan: (float) $dtl->harga_satuan,
+                        gradeCd: $gradeCd
+                    );
+                }
+                $detailsToSave[] = [
+                    'retur_id'             => $retur->retur_id,
+                    'sodtl_id'             => $sodtlId,
+                    'barang_id'            => $dtl->barang_id,
+                    'batch_no'             => $itemBatch,
+                    'qty_retur'            => $qtyRetur,
+                    'qty_masuk_persediaan' => $qtyMasuk,
+                    'qty_dimusnahkan'      => $qtyMusnah,
+                    'perlakuan_cd'         => $perlakuanCd,
+                    'harga_satuan'         => $effectiveUnitPrice,
+                    'subtotal_nilai'       => $subtotalRow,
+                    'kondisi_cd'           => !empty($item['kondisi_cd']) ? $item['kondisi_cd'] : $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null),
+                    'catatan_txt'          => $item['catatan_txt'] ?? null,
+                ];
+
+                $totalQtyRetur += $qtyRetur;
+                $totalQtyMasuk += $qtyMasuk;
+                $totalQtyMusnah += $qtyMusnah;
+                $totalNilaiRetur += $subtotalRow;
+            }
+
+            if ($totalQtyRetur <= 0) {
+                throw new Exception("Total kuantitas barang yang diretur harus lebih besar dari 0.");
+            }
+
+            $activeFaktursForCredit = collect();
+            if ($tindakanCd === 'POTONG_TAGIHAN') {
+                $activeFaktursForCredit = DatFakturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->whereNotIn('status_pembayaran', ['BATAL', 'TAK_TERTAGIH'])
+                    ->orderByDesc('sisa_piutang')
+                    ->orderByDesc('faktur_id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $totalSisaPiutang = (float) $activeFaktursForCredit->sum('sisa_piutang');
+                if ($totalSisaPiutang <= 0.01) {
+                    throw new Exception("Faktur untuk pesanan {$header->so_no} sudah berstatus LUNAS (sisa piutang Rp 0). Pilih Kirim Ulang (Replace) atau Refund Tunai / Transfer.");
+                }
+                if ($totalNilaiRetur > $totalSisaPiutang + 0.01) {
+                    throw new Exception("Nilai retur (Rp " . number_format($totalNilaiRetur, 0, ',', '.') . ") melebihi sisa piutang berjalan (Rp " . number_format($totalSisaPiutang, 0, ',', '.') . ").");
+                }
+            }
+
+            if ($tindakanCd === 'REFUND_TUNAI') {
+                $totalDibayarFaktur = (float) DatFakturHdr::where('so_id', $header->so_id)
+                    ->where('deleted_st', false)
+                    ->whereNotIn('status_pembayaran', ['BATAL', 'TAK_TERTAGIH'])
+                    ->sum('total_dibayar');
+                $alreadyRefundedOther = (float) DatSoReturHdr::where('so_id', $header->so_id)
+                    ->where('retur_id', '!=', $retur->retur_id)
+                    ->where('deleted_st', false)
+                    ->where('status_cd', 'CONFIRMED')
+                    ->where('tindakan_cd', 'REFUND_TUNAI')
+                    ->sum('total_nilai');
+                $availableRefund = max(0, round($totalDibayarFaktur - $alreadyRefundedOther, 2));
+
+                if ($availableRefund <= 0.01) {
+                    throw new Exception("Faktur untuk pesanan {$header->so_no} belum memiliki pembayaran masuk yang dapat di-refund (dana tersedia Rp 0). Pilih Potong Tagihan (Credit Note) atau Kirim Ulang (Replace).");
+                }
+                if ($totalNilaiRetur > $availableRefund + 0.01) {
+                    throw new Exception("Nilai retur (Rp " . number_format($totalNilaiRetur, 0, ',', '.') . ") melebihi dana pembayaran customer yang tersedia untuk refund (Rp " . number_format($availableRefund, 0, ',', '.') . ").");
+                }
+            }
+
+            foreach ($detailsToSave as $dtlData) {
+                DatSoReturDtl::create($dtlData);
+            }
+
+            if ($tindakanCd === 'POTONG_TAGIHAN' && $totalNilaiRetur > 0) {
+                $remainingCredit = (float) $totalNilaiRetur;
+                foreach ($activeFaktursForCredit as $fk) {
+                    if ($remainingCredit <= 0) {
+                        break;
+                    }
+                    $curSisa = (float) $fk->sisa_piutang;
+                    if ($curSisa <= 0) {
+                        continue;
+                    }
+                    $deductAmt = min($curSisa, $remainingCredit);
+                    $newTagihan = max(0, round((float) $fk->total_tagihan - $deductAmt, 2));
+                    $curDibayar = (float) $fk->total_dibayar;
+                    $newSisa = max(0, round($newTagihan - $curDibayar, 2));
+
+                    $newStatus = $fk->status_pembayaran;
+                    if ($fk->status_pembayaran !== 'TAK_TERTAGIH') {
+                        if ($newSisa <= 0) {
+                            $newStatus = 'LUNAS';
+                        } elseif ($curDibayar > 0) {
+                            $newStatus = 'SEBAGIAN';
+                        } else {
+                            $newStatus = 'BELUM_LUNAS';
+                        }
+                    }
+
+                    $fk->update([
+                        'total_tagihan'     => $newTagihan,
+                        'sisa_piutang'      => $newSisa,
+                        'status_pembayaran' => $newStatus,
+                        'catatan_txt'       => trim(($fk->catatan_txt ? $fk->catatan_txt . "\n" : '') . "[EDIT RETUR {$retur->retur_no}]: -Rp " . number_format($deductAmt, 0, ',', '.')),
+                        'updated_by'        => $userName,
+                        'version_no'        => ($fk->version_no ?? 1) + 1,
+                    ]);
+                    $remainingCredit = round($remainingCredit - $deductAmt, 2);
+                }
+            }
+
+            if ($tindakanCd === 'TUKAR_GULING') {
+                foreach ($detailsToSave as $dtlData) {
+                    $soDtl = DatSoDtl::where('sodtl_id', $dtlData['sodtl_id'])->lockForUpdate()->first();
+                    if ($soDtl) {
+                        $newKirim = max(0, round((float) $soDtl->kirim_qty - (float) $dtlData['qty_retur'], 4));
+                        $soDtl->update(['kirim_qty' => $newKirim]);
+                    }
+                }
+                $header->status_cd = 'PARTIAL';
+                $header->total_terkirim_qty = (float) DatSoDtl::where('so_id', $header->so_id)->sum('kirim_qty');
+                $header->version_no = ($header->version_no ?? 1) + 1;
+                $header->save();
+            }
+
+            $retur->update([
+                'retur_tgl'                  => $tglRetur,
+                'gudang_id'                  => $gudangId,
+                'tindakan_cd'                => $tindakanCd,
+                'refund_status'              => $tindakanCd === 'REFUND_TUNAI' ? 'PENDING' : null,
+                'replace_status'             => $tindakanCd === 'TUKAR_GULING' ? 'OPEN' : null,
+                'replace_qty_sent'           => 0,
+                'total_qty'                  => $totalQtyRetur,
+                'total_qty_masuk_persediaan' => $totalQtyMasuk,
+                'total_qty_dimusnahkan'      => $totalQtyMusnah,
+                'total_nilai'                => $totalNilaiRetur,
+                'alasan_txt'                 => $data['alasan_txt'] ?? null,
+                'updated_by'                 => $userName,
+                'version_no'                 => ($retur->version_no ?? 1) + 1,
+            ]);
+
+            Log::info("Dokumen Retur Penjualan {$retur->retur_no} berhasil diperbarui (EDIT) oleh {$userName}");
+
+            return ['retur' => $retur->fresh(['details.barang', 'order', 'customer']), 'changed' => true];
+        });
+    }
+
+    /**
      * Mengambil daftar Retur Penjualan dengan pagination, pencarian, dan filter bertingkat.
      */
     public function getReturnsPaginated(
@@ -1370,6 +2122,8 @@ class SoService
             'order',
             'customer',
             'gudang',
+            'refundKasBank',
+            'replacePengeluaran',
             'details.barang.satuanDasar'
         ])->active();
 
@@ -1397,6 +2151,29 @@ class SoService
 
         if (!empty($filters['status_cd'])) {
             $query->where('status_cd', $filters['status_cd']);
+        }
+
+        if (!empty($filters['settle_status'])) {
+            $settle = strtoupper((string) $filters['settle_status']);
+            if ($settle === 'PENDING') {
+                $query->where('status_cd', 'CONFIRMED')
+                    ->where(function ($sq) {
+                        $sq->where(function ($q) {
+                            $q->where('tindakan_cd', 'REFUND_TUNAI')
+                              ->where(fn($rq) => $rq->whereNull('refund_status')->orWhere('refund_status', '!=', 'SETTLED'));
+                        })->orWhere(function ($q) {
+                            $q->where('tindakan_cd', 'TUKAR_GULING')
+                              ->where(fn($rq) => $rq->whereNull('replace_status')->orWhere('replace_status', '!=', 'SETTLED'));
+                        });
+                    });
+            } elseif ($settle === 'SETTLED') {
+                $query->where('status_cd', 'CONFIRMED')
+                    ->where(function ($sq) {
+                        $sq->where('tindakan_cd', 'POTONG_TAGIHAN')
+                           ->orWhere(fn($q) => $q->where('tindakan_cd', 'REFUND_TUNAI')->where('refund_status', 'SETTLED'))
+                           ->orWhere(fn($q) => $q->where('tindakan_cd', 'TUKAR_GULING')->where('replace_status', 'SETTLED'));
+                    });
+            }
         }
 
         if (!empty($filters['date_from'])) {
@@ -1451,6 +2228,29 @@ class SoService
 
         if (!empty($filters['status_cd'])) {
             $query->where('status_cd', $filters['status_cd']);
+        }
+
+        if (!empty($filters['settle_status'])) {
+            $settle = strtoupper((string) $filters['settle_status']);
+            if ($settle === 'PENDING') {
+                $query->where('status_cd', 'CONFIRMED')
+                    ->where(function ($sq) {
+                        $sq->where(function ($q) {
+                            $q->where('tindakan_cd', 'REFUND_TUNAI')
+                              ->where(fn($rq) => $rq->whereNull('refund_status')->orWhere('refund_status', '!=', 'SETTLED'));
+                        })->orWhere(function ($q) {
+                            $q->where('tindakan_cd', 'TUKAR_GULING')
+                              ->where(fn($rq) => $rq->whereNull('replace_status')->orWhere('replace_status', '!=', 'SETTLED'));
+                        });
+                    });
+            } elseif ($settle === 'SETTLED') {
+                $query->where('status_cd', 'CONFIRMED')
+                    ->where(function ($sq) {
+                        $sq->where('tindakan_cd', 'POTONG_TAGIHAN')
+                           ->orWhere(fn($q) => $q->where('tindakan_cd', 'REFUND_TUNAI')->where('refund_status', 'SETTLED'))
+                           ->orWhere(fn($q) => $q->where('tindakan_cd', 'TUKAR_GULING')->where('replace_status', 'SETTLED'));
+                    });
+            }
         }
 
         if (!empty($filters['date_from'])) {

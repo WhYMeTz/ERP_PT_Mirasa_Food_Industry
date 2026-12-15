@@ -23,9 +23,9 @@ class LaporanPenjualanController extends Controller
     ) {}
 
     /**
-     * Dashboard Rekapitulasi & Analisis Penjualan (PO, Langsung, & Bahan Penolong)
+     * Kumpulkan seluruh data laporan penjualan (digunakan bersama oleh ERP Operasional & Portal Atasan)
      */
-    public function index(Request $request): View
+    protected function buildReportData(Request $request): array
     {
         $preset = $request->input('preset');
         if (!$preset) {
@@ -126,7 +126,7 @@ class LaporanPenjualanController extends Controller
             $paymentStatus
         );
 
-        return view('penjualan.laporan.index', compact(
+        return compact(
             'dateInfo',
             'channel',
             'tab',
@@ -143,7 +143,23 @@ class LaporanPenjualanController extends Controller
             'salesByCustomer',
             'customerTotals',
             'transactions'
-        ));
+        );
+    }
+
+    /**
+     * Dashboard Rekapitulasi & Analisis Penjualan (ERP Operasional)
+     */
+    public function index(Request $request): View
+    {
+        return view('penjualan.laporan.index', $this->buildReportData($request));
+    }
+
+    /**
+     * Monitoring Laporan Penjualan di Portal Atasan (Executive Portal)
+     */
+    public function executiveIndex(Request $request): View
+    {
+        return view('approval.penjualan.laporan', $this->buildReportData($request));
     }
 
     /**

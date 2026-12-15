@@ -320,6 +320,15 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('gudang.po.approval_center.laporan_penjualan') }}"
+                           data-nav="laporan_penjualan"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.laporan_penjualan*') ? 'active' : '' }}"
+                           data-tooltip="Laporan Penjualan (PO, Langsung &amp; BP)">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span class="sidebar-hide-on-collapse">Laporan Penjualan</span>
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('gudang.po.approval_center.selisih_produksi_page') }}" 
                            data-nav="selisih_produksi"
                            class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.selisih_produksi_page') ? 'active' : '' }}" 
@@ -412,7 +421,7 @@
 
             <div id="execContentArea">
                 {{-- TOP NAV SEARCH BAR --}}
-                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*'))
+                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*'))
                 <div class="top-nav-search-bar">
                     <div class="search-box-wrap">
                         <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>

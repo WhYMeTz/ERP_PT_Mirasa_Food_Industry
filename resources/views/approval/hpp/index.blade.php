@@ -27,43 +27,66 @@
         .hp-kpi-row { grid-template-columns: 1fr; }
     }
 
-    /* ODOO / ENTERPRISE ERP CONTROL PANEL (IDENTIK DENGAN HASIL PRODUKSI & SELISIH) */
+    /* OPEN-CANVAS EXECUTIVE HEADER (SELARAS LAPORAN PENJUALAN PORTAL ATASAN) */
     .hp-exec-header {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        margin-bottom: 1rem;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        margin-bottom: 1.25rem;
         overflow: visible;
     }
     .hp-exec-header-top {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 1rem;
         flex-wrap: wrap;
-        padding: 0.7rem 1rem;
+        padding: 0;
     }
     .hp-header-left {
         display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+    .hp-kicker {
+        display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.45rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #71717a;
+    }
+    .hp-kicker-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #18181b;
+    }
+    .hp-title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
         flex-wrap: wrap;
     }
     .hp-title {
-        font-size: 1.05rem;
+        font-size: 1.65rem;
         font-weight: 700;
-        color: #111827;
-        letter-spacing: -0.01em;
+        color: #18181b;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+        margin: 0;
     }
-    .hp-company-sub {
-        font-size: 0.82rem;
-        font-weight: 500;
-        color: #6b7280;
-    }
-    .hp-company-sub::before {
-        content: '/';
-        margin-right: 0.5rem;
-        color: #d1d5db;
+    .hp-period-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.22rem 0.65rem;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #52525b;
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
     }
     .hp-controls-right {
         display: flex;
@@ -73,27 +96,56 @@
     }
     .hp-pabrik-switch {
         display: inline-flex;
-        background: #ffffff;
-        border: 1px solid #d1d5db;
-        border-radius: 6px;
+        align-items: center;
+        background: #f4f4f5;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+        padding: 3px;
+        gap: 2px;
         overflow: hidden;
     }
     .hp-pabrik-btn {
         display: inline-flex;
         align-items: center;
-        color: #374151;
-        height: 30px;
-        padding: 0 0.75rem;
-        font-size: 0.78rem;
+        color: #71717a;
+        height: 28px;
+        padding: 0 0.85rem;
+        border-radius: 7px;
+        font-size: 0.76rem;
         font-weight: 600;
         text-decoration: none;
-        border-right: 1px solid #e5e7eb;
-        transition: all 0.15s;
+        border-right: none;
+        transition: all 0.15s ease;
         white-space: nowrap;
     }
-    .hp-pabrik-btn:last-child { border-right: none; }
-    .hp-pabrik-btn:hover { background: #f3f4f6; color: #111827; }
-    .hp-pabrik-btn.active { background: #111827; color: #ffffff; }
+    .hp-pabrik-btn:hover { background: transparent; color: #18181b; }
+    .hp-pabrik-btn.active {
+        background: #ffffff;
+        color: #18181b;
+        font-weight: 700;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .hp-exec-header .hp-dp-trigger {
+        height: 36px;
+        border-radius: 10px;
+        border-color: #e4e4e7;
+        color: #18181b;
+        font-weight: 600;
+    }
+    .hp-kpi-row .macos-kpi-card {
+        border-radius: 16px;
+        border-color: #e4e4e7;
+    }
+    .hp-kpi-row .macos-kpi-card.is-hero {
+        background: linear-gradient(145deg, #18181b 0%, #27272a 100%);
+        border-color: #18181b;
+        color: #ffffff;
+        box-shadow: 0 8px 20px -10px rgba(24, 24, 27, 0.45);
+    }
+    .hp-kpi-row .macos-kpi-card.is-hero .kpi-label { color: #a1a1aa; }
+    .hp-kpi-row .macos-kpi-card.is-hero .kpi-chip { background: rgba(255, 255, 255, 0.12); color: #f4f4f5; border: none; }
+    .hp-kpi-row .macos-kpi-card.is-hero .kpi-value-big { color: #ffffff !important; }
+    .hp-kpi-row .macos-kpi-card.is-hero .kpi-sub-text { color: #a1a1aa; }
 
     /* LAPIS 2: 2 GRAFIK EKSEKUTIF (100% IDENTIK DENGAN HASIL PRODUKSI) */
     .hp-charts-grid {
@@ -621,12 +673,18 @@
 
 <div class="macos-dashboard-container">
 
-    {{-- 1. CONTROL PANEL HEADER (SERAGAM 100% DENGAN HASIL PRODUKSI & SELISIH) --}}
+    {{-- 1. OPEN-CANVAS EXECUTIVE HEADER (SELARAS LAPORAN PENJUALAN PORTAL ATASAN) --}}
     <div class="hp-exec-header">
         <div class="hp-exec-header-top">
             <div class="hp-header-left">
-                <span class="hp-title">Laporan HPP Terpadu</span>
-                <span class="hp-company-sub">{{ $pabrikLabel }}</span>
+                <div class="hp-kicker">
+                    <span class="hp-kicker-dot"></span>
+                    <span>Monitoring &amp; Audit &bull; {{ $pabrikLabel }}</span>
+                </div>
+                <div class="hp-title-row">
+                    <h1 class="hp-title">Laporan HPP Terpadu</h1>
+                    <span class="hp-period-pill">{{ $periodText }}</span>
+                </div>
             </div>
 
             <div class="hp-controls-right">
@@ -877,7 +935,6 @@
         <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
             <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Rekapitulasi HPP Terpadu</div>
-                <div style="font-size: 0.78rem; color: #64748b;">Klik <strong>Detail</strong> untuk membuka rincian HPP terpadu resmi.</div>
             </div>
 
             <form method="GET" action="{{ route('gudang.po.approval_center.hpp') }}" class="file-toolbar-right-actions" style="margin: 0;">

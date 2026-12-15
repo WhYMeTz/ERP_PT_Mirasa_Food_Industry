@@ -342,6 +342,59 @@ document.addEventListener('DOMContentLoaded', function () {
         syncSubmissionInputs();
     }
 
+    let pendingSjDraftHeader = null;
+    let pendingSjDraftItems = null;
+    let sjDraftMgr = null;
+
+    function applyPendingSjDraftIfAny() {
+        if (pendingSjDraftItems) {
+            const itemsMap = pendingSjDraftItems;
+            pendingSjDraftItems = null;
+            document.querySelectorAll('#itemsTableBody tr[data-sodtl-id]').forEach(tr => {
+                const sodtlId = tr.getAttribute('data-sodtl-id');
+                const saved = sodtlId ? itemsMap[sodtlId] : null;
+                if (!saved) return;
+                const qtyInp = tr.querySelector('.input-qty-kirim');
+                if (qtyInp && saved.qty !== undefined) {
+                    const max = parseFloat(qtyInp.getAttribute('data-sisa')) || 0;
+                    qtyInp.value = Math.min(max, Math.max(0, parseFloat(saved.qty) || 0));
+                }
+                if (saved.mode === 'MANUAL') {
+                    tr.setAttribute('data-alloc-mode', 'MANUAL');
+                    tr.setAttribute('data-alloc-manual', saved.manual || '[]');
+                    tr.setAttribute('data-alloc-reason', saved.reason || '');
+                }
+                renderRowAllocationSummary(tr);
+            });
+            calculateTotalQty();
+            syncSubmissionInputs();
+        }
+        if (pendingSjDraftHeader) {
+            const h = pendingSjDraftHeader;
+            pendingSjDraftHeader = null;
+            if (h.pengeluaran_tgl) {
+                const el = document.getElementById('pengeluaran_tgl');
+                if (el) el.value = h.pengeluaran_tgl;
+            }
+            if (h.gudang_id) {
+                const el = document.getElementById('gudang_id');
+                if (el) el.value = h.gudang_id;
+            }
+            if (typeof h.supir_nm === 'string') {
+                const el = document.getElementById('supir_nm');
+                if (el) el.value = h.supir_nm;
+            }
+            if (typeof h.nopol_kendaraan === 'string') {
+                const el = document.getElementById('nopol_kendaraan');
+                if (el) el.value = h.nopol_kendaraan;
+            }
+            if (typeof h.catatan_txt === 'string') {
+                const el = document.getElementById('catatan_txt');
+                if (el) el.value = h.catatan_txt;
+            }
+        }
+    }
+
     // ==================== MODAL ATUR BATCH ====================
     let activeRow = null;
     let activeBatches = [];
@@ -592,6 +645,7 @@ document.addEventListener('DOMContentLoaded', function () {
         renderRowAllocationSummary(activeRow);
         syncSubmissionInputs();
         window.closeBatchAllocator();
+        sjDraftMgr?.scheduleSave();
     };
 
     // Tutup modal jika klik backdrop
@@ -719,6 +773,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         }
 
                         renderItems(data.items);
+                        applyPendingSjDraftIfAny();
                     } else {
                         showFeedback(res.message || 'Gagal memuat rincian pesanan.');
                     }
@@ -749,6 +804,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         syncSubmissionInputs();
         isSjConfirmed = true;
+        sjDraftMgr?.clearStorage();
         sjForm.submit();
     };
 
@@ -933,4 +989,62 @@ document.addEventListener('DOMContentLoaded', function () {
     bindQtyInputListeners();
     calculateTotalQty();
     syncSubmissionInputs();
+
+    // Auto-Save & Restore Draft (Pengeluaran Barang)
+    if (typeof window.initPenjualanAutoDraft === 'function' && sjForm) {
+        const urlSoId = new URLSearchParams(window.location.search).get('so_id');
+        sjDraftMgr = window.initPenjualanAutoDraft({
+            storageKey: 'erp_penjualan_pengeluaran_draft_v1',
+            formId: 'sjCreateForm',
+            skipRestore: Boolean(window.sjFormConfig?.hasServerErrors || urlSoId),
+            serialize: function () {
+                const soId = soSelect?.value || '';
+                const supir = document.getElementById('supir_nm')?.value || '';
+                const nopol = document.getElementById('nopol_kendaraan')?.value || '';
+                const catatan = document.getElementById('catatan_txt')?.value || '';
+
+                if (!soId && !supir.trim() && !nopol.trim() && !catatan.trim()) {
+                    return null;
+                }
+
+                const items = {};
+                document.querySelectorAll('#itemsTableBody tr[data-sodtl-id]').forEach(tr => {
+                    const sodtlId = tr.getAttribute('data-sodtl-id');
+                    if (!sodtlId) return;
+                    items[sodtlId] = {
+                        qty: tr.querySelector('.input-qty-kirim')?.value || '0',
+                        mode: tr.getAttribute('data-alloc-mode') || 'AUTO_FIFO',
+                        manual: tr.getAttribute('data-alloc-manual') || '[]',
+                        reason: tr.getAttribute('data-alloc-reason') || ''
+                    };
+                });
+
+                return {
+                    so_id: soId,
+                    pengeluaran_tgl: document.getElementById('pengeluaran_tgl')?.value || '',
+                    gudang_id: document.getElementById('gudang_id')?.value || '',
+                    supir_nm: supir,
+                    nopol_kendaraan: nopol,
+                    catatan_txt: catatan,
+                    items
+                };
+            },
+            restore: function (draft) {
+                if (draft.so_id && soSelect) {
+                    const hasOpt = Array.from(soSelect.options).some(o => String(o.value) === String(draft.so_id));
+                    if (hasOpt) {
+                        pendingSjDraftHeader = draft;
+                        pendingSjDraftItems = draft.items || null;
+                        soSelect.value = draft.so_id;
+                        soSelect.dispatchEvent(new Event('change'));
+                        return true;
+                    }
+                    return false;
+                }
+                pendingSjDraftHeader = draft;
+                applyPendingSjDraftIfAny();
+                return true;
+            }
+        });
+    }
 });

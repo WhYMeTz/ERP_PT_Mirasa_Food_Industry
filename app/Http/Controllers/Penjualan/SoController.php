@@ -578,7 +578,7 @@ class SoController extends Controller
         $validated = $request->validate([
             'retur_tgl'           => 'required|date',
             'gudang_id'           => 'required|exists:mst_gudang,gudang_id',
-            'tindakan_cd'         => 'required|in:POTONG_TAGIHAN,TUKAR_GULING',
+            'tindakan_cd'         => 'required|in:POTONG_TAGIHAN,TUKAR_GULING,REFUND_TUNAI',
             'alasan_txt'          => 'nullable|string|max:500',
             'items'               => 'required|array|min:1',
             'items.*.sodtl_id'             => 'required|integer',

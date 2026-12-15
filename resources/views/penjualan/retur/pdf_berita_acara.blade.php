@@ -319,10 +319,10 @@
                 </div>
             </td>
             <td class="kop-meta-cell">
-                <div><strong>No. Dokumen:</strong> MFI/HACCP/BA-RET/{{ $tglRetur->format('Y') }}</div>
-                <div><strong>Revisi:</strong> 01</div>
-                <div><strong>Tgl Berlaku:</strong> 01-01-2024</div>
-                <div><strong>Halaman:</strong> 1 dari 1</div>
+                <div><strong>No. Dokumen:</strong></div>
+                <div><strong>Revisi:</strong></div>
+                <div><strong>Tgl Berlaku:</strong></div>
+                <div><strong>Halaman:</strong></div>
             </td>
         </tr>
     </table>
@@ -339,28 +339,19 @@
         Pada hari ini <strong>{{ $hari }}</strong>, tanggal <strong>{{ $tglLengkap }}</strong>, bertempat di area Gudang PT. Mirasa Food Industry, telah dilaksanakan proses serah terima, pemeriksaan fisik, dan verifikasi barang retur penjualan (customer returns) dari mitra pelanggan dengan rincian data sebagai berikut:
     </p>
 
-    {{-- INFORMASI SUMBER DOKUMEN (FORMAT FORMAL SINKRON - TANPA KOTAK) --}}
+    {{-- INFORMASI SUMBER DOKUMEN (FORMAT FORMAL SINKRON - DOMPDF SAFE WIDTHS) --}}
     <table class="ba-dossier-table">
-        <colgroup>
-            <col style="width: 114px;">
-            <col style="width: 10px;">
-            <col style="width: 235px;">
-            <col style="width: 18px;">
-            <col style="width: 104px;">
-            <col style="width: 10px;">
-            <col style="width: auto;">
-        </colgroup>
         <tr>
-            <td class="lbl">Mitra Pelanggan</td>
-            <td class="sep">:</td>
-            <td class="val">
+            <td class="lbl" style="width: 19%;">Mitra Pelanggan</td>
+            <td class="sep" style="width: 2%;">:</td>
+            <td class="val" style="width: 29%;">
                 <strong>{{ $customerNm }}</strong>
                 <span style="font-size: 7.5pt; color: #475569; font-family: monospace;">({{ $customerCd }})</span>
             </td>
-            <td class="spacer"></td>
-            <td class="lbl">Gudang Penerima</td>
-            <td class="sep">:</td>
-            <td class="val">{{ $retur->gudang?->gudang_nm ?? 'PT Mirasa Food Industry' }}</td>
+            <td class="spacer" style="width: 3%;"></td>
+            <td class="lbl" style="width: 17%;">Gudang Penerima</td>
+            <td class="sep" style="width: 2%;">:</td>
+            <td class="val" style="width: 28%;">{{ $retur->gudang?->gudang_nm ?? 'PT Mirasa Food Industry' }}</td>
         </tr>
         <tr>
             <td class="lbl">No. Faktur Penjualan</td>
@@ -375,7 +366,13 @@
             <td class="lbl">Tindakan Komersial</td>
             <td class="sep">:</td>
             <td class="val">
-                {{ $retur->tindakan_cd === 'POTONG_TAGIHAN' ? 'Potong Piutang / Nota Kredit' : 'Penggantian Barang (Tukar Guling)' }}
+                @if ($retur->tindakan_cd === 'POTONG_TAGIHAN')
+                    Potong Tagihan (Credit Note)
+                @elseif ($retur->tindakan_cd === 'REFUND_TUNAI')
+                    Refund Tunai / Transfer
+                @else
+                    Kirim Ulang (Replace)
+                @endif
             </td>
             <td class="spacer"></td>
             <td class="lbl">Alasan Retur</td>
@@ -464,8 +461,10 @@
         <strong>KETENTUAN ADMINISTRASI SERAH TERIMA &amp; STATUS KEUANGAN:</strong>
         @if($retur->tindakan_cd === 'POTONG_TAGIHAN')
             Dokumen Berita Acara ini bertindak sebagai bukti sah serah terima fisik barang retur dan dasar penyesuaian komersial (Credit Note / Nota Kredit). Total nilai retur sebesar <strong>Rp {{ number_format((float) $retur->total_nilai, 0, ',', '.') }}</strong> secara otomatis memotong sisa tagihan/piutang pada pesanan <strong>{{ $soNo }}</strong> pada sistem ERP PT. Mirasa Food Industry. Stok fisik barang cacat yang diterima telah dicatat dan ditempatkan pada area karantina gudang untuk pemisahan lebih lanjut.
+        @elseif($retur->tindakan_cd === 'REFUND_TUNAI')
+            Dokumen Berita Acara ini bertindak sebagai bukti sah serah terima fisik barang retur untuk keperluan pengembalian dana (Refund Tunai / Transfer) kepada pelanggan sebesar nilai barang yang diverifikasi.
         @else
-            Dokumen Berita Acara ini bertindak sebagai bukti sah serah terima fisik barang retur untuk keperluan penggantian barang sejenis (Tukar Guling). Sisa piutang/tagihan pelanggan tetap berjalan normal tanpa pemotongan komersial. Fisik barang retur telah masuk ke inventaris karantina gudang PT. Mirasa Food Industry.
+            Dokumen Berita Acara ini bertindak sebagai bukti sah serah terima fisik barang retur untuk keperluan pengiriman ulang barang pengganti sejenis (Replace). Sisa piutang/tagihan pelanggan tetap berjalan normal tanpa pemotongan komersial.
         @endif
     </div>
 
@@ -506,17 +505,17 @@
             </td>
             <td class="ba-sig-foot-cell">
                 <div class="ba-sig-underline"></div>
-                <div class="ba-sig-name">Raden Rahmat</div>
+                <div class="ba-sig-name">( ........................................ )</div>
                 <div class="ba-sig-caption">Penanggung Jawab Gudang FG</div>
             </td>
             <td class="ba-sig-foot-cell">
                 <div class="ba-sig-underline"></div>
-                <div class="ba-sig-name">Siti Astiyanti</div>
+                <div class="ba-sig-name">( ........................................ )</div>
                 <div class="ba-sig-caption">Staf Pengendalian Mutu (QC)</div>
             </td>
             <td class="ba-sig-foot-cell">
                 <div class="ba-sig-underline"></div>
-                <div class="ba-sig-name">Mei Nur Rahmawati</div>
+                <div class="ba-sig-name">( ........................................ )</div>
                 <div class="ba-sig-caption">Staf Keuangan &amp; Piutang</div>
             </td>
         </tr>

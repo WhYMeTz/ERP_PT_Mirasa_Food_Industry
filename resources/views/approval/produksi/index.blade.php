@@ -21,137 +21,182 @@
     @media (max-width: 640px) {
         .hp-kpi-row { grid-template-columns: 1fr; }
     }
-    /* ODOO / ENTERPRISE ERP CONTROL PANEL */
+    /* OPEN-CANVAS EXECUTIVE HEADER (SELARAS LAPORAN HPP & LAPORAN PENJUALAN) */
     .hp-exec-header {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        margin-bottom: 1rem;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        margin-bottom: 1.15rem;
         overflow: visible;
     }
     .hp-exec-header-top {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 1rem;
         flex-wrap: wrap;
-        padding: 0.7rem 1rem;
+        padding: 0;
     }
     .hp-header-left {
         display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+    .hp-kicker {
+        display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.45rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #71717a;
+    }
+    .hp-kicker-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #18181b;
+    }
+    .hp-title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
         flex-wrap: wrap;
     }
     .hp-title {
-        font-size: 1.05rem;
+        font-size: 1.65rem;
         font-weight: 700;
-        color: #111827;
-        letter-spacing: -0.01em;
+        color: #18181b;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+        margin: 0;
     }
-    .hp-company-sub {
-        font-size: 0.82rem;
-        font-weight: 500;
-        color: #6b7280;
-    }
-    .hp-company-sub::before {
-        content: '/';
-        margin-right: 0.5rem;
-        color: #d1d5db;
+    .hp-period-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.22rem 0.65rem;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #52525b;
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
     }
     .hp-exec-header .hp-pabrik-switch {
         display: inline-flex;
-        background: #ffffff;
-        border: 1px solid #d1d5db;
-        border-radius: 6px;
-        padding: 0;
-        gap: 0;
+        align-items: center;
+        background: #f4f4f5;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+        padding: 3px;
+        gap: 2px;
         overflow: hidden;
     }
     .hp-exec-header .hp-pabrik-btn {
-        color: #374151;
-        height: 30px;
-        padding: 0 0.75rem;
-        border-radius: 0;
-        font-size: 0.78rem;
+        display: inline-flex;
+        align-items: center;
+        color: #71717a;
+        height: 28px;
+        padding: 0 0.85rem;
+        border-radius: 7px;
+        font-size: 0.76rem;
         font-weight: 600;
-        border-right: 1px solid #e5e7eb;
+        border-right: none;
+        text-decoration: none;
+        transition: all 0.15s ease;
     }
-    .hp-exec-header .hp-pabrik-btn:last-child { border-right: none; }
     .hp-exec-header .hp-pabrik-btn:hover {
-        color: #111827;
-        background: #f9fafb;
+        color: #18181b;
+        background: transparent;
     }
     .hp-exec-header .hp-pabrik-btn.active {
-        background: #111827;
-        color: #ffffff;
-        font-weight: 600;
+        background: #ffffff;
+        color: #18181b;
+        font-weight: 700;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
     .hp-exec-header .hp-dp-trigger {
-        height: 32px;
+        height: 36px;
         background: #ffffff;
-        border: 1px solid #d1d5db;
-        color: #111827;
-        border-radius: 6px;
-        padding: 0 0.75rem;
+        border: 1px solid #e4e4e7;
+        color: #18181b;
+        border-radius: 10px;
+        padding: 0 0.85rem;
         font-size: 0.78rem;
         font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     }
     .hp-exec-header .hp-dp-trigger:hover {
-        background: #f9fafb;
-        border-color: #9ca3af;
+        background: #fafafa;
+        border-color: #d4d4d8;
     }
     .hp-exec-header .hp-dp-trigger.is-active {
-        background: #f9fafb;
-        border-color: #111827;
-        color: #111827;
+        background: #ffffff;
+        border-color: #e4e4e7;
+        color: #18181b;
     }
     .hp-exec-header-tabs {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 1rem;
-        border-top: 1px solid #f1f5f9;
-        background: #fafafa;
-        border-radius: 0 0 8px 8px;
+        padding: 0;
+        margin-top: 0.95rem;
+        border-top: none;
+        background: transparent;
+        border-radius: 0;
     }
     .hp-seg-track {
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 3px;
+        background: #f4f4f5;
+        border: 1px solid #e4e4e7;
+        padding: 3px;
+        border-radius: 10px;
     }
     .hp-utab {
         position: relative;
         display: inline-flex;
         align-items: center;
         gap: 0.4rem;
-        padding: 0.55rem 0.75rem;
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: #6b7280;
+        padding: 0.38rem 0.85rem;
+        border-radius: 7px;
+        font-size: 0.79rem;
+        font-weight: 600;
+        color: #71717a;
         text-decoration: none;
-        border-bottom: 2px solid transparent;
-        margin-bottom: -1px;
-        transition: color 0.12s ease, border-color 0.12s ease;
+        border-bottom: none;
+        margin-bottom: 0;
+        transition: all 0.15s ease;
         white-space: nowrap;
     }
-    .hp-utab:hover { color: #111827; }
+    .hp-utab:hover { color: #18181b; }
     .hp-utab.active {
-        color: #111827;
+        background: #ffffff;
+        color: #18181b;
         font-weight: 700;
-        border-bottom-color: #111827;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     }
     .hp-utab-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        border-radius: 9999px;
         font-size: 0.68rem;
-        font-weight: 600;
-        padding: 0.04rem 0.38rem;
-        border-radius: 4px;
-        background: #e5e7eb;
-        color: #4b5563;
+        font-weight: 700;
+        background: #e4e4e7;
+        color: #52525b;
     }
     .hp-utab.active .hp-utab-badge {
-        background: #111827;
+        background: #18181b;
         color: #ffffff;
+    }
+    .hp-kpi-row .macos-kpi-card {
+        border-radius: 16px;
+        border-color: #e4e4e7;
     }
     .hp-top-search {
         position: relative;
@@ -924,12 +969,18 @@
 
 <div class="macos-dashboard-container">
 
-    {{-- MATTE OBSIDIAN SOLID HEADER --}}
+    {{-- OPEN-CANVAS EXECUTIVE HEADER (SELARAS LAPORAN HPP & LAPORAN PENJUALAN) --}}
     <div class="hp-exec-header">
         <div class="hp-exec-header-top">
             <div class="hp-header-left">
-                <span class="hp-title">Hasil Produksi</span>
-                <span class="hp-company-sub">{{ $pabrikLabel }}</span>
+                <div class="hp-kicker">
+                    <span class="hp-kicker-dot"></span>
+                    <span>Monitoring &amp; Audit &bull; {{ $pabrikLabel }}</span>
+                </div>
+                <div class="hp-title-row">
+                    <h1 class="hp-title">Hasil Produksi</h1>
+                    <span class="hp-period-pill">{{ $periodText }}</span>
+                </div>
             </div>
 
             <div class="hp-controls-right">
@@ -1170,7 +1221,6 @@
             <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
                 <div>
                     <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Ringkasan Batch Produksi WIP</div>
-                    <div style="font-size: 0.78rem; color: #64748b;">Klik <strong>Detail</strong> untuk membuka bukti hasil produksi resmi.</div>
                 </div>
                 <div class="file-toolbar-right-actions">
                     <div class="hp-top-search">
@@ -1428,7 +1478,6 @@
             <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
                 <div>
                     <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Ringkasan Batch Pengemasan FG</div>
-                    <div style="font-size: 0.78rem; color: #64748b;">Klik <strong>Detail</strong> untuk membuka bukti hasil pengemasan resmi.</div>
                 </div>
                 <div class="file-toolbar-right-actions">
                     <div class="hp-top-search">

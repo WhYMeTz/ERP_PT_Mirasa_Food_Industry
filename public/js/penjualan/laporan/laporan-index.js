@@ -5,10 +5,12 @@
  * ══════════════════════════════════════════════════════════════════════════
  */
 
-document.addEventListener('DOMContentLoaded', function () {
+function bootLaporanPenjualanPage() {
     initLaporanCharts();
 
     const form = document.getElementById('lapFilterForm');
+    if (form && form.dataset.lapBound === '1') return;
+    if (form) form.dataset.lapBound = '1';
     const searchInput = document.getElementById('lapSearchInput');
     const presetSelect = document.getElementById('filterPreset');
     const customDateWrap = document.getElementById('customDateWrap');
@@ -57,7 +59,22 @@ document.addEventListener('DOMContentLoaded', function () {
         return params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
     }
 
+    function syncResetBtnVisibility() {
+        const btn = document.getElementById('btnResetLapTableFilter');
+        if (!btn) return;
+        const active = Boolean(
+            (searchInput && searchInput.value.trim() !== '') ||
+            (kategoriSelect && kategoriSelect.value !== '') ||
+            (klasifikasiSelect && klasifikasiSelect.value !== '') ||
+            (paymentStatusSelect && paymentStatusSelect.value !== '')
+        );
+        if (btn.classList.contains('exl-btn-ghost')) {
+            btn.style.display = active ? 'inline-flex' : 'none';
+        }
+    }
+
     function runLiveSearch() {
+        syncResetBtnVisibility();
         if (!tableContainer) {
             window.location.href = buildTargetUrl();
             return;
@@ -112,12 +129,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    if (presetSelect && customDateWrap) {
+    if (presetSelect) {
         presetSelect.addEventListener('change', function () {
             if (this.value === 'custom') {
-                customDateWrap.style.display = 'inline-flex';
+                if (startDateInput) startDateInput.focus();
             } else {
-                customDateWrap.style.display = 'none';
                 window.location.href = buildTargetUrl();
             }
         });
@@ -126,9 +142,8 @@ document.addEventListener('DOMContentLoaded', function () {
     [startDateInput, endDateInput].forEach(el => {
         if (el) {
             el.addEventListener('change', function () {
-                if (presetSelect && presetSelect.value === 'custom') {
-                    window.location.href = buildTargetUrl();
-                }
+                if (presetSelect) presetSelect.value = 'custom';
+                window.location.href = buildTargetUrl();
             });
         }
     });
@@ -159,7 +174,15 @@ document.addEventListener('DOMContentLoaded', function () {
             runLiveSearch();
         });
     }
-});
+}
+
+window.bootLaporanPenjualanPage = bootLaporanPenjualanPage;
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootLaporanPenjualanPage);
+} else {
+    bootLaporanPenjualanPage();
+}
 
 function formatRupiahShort(val) {
     const abs = Math.abs(val);
@@ -172,75 +195,148 @@ function formatRupiahShort(val) {
 function initLaporanCharts() {
     if (typeof Chart === 'undefined' || !window.lapChartData) return;
 
+    const isExecutivePalette = Boolean(window.lapChartData.palette);
+    const pal = window.lapChartData.palette || {
+        po: '#0f172a',
+        direct: '#059669',
+        bp: '#94a3b8'
+    };
+
+    const hexToRgba = (hex, alpha) => {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16);
+        const g = parseInt(clean.substring(2, 4), 16);
+        const b = parseInt(clean.substring(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    };
+
     const trendEl = document.getElementById('lapTrendChart');
     const trendData = window.lapChartData.trend;
     if (trendEl && trendData && Array.isArray(trendData.labels) && trendData.labels.length > 0) {
         Chart.getChart(trendEl)?.destroy();
-        new Chart(trendEl, {
-            type: 'bar',
-            data: {
-                labels: trendData.labels,
-                datasets: [
-                    {
-                        label: 'PO Langganan',
-                        data: trendData.po,
-                        backgroundColor: '#0f172a',
-                        borderRadius: 4,
-                        maxBarThickness: 36
+
+        if (isExecutivePalette && Array.isArray(trendData.total)) {
+            const ctx = trendEl.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 220);
+            grad.addColorStop(0, 'rgba(43, 91, 132, 0.22)');
+            grad.addColorStop(1, 'rgba(43, 91, 132, 0.0)');
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: trendData.labels,
+                    datasets: [{
+                        label: 'Total Omzet',
+                        data: trendData.total,
+                        borderColor: '#2b5b84',
+                        backgroundColor: grad,
+                        fill: true,
+                        cubicInterpolationMode: 'monotone',
+                        tension: 0.36,
+                        borderWidth: 2.4,
+                        pointRadius: 4.5,
+                        pointHoverRadius: 6.5,
+                        pointBackgroundColor: '#ffffff',
+                        pointBorderColor: '#2b5b84',
+                        pointBorderWidth: 2.2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 600, easing: 'easeOutQuart' },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleColor: '#ffffff',
+                            bodyColor: '#e2e8f0',
+                            padding: 11,
+                            cornerRadius: 9,
+                            callbacks: {
+                                label: function (c) {
+                                    const idx = c.dataIndex;
+                                    const lines = [` Total Omzet: Rp ${Math.round(c.parsed.y || 0).toLocaleString('id-ID')}`];
+                                    const poVal = trendData.po?.[idx] || 0;
+                                    const dirVal = trendData.direct?.[idx] || 0;
+                                    const bpVal = trendData.bp?.[idx] || 0;
+                                    if (poVal > 0) lines.push(` • PO Langganan: Rp ${Math.round(poVal).toLocaleString('id-ID')}`);
+                                    if (dirVal > 0) lines.push(` • Penjualan Langsung: Rp ${Math.round(dirVal).toLocaleString('id-ID')}`);
+                                    if (bpVal > 0) lines.push(` • Bahan Penolong: Rp ${Math.round(bpVal).toLocaleString('id-ID')}`);
+                                    return lines;
+                                }
+                            }
+                        }
                     },
-                    {
-                        label: 'Penjualan Langsung',
-                        data: trendData.direct,
-                        backgroundColor: '#059669',
-                        borderRadius: 4,
-                        maxBarThickness: 36
-                    },
-                    {
-                        label: 'Bahan Penolong & Bumbu',
-                        data: trendData.bp,
-                        backgroundColor: '#94a3b8',
-                        borderRadius: 4,
-                        maxBarThickness: 36
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'circle', font: { size: 11 }, color: '#475569' }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function (ctx) {
-                                const val = ctx.parsed.y || 0;
-                                return ` ${ctx.dataset.label}: Rp ${Math.round(val).toLocaleString('id-ID')}`;
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { color: '#64748b', font: { size: 11 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grace: '15%',
+                            grid: { color: '#f1f5f9' },
+                            border: { display: false },
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 11 },
+                                maxTicksLimit: 5,
+                                callback: function (value) { return formatRupiahShort(value); }
                             }
                         }
                     }
+                }
+            });
+        } else {
+            new Chart(trendEl, {
+                type: 'bar',
+                data: {
+                    labels: trendData.labels,
+                    datasets: [
+                        { label: 'PO Langganan', data: trendData.po, backgroundColor: pal.po, borderRadius: 5, maxBarThickness: 36 },
+                        { label: 'Penjualan Langsung', data: trendData.direct, backgroundColor: pal.direct, borderRadius: 5, maxBarThickness: 36 },
+                        { label: 'Bahan Penolong & Bumbu', data: trendData.bp, backgroundColor: pal.bp, borderRadius: 5, maxBarThickness: 36 }
+                    ]
                 },
-                scales: {
-                    x: {
-                        stacked: true,
-                        grid: { display: false },
-                        ticks: { color: '#64748b', font: { size: 11 } }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'circle', font: { size: 11 }, color: '#475569' }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 10,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (ctx) {
+                                    const val = ctx.parsed.y || 0;
+                                    if (val === 0) return null;
+                                    return ` ${ctx.dataset.label}: Rp ${Math.round(val).toLocaleString('id-ID')}`;
+                                }
+                            }
+                        }
                     },
-                    y: {
-                        stacked: true,
-                        beginAtZero: true,
-                        grid: { color: '#f1f5f9' },
-                        ticks: {
-                            color: '#64748b',
-                            font: { size: 11 },
-                            callback: function (value) { return formatRupiahShort(value); }
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: '#64748b', font: { size: 11 } } },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grace: '15%',
+                            grid: { color: '#f1f5f9' },
+                            border: { display: false },
+                            ticks: { color: '#64748b', font: { size: 11 }, maxTicksLimit: 5, callback: function (value) { return formatRupiahShort(value); } }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
     }
 
     const donutEl = document.getElementById('lapChannelChart');
@@ -253,7 +349,7 @@ function initLaporanCharts() {
                 labels: ['PO Langganan', 'Penjualan Langsung', 'Bahan Penolong & Bumbu'],
                 datasets: [{
                     data: [ch.po, ch.direct, ch.bp],
-                    backgroundColor: ['#0f172a', '#059669', '#64748b'],
+                    backgroundColor: [pal.po, pal.direct, pal.bp],
                     borderWidth: 2,
                     borderColor: '#ffffff',
                     hoverOffset: 4

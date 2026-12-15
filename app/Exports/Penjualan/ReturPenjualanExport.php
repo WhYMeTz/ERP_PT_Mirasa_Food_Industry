@@ -117,7 +117,12 @@ class ReturPenjualanExport
             $filterTexts[] = 'Customer: ' . $this->customerNm;
         }
         if (!empty($this->filters['tindakan_cd'])) {
-            $filterTexts[] = 'Tindakan: ' . ($this->filters['tindakan_cd'] === 'POTONG_TAGIHAN' ? 'Potong Tagihan' : 'Tukar Guling');
+            $tindakanFilterMap = [
+                'POTONG_TAGIHAN' => 'Potong Tagihan (Credit Note)',
+                'TUKAR_GULING'   => 'Kirim Ulang (Replace)',
+                'REFUND_TUNAI'   => 'Refund Tunai / Transfer',
+            ];
+            $filterTexts[] = 'Tindakan: ' . ($tindakanFilterMap[$this->filters['tindakan_cd']] ?? $this->filters['tindakan_cd']);
         }
         if (!empty($this->filters['status_cd'])) {
             $filterTexts[] = 'Status: ' . ($this->filters['status_cd'] === 'CONFIRMED' ? 'Terkonfirmasi' : 'Dibatalkan (Void)');
@@ -198,7 +203,11 @@ class ReturPenjualanExport
             $custCd = $retur->customer?->customer_cd ?? '-';
             $custNm = $retur->customer?->customer_nm ?? ($retur->order?->customer?->customer_nm ?? '-');
             $tglStr = $retur->retur_tgl ? $retur->retur_tgl->format('d/m/Y') : '-';
-            $tindakanStr = $retur->tindakan_cd === 'POTONG_TAGIHAN' ? 'Potong Tagihan' : 'Tukar Guling';
+            $tindakanStr = match ($retur->tindakan_cd) {
+                'POTONG_TAGIHAN' => 'Potong Tagihan (Credit Note)',
+                'REFUND_TUNAI'   => 'Refund Tunai / Transfer',
+                default          => 'Kirim Ulang (Replace)',
+            };
             $statusStr = $retur->status_cd === 'CONFIRMED' ? 'Terkonfirmasi' : 'Dibatalkan (Void)';
 
             if ($retur->details->isEmpty()) {

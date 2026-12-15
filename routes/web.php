@@ -305,6 +305,8 @@ Route::middleware('auth')->group(function () {
         Route::get('po/approval-center/hpp/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'showFg'])
             ->name('po.approval_center.hpp_fg_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/laporan-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveIndex'])
+            ->name('po.approval_center.laporan_penjualan');
         // PO Penjualan (Sales Order): Verifikasi Khusus Eksekutif / Atasan
         Route::get('po/approval-center/so', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'index'])
             ->name('po.approval_center.so');
@@ -763,11 +765,14 @@ Route::middleware('auth')->group(function () {
         Route::get('retur/export-excel', [SoReturController::class, 'exportExcel'])->name('retur.export-excel');
         Route::post('retur', [SoReturController::class, 'store'])->name('retur.store');
         Route::get('retur/so-data/{id}', [SoReturController::class, 'getSoData'])->name('retur.so-data');
+        Route::get('retur/{id}/edit', [SoReturController::class, 'edit'])->name('retur.edit');
+        Route::match(['put', 'patch'], 'retur/{id}', [SoReturController::class, 'update'])->name('retur.update');
         Route::get('retur/{id}', [SoReturController::class, 'show'])->name('retur.show');
         Route::get('retur/{id}/berita-acara-pemusnahan', [SoReturController::class, 'beritaAcaraPemusnahanWeb'])->name('retur.berita-acara-pemusnahan');
         Route::get('retur/{id}/export-pdf', [SoReturController::class, 'exportPdf'])->name('retur.export-pdf');
         Route::get('retur/{id}/export-pemusnahan-pdf', [SoReturController::class, 'exportPemusnahanPdf'])->name('retur.export-pemusnahan-pdf');
         Route::post('retur/{id}/void', [SoReturController::class, 'void'])->name('retur.void');
+        Route::post('retur/{id}/settle-refund', [SoReturController::class, 'settleRefund'])->name('retur.settle-refund');
 
         // Modul Rekapitulasi & Analisis Laporan Penjualan (PO & Non-PO)
         Route::prefix('laporan')->name('laporan.')->group(function () {

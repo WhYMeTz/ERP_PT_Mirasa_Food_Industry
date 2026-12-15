@@ -32,11 +32,19 @@
             <span class="badge" style="background: #f1f5f9; color: #334155; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 9999px; border: 1px solid #e2e8f0;">
                 Non-Komersial (Rp 0)
             </span>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
         <p class="sj-page-subtitle" style="margin-left: 2.65rem;">
             Pencatatan pengeluaran fisik barang dan pemotongan stok gudang untuk sampel calon buyer, pameran, promosi, atau hadiah relasi tanpa dokumen PO Penjualan.
         </p>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pengisian pengeluaran sampel sebelumnya dipulihkan secara otomatis.',
+    ])
 
     @if (isset($errors) && $errors->any())
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; color: #991b1b;">
@@ -225,6 +233,8 @@
 @push('scripts')
 <script>
     window.sampleProducts = @json($availableProducts);
+    window.sampleHasServerErrors = {{ (isset($errors) && $errors->any()) ? 'true' : 'false' }};
 </script>
+<script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
 <script src="{{ asset('js/penjualan/pengeluaran/pengeluaran-sample.js') }}?v={{ filemtime(public_path('js/penjualan/pengeluaran/pengeluaran-sample.js')) }}"></script>
 @endpush

@@ -1516,33 +1516,93 @@ class CodeGeneratorService
     }
 
     /**
-     * Generate Nomor Bukti Transfer Antar-Gudang (TRF-YYYYMM-XXXX)
-     * Contoh: TRF-202611-0001
+     * Generate Nomor Bukti Transfer Antar-Gudang Resmi (format: {seq:3}/TRF/MFI/{mm}/{yy})
+     * Contoh: 001/TRF/MFI/12/26
      */
-    public function generateTransferNo(?string $date = null): string
+    public function generateTransferNo(?string $date = null, ?int $excludeTransferId = null): string
     {
         $timestamp = strtotime($date ?? date('Y-m-d'));
-        $prefix = 'TRF-' . date('Ym', $timestamp) . '-';
+        $month = date('m', $timestamp);
+        $year = date('y', $timestamp);
+        $suffix = "/TRF/MFI/{$month}/{$year}";
 
-        $lastNo = DB::table('dat_transfer_hdr')
-            ->where('transfer_no', 'LIKE', "{$prefix}%")
-            ->orderBy('transfer_no', 'desc')
-            ->value('transfer_no');
+        $query = DB::table('dat_transfer_hdr')
+            ->where('transfer_no', 'LIKE', '%' . $suffix);
 
-        $nextNum = 1;
-        if ($lastNo && preg_match('/(\d{4})$/', $lastNo, $matches)) {
-            $nextNum = ((int) $matches[1]) + 1;
+        if ($excludeTransferId) {
+            $query->where('transfer_id', '!=', $excludeTransferId);
+        }
+
+        $existing = $query->pluck('transfer_no');
+
+        $maxNumber = 0;
+        $regex = '/^(\d+)\/TRF\/MFI\/' . $month . '\/' . $year . '$/i';
+
+        foreach ($existing as $transferNo) {
+            if (preg_match($regex, trim((string) $transferNo), $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                }
+            }
         }
 
         do {
-            $candidate = $prefix . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
-            $exists = DB::table('dat_transfer_hdr')->where('transfer_no', $candidate)->exists();
-            if ($exists) {
-                $nextNum++;
+            $maxNumber++;
+            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
+            $checkQuery = DB::table('dat_transfer_hdr')->where('transfer_no', $generated);
+            if ($excludeTransferId) {
+                $checkQuery->where('transfer_id', '!=', $excludeTransferId);
             }
+            $exists = $checkQuery->exists();
         } while ($exists);
 
-        return $candidate;
+        return $generated;
+    }
+
+    /**
+     * Generate Nomor Dokumen Stok Opname / Adjustment Resmi (format: {seq:3}/ADJ/MFI/{mm}/{yy})
+     * Contoh: 001/ADJ/MFI/12/26
+     */
+    public function generateAdjustmentNo(?string $date = null, ?int $excludeAdjId = null): string
+    {
+        $timestamp = strtotime($date ?? date('Y-m-d'));
+        $month = date('m', $timestamp);
+        $year = date('y', $timestamp);
+        $suffix = "/ADJ/MFI/{$month}/{$year}";
+
+        $query = DB::table('dat_adjustment_hdr')
+            ->where('adj_no', 'LIKE', '%' . $suffix);
+
+        if ($excludeAdjId) {
+            $query->where('adj_id', '!=', $excludeAdjId);
+        }
+
+        $existing = $query->pluck('adj_no');
+
+        $maxNumber = 0;
+        $regex = '/^(\d+)\/ADJ\/MFI\/' . $month . '\/' . $year . '$/i';
+
+        foreach ($existing as $adjNo) {
+            if (preg_match($regex, trim((string) $adjNo), $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                }
+            }
+        }
+
+        do {
+            $maxNumber++;
+            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
+            $checkQuery = DB::table('dat_adjustment_hdr')->where('adj_no', $generated);
+            if ($excludeAdjId) {
+                $checkQuery->where('adj_id', '!=', $excludeAdjId);
+            }
+            $exists = $checkQuery->exists();
+        } while ($exists);
+
+        return $generated;
     }
 }
 

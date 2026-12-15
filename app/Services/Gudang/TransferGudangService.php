@@ -237,12 +237,18 @@ class TransferGudangService
             }
 
             $transferTgl = !empty($data['transfer_tgl']) ? $data['transfer_tgl'] : date('Y-m-d');
-            $transferNo = !empty($data['transfer_no']) ? trim($data['transfer_no']) : $this->codeGenerator->generateTransferNo($transferTgl);
             $isTransit = (bool) ($data['is_transit'] ?? false);
 
-            // Cek duplikasi nomor transfer
-            if (DatTransferHdr::where('transfer_no', $transferNo)->exists()) {
-                $transferNo = $this->codeGenerator->generateTransferNo($transferTgl);
+            $candidateNo = !empty($data['transfer_no']) ? trim((string) $data['transfer_no']) : '';
+            $isValidPattern = $candidateNo !== '' && preg_match('/^\d{3,}\/TRF\/MFI\/\d{2}\/\d{2}$/', $candidateNo) === 1;
+
+            if ($isValidPattern && !DatTransferHdr::where('transfer_no', $candidateNo)->lockForUpdate()->exists()) {
+                $transferNo = $candidateNo;
+            } else {
+                do {
+                    $transferNo = $this->codeGenerator->generateTransferNo($transferTgl);
+                    $exists = DatTransferHdr::where('transfer_no', $transferNo)->lockForUpdate()->exists();
+                } while ($exists);
             }
 
             // 1. Buat Header Transfer

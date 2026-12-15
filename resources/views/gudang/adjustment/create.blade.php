@@ -3,6 +3,7 @@
 @php
     $isEdit = $isEdit ?? false;
     $adjustment = $adjustment ?? null;
+    $nextAdjNo = $nextAdjNo ?? ($adjustment?->adj_no ?? '');
     $initialItems = old('items');
     if ($initialItems === null && $isEdit && $adjustment) {
         $initialItems = $adjustment->details->map(function ($dtl) {
@@ -59,7 +60,7 @@
                     <span class="adj-pill-badge adj-pill-code">{{ $adjustment->adj_no }}</span>
                     <span class="adj-pill-badge">{{ $adjustment->status_cd }}</span>
                 @else
-                    <span class="adj-pill-badge adj-pill-code">ADJ-NEW (Auto)</span>
+                    <span class="adj-pill-badge adj-pill-code">{{ $nextAdjNo }}</span>
                 @endif
             </div>
         </div>
@@ -144,7 +145,7 @@
 
                 <div class="adj-doc-badge">
                     <span>Est. No:</span>
-                    <strong>{{ $isEdit ? $adjustment->adj_no : 'ADJ-AUTO' }}</strong>
+                    <strong>{{ $isEdit ? $adjustment->adj_no : $nextAdjNo }}</strong>
                 </div>
             </div>
 
@@ -237,17 +238,17 @@
                 <table class="excel-grid-table" id="adjItemsTable">
                     <thead>
                         <tr>
-                            <th style="width: 38px; text-align: center;">#</th>
-                            <th class="col-adj-barang" style="text-align: left;">Barang / Komoditas <span class="adj-required">*</span></th>
-                            <th style="width: 65px; text-align: center;">Satuan</th>
-                            <th style="width: 100px; text-align: right;">Stok Sistem</th>
-                            <th class="is-highlight" style="width: 115px; text-align: right;">Fisik Aktual <span class="adj-required">*</span></th>
-                            <th style="width: 95px; text-align: right;">Selisih Qty</th>
-                            <th style="width: 115px; text-align: right;">Harga Satuan (HPP)</th>
-                            <th style="width: 120px; text-align: right;">Total Fisik (Rp)</th>
-                            <th class="is-highlight" style="width: 120px; text-align: right;">Nilai Selisih (Rp)</th>
-                            <th class="col-adj-catatan" style="text-align: left;">Catatan / Alasan</th>
-                            <th style="width: 45px; text-align: center;">Aksi</th>
+                            <th style="width: 36px; text-align: center;">No</th>
+                            <th class="col-adj-barang" style="text-align: left;">Komoditas / Bahan <span class="adj-required">*</span></th>
+                            <th class="col-adj-batch-grade" style="text-align: left;">Batch &amp; Grade</th>
+                            <th style="width: 56px; text-align: center;">Satuan</th>
+                            <th style="width: 88px; text-align: right;">Stok Sistem</th>
+                            <th class="is-highlight" style="width: 100px; text-align: right;">Fisik Aktual <span class="adj-required">*</span></th>
+                            <th style="width: 85px; text-align: right;">Selisih Qty</th>
+                            <th style="width: 100px; text-align: right;">Harga / Unit</th>
+                            <th style="width: 110px; text-align: right;">Total Fisik (Rp)</th>
+                            <th class="is-highlight" style="width: 110px; text-align: right;">Nilai Selisih (Rp)</th>
+                            <th style="width: 42px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="adjItemsTbody">
@@ -255,14 +256,14 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="3" class="adj-tfoot-label">Akumulasi:</td>
+                            <td colspan="4" class="adj-tfoot-label">Akumulasi:</td>
                             <td id="tfootTotalSistemDisplay" class="adj-tfoot-val" title="Total Stok Sistem">0,00</td>
                             <td id="tfootTotalFisikDisplay" class="adj-tfoot-val is-fisik" title="Total Fisik Aktual">0,00</td>
                             <td id="tfootTotalSelisihDisplay" class="adj-tfoot-val" title="Total Selisih Qty">0,00</td>
                             <td></td>
                             <td id="tfootTotalFisikNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Fisik">Rp 0</td>
                             <td id="tfootTotalSelisihNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Selisih">Rp 0</td>
-                            <td colspan="2"></td>
+                            <td></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -283,7 +284,7 @@
             <div class="adj-bottom-left">
                 <div class="adj-notes-card">
                     <label for="catatan_txt" class="adj-field-label adj-notes-label">
-                        <span>Catatan / Keterangan Opname</span>
+                        <span>Catatan / Alasan Opname</span>
                         <small>Tampil di berita acara opname</small>
                     </label>
                     <textarea id="catatan_txt" name="catatan_txt" rows="4" class="adj-notes-textarea"

@@ -632,18 +632,106 @@
 
 /* Lebar Kolom Khusus Adjustment */
 .col-adj-barang {
-    width: 340px !important;
-    min-width: 300px !important;
-    max-width: 400px !important;
+    width: 240px;
+    min-width: 220px;
+    max-width: 280px;
 }
 
 .col-adj-barang .row-barang-cell {
     width: 100%;
+}
+
+.col-adj-batch-grade {
+    width: 255px;
+    min-width: 240px;
+}
+
+.adj-batch-empty-hint {
+    display: inline-block;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
+.adj-batch-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.adj-batch-row-main {
+    display: flex;
+    align-items: center;
     gap: 0.35rem;
 }
 
-.col-adj-catatan {
-    min-width: 180px !important;
+.adj-batch-select {
+    flex: 1;
+    min-width: 0;
+    height: 32px !important;
+    padding: 0.2rem 0.45rem !important;
+    font-size: 0.775rem !important;
+}
+
+.adj-grade-select {
+    width: 96px !important;
+    flex-shrink: 0;
+    height: 32px !important;
+    padding: 0.2rem 0.4rem !important;
+    font-size: 0.75rem !important;
+}
+
+.adj-batch-exp-info {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    line-height: 1.2;
+}
+
+.adj-td-center {
+    text-align: center;
+}
+
+.adj-td-right {
+    text-align: right;
+}
+
+.adj-td-fisik {
+    text-align: right;
+    background: #f0fdf4 !important;
+}
+
+.adj-row-satuan {
+    font-weight: 700;
+    color: #475569;
+    font-size: 0.8rem;
+}
+
+.adj-stok-sistem-val {
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    color: #334155;
+}
+
+.adj-harga-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    color: #475569;
+    font-size: 0.825rem;
+}
+
+.adj-total-fisik-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 0.825rem;
+}
+
+.adj-selisih-nilai-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 800;
+    color: #64748b;
+    font-size: 0.825rem;
 }
 
 /* Komponen Sel Tabel */

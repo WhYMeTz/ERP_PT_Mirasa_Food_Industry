@@ -7,6 +7,7 @@ use App\Models\Gudang\DatAdjustmentHdr;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstJenisBarang;
+use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\AdjustmentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
@@ -18,7 +19,8 @@ use Illuminate\View\View;
 class AdjustmentController extends Controller
 {
     public function __construct(
-        protected AdjustmentService $adjustmentService
+        protected AdjustmentService $adjustmentService,
+        protected CodeGeneratorService $codeGenerator
     ) {}
 
     /**
@@ -75,8 +77,9 @@ class AdjustmentController extends Controller
 
         $isEdit = false;
         $adjustment = null;
+        $nextAdjNo = $this->codeGenerator->generateAdjustmentNo();
 
-        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment'));
+        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment', 'nextAdjNo'));
     }
 
     /**
@@ -108,8 +111,9 @@ class AdjustmentController extends Controller
             ->get();
 
         $isEdit = true;
+        $nextAdjNo = $adjustment->adj_no;
 
-        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment'));
+        return view('gudang.adjustment.create', compact('gudangList', 'barangList', 'jenisBarangList', 'isEdit', 'adjustment', 'nextAdjNo'));
     }
 
     /**
@@ -288,6 +292,8 @@ class AdjustmentController extends Controller
     {
         $gudangId = (int) $request->input('gudang_id');
         $barangId = (int) $request->input('barang_id');
+        $adjTglInput = $request->input('adj_tgl');
+        $adjTgl = is_string($adjTglInput) && trim($adjTglInput) !== '' ? trim($adjTglInput) : null;
 
         if (!$gudangId || !$barangId) {
             return response()->json(['success' => false, 'message' => 'Parameter tidak lengkap.'], 400);
@@ -299,7 +305,7 @@ class AdjustmentController extends Controller
         }
 
         try {
-            $info = $this->adjustmentService->getStokAndHargaInfo($gudangId, $barangId);
+            $info = $this->adjustmentService->getStokAndHargaInfo($gudangId, $barangId, $adjTgl);
 
             return response()->json(['success' => true, 'data' => $info]);
         } catch (Exception $e) {

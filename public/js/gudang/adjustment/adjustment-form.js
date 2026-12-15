@@ -146,7 +146,6 @@ function validateAdjustmentForm() {
             const barangSearch = document.getElementById(`barangSearch_${rid}`);
             const batchSelect = document.getElementById(`batchSelect_${rid}`);
             const batchHidden = document.getElementById(`batchValue_${rid}`);
-            const newBatchInput = document.getElementById(`newBatchInput_${rid}`);
             const gradeSelect = document.getElementById(`gradeSelect_${rid}`);
             const fisikEl = document.getElementById(`stokFisik_${rid}`);
 
@@ -157,16 +156,7 @@ function validateAdjustmentForm() {
                 validBarangCount++;
             }
 
-            let resolvedBatch = batchHidden ? String(batchHidden.value || '').trim() : '';
-            if (batchSelect && batchSelect.value === '__NEW_BATCH__') {
-                const newBatchVal = newBatchInput ? newBatchInput.value.trim() : '';
-                if (!newBatchVal) {
-                    markError(newBatchInput, `Baris #${rowNum}: Nomor/nama batch baru wajib diisi.`, false);
-                } else {
-                    resolvedBatch = newBatchVal;
-                    if (batchHidden) batchHidden.value = newBatchVal;
-                }
-            }
+            const resolvedBatch = batchHidden ? String(batchHidden.value || '').trim() : '';
 
             const rawFisik = fisikEl ? fisikEl.value.trim() : '';
             const numFisik = parseFloat(rawFisik);
@@ -377,6 +367,16 @@ function hydrateInitialRows(items) {
 }
 
 /**
+ * Format Tanggal YYYY-MM-DD ke DD/MM/YYYY untuk info ringkas
+ */
+function formatShortDate(ymd) {
+    if (!ymd || typeof ymd !== 'string') return '';
+    const parts = ymd.trim().split('-');
+    if (parts.length !== 3) return ymd;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/**
  * Format Angka Rupiah Bersih
  */
 function formatRp(val) {
@@ -524,17 +524,20 @@ function resetRowValues(rowId) {
     if (fisikEl) fisikEl.value = 0;
     const batchWrap = document.getElementById(`batchWrap_${rowId}`);
     if (batchWrap) batchWrap.style.display = 'none';
+    const batchEmptyHint = document.getElementById(`batchEmptyHint_${rowId}`);
+    if (batchEmptyHint) batchEmptyHint.style.display = 'inline-block';
     const batchHidden = document.getElementById(`batchValue_${rowId}`);
     if (batchHidden) batchHidden.value = '';
-    const newBatchInput = document.getElementById(`newBatchInput_${rowId}`);
-    if (newBatchInput) {
-        newBatchInput.value = '';
-        newBatchInput.style.display = 'none';
+    const batchExpiredInfo = document.getElementById(`batchExpiredInfo_${rowId}`);
+    if (batchExpiredInfo) {
+        batchExpiredInfo.style.display = 'none';
+        batchExpiredInfo.textContent = '';
     }
     const gradeSelect = document.getElementById(`gradeSelect_${rowId}`);
-    if (gradeSelect) gradeSelect.value = 'NON-GRADE';
-    const expiredEl = document.getElementById(`expiredTgl_${rowId}`);
-    if (expiredEl) expiredEl.value = '';
+    if (gradeSelect) {
+        gradeSelect.value = 'NON-GRADE';
+        gradeSelect.style.display = '';
+    }
     calculateRow(rowId);
 }
 
@@ -560,10 +563,10 @@ function addAdjustmentRow() {
         : `<button type="button" onclick="removeAdjustmentRow(this)" class="btn btn-danger btn-sm" style="padding: 0.2rem 0.45rem; font-size: 0.8rem; background: #dc2626; border: 1px solid #dc2626; color: #ffffff; border-radius: 4px; cursor: pointer;" title="Hapus Baris">&times;</button>`;
 
     tr.innerHTML = `
-        <td class="row-num" style="font-weight: 700; text-align: center; color: #475569; background: #f1f5f9; width: 35px;">
+        <td class="row-num">
             ${tbody.children.length + 1}
         </td>
-        <td class="col-adj-barang" style="width: 380px; min-width: 350px; max-width: 420px;">
+        <td class="col-adj-barang">
             <div class="row-barang-cell">
                 <div class="adj-barang-picker">
                     <input type="text"
@@ -580,36 +583,35 @@ function addAdjustmentRow() {
                     </select>
                     <div id="barangDropdown_${rowCounter}" class="adj-barang-dropdown"></div>
                 </div>
-                <div id="batchWrap_${rowCounter}" style="display: none; margin-top: 0.3rem;">
-                    <input type="hidden" name="items[${rowCounter}][batch_no]" id="batchValue_${rowCounter}" value="">
-                    <div style="display: grid; grid-template-columns: 1fr 95px; gap: 0.25rem; margin-bottom: 0.25rem;">
-                        <select id="batchSelect_${rowCounter}" class="form-control" style="font-size: 0.775rem; height: 28px; padding: 0.15rem 0.4rem;" onchange="onBatchChanged(${rowCounter})">
-                            <option value="">[Semua Batch / Akumulatif]</option>
-                            <option value="__NEW_BATCH__">[+ Buat Batch Baru]</option>
-                        </select>
-                        <select name="items[${rowCounter}][grade_cd]" id="gradeSelect_${rowCounter}" class="form-control" style="font-size: 0.75rem; height: 28px; padding: 0.15rem 0.35rem;" title="Grade Barang">
-                            <option value="NON-GRADE">NON-GRADE</option>
-                            <option value="A">Grade A</option>
-                            <option value="B">Grade B</option>
-                            <option value="R">Grade R</option>
-                        </select>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 125px; gap: 0.25rem; align-items: center;">
-                        <input type="text" id="newBatchInput_${rowCounter}" class="form-control" style="display: none; font-size: 0.75rem; height: 26px; padding: 0.15rem 0.4rem;" placeholder="Nomor batch baru..." oninput="onNewBatchInput(${rowCounter})">
-                        <input type="date" name="items[${rowCounter}][expired_tgl]" id="expiredTgl_${rowCounter}" class="form-control" style="font-size: 0.75rem; height: 26px; padding: 0.1rem 0.35rem;" title="Tgl Kadaluarsa (Opsional)">
-                    </div>
-                </div>
             </div>
         </td>
-        <td style="text-align: center; width: 55px;">
-            <span id="satuanLabel_${rowCounter}" class="row-satuan" style="font-weight: 700; color: #475569; font-size: 0.8rem;">-</span>
+        <td class="col-adj-batch-grade">
+            <span id="batchEmptyHint_${rowCounter}" class="adj-batch-empty-hint">-</span>
+            <div id="batchWrap_${rowCounter}" class="adj-batch-wrap" style="display: none;">
+                <input type="hidden" name="items[${rowCounter}][batch_no]" id="batchValue_${rowCounter}" value="">
+                <div class="adj-batch-row-main">
+                    <select id="batchSelect_${rowCounter}" class="form-control adj-batch-select" onchange="onBatchChanged(${rowCounter})">
+                        <option value="">[Semua Batch / Akumulatif]</option>
+                    </select>
+                    <select name="items[${rowCounter}][grade_cd]" id="gradeSelect_${rowCounter}" class="form-control adj-grade-select" title="Grade Barang">
+                        <option value="NON-GRADE">Non-Grade</option>
+                        <option value="A">Grade A</option>
+                        <option value="B">Grade B</option>
+                        <option value="R">Grade R</option>
+                    </select>
+                </div>
+                <div id="batchExpiredInfo_${rowCounter}" class="adj-batch-exp-info" style="display: none;"></div>
+            </div>
         </td>
-        <td style="text-align: right; width: 90px;">
-            <span id="stokSistemDisplay_${rowCounter}" style="font-weight: 700; font-family: monospace; font-size: 0.85rem; color: #334155;">0,00</span>
+        <td class="adj-td-center">
+            <span id="satuanLabel_${rowCounter}" class="row-satuan adj-row-satuan">-</span>
+        </td>
+        <td class="adj-td-right">
+            <span id="stokSistemDisplay_${rowCounter}" class="adj-stok-sistem-val">0,00</span>
             <input type="hidden" name="items[${rowCounter}][stok_sistem_qty]" id="stokSistem_${rowCounter}" value="0">
             <input type="hidden" name="items[${rowCounter}][harga_satuan]" id="hargaSatuan_${rowCounter}" value="0">
         </td>
-        <td style="text-align: right; background: #f0fdf4; width: 100px;">
+        <td class="adj-td-fisik">
             <input type="number" 
                    step="any"
                    min="0"
@@ -618,30 +620,22 @@ function addAdjustmentRow() {
                    class="form-control item-fisik adj-input-fisik" 
                    value="0" 
                    placeholder="0"
-                   style="text-align: right; font-weight: 700; font-family: monospace;"
                    oninput="calculateRow(${rowCounter})" required>
         </td>
-        <td style="text-align: right; width: 85px;" id="cellSelisihQty_${rowCounter}">
+        <td class="adj-td-right" id="cellSelisihQty_${rowCounter}">
             <span id="badgeSelisih_${rowCounter}" class="badge-selisih-qty match">0,00</span>
             <input type="hidden" id="selisihQty_${rowCounter}" value="0">
         </td>
-        <td style="text-align: right; width: 105px;">
-            <span id="hargaSatuanDisplay_${rowCounter}" style="font-family: monospace; font-weight: 600; color: #475569; font-size: 0.825rem;">Rp 0</span>
+        <td class="adj-td-right">
+            <span id="hargaSatuanDisplay_${rowCounter}" class="adj-harga-val">Rp 0</span>
         </td>
-        <td style="text-align: right; width: 115px;">
-            <span id="totalFisikDisplay_${rowCounter}" style="font-family: monospace; font-weight: 700; color: #0f172a; font-size: 0.825rem;">Rp 0</span>
+        <td class="adj-td-right">
+            <span id="totalFisikDisplay_${rowCounter}" class="adj-total-fisik-val">Rp 0</span>
         </td>
-        <td style="text-align: right; width: 115px;" id="cellSelisihNilai_${rowCounter}">
-            <span id="totalSelisihNilaiDisplay_${rowCounter}" style="font-family: monospace; font-weight: 800; color: #64748b; font-size: 0.825rem;">Rp 0</span>
+        <td class="adj-td-right" id="cellSelisihNilai_${rowCounter}">
+            <span id="totalSelisihNilaiDisplay_${rowCounter}" class="adj-selisih-nilai-val">Rp 0</span>
         </td>
-        <td class="col-adj-catatan" style="min-width: 200px;">
-            <input type="text" 
-                   name="items[${rowCounter}][alasan_txt]" 
-                   class="form-control" 
-                   style="font-size: 0.8rem; width: 100%;" 
-                   placeholder="Alasan selisih (opsional)">
-        </td>
-        <td style="text-align: center; width: 40px;">
+        <td class="adj-td-center">
             ${deleteButtonHtml}
         </td>
     `;
@@ -763,9 +757,14 @@ function fetchItemStock(rowId, savedItem = null) {
         return;
     }
 
-    const infoUrl = (window.adjConfig && window.adjConfig.ajaxItemInfoUrl)
-        ? `${window.adjConfig.ajaxItemInfoUrl}?gudang_id=${encodeURIComponent(gudangId)}&barang_id=${encodeURIComponent(barangId)}`
-        : `/gudang/adjustment/ajax-item-info?gudang_id=${encodeURIComponent(gudangId)}&barang_id=${encodeURIComponent(barangId)}`;
+    const adjTglEl = document.getElementById('adj_tgl');
+    const adjTgl = adjTglEl ? adjTglEl.value.trim() : '';
+    const baseInfoUrl = (window.adjConfig && window.adjConfig.ajaxItemInfoUrl)
+        ? window.adjConfig.ajaxItemInfoUrl
+        : '/gudang/adjustment/ajax-item-info';
+    const urlSeparator = baseInfoUrl.includes('?') ? '&' : '?';
+    const infoUrl = `${baseInfoUrl}${urlSeparator}gudang_id=${encodeURIComponent(gudangId)}&barang_id=${encodeURIComponent(barangId)}`
+        + (adjTgl ? `&adj_tgl=${encodeURIComponent(adjTgl)}` : '');
 
     fetch(infoUrl)
         .then(response => response.json())
@@ -803,23 +802,21 @@ function fetchItemStock(rowId, savedItem = null) {
                     fisikEl.value = stokSistemVal;
                 }
 
-                // Batch, Grade & Expired Date Wrap (selalu tampil agar user bisa pilih batch eksisting atau buat batch baru)
+                // Batch & Grade Wrap (tampilkan batch eksisting di gudang atau Akumulatif)
                 const batchWrap = document.getElementById(`batchWrap_${rowId}`);
+                const batchEmptyHint = document.getElementById(`batchEmptyHint_${rowId}`);
                 const batchSelect = document.getElementById(`batchSelect_${rowId}`);
                 const gradeSelect = document.getElementById(`gradeSelect_${rowId}`);
-                const expiredEl = document.getElementById(`expiredTgl_${rowId}`);
-                const newBatchInput = document.getElementById(`newBatchInput_${rowId}`);
+                const batchExpiredInfo = document.getElementById(`batchExpiredInfo_${rowId}`);
                 const batchHidden = document.getElementById(`batchValue_${rowId}`);
 
                 if (gradeSelect) {
                     gradeSelect.value = defaultGrade;
+                    gradeSelect.style.display = hasGrade ? '' : 'none';
                 }
-                if (expiredEl) {
-                    expiredEl.value = '';
-                }
-                if (newBatchInput) {
-                    newBatchInput.value = '';
-                    newBatchInput.style.display = 'none';
+                if (batchExpiredInfo) {
+                    batchExpiredInfo.style.display = 'none';
+                    batchExpiredInfo.textContent = '';
                 }
                 if (batchHidden) {
                     batchHidden.value = '';
@@ -844,14 +841,13 @@ function fetchItemStock(rowId, savedItem = null) {
                             batchSelect.appendChild(opt);
                         });
                     }
-                    const newOpt = document.createElement('option');
-                    newOpt.value = '__NEW_BATCH__';
-                    newOpt.textContent = '[+ Buat Batch Baru]';
-                    batchSelect.appendChild(newOpt);
                 }
 
+                if (batchEmptyHint) {
+                    batchEmptyHint.style.display = 'none';
+                }
                 if (batchWrap) {
-                    batchWrap.style.display = 'block';
+                    batchWrap.style.display = 'flex';
                 }
 
                 // Jika mode edit / old input, pulihkan nilai baris tersimpan
@@ -862,11 +858,6 @@ function fetchItemStock(rowId, savedItem = null) {
                         if (matchingOpt) {
                             batchSelect.value = savedBatch;
                             onBatchChanged(rowId, true);
-                        } else {
-                            batchSelect.value = '__NEW_BATCH__';
-                            onBatchChanged(rowId, true);
-                            if (newBatchInput) newBatchInput.value = savedBatch;
-                            if (batchHidden) batchHidden.value = savedBatch;
                         }
                     }
 
@@ -885,12 +876,9 @@ function fetchItemStock(rowId, savedItem = null) {
                     if (gradeSelect && savedItem.grade_cd) {
                         gradeSelect.value = savedItem.grade_cd;
                     }
-                    if (expiredEl && savedItem.expired_tgl) {
-                        expiredEl.value = savedItem.expired_tgl;
-                    }
-                    const alasanInput = document.querySelector(`input[name="items[${rowId}][alasan_txt]"]`);
-                    if (alasanInput && savedItem.alasan_txt) {
-                        alasanInput.value = savedItem.alasan_txt;
+                    if (savedItem.expired_tgl && batchExpiredInfo && batchSelect && batchSelect.value) {
+                        batchExpiredInfo.textContent = `Exp: ${formatShortDate(savedItem.expired_tgl)}`;
+                        batchExpiredInfo.style.display = 'block';
                     }
                 }
 
@@ -903,27 +891,15 @@ function fetchItemStock(rowId, savedItem = null) {
 }
 
 /**
- * Sinkronisasi input batch baru ke hidden field batch_no
- */
-function onNewBatchInput(rowId) {
-    const newBatchInput = document.getElementById(`newBatchInput_${rowId}`);
-    const batchHidden = document.getElementById(`batchValue_${rowId}`);
-    if (newBatchInput && batchHidden) {
-        batchHidden.value = newBatchInput.value.trim();
-    }
-}
-
-/**
- * Event jika pengguna memilih nomor batch tertentu, kembali ke Akumulatif, atau membuat Batch Baru
+ * Event jika pengguna memilih nomor batch tertentu atau kembali ke Akumulatif
  */
 function onBatchChanged(rowId, preserveFisik = false) {
     const batchSelect = document.getElementById(`batchSelect_${rowId}`);
     if (!batchSelect) return;
 
     const batchHidden = document.getElementById(`batchValue_${rowId}`);
-    const newBatchInput = document.getElementById(`newBatchInput_${rowId}`);
+    const batchExpiredInfo = document.getElementById(`batchExpiredInfo_${rowId}`);
     const gradeSelect = document.getElementById(`gradeSelect_${rowId}`);
-    const expiredEl = document.getElementById(`expiredTgl_${rowId}`);
     const stokSisInput = document.getElementById(`stokSistem_${rowId}`);
     const stokSisDisplay = document.getElementById(`stokSistemDisplay_${rowId}`);
     const hargaInput = document.getElementById(`hargaSatuan_${rowId}`);
@@ -939,9 +915,9 @@ function onBatchChanged(rowId, preserveFisik = false) {
 
     if (selectedVal === '') {
         // Kembali ke [Semua Batch / Akumulatif]: reset stokSistem ke total akumulatif gudang
-        if (newBatchInput) {
-            newBatchInput.style.display = 'none';
-            newBatchInput.value = '';
+        if (batchExpiredInfo) {
+            batchExpiredInfo.style.display = 'none';
+            batchExpiredInfo.textContent = '';
         }
         if (batchHidden) batchHidden.value = '';
         if (stokSisInput) stokSisInput.value = totalStok;
@@ -950,25 +926,6 @@ function onBatchChanged(rowId, preserveFisik = false) {
         if (hargaDisplay) hargaDisplay.textContent = formatRp(defaultHarga);
         if (!preserveFisik && fisikEl) fisikEl.value = totalStok;
         if (gradeSelect) gradeSelect.value = defaultGrade;
-        if (expiredEl) expiredEl.value = '';
-
-        calculateRow(rowId);
-        return;
-    }
-
-    if (selectedVal === '__NEW_BATCH__') {
-        if (newBatchInput) {
-            newBatchInput.style.display = 'block';
-            if (!preserveFisik) newBatchInput.focus();
-            if (batchHidden) batchHidden.value = newBatchInput.value.trim();
-        }
-        if (stokSisInput) stokSisInput.value = 0;
-        if (stokSisDisplay) stokSisDisplay.textContent = formatNumber(0);
-        if (hargaInput) hargaInput.value = defaultHarga;
-        if (hargaDisplay) hargaDisplay.textContent = formatRp(defaultHarga);
-        if (!preserveFisik && fisikEl) fisikEl.value = 0;
-        if (gradeSelect && !preserveFisik) gradeSelect.value = defaultGrade;
-        if (expiredEl && !preserveFisik) expiredEl.value = '';
 
         calculateRow(rowId);
         return;
@@ -977,10 +934,6 @@ function onBatchChanged(rowId, preserveFisik = false) {
     // Batch eksisting terpilih
     const selectedOpt = batchSelect.options[batchSelect.selectedIndex];
     if (selectedOpt) {
-        if (newBatchInput) {
-            newBatchInput.style.display = 'none';
-            newBatchInput.value = '';
-        }
         if (batchHidden) batchHidden.value = selectedOpt.value;
 
         const sisa = parseFloat(selectedOpt.dataset.sisa) || 0;
@@ -997,7 +950,16 @@ function onBatchChanged(rowId, preserveFisik = false) {
 
         if (!preserveFisik && fisikEl) fisikEl.value = sisa;
         if (gradeSelect) gradeSelect.value = batchGrade;
-        if (expiredEl) expiredEl.value = batchExpired;
+
+        if (batchExpiredInfo) {
+            if (batchExpired) {
+                batchExpiredInfo.textContent = `Exp: ${formatShortDate(batchExpired)}`;
+                batchExpiredInfo.style.display = 'block';
+            } else {
+                batchExpiredInfo.textContent = '';
+                batchExpiredInfo.style.display = 'none';
+            }
+        }
 
         calculateRow(rowId);
     }
@@ -1592,10 +1554,11 @@ function addBulkAdjustmentRow(item) {
     }
 
     const batchWrap = document.getElementById(`batchWrap_${rid}`);
+    const batchEmptyHint = document.getElementById(`batchEmptyHint_${rid}`);
     const batchSelect = document.getElementById(`batchSelect_${rid}`);
     const batchHidden = document.getElementById(`batchValue_${rid}`);
     const gradeSelect = document.getElementById(`gradeSelect_${rid}`);
-    const expiredEl = document.getElementById(`expiredTgl_${rid}`);
+    const batchExpiredInfo = document.getElementById(`batchExpiredInfo_${rid}`);
 
     if (batchSelect) {
         batchSelect.dataset.totalStok = sisaQty;
@@ -1614,10 +1577,6 @@ function addBulkAdjustmentRow(item) {
             opt.dataset.expired = item.expired_tgl || '';
             batchSelect.appendChild(opt);
         }
-        const newOpt = document.createElement('option');
-        newOpt.value = '__NEW_BATCH__';
-        newOpt.textContent = '[+ Buat Batch Baru]';
-        batchSelect.appendChild(newOpt);
 
         if (batchNo) {
             batchSelect.value = batchNo;
@@ -1625,9 +1584,21 @@ function addBulkAdjustmentRow(item) {
     }
 
     if (batchHidden) batchHidden.value = batchNo;
-    if (gradeSelect) gradeSelect.value = gradeVal;
-    if (expiredEl) expiredEl.value = item.expired_tgl || '';
-    if (batchWrap) batchWrap.style.display = 'block';
+    if (gradeSelect) {
+        gradeSelect.value = gradeVal;
+        gradeSelect.style.display = hasGrade ? '' : 'none';
+    }
+    if (batchExpiredInfo) {
+        if (batchNo && item.expired_tgl) {
+            batchExpiredInfo.textContent = `Exp: ${formatShortDate(item.expired_tgl)}`;
+            batchExpiredInfo.style.display = 'block';
+        } else {
+            batchExpiredInfo.textContent = '';
+            batchExpiredInfo.style.display = 'none';
+        }
+    }
+    if (batchEmptyHint) batchEmptyHint.style.display = 'none';
+    if (batchWrap) batchWrap.style.display = 'flex';
 
     calculateRow(rid);
     return rid;

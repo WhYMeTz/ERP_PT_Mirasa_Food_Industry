@@ -210,7 +210,7 @@ class AdjustmentService
     /**
      * Mengambil informasi real-time stok sistem & harga untuk suatu barang di gudang tertentu.
      */
-    public function getStokAndHargaInfo(int $gudangId, int $barangId): array
+    public function getStokAndHargaInfo(int $gudangId, int $barangId, ?string $adjTgl = null): array
     {
         $barang = MstBarang::with('satuanDasar')->findOrFail($barangId);
 
@@ -247,16 +247,23 @@ class AdjustmentService
             })
             ->values();
 
+        $suggestedBatchNo = $this->codeGenerator->generateBatchNo(
+            $barang->barang_cd,
+            $adjTgl ?: date('Y-m-d'),
+            $barang->barang_nm
+        );
+
         return [
-            'barang_id'         => $barang->barang_id,
-            'barang_cd'         => $barang->barang_cd,
-            'barang_nm'         => $barang->barang_nm,
-            'satuan_cd'         => $barang->satuanDasar->satuan_cd ?? 'KG',
-            'has_grade'         => $barang->hasGrade(),
-            'stok_sistem_qty'   => $stokSistem,
-            'harga_satuan'      => $hargaSatuan,
-            'total_sistem_nilai'=> round($stokSistem * $hargaSatuan, 2),
-            'batches'           => $batches,
+            'barang_id'          => $barang->barang_id,
+            'barang_cd'          => $barang->barang_cd,
+            'barang_nm'          => $barang->barang_nm,
+            'satuan_cd'          => $barang->satuanDasar->satuan_cd ?? 'KG',
+            'has_grade'          => $barang->hasGrade(),
+            'stok_sistem_qty'    => $stokSistem,
+            'harga_satuan'       => $hargaSatuan,
+            'total_sistem_nilai' => round($stokSistem * $hargaSatuan, 2),
+            'batches'            => $batches,
+            'suggested_batch_no' => $suggestedBatchNo,
         ];
     }
 
@@ -448,9 +455,11 @@ class AdjustmentService
             $gudang = MstGudang::findOrFail($gudangId);
             $this->validateGudangItems($gudang, $items);
 
-            // Generate Nomor Dokumen: ADJ-YYYYMM-0001
-            $prefix = 'ADJ-' . date('Ym', strtotime($adjTgl)) . '-';
-            $adjNo = $this->codeGenerator->generate('dat_adjustment_hdr', 'adj_no', $prefix, 4);
+            // Generate Nomor Dokumen Resmi: {seq:3}/ADJ/MFI/{mm}/{yy}
+            do {
+                $adjNo = $this->codeGenerator->generateAdjustmentNo($adjTgl);
+                $exists = DatAdjustmentHdr::where('adj_no', $adjNo)->lockForUpdate()->exists();
+            } while ($exists);
 
             $actorName = $userName ?? auth()->user()?->name ?? 'System';
 
@@ -572,7 +581,10 @@ class AdjustmentService
             $stokSistem = (float) ($item['stok_sistem_qty'] ?? 0);
             $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
             $stokFisik = (float) ($item['stok_fisik_qty'] ?? 0);
-            $alasanTxt = !empty($item['alasan_txt']) ? trim((string) $item['alasan_txt']) : null;
+            $headerCatatan = !empty($header->catatan_txt) ? trim((string) $header->catatan_txt) : null;
+            $alasanTxt = !empty($item['alasan_txt'])
+                ? trim((string) $item['alasan_txt'])
+                : (!empty($item['catatan_item']) ? trim((string) $item['catatan_item']) : $headerCatatan);
             $expiredTgl = !empty($item['expired_tgl']) ? trim((string) $item['expired_tgl']) : null;
 
             $barang = MstBarang::with('jenisBarang')->find($barangId);
@@ -724,7 +736,17 @@ class AdjustmentService
             $gradeCd = $dtl->grade_cd ?: ($barang?->hasGrade() ? 'A' : 'NON-GRADE');
 
             if ($selisihQty > 0) {
-                $batchTarget = $batchNo ?: ('ADJ-' . date('ymd', strtotime($adjTgl)) . '-' . $barangId);
+                if ($batchNo) {
+                    $batchTarget = $batchNo;
+                } else {
+                    $batchTarget = $this->codeGenerator->generateBatchNo(
+                        $dtl->barang?->barang_cd ?? $barang?->barang_cd,
+                        $adjTgl,
+                        $dtl->barang?->barang_nm ?? $barang?->barang_nm
+                    );
+                    $dtl->batch_no = $batchTarget;
+                    $dtl->save();
+                }
                 $expiredTgl = $dtl->expired_tgl ? \Carbon\Carbon::parse($dtl->expired_tgl)->format('Y-m-d') : null;
                 $ket = "Penyesuaian Stok Surplus ({$adjNo})" . ($alasanTxt ? ": {$alasanTxt}" : "");
 

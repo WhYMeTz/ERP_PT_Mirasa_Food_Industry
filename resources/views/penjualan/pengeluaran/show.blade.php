@@ -3,12 +3,22 @@
 @section('title', 'Detail Pengeluaran Barang ' . $pengeluaran->pengeluaran_no . ' - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-show.css') }}?v={{ file_exists(public_path('css/gudang/po/po-show.css')) ? filemtime(public_path('css/gudang/po/po-show.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-form.css') }}?v={{ filemtime(public_path('css/penjualan/pengeluaran/pengeluaran-form.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-index.css') }}">
 @endpush
 
 @section('content')
 <div class="sj-form-container">
+
+    {{-- BREADCRUMB STANDAR ERP --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('penjualan.pengeluaran.index') }}">Komersial &amp; Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('penjualan.pengeluaran.index') }}">Pengeluaran Barang</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">{{ $pengeluaran->pengeluaran_no }}</span>
+    </nav>
 
     {{-- PAGE HEADER & TOMBOL AKSI UTAMA --}}
     @php
@@ -17,11 +27,13 @@
     @endphp
     <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
         <div>
-            <a href="{{ route('penjualan.pengeluaran.index') }}" class="sj-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Kembali ke Daftar Pengeluaran Barang
-            </a>
-            <div class="sj-title-row">
+            <div class="sj-title-row" style="gap: 0.65rem;">
+                <a href="{{ route('penjualan.pengeluaran.index') }}"
+                   class="po-back-link"
+                   aria-label="Kembali ke daftar pengeluaran barang"
+                   title="Kembali ke Daftar Pengeluaran Barang">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                </a>
                 <h1 class="sj-page-title" style="font-family: monospace;">{{ $pengeluaran->pengeluaran_no }}</h1>
                 @if ($pengeluaran->status_cd === 'BATAL')
                     <span class="badge-status batal">
@@ -35,7 +47,7 @@
                     </span>
                 @endif
             </div>
-            <p class="sj-page-subtitle">
+            <p class="sj-page-subtitle" style="margin-left: 2.65rem;">
                 @if ($pengeluaran->isSample())
                     Bukti Pengeluaran Sampel/Promosi internal, dicatat pada {{ \Carbon\Carbon::parse($pengeluaran->pengeluaran_tgl)->locale('id')->translatedFormat('d F Y') }} oleh {{ $pengeluaran->created_by ?? 'System' }}.
                 @else
@@ -45,8 +57,8 @@
         </div>
 
         <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
-            {{-- Tombol Utama: Cetak PDF Surat Jalan / Bukti Sampel --}}
-            <a href="{{ route('penjualan.pengeluaran.export-pdf', $pengeluaran->pengeluaran_id) }}" target="_blank" class="btn-pill-dark">
+            {{-- Tombol Utama: Cetak PDF Surat Jalan / Bukti Sampel (Standar Putih Outline) --}}
+            <a href="{{ route('penjualan.pengeluaran.export-pdf', $pengeluaran->pengeluaran_id) }}" target="_blank" class="btn-pill-outline">
                 <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>{{ $pengeluaran->isSample() ? 'Cetak Bukti Sampel' : 'Cetak Surat Jalan' }}</span>
             </a>

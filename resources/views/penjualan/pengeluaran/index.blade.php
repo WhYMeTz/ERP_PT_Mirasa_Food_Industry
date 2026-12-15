@@ -12,6 +12,7 @@
     {{-- HEADER & TOMBOL AKSI UTAMA --}}
     <div class="sj-header-row">
         <div>
+            <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Komersial &amp; Penjualan</div>
             <h1 class="sj-page-title">Pengeluaran Barang</h1>
             <p class="sj-page-subtitle">
                 Monitoring fisik pengeluaran barang, alokasi batch FEFO, dan penerbitan Surat Jalan resmi.
@@ -89,74 +90,90 @@
         </div>
     </div>
 
-    {{-- NAVIGASI TAB UTAMA (ENTERPRISE ERP WORKLIST) --}}
-    <div class="sj-tabs-wrapper">
-        <div class="sj-tabs-group">
-            <button type="button" 
-                    class="sj-tab-item {{ ($tab ?? 'antrean') === 'antrean' ? 'active' : '' }}" 
-                    onclick="switchSjTab('antrean')" 
-                    id="tabBtnAntrean">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                <span>Antrean Pengeluaran</span>
-                @if(isset($readyOrders) && $readyOrders->isNotEmpty())
-                    <span class="sj-tab-badge amber">{{ $readyOrders->count() }}</span>
-                @else
-                    <span class="sj-tab-badge count">0</span>
-                @endif
-            </button>
+    {{-- MAIN UNIFIED CARD: TAB SWITCHER + FILTER BAR + TABEL DATA (SELARAS FAKTUR PENJUALAN & PENERIMAAN GRN) --}}
+    @php
+        $activeTab = $tab ?? 'antrean';
+        $antreanCount = isset($readyOrders) ? $readyOrders->count() : 0;
+        $sjTotalCount = $suratJalanList->total();
+    @endphp
+    <div class="sj-main-card">
+        <div class="sj-control-bar">
+            {{-- Row 1: Tab Switcher & Total Counter --}}
+            <div class="sj-tabs-row">
+                <div class="sj-switcher-pills">
+                    <button type="button"
+                            class="sj-switcher-tab {{ $activeTab === 'antrean' ? 'active' : '' }}"
+                            onclick="switchSjTab('antrean')"
+                            id="tabBtnAntrean">
+                        <span>Antrean Pengeluaran</span>
+                        <span class="sj-switcher-badge" id="sjAntreanTabBadge">{{ number_format($antreanCount, 0, ',', '.') }}</span>
+                    </button>
 
-            <button type="button" 
-                    class="sj-tab-item {{ ($tab ?? 'antrean') === 'sj' ? 'active' : '' }}" 
-                    onclick="switchSjTab('sj')" 
-                    id="tabBtnSj">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Riwayat Pengeluaran</span>
-                <span class="sj-tab-badge count">{{ number_format($suratJalanList->total(), 0, ',', '.') }}</span>
-            </button>
-        </div>
-    </div>
+                    <button type="button"
+                            class="sj-switcher-tab {{ $activeTab === 'sj' ? 'active' : '' }}"
+                            onclick="switchSjTab('sj')"
+                            id="tabBtnSj">
+                        <span>Riwayat Pengeluaran</span>
+                        <span class="sj-switcher-badge" id="sjRiwayatTabBadge">{{ number_format($sjTotalCount, 0, ',', '.') }}</span>
+                    </button>
+                </div>
 
-    {{-- ==============================================================
-         TAB PANE 1: DAFTAR DOKUMEN SURAT JALAN
-         ============================================================== --}}
-    <div id="paneSj" class="sj-tab-pane {{ ($tab ?? 'antrean') === 'sj' ? 'active' : '' }}" style="{{ ($tab ?? 'antrean') === 'sj' ? '' : 'display: none;' }}">
-
-    {{-- FILTER & PENCARIAN PINTAR (OTOMATIS TANPA TOMBOL FILTER) --}}
-    <div class="sj-filter-card">
-        <form id="sjFilterForm" method="GET" action="{{ route('penjualan.pengeluaran.index') }}" class="sj-filter-grid" onsubmit="return false;">
-            <input type="hidden" name="tab" value="sj">
-            <div class="sj-form-group">
-                <label for="search" class="sj-form-label">Cari Pengeluaran / Customer / Truk</label>
-                <input type="text" name="search" id="search" value="{{ $search }}" autocomplete="off"
-                       placeholder="Ketik No. SJ, No. PO, Supir, Nopol, Nama Customer..." class="sj-form-input">
+                <div class="sj-total-badge"
+                     data-antrean-count="{{ $antreanCount }}"
+                     data-sj-count="{{ $sjTotalCount }}"
+                     id="sjTotalBadgeWrap">
+                    Total: <strong id="sjTotalCountValue">{{ number_format($activeTab === 'antrean' ? $antreanCount : $sjTotalCount, 0, ',', '.') }}</strong>
+                    <span id="sjTotalCountUnit">{{ $activeTab === 'antrean' ? 'antrean' : 'dokumen' }}</span>
+                </div>
             </div>
 
-            <div class="sj-form-group">
-                <label for="status" class="sj-form-label">Status Dokumen</label>
-                <select name="status" id="status" class="sj-form-select">
-                    <option value="">-- Semua Status --</option>
+            {{-- Row 2A: Search Bar untuk Tab Antrean Pengeluaran --}}
+            <div id="sjAntreanSearchBar" class="sj-filter-bar" style="{{ $activeTab === 'antrean' ? '' : 'display: none;' }}">
+                <div class="sj-search-wrapper" style="max-width: 420px;">
+                    <span class="sj-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                    <input type="text" id="sjAntreanSearchInput" class="sj-search-input" autocomplete="off"
+                           placeholder="Cari No. PO, Customer, atau Produk...">
+                </div>
+            </div>
+
+            {{-- Row 2B: Search & Filter Bar untuk Tab Riwayat Pengeluaran (Smart Live Search) --}}
+            <form id="sjFilterForm" method="GET" action="{{ route('penjualan.pengeluaran.index') }}" class="sj-filter-bar"
+                  onsubmit="return false;" style="{{ $activeTab === 'sj' ? '' : 'display: none;' }}">
+                <input type="hidden" name="tab" value="sj">
+
+                <div class="sj-search-wrapper">
+                    <span class="sj-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                    <input type="text" name="search" id="search" value="{{ $search }}" autocomplete="off"
+                           placeholder="Cari No. SJ, No. PO, Supir, Nopol, atau Customer..." class="sj-search-input">
+                </div>
+
+                <select name="status" id="status" class="sj-select-control" aria-label="Status Dokumen">
+                    <option value="">Semua Status</option>
                     <option value="DIKELUARKAN" {{ $status === 'DIKELUARKAN' ? 'selected' : '' }}>Dikeluarkan</option>
                     <option value="BATAL" {{ $status === 'BATAL' ? 'selected' : '' }}>Dibatalkan (Void)</option>
                 </select>
-            </div>
 
-            <div class="sj-form-group">
-                <label for="date" class="sj-form-label">Tanggal Pengeluaran</label>
-                <input type="date" name="date" id="date" value="{{ $date ?? '' }}" class="sj-form-input">
-            </div>
+                <input type="date" name="date" id="date" value="{{ $date ?? '' }}"
+                       title="Tanggal Pengeluaran" aria-label="Tanggal Pengeluaran" class="sj-date-input">
 
-            <div style="display: flex; align-items: flex-end;">
-                <button type="button" id="btnResetSjFilter"
-                        style="height: 38px; padding: 0 1rem; font-size: 0.8125rem; font-weight: 600; border-radius: 9999px; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
+                <button type="button" id="btnResetSjFilter" class="btn-sj-reset">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     <span>Reset</span>
                 </button>
-            </div>
-        </form>
-    </div>
+            </form>
+        </div>
 
-    {{-- TABEL DATA SURAT JALAN --}}
-    <div id="sjTableCardContainer" class="sj-table-card">
+        {{-- ==============================================================
+             TAB PANE 1: DAFTAR DOKUMEN SURAT JALAN
+             ============================================================== --}}
+        <div id="paneSj" class="sj-tab-pane {{ $activeTab === 'sj' ? 'active' : '' }}" style="{{ $activeTab === 'sj' ? '' : 'display: none;' }}">
+
+        {{-- TABEL DATA SURAT JALAN --}}
+        <div id="sjTableCardContainer" class="sj-table-card">
         <div class="sj-table-responsive">
             <table class="sj-table">
                 <thead>
@@ -405,36 +422,20 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if ($suratJalanList->hasPages())
-            <div style="padding: 0.85rem 1.25rem; border-top: 1px solid #e2e8f0; background: #f8fafc;">
-                {{ $suratJalanList->links() }}
-            </div>
-        @endif
+        {{-- Pagination Standar ERP --}}
+        @include('penjualan.partials.pagination-modern', [
+            'paginator' => $suratJalanList,
+            'unit' => 'dokumen',
+        ])
     </div>
     </div>{{-- /#paneSj --}}
 
-    {{-- ==============================================================
-         TAB PANE 2: ANTREAN PO SIAP KIRIM (STANDARD ERP WORKLIST)
-         ============================================================== --}}
-    <div id="paneAntrean" class="sj-tab-pane {{ ($tab ?? 'antrean') === 'antrean' ? 'active' : '' }}" style="{{ ($tab ?? 'antrean') === 'antrean' ? '' : 'display: none;' }}">
-        <div class="sj-table-card">
-            <div class="sj-antrean-header">
-                <div>
-                    <h2 class="sj-antrean-title">Antrean PO Penjualan Menunggu Pengeluaran Fisik</h2>
-                    <p class="sj-antrean-desc">
-                        Daftar pesanan penjualan resmi yang siap dialokasikan batch FEFO untuk pengeluaran barang dan pengiriman.
-                    </p>
-                </div>
-                <div>
-                    <span class="sj-tab-badge amber" style="font-size: 0.775rem; padding: 4px 10px;">
-                        {{ $readyOrders->count() }} PO Menunggu
-                    </span>
-                </div>
-            </div>
-
+        {{-- ==============================================================
+             TAB PANE 2: ANTREAN PO SIAP KIRIM (STANDARD ERP WORKLIST)
+             ============================================================== --}}
+        <div id="paneAntrean" class="sj-tab-pane {{ $activeTab === 'antrean' ? 'active' : '' }}" style="{{ $activeTab === 'antrean' ? '' : 'display: none;' }}">
             <div class="sj-table-responsive">
-                <table class="sj-table">
+                <table class="sj-table" id="sjAntreanTable">
                     <thead>
                         <tr>
                             <th style="width: 140px;">No. PO Penjualan</th>

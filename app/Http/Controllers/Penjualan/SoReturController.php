@@ -40,7 +40,12 @@ class SoReturController extends Controller
             'date_to'     => $request->query('date_to'),
         ];
 
-        $returns = $this->soService->getReturnsPaginated(15, $search, $filters);
+        $perPage = (int) $request->query('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $returns = $this->soService->getReturnsPaginated($perPage, $search, $filters);
         $kpi = $this->soService->getReturnKpi();
 
         $customers = MstCustomer::active()->orderBy('customer_nm')->get(['customer_id', 'customer_cd', 'customer_nm']);

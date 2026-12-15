@@ -3,423 +3,572 @@
 @section('title', 'Rekapitulasi & Laporan Penjualan - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/penjualan/laporan/laporan-index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/penjualan/laporan/laporan-index.css') }}?v={{ filemtime(public_path('css/penjualan/laporan/laporan-index.css')) }}">
 @endpush
 
 @section('content')
+@php
+    $activeTab = in_array($tab, ['pelanggan', 'transaksi'], true) ? $tab : 'ringkasan';
+    $nonPoOmzet = ($metrics['direct_omzet'] ?? 0) + ($metrics['bp_omzet'] ?? 0);
+    $nonPoPct = round(($metrics['direct_pct'] ?? 0) + ($metrics['bp_pct'] ?? 0), 1);
+
+    $activeTotalCount = match ($activeTab) {
+        'pelanggan' => $salesByCustomer->total(),
+        'transaksi' => $transactions->total(),
+        default     => $salesByProduct->total(),
+    };
+    $activeTotalUnit = match ($activeTab) {
+        'pelanggan' => 'pelanggan',
+        'transaksi' => 'transaksi',
+        default     => 'produk',
+    };
+@endphp
+
 <div class="laporan-sales-container">
 
     {{-- HEADER & TOMBOL AKSI UTAMA --}}
     <div class="laporan-header-row">
         <div>
+            <div class="laporan-kicker">Komersial &amp; Penjualan</div>
             <h1 class="laporan-title">Rekapitulasi &amp; Laporan Penjualan</h1>
             <p class="laporan-subtitle">
-                Konsolidasi pesanan PO langganan, penjualan langsung pabrik, analisis produk terlaris &amp; piutang &bull; Periode: <strong>{{ $dateInfo['label'] }}</strong>
+                Konsolidasi PO langganan, penjualan langsung, bahan penolong &amp; bumbu, serta posisi piutang &bull; Periode: <strong>{{ $dateInfo['label'] }}</strong>
             </p>
         </div>
 
         <div class="laporan-header-actions">
-            <a href="{{ route('penjualan.laporan.export-pdf', request()->query()) }}" target="_blank" class="btn btn-outline-danger" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; font-weight: 700; padding: 0.45rem 0.9rem; border-radius: 6px; border: 1.5px solid #fca5a5; color: #dc2626; background: #ffffff; text-decoration: none;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <a href="{{ route('penjualan.laporan.export-excel', request()->query()) }}" class="btn-lap-pill-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Export Excel</span>
+            </a>
+            <a href="{{ route('penjualan.laporan.export-pdf', request()->query()) }}" target="_blank" rel="noopener" class="btn-lap-pill-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Rekap (PDF)</span>
-            </a>
-            <a href="{{ route('penjualan.so.index') }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; font-weight: 600; padding: 0.45rem 0.9rem; border-radius: 6px; border: 1px solid #cbd5e1; color: #475569; background: #ffffff; text-decoration: none;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Daftar PO Penjualan</span>
-            </a>
-            <a href="{{ route('penjualan.faktur.index') }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; font-weight: 600; padding: 0.45rem 0.9rem; border-radius: 6px; border: 1px solid #cbd5e1; color: #475569; background: #ffffff; text-decoration: none;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
-                <span>Daftar Faktur</span>
             </a>
         </div>
     </div>
 
-    {{-- 4 KARTU METRIK OPERASIONAL --}}
+    {{-- GLOBAL REPORT SCOPE BAR: PERIODE & SALURAN (MENGONTROL KPI, DIAGRAM, & TABEL) --}}
+    <form id="lapGlobalScopeForm" method="GET" action="{{ route('penjualan.laporan.index') }}" class="lap-global-scope-bar">
+        <div class="lap-global-scope-left">
+            <span class="lap-scope-label">Cakupan Laporan</span>
+            <span class="lap-scope-divider"></span>
+
+            <select id="filterPreset" name="preset" class="lap-select-control" aria-label="Periode Waktu">
+                <option value="all" {{ $dateInfo['preset'] === 'all' ? 'selected' : '' }}>Semua Periode</option>
+                <option value="this_month" {{ $dateInfo['preset'] === 'this_month' ? 'selected' : '' }}>Bulan Ini</option>
+                <option value="last_month" {{ $dateInfo['preset'] === 'last_month' ? 'selected' : '' }}>Bulan Lalu</option>
+                <option value="this_quarter" {{ $dateInfo['preset'] === 'this_quarter' ? 'selected' : '' }}>Kuartal Ini</option>
+                <option value="this_year" {{ $dateInfo['preset'] === 'this_year' ? 'selected' : '' }}>Tahun Ini</option>
+                <option value="today" {{ $dateInfo['preset'] === 'today' ? 'selected' : '' }}>Hari Ini</option>
+                <option value="yesterday" {{ $dateInfo['preset'] === 'yesterday' ? 'selected' : '' }}>Kemarin</option>
+                <option value="this_week" {{ $dateInfo['preset'] === 'this_week' ? 'selected' : '' }}>Minggu Ini</option>
+                <option value="custom" {{ $dateInfo['preset'] === 'custom' ? 'selected' : '' }}>Rentang Kustom</option>
+            </select>
+
+            <div id="customDateWrap" class="lap-date-range-group" style="display: {{ $dateInfo['preset'] === 'custom' ? 'inline-flex' : 'none' }};">
+                <input type="date" id="lapStartDate" name="start_date" value="{{ $dateInfo['start_date'] }}" class="lap-date-input" aria-label="Dari Tanggal">
+                <span class="lap-date-sep">s/d</span>
+                <input type="date" id="lapEndDate" name="end_date" value="{{ $dateInfo['end_date'] }}" class="lap-date-input" aria-label="Sampai Tanggal">
+            </div>
+
+            <select id="filterChannel" name="channel" class="lap-select-control" aria-label="Saluran Penjualan">
+                <option value="ALL" {{ $channel === 'ALL' ? 'selected' : '' }}>Semua Saluran</option>
+                <option value="PO" {{ $channel === 'PO' ? 'selected' : '' }}>PO Langganan (B2B)</option>
+                <option value="DIRECT" {{ $channel === 'DIRECT' ? 'selected' : '' }}>Penjualan Langsung</option>
+                <option value="BAHAN_PENOLONG" {{ $channel === 'BAHAN_PENOLONG' ? 'selected' : '' }}>Bahan Penolong &amp; Bumbu</option>
+            </select>
+
+            @if ($channel !== 'ALL' || $dateInfo['preset'] === 'custom')
+                <a href="{{ route('penjualan.laporan.index', ['tab' => $activeTab]) }}" class="btn-lap-reset">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Reset Cakupan</span>
+                </a>
+            @endif
+        </div>
+
+        <span class="lap-scope-hint">Menyaring KPI, grafik &amp; tabel sekaligus</span>
+    </form>
+
+    {{-- 4 KARTU METRIK OPERASIONAL (MONOKROM OBSIDIAN SLATE) --}}
     <div class="laporan-metrics-grid">
-        {{-- METRIK 1: TOTAL OMZET PENJUALAN --}}
         <div class="laporan-metric-card">
             <div class="laporan-metric-header">
                 <span class="laporan-metric-title">Total Nilai Omzet</span>
-                <div class="laporan-metric-icon emerald">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div class="laporan-metric-icon">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
             </div>
             <div class="laporan-metric-val">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
             <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['total_transaksi']) }} transaksi penjualan selesai</span>
+                <span>{{ number_format($metrics['total_transaksi'], 0, ',', '.') }} transaksi penjualan sah</span>
             </div>
         </div>
 
-        {{-- METRIK 2: PO LANGGANAN --}}
         <div class="laporan-metric-card">
             <div class="laporan-metric-header">
                 <span class="laporan-metric-title">PO Langganan (B2B)</span>
-                <div class="laporan-metric-icon blue">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                <div class="laporan-metric-icon">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                 </div>
             </div>
             <div class="laporan-metric-val">Rp {{ number_format($metrics['po_omzet'], 0, ',', '.') }}</div>
             <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['po_count']) }} pesanan PO</span>
-                <span style="font-weight: 700; color: #0284c7;">{{ $metrics['po_pct'] }}% Kontribusi</span>
+                <span>{{ number_format($metrics['po_count'], 0, ',', '.') }} pesanan PO</span>
+                <span style="font-weight: 700; color: #0f172a;">{{ $metrics['po_pct'] }}%</span>
             </div>
         </div>
 
-        {{-- METRIK 3: PENJUALAN LANGSUNG --}}
         <div class="laporan-metric-card">
             <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Penjualan Langsung / Tunai</span>
-                <div class="laporan-metric-icon emerald">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span class="laporan-metric-title">Langsung &amp; Bahan Penolong</span>
+                <div class="laporan-metric-icon">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                 </div>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($metrics['direct_omzet'], 0, ',', '.') }}</div>
+            <div class="laporan-metric-val">Rp {{ number_format($nonPoOmzet, 0, ',', '.') }}</div>
             <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['direct_count']) }} transaksi toko/sales</span>
-                <span style="font-weight: 700; color: #059669;">{{ $metrics['direct_pct'] }}% Kontribusi</span>
+                <span>{{ number_format($metrics['direct_count'], 0, ',', '.') }} Langsung &bull; {{ number_format($metrics['bp_count'] ?? 0, 0, ',', '.') }} Bumbu/BP</span>
+                <span style="font-weight: 700; color: #0f172a;">{{ $nonPoPct }}%</span>
             </div>
         </div>
 
-        {{-- METRIK 4: VOLUME & PIUTANG --}}
         <div class="laporan-metric-card">
             <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Volume Terjual &amp; Piutang</span>
-                <div class="laporan-metric-icon amber">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <span class="laporan-metric-title">Volume &amp; Sisa Piutang</span>
+                <div class="laporan-metric-icon">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
-            <div class="laporan-metric-val">{{ number_format($metrics['total_qty'], 0) }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Unit</span></div>
+            <div class="laporan-metric-val">
+                {{ number_format($metrics['total_qty'], 0, ',', '.') }}
+                <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Unit</span>
+            </div>
             <div class="laporan-metric-subtext">
-                <span>Sisa Piutang Berjalan:</span>
-                <span style="font-weight: 700; color: {{ $metrics['total_piutang'] > 0 ? '#b45309' : '#059669' }};">
+                <span>Sisa Piutang:</span>
+                <span style="font-weight: 700; color: {{ $metrics['total_piutang'] > 0 ? '#b45309' : '#047857' }};">
                     Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}
                 </span>
             </div>
         </div>
     </div>
 
-    {{-- FILTER FORM LENGKAP --}}
-    <div class="laporan-filter-card">
-        <form method="GET" action="{{ route('penjualan.laporan.index') }}" class="laporan-filter-form">
-            <input type="hidden" name="tab" value="{{ $tab }}">
-
-            {{-- Preset Periode --}}
-            <div class="laporan-form-group" style="width: 200px;">
-                <label class="laporan-form-label" for="filterPreset">Periode Waktu</label>
-                <select id="filterPreset" name="preset" class="laporan-select">
-                    <option value="all" {{ $dateInfo['preset'] === 'all' ? 'selected' : '' }}>Semua Periode Transaksi</option>
-                    <option value="this_month" {{ $dateInfo['preset'] === 'this_month' ? 'selected' : '' }}>Bulan Ini</option>
-                    <option value="last_month" {{ $dateInfo['preset'] === 'last_month' ? 'selected' : '' }}>Bulan Lalu</option>
-                    <option value="this_quarter" {{ $dateInfo['preset'] === 'this_quarter' ? 'selected' : '' }}>Kuartal Ini</option>
-                    <option value="this_year" {{ $dateInfo['preset'] === 'this_year' ? 'selected' : '' }}>Tahun Ini</option>
-                    <option value="today" {{ $dateInfo['preset'] === 'today' ? 'selected' : '' }}>Hari Ini</option>
-                    <option value="yesterday" {{ $dateInfo['preset'] === 'yesterday' ? 'selected' : '' }}>Kemarin</option>
-                    <option value="this_week" {{ $dateInfo['preset'] === 'this_week' ? 'selected' : '' }}>Minggu Ini</option>
-                    <option value="custom" {{ $dateInfo['preset'] === 'custom' ? 'selected' : '' }}>Kustom Rentang Tanggal</option>
-                </select>
-            </div>
-
-            {{-- Custom Date Wrap --}}
-            <div id="customDateWrap" style="display: {{ $dateInfo['preset'] === 'custom' ? 'flex' : 'none' }}; gap: 0.5rem;">
-                <div class="laporan-form-group" style="width: 145px;">
-                    <label class="laporan-form-label">Dari Tanggal</label>
-                    <input type="date" name="start_date" value="{{ $dateInfo['start_date'] }}" class="laporan-input">
-                </div>
-                <div class="laporan-form-group" style="width: 145px;">
-                    <label class="laporan-form-label">Sampai Tanggal</label>
-                    <input type="date" name="end_date" value="{{ $dateInfo['end_date'] }}" class="laporan-input">
-                </div>
-            </div>
-
-            {{-- Saluran Penjualan --}}
-            <div class="laporan-form-group" style="width: 220px;">
-                <label class="laporan-form-label" for="filterChannel">Saluran Penjualan</label>
-                <select id="filterChannel" name="channel" class="laporan-select">
-                    <option value="ALL" {{ $channel === 'ALL' ? 'selected' : '' }}>Semua Saluran (PO + Non-PO)</option>
-                    <option value="PO" {{ $channel === 'PO' ? 'selected' : '' }}>Hanya PO Langganan (B2B)</option>
-                    <option value="DIRECT" {{ $channel === 'DIRECT' ? 'selected' : '' }}>Hanya Penjualan Langsung Pabrik</option>
-                </select>
-            </div>
-
-            {{-- Pencarian Kata Kunci --}}
-            <div class="laporan-form-group" style="flex: 2; min-width: 220px;">
-                <label class="laporan-form-label" for="search">Pencarian Cepat</label>
-                <input type="text" id="search" name="search" value="{{ $search }}" placeholder="No SO, No Faktur, Pelanggan..." class="laporan-input">
-            </div>
-
-            {{-- Tombol Submit & Reset --}}
-            <div style="display: flex; gap: 0.5rem;">
-                <button type="submit" class="btn btn-primary" style="height: 38px; padding: 0 1rem; font-size: 0.8125rem; font-weight: 700; background: #0284c7; border: 1.5px solid #0284c7; color: #ffffff; border-radius: 6px; cursor: pointer;">
-                    Filter Data
-                </button>
-                <a href="{{ route('penjualan.laporan.index') }}" class="btn btn-secondary" style="height: 38px; display: inline-flex; align-items: center; padding: 0 0.85rem; font-size: 0.8125rem; font-weight: 600; background: #f8fafc; border: 1.5px solid #cbd5e1; color: #475569; border-radius: 6px; text-decoration: none;">
-                    Reset
-                </a>
-            </div>
-        </form>
-    </div>
-
-    {{-- TAB NAVIGASI LAPORAN --}}
-    <div class="laporan-tabs-bar">
-        <a href="javascript:void(0)" onclick="switchLaporanTab('ringkasan')" class="laporan-tab-item {{ in_array($tab, ['ringkasan', 'produk']) ? 'active' : '' }}">
-            <span>Rekapitulasi Produk Terjual ({{ $salesByProduct->count() }})</span>
-        </a>
-        <a href="javascript:void(0)" onclick="switchLaporanTab('pelanggan')" class="laporan-tab-item {{ $tab === 'pelanggan' ? 'active' : '' }}">
-            <span>Rekapitulasi Pelanggan / Customer ({{ $salesByCustomer->count() }})</span>
-        </a>
-        <a href="javascript:void(0)" onclick="switchLaporanTab('transaksi')" class="laporan-tab-item {{ $tab === 'transaksi' ? 'active' : '' }}">
-            <span>Buku Transaksi Lengkap ({{ $transactions->total() }})</span>
-        </a>
-    </div>
-
-    {{-- KONTEN TAB 1: REKAPITULASI PRODUK TERJUAL --}}
-    @if (in_array($tab, ['ringkasan', 'produk']))
-        <div class="laporan-table-card">
-            <div class="laporan-table-header">
+    {{-- 2 DIAGRAM ANALITIK RINGKAS (TREN OMZET + KOMPOSISI SALURAN) --}}
+    <div class="lap-charts-grid">
+        {{-- CHART 1: TREN OMZET PENJUALAN --}}
+        <div class="lap-chart-card">
+            <div class="lap-chart-header">
                 <div>
-                    <h3 class="laporan-table-title">Daftar Penjualan Berdasarkan Varian Produk</h3>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Diurutkan berdasarkan total omzet tertinggi untuk periode {{ $dateInfo['label'] }}</div>
+                    <h2 class="lap-chart-title">Tren Omzet Penjualan</h2>
+                    <div class="lap-chart-subtitle">Pergerakan nilai penjualan per periode ({{ $dateInfo['label'] }})</div>
                 </div>
+                <span class="lap-chart-pill">Skala: {{ $trendChart['granularity'] }}</span>
             </div>
-            <div style="overflow-x: auto;">
-                <table class="laporan-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 40px; text-align: center;">No</th>
-                            <th style="min-width: 130px;">Kode Produk</th>
-                            <th style="min-width: 240px;">Nama Produk Barang Jadi</th>
-                            <th style="min-width: 110px;">Kategori</th>
-                            <th style="min-width: 110px; text-align: right;">Qty Terjual</th>
-                            <th style="min-width: 125px; text-align: right;">Rata-rata Harga</th>
-                            <th style="min-width: 145px; text-align: right;">Total Nilai Omzet</th>
-                            <th style="min-width: 110px; text-align: right;">Pangsa Omzet</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($salesByProduct as $idx => $item)
-                            <tr>
-                                <td style="text-align: center; color: #64748b; font-size: 0.85rem;">{{ $idx + 1 }}</td>
-                                <td style="font-weight: 600; color: #475569; font-size: 0.825rem;">{{ $item->barang_cd }}</td>
-                                <td>
-                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.875rem;">{{ $item->barang_nm }}</div>
-                                    <div style="font-size: 0.725rem; color: #64748b;">Diproses dalam {{ $item->frekuensi_pesanan }} transaksi</div>
-                                </td>
-                                <td>
-                                    <span class="badge" style="background: #f1f5f9; color: #475569; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px; border: 1px solid #e2e8f0;">
-                                        {{ $item->jenis_barang_nm }}
-                                    </span>
-                                </td>
-                                <td style="text-align: right; font-weight: 700; color: #0f172a;">
-                                    {{ number_format((float) $item->total_qty, 0) }} <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">{{ $item->satuan_nm }}</span>
-                                </td>
-                                <td style="text-align: right; color: #334155; font-size: 0.825rem;">
-                                    Rp {{ number_format((float) $item->avg_harga, 0, ',', '.') }}
-                                </td>
-                                <td style="text-align: right; font-weight: 800; color: #0284c7; font-size: 0.875rem;">
-                                    Rp {{ number_format((float) $item->total_omzet, 0, ',', '.') }}
-                                </td>
-                                <td style="text-align: right; font-weight: 700; font-size: 0.825rem; color: #0f172a;">
-                                    {{ $item->kontribusi_pct }}%
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                                    Tidak ada data transaksi penjualan pada periode ini. Gunakan filter periode <strong>"Semua Periode Transaksi"</strong> atau <strong>"Bulan Lalu"</strong> di atas.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                    @if ($salesByProduct->count() > 0)
-                        <tfoot>
-                            <tr style="background: #f8fafc; font-weight: 800; border-top: 2px solid #e2e8f0;">
-                                <td colspan="4" style="text-align: right; padding: 0.75rem 1rem;">TOTAL:</td>
-                                <td style="text-align: right; padding: 0.75rem 1rem;">{{ number_format($salesByProduct->sum('total_qty'), 0) }} Unit</td>
-                                <td></td>
-                                <td style="text-align: right; padding: 0.75rem 1rem; color: #0284c7;">Rp {{ number_format($salesByProduct->sum('total_omzet'), 0, ',', '.') }}</td>
-                                <td style="text-align: right; padding: 0.75rem 1rem;">100.0%</td>
-                            </tr>
-                        </tfoot>
-                    @endif
-                </table>
+            <div class="lap-chart-canvas-wrap">
+                @if (count($trendChart['labels']) > 0)
+                    <canvas id="lapTrendChart"></canvas>
+                @else
+                    <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.8125rem;">
+                        Belum ada data penjualan pada periode ini.
+                    </div>
+                @endif
             </div>
         </div>
-    @endif
 
-    {{-- KONTEN TAB 2: REKAPITULASI PELANGGAN --}}
-    @if ($tab === 'pelanggan')
-        <div class="laporan-table-card">
-            <div class="laporan-table-header">
+        {{-- CHART 2: KOMPOSISI OMZET PER SALURAN --}}
+        <div class="lap-chart-card">
+            <div class="lap-chart-header">
                 <div>
-                    <h3 class="laporan-table-title">Daftar Kontribusi Pembelian Pelanggan (Customer)</h3>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Diurutkan berdasarkan nilai transaksi tertinggi</div>
+                    <h2 class="lap-chart-title">Komposisi per Saluran</h2>
+                    <div class="lap-chart-subtitle">Proporsi kontribusi 3 jalur penjualan</div>
                 </div>
+                <span class="lap-chart-pill">3 Saluran</span>
             </div>
-            <div style="overflow-x: auto;">
-                <table class="laporan-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 40px; text-align: center;">No</th>
-                            <th style="min-width: 130px;">Kode Customer</th>
-                            <th style="min-width: 240px;">Nama Pelanggan</th>
-                            <th style="min-width: 110px;">Klasifikasi</th>
-                            <th style="min-width: 100px; text-align: center;">Jumlah Transaksi</th>
-                            <th style="min-width: 155px; text-align: right;">Total Nilai Pembelian</th>
-                            <th style="min-width: 145px; text-align: right;">Sisa Piutang Berjalan</th>
-                            <th style="min-width: 110px; text-align: right;">Pangsa Omzet</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($salesByCustomer as $idx => $cust)
-                            <tr>
-                                <td style="text-align: center; color: #64748b; font-size: 0.85rem;">{{ $idx + 1 }}</td>
-                                <td style="font-weight: 600; color: #475569; font-size: 0.825rem;">{{ $cust->customer_cd }}</td>
-                                <td>
-                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.875rem;">{{ $cust->customer_nm }}</div>
-                                </td>
-                                <td>
-                                    <span class="badge" style="background: #eff6ff; color: #1d4ed8; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px; border: 1px solid #bfdbfe;">
-                                        {{ $cust->klasifikasi }}
-                                    </span>
-                                </td>
-                                <td style="text-align: center; font-weight: 600; color: #334155;">
-                                    {{ $cust->total_transaksi }} transaksi
-                                </td>
-                                <td style="text-align: right; font-weight: 800; color: #0f172a; font-size: 0.875rem;">
-                                    Rp {{ number_format((float) $cust->total_omzet, 0, ',', '.') }}
-                                </td>
-                                <td style="text-align: right; font-weight: 700; font-size: 0.825rem; color: {{ (float) $cust->total_sisa_piutang > 0 ? '#b91c1c' : '#059669' }};">
-                                    {{ (float) $cust->total_sisa_piutang > 0 ? 'Rp ' . number_format((float) $cust->total_sisa_piutang, 0, ',', '.') : '✓ Lunas' }}
-                                </td>
-                                <td style="text-align: right; font-weight: 700; font-size: 0.825rem; color: #0f172a;">
-                                    {{ $cust->kontribusi_pct }}%
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                                    Tidak ada data transaksi pelanggan pada periode ini.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    @endif
-
-    {{-- KONTEN TAB 3: BUKU TRANSAKSI GABUNGAN --}}
-    @if ($tab === 'transaksi')
-        <div class="laporan-table-card">
-            <div class="laporan-table-header">
-                <div>
-                    <h3 class="laporan-table-title">Daftar Seluruh Transaksi Penjualan Riil</h3>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Menampilkan pesanan PO langganan dan penjualan langsung pabrik</div>
+            @if ($metrics['total_omzet'] > 0)
+                <div class="lap-donut-layout">
+                    <div class="lap-donut-canvas-box">
+                        <canvas id="lapChannelChart"></canvas>
+                    </div>
+                    <div class="lap-donut-legend">
+                        <div class="lap-legend-item">
+                            <div class="lap-legend-left">
+                                <span class="lap-legend-dot" style="background: #0f172a;"></span>
+                                <span class="lap-legend-name">PO Langganan</span>
+                            </div>
+                            <div class="lap-legend-right">
+                                <div class="lap-legend-val">Rp {{ number_format($metrics['po_omzet'], 0, ',', '.') }}</div>
+                                <div class="lap-legend-pct">{{ $metrics['po_pct'] }}% ({{ $metrics['po_count'] }})</div>
+                            </div>
+                        </div>
+                        <div class="lap-legend-item">
+                            <div class="lap-legend-left">
+                                <span class="lap-legend-dot" style="background: #059669;"></span>
+                                <span class="lap-legend-name">Penjualan Langsung</span>
+                            </div>
+                            <div class="lap-legend-right">
+                                <div class="lap-legend-val">Rp {{ number_format($metrics['direct_omzet'], 0, ',', '.') }}</div>
+                                <div class="lap-legend-pct">{{ $metrics['direct_pct'] }}% ({{ $metrics['direct_count'] }})</div>
+                            </div>
+                        </div>
+                        <div class="lap-legend-item">
+                            <div class="lap-legend-left">
+                                <span class="lap-legend-dot" style="background: #64748b;"></span>
+                                <span class="lap-legend-name">Bahan Penolong &amp; Bumbu</span>
+                            </div>
+                            <div class="lap-legend-right">
+                                <div class="lap-legend-val">Rp {{ number_format($metrics['bp_omzet'] ?? 0, 0, ',', '.') }}</div>
+                                <div class="lap-legend-pct">{{ $metrics['bp_pct'] ?? 0 }}% ({{ $metrics['bp_count'] ?? 0 }})</div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div style="overflow-x: auto;">
-                <table class="laporan-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 40px; text-align: center;">No</th>
-                            <th style="min-width: 140px;">No Transaksi</th>
-                            <th style="min-width: 120px;">Saluran</th>
-                            <th style="min-width: 95px;">Tanggal</th>
-                            <th style="min-width: 200px;">Pelanggan</th>
-                            <th style="min-width: 140px;">Dokumen Terkait</th>
-                            <th style="min-width: 130px; text-align: right;">Total Nilai</th>
-                            <th style="min-width: 125px; text-align: center;">Status Pembayaran</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($transactions as $idx => $trx)
-                            @php
-                                $isDirect = ($trx->customer_po_no === 'PENJUALAN LANGSUNG' || str_starts_with($trx->so_no, 'DIR-'));
-                                $fakturItem = $trx->faktur;
-                            @endphp
-                            <tr>
-                                <td style="text-align: center; color: #64748b; font-size: 0.85rem;">
-                                    {{ $transactions->firstItem() + $idx }}
-                                </td>
-                                <td>
-                                    <a href="{{ $isDirect ? route('penjualan.langsung.show', $trx->so_id) : route('penjualan.so.show', $trx->so_id) }}" style="font-weight: 700; color: #0284c7; text-decoration: none; font-size: 0.875rem;">
-                                        {{ $trx->so_no }}
-                                    </a>
-                                </td>
-                                <td>
-                                    @if ($isDirect)
-                                        <span class="badge" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 700; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px;">
-                                            Langsung Pabrik
-                                        </span>
-                                    @else
-                                        <span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 700; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px;">
-                                            PO Langganan
-                                        </span>
-                                    @endif
-                                </td>
-                                <td style="font-size: 0.825rem; color: #334155; font-weight: 600;">
-                                    {{ \Carbon\Carbon::parse($trx->so_tgl)->format('d/m/Y') }}
-                                </td>
-                                <td>
-                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.85rem;">{{ $trx->customer?->customer_nm ?? '-' }}</div>
-                                    @if($trx->customer?->customer_cd)
-                                        <div style="font-size: 0.725rem; color: #64748b;">{{ $trx->customer->customer_cd }}</div>
-                                    @endif
-                                </td>
-                                <td style="font-size: 0.75rem; color: #475569;">
-                                    @if($fakturItem)
-                                        <div><span style="color:#64748b;">Faktur:</span> <strong>{{ $fakturItem->faktur_no }}</strong></div>
-                                    @elseif($trx->faktur_no)
-                                        <div><span style="color:#64748b;">Faktur:</span> <strong>{{ $trx->faktur_no }}</strong></div>
-                                    @endif
-                                    @if($trx->surat_jalan_no)
-                                        <div><span style="color:#64748b;">SJ:</span> {{ $trx->surat_jalan_no }}</div>
-                                    @endif
-                                    @if(!$fakturItem && !$trx->faktur_no && !$trx->surat_jalan_no)
-                                        <span style="color:#94a3b8; font-style:italic;">-</span>
-                                    @endif
-                                </td>
-                                <td style="text-align: right; font-weight: 800; color: #0f172a; font-size: 0.875rem;">
-                                    Rp {{ number_format((float) $trx->total_tagihan, 0, ',', '.') }}
-                                </td>
-                                <td style="text-align: center;">
-                                    @if ($isDirect || ($fakturItem && $fakturItem->status_pembayaran === 'LUNAS'))
-                                        <span class="badge" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 700; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px;">
-                                            ✓ Lunas
-                                        </span>
-                                    @elseif ($fakturItem && (float)$fakturItem->sisa_piutang > 0)
-                                        <span class="badge" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px;">
-                                            Piutang (Tempo)
-                                        </span>
-                                    @else
-                                        <span class="badge" style="background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; font-weight: 500; font-size: 0.725rem; padding: 2px 7px; border-radius: 4px;">
-                                            Belum Ditagih
-                                        </span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                                    Tidak ada transaksi yang sesuai dengan kriteria filter.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($transactions->hasPages())
-                <div style="padding: 1rem 1.25rem; border-top: 1px solid #f1f5f9;">
-                    {{ $transactions->withQueryString()->links() }}
+            @else
+                <div style="height: 225px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.8125rem;">
+                    Belum ada komposisi saluran pada periode ini.
                 </div>
             @endif
         </div>
-    @endif
+    </div>
+
+    {{-- MAIN UNIFIED CARD: TAB SWITCHER + SMART LIVE SEARCH + FILTER KONTEKSTUAL + TABEL + PAGINATION --}}
+    <div class="lap-main-card">
+        <div class="lap-control-bar">
+            {{-- Row 1: Segmented Pill Tabs & Total Counter --}}
+            <div class="lap-tabs-row">
+                <div class="lap-switcher-pills">
+                    <button type="button"
+                            onclick="switchLaporanTab('ringkasan')"
+                            class="lap-switcher-tab {{ $activeTab === 'ringkasan' ? 'active' : '' }}">
+                        <span>Rekap Produk</span>
+                        <span class="lap-switcher-badge">{{ number_format($salesByProduct->total(), 0, ',', '.') }}</span>
+                    </button>
+
+                    <button type="button"
+                            onclick="switchLaporanTab('pelanggan')"
+                            class="lap-switcher-tab {{ $activeTab === 'pelanggan' ? 'active' : '' }}">
+                        <span>Rekap Pelanggan</span>
+                        <span class="lap-switcher-badge">{{ number_format($salesByCustomer->total(), 0, ',', '.') }}</span>
+                    </button>
+
+                    <button type="button"
+                            onclick="switchLaporanTab('transaksi')"
+                            class="lap-switcher-tab {{ $activeTab === 'transaksi' ? 'active' : '' }}">
+                        <span>Buku Transaksi</span>
+                        <span class="lap-switcher-badge">{{ number_format($transactions->total(), 0, ',', '.') }}</span>
+                    </button>
+                </div>
+
+                <div class="lap-total-badge">
+                    Total: <strong id="lapTotalCountValue">{{ number_format($activeTotalCount, 0, ',', '.') }}</strong> {{ $activeTotalUnit }}
+                </div>
+            </div>
+
+            {{-- Row 2: Pencarian & Filter Kontekstual Tabel (Smart Live Search) --}}
+            <form id="lapFilterForm" method="GET" action="{{ route('penjualan.laporan.index') }}" class="lap-filter-form">
+                <input type="hidden" name="tab" id="lapActiveTabInput" value="{{ $activeTab }}">
+
+                <div class="lap-search-wrapper">
+                    <span class="lap-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                    <input type="text" id="lapSearchInput" name="search" value="{{ $search }}" autocomplete="off"
+                           placeholder="{{ $activeTab === 'ringkasan' ? 'Cari kode atau nama produk...' : ($activeTab === 'pelanggan' ? 'Cari kode atau nama pelanggan...' : 'Cari No. SO, No. Faktur, SJ, atau pelanggan...') }}"
+                           class="lap-search-input">
+                </div>
+
+                {{-- Filter Kontekstual per Tab --}}
+                @if ($activeTab === 'ringkasan')
+                    <select id="filterKategori" name="kategori" class="lap-select-control" aria-label="Kategori Produk">
+                        <option value="">Semua Kategori</option>
+                        @foreach ($availableCategories as $kat)
+                            <option value="{{ $kat }}" {{ $kategori === $kat ? 'selected' : '' }}>{{ $kat }}</option>
+                        @endforeach
+                    </select>
+                @elseif ($activeTab === 'pelanggan')
+                    <select id="filterKlasifikasi" name="klasifikasi" class="lap-select-control" aria-label="Klasifikasi Customer">
+                        <option value="">Semua Klasifikasi</option>
+                        @foreach ($availableClassifications as $klas)
+                            <option value="{{ $klas }}" {{ $klasifikasi === $klas ? 'selected' : '' }}>{{ $klas }}</option>
+                        @endforeach
+                    </select>
+                @elseif ($activeTab === 'transaksi')
+                    <select id="filterPaymentStatus" name="payment_status" class="lap-select-control" aria-label="Status Pembayaran">
+                        <option value="">Semua Status</option>
+                        <option value="LUNAS" {{ $paymentStatus === 'LUNAS' ? 'selected' : '' }}>Lunas</option>
+                        <option value="PIUTANG" {{ $paymentStatus === 'PIUTANG' ? 'selected' : '' }}>Piutang</option>
+                        <option value="TAK_TERTAGIH" {{ $paymentStatus === 'TAK_TERTAGIH' ? 'selected' : '' }}>Tak Tertagih</option>
+                        <option value="BELUM_DITAGIH" {{ $paymentStatus === 'BELUM_DITAGIH' ? 'selected' : '' }}>Belum Ditagih</option>
+                    </select>
+                @endif
+
+                <button type="button" id="btnResetLapTableFilter" class="btn-lap-reset">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Reset</span>
+                </button>
+            </form>
+        </div>
+
+        {{-- KONTEN TABEL DINAMIS --}}
+        <div id="lapTableContainer">
+
+            {{-- TAB 1: REKAPITULASI PRODUK TERJUAL --}}
+            @if ($activeTab === 'ringkasan')
+                <div style="overflow-x: auto;">
+                    <table class="laporan-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px; text-align: center;">No.</th>
+                                <th style="min-width: 120px;">Kode Produk</th>
+                                <th style="min-width: 240px;">Nama Produk</th>
+                                <th style="min-width: 120px;">Kategori</th>
+                                <th style="min-width: 115px; text-align: right;">Qty Terjual</th>
+                                <th style="min-width: 125px; text-align: right;">Rata-rata Harga</th>
+                                <th style="min-width: 145px; text-align: right;">Total Nilai Omzet</th>
+                                <th style="min-width: 105px; text-align: right;">Pangsa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($salesByProduct as $idx => $item)
+                                <tr>
+                                    <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByProduct->firstItem() + $idx }}</td>
+                                    <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem;">{{ $item->barang_cd }}</td>
+                                    <td>
+                                        <div style="font-weight: 700; color: #0f172a;">{{ $item->barang_nm }}</div>
+                                        <div style="font-size: 0.725rem; color: #64748b;">{{ $item->frekuensi_pesanan }} transaksi</div>
+                                    </td>
+                                    <td>
+                                        <span class="lap-badge lap-badge-slate">{{ $item->jenis_barang_nm }}</span>
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                        {{ number_format((float) $item->total_qty, 0, ',', '.') }}
+                                        <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">{{ $item->satuan_nm }}</span>
+                                    </td>
+                                    <td style="text-align: right; color: #334155; font-variant-numeric: tabular-nums;">
+                                        Rp {{ number_format((float) $item->avg_harga, 0, ',', '.') }}
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                        Rp {{ number_format((float) $item->total_omzet, 0, ',', '.') }}
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums;">
+                                        {{ $item->kontribusi_pct }}%
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                                        Tidak ada data produk terjual pada periode &amp; filter ini.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                        @if ($salesByProduct->total() > 0)
+                            <tfoot>
+                                <tr style="background: #f8fafc; font-weight: 700; border-top: 1.5px solid #e2e8f0;">
+                                    <td colspan="4" style="text-align: right; padding: 0.8rem 1rem; color: #475569;">TOTAL KESELURUHAN:</td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">{{ number_format($productTotals['qty'], 0, ',', '.') }} Unit</td>
+                                    <td></td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">Rp {{ number_format($productTotals['omzet'], 0, ',', '.') }}</td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a;">100.0%</td>
+                                </tr>
+                            </tfoot>
+                        @endif
+                    </table>
+                </div>
+
+                @include('penjualan.partials.pagination-modern', [
+                    'paginator' => $salesByProduct,
+                    'unit' => 'produk',
+                ])
+            @endif
+
+            {{-- TAB 2: REKAPITULASI PELANGGAN --}}
+            @if ($activeTab === 'pelanggan')
+                <div style="overflow-x: auto;">
+                    <table class="laporan-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px; text-align: center;">No.</th>
+                                <th style="min-width: 120px;">Kode Customer</th>
+                                <th style="min-width: 230px;">Nama Pelanggan</th>
+                                <th style="min-width: 110px;">Klasifikasi</th>
+                                <th style="min-width: 110px; text-align: center;">Transaksi</th>
+                                <th style="min-width: 150px; text-align: right;">Total Pembelian</th>
+                                <th style="min-width: 145px; text-align: right;">Sisa Piutang</th>
+                                <th style="min-width: 105px; text-align: right;">Pangsa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($salesByCustomer as $idx => $cust)
+                                @php
+                                    $katBadgeClass = strtoupper((string) $cust->klasifikasi) === 'IFM' ? 'lap-badge-dark' : 'lap-badge-slate';
+                                @endphp
+                                <tr>
+                                    <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByCustomer->firstItem() + $idx }}</td>
+                                    <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem;">{{ $cust->customer_cd }}</td>
+                                    <td style="font-weight: 700; color: #0f172a;">{{ $cust->customer_nm }}</td>
+                                    <td>
+                                        <span class="lap-badge {{ $katBadgeClass }}">{{ $cust->klasifikasi }}</span>
+                                    </td>
+                                    <td style="text-align: center; font-weight: 600; color: #334155;">
+                                        {{ number_format($cust->total_transaksi, 0, ',', '.') }} transaksi
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                        Rp {{ number_format((float) $cust->total_omzet, 0, ',', '.') }}
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ (float) $cust->total_sisa_piutang > 0 ? '#b45309' : '#047857' }};">
+                                        {{ (float) $cust->total_sisa_piutang > 0 ? 'Rp ' . number_format((float) $cust->total_sisa_piutang, 0, ',', '.') : 'Lunas' }}
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums;">
+                                        {{ $cust->kontribusi_pct }}%
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                                        Tidak ada data transaksi pelanggan pada periode &amp; filter ini.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                        @if ($salesByCustomer->total() > 0)
+                            <tfoot>
+                                <tr style="background: #f8fafc; font-weight: 700; border-top: 1.5px solid #e2e8f0;">
+                                    <td colspan="4" style="text-align: right; padding: 0.8rem 1rem; color: #475569;">TOTAL KESELURUHAN:</td>
+                                    <td style="text-align: center; padding: 0.8rem 1rem; color: #0f172a;">{{ number_format($customerTotals['transaksi'], 0, ',', '.') }} transaksi</td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">Rp {{ number_format($customerTotals['omzet'], 0, ',', '.') }}</td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: {{ $customerTotals['piutang'] > 0 ? '#b45309' : '#047857' }}; font-variant-numeric: tabular-nums;">Rp {{ number_format($customerTotals['piutang'], 0, ',', '.') }}</td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a;">100.0%</td>
+                                </tr>
+                            </tfoot>
+                        @endif
+                    </table>
+                </div>
+
+                @include('penjualan.partials.pagination-modern', [
+                    'paginator' => $salesByCustomer,
+                    'unit' => 'pelanggan',
+                ])
+            @endif
+
+            {{-- TAB 3: BUKU TRANSAKSI GABUNGAN --}}
+            @if ($activeTab === 'transaksi')
+                <div style="overflow-x: auto;">
+                    <table class="laporan-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px; text-align: center;">No.</th>
+                                <th style="min-width: 150px;">No. Transaksi</th>
+                                <th style="min-width: 145px;">Saluran</th>
+                                <th style="min-width: 95px;">Tanggal</th>
+                                <th style="min-width: 200px;">Pelanggan</th>
+                                <th style="min-width: 150px;">Dokumen Terkait</th>
+                                <th style="min-width: 130px; text-align: right;">Total Nilai</th>
+                                <th style="min-width: 125px; text-align: center;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($transactions as $idx => $trx)
+                                @php
+                                    $soNoUpper = strtoupper((string) ($trx->so_no ?? ''));
+                                    $custPoUpper = strtoupper((string) ($trx->customer_po_no ?? ''));
+                                    $isBp = str_contains($soNoUpper, '/JBP/') || str_starts_with($soNoUpper, 'PBP-') || str_starts_with($custPoUpper, 'PENJUALAN BAHAN PENOLONG');
+                                    $isDirect = !$isBp && (str_contains($soNoUpper, '/PJL/') || str_starts_with($soNoUpper, 'DIR-') || str_starts_with($custPoUpper, 'PENJUALAN LANGSUNG'));
+                                    $detailUrl = $isBp
+                                        ? route('penjualan.bahan-penolong.show', $trx->so_id)
+                                        : ($isDirect ? route('penjualan.langsung.show', $trx->so_id) : route('penjualan.so.show', $trx->so_id));
+                                    $fakturItem = $trx->faktur;
+                                @endphp
+                                <tr>
+                                    <td style="text-align: center; color: #94a3b8; font-weight: 600;">
+                                        {{ $transactions->firstItem() + $idx }}
+                                    </td>
+                                    <td style="white-space: nowrap;">
+                                        <a href="{{ $detailUrl }}" style="font-weight: 700; color: #0f172a; font-family: monospace; font-size: 0.825rem; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+                                            {{ $trx->so_no }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        @if ($isBp)
+                                            <span class="lap-badge lap-badge-slate">Bahan Penolong</span>
+                                        @elseif ($isDirect)
+                                            <span class="lap-badge lap-badge-emerald">Penjualan Langsung</span>
+                                        @else
+                                            <span class="lap-badge lap-badge-dark">PO Langganan</span>
+                                        @endif
+                                    </td>
+                                    <td style="color: #334155; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                                        {{ \Carbon\Carbon::parse($trx->so_tgl)->format('d/m/Y') }}
+                                    </td>
+                                    <td>
+                                        <div style="font-weight: 700; color: #0f172a;">{{ $trx->customer?->customer_nm ?? 'Pelanggan Umum' }}</div>
+                                        @if ($trx->customer?->customer_cd)
+                                            <div style="font-size: 0.725rem; color: #64748b;">{{ $trx->customer->customer_cd }}</div>
+                                        @endif
+                                    </td>
+                                    <td style="font-size: 0.75rem; color: #475569;">
+                                        @if (!$isBp && !$isDirect && $fakturItem)
+                                            <div><span style="color:#64748b;">Faktur:</span> <strong>{{ $fakturItem->faktur_no }}</strong></div>
+                                        @elseif (!$isBp && !$isDirect && $trx->faktur_no)
+                                            <div><span style="color:#64748b;">Faktur:</span> <strong>{{ $trx->faktur_no }}</strong></div>
+                                        @endif
+                                        @if (!$isBp && !$isDirect && $trx->surat_jalan_no)
+                                            <div><span style="color:#64748b;">SJ:</span> {{ $trx->surat_jalan_no }}</div>
+                                        @endif
+                                        @if ($isBp || $isDirect)
+                                            <span style="color: #64748b;">Nota Kontan</span>
+                                        @elseif (!$fakturItem && !$trx->faktur_no && !$trx->surat_jalan_no)
+                                            <span style="color: #94a3b8;">-</span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                                        Rp {{ number_format((float) $trx->total_tagihan, 0, ',', '.') }}
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if ($isDirect || $isBp || ($fakturItem && $fakturItem->status_pembayaran === 'LUNAS'))
+                                            <span class="lap-badge lap-badge-emerald">Lunas</span>
+                                        @elseif ($fakturItem && $fakturItem->status_pembayaran === 'TAK_TERTAGIH')
+                                            <span class="lap-badge lap-badge-danger">Tak Tertagih</span>
+                                        @elseif ($fakturItem && (float) $fakturItem->sisa_piutang > 0)
+                                            <span class="lap-badge lap-badge-amber">Piutang</span>
+                                        @else
+                                            <span class="lap-badge lap-badge-slate">Belum Ditagih</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                                        Tidak ada transaksi yang sesuai dengan kriteria filter.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                @include('penjualan.partials.pagination-modern', [
+                    'paginator' => $transactions,
+                    'unit' => 'transaksi',
+                ])
+            @endif
+
+        </div>
+    </div>
 
 </div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/penjualan/laporan/laporan-index.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        window.lapChartData = {
+            trend: @json($trendChart),
+            channels: {
+                po: {{ (float) ($metrics['po_omzet'] ?? 0) }},
+                direct: {{ (float) ($metrics['direct_omzet'] ?? 0) }},
+                bp: {{ (float) ($metrics['bp_omzet'] ?? 0) }}
+            }
+        };
+    </script>
+    <script src="{{ asset('js/penjualan/laporan/laporan-index.js') }}?v={{ filemtime(public_path('js/penjualan/laporan/laporan-index.js')) }}"></script>
 @endpush

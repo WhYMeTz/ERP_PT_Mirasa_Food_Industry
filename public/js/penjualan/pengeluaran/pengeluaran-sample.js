@@ -21,26 +21,123 @@ document.addEventListener('DOMContentLoaded', function () {
         addSampleRow();
     }
 
+    function clearSampleErr(el) {
+        if (!el) return;
+        el.classList.remove('po-input-error');
+        const next = el.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applySampleErr(el, msg) {
+        if (!el) return;
+        el.classList.add('po-input-error');
+        let msgEl = el.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            el.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = msg;
+        const clearHandler = function () {
+            clearSampleErr(el);
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
+    let sampleSubmitConfirmed = false;
     if (form) {
         form.addEventListener('submit', function (e) {
-            const rows = document.querySelectorAll('.sample-item-row');
-            if (rows.length === 0) {
-                e.preventDefault();
-                alert('Pilih minimal satu produk jadi untuk dikeluarkan.');
-                return false;
-            }
+            if (sampleSubmitConfirmed) return true;
 
-            let valid = false;
-            rows.forEach(row => {
-                const qtyInput = row.querySelector('.sample-qty-input');
-                if (qtyInput && parseFloat(qtyInput.value) > 0) {
-                    valid = true;
+            document.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            document.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+
+            const errors = [];
+            let firstErrEl = null;
+            const markErr = (el, msg) => {
+                if (el) {
+                    applySampleErr(el, msg);
+                    if (!firstErrEl) firstErrEl = el;
+                }
+                errors.push(msg);
+            };
+
+            form.querySelectorAll('[required]').forEach(el => {
+                if (el.closest('.sample-item-row')) return;
+                if (!el.value || !String(el.value).trim()) {
+                    const labelEl = el.id ? form.querySelector(`label[for="${el.id}"]`) : null;
+                    const labelTxt = labelEl ? labelEl.textContent.replace('*', '').trim() : 'Kolom wajib';
+                    markErr(el, `${labelTxt} wajib diisi.`);
                 }
             });
 
-            if (!valid) {
+            const rows = document.querySelectorAll('.sample-item-row');
+            if (rows.length === 0) {
+                errors.push('Pilih minimal 1 produk jadi untuk dikeluarkan.');
+            } else {
+                rows.forEach((row, idx) => {
+                    const num = idx + 1;
+                    const prodSel = row.querySelector('select[name*="[barang_id]"]');
+                    const qtyInp = row.querySelector('.sample-qty-input');
+                    const qtyVal = parseFloat(qtyInp?.value);
+                    const maxVal = parseFloat(qtyInp?.max);
+
+                    if (prodSel && !prodSel.value) {
+                        markErr(prodSel, `Baris #${num}: Produk jadi wajib dipilih.`);
+                    }
+                    if (qtyInp && (!qtyInp.value || isNaN(qtyVal) || qtyVal <= 0)) {
+                        markErr(qtyInp, `Baris #${num}: Kuantitas keluar harus lebih dari 0.`);
+                    } else if (qtyInp && !isNaN(maxVal) && maxVal > 0 && qtyVal > maxVal) {
+                        markErr(qtyInp, `Baris #${num}: Kuantitas melebihi stok tersedia (${maxVal}).`);
+                    }
+                });
+            }
+
+            if (errors.length > 0) {
                 e.preventDefault();
-                alert('Pastikan minimal ada 1 barang dengan kuantitas keluar lebih dari 0.');
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+                        items: errors,
+                        duration: 7000
+                    });
+                }
+                if (firstErrEl) {
+                    firstErrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { firstErrEl.focus(); } catch (err) {}
+                }
+                return false;
+            }
+
+            if (typeof window.openErpSubmitConfirm === 'function') {
+                e.preventDefault();
+                const penerimaTxt = form.querySelector('[name="penerima_nm"]')?.value?.trim() || '-';
+                const keperluanTxt = form.querySelector('[name="keperluan_txt"]')?.value?.trim() || 'Sampel / Promosi';
+                const totalKarton = document.getElementById('totalSampleKartonText')?.textContent?.trim() || '0';
+
+                window.openErpSubmitConfirm({
+                    title: 'Konfirmasi Pengeluaran Sampel',
+                    subtitle: 'Stok Gudang FG akan otomatis dipotong (FEFO) tanpa membentuk piutang komersial.',
+                    confirmLabel: 'Ya, Catat & Potong Stok',
+                    summaryRows: [
+                        { label: 'Penerima / Mitra', value: penerimaTxt },
+                        { label: 'Keperluan', value: keperluanTxt },
+                        { label: 'Jumlah Baris Produk', value: `${rows.length} item` },
+                        { label: 'Total Kuantitas Keluar', value: `${totalKarton} Karton`, highlight: true },
+                    ],
+                    onConfirm: function () {
+                        sampleSubmitConfirmed = true;
+                        const btn = document.getElementById('btnSubmitSample');
+                        if (btn) btn.disabled = true;
+                        form.submit();
+                    }
+                });
                 return false;
             }
         });

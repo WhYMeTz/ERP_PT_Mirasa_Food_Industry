@@ -741,6 +741,7 @@ Route::middleware('auth')->group(function () {
         Route::prefix('laporan')->name('laporan.')->group(function () {
             Route::get('/', [LaporanPenjualanController::class, 'index'])->name('index');
             Route::get('/export-pdf', [LaporanPenjualanController::class, 'exportPdf'])->name('export-pdf');
+            Route::get('/export-excel', [LaporanPenjualanController::class, 'exportExcel'])->name('export-excel');
         });
     });
 

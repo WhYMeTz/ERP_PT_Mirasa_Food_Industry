@@ -89,14 +89,27 @@ window.switchSjTab = function(tabName) {
     const paneAntrean = document.getElementById('paneAntrean');
     const btnSj = document.getElementById('tabBtnSj');
     const btnAntrean = document.getElementById('tabBtnAntrean');
+    const antreanSearchBar = document.getElementById('sjAntreanSearchBar');
+    const sjFilterForm = document.getElementById('sjFilterForm');
+    const totalWrap = document.getElementById('sjTotalBadgeWrap');
+    const totalVal = document.getElementById('sjTotalCountValue');
+    const totalUnit = document.getElementById('sjTotalCountUnit');
 
     if (!paneSj || !paneAntrean) return;
 
     if (tabName === 'sj') {
         paneSj.style.display = 'block';
         paneAntrean.style.display = 'none';
+        if (antreanSearchBar) antreanSearchBar.style.display = 'none';
+        if (sjFilterForm) sjFilterForm.style.display = 'flex';
         if (btnSj) btnSj.classList.add('active');
         if (btnAntrean) btnAntrean.classList.remove('active');
+
+        if (totalWrap && totalVal && totalUnit) {
+            const sjCount = parseInt(totalWrap.dataset.sjCount || '0', 10);
+            totalVal.textContent = sjCount.toLocaleString('id-ID');
+            totalUnit.textContent = 'dokumen';
+        }
 
         // Update URL query string with ?tab=sj
         const url = new URL(window.location);
@@ -105,8 +118,16 @@ window.switchSjTab = function(tabName) {
     } else {
         paneSj.style.display = 'none';
         paneAntrean.style.display = 'block';
+        if (antreanSearchBar) antreanSearchBar.style.display = 'flex';
+        if (sjFilterForm) sjFilterForm.style.display = 'none';
         if (btnSj) btnSj.classList.remove('active');
         if (btnAntrean) btnAntrean.classList.add('active');
+
+        if (totalWrap && totalVal && totalUnit) {
+            const antreanCount = parseInt(totalWrap.dataset.antreanCount || '0', 10);
+            totalVal.textContent = antreanCount.toLocaleString('id-ID');
+            totalUnit.textContent = 'antrean';
+        }
 
         // Default tab is antrean, so remove tab parameter
         const url = new URL(window.location);
@@ -149,6 +170,8 @@ document.addEventListener('DOMContentLoaded', function () {
         activeController = new AbortController();
 
         const params = new URLSearchParams();
+        const currentPerPage = new URLSearchParams(window.location.search).get('per_page');
+        if (currentPerPage) params.set('per_page', currentPerPage);
         params.set('tab', 'sj');
         if (searchInput && searchInput.value.trim() !== '') params.set('search', searchInput.value.trim());
         if (statusSelect && statusSelect.value !== '') params.set('status', statusSelect.value);
@@ -172,10 +195,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (newCard) {
                     tableContainer.innerHTML = newCard.innerHTML;
                 }
-                const newBadge = doc.querySelector('#tabBtnSj .sj-tab-badge');
-                const curBadge = document.querySelector('#tabBtnSj .sj-tab-badge');
+                const newBadge = doc.getElementById('sjRiwayatTabBadge');
+                const curBadge = document.getElementById('sjRiwayatTabBadge');
                 if (newBadge && curBadge) {
                     curBadge.textContent = newBadge.textContent;
+                }
+                const newTotalWrap = doc.getElementById('sjTotalBadgeWrap');
+                const curTotalWrap = document.getElementById('sjTotalBadgeWrap');
+                const curTotalVal = document.getElementById('sjTotalCountValue');
+                if (newTotalWrap && curTotalWrap && curTotalVal) {
+                    const updatedSjCount = parseInt(newTotalWrap.dataset.sjCount || '0', 10);
+                    curTotalWrap.dataset.sjCount = String(updatedSjCount);
+                    curTotalVal.textContent = updatedSjCount.toLocaleString('id-ID');
                 }
             })
             .catch(err => {
@@ -209,6 +240,32 @@ document.addEventListener('DOMContentLoaded', function () {
             if (statusSelect) statusSelect.value = '';
             if (dateInput) dateInput.value = '';
             fetchFilteredTable();
+        });
+    }
+
+    // Live Client-Side Search untuk Tab Antrean Pengeluaran
+    const antreanSearchInput = document.getElementById('sjAntreanSearchInput');
+    const antreanTable = document.getElementById('sjAntreanTable');
+    if (antreanSearchInput && antreanTable) {
+        antreanSearchInput.addEventListener('input', function () {
+            const keyword = this.value.trim().toLowerCase();
+            const rows = antreanTable.querySelectorAll('tbody tr');
+            let visibleCount = 0;
+
+            rows.forEach(function (row) {
+                if (row.querySelector('td[colspan]')) return;
+                const text = row.textContent.toLowerCase();
+                const match = keyword === '' || text.includes(keyword);
+                row.style.display = match ? '' : 'none';
+                if (match) visibleCount++;
+            });
+
+            const totalVal = document.getElementById('sjTotalCountValue');
+            const totalWrap = document.getElementById('sjTotalBadgeWrap');
+            if (totalVal && totalWrap) {
+                totalWrap.dataset.antreanCount = String(visibleCount);
+                totalVal.textContent = visibleCount.toLocaleString('id-ID');
+            }
         });
     }
 });

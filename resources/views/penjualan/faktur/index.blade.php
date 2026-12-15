@@ -3,7 +3,8 @@
 @section('title', 'Penjualan - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/penjualan/faktur/faktur-index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-index.css') }}?v={{ file_exists(public_path('css/gudang/po/po-index.css')) ? filemtime(public_path('css/gudang/po/po-index.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/penjualan/faktur/faktur-index.css') }}?v={{ filemtime(public_path('css/penjualan/faktur/faktur-index.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/faktur/faktur-form.css') }}">
 @endpush
 
@@ -13,20 +14,21 @@
     {{-- HEADER HALAMAN FAKTUR --}}
     <div class="fk-header-row">
         <div>
+            <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Komersial &amp; Penjualan</div>
             <h1 class="fk-page-title">Faktur Penjualan &amp; Piutang Usaha</h1>
             <p class="fk-page-subtitle">
-                Monitoring status tagihan piutang customer (AR), pencatatan pembayaran pelunasan, dan rekonsiliasi faktur penjualan.
+                Monitoring status tagihan piutang customer (AR), pencatatan pembayaran pelunasan, dan rekonsiliasi faktur PO Penjualan.
             </p>
         </div>
     </div>
 
-    {{-- 4 KARTU METRIK KEUANGAN & PIUTANG --}}
+    {{-- 4 KARTU METRIK KEUANGAN & PIUTANG (MONOKROM OBSIDIAN SLATE) --}}
     <div class="fk-metrics-grid">
         {{-- KARTU 1: TOTAL FAKTUR --}}
         <div class="fk-metric-card">
             <div class="fk-metric-header">
                 <span class="fk-metric-title">Total Dokumen Faktur</span>
-                <div class="fk-metric-icon blue">
+                <div class="fk-metric-icon" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
             </div>
@@ -38,7 +40,7 @@
         <div class="fk-metric-card">
             <div class="fk-metric-header">
                 <span class="fk-metric-title">Total Tagihan (Omzet)</span>
-                <div class="fk-metric-icon emerald">
+                <div class="fk-metric-icon" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
             </div>
@@ -46,81 +48,114 @@
             <div class="fk-metric-subtext">Nilai bruto piutang penjualan</div>
         </div>
 
-        {{-- KARTU 3: SISA PIUTANG AKTIF --}}
-        <div class="fk-metric-card">
+        {{-- KARTU 3: SISA PIUTANG AKTIF (KLIK BUKA TAB MENUNGGU PELUNASAN) --}}
+        <div class="fk-metric-card" onclick="switchFakturTab('belum_lunas')" style="cursor: pointer;" title="Klik untuk melihat daftar faktur yang belum lunas">
             <div class="fk-metric-header">
                 <span class="fk-metric-title">Sisa Piutang Berjalan</span>
-                <div class="fk-metric-icon amber">
+                <div class="fk-metric-icon" style="background: #f1f5f9; color: #334155;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
             </div>
-            <div class="fk-metric-val" style="color: #b45309;">Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}</div>
-            <div class="fk-metric-subtext">Tagihan yang belum dilunasi customer</div>
+            <div class="fk-metric-val" style="color: #0f172a;">Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}</div>
+            <div class="fk-metric-subtext">Tagihan belum lunas &bull; Klik buka tab</div>
         </div>
 
-        {{-- KARTU 4: FAKTUR BELUM LUNAS --}}
-        <div class="fk-metric-card">
+        {{-- KARTU 4: FAKTUR BELUM LUNAS (HIGHLIGHT AMBER SAAT > 0, SELARAS PENGELUARAN BARANG) --}}
+        @php $hasUnpaid = ($metrics['count_belum_lunas'] ?? 0) > 0; @endphp
+        <div class="fk-metric-card" onclick="switchFakturTab('belum_lunas')"
+             style="cursor: pointer; {{ $hasUnpaid ? 'border-color: #f59e0b; background: #fffbeb;' : '' }}"
+             title="Klik untuk membuka Tab Menunggu Pelunasan">
             <div class="fk-metric-header">
-                <span class="fk-metric-title">Menunggu Pelunasan</span>
-                <div class="fk-metric-icon rose">
+                <span class="fk-metric-title" style="{{ $hasUnpaid ? 'color: #92400e;' : '' }}">Menunggu Pelunasan</span>
+                <div class="fk-metric-icon" style="{{ $hasUnpaid ? 'background: #fef3c7; color: #b45309;' : 'background: #f1f5f9; color: #334155;' }}">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
             </div>
-            <div class="fk-metric-val">{{ number_format($metrics['count_belum_lunas'], 0, ',', '.') }}</div>
-            <div class="fk-metric-subtext">{{ number_format($metrics['count_lunas'], 0, ',', '.') }} Faktur telah lunas</div>
+            <div class="fk-metric-val" style="{{ $hasUnpaid ? 'color: #b45309;' : '' }}">
+                {{ number_format($metrics['count_belum_lunas'], 0, ',', '.') }}
+                <span style="font-size: 0.85rem; font-weight: 600; color: {{ $hasUnpaid ? '#92400e' : '#64748b' }};">Faktur</span>
+            </div>
+            <div class="fk-metric-subtext" style="{{ $hasUnpaid ? 'color: #92400e;' : '' }}">
+                @if (($metrics['count_overdue'] ?? 0) > 0)
+                    <strong style="color: #dc2626;">{{ number_format($metrics['count_overdue'], 0, ',', '.') }} lewat jatuh tempo</strong> &bull;
+                @endif
+                {{ number_format($metrics['count_lunas'], 0, ',', '.') }} Faktur telah lunas
+            </div>
         </div>
     </div>
 
-    {{-- FILTER & SEARCH CARD --}}
-    <div class="fk-filter-card">
-        <form method="GET" action="{{ route('penjualan.faktur.index') }}" class="fk-filter-form">
-            {{-- Search Box --}}
-            <div class="fk-form-group" style="flex: 2; min-width: 220px;">
-                <label class="fk-form-label" for="search">Pencarian Cepat</label>
-                <input type="text" id="search" name="search" class="fk-input" 
-                       placeholder="No Faktur / No PO Customer / Customer / No SJ..." 
-                       value="{{ $search }}">
+    {{-- MAIN UNIFIED CARD: TAB SWITCHER + FILTER BAR + TABEL DATA (SELARAS PENERIMAAN GRN) --}}
+    @php $activeTab = $tab ?? 'belum_lunas'; @endphp
+    <div class="fk-main-card">
+        <div class="fk-control-bar">
+            {{-- Row 1: Tab Switcher & Total Counter --}}
+            <div class="fk-tabs-row">
+                <div class="fk-switcher-pills">
+                    <button type="button"
+                            id="fkTabBtnBelumLunas"
+                            onclick="switchFakturTab('belum_lunas')"
+                            class="fk-switcher-tab {{ $activeTab === 'belum_lunas' ? 'active' : '' }}">
+                        <span>Menunggu Pelunasan</span>
+                        @if (($metrics['count_belum_lunas'] ?? 0) > 0)
+                            <span class="fk-tab-badge">{{ number_format($metrics['count_belum_lunas'], 0, ',', '.') }}</span>
+                        @endif
+                    </button>
+
+                    <button type="button"
+                            id="fkTabBtnSemua"
+                            onclick="switchFakturTab('semua')"
+                            class="fk-switcher-tab {{ $activeTab === 'semua' ? 'active' : '' }}">
+                        <span>Semua Faktur</span>
+                        <span class="fk-tab-badge">{{ number_format($metrics['total_dokumen'], 0, ',', '.') }}</span>
+                    </button>
+                </div>
+
+                <div class="fk-total-badge">
+                    Total: <strong id="fkTotalCountValue">{{ number_format($fakturList->total(), 0, ',', '.') }}</strong> faktur
+                </div>
             </div>
 
-            {{-- Filter Status Pembayaran --}}
-            <div class="fk-form-group" style="flex: 1; min-width: 160px;">
-                <label class="fk-form-label" for="status">Status Pembayaran</label>
-                <select id="status" name="status" class="fk-select">
-                    <option value="">Semua Status</option>
-                    <option value="BELUM_LUNAS" {{ $status === 'BELUM_LUNAS' ? 'selected' : '' }}>Belum Lunas</option>
-                    <option value="SEBAGIAN" {{ $status === 'SEBAGIAN' ? 'selected' : '' }}>Sebagian</option>
-                    <option value="LUNAS" {{ $status === 'LUNAS' ? 'selected' : '' }}>Lunas</option>
-                    <option value="TAK_TERTAGIH" {{ $status === 'TAK_TERTAGIH' ? 'selected' : '' }}>Piutang Tak Tertagih</option>
-                    <option value="BATAL" {{ $status === 'BATAL' ? 'selected' : '' }}>Dibatalkan (Void)</option>
-                </select>
-            </div>
+            {{-- Row 2: Search & Filter Bar (Smart Live Search tanpa tombol Filter) --}}
+            <form id="fkFilterForm" method="GET" action="{{ route('penjualan.faktur.index') }}" class="fk-filter-form" onsubmit="return false;">
+                <input type="hidden" id="fkActiveTabInput" name="tab" value="{{ $activeTab }}">
 
-            {{-- Filter Tanggal --}}
-            <div class="fk-form-group" style="width: 140px;">
-                <label class="fk-form-label" for="date_from">Dari Tanggal</label>
-                <input type="date" id="date_from" name="date_from" class="fk-input" value="{{ $dateFrom }}">
-            </div>
-            <div class="fk-form-group" style="width: 140px;">
-                <label class="fk-form-label" for="date_to">Sampai Tanggal</label>
-                <input type="date" id="date_to" name="date_to" class="fk-input" value="{{ $dateTo }}">
-            </div>
+                <div class="fk-search-wrapper">
+                    <span class="fk-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                    <input type="text" id="search" name="search" class="fk-search-input" autocomplete="off"
+                           placeholder="Cari No. Faktur, No. PO, Customer, atau No. SJ..."
+                           value="{{ $search }}">
+                </div>
 
-            {{-- Submit Buttons --}}
-            <div style="display: flex; gap: 0.4rem;">
-                <button type="submit" class="btn btn-primary" style="height: 38px; padding: 0 0.95rem; font-size: 0.825rem; font-weight: 700; background: #059669; border-color: #047857;">
-                    Filter
+                <div class="fk-date-range-group">
+                    <input type="date" id="date_from" name="date_from" class="fk-date-input"
+                           title="Dari Tanggal Faktur" aria-label="Dari Tanggal Faktur" value="{{ $dateFrom }}">
+                    <span class="fk-date-sep">s/d</span>
+                    <input type="date" id="date_to" name="date_to" class="fk-date-input"
+                           title="Sampai Tanggal Faktur" aria-label="Sampai Tanggal Faktur" value="{{ $dateTo }}">
+                </div>
+
+                <div id="fkStatusFilterWrap" style="{{ $activeTab === 'belum_lunas' ? 'display: none;' : '' }}">
+                    <select id="status" name="status" class="fk-select-control" aria-label="Status Pembayaran">
+                        <option value="">Semua Status</option>
+                        <option value="BELUM_LUNAS" {{ $status === 'BELUM_LUNAS' ? 'selected' : '' }}>Belum Lunas</option>
+                        <option value="SEBAGIAN" {{ $status === 'SEBAGIAN' ? 'selected' : '' }}>Sebagian</option>
+                        <option value="LUNAS" {{ $status === 'LUNAS' ? 'selected' : '' }}>Lunas</option>
+                        <option value="TAK_TERTAGIH" {{ $status === 'TAK_TERTAGIH' ? 'selected' : '' }}>Piutang Tak Tertagih</option>
+                        <option value="BATAL" {{ $status === 'BATAL' ? 'selected' : '' }}>Dibatalkan (Void)</option>
+                    </select>
+                </div>
+
+                <button type="button" id="btnResetFkFilter" class="btn-fk-reset">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Reset</span>
                 </button>
-                @if ($search || $status || $dateFrom || $dateTo)
-                    <a href="{{ route('penjualan.faktur.index') }}" class="btn btn-secondary" style="height: 38px; padding: 0 0.75rem; font-size: 0.825rem; display: inline-flex; align-items: center;">
-                        Reset
-                    </a>
-                @endif
-            </div>
-        </form>
-    </div>
+            </form>
+        </div>
 
-    {{-- TABEL DATA FAKTUR PENJUALAN --}}
-    <div class="fk-table-card">
+        {{-- TABEL DATA FAKTUR PENJUALAN --}}
+        <div id="fkTableCardContainer" class="fk-table-card">
         <div class="fk-table-responsive">
             <table class="fk-table">
                 <thead>
@@ -176,7 +211,7 @@
                             {{-- 4. Referensi Surat Jalan & SO/PO --}}
                             <td>
                                 @if ($sj)
-                                    <a href="{{ route('penjualan.pengeluaran.show', $sj->pengeluaran_id) }}" class="fk-link-ref">
+                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" target="_blank" rel="noopener" title="Buka PDF Surat Jalan di tab baru" class="fk-link-ref">
                                         {{ $sj->pengeluaran_no }}
                                     </a>
                                 @else
@@ -184,7 +219,7 @@
                                 @endif
                                 <div class="fk-subtext">
                                     @if ($order)
-                                        <a href="{{ route('penjualan.so.show', $order->so_id) }}" class="fk-link-sub">SO: {{ $order->so_no }}</a>
+                                        <button type="button" onclick="openSoDetailModal({{ $order->so_id }})" title="Pratinjau Dokumen PO Penjualan" class="fk-link-sub" style="background: none; border: none; padding: 0; font-family: inherit; font-size: inherit; cursor: pointer;">SO: {{ $order->so_no }}</button>
                                     @endif
                                     @if ($faktur->customer_po_no)
                                         <span style="color: #cbd5e1;">&bull;</span>
@@ -301,69 +336,27 @@
                                 </button>
 
                                 <div id="{{ $menuId }}" class="action-dropdown-menu">
-                                    {{-- Lihat Detail --}}
+                                    {{-- 1. Lihat Detail Faktur --}}
                                     <a href="{{ route('penjualan.faktur.show', $faktur->faktur_id) }}" class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         <span>Lihat Faktur</span>
                                     </a>
 
-                                    {{-- Cetak Faktur PDF --}}
+                                    {{-- 2. Cetak Faktur PDF --}}
                                     <a href="{{ route('penjualan.faktur.export-pdf', $faktur->faktur_id) }}" target="_blank" class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                         <span>Cetak Faktur (PDF)</span>
                                     </a>
 
-                                    @if ($sj)
+                                    {{-- 3. Catat Pembayaran (BKM) jika masih ada sisa piutang aktif --}}
+                                    @if ($faktur->sisa_piutang > 0 && !in_array($faktur->status_pembayaran, ['BATAL', 'TAK_TERTAGIH']))
                                         <div class="action-dropdown-divider"></div>
-                                        <a href="{{ route('penjualan.pengeluaran.show', $sj->pengeluaran_id) }}" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                                            <span>Lihat Surat Jalan</span>
-                                        </a>
-                                    @endif
-
-                                    @if ($faktur->order)
-                                        <a href="{{ route('penjualan.so.show', $faktur->order->so_id) }}" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                            <span>Lihat PO Penjualan</span>
-                                        </a>
-
-                                        @if ($faktur->sisa_piutang > 0 && !in_array($faktur->status_pembayaran, ['BATAL', 'TAK_TERTAGIH']))
-                                            <button type="button" 
-                                                    class="action-dropdown-item" 
-                                                    style="color: #0284c7; font-weight: 600;"
-                                                    onclick="openFakturPaymentModal('{{ $faktur->faktur_id }}', '{{ $faktur->faktur_no }}', '{{ addslashes($customer?->customer_nm ?? 'Pelanggan Umum') }}', {{ (float) $faktur->total_tagihan }}, {{ (float) $faktur->sisa_piutang }})">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                                                <span>Catat Pembayaran (BKM)</span>
-                                            </button>
-
-                                            {{-- Opsi Tandai Tak Tertagih --}}
-                                            <button type="button" 
-                                                    class="action-dropdown-item" 
-                                                    style="color: #be123c;"
-                                                    onclick="openMacetModal('{{ $faktur->faktur_id }}', '{{ $faktur->faktur_no }}', '{{ addslashes($customer?->customer_nm ?? 'Pelanggan Umum') }}', {{ (float) $faktur->sisa_piutang }})">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                                                <span>Tandai Piutang Tak Tertagih</span>
-                                            </button>
-                                        @endif
-
-                                        {{-- Jika status Tak Tertagih, beri opsi pulihkan --}}
-                                        @if ($faktur->status_pembayaran === 'TAK_TERTAGIH')
-                                            <form method="POST" action="{{ route('penjualan.faktur.restore-macet', $faktur->faktur_id) }}" onsubmit="return confirm('Apakah Anda yakin ingin memulihkan Faktur {{ $faktur->faktur_no }} kembali ke daftar tagihan aktif?')" style="margin: 0;">
-                                                @csrf
-                                                <button type="submit" class="action-dropdown-item" style="color: #059669; width: 100%; text-align: left; background: none; border: none; cursor: pointer;">
-                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                                                    <span>Pulihkan ke Tagihan Aktif</span>
-                                                </button>
-                                            </form>
-                                        @endif
-                                    @endif
-
-                                    {{-- Void / Pembatalan --}}
-                                    @if ($faktur->status_pembayaran !== 'BATAL' && $faktur->total_dibayar <= 0)
-                                        <div class="action-dropdown-divider"></div>
-                                        <button type="button" class="action-dropdown-item danger-item" onclick="openVoidModal('{{ $faktur->faktur_id }}', '{{ $faktur->faktur_no }}')">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            <span>Batalkan (Void)</span>
+                                        <button type="button"
+                                                class="action-dropdown-item"
+                                                style="color: #0f172a; font-weight: 600;"
+                                                onclick="if(typeof closeAllActionDropdowns==='function') closeAllActionDropdowns(); openFakturPaymentModal('{{ $faktur->faktur_id }}', '{{ $faktur->faktur_no }}', '{{ addslashes($customer?->customer_nm ?? 'Pelanggan Umum') }}', {{ (float) $faktur->total_tagihan }}, {{ (float) $faktur->sisa_piutang }})">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                                            <span>Catat Pembayaran (BKM)</span>
                                         </button>
                                     @endif
                                 </div>
@@ -386,28 +379,25 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
-        @if ($fakturList->hasPages())
-            <div class="fk-pagination-wrapper">
-                <div style="font-size: 0.775rem; color: #64748b;">
-                    Menampilkan {{ $fakturList->firstItem() }} - {{ $fakturList->lastItem() }} dari {{ $fakturList->total() }} faktur
-                </div>
-                <div>
-                    {{ $fakturList->withQueryString()->links() }}
-                </div>
-            </div>
-        @endif
+        {{-- Pagination Standar ERP --}}
+        @include('penjualan.partials.pagination-modern', [
+            'paginator' => $fakturList,
+            'unit' => 'faktur',
+        ])
+        </div>
     </div>
 
 </div>
 
-{{-- MODAL VOID & PEMBAYARAN FAKTUR & PIUTANG MACET --}}
+{{-- MODAL VOID, PEMBAYARAN FAKTUR, PIUTANG MACET, & QUICK PREVIEW PO --}}
 @include('penjualan.faktur.partials.modal-void')
 @include('penjualan.faktur.partials.modal-record-payment')
 @include('penjualan.faktur.partials.modal-mark-macet')
+@include('penjualan.so.partials.modal-detail-so', ['hideFullDetailLink' => true])
 
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/penjualan/faktur/faktur-index.js') }}"></script>
+    <script src="{{ asset('js/penjualan/so/so-index.js') }}?v={{ file_exists(public_path('js/penjualan/so/so-index.js')) ? filemtime(public_path('js/penjualan/so/so-index.js')) : time() }}"></script>
+    <script src="{{ asset('js/penjualan/faktur/faktur-index.js') }}?v={{ file_exists(public_path('js/penjualan/faktur/faktur-index.js')) ? filemtime(public_path('js/penjualan/faktur/faktur-index.js')) : time() }}"></script>
 @endpush

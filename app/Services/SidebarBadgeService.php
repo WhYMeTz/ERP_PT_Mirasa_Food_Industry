@@ -10,6 +10,7 @@ use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
 use App\Models\Keuangan\DatKasKeluarHdr;
 use App\Models\Keuangan\DatKasMasukHdr;
+use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoHdr;
 use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
@@ -219,7 +220,25 @@ class SidebarBadgeService
                 ->count(),
             'hpp_pending' => $hppProduksiPending + $hppPackagingPending,
             'so_pending_ship' => DatSoHdr::where('deleted_st', false)
+                ->regularSoOnly()
                 ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
+                ->count(),
+            'faktur_unpaid' => DatFakturHdr::where('deleted_st', false)
+                ->where(function ($q) {
+                    $q->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
+                      ->orWhereNull('status_pembayaran');
+                })
+                ->where(function ($q) {
+                    $q->whereNull('customer_po_no')
+                      ->orWhere(function ($sub) {
+                          $sub->where('customer_po_no', 'not ilike', 'PENJUALAN LANGSUNG%')
+                              ->where('customer_po_no', 'not ilike', 'PENJUALAN BAHAN%');
+                      });
+                })
+                ->where(function ($q) {
+                    $q->whereNull('so_id')
+                      ->orWhereHas('order', fn ($soQ) => $soQ->regularSoOnly());
+                })
                 ->count(),
             'total_pending_jurnal' => $bkkDraftJurnal + $bkmDraftJurnal + $fakturDraftJurnal,
         ];

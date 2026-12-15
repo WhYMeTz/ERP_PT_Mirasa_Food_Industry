@@ -31,26 +31,41 @@ class FakturPenjualanController extends Controller
         }
 
         $perPage  = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
         $search   = $request->input('search');
         $status   = $request->input('status');
         $dateFrom = $request->input('date_from');
         $dateTo   = $request->input('date_to');
 
+        $metrics = $this->fakturService->getMetrics();
+        $requestedTab = $request->input('tab');
+        if (in_array($requestedTab, ['belum_lunas', 'semua'], true)) {
+            $tab = $requestedTab;
+        } elseif (!empty($status)) {
+            $tab = 'semua';
+        } else {
+            $tab = ($metrics['count_belum_lunas'] ?? 0) > 0 ? 'belum_lunas' : 'semua';
+        }
+
+        $effectiveStatus = $tab === 'belum_lunas' ? 'BELUM_LUNAS' : $status;
+
         $fakturList = $this->fakturService->getAllPaginated(
             perPage: $perPage,
             search: $search,
-            status: $status,
+            status: $effectiveStatus,
             dateFrom: $dateFrom,
             dateTo: $dateTo
         );
 
-        $metrics = $this->fakturService->getMetrics();
         $kasBanks = \App\Models\Keuangan\MstKasBank::active()->orderBy('nama_akun')->get();
 
         return view('penjualan.faktur.index', compact(
             'fakturList',
             'metrics',
             'kasBanks',
+            'tab',
             'search',
             'status',
             'dateFrom',

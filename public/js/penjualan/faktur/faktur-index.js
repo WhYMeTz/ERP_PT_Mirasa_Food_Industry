@@ -3,7 +3,15 @@
  * PT Mirasa Food Industry
  */
 
-let activeDropdownMenu = null;
+var fkActiveDropdownMenu = null;
+
+function closeAllActionDropdowns() {
+    document.querySelectorAll('.action-dropdown-menu').forEach(function (menu) {
+        menu.style.display = 'none';
+    });
+    fkActiveDropdownMenu = null;
+}
+window.closeAllActionDropdowns = closeAllActionDropdowns;
 
 /**
  * Smart Action Dropdown dengan posisi fixed agar tidak terpotong overflow scroll tabel.
@@ -19,15 +27,15 @@ function toggleSmartActionDropdown(triggerBtn, event, menuId) {
     if (!menu) return;
 
     // Jika menu yang sama sedang terbuka, tutup
-    if (activeDropdownMenu === menu) {
+    if (fkActiveDropdownMenu === menu) {
         menu.style.display = 'none';
-        activeDropdownMenu = null;
+        fkActiveDropdownMenu = null;
         return;
     }
 
     // Tutup menu lain jika ada
-    if (activeDropdownMenu) {
-        activeDropdownMenu.style.display = 'none';
+    if (fkActiveDropdownMenu) {
+        fkActiveDropdownMenu.style.display = 'none';
     }
 
     // Hitung posisi trigger button terhadap viewport
@@ -58,21 +66,21 @@ function toggleSmartActionDropdown(triggerBtn, event, menuId) {
     menu.style.left = left + 'px';
     menu.style.display = 'block';
 
-    activeDropdownMenu = menu;
+    fkActiveDropdownMenu = menu;
 }
 
 // Tutup dropdown jika klik di luar atau saat window discroll
 document.addEventListener('click', function (e) {
-    if (activeDropdownMenu && !activeDropdownMenu.contains(e.target)) {
-        activeDropdownMenu.style.display = 'none';
-        activeDropdownMenu = null;
+    if (fkActiveDropdownMenu && !fkActiveDropdownMenu.contains(e.target)) {
+        fkActiveDropdownMenu.style.display = 'none';
+        fkActiveDropdownMenu = null;
     }
 });
 
 window.addEventListener('scroll', function () {
-    if (activeDropdownMenu) {
-        activeDropdownMenu.style.display = 'none';
-        activeDropdownMenu = null;
+    if (fkActiveDropdownMenu) {
+        fkActiveDropdownMenu.style.display = 'none';
+        fkActiveDropdownMenu = null;
     }
 }, true);
 
@@ -159,5 +167,124 @@ window.addEventListener('click', function(e) {
     const modalPayment = document.getElementById('modalRecordFakturPayment');
     if (e.target === modalPayment) {
         closeFakturPaymentModal();
+    }
+});
+
+// =========================================================================
+// SMART LIVE SEARCH & AUTO-FILTER FAKTUR PENJUALAN (TANPA TOMBOL FILTER)
+// =========================================================================
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('fkFilterForm');
+    const tableCard = document.getElementById('fkTableCardContainer');
+    const tabInput = document.getElementById('fkActiveTabInput');
+    const tabBtnBelumLunas = document.getElementById('fkTabBtnBelumLunas');
+    const tabBtnSemua = document.getElementById('fkTabBtnSemua');
+    const statusFilterWrap = document.getElementById('fkStatusFilterWrap');
+    const searchInput = document.getElementById('search');
+    const statusSelect = document.getElementById('status');
+    const dateFrom = document.getElementById('date_from');
+    const dateTo = document.getElementById('date_to');
+    const resetBtn = document.getElementById('btnResetFkFilter');
+
+    if (!form || !tableCard) return;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    const updateTabVisuals = (tabName) => {
+        const isUnpaid = tabName === 'belum_lunas';
+        if (tabBtnBelumLunas) {
+            tabBtnBelumLunas.classList.toggle('active', isUnpaid);
+        }
+        if (tabBtnSemua) {
+            tabBtnSemua.classList.toggle('active', !isUnpaid);
+        }
+        if (statusFilterWrap) {
+            statusFilterWrap.style.display = isUnpaid ? 'none' : '';
+        }
+    };
+
+    const runFilter = () => {
+        if (activeController) activeController.abort();
+        activeController = new AbortController();
+
+        const currentTab = tabInput ? tabInput.value : 'semua';
+        const params = new URLSearchParams();
+        const currentPerPage = new URLSearchParams(window.location.search).get('per_page');
+        if (currentPerPage) params.set('per_page', currentPerPage);
+        if (currentTab) params.set('tab', currentTab);
+        if (searchInput && searchInput.value.trim()) params.set('search', searchInput.value.trim());
+        if (currentTab === 'semua' && statusSelect && statusSelect.value) params.set('status', statusSelect.value);
+        if (dateFrom && dateFrom.value) params.set('date_from', dateFrom.value);
+        if (dateTo && dateTo.value) params.set('date_to', dateTo.value);
+
+        const baseUrl = form.getAttribute('action') || window.location.pathname;
+        const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+
+        tableCard.style.opacity = '0.55';
+        tableCard.style.transition = 'opacity 0.15s ease';
+
+        fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+        })
+            .then(res => res.text())
+            .then(html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newCard = doc.getElementById('fkTableCardContainer');
+                if (newCard) {
+                    tableCard.innerHTML = newCard.innerHTML;
+                }
+                const newTotal = doc.getElementById('fkTotalCountValue');
+                const currTotal = document.getElementById('fkTotalCountValue');
+                if (newTotal && currTotal) {
+                    currTotal.textContent = newTotal.textContent;
+                }
+                window.history.replaceState({}, '', targetUrl);
+            })
+            .catch(err => {
+                if (err.name !== 'AbortError') console.error('Faktur live filter error:', err);
+            })
+            .finally(() => {
+                tableCard.style.opacity = '1';
+            });
+    };
+
+    window.switchFakturTab = function (tabName) {
+        if (!tabInput) return;
+        tabInput.value = tabName;
+        if (tabName === 'belum_lunas' && statusSelect) {
+            statusSelect.value = '';
+        }
+        updateTabVisuals(tabName);
+        clearTimeout(debounceTimer);
+        runFilter();
+    };
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runFilter, 250);
+        });
+    }
+
+    [statusSelect, dateFrom, dateTo].forEach(el => {
+        if (el) {
+            el.addEventListener('change', () => {
+                clearTimeout(debounceTimer);
+                runFilter();
+            });
+        }
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            if (searchInput) searchInput.value = '';
+            if (statusSelect) statusSelect.value = '';
+            if (dateFrom) dateFrom.value = '';
+            if (dateTo) dateTo.value = '';
+            clearTimeout(debounceTimer);
+            runFilter();
+        });
     }
 });

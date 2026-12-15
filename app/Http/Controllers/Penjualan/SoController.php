@@ -53,7 +53,12 @@ class SoController extends Controller
             'date_to'     => $request->query('date_to'),
         ];
 
-        $orders = $this->soService->getAllPaginated(15, $search, $status, $filters);
+        $perPage = (int) $request->query('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $orders = $this->soService->getAllPaginated($perPage, $search, $status, $filters);
 
         // Konsolidasi otomatis jika ada SO pengiriman parsial dengan faktur terpecah
         foreach ($orders as $ord) {

@@ -1,9 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════════════
    REKAPITULASI & LAPORAN PENJUALAN - INDEX STYLESHEET
-   PT Mirasa Food Industry (Enterprise Design System)
+   PT Mirasa Food Industry — Monokrom Obsidian Slate (Selaras GRN & Faktur)
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* Full-width container: mengisi 100% layar tanpa margin/max-width buatan */
 .laporan-sales-container {
     width: 100%;
     max-width: 100%;
@@ -15,250 +14,611 @@
 .laporan-header-row {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.25rem;
+    align-items: flex-end;
+    margin-bottom: 1.5rem;
     flex-wrap: wrap;
     gap: 1rem;
 }
 
+.laporan-kicker {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+
 .laporan-title {
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-size: 1.625rem;
+    font-weight: 700;
     color: #0f172a;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
     margin: 0;
 }
 
 .laporan-subtitle {
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     color: #64748b;
-    margin: 0.25rem 0 0 0;
+    margin: 0.35rem 0 0 0;
+    line-height: 1.45;
 }
 
 .laporan-header-actions {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.6rem;
     flex-wrap: wrap;
 }
 
-/* Operational Metrics Grid (Identik dengan format PO & Faktur) */
+.btn-lap-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 38px;
+    padding: 0 1.05rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-lap-pill-outline:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+/* Global Report Scope Bar (Di Atas KPI & Grafik — Mengontrol Seluruh Laporan) */
+.lap-global-scope-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 0.85rem 1.25rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.lap-global-scope-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.lap-scope-label {
+    font-size: 0.725rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.lap-scope-divider {
+    width: 1px;
+    height: 22px;
+    background: #e2e8f0;
+}
+
+.lap-scope-hint {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+/* 4 KPI Metrics Grid (Monokrom Obsidian Slate) */
 .laporan-metrics-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 1rem;
     margin-bottom: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+    .laporan-metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 576px) {
+    .laporan-metrics-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .laporan-metric-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 14px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .laporan-metric-card:hover {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06);
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
 }
 
 .laporan-metric-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 0.25rem;
+    align-items: center;
+    margin-bottom: 0.45rem;
 }
 
 .laporan-metric-title {
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: #64748b;
 }
 
-.laporan-metric-val {
-    font-size: 1.45rem;
-    font-weight: 800;
-    color: #0f172a;
-    margin-top: 0.25rem;
-    line-height: 1.2;
-}
-
 .laporan-metric-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
 
-.laporan-metric-icon.blue {
-    background: #e0f2fe;
-    color: #0284c7;
-}
-
-.laporan-metric-icon.emerald {
-    background: #ecfdf5;
-    color: #059669;
-}
-
-.laporan-metric-icon.amber {
-    background: #fef3c7;
-    color: #b45309;
-}
-
-.laporan-metric-icon.slate {
-    background: #f1f5f9;
-    color: #475569;
+.laporan-metric-val {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
 }
 
 .laporan-metric-subtext {
     font-size: 0.75rem;
     color: #64748b;
-    margin-top: 0.4rem;
+    margin-top: 0.45rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
 }
 
-/* Filter Card: Enterprise Form Layout */
-.laporan-filter-card {
+/* 2-Column Analytical Charts Grid (Monokrom Obsidian Slate) */
+.lap-charts-grid {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+    .lap-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.lap-chart-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-}
-
-.laporan-filter-form {
-    display: flex;
-    gap: 0.85rem;
-    flex-wrap: wrap;
-    align-items: flex-end;
-}
-
-.laporan-form-group {
+    border-radius: 14px;
+    padding: 1.15rem 1.35rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
 }
 
-.laporan-form-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: #475569;
-}
-
-.laporan-input,
-.laporan-select {
-    height: 38px;
-    padding: 0 0.75rem;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 6px;
-    font-size: 0.8125rem;
-    color: #1e293b;
-    background: #ffffff;
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.laporan-input:focus,
-.laporan-select:focus {
-    border-color: #0284c7;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
-}
-
-/* Enterprise Tabs (Menyatu dengan tabel) */
-.laporan-tabs-bar {
-    display: flex;
-    gap: 0.25rem;
-    border-bottom: 2px solid #e2e8f0;
-    margin-bottom: 1rem;
-    overflow-x: auto;
-}
-
-.laporan-tab-item {
-    padding: 0.65rem 1.25rem;
-    font-size: 0.825rem;
-    font-weight: 700;
-    color: #64748b;
-    text-decoration: none;
-    border-bottom: 2.5px solid transparent;
-    margin-bottom: -2px;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    white-space: nowrap;
-    transition: all 0.15s ease;
-}
-
-.laporan-tab-item:hover {
-    color: #0f172a;
-}
-
-.laporan-tab-item.active {
-    color: #0284c7;
-    border-bottom-color: #0284c7;
-}
-
-/* Card Table Container */
-.laporan-table-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-    overflow: hidden;
-    margin-bottom: 2rem;
-}
-
-.laporan-table-header {
-    padding: 0.85rem 1.25rem;
-    border-bottom: 1px solid #f1f5f9;
-    background: #ffffff;
+.lap-chart-header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
 }
 
-.laporan-table-title {
-    font-size: 0.875rem;
+.lap-chart-title {
+    font-size: 0.9rem;
     font-weight: 700;
     color: #0f172a;
     margin: 0;
 }
 
-.laporan-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8125rem;
-    text-align: left;
+.lap-chart-subtitle {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.15rem;
 }
 
-.laporan-table thead th {
-    background: #f8fafc;
-    color: #475569;
+.lap-chart-pill {
+    font-size: 0.6875rem;
     font-weight: 700;
-    font-size: 0.775rem;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid #e2e8f0;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
     white-space: nowrap;
 }
 
-.laporan-table tbody td {
-    padding: 0.75rem 1rem;
+.lap-chart-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 225px;
+}
+
+.lap-donut-layout {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    height: 225px;
+}
+
+@media (max-width: 576px) {
+    .lap-donut-layout {
+        flex-direction: column;
+        height: auto;
+    }
+}
+
+.lap-donut-canvas-box {
+    position: relative;
+    width: 175px;
+    height: 175px;
+    flex-shrink: 0;
+}
+
+.lap-donut-legend {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.lap-legend-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.775rem;
+    padding-bottom: 0.5rem;
     border-bottom: 1px solid #f1f5f9;
+}
+
+.lap-legend-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.lap-legend-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.lap-legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.lap-legend-name {
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lap-legend-right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.lap-legend-val {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 0.775rem;
+}
+
+.lap-legend-pct {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+/* Unified Main Card & Control Bar (Selaras Penerimaan GRN & Faktur Penjualan) */
+.lap-main-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+    margin-bottom: 2rem;
+}
+
+.lap-control-bar {
+    padding: 1.15rem 1.35rem;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.lap-tabs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.lap-switcher-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.lap-switcher-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.38rem 0.88rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.lap-switcher-tab:hover {
+    color: #0f172a;
+}
+
+.lap-switcher-tab.active {
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.lap-switcher-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    background: #e2e8f0;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+.lap-switcher-tab.active .lap-switcher-badge {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.lap-total-badge {
+    font-size: 0.8125rem;
+    color: #64748b;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.lap-total-badge strong {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.lap-filter-form {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.lap-search-wrapper {
+    position: relative;
+    flex: 1;
+    min-width: 240px;
+}
+
+.lap-search-icon {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+}
+
+.lap-search-input {
+    width: 100%;
+    height: 38px;
+    padding: 0.45rem 0.85rem 0.45rem 2.35rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.lap-search-input:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.lap-select-control,
+.lap-date-input {
+    height: 38px;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.lap-select-control {
+    cursor: pointer;
+    padding-right: 1.75rem;
+}
+
+.lap-select-control:focus,
+.lap-date-input:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.lap-date-range-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.lap-date-sep {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.btn-lap-reset {
+    height: 38px;
+    padding: 0 0.9rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.btn-lap-reset:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+/* Data Table inside Unified Card */
+.laporan-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.8125rem;
+}
+
+.laporan-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.725rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.85rem 1rem;
+    border-bottom: 1.5px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.laporan-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
     vertical-align: middle;
 }
 
 .laporan-table tbody tr:hover {
-    background: #f8fafc;
+    background-color: #f8fafc;
+}
+
+.lap-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.lap-badge-slate {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+}
+
+.lap-badge-dark {
+    background: #0f172a;
+    color: #ffffff;
+    border: 1px solid #0f172a;
+}
+
+.lap-badge-emerald {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.lap-badge-amber {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+
+.lap-badge-danger {
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
 }

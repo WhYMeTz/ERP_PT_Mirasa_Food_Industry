@@ -759,24 +759,79 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    function clearSjFieldError(el) {
+        if (!el) return;
+        el.classList.remove('po-input-error');
+        const next = el.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applySjFieldError(el, msg) {
+        if (!el) return;
+        el.classList.add('po-input-error');
+        let msgEl = el.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            el.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = msg;
+        const clearHandler = function () {
+            clearSjFieldError(el);
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
     if (sjForm) {
         sjForm.addEventListener('submit', function (e) {
             if (isSjConfirmed) return true;
+
+            document.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            document.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+
+            const errors = [];
+            let firstErrEl = null;
+            const markErr = (el, msg) => {
+                if (el) {
+                    applySjFieldError(el, msg);
+                    if (!firstErrEl) firstErrEl = el;
+                }
+                errors.push(msg);
+            };
+
+            const soSel = document.getElementById('soSelect');
+            if (soSel && !soSel.value) markErr(soSel, 'Dokumen PO Penjualan wajib dipilih.');
+
+            const sjNoInp = document.getElementById('pengeluaran_no');
+            if (sjNoInp && !sjNoInp.value.trim()) markErr(sjNoInp, 'No. Surat Jalan resmi wajib diisi.');
+
+            const sjTglInp = document.getElementById('pengeluaran_tgl');
+            if (sjTglInp && !sjTglInp.value) markErr(sjTglInp, 'Tanggal pengeluaran wajib diisi.');
+
+            const gdgSel = document.getElementById('gudang_id');
+            if (gdgSel && !gdgSel.value) markErr(gdgSel, 'Gudang pengeluaran wajib dipilih.');
 
             let total = 0;
             let shortageItem = null;
             const summaryItems = [];
 
             document.querySelectorAll('#itemsTableBody tr[data-sodtl-id]').forEach(tr => {
-                const qty = parseFloat(tr.querySelector('.input-qty-kirim')?.value) || 0;
+                const qtyInp = tr.querySelector('.input-qty-kirim');
+                const qty = parseFloat(qtyInp?.value) || 0;
                 const stokFg = parseFloat(tr.getAttribute('data-stok-fg')) || 0;
                 const nama = tr.getAttribute('data-barang-nm') || 'Produk';
                 const rawSatuan = (tr.getAttribute('data-satuan-nm') || 'Karton').trim();
                 const unitLabel = rawSatuan.toLowerCase() === 'karton' ? 'ctn' : rawSatuan.toLowerCase();
 
                 total += qty;
-                if (qty > stokFg && !shortageItem) {
-                    shortageItem = { nama, qty, stokFg };
+                if (qty > stokFg) {
+                    if (!shortageItem) shortageItem = { nama, qty, stokFg };
+                    markErr(qtyInp, `Qty kirim ${nama} (${fmtId.format(qty)}) melebihi stok gudang (${fmtId.format(stokFg)}).`);
                 }
 
                 if (qty > 0) {
@@ -792,15 +847,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             });
 
-            if (total <= 0) {
-                e.preventDefault();
-                showFeedback('Kuantitas barang yang dikirim tidak boleh kosong (minimal 1 item memiliki kuantitas > 0).');
-                return false;
+            if (soSel && soSel.value && total <= 0) {
+                errors.push('Kuantitas barang yang dikirim tidak boleh kosong (minimal 1 item > 0).');
             }
 
-            if (shortageItem) {
+            if (errors.length > 0) {
                 e.preventDefault();
-                showFeedback(`Qty kirim untuk ${shortageItem.nama} (${fmtId.format(shortageItem.qty)}) melebihi stok tersedia di gudang (${fmtId.format(shortageItem.stokFg)}).`);
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+                        items: errors,
+                        duration: 7000
+                    });
+                } else {
+                    showFeedback(errors[0]);
+                }
+                if (firstErrEl) {
+                    firstErrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { firstErrEl.focus(); } catch (err) {}
+                }
                 return false;
             }
 

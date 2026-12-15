@@ -11,10 +11,11 @@
 {{-- TOP HEADER COMMAND --}}
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
     <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
+        <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Komersial &amp; Penjualan</div>
+        <h1 style="font-size: 1.625rem; font-weight: 700; color: #0f172a; letter-spacing: -0.025em; line-height: 1.25; margin: 0;">
             Retur Penjualan (Customer Returns)
         </h1>
-        <p style="font-size: 0.85rem; color: #64748b; margin: 0.25rem 0 0 0;">
+        <p style="font-size: 0.8125rem; color: #64748b; margin: 0.35rem 0 0 0; line-height: 1.45;">
             Monitoring rekapitulasi penerimaan barang rusak/cacat dan penyesuaian piutang customer PT Mirasa.
         </p>
     </div>
@@ -301,11 +302,10 @@
         </table>
     </div>
 
-    @if($returns->hasPages())
-        <div style="padding: 1rem 1.25rem; border-top: 1px solid #e2e8f0; background: #ffffff;">
-            {{ $returns->withQueryString()->links() }}
-        </div>
-    @endif
+    @include('penjualan.partials.pagination-modern', [
+        'paginator' => $returns,
+        'unit' => 'dokumen',
+    ])
 </div>
 
 {{-- MODAL CREATE RETUR & MODAL VOID RETUR --}}

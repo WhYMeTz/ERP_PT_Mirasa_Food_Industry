@@ -29,12 +29,16 @@ class PenjualanBahanPenolongController extends Controller
      */
     public function index(Request $request): View
     {
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
         $search = $request->input('search');
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
 
         $sales = $this->service->getAllPaginated(
-            perPage: 15,
+            perPage: $perPage,
             search: $search,
             startDate: $startDate,
             endDate: $endDate

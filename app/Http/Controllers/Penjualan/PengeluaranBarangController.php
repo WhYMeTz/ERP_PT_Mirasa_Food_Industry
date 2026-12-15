@@ -27,6 +27,9 @@ class PengeluaranBarangController extends Controller
     public function index(Request $request): View
     {
         $perPage  = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
         $search   = $request->input('search');
         $status   = $request->input('status');
         $date     = $request->input('date');

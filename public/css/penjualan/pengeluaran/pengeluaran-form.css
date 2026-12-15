@@ -465,3 +465,26 @@
     border-color: #fca5a5;
     color: #991b1b;
 }
+
+/* Standar Inline Validation Error (Identik dengan PO Pembelian & PO Penjualan) */
+.po-input-error {
+    border-color: #ef4444 !important;
+    background-color: #fffaf0 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+    animation: poInputShake 0.35s ease-in-out;
+}
+
+.po-field-error-msg {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #dc2626;
+    margin-top: 0.25rem;
+    line-height: 1.35;
+    text-align: left;
+}
+
+@keyframes poInputShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-3px); }
+    40%, 80% { transform: translateX(3px); }
+}

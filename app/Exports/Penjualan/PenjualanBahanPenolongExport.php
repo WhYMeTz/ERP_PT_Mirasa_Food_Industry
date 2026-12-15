@@ -88,6 +88,7 @@ class PenjualanBahanPenolongExport
             'S' => 16,  // Status
             'T' => 16,  // Kasir / Dicatat Oleh
             'U' => 35,  // Catatan / Keterangan
+            'V' => 24,  // Batch No (Traceability)
         ];
 
         foreach ($colWidths as $col => $w) {
@@ -97,7 +98,7 @@ class PenjualanBahanPenolongExport
         // ── 2. Header Dokumen & Identitas Perusahaan ────────────────────
         $sheet->setCellValue('A1', 'PT. MIRASA FOOD INDUSTRY');
         $sheet->setCellValue('A2', 'REKAPITULASI PENJUALAN BAHAN PENOLONG, KEMASAN & BUMBU (NON-CORE SALES)');
-        $sheet->setCellValue('A3', 'Kawasan Industri Candi Blok XI No. 8, Krapyak, Semarang &bull; Divisi Penjualan & Finance');
+        $sheet->setCellValue('A3', 'Jl. Munggur No. 2 Ambartawang, Mungkid, Magelang • Telp. 0293-3280554, 3280556 • Divisi Penjualan & Finance');
 
         $sheet->getStyle('A1')->getFont()->setSize(14)->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0F172A'));
         $sheet->getStyle('A2')->getFont()->setSize(11)->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF047857'));
@@ -159,6 +160,7 @@ class PenjualanBahanPenolongExport
             'S' => 'STATUS',
             'T' => 'KASIR',
             'U' => 'CATATAN / KETERANGAN',
+            'V' => 'BATCH NO',
         ];
 
         foreach ($headers as $col => $title) {
@@ -166,7 +168,7 @@ class PenjualanBahanPenolongExport
         }
 
         $sheet->getRowDimension($headerRow)->setRowHeight(24);
-        $headerRange = 'A' . $headerRow . ':U' . $headerRow;
+        $headerRange = 'A' . $headerRow . ':V' . $headerRow;
         $sheet->getStyle($headerRange)->applyFromArray([
             'font' => [
                 'bold'  => true,
@@ -232,6 +234,7 @@ class PenjualanBahanPenolongExport
                 $sheet->setCellValue('S' . $currentRow, 'Lunas & Selesai');
                 $sheet->setCellValue('T' . $currentRow, $kasir);
                 $sheet->setCellValue('U' . $currentRow, $catatan);
+                $sheet->setCellValue('V' . $currentRow, '-');
 
                 $grandBruto   += (float) $order->subtotal_bruto;
                 $grandDiskon  += (float) $order->diskon_total;
@@ -242,6 +245,10 @@ class PenjualanBahanPenolongExport
                 continue;
             }
 
+            $pengeluaranDtls = $order->pengeluaran
+                ? $order->pengeluaran->flatMap(fn ($p) => $p->details ?? collect())->groupBy('sodtl_id')
+                : collect();
+
             foreach ($details as $dIdx => $detail) {
                 $barang = $detail->barang;
                 $qty = (float) $detail->pesan_qty;
@@ -251,6 +258,11 @@ class PenjualanBahanPenolongExport
                 $diskonItem = (float) ($detail->diskon_nominal ?? 0);
                 $ppnItem = (float) ($detail->ppn_nominal ?? 0);
                 $tagihanItem = (float) ($detail->subtotal ?? ($subtotal - $diskonItem + $ppnItem));
+                $batchList = $pengeluaranDtls->get($detail->sodtl_id, collect())
+                    ->pluck('batch_no')
+                    ->filter()
+                    ->unique()
+                    ->implode(', ');
 
                 $sheet->setCellValue('A' . $currentRow, $no++);
                 $sheet->setCellValue('B' . $currentRow, $order->so_no);
@@ -273,6 +285,7 @@ class PenjualanBahanPenolongExport
                 $sheet->setCellValue('S' . $currentRow, 'Lunas & Selesai');
                 $sheet->setCellValue('T' . $currentRow, $kasir);
                 $sheet->setCellValue('U' . $currentRow, $catatan);
+                $sheet->setCellValue('V' . $currentRow, $batchList !== '' ? $batchList : '-');
 
                 $grandQty     += $qty;
                 $grandBruto   += $subtotal;
@@ -299,7 +312,7 @@ class PenjualanBahanPenolongExport
             $sheet->getStyle('M' . ($headerRow + 1) . ':M' . $lastDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('N' . ($headerRow + 1) . ':R' . $lastDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             $sheet->getStyle('S' . ($headerRow + 1) . ':S' . $lastDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle('T' . ($headerRow + 1) . ':U' . $lastDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $sheet->getStyle('T' . ($headerRow + 1) . ':V' . $lastDataRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
 
             // Number formats
             $sheet->getStyle('L' . ($headerRow + 1) . ':L' . $lastDataRow)->getNumberFormat()->setFormatCode('#,##0.00');
@@ -308,14 +321,14 @@ class PenjualanBahanPenolongExport
             // Zebra striping & Borders
             for ($r = $headerRow + 1; $r <= $lastDataRow; $r++) {
                 if ($r % 2 === 0) {
-                    $sheet->getStyle('A' . $r . ':U' . $r)->getFill()->applyFromArray([
+                    $sheet->getStyle('A' . $r . ':V' . $r)->getFill()->applyFromArray([
                         'fillType'   => Fill::FILL_SOLID,
                         'startColor' => ['argb' => self::COLOR_ROW_EVEN],
                     ]);
                 }
             }
 
-            $tableRange = 'A' . ($headerRow + 1) . ':U' . $lastDataRow;
+            $tableRange = 'A' . ($headerRow + 1) . ':V' . $lastDataRow;
             $sheet->getStyle($tableRange)->applyFromArray([
                 'font' => ['size' => 9],
                 'borders' => [
@@ -340,7 +353,7 @@ class PenjualanBahanPenolongExport
         $sheet->setCellValue('R' . $totalRow, $grandTagihan);
 
         $sheet->getRowDimension($totalRow)->setRowHeight(22);
-        $totalRange = 'A' . $totalRow . ':U' . $totalRow;
+        $totalRange = 'A' . $totalRow . ':V' . $totalRow;
         $sheet->getStyle($totalRange)->applyFromArray([
             'font' => [
                 'bold'  => true,

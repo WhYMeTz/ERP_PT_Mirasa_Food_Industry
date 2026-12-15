@@ -73,3 +73,96 @@ function positionActionDropdown(triggerBtn, menu) {
     menu.style.left = leftPos + 'px';
     menu.style.zIndex = '999999';
 }
+
+// =========================================================================
+// SMART LIVE SEARCH & AUTO-FILTER TANGGAL (TANPA TOMBOL FILTER)
+// =========================================================================
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('bpFilterForm');
+    const searchInput = document.getElementById('bpSmartSearchInput');
+    const startDate = document.getElementById('bpStartDate');
+    const endDate = document.getElementById('bpEndDate');
+    const tableRegion = document.getElementById('bpTableRegion');
+    const totalBadge = document.getElementById('bpTotalCountBadge');
+    const exportBtn = document.getElementById('btnBpExportExcel');
+
+    if (!form || !tableRegion) return;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    const runLiveFilter = () => {
+        if (activeController) {
+            activeController.abort();
+        }
+        activeController = new AbortController();
+
+        const params = new URLSearchParams();
+        const q = (searchInput?.value || '').trim();
+        const s = startDate?.value || '';
+        const e = endDate?.value || '';
+        if (q) params.set('search', q);
+        if (s) params.set('start_date', s);
+        if (e) params.set('end_date', e);
+
+        const baseUrl = form.getAttribute('action') || window.location.pathname;
+        const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+
+        if (exportBtn) {
+            const exportBase = exportBtn.getAttribute('data-base-url') || exportBtn.getAttribute('href').split('?')[0];
+            exportBtn.setAttribute('href', params.toString() ? `${exportBase}?${params.toString()}` : exportBase);
+        }
+
+        tableRegion.style.opacity = '0.55';
+        tableRegion.style.transition = 'opacity 0.15s ease';
+
+        fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+        })
+            .then(res => res.text())
+            .then(html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newRegion = doc.getElementById('bpTableRegion');
+                const newBadge = doc.getElementById('bpTotalCountBadge');
+
+                if (newRegion) {
+                    tableRegion.innerHTML = newRegion.innerHTML;
+                }
+                if (newBadge && totalBadge) {
+                    totalBadge.innerHTML = newBadge.innerHTML;
+                }
+                window.history.replaceState({}, '', targetUrl);
+            })
+            .catch(err => {
+                if (err.name !== 'AbortError') {
+                    console.error('BP smart filter error:', err);
+                }
+            })
+            .finally(() => {
+                tableRegion.style.opacity = '1';
+            });
+    };
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runLiveFilter, 250);
+        });
+    }
+
+    [startDate, endDate].forEach(el => {
+        if (el) {
+            el.addEventListener('change', function () {
+                clearTimeout(debounceTimer);
+                runLiveFilter();
+            });
+        }
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearTimeout(debounceTimer);
+        runLiveFilter();
+    });
+});

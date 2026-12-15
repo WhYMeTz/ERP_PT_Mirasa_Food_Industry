@@ -36,6 +36,10 @@ class PengeluaranBarangService
     ): LengthAwarePaginator {
         $query = DatPengeluaranHdr::with(['order', 'customer', 'gudang', 'details.barang', 'faktur'])
             ->where('deleted_st', false)
+            ->where(function ($q) {
+                $q->whereNull('so_id')
+                    ->orWhereHas('order', fn($oq) => $oq->regularSoOnly());
+            })
             ->orderBy('pengeluaran_tgl', 'desc')
             ->orderBy('pengeluaran_id', 'desc');
 
@@ -88,10 +92,15 @@ class PengeluaranBarangService
         $today = now()->toDateString();
         $startOfMonth = now()->startOfMonth()->toDateString();
         $endOfMonth = now()->endOfMonth()->toDateString();
-        $base = DatPengeluaranHdr::where('deleted_st', false);
+        $base = DatPengeluaranHdr::where('deleted_st', false)
+            ->where(function ($q) {
+                $q->whereNull('so_id')
+                    ->orWhereHas('order', fn($oq) => $oq->regularSoOnly());
+            });
 
         // 1. Antrean PO menunggu pengeluaran fisik (Gudang FG) yang belum 100% terkirim
         $readyOrdersCount = DatSoHdr::where('deleted_st', false)
+            ->regularSoOnly()
             ->whereIn('status_cd', ['APPROVED', 'PROCESSING', 'PARTIAL'])
             ->whereHas('details', function ($q) {
                 $q->whereRaw('COALESCE(pesan_qty, 0) > COALESCE(kirim_qty, 0)');

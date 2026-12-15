@@ -55,7 +55,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('penjualan.so.store') }}" id="formPo">
+    <form method="POST" action="{{ route('penjualan.so.store') }}" id="formPo" novalidate>
         @csrf
 
         {{-- Banner Pemulihan Draf Otomatis (Identik dengan PO Pembelian) --}}
@@ -181,7 +181,7 @@
                 @endphp
                 <div>
                     <label for="top_val" class="po-field-label">
-                        Syarat Pembayaran (TOP)
+                        Term of Payment
                     </label>
                     <div style="display: flex; gap: 0.35rem; align-items: stretch;">
                         <input type="number" id="top_val" min="0" max="365" class="po-field-input" 
@@ -311,26 +311,39 @@
                 </div>
             </div>
 
-            {{-- Tabel Excel Grid Utama --}}
+            {{-- Tabel Excel Grid Utama (Seragam dengan PO Pembelian) --}}
             <div style="overflow-x: auto;">
                 <table class="excel-grid-table" id="itemsTable" style="width: 100%;">
                     <thead>
                         <tr>
-                            <th style="width: 35px; text-align: center;">No</th>
-                            <th style="min-width: 260px; text-align: left;">Produk / Barang Jadi <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 80px; text-align: right;">Jumlah <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 100px; text-align: center;">Satuan</th>
-                            <th style="width: 125px; text-align: right;">Harga Satuan <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 80px; text-align: right;">Diskon (%)</th>
-                            <th style="width: 95px; text-align: right;">Potongan (Rp)</th>
-                            <th style="width: 120px; text-align: center;">PPN</th>
-                            <th style="width: 125px; text-align: right;">Total Harga</th>
-                            <th style="width: 40px; text-align: center;">Aksi</th>
+                            <th style="width: 36px; text-align: center;">#</th>
+                            <th style="min-width: 280px; text-align: left;">Produk / Barang Jadi <span style="color:#ef4444;">*</span></th>
+                            <th style="width: 110px; text-align: center;">Satuan</th>
+                            <th style="width: 105px; text-align: right;">Kuantitas <span style="color:#ef4444;">*</span></th>
+                            <th style="width: 145px; text-align: right;">Harga Satuan (Rp) <span style="color:#ef4444;">*</span></th>
+                            <th style="width: 90px; text-align: right;">Diskon (%)</th>
+                            <th style="width: 140px; text-align: right;">Total (Rp)</th>
+                            <th style="width: 48px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="itemsBody">
                         {{-- Baris produk ditambahkan secara dinamis via JavaScript --}}
                     </tbody>
+                    <tfoot>
+                        <tr style="background: #ffffff; border-top: 1.5px solid #cbd5e1;">
+                            <td colspan="3" style="text-align: right; font-weight: 700; font-size: 0.78rem; letter-spacing: 0.03em; color: #334155; padding: 0.65rem 0.75rem;">
+                                AKUMULASI:
+                            </td>
+                            <td style="text-align: right; font-weight: 800; font-family: monospace; font-size: 0.9rem; color: #059669; padding: 0.65rem 0.75rem;" id="tableFooterTotalQty">
+                                0
+                            </td>
+                            <td colspan="2"></td>
+                            <td style="text-align: right; font-weight: 800; font-family: monospace; font-size: 0.9rem; color: #0f172a; padding: 0.65rem 0.75rem;" id="tableFooterSubtotal">
+                                Rp 0
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
@@ -338,7 +351,7 @@
             <div style="padding: 0.55rem 0.85rem; background: #ffffff; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; border-top: 1px dashed #cbd5e1;">
                 <button type="button" class="btn-add-row-wide" id="btnAddRow" style="max-width: 320px;">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" /></svg>
-                    <span>+ Tambah Baris Baru</span>
+                    <span>Tambah Baris Baru</span>
                 </button>
 
                 <button type="button" class="btn btn-sm" onclick="clearAllRows()" id="btnClearAllRows"
@@ -364,12 +377,9 @@
                         style="border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.8125rem; padding: 0.5rem; width: 100%;">{{ old('catatan_txt') }}</textarea>
                 </div>
 
-                {{-- Panduan Ringkas Alur FEFO Gudang FG --}}
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.725rem; color: #475569; line-height: 1.45; display: flex; align-items: flex-start; gap: 0.5rem;">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 1px; color: #64748b;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <div>
-                        <strong style="color: #0f172a;">Sistem Terpadu Penjualan Pabrik:</strong> Pesanan Penjualan (SO) dapat dicatat bebas sesuai order mitra meskipun stok di gudang masih antre produksi. Alokasi pengeluaran fisik barang jadi akan diproses gudang secara otomatis berbasis FEFO saat pengiriman dijadwalkan.
-                    </div>
+                {{-- Panduan Ringkas (Seragam dengan PO Pembelian) --}}
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.725rem; color: #475569; line-height: 1.45;">
+                    <strong style="color: #0f172a;">Panduan Input:</strong> Tekan <kbd style="background:#e2e8f0; padding:1px 4px; border-radius:3px; font-weight:700;">Enter</kbd> pada kuantitas/harga untuk langsung baris baru.
                 </div>
             </div>
 
@@ -449,6 +459,7 @@
 
     </form>
 </div>
+@include('penjualan.partials.modal-confirm-submit')
 @endsection
 
 @push('scripts')

@@ -170,10 +170,10 @@
    ══════════════════════════════════════════════════════════════════════════ */
 .ds-card {
     background: #ffffff;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-    margin-bottom: 1.25rem;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    margin-bottom: 1.15rem;
     overflow: hidden;
 }
 
@@ -353,24 +353,32 @@
 .ds-pay-tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.75rem;
+    gap: 0.65rem;
     margin-bottom: 1rem;
 }
 
 .ds-pay-tab-btn {
-    height: 42px;
+    padding: 0.7rem 0.65rem;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 6px;
+    gap: 0.25rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
     background: #ffffff;
-    color: #475569;
-    font-size: 0.85rem;
+    color: #334155;
+    font-size: 0.8rem;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.15s ease;
+    text-align: center;
+}
+
+.ds-pay-tab-btn .ds-pay-sub {
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: #64748b;
 }
 
 .ds-pay-tab-btn:hover {
@@ -379,19 +387,23 @@
 }
 
 .ds-pay-tab-btn.active {
-    background: #059669;
-    border-color: #059669;
+    background: #0f172a;
+    border-color: #0f172a;
     color: #ffffff;
-    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2);
+    box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.22);
+}
+
+.ds-pay-tab-btn.active .ds-pay-sub {
+    color: #cbd5e1;
 }
 
 /* Sisi Kanan: Financial Summary Card */
 .ds-financial-card {
     background: #ffffff;
-    border-radius: 8px;
-    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
     padding: 1.15rem 1.25rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .ds-financial-title {
@@ -422,19 +434,19 @@
 
 .ds-grand-total-box {
     margin-top: 1rem;
-    padding: 1rem 1.15rem;
-    background: #f0fdf4;
-    border: 2px solid #86efac;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
 .ds-grand-total-label {
-    font-size: 0.775rem;
+    font-size: 0.725rem;
     font-weight: 800;
-    color: #14532d;
+    color: #475569;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     display: block;
@@ -442,15 +454,15 @@
 
 .ds-grand-total-sub {
     font-size: 0.7rem;
-    color: #15803d;
+    color: #64748b;
     margin-top: 2px;
     display: block;
 }
 
 .ds-grand-total-val {
-    font-size: 1.75rem;
-    font-weight: 900;
-    color: #047857;
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #0f172a;
     font-family: ui-monospace, monospace;
     font-feature-settings: "tnum";
 }
@@ -460,48 +472,49 @@
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.6rem;
     margin-top: 1.15rem;
 }
 
 .ds-btn-cancel {
-    padding: 0.6rem 1.25rem;
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
-    color: #475569;
-    font-weight: 700;
-    font-size: 0.85rem;
-    border-radius: 6px;
+    padding: 0.55rem 1.25rem;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-weight: 600;
+    font-size: 0.825rem;
+    border-radius: 9999px;
     text-decoration: none;
     transition: all 0.15s ease;
 }
 
 .ds-btn-cancel:hover {
-    background: #f1f5f9;
+    background: #f8fafc;
     color: #0f172a;
+    border-color: #94a3b8;
 }
 
 .ds-btn-submit {
-    padding: 0.6rem 1.5rem;
-    background: #059669;
-    border: 1.5px solid #059669;
+    padding: 0.55rem 1.4rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
     color: #ffffff;
-    font-weight: 800;
-    font-size: 0.875rem;
-    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.825rem;
+    border-radius: 9999px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    box-shadow: 0 4px 8px -1px rgba(5, 150, 105, 0.25);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
     transition: all 0.15s ease;
 }
 
 .ds-btn-submit:hover {
-    background: #047857;
-    border-color: #047857;
+    background: #1e293b;
+    border-color: #1e293b;
     transform: translateY(-1px);
-    box-shadow: 0 6px 12px -2px rgba(5, 150, 105, 0.35);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.24);
 }
 
 .ds-btn-submit:disabled {
@@ -510,4 +523,261 @@
     cursor: not-allowed;
     transform: none;
     box-shadow: none;
+}
+
+.bp-stock-card {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: 10px;
+    padding: 7px 11px;
+    min-width: 142px;
+    text-align: center;
+}
+
+.bp-stock-card-status {
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #166534;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.bp-stock-card-qty {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    margin: 1px 0;
+}
+
+.bp-stock-card-num {
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #15803d;
+    line-height: 1.1;
+}
+
+.bp-stock-card-unit {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #166534;
+}
+
+.bp-stock-card-sub {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #166534;
+    margin-bottom: 4px;
+}
+
+.btn-ambil-semua-bp {
+    background: #047857;
+    color: #ffffff;
+    border: 1px solid #047857;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    width: 100%;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-ambil-semua-bp:hover {
+    background: #065f46;
+    border-color: #065f46;
+}
+
+.btn-ambil-semua-bp:active {
+    transform: scale(0.98);
+}
+
+.bp-stock-card-empty {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    padding: 8px 12px;
+}
+
+.bp-stock-card-status-empty {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #b91c1c;
+}
+
+.bp-stock-card-sub-empty {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #991b1b;
+}
+
+/* Standar Inline Validation Error (Identik dengan PO Pembelian & PO Penjualan) */
+.po-input-error {
+    border-color: #ef4444 !important;
+    background-color: #fffaf0 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+    animation: poInputShake 0.35s ease-in-out;
+}
+
+.po-field-error-msg {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #dc2626;
+    margin-top: 0.25rem;
+    line-height: 1.35;
+    text-align: left;
+}
+
+@keyframes poInputShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-3px); }
+    40%, 80% { transform: translateX(3px); }
+}
+
+/* Inline Batch Info & Progressive Disclosure Switcher (Penjualan Bahan Penolong) */
+.bp-batch-inline-wrap {
+    margin-top: 6px;
+}
+
+.bp-batch-chip-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.bp-batch-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    color: #065f46;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    padding: 2px 8px;
+    line-height: 1.35;
+}
+
+.bp-batch-chip strong {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+}
+
+.bp-batch-chip-custom {
+    color: #0f172a;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.bp-batch-switch-btn,
+.bp-batch-reset-btn {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 9999px;
+    padding: 2px 9px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.bp-batch-switch-btn:hover {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+.bp-batch-reset-btn {
+    color: #64748b;
+    border-color: #e2e8f0;
+}
+
+.bp-batch-reset-btn:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #cbd5e1;
+}
+
+.bp-batch-switch-btn.is-open {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+.bp-batch-picker-list {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 5px;
+}
+
+.bp-batch-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 5px 9px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.bp-batch-option:hover {
+    border-color: #0f172a;
+    background: #f8fafc;
+}
+
+.bp-batch-option.is-active {
+    border-color: #0f172a;
+    background: #f1f5f9;
+}
+
+.bp-batch-opt-main {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.bp-batch-opt-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.bp-batch-opt-code {
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #0f172a;
+}
+
+.bp-batch-opt-meta {
+    font-size: 0.71rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.bp-batch-opt-check {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #047857;
+    flex-shrink: 0;
 }

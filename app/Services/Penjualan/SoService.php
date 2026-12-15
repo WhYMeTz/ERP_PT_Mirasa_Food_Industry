@@ -39,7 +39,7 @@ class SoService
             'details.barang.jenisBarang',
             'payments.header.kasBank',
             'pengeluaran.faktur',
-        ])->active();
+        ])->active()->regularSoOnly();
 
         if (!empty($status)) {
             $query->where('status_cd', $status);
@@ -128,7 +128,7 @@ class SoService
             'details.barang.jenisBarang',
             'payments.header.kasBank',
             'pengeluaran.faktur',
-        ])->active();
+        ])->active()->regularSoOnly();
 
         if (!empty($status)) {
             $query->where('status_cd', $status);
@@ -324,20 +324,65 @@ class SoService
     public function update(int $id, array $data, ?string $userName = null): DatSoHdr
     {
         return DB::transaction(function () use ($id, $data, $userName) {
-            $header = DatSoHdr::where('so_id', $id)->firstOrFail();
+            $header = DatSoHdr::with(['customer', 'details.barang.satuanDasar'])
+                ->where('so_id', $id)
+                ->firstOrFail();
 
             if (in_array($header->status_cd, ['COMPLETED', 'CANCELLED', 'REJECTED'])) {
                 throw new Exception("Dokumen SO dengan status {$header->status_cd} tidak dapat diubah.");
             }
 
+            $initialStatusCd = $header->status_cd;
+            $beforeSnapshot = $this->buildSoSnapshot($header);
+
+            // Proteksi Pengiriman Parsial (Delivered Quantity Guardrail — standar SAP/Odoo)
+            $deliveredByBarang = [];
+            $barangNameById = [];
+            foreach ($header->details as $oldDtl) {
+                $bId = (int) $oldDtl->barang_id;
+                $deliveredByBarang[$bId] = ($deliveredByBarang[$bId] ?? 0.0) + (float) $oldDtl->kirim_qty;
+                $barangNameById[$bId] = $oldDtl->barang?->barang_nm ?? "Barang #{$bId}";
+            }
+            $hasAnyDelivered = collect($deliveredByBarang)->contains(fn($qty) => $qty > 0);
+
+            if ($hasAnyDelivered && isset($data['customer_id']) && (int) $data['customer_id'] !== (int) $header->customer_id) {
+                throw new Exception('Pelanggan (Customer) tidak dapat diubah karena sebagian barang sudah dikirim (Surat Jalan sudah terbit).');
+            }
+
             $calculated = $this->calculateOrderTotals($data['items'] ?? [], (float) ($data['potongan_nominal'] ?? 0));
+
+            if ($hasAnyDelivered) {
+                $newQtyByBarang = [];
+                foreach ($calculated['items'] as $newItem) {
+                    $bId = (int) $newItem['barang_id'];
+                    $newQtyByBarang[$bId] = ($newQtyByBarang[$bId] ?? 0.0) + (float) $newItem['pesan_qty'];
+                }
+
+                foreach ($deliveredByBarang as $bId => $sentQty) {
+                    if ($sentQty <= 0) {
+                        continue;
+                    }
+                    $bName = $barangNameById[$bId] ?? "Barang #{$bId}";
+                    if (!array_key_exists($bId, $newQtyByBarang)) {
+                        throw new Exception("Produk {$bName} sudah terkirim sebanyak {$sentQty} dan tidak dapat dihapus dari PO.");
+                    }
+                    if ($newQtyByBarang[$bId] + 0.0001 < $sentQty) {
+                        throw new Exception("Kuantitas pesan {$bName} ({$newQtyByBarang[$bId]}) tidak boleh lebih kecil dari kuantitas yang sudah terkirim ({$sentQty}).");
+                    }
+                }
+            }
+
             $catatanTxt = $this->auditHppFloorPrice($calculated['items'], $data['catatan_txt'] ?? $header->catatan_txt);
+
+            $user = auth()->user();
+            $editorName = $userName ?? $user?->nama_lengkap ?? $user?->name ?? 'System';
+            $editorRole = $user?->role?->role_nm ?? ($user?->role_nm ?? 'Staf');
 
             $updatePayload = [
                 'so_tgl'             => $data['so_tgl'] ?? $header->so_tgl,
                 'faktur_no'          => $data['faktur_no'] ?? $header->faktur_no,
                 'surat_jalan_no'     => $data['surat_jalan_no'] ?? $header->surat_jalan_no,
-                'customer_id'        => $data['customer_id'] ?? $header->customer_id,
+                'customer_id'        => $hasAnyDelivered ? $header->customer_id : ($data['customer_id'] ?? $header->customer_id),
                 'customer_po_no'     => $data['customer_po_no'] ?? $header->customer_po_no,
                 'top_txt'            => $data['top_txt'] ?? $header->top_txt,
                 'tgl_kirim_estimasi' => $data['tgl_kirim_estimasi'] ?? $header->tgl_kirim_estimasi,
@@ -352,25 +397,32 @@ class SoService
                 'ppn_persen'         => $calculated['ppn_persen'],
                 'ppn_nominal'        => $calculated['ppn_nominal'],
                 'total_tagihan'      => $calculated['total_tagihan'],
-                'updated_by'         => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
+                'updated_by'         => $editorName,
             ];
 
             // Jika SO dalam status REVISION dan diperbarui oleh admin, otomatis diajukan ulang ke Atasan
-            if ($header->status_cd === 'REVISION') {
+            if ($initialStatusCd === 'REVISION') {
                 $updatePayload['status_cd'] = 'PENDING_APPROVAL';
             }
 
             $header->update($updatePayload);
 
-            // Hapus detail lama dan ganti baru
+            // Hapus detail lama dan ganti baru sambil mempertahankan kirim_qty yang sudah terkirim fisik
             DatSoDtl::where('so_id', $header->so_id)->delete();
 
+            $remainingDelivered = $deliveredByBarang;
             foreach ($calculated['items'] as $item) {
+                $bId = (int) $item['barang_id'];
+                $allocKirim = min((float) $item['pesan_qty'], (float) ($remainingDelivered[$bId] ?? 0.0));
+                if ($allocKirim > 0) {
+                    $remainingDelivered[$bId] = max(0.0, ($remainingDelivered[$bId] ?? 0.0) - $allocKirim);
+                }
+
                 DatSoDtl::create([
                     'so_id'            => $header->so_id,
                     'barang_id'        => $item['barang_id'],
                     'pesan_qty'        => $item['pesan_qty'],
-                    'kirim_qty'        => 0,
+                    'kirim_qty'        => $allocKirim,
                     'satuan'           => $item['satuan'] ?? null,
                     'harga_satuan'     => $item['harga_satuan'],
                     'diskon_persen'    => $item['diskon_persen'],
@@ -386,8 +438,247 @@ class SoService
                 ]);
             }
 
-            return $header;
+            // Rekam Audit Trail Revisi & Cek Smart Re-Approval (selaras dengan PO Pembelian)
+            $afterHeader = $header->fresh(['customer', 'details.barang.satuanDasar']);
+            $afterSnapshot = $this->buildSoSnapshot($afterHeader);
+            $diffResult = $this->compareSoSnapshots($beforeSnapshot, $afterSnapshot);
+
+            $hasCommercialOrQtyChanges = collect($diffResult['diffs'])->contains(function ($df) {
+                return in_array($df['tipe'] ?? '', ['ITEM_QTY', 'ITEM_HARGA', 'ITEM_TAMBAH', 'ITEM_HAPUS'], true)
+                    || in_array($df['field'] ?? '', ['customer_nm', 'diskon_total', 'total_tagihan'], true);
+            });
+
+            $isReapprovalTriggered = in_array($initialStatusCd, ['APPROVED', 'PARTIAL', 'PROCESSING'], true)
+                && $hasCommercialOrQtyChanges;
+
+            if (!empty($diffResult['diffs'])) {
+                $nextRevNumber = (int) ($header->total_revisi_count ?? 0) + 1;
+                $revisiNo = "REV-{$nextRevNumber}";
+
+                $diffTypes = collect($diffResult['diffs'])->pluck('tipe')->unique()->toArray();
+                if (count($diffTypes) === 1 && in_array('HEADER', $diffTypes)) {
+                    $kategoriPerubahan = 'PERUBAHAN_HEADER';
+                } elseif (count($diffTypes) === 1 && in_array('ITEM_QTY', $diffTypes)) {
+                    $kategoriPerubahan = 'PERUBAHAN_QTY';
+                } elseif (count($diffTypes) === 1 && in_array('ITEM_HARGA', $diffTypes)) {
+                    $kategoriPerubahan = 'PERUBAHAN_HARGA';
+                } elseif (in_array('ITEM_TAMBAH', $diffTypes) || in_array('ITEM_HAPUS', $diffTypes)) {
+                    $kategoriPerubahan = 'PERUBAHAN_ITEM';
+                } else {
+                    $kategoriPerubahan = 'KOMPREHENSIF';
+                }
+
+                $alasanEdit = !empty($data['alasan_edit']) ? trim((string) $data['alasan_edit']) : 'Pembaruan Dokumen PO Penjualan';
+                $ringkasanPerubahan = implode('; ', $diffResult['summaryParts']);
+                if ($isReapprovalTriggered) {
+                    $ringkasanPerubahan .= '; [Re-Approval Diperlukan: Perubahan item/kuantitas/nilai memicu verifikasi ulang Atasan]';
+                }
+
+                \App\Models\Penjualan\DatSoRevisiLog::create([
+                    'so_id'               => $header->so_id,
+                    'revisi_no'           => $revisiNo,
+                    'revisi_tgl'          => now(),
+                    'user_id'             => $user?->id,
+                    'user_nama'           => $editorName,
+                    'user_role'           => $editorRole,
+                    'kategori_perubahan'  => $kategoriPerubahan,
+                    'alasan_edit'         => $alasanEdit,
+                    'ringkasan_perubahan' => $ringkasanPerubahan,
+                    'data_sebelum_json'   => $beforeSnapshot,
+                    'data_sesudah_json'   => $afterSnapshot,
+                    'perubahan_json'      => $diffResult['diffs'],
+                    'created_by'          => $editorName,
+                ]);
+
+                $revHeaderUpdate = [
+                    'is_ada_revisi'        => true,
+                    'total_revisi_count'   => $nextRevNumber,
+                    'terakhir_direvisi_at' => now(),
+                    'terakhir_direvisi_by' => $editorName,
+                    'version_no'           => max((int) ($header->version_no ?? 1), $nextRevNumber + 1),
+                ];
+
+                if ($isReapprovalTriggered) {
+                    $revHeaderUpdate['status_cd'] = 'PENDING_APPROVAL';
+                    $revHeaderUpdate['approved_by'] = null;
+                    $revHeaderUpdate['approved_at'] = null;
+                }
+
+                $header->update($revHeaderUpdate);
+            }
+
+            return $header->fresh(['customer', 'details.barang.satuanDasar', 'revisiLog']);
         });
+    }
+
+    /**
+     * Bangun snapshot lengkap SO (Header & Items) untuk Audit Trail Revisi.
+     */
+    protected function buildSoSnapshot(DatSoHdr $so): array
+    {
+        return [
+            'so_no'              => $so->so_no,
+            'so_tgl'             => $so->so_tgl ? $so->so_tgl->format('Y-m-d') : null,
+            'tgl_kirim_estimasi' => $so->tgl_kirim_estimasi ? $so->tgl_kirim_estimasi->format('Y-m-d') : null,
+            'customer_id'        => $so->customer_id,
+            'customer_nm'        => $so->customer?->customer_nm,
+            'customer_po_no'     => $so->customer_po_no,
+            'top_txt'            => $so->top_txt,
+            'supir_nm'           => $so->supir_nm,
+            'nopol_kendaraan'    => $so->nopol_kendaraan,
+            'catatan_txt'        => $so->catatan_txt,
+            'subtotal_bruto'     => (float) $so->subtotal_bruto,
+            'diskon_total'       => (float) $so->diskon_total + (float) $so->potongan_nominal,
+            'dpp_nominal'        => (float) $so->dpp_nominal,
+            'ppn_nominal'        => (float) $so->ppn_nominal,
+            'total_tagihan'      => (float) $so->total_tagihan,
+            'items'              => $so->details->map(function ($d) {
+                return [
+                    'barang_id'      => (int) $d->barang_id,
+                    'barang_cd'      => $d->barang?->barang_cd ?? '-',
+                    'barang_nm'      => $d->barang?->barang_nm ?? '-',
+                    'satuan'         => $d->satuan ?: ($d->barang?->satuanDasar?->satuan_nm ?? 'Karton'),
+                    'pesan_qty'      => (float) $d->pesan_qty,
+                    'harga_satuan'   => (float) $d->harga_satuan,
+                    'diskon_persen'  => (float) $d->diskon_persen,
+                    'subtotal_netto' => (float) $d->subtotal_netto,
+                ];
+            })->values()->toArray(),
+        ];
+    }
+
+    /**
+     * Bandingkan snapshot SO sebelum vs sesudah edit untuk menghasilkan detail diff.
+     */
+    protected function compareSoSnapshots(array $before, array $after): array
+    {
+        $diffs = [];
+        $summaryParts = [];
+
+        $fmtRp = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
+        $fmtQty = fn($v) => number_format((float) $v, 2, ',', '.');
+        $fmtStr = fn($v) => ($v !== null && trim((string) $v) !== '') ? trim((string) $v) : '-';
+
+        $headerFields = [
+            'customer_nm'        => 'Pelanggan / Customer',
+            'so_tgl'             => 'Tanggal PO',
+            'tgl_kirim_estimasi' => 'Estimasi Kirim',
+            'customer_po_no'     => 'No. PO Eksternal Customer',
+            'top_txt'            => 'Term of Payment (TOP)',
+            'supir_nm'           => 'Supir / Armada',
+            'nopol_kendaraan'    => 'No. Polisi Kendaraan',
+            'catatan_txt'        => 'Catatan & Remark',
+        ];
+
+        foreach ($headerFields as $key => $label) {
+            $oldVal = $fmtStr($before[$key] ?? null);
+            $newVal = $fmtStr($after[$key] ?? null);
+            if ($oldVal !== $newVal) {
+                $diffs[] = [
+                    'tipe'    => 'HEADER',
+                    'field'   => $key,
+                    'label'   => $label,
+                    'sebelum' => $oldVal,
+                    'sesudah' => $newVal,
+                ];
+                $summaryParts[] = "{$label}: {$oldVal} → {$newVal}";
+            }
+        }
+
+        $moneyFields = [
+            'diskon_total'  => 'Diskon Total',
+            'total_tagihan' => 'Total Nilai PO',
+        ];
+
+        foreach ($moneyFields as $key => $label) {
+            $oldNum = round((float) ($before[$key] ?? 0));
+            $newNum = round((float) ($after[$key] ?? 0));
+            if ($oldNum !== $newNum) {
+                $diffs[] = [
+                    'tipe'    => 'HEADER',
+                    'field'   => $key,
+                    'label'   => $label,
+                    'sebelum' => $fmtRp($oldNum),
+                    'sesudah' => $fmtRp($newNum),
+                ];
+                $summaryParts[] = "{$label}: {$fmtRp($oldNum)} → {$fmtRp($newNum)}";
+            }
+        }
+
+        $beforeItems = collect($before['items'] ?? [])->keyBy('barang_id');
+        $afterItems = collect($after['items'] ?? [])->keyBy('barang_id');
+
+        foreach ($afterItems as $bId => $newItem) {
+            $nama = $newItem['barang_nm'] ?? 'Produk';
+            $satuan = $newItem['satuan'] ?? 'Karton';
+
+            if (!$beforeItems->has($bId)) {
+                $diffs[] = [
+                    'tipe'    => 'ITEM_TAMBAH',
+                    'field'   => "item_{$bId}",
+                    'label'   => "Tambah Produk {$nama}",
+                    'sebelum' => '-',
+                    'sesudah' => "{$fmtQty($newItem['pesan_qty'])} {$satuan} @ {$fmtRp($newItem['harga_satuan'])}",
+                ];
+                $summaryParts[] = "Tambah {$nama}";
+                continue;
+            }
+
+            $oldItem = $beforeItems->get($bId);
+
+            if (abs((float) $oldItem['pesan_qty'] - (float) $newItem['pesan_qty']) > 0.0001) {
+                $diffs[] = [
+                    'tipe'    => 'ITEM_QTY',
+                    'field'   => "qty_{$bId}",
+                    'label'   => "Kuantitas {$nama}",
+                    'sebelum' => "{$fmtQty($oldItem['pesan_qty'])} {$satuan}",
+                    'sesudah' => "{$fmtQty($newItem['pesan_qty'])} {$satuan}",
+                ];
+                $summaryParts[] = "Qty {$nama}: {$fmtQty($oldItem['pesan_qty'])} → {$fmtQty($newItem['pesan_qty'])}";
+            }
+
+            if (round((float) $oldItem['harga_satuan']) !== round((float) $newItem['harga_satuan'])) {
+                $diffs[] = [
+                    'tipe'    => 'ITEM_HARGA',
+                    'field'   => "harga_{$bId}",
+                    'label'   => "Harga Satuan {$nama}",
+                    'sebelum' => $fmtRp($oldItem['harga_satuan']),
+                    'sesudah' => $fmtRp($newItem['harga_satuan']),
+                ];
+                $summaryParts[] = "Harga {$nama}: {$fmtRp($oldItem['harga_satuan'])} → {$fmtRp($newItem['harga_satuan'])}";
+            }
+
+            if (abs((float) $oldItem['diskon_persen'] - (float) $newItem['diskon_persen']) > 0.0001) {
+                $diffs[] = [
+                    'tipe'    => 'ITEM_HARGA',
+                    'field'   => "disc_{$bId}",
+                    'label'   => "Diskon {$nama}",
+                    'sebelum' => "{$oldItem['diskon_persen']}%",
+                    'sesudah' => "{$newItem['diskon_persen']}%",
+                ];
+                $summaryParts[] = "Diskon {$nama}: {$oldItem['diskon_persen']}% → {$newItem['diskon_persen']}%";
+            }
+        }
+
+        foreach ($beforeItems as $bId => $oldItem) {
+            if (!$afterItems->has($bId)) {
+                $nama = $oldItem['barang_nm'] ?? 'Produk';
+                $satuan = $oldItem['satuan'] ?? 'Karton';
+                $diffs[] = [
+                    'tipe'    => 'ITEM_HAPUS',
+                    'field'   => "item_{$bId}",
+                    'label'   => "Hapus Produk {$nama}",
+                    'sebelum' => "{$fmtQty($oldItem['pesan_qty'])} {$satuan}",
+                    'sesudah' => 'Dihapus',
+                ];
+                $summaryParts[] = "Hapus {$nama}";
+            }
+        }
+
+        return [
+            'diffs'        => $diffs,
+            'summaryParts' => $summaryParts,
+        ];
     }
 
     /**

@@ -32,6 +32,10 @@ class DatSoHdr extends Model
         'nopol_kendaraan',
         'total_terkirim_qty',
         'status_cd',
+        'is_ada_revisi',
+        'total_revisi_count',
+        'terakhir_direvisi_at',
+        'terakhir_direvisi_by',
         'approved_by',
         'approved_at',
         'approval_notes',
@@ -68,6 +72,9 @@ class DatSoHdr extends Model
         'deleted_st'         => 'boolean',
         'active_st'          => 'boolean',
         'version_no'         => 'integer',
+        'is_ada_revisi'      => 'boolean',
+        'total_revisi_count' => 'integer',
+        'terakhir_direvisi_at' => 'datetime',
     ];
 
     public function isPendingApproval(): bool
@@ -98,6 +105,27 @@ class DatSoHdr extends Model
     public function isCancelled(): bool
     {
         return $this->status_cd === 'CANCELLED';
+    }
+
+    /**
+     * Scope khusus PO Penjualan reguler (mengecualikan Penjualan Langsung /PJL/ & Bahan Penolong /JBP/, /PBP/).
+     */
+    public function scopeRegularSoOnly(Builder $query): Builder
+    {
+        return $query
+            ->where('so_no', 'NOT LIKE', '%/PJL/%')
+            ->where('so_no', 'NOT LIKE', 'PJL-%')
+            ->where('so_no', 'NOT LIKE', '%/JBP/%')
+            ->where('so_no', 'NOT LIKE', 'JBP-%')
+            ->where('so_no', 'NOT LIKE', '%/PBP/%')
+            ->where('so_no', 'NOT LIKE', 'PBP-%')
+            ->where(function ($q) {
+                $q->whereNull('customer_po_no')
+                    ->orWhere(function ($q2) {
+                        $q2->where('customer_po_no', 'NOT LIKE', 'PENJUALAN LANGSUNG%')
+                            ->where('customer_po_no', 'NOT LIKE', 'PENJUALAN BAHAN%');
+                    });
+            });
     }
 
     public function customer(): BelongsTo
@@ -136,6 +164,13 @@ class DatSoHdr extends Model
     public function returns(): HasMany
     {
         return $this->hasMany(DatSoReturHdr::class, 'so_id', 'so_id')->active();
+    }
+
+    public function revisiLog(): HasMany
+    {
+        return $this->hasMany(DatSoRevisiLog::class, 'so_id', 'so_id')
+            ->where('deleted_st', false)
+            ->orderByDesc('revisi_id');
     }
 
     public function getTotalReturNominalAttribute(): float

@@ -34,6 +34,7 @@ class StoreSoRequest extends FormRequest
             'supir_nm'           => 'nullable|string|max:100',
             'nopol_kendaraan'    => 'nullable|string|max:30',
             'catatan_txt'        => 'nullable|string',
+            'alasan_edit'        => 'nullable|string|max:500',
             'potongan_nominal'   => 'nullable|numeric|min:0',
 
             'items'                     => 'required|array|min:1',

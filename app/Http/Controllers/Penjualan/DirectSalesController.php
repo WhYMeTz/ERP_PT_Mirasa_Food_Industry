@@ -133,6 +133,7 @@ class DirectSalesController extends Controller
 
             'items'                    => 'required|array|min:1',
             'items.*.barang_id'        => 'required|integer|exists:mst_barang,barang_id',
+            'items.*.batch_no'         => 'nullable|string|max:100',
             'items.*.qty'              => 'required|numeric|min:0.0001',
             'items.*.harga_satuan'     => 'required|numeric|min:0',
             'items.*.diskon_persen'    => 'nullable|numeric|min:0|max:100',
@@ -164,11 +165,16 @@ class DirectSalesController extends Controller
     }
 
     /**
-     * Format Cetak Struk / Nota Penjualan Kasir (Ukuran Nota Kasir / Struk Penjualan)
+     * Export PDF Nota Kontan Penjualan Langsung (Ukuran 1/4 A4 / A6 Landscape)
      */
-    public function cetakNota(int $id): View
+    public function cetakNota(int $id)
     {
         $order = $this->directSalesService->getById($id);
-        return view('penjualan.langsung.nota', compact('order'));
+        $safeNo = str_replace(['/', '\\', ' '], '-', (string) $order->so_no);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('penjualan.langsung.nota', compact('order'))
+            ->setPaper('a6', 'landscape');
+
+        return $pdf->stream("Nota-Penjualan-{$safeNo}.pdf");
     }
 }

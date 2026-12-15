@@ -153,7 +153,7 @@
                 </div>
             </div>
 
-            {{-- Filter Form Row --}}
+            {{-- Filter Form Row (Smart Live Search + Auto Filter Dropdown, Tanpa Tombol Filter) --}}
             <form action="{{ route('penjualan.so.index') }}" method="GET" id="searchFilterForm" class="po-filter-form">
                 <div class="po-search-wrapper">
                     <span class="po-search-icon">
@@ -162,38 +162,37 @@
                         </svg>
                     </span>
                     <input type="text"
+                           id="soSmartSearchInput"
                            name="search"
                            value="{{ $search ?? '' }}"
-                           placeholder="Cari nomor SO, customer, atau nama barang..."
+                           autocomplete="off"
+                           placeholder="Ketik nomor SO, customer, atau nama barang..."
                            class="po-search-input">
                 </div>
 
-                <select name="status" class="po-select-control" onchange="document.getElementById('searchFilterForm').submit()">
+                <select name="status" id="soStatusFilterSelect" class="po-select-control">
                     <option value="">-- Semua Status --</option>
                     <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Verifikasi Atasan</option>
                     <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi</option>
                     <option value="APPROVED" {{ ($currentStatus == 'APPROVED') ? 'selected' : '' }}>Disetujui (Approved)</option>
                     <option value="REJECTED" {{ ($currentStatus == 'REJECTED') ? 'selected' : '' }}>Ditolak Atasan</option>
                     <option value="PROCESSING" {{ ($currentStatus == 'PROCESSING') ? 'selected' : '' }}>Diproses (Processing)</option>
-                    <option value="PARTIAL" {{ ($currentStatus == 'PARTIAL') ? 'selected' : '' }}>Sebagian Terkirim</option>
-                    <option value="COMPLETED" {{ ($currentStatus == 'COMPLETED') ? 'selected' : '' }}>Selesai (Completed)</option>
+                    <option value="PARTIAL" {{ ($currentStatus == 'PARTIAL') ? 'selected' : '' }}>Sebagian Dikeluarkan</option>
+                    <option value="COMPLETED" {{ ($currentStatus == 'COMPLETED') ? 'selected' : '' }}>Dikeluarkan (100%)</option>
                     <option value="DRAFT" {{ ($currentStatus == 'DRAFT') ? 'selected' : '' }}>Draft</option>
                     <option value="CANCELLED" {{ ($currentStatus == 'CANCELLED') ? 'selected' : '' }}>Dibatalkan</option>
                 </select>
 
-                <button type="submit" class="btn-po-filter">Filter</button>
+                <a href="{{ route('penjualan.so.index') }}" id="btnSoResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
 
-                @if(!empty($search) || !empty($currentStatus))
-                    <a href="{{ route('penjualan.so.index') }}" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
-                @endif
-
-                <div class="po-total-badge">
+                <div class="po-total-badge" id="soTotalCountBadge">
                     Total PO: <strong>{{ $orders->total() }}</strong> dokumen
                 </div>
             </form>
         </div>
 
         {{-- TABEL DAFTAR TRANSAKSI PO PENJUALAN --}}
+        <div id="soTableRegion">
         <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse;">
                 <thead>
@@ -205,7 +204,7 @@
                         <th style="min-width: 195px; text-align: left;">Pelanggan / Customer</th>
                         <th style="min-width: 155px; text-align: left;" title="Realisasi pengeluaran fisik barang dari Gudang FG berdasarkan Surat Jalan">Status Pengiriman</th>
                         <th style="min-width: 130px; text-align: right;">Total Tagihan</th>
-                        <th style="width: 100px; text-align: right;">Aksi</th>
+                        <th style="width: 100px; text-align: center; white-space: nowrap;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -238,9 +237,17 @@
                                         </svg>
                                     </button>
                                     <div>
-                                        <a href="{{ route('penjualan.so.show', $so->so_id) }}" class="po-table-no">
+                                        <a href="javascript:void(0)" onclick="openSoDetailModal({{ $so->so_id }})" class="po-table-no" title="Pratinjau cepat dokumen PO">
                                             {{ $so->so_no }}
                                         </a>
+                                        @if ($so->is_ada_revisi || ($so->total_revisi_count ?? 0) > 0)
+                                            <div style="margin-top: 2px;">
+                                                <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 0.675rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 9999px; padding: 1px 7px;">
+                                                    <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                                    Rev {{ (int) ($so->total_revisi_count ?: 1) }}
+                                                </span>
+                                            </div>
+                                        @endif
                                         <span class="po-table-subtext" style="display: block;">
                                             {{ $itemCount }} item &bull; {{ number_format($totalQty, 0) }} unit
                                         </span>
@@ -300,7 +307,7 @@
                                     @endif
                                     @php
                                         $cKlas = $so->customer?->klasifikasi;
-                                        $cLbl = match($cKlas) { 'IFM' => 'IFM', 'IDM' => 'IDM', 'MIDI_ALFA', 'IDM_ALFA' => 'Midi/Alfa', default => 'Manual' };
+                                        $cLbl = match($cKlas) { 'IFM' => 'IFM', 'IDM' => 'IDM', 'MIDI_ALFA', 'IDM_ALFA' => 'Midi / Alfa', 'TOKO_MITRA' => 'Toko / Mitra', 'SALES' => 'Sales', 'UMUM' => 'Umum', default => 'Manual' };
                                     @endphp
                                     @if($cKlas)
                                         <span>{{ $cLbl }}</span>
@@ -317,12 +324,12 @@
                                         @if ($statusCd == 'COMPLETED' || $kirimPct >= 100)
                                             <span class="po-status-indicator po-status-completed">
                                                 <span class="po-status-dot"></span>
-                                                <span>Terkirim (100%)</span>
+                                                <span>Dikeluarkan (100%)</span>
                                             </span>
                                         @elseif ($statusCd == 'PARTIAL' || ($totalKirimQty > 0 && $kirimPct < 100))
                                             <span class="po-status-indicator po-status-pending-approval">
                                                 <span class="po-status-dot"></span>
-                                                <span>Kirim {{ $kirimPct }}% ({{ number_format($totalKirimQty, 0) }}/{{ number_format($totalPesanQty, 0) }})</span>
+                                                <span>Dikeluarkan {{ $kirimPct }}% ({{ number_format($totalKirimQty, 0) }}/{{ number_format($totalPesanQty, 0) }})</span>
                                             </span>
                                         @elseif ($statusCd == 'PROCESSING')
                                             <span class="po-status-indicator po-status-partial">
@@ -371,7 +378,7 @@
                                     Rp {{ number_format((float) $so->total_tagihan, 0, ',', '.') }}
                                 </div>
                             </td>
-                            <td style="text-align: right; vertical-align: middle;">
+                            <td style="text-align: center; vertical-align: middle; white-space: nowrap;">
                                 @php
                                     $soMenuId = 'soMenu_' . $so->so_id;
                                 @endphp
@@ -383,10 +390,10 @@
                                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
                                 <div id="{{ $soMenuId }}" class="action-dropdown-menu">
-                                    <a href="{{ route('penjualan.so.show', $so->so_id) }}" class="action-dropdown-item">
+                                    <button type="button" onclick="openSoDetailModal({{ $so->so_id }})" class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         <span>Lihat Detail</span>
-                                    </a>
+                                    </button>
 
                                     @if ($validSjs->count() > 1)
                                         <div class="action-dropdown-divider"></div>
@@ -487,56 +494,52 @@
                                     <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
                                         <thead>
                                             <tr style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-                                                <th style="padding: 0.45rem 0.6rem; text-align: left;">Jenis</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: left;">Nama Barang</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: left;">Kode Barang</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: right;">Qty Pesan</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: left;">Satuan</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: right;">@Harga Satuan</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: right;">Diskon</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: right;">Potongan</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: center;">PPN</th>
-                                                <th style="padding: 0.45rem 0.6rem; text-align: right;">Total Harga</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: left;">Nama Produk</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: left;">Satuan</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: right;">Pesan</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: right;">Dikeluarkan</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: right;">Sisa Belum Keluar</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: right;">Harga Satuan</th>
+                                                <th style="padding: 0.5rem 0.75rem; text-align: right;">Subtotal</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($so->details as $item)
+                                                @php
+                                                    $itPesan = (float) $item->pesan_qty;
+                                                    $itKirim = (float) $item->kirim_qty;
+                                                    $itSisa = max(0, $itPesan - $itKirim);
+                                                    $itSub = (float) ($item->subtotal_netto ?: ($itPesan * (float) $item->harga_satuan));
+                                                    $itDisc = (float) ($item->diskon_persen ?? 0);
+                                                    $itPot = (float) ($item->potongan_nominal ?? 0);
+                                                @endphp
                                                 <tr style="border-bottom: 1px solid #f1f5f9;">
-                                                    <td style="padding: 0.45rem 0.6rem; color: #475569;">
-                                                        <span class="po-tax-capsule">
-                                                            {{ $item->barang?->jenisBarang?->jenis_barang_nm ?? ($item->barang?->jenis_barang_cd ?? 'FG') }}
-                                                        </span>
+                                                    <td style="padding: 0.55rem 0.75rem;">
+                                                        <strong style="color: #0f172a; display: block;">{{ $item->barang?->barang_nm }}</strong>
+                                                        <span style="font-family: monospace; font-size: 0.725rem; color: #64748b;">{{ $item->barang?->barang_cd ?: '-' }}</span>
                                                     </td>
-                                                    <td style="padding: 0.45rem 0.6rem;">
-                                                        <strong style="color: #0f172a;">{{ $item->barang?->barang_nm }}</strong>
+                                                    <td style="padding: 0.55rem 0.75rem; color: #475569;">
+                                                        {{ $item->satuan ?: ($item->barang?->satuanDasar?->satuan_nm ?? ($item->barang?->satuanDasar?->satuan_cd ?? 'Karton')) }}
                                                     </td>
-                                                    <td style="padding: 0.45rem 0.6rem; font-family: monospace; color: #64748b;">
-                                                        {{ $item->barang?->barang_cd }}
+                                                    <td style="padding: 0.55rem 0.75rem; text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                                        {{ number_format($itPesan, 0, ',', '.') }}
                                                     </td>
-                                                    <td style="padding: 0.45rem 0.6rem; text-align: right; font-weight: 700; color: #0f172a;">
-                                                        {{ number_format((float) $item->pesan_qty, 0) }}
+                                                    <td style="padding: 0.55rem 0.75rem; text-align: right; font-weight: 700; color: {{ $itKirim > 0 ? '#059669' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                                                        {{ number_format($itKirim, 0, ',', '.') }}
                                                     </td>
-                                                    <td style="padding: 0.45rem 0.6rem; color: #475569;">
-                                                        {{ $item->satuan ?: ($item->barang?->satuanDasar?->satuan_nm ?? ($item->barang?->satuanDasar?->satuan_cd ?? '-')) }}
+                                                    <td style="padding: 0.55rem 0.75rem; text-align: right; font-weight: 700; color: {{ $itSisa > 0 ? '#d97706' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                                                        {{ number_format($itSisa, 0, ',', '.') }}
                                                     </td>
-                                                    <td style="padding: 0.45rem 0.6rem; text-align: right; color: #475569; font-family: monospace;">
-                                                        Rp {{ number_format((float) $item->harga_satuan, 0, ',', '.') }}
-                                                    </td>
-                                                    <td style="padding: 0.45rem 0.6rem; text-align: right; color: {{ (float) $item->diskon_persen > 0 ? '#d97706' : '#94a3b8' }};">
-                                                        {{ (float) $item->diskon_persen > 0 ? number_format($item->diskon_persen, 1) . '%' : '-' }}
-                                                    </td>
-                                                    <td style="padding: 0.45rem 0.6rem; text-align: right; color: {{ (float) $item->potongan_nominal > 0 ? '#dc2626' : '#94a3b8' }};">
-                                                        {{ (float) $item->potongan_nominal > 0 ? 'Rp ' . number_format($item->potongan_nominal, 0, ',', '.') : '-' }}
-                                                    </td>
-                                                    <td style="padding: 0.45rem 0.6rem; text-align: center;">
-                                                        @if($item->ppn_tipe === 'PPN_11')
-                                                            <span class="po-tax-capsule" style="color: #0f172a;">PPN 11%</span>
-                                                        @else
-                                                            <span class="po-tax-capsule">Non PPN</span>
+                                                    <td style="padding: 0.55rem 0.75rem; text-align: right; color: #475569; font-family: monospace;">
+                                                        <div>Rp {{ number_format((float) $item->harga_satuan, 0, ',', '.') }}</div>
+                                                        @if ($itDisc > 0)
+                                                            <div style="font-size: 0.7rem; color: #dc2626;">Disc {{ number_format($itDisc, 1, ',', '.') }}%</div>
+                                                        @elseif ($itPot > 0)
+                                                            <div style="font-size: 0.7rem; color: #dc2626;">Pot -Rp {{ number_format($itPot, 0, ',', '.') }}</div>
                                                         @endif
                                                     </td>
-                                                    <td style="padding: 0.45rem 0.6rem; text-align: right; font-weight: 700; color: #0f172a; font-family: monospace;">
-                                                        Rp {{ number_format((float) $item->subtotal_tagihan, 0, ',', '.') }}
+                                                    <td style="padding: 0.55rem 0.75rem; text-align: right; font-weight: 700; color: #0f172a; font-family: monospace;">
+                                                        Rp {{ number_format($itSub, 0, ',', '.') }}
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -627,11 +630,13 @@
                 @endif
             </div>
         @endif
+        </div>
     </div>
 
 </div>
 
 {{-- MODAL DIALOGS LENGKAP --}}
+@include('penjualan.so.partials.modal-detail-so')
 @include('penjualan.so.partials.modal-cancel-so')
 
 @endsection
@@ -642,5 +647,5 @@
             autoOpenPdf: @json(session('auto_open_pdf'))
         };
     </script>
-    <script src="{{ asset('js/penjualan/so/so-index.js') }}"></script>
+    <script src="{{ asset('js/penjualan/so/so-index.js') }}?v={{ filemtime(public_path('js/penjualan/so/so-index.js')) }}"></script>
 @endpush

@@ -721,6 +721,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/{id}/cetak-nota', [PenjualanBahanPenolongController::class, 'cetakNota'])->name('cetak-nota')->whereNumber('id');
         });
 
+        Route::get('so/{id}/ajax-detail', [SoController::class, 'ajaxDetail'])->name('so.ajax-detail');
         Route::get('so/{id}/export-faktur', [SoController::class, 'exportFakturPdf'])->name('so.export-faktur');
         Route::get('so/{id}/export-surat-jalan', [SoController::class, 'exportSuratJalanPdf'])->name('so.export-surat-jalan');
         Route::post('so/{id}/update-armada', [SoController::class, 'updateArmada'])->name('so.update-armada');

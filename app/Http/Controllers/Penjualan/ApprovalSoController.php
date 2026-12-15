@@ -59,10 +59,11 @@ class ApprovalSoController extends Controller
             $perPage = 10;
         }
 
-        // Base query (periode + search) untuk KPI konsisten
+        // Base query (periode + search) untuk KPI konsisten — khusus PO Penjualan reguler (tanpa PJL/JBP)
         $baseQuery = DatSoHdr::query()
             ->with(['customer', 'details.barang'])
-            ->where('deleted_st', false);
+            ->where('deleted_st', false)
+            ->regularSoOnly();
 
         if ($dateFrom !== '') {
             $baseQuery->whereDate('so_tgl', '>=', $dateFrom);

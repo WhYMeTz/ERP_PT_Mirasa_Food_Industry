@@ -69,7 +69,10 @@ window.switchBatchTab = function (tabKey) {
     const tabs = document.querySelectorAll('.batch-tab-item');
     const panes = document.querySelectorAll('.batch-tab-pane');
 
-    tabs.forEach(t => t.classList.remove('active'));
+    tabs.forEach(t => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+    });
     panes.forEach(p => p.classList.remove('active'));
 
     const tabMap = {
@@ -80,7 +83,10 @@ window.switchBatchTab = function (tabKey) {
     };
 
     const targetIdx = tabMap[tabKey] ?? 0;
-    if (tabs[targetIdx]) tabs[targetIdx].classList.add('active');
+    if (tabs[targetIdx]) {
+        tabs[targetIdx].classList.add('active');
+        tabs[targetIdx].setAttribute('aria-selected', 'true');
+    }
 
     const targetPane = document.getElementById('pane-' + tabKey);
     if (targetPane) targetPane.classList.add('active');
@@ -95,7 +101,7 @@ window.copyBatchNumber = function () {
         const btn = document.querySelector('.batch-copy-btn');
         if (btn) {
             const original = btn.innerHTML;
-            btn.innerHTML = '✅ Disalin!';
+            btn.innerHTML = '<svg width="13" height="13" fill="none" stroke="#15803d" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span style="color:#15803d;">Disalin</span>';
             setTimeout(() => { btn.innerHTML = original; }, 1500);
         }
     }).catch(err => {
@@ -182,27 +188,29 @@ function renderBatchData(data) {
     const statusBadge = document.getElementById('bmStatusBadge');
     const statusDesc = document.getElementById('bmStatusDesc');
 
-    statusBadge.style.display = 'inline-block';
+    statusBadge.style.display = 'inline-flex';
+    statusBadge.removeAttribute('style');
+    statusBadge.style.display = 'inline-flex';
     if (status === 'EXPIRED') {
-        statusBadge.className = 'badge';
-        statusBadge.style.cssText = 'background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-weight: 800; font-size: 0.75rem; padding: 3px 8px;';
-        statusBadge.textContent = '❌ EXPIRED';
-        statusDesc.innerHTML = '<span style="color: #dc2626; font-weight: 700;">Sudah Kadaluarsa</span>';
+        statusBadge.className = 'batch-status-chip is-danger';
+        statusBadge.innerHTML = '<span class="dot"></span><span>Expired</span>';
+        statusDesc.innerHTML = '<span class="batch-text-danger" style="font-weight: 600;">Sudah Kadaluarsa</span>';
     } else if (status === 'HABIS') {
-        statusBadge.className = 'badge';
-        statusBadge.style.cssText = 'background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-weight: 800; font-size: 0.75rem; padding: 3px 8px;';
-        statusBadge.textContent = '⚪ STOK HABIS';
-        statusDesc.innerHTML = '<span style="color: #64748b; font-weight: 700;">Stok Telah Habis Terpakai</span>';
+        statusBadge.className = 'batch-status-chip is-danger';
+        statusBadge.innerHTML = '<span class="dot"></span><span>Habis</span>';
+        statusDesc.innerHTML = '<span class="batch-text-muted" style="font-weight: 600;">Stok Telah Habis Terpakai</span>';
     } else if (status === 'MENIPIS') {
-        statusBadge.className = 'badge';
-        statusBadge.style.cssText = 'background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-weight: 800; font-size: 0.75rem; padding: 3px 8px;';
-        statusBadge.textContent = '⚠️ MENIPIS';
-        statusDesc.innerHTML = '<span style="color: #d97706; font-weight: 700;">Stok Kritis Segera Restock</span>';
+        statusBadge.className = 'batch-status-chip is-warning';
+        statusBadge.innerHTML = '<span class="dot"></span><span>Menipis</span>';
+        statusDesc.innerHTML = '<span style="color: #b45309; font-weight: 600;">Stok Kritis Segera Restock</span>';
+    } else if (status === 'QUARANTINE' || status === 'HOLD') {
+        statusBadge.className = 'batch-status-chip is-warning';
+        statusBadge.innerHTML = `<span class="dot"></span><span>${status === 'QUARANTINE' ? 'Karantina' : 'Hold'}</span>`;
+        statusDesc.innerHTML = '<span style="color: #b45309; font-weight: 600;">Batch Dalam Status Karantina / Hold</span>';
     } else {
-        statusBadge.className = 'badge';
-        statusBadge.style.cssText = 'background: #dcfce7; color: #166534; border: 1px solid #86efac; font-weight: 800; font-size: 0.75rem; padding: 3px 8px;';
-        statusBadge.textContent = '🟢 TERSEDIA';
-        statusDesc.innerHTML = '<span style="color: #059669; font-weight: 700;">Stok Aman &amp; Siap Digunakan</span>';
+        statusBadge.className = 'batch-status-chip is-success';
+        statusBadge.innerHTML = '<span class="dot"></span><span>Tersedia</span>';
+        statusDesc.innerHTML = '<span class="batch-text-success" style="font-weight: 600;">Stok Aman &amp; Siap Digunakan</span>';
     }
 
     // Progress Bar Fill
@@ -211,9 +219,9 @@ function renderBatchData(data) {
     if (pct >= 90) {
         progressBar.style.background = '#dc2626';
     } else if (pct >= 60) {
-        progressBar.style.background = 'linear-gradient(90deg, #d97706 0%, #dc2626 100%)';
+        progressBar.style.background = '#d97706';
     } else {
-        progressBar.style.background = 'linear-gradient(90deg, #0284c7 0%, #059669 100%)';
+        progressBar.style.background = '#0f172a';
     }
 
     // Origin Snapshot
@@ -280,44 +288,44 @@ function renderTabSaldo(items, satuan) {
         const itGradeUpper = (it.grade_cd || '').toUpperCase();
         const isItNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes(itGradeUpper);
         const gradeBadge = isItNonGrade
-            ? '<span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 700; font-size: 0.72rem; padding: 2px 7px;">⚪ Non Grade</span>'
-            : (itGradeUpper === 'B' 
-                ? '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-weight: 800; font-size: 0.72rem; padding: 2px 7px;">🟡 Grade B</span>'
-                : (itGradeUpper === 'REJECT'
-                    ? '<span class="badge" style="background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-weight: 800; font-size: 0.72rem; padding: 2px 7px;">❌ Afkir</span>'
-                    : '<span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-weight: 800; font-size: 0.72rem; padding: 2px 7px;">🟢 Grade A</span>'));
+            ? '<span class="batch-status-chip is-muted"><span class="dot"></span><span>Non-Grade</span></span>'
+            : (itGradeUpper === 'B'
+                ? '<span class="batch-status-chip is-warning"><span class="dot"></span><span>Grade B</span></span>'
+                : (itGradeUpper === 'REJECT' || itGradeUpper === 'R'
+                    ? '<span class="batch-status-chip is-danger"><span class="dot"></span><span>Afkir</span></span>'
+                    : '<span class="batch-status-chip is-info"><span class="dot"></span><span>Grade A</span></span>'));
 
-        const sisaColor = it.is_habis ? '#94a3b8' : '#059669';
+        const sisaColor = it.is_habis ? '#94a3b8' : '#0f172a';
         const expColor = it.is_expired ? '#dc2626; font-weight: 700;' : '#64748b;';
 
         html += `
             <tr style="background: ${it.is_habis ? '#fafafa' : '#ffffff'};">
-                <td style="text-align: center; color: #64748b;">${idx + 1}</td>
+                <td class="col-center" style="color: #64748b;">${idx + 1}</td>
                 <td><strong style="color: #0f172a;">${it.gudang_nm}</strong></td>
-                <td style="text-align: center;">${gradeBadge}</td>
-                <td style="text-align: center; color: ${expColor}">
+                <td class="col-center">${gradeBadge}</td>
+                <td class="col-center tabular-nums" style="color: ${expColor}">
                     ${it.expired_tgl || '-'}
                     ${it.is_expired ? '<br><small style="color: #dc2626;">(Kadaluarsa)</small>' : ''}
                 </td>
-                <td style="text-align: right; font-weight: 600;">
+                <td class="col-right tabular-nums" style="font-weight: 600;">
                     ${it.qty_awal.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${satuan}
                 </td>
-                <td style="text-align: right; color: #dc2626;">
+                <td class="col-right tabular-nums" style="color: #dc2626;">
                     ${it.qty_keluar.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${satuan}
                 </td>
-                <td style="text-align: right; font-weight: 800; color: ${sisaColor};">
+                <td class="col-right tabular-nums" style="font-weight: 800; color: ${sisaColor};">
                     ${it.sisa_qty.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${satuan}
                 </td>
-                <td style="text-align: right; color: #475569;">
+                <td class="col-right tabular-nums" style="color: #475569;">
                     Rp ${it.harga_satuan.toLocaleString('id-ID')}
                 </td>
-                <td style="text-align: right; font-weight: 700; color: #0f172a;">
+                <td class="col-right tabular-nums" style="font-weight: 700; color: #0f172a;">
                     Rp ${it.sisa_nilai.toLocaleString('id-ID')}
                 </td>
-                <td style="text-align: center;">
-                    ${it.is_habis 
-                        ? '<span style="color: #94a3b8; font-size: 0.7rem; font-weight: 700;">HABIS</span>'
-                        : '<span style="background: #059669; color: #ffffff; padding: 2px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700;">TERSEDIA</span>'}
+                <td class="col-center">
+                    ${it.is_habis
+                        ? '<span class="batch-status-chip is-danger"><span class="dot"></span><span>Habis</span></span>'
+                        : '<span class="batch-status-chip is-success"><span class="dot"></span><span>Tersedia</span></span>'}
                 </td>
             </tr>
         `;
@@ -354,9 +362,9 @@ function renderTabInbound(originType, inbound, satuan) {
                 htmlBahan += `
                     <tr>
                         <td><strong>${bm.barang_nm}</strong></td>
-                        <td><span style="font-family: monospace; font-weight: 700; color: #0284c7;">${bm.batch_no}</span></td>
-                        <td style="text-align: center;">${bm.grade_cd}</td>
-                        <td style="text-align: right; font-weight: 700;">${bm.qty.toLocaleString('id-ID')} Kg</td>
+                        <td><span class="batch-code-chip">${bm.batch_no}</span></td>
+                        <td class="col-center">${bm.grade_cd}</td>
+                        <td class="col-right tabular-nums" style="font-weight: 700;">${bm.qty.toLocaleString('id-ID')} Kg</td>
                     </tr>
                 `;
             });
@@ -378,17 +386,17 @@ function renderTabInbound(originType, inbound, satuan) {
             terimaList.forEach(t => {
                 htmlTerima += `
                     <tr>
-                        <td><strong style="color: #0284c7; font-family: monospace;">${t.terima_no}</strong></td>
-                        <td>${t.terima_tgl}</td>
+                        <td><span class="batch-code-chip">${t.terima_no}</span></td>
+                        <td class="tabular-nums">${t.terima_tgl}</td>
                         <td><strong style="color: #0f172a;">${t.supplier_nm}</strong></td>
                         <td>${t.suratjalan_no}</td>
                         <td>${t.po_no ? '#' + t.po_no : '<span style="color: #94a3b8;">-</span>'}</td>
                         <td>${t.gudang_nm}</td>
-                        <td style="text-align: center;">${['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes((t.grade_cd || '').toUpperCase()) ? 'Non Grade' : (t.grade_cd || '-')}</td>
-                        <td style="text-align: right; font-weight: 800; color: #059669;">
+                        <td class="col-center">${['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes((t.grade_cd || '').toUpperCase()) ? 'Non-Grade' : (t.grade_cd || '-')}</td>
+                        <td class="col-right tabular-nums" style="font-weight: 700; color: #15803d;">
                             +${t.terima_qty.toLocaleString('id-ID')} ${satuan}
                         </td>
-                        <td style="text-align: right;">Rp ${t.harga_nominal.toLocaleString('id-ID')}</td>
+                        <td class="col-right tabular-nums">Rp ${t.harga_nominal.toLocaleString('id-ID')}</td>
                     </tr>
                 `;
             });
@@ -398,14 +406,76 @@ function renderTabInbound(originType, inbound, satuan) {
         // Tiket QC
         const qcList = inbound.qc_list || [];
         const qcContainer = document.getElementById('bmQcCardsContainer');
-        document.getElementById('bmQcCountBadge').textContent = qcList.length + ' Tiket QC';
+        document.getElementById('bmQcCountBadge').innerHTML = `<span class="dot"></span><span>${qcList.length} Tiket QC</span>`;
 
         if (qcList.length === 0) {
             qcContainer.innerHTML = `<div style="text-align: center; padding: 1.5rem; color: #94a3b8; border: 1px dashed #cbd5e1; border-radius: 8px;">Tidak ada tiket inspeksi QC kedatangan terkait batch ini.</div>`;
         } else {
             let htmlQc = '';
             qcList.forEach(qc => {
-                const firstDtl = (qc.details && qc.details.length > 0) ? qc.details[0] : {};
+                const details = (qc.details && qc.details.length > 0) ? qc.details : [{}];
+                const isMultiDetail = details.length > 1;
+
+                let detailsHtml = '';
+                details.forEach((dtl, idx) => {
+                    const rawGrade = (dtl.grade_cd || '').trim();
+                    const gradeLabel = ['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes(rawGrade.toUpperCase())
+                        ? 'Non-Grade'
+                        : (rawGrade || 'Non-Grade');
+                    const gradeBadgeLabel = gradeLabel === 'Non-Grade'
+                        ? 'Non-Grade'
+                        : (gradeLabel.toUpperCase().startsWith('GRADE') ? gradeLabel : 'Grade ' + gradeLabel);
+
+                    const rawGradeUpper = rawGrade.toUpperCase();
+                    const qcGradeClass = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', ''].includes(rawGradeUpper)
+                        ? 'is-muted'
+                        : (rawGradeUpper === 'B'
+                            ? 'is-warning'
+                            : (['REJECT', 'R'].includes(rawGradeUpper) ? 'is-danger' : 'is-info'));
+
+                    detailsHtml += `
+                        <div class="batch-qc-dtl-block${isMultiDetail ? ' is-multi' : ''}">
+                            ${isMultiDetail ? `
+                                <div class="batch-qc-dtl-header">
+                                    <div class="batch-qc-dtl-title-group">
+                                        <span class="batch-qc-grade-badge ${qcGradeClass}"><span class="dot"></span><span>${gradeBadgeLabel}</span></span>
+                                        <span class="batch-qc-dtl-barang">${dtl.barang_nm || '-'}</span>
+                                    </div>
+                                    <span class="batch-qc-dtl-fisik">Kondisi Fisik: <strong>${dtl.kondisi_fisik || 'Normal'}</strong></span>
+                                </div>
+                            ` : ''}
+                            <div class="batch-qc-metrics-grid">
+                                <div class="batch-qc-metric-cell">
+                                    <div class="batch-qc-metric-title">Gross Timbang</div>
+                                    <div class="batch-qc-metric-val tabular-nums">${(dtl.qty_gross || 0).toLocaleString('id-ID')} kg</div>
+                                </div>
+                                <div class="batch-qc-metric-cell">
+                                    <div class="batch-qc-metric-title">Kadar Air</div>
+                                    <div class="batch-qc-metric-val tabular-nums">${dtl.kadar_air_persen || 0}%</div>
+                                </div>
+                                <div class="batch-qc-metric-cell">
+                                    <div class="batch-qc-metric-title">Refraksi</div>
+                                    <div class="batch-qc-metric-val tabular-nums" style="color: #b45309;">-${(dtl.qty_refraksi || 0).toLocaleString('id-ID')} kg <small>(${dtl.refraksi_persen || 0}%)</small></div>
+                                </div>
+                                <div class="batch-qc-metric-cell">
+                                    <div class="batch-qc-metric-title">Sampel Afkir</div>
+                                    <div class="batch-qc-metric-val tabular-nums" style="color: #dc2626;">${(dtl.qty_reject || 0).toLocaleString('id-ID')} kg</div>
+                                </div>
+                                <div class="batch-qc-metric-cell">
+                                    <div class="batch-qc-metric-title">Netto Lolos</div>
+                                    <div class="batch-qc-metric-val tabular-nums" style="color: #15803d;">${(dtl.qty_netto_lolos || 0).toLocaleString('id-ID')} kg</div>
+                                </div>
+                                <div class="batch-qc-metric-cell">
+                                    <div class="batch-qc-metric-title">Grade / Posisi</div>
+                                    <div class="batch-qc-metric-val" style="font-size: 0.85rem;">
+                                        ${gradeLabel} &bull; ${qc.posisi_bak || 'Bak Umum'}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
                 htmlQc += `
                     <div class="batch-qc-card">
                         <div class="batch-qc-card-header">
@@ -415,43 +485,19 @@ function renderTabInbound(originType, inbound, satuan) {
                                     Tgl Periksa: <strong>${qc.tgl_periksa}</strong> &bull; Petugas: <strong>${qc.petugas_qc_nama || '-'}</strong>
                                 </span>
                             </div>
-                            <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px;">
-                                ${qc.status_qc}
+                            <span class="batch-status-chip ${['PASSED', 'RELEASED', 'LOLOS', 'APPROVED'].includes(String(qc.status_qc || '').toUpperCase()) ? 'is-success' : (['REJECT', 'REJECTED', 'FAILED', 'DITOLAK'].includes(String(qc.status_qc || '').toUpperCase()) ? 'is-danger' : (['HOLD', 'QUARANTINE', 'PENDING'].includes(String(qc.status_qc || '').toUpperCase()) ? 'is-warning' : 'is-muted'))}">
+                                <span class="dot"></span><span>${qc.status_qc}</span>
                             </span>
                         </div>
 
-                        <div class="batch-qc-metrics-grid">
-                            <div class="batch-qc-metric-cell">
-                                <div class="batch-qc-metric-title">Gross Timbang</div>
-                                <div class="batch-qc-metric-val">${(firstDtl.qty_gross || 0).toLocaleString('id-ID')} kg</div>
-                            </div>
-                            <div class="batch-qc-metric-cell">
-                                <div class="batch-qc-metric-title">Kadar Air</div>
-                                <div class="batch-qc-metric-val" style="color: #0284c7;">${firstDtl.kadar_air_persen || 0}%</div>
-                            </div>
-                            <div class="batch-qc-metric-cell">
-                                <div class="batch-qc-metric-title">Refraksi</div>
-                                <div class="batch-qc-metric-val" style="color: #d97706;">-${(firstDtl.qty_refraksi || 0).toLocaleString('id-ID')} kg <small>(${firstDtl.refraksi_persen || 0}%)</small></div>
-                            </div>
-                            <div class="batch-qc-metric-cell">
-                                <div class="batch-qc-metric-title">Sampel Afkir</div>
-                                <div class="batch-qc-metric-val" style="color: #dc2626;">${(firstDtl.qty_reject || 0).toLocaleString('id-ID')} kg</div>
-                            </div>
-                            <div class="batch-qc-metric-cell">
-                                <div class="batch-qc-metric-title">Netto Lolos</div>
-                                <div class="batch-qc-metric-val" style="color: #059669;">${(firstDtl.qty_netto_lolos || 0).toLocaleString('id-ID')} kg</div>
-                            </div>
-                            <div class="batch-qc-metric-cell">
-                                <div class="batch-qc-metric-title">Grade / Posisi</div>
-                                <div class="batch-qc-metric-val" style="font-size: 0.875rem;">
-                                    ${['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes((firstDtl.grade_cd || '').toUpperCase()) ? 'Non Grade' : (firstDtl.grade_cd || 'Non Grade')} &bull; ${qc.posisi_bak || 'Bak Umum'}
-                                </div>
-                            </div>
-                        </div>
+                        ${detailsHtml}
 
-                        <div style="font-size: 0.75rem; color: #64748b; display: flex; justify-content: space-between; border-top: 1px dashed #f1f5f9; padding-top: 0.5rem;">
-                            <span>🚛 Armada Truk: <strong>${qc.plat_nomor_truk || '-'}</strong> (Sopir: ${qc.sopir_nama || '-'})</span>
-                            <span>Kondisi Fisik: <strong>${firstDtl.kondisi_fisik || 'Normal'}</strong></span>
+                        <div class="batch-qc-card-foot">
+                            <span>Armada Truk: <strong>${qc.plat_nomor_truk || '-'}</strong> (Sopir: ${qc.sopir_nama || '-'})</span>
+                            <span>${isMultiDetail
+                                ? 'Total Rincian Uji: <strong>' + details.length + ' Grade/Item</strong>'
+                                : 'Kondisi Fisik: <strong>' + (details[0].kondisi_fisik || 'Normal') + '</strong>'
+                            }</span>
                         </div>
                     </div>
                 `;
@@ -475,19 +521,19 @@ function renderTabOutbound(items, satuan) {
     items.forEach(p => {
         html += `
             <tr>
-                <td><strong style="font-family: monospace; color: #0284c7;">${p.pakai_no}</strong></td>
-                <td>${p.pakai_tgl}</td>
+                <td><span class="batch-code-chip">${p.pakai_no}</span></td>
+                <td class="tabular-nums">${p.pakai_tgl}</td>
                 <td>${p.gudang_nm}</td>
                 <td><strong style="color: #0f172a;">${p.tujuan_pemakaian}</strong></td>
-                <td style="text-align: center;">${['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes((p.grade_cd || '').toUpperCase()) ? 'Non Grade' : (p.grade_cd || '-')}</td>
-                <td style="text-align: right; font-weight: 800; color: #dc2626;">
+                <td class="col-center">${['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes((p.grade_cd || '').toUpperCase()) ? 'Non-Grade' : (p.grade_cd || '-')}</td>
+                <td class="col-right tabular-nums" style="font-weight: 700; color: #dc2626;">
                     -${p.qty_keluar.toLocaleString('id-ID')} ${satuan}
                 </td>
-                <td style="text-align: right;">
+                <td class="col-right tabular-nums">
                     Rp ${p.total_harga.toLocaleString('id-ID')}
                 </td>
                 <td>
-                    ${p.produksi_no ? '<span style="font-size: 0.75rem; background: #f0fdf4; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: 700;">SPK: ' + p.produksi_no + '</span><br>' : ''}
+                    ${p.produksi_no ? '<span class="batch-status-chip is-success" style="margin-bottom: 2px;"><span class="dot"></span><span>SPK: ' + p.produksi_no + '</span></span><br>' : ''}
                     <small style="color: #64748b;">${p.keterangan_txt || '-'}</small>
                 </td>
             </tr>
@@ -512,7 +558,7 @@ function renderTabLedger(items, satuan) {
         const isEntryIn = it.tipe_transaksi_cd === 'IN';
         const bulletClass = isEntryIn ? 'in' : 'out';
         const qtyPrefix = isEntryIn ? '+' : '-';
-        const qtyColor = isEntryIn ? '#059669' : '#dc2626';
+        const qtyColor = isEntryIn ? '#15803d' : '#dc2626';
 
         html += `
             <div class="batch-timeline-item">
@@ -520,7 +566,7 @@ function renderTabLedger(items, satuan) {
                 <div class="batch-timeline-content">
                     <div class="batch-timeline-header">
                         <div>
-                            <span style="font-family: monospace; font-weight: 700; color: #0284c7; font-size: 0.85rem;">
+                            <span class="batch-code-chip">
                                 ${it.dokumen_no}
                             </span>
                             <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.4rem;">
@@ -528,14 +574,14 @@ function renderTabLedger(items, satuan) {
                             </span>
                         </div>
                         <div>
-                            <span style="font-weight: 800; color: ${qtyColor}; font-size: 0.95rem;">
+                            <span class="tabular-nums" style="font-weight: 800; color: ${qtyColor}; font-size: 0.9rem;">
                                 ${qtyPrefix}${it.qty.toLocaleString('id-ID')} ${satuan}
                             </span>
                         </div>
                     </div>
-                    <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #475569; margin-top: 0.25rem;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #475569; margin-top: 0.25rem; flex-wrap: wrap; gap: 0.4rem;">
                         <span>Grade: <strong>${it.grade_cd}</strong> &bull; Keterangan: ${it.keterangan_txt || '-'}</span>
-                        <span>Saldo Akhir Berjalan: <strong style="color: #0f172a;">${it.saldoakhir_qty.toLocaleString('id-ID')} ${satuan}</strong></span>
+                        <span class="tabular-nums">Saldo Akhir Berjalan: <strong style="color: #0f172a;">${it.saldoakhir_qty.toLocaleString('id-ID')} ${satuan}</strong></span>
                     </div>
                 </div>
             </div>

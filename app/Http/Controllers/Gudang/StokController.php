@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Models\Gudang\DatStokBatch;
+use App\Models\Gudang\DatStokLedger;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstJenisBarang;
@@ -28,6 +30,7 @@ class StokController extends Controller
 
         $search = $request->input('search');
         $status = $request->input('status'); // 'tersedia', 'menipis', 'habis', 'aman', or null for all
+        $fefoFilter = $request->input('fefo'); // 'expired', 'h7', 'h30', 'quarantine', 'released', or null
         $jenisBarangId = $request->input('jenis_barang_id') ? (int) $request->input('jenis_barang_id') : null;
 
         $user = auth()->user();
@@ -61,11 +64,11 @@ class StokController extends Controller
         $kpiMetrics = $this->stokService->getStokKpiMetrics($effectiveGudang, 'bahan');
 
         if ($viewType === 'batch') {
-            $stokList = $this->stokService->getMonitoringStok($perPage, $effectiveGudang, $search, $status, $jenisBarangId, 'bahan');
+            $stokList = $this->stokService->getMonitoringStok($perPage, $effectiveGudang, $search, $status, $jenisBarangId, 'bahan', $fefoFilter);
             $summaryList = null;
             $dataForJson = $stokList;
         } else {
-            $summaryList = $this->stokService->getStokSummaryByBarang($perPage, $effectiveGudang, $search, $status, $jenisBarangId, 'bahan');
+            $summaryList = $this->stokService->getStokSummaryByBarang($perPage, $effectiveGudang, $search, $status, $jenisBarangId, 'bahan', $fefoFilter);
             $stokList = null;
             $dataForJson = $summaryList;
         }
@@ -88,6 +91,7 @@ class StokController extends Controller
             'search',
             'gudangId',
             'status',
+            'fefoFilter',
             'viewType',
             'kpiMetrics'
         ));
@@ -365,12 +369,287 @@ class StokController extends Controller
     }
 
     /**
+     * Update status batch (RELEASED / QUARANTINE / HOLD) dengan guard hak akses gudang.
+     */
+    public function updateBatchStatus(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'status_batch' => 'required|in:RELEASED,QUARANTINE,HOLD',
+            'alasan'       => 'nullable|string|max:255',
+        ]);
+
+        $user = auth()->user();
+        $batch = DatStokBatch::where('deleted_st', false)->findOrFail($id);
+
+        if ($user && !$user->canAccessGudang((int) $batch->gudang_id)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Anda tidak memiliki hak akses untuk mengubah status batch di gudang ini.',
+            ], 403);
+        }
+
+        try {
+            $updated = $this->stokService->updateBatchStatus(
+                $id,
+                $request->input('status_batch'),
+                $request->input('alasan'),
+                $user
+            );
+
+            return response()->json([
+                'status'       => 'success',
+                'message'      => "Status batch {$updated->batch_no} berhasil diubah menjadi {$updated->status_batch}.",
+                'status_batch' => $updated->status_batch,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Export Excel Lacak Stok Batch (stok.index).
+     */
+    public function exportExcel(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        [$effectiveGudang, $gudangId, $gudangNm] = $this->resolveGudangFilter($request);
+
+        $search = $request->input('search');
+        $status = $request->input('status');
+        $fefoFilter = $request->input('fefo');
+        $jenisBarangId = $request->input('jenis_barang_id') ? (int) $request->input('jenis_barang_id') : null;
+
+        $batches = $this->stokService->getMonitoringStok(
+            10000,
+            $effectiveGudang,
+            $search,
+            $status,
+            $jenisBarangId,
+            'bahan',
+            $fefoFilter
+        )->items();
+
+        $user = auth()->user();
+        $exporter = new \App\Exports\Gudang\StokBatchExport(
+            $batches,
+            $gudangNm,
+            $status,
+            $fefoFilter,
+            $search,
+            $user ? $user->name : 'Staff Gudang',
+            \Carbon\Carbon::now()->format('d/m/Y H:i')
+        );
+
+        return $exporter->download('Lacak_Stok_Bahan_' . date('Ymd_His') . '.xlsx');
+    }
+
+    /**
+     * Export PDF Lacak Stok Batch (stok.index).
+     */
+    public function exportPdf(Request $request): \Illuminate\Http\Response
+    {
+        [$effectiveGudang, $gudangId, $gudangNm] = $this->resolveGudangFilter($request);
+
+        $search = $request->input('search');
+        $status = $request->input('status');
+        $fefoFilter = $request->input('fefo');
+        $jenisBarangId = $request->input('jenis_barang_id') ? (int) $request->input('jenis_barang_id') : null;
+
+        $batches = $this->stokService->getMonitoringStok(
+            10000,
+            $effectiveGudang,
+            $search,
+            $status,
+            $jenisBarangId,
+            'bahan',
+            $fefoFilter
+        )->items();
+
+        $user = auth()->user();
+        $logoPath = public_path('images/logo.png');
+        $logoBase64 = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : null;
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('gudang.stok.pdf_stok', [
+            'batches'    => $batches,
+            'gudangNm'   => $gudangNm,
+            'filters'    => ['search' => $search, 'status' => $status, 'fefo' => $fefoFilter],
+            'logoBase64' => $logoBase64,
+            'printedBy'  => $user ? ($user->karyawan?->karyawan_nm ?? ($user->name ?? 'Staff Gudang')) : 'Staff Gudang',
+            'printedAt'  => \Carbon\Carbon::now()->format('d/m/Y H:i'),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->stream('Lacak_Stok_Bahan_' . date('Ymd_His') . '.pdf');
+    }
+
+    /**
+     * Export Excel Kartu Stok (stok.ledger).
+     */
+    public function exportLedgerExcel(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        [$effectiveGudang, $gudangId, $gudangNm] = $this->resolveGudangFilter($request);
+
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
+
+        $selectedBarang = $barangId
+            ? MstBarang::with(['satuanDasar', 'jenisBarang'])->find($barangId)
+            : MstBarang::active()->whereHas('jenisBarang', fn($q) => $q->whereNotIn('jenis_barang_cd', ['WIP', 'FG']))->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->first();
+
+        $ledgers = $selectedBarang
+            ? $this->stokService->getKartuStokForExport($selectedBarang->barang_id, $effectiveGudang, $startDate, $endDate)
+            : collect();
+
+        $totalStok = $selectedBarang
+            ? $this->stokService->getTotalStock($selectedBarang->barang_id, $effectiveGudang)
+            : 0.0;
+
+        $user = auth()->user();
+        $exporter = new \App\Exports\Gudang\StokLedgerExport(
+            $ledgers,
+            $selectedBarang,
+            $gudangNm,
+            $startDate,
+            $endDate,
+            $totalStok,
+            $user ? $user->name : 'Staff Gudang',
+            \Carbon\Carbon::now()->format('d/m/Y H:i')
+        );
+
+        $kode = $selectedBarang?->barang_cd ?? 'ALL';
+        return $exporter->download('Kartu_Stok_' . $kode . '_' . date('Ymd_His') . '.xlsx');
+    }
+
+    /**
+     * Export PDF Kartu Stok (stok.ledger).
+     */
+    public function exportLedgerPdf(Request $request): \Illuminate\Http\Response
+    {
+        [$effectiveGudang, $gudangId, $gudangNm] = $this->resolveGudangFilter($request);
+
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
+
+        $selectedBarang = $barangId
+            ? MstBarang::with(['satuanDasar', 'jenisBarang'])->find($barangId)
+            : MstBarang::active()->whereHas('jenisBarang', fn($q) => $q->whereNotIn('jenis_barang_cd', ['WIP', 'FG']))->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->first();
+
+        $ledgers = $selectedBarang
+            ? $this->stokService->getKartuStokForExport($selectedBarang->barang_id, $effectiveGudang, $startDate, $endDate)
+            : collect();
+
+        $totalStok = $selectedBarang
+            ? $this->stokService->getTotalStock($selectedBarang->barang_id, $effectiveGudang)
+            : 0.0;
+
+        $user = auth()->user();
+        $logoPath = public_path('images/logo.png');
+        $logoBase64 = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : null;
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('gudang.stok.pdf_ledger', [
+            'ledgers'        => $ledgers,
+            'selectedBarang' => $selectedBarang,
+            'gudangNm'       => $gudangNm,
+            'startDate'      => $startDate,
+            'endDate'        => $endDate,
+            'totalStok'      => $totalStok,
+            'logoBase64'     => $logoBase64,
+            'printedBy'      => $user ? ($user->karyawan?->karyawan_nm ?? ($user->name ?? 'Staff Gudang')) : 'Staff Gudang',
+            'printedAt'      => \Carbon\Carbon::now()->format('d/m/Y H:i'),
+        ])->setPaper('a4', 'landscape');
+
+        $kode = $selectedBarang?->barang_cd ?? 'ALL';
+        return $pdf->stream('Kartu_Stok_' . $kode . '_' . date('Ymd_His') . '.pdf');
+    }
+
+    /**
+     * Helper internal untuk memvalidasi dan menyelesaikan cakupan gudang yang diizinkan.
+     */
+    protected function resolveGudangFilter(Request $request): array
+    {
+        $user = auth()->user();
+        $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
+        $requestedGudangId = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
+
+        if ($requestedGudangId !== null && $user && !$user->canAccessGudang($requestedGudangId)) {
+            $effectiveGudang = $allowedGudangIds;
+            $gudangId = null;
+        } else {
+            $effectiveGudang = $requestedGudangId ?: (($user && $user->isSuperAdmin()) ? null : $allowedGudangIds);
+            $gudangId = $requestedGudangId;
+        }
+
+        $selectedGudang = $gudangId ? MstGudang::find($gudangId) : null;
+        $gudangNm = $selectedGudang ? $selectedGudang->gudang_nm : 'Semua Gudang';
+
+        return [$effectiveGudang, $gudangId, $gudangNm];
+    }
+
+    /**
      * Endpoint API JSON untuk melihat isi dan penelusuran (traceability) batch.
      */
     public function batchDetail(Request $request, string $batchNo): JsonResponse
     {
         $barangId = $request->input('barang_id') ? (int) $request->input('barang_id') : null;
+        $user = auth()->user();
+
+        if ($user && !$user->isSuperAdmin()) {
+            $allowedGudangIds = $user->getAllowedGudangIds();
+
+            $batchQuery = DatStokBatch::where('batch_no', $batchNo)->where('deleted_st', false);
+            if ($barangId) {
+                $batchQuery->where('barang_id', $barangId);
+            }
+            $batchGudangIds = $batchQuery->pluck('gudang_id')->unique()->map(fn($id) => (int) $id)->all();
+
+            if (empty($batchGudangIds)) {
+                $ledgerQuery = DatStokLedger::where('batch_no', $batchNo)->where('deleted_st', false);
+                if ($barangId) {
+                    $ledgerQuery->where('barang_id', $barangId);
+                }
+                $batchGudangIds = $ledgerQuery->pluck('gudang_id')->unique()->map(fn($id) => (int) $id)->all();
+            }
+
+            if (!empty($batchGudangIds) && empty(array_intersect($batchGudangIds, $allowedGudangIds))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses ke gudang tempat batch ini berada.',
+                ], 403);
+            }
+        }
+
         $data = $this->stokService->getBatchTraceability($batchNo, $barangId);
         return response()->json($data);
+    }
+
+    /**
+     * Halaman Rekonsiliasi Persediaan (Batch vs Ledger vs COA Neraca).
+     */
+    public function rekonsiliasi(Request $request): View
+    {
+        $user = auth()->user();
+        $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
+        $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $requestedGudangId = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
+
+        $gudangId = null;
+        $effectiveAllowedIds = ($user && $user->isSuperAdmin()) ? null : $allowedGudangIds;
+
+        if ($requestedGudangId !== null) {
+            if (!$user || $user->canAccessGudang($requestedGudangId)) {
+                $gudangId = $requestedGudangId;
+            }
+        }
+
+        $rekonData = $this->stokService->getRekonsiliasiStokCoa($gudangId, $effectiveAllowedIds);
+
+        return view('gudang.stok.rekonsiliasi', compact('rekonData', 'gudangList', 'gudangId'));
     }
 }

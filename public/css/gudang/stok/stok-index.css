@@ -1,0 +1,927 @@
+/* =========================================================================
+ * ERP PT MIRASA - LACAK STOK INDEX STYLES
+ * Clean Enterprise Minimalist (Harmonized with PO Pembelian / WaveDash)
+ * ========================================================================= */
+
+.stok-page-wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding-bottom: 2.5rem;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 1. Header Section */
+.stok-top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.stok-header-kicker {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+
+.stok-header-title {
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.025em;
+    margin: 0;
+    line-height: 1.25;
+}
+
+.stok-header-subtitle {
+    font-size: 0.8125rem;
+    color: #64748b;
+    margin: 0.35rem 0 0 0;
+    line-height: 1.45;
+}
+
+.stok-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Pill Buttons */
+.btn-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.btn-pill-outline:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-pill-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 1.15rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #ffffff;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    line-height: 1.2;
+}
+
+.btn-pill-dark:hover {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #ffffff;
+}
+
+.btn-pill-sm {
+    padding: 0.38rem 0.85rem;
+    font-size: 0.775rem;
+}
+
+/* 2. 4 KPI Cards Grid */
+.stok-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+@media (max-width: 1100px) {
+    .stok-metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 560px) {
+    .stok-metrics-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.stok-metric-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.stok-metric-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.6rem;
+}
+
+.stok-metric-label-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.stok-metric-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
+.stok-metric-icon {
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.stok-metric-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.stok-metric-unit {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.stok-metric-footer {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.45rem;
+    font-weight: 500;
+}
+
+.stok-dot-indicator {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.stok-dot-warning {
+    background: #d97706;
+}
+
+.stok-dot-danger {
+    background: #dc2626;
+}
+
+.stok-dot-neutral {
+    background: #64748b;
+}
+
+/* 3. Control Bar (View Switcher + FEFO Monitoring Pills) */
+.stok-control-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.stok-control-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.stok-control-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.po-status-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.po-status-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.po-status-tab:hover {
+    color: #0f172a;
+    background: #ffffff;
+}
+
+.po-status-tab.active {
+    background: #0f172a;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+
+.po-status-tab .badge-count {
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: 700;
+}
+
+.po-status-tab.active .badge-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+/* 4. Split-Screen Layout */
+.stok-split-layout {
+    display: flex;
+    gap: 1rem;
+    height: calc(100vh - 320px);
+    min-height: 520px;
+    box-sizing: border-box;
+}
+
+.stok-master-panel {
+    flex: 0 0 38%;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.stok-master-toolbar {
+    padding: 0.85rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.stok-search-box {
+    position: relative;
+    margin-bottom: 0.6rem;
+}
+
+.stok-search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0.4rem 2.1rem 0.4rem 0.8rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stok-search-input:focus {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.stok-search-icon {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.stok-master-filters-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.stok-chip-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    background: #f1f5f9;
+    padding: 0.2rem;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+}
+
+.btn-chip {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.725rem;
+    border-radius: 9999px;
+    border: none;
+    background: #ffffff;
+    color: #475569;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.15s ease;
+}
+
+.btn-chip.active {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.stok-gudang-select-sm {
+    height: 30px;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.75rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    max-width: 190px;
+    cursor: pointer;
+}
+
+.stok-master-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.master-item-card {
+    padding: 0.65rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.master-item-card:hover {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.master-item-card.selected {
+    border: 1px solid #0f172a;
+    background: #f8fafc;
+}
+
+.stok-master-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.2rem;
+}
+
+.stok-master-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+.stok-master-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stok-master-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+}
+
+.stok-master-category {
+    color: #64748b;
+}
+
+.stok-master-qty {
+    font-weight: 700;
+    font-size: 0.825rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.stok-master-qty.is-habis {
+    color: #94a3b8;
+}
+
+.stok-master-qty.is-menipis {
+    color: #b45309;
+}
+
+.stok-master-qty.is-aman {
+    color: #0f172a;
+}
+
+.stok-master-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+}
+
+.stok-master-footer {
+    padding: 0.5rem 0.85rem;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.725rem;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Detail Panel (Right) */
+.stok-detail-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.stok-detail-header {
+    padding: 0.95rem 1.25rem;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.stok-detail-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.stok-code-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+}
+
+.stok-category-pill {
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.stok-detail-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0.35rem 0 0 0;
+}
+
+.stok-detail-actions {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.stok-detail-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.25rem;
+}
+
+.stok-mini-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 1100px) {
+    .stok-mini-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.stok-mini-stat-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
+}
+
+.stok-mini-stat-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.stok-mini-stat-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 0.2rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.stok-mini-stat-value-sm {
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: #334155;
+    margin-top: 0.2rem;
+}
+
+/* Batch FIFO/FEFO Table Card */
+.stok-batch-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.stok-batch-card-header {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    color: #0f172a;
+    padding: 0.65rem 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.stok-batch-card-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.stok-batch-count-badge {
+    background: #e2e8f0;
+    color: #334155;
+    padding: 0.1rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.stok-batch-note {
+    font-size: 0.725rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.stok-batch-table-scroll {
+    overflow-x: auto;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.stok-batch-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+}
+
+.stok-batch-table thead {
+    position: sticky;
+    top: 0;
+    background: #f8fafc;
+    z-index: 5;
+}
+
+.stok-batch-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.6rem 0.55rem;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.stok-batch-table tbody td {
+    padding: 0.6rem 0.55rem;
+    font-size: 0.78rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.stok-batch-meta-line {
+    font-size: 0.74rem;
+    color: #475569;
+    white-space: nowrap;
+    line-height: 1.3;
+}
+
+.stok-batch-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+/* 5. Main Card for Summary & Batch Views */
+.stok-main-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+}
+
+.stok-table-toolbar {
+    background: #ffffff;
+    padding: 0.95rem 1.25rem;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.stok-filter-form {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+    flex: 1;
+}
+
+.stok-filter-input {
+    height: 36px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    min-width: 200px;
+}
+
+.stok-filter-input:focus {
+    border-color: #0f172a;
+    outline: none;
+}
+
+.stok-select-control {
+    height: 36px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    max-width: 185px;
+}
+
+.stok-select-control:focus {
+    border-color: #0f172a;
+    outline: none;
+}
+
+.stok-toolbar-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.stok-total-text {
+    color: #64748b;
+    font-size: 0.8125rem;
+}
+
+.stok-total-text strong {
+    color: #0f172a;
+}
+
+.stok-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.stok-data-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.725rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.75rem;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.stok-data-table tbody td {
+    padding: 0.7rem 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    vertical-align: middle;
+}
+
+.stok-data-table tbody tr.stok-row-hover:hover td {
+    background: #f8fafc;
+}
+
+.stok-drawer-row {
+    display: none;
+    background: #f8fafc;
+}
+
+.stok-drawer-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.stok-drawer-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.775rem;
+}
+
+.stok-drawer-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    padding: 0.5rem 0.65rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.stok-drawer-table tbody td {
+    padding: 0.5rem 0.65rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.stok-pagination-footer {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+/* Status & Batch Badges (Pill-Dot Standard) */
+.stok-pill-badge,
+.stok-badge-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    white-space: nowrap;
+    line-height: 1.3;
+}
+
+.stok-pill-badge .dot,
+.stok-badge-status .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #94a3b8;
+}
+
+.stok-pill-aman .dot,
+.stok-badge-released .dot {
+    background: #16a34a;
+}
+
+.stok-pill-menipis .dot,
+.stok-badge-quarantine .dot,
+.stok-badge-hold .dot,
+.stok-pill-grade-b .dot {
+    background: #d97706;
+}
+
+.stok-pill-habis .dot,
+.stok-badge-expired .dot,
+.stok-pill-grade-reject .dot {
+    background: #dc2626;
+}
+
+.stok-pill-grade-a .dot {
+    background: #0284c7;
+}
+
+.stok-pill-grade-none .dot,
+.stok-pill-neutral .dot {
+    background: #94a3b8;
+}
+
+.batch-clickable {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f1f5f9;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.775rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.batch-clickable:hover {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+@media (max-width: 960px) {
+    .stok-split-layout {
+        flex-direction: column;
+        height: auto;
+    }
+
+    .stok-master-panel {
+        flex: none;
+        max-height: 440px;
+    }
+}

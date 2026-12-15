@@ -53,7 +53,12 @@ class SoController extends Controller
             'date_to'     => $request->query('date_to'),
         ];
 
-        $orders = $this->soService->getAllPaginated(15, $search, $status, $filters);
+        $perPage = (int) $request->query('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $orders = $this->soService->getAllPaginated($perPage, $search, $status, $filters);
 
         // Konsolidasi otomatis jika ada SO pengiriman parsial dengan faktur terpecah
         foreach ($orders as $ord) {
@@ -573,7 +578,7 @@ class SoController extends Controller
         $validated = $request->validate([
             'retur_tgl'           => 'required|date',
             'gudang_id'           => 'required|exists:mst_gudang,gudang_id',
-            'tindakan_cd'         => 'required|in:POTONG_TAGIHAN,TUKAR_GULING',
+            'tindakan_cd'         => 'required|in:POTONG_TAGIHAN,TUKAR_GULING,REFUND_TUNAI',
             'alasan_txt'          => 'nullable|string|max:500',
             'items'               => 'required|array|min:1',
             'items.*.sodtl_id'             => 'required|integer',

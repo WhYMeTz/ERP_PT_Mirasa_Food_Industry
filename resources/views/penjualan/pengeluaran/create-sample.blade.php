@@ -3,28 +3,48 @@
 @section('title', 'Pengeluaran Sampel / Promosi (Non-PO) - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-form.css') }}?v={{ file_exists(public_path('css/gudang/po/po-form.css')) ? filemtime(public_path('css/gudang/po/po-form.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-form.css') }}?v={{ filemtime(public_path('css/penjualan/pengeluaran/pengeluaran-form.css')) }}">
 @endpush
 
 @section('content')
 <div class="sj-form-container">
 
+    {{-- BREADCRUMB STANDAR ERP --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('penjualan.pengeluaran.index') }}">Komersial &amp; Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('penjualan.pengeluaran.index') }}">Pengeluaran Barang</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Pengeluaran Sampel &amp; Promosi</span>
+    </nav>
+
     {{-- PAGE HEADER --}}
     <div class="sj-page-header">
-        <a href="{{ route('penjualan.pengeluaran.index') }}" class="sj-back-link">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Kembali ke Daftar Pengeluaran Barang
-        </a>
-        <div class="sj-title-row">
+        <div class="sj-title-row" style="gap: 0.65rem;">
+            <a href="{{ route('penjualan.pengeluaran.index') }}"
+               class="po-back-link"
+               aria-label="Kembali ke daftar pengeluaran barang"
+               title="Kembali ke Daftar Pengeluaran Barang">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
             <h1 class="sj-page-title">Pengeluaran Sampel &amp; Promosi</h1>
-            <span class="badge" style="background: #faf5ff; color: #7c3aed; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 6px; border: 1px solid #e9d5ff;">
+            <span class="badge" style="background: #f1f5f9; color: #334155; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 9999px; border: 1px solid #e2e8f0;">
                 Non-Komersial (Rp 0)
             </span>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
-        <p class="sj-page-subtitle">
+        <p class="sj-page-subtitle" style="margin-left: 2.65rem;">
             Pencatatan pengeluaran fisik barang dan pemotongan stok gudang untuk sampel calon buyer, pameran, promosi, atau hadiah relasi tanpa dokumen PO Penjualan.
         </p>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pengisian pengeluaran sampel sebelumnya dipulihkan secara otomatis.',
+    ])
 
     @if (isset($errors) && $errors->any())
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; color: #991b1b;">
@@ -40,14 +60,14 @@
         </div>
     @endif
 
-    <form id="sampleCreateForm" method="POST" action="{{ route('penjualan.pengeluaran.store-sample') }}">
+    <form id="sampleCreateForm" method="POST" action="{{ route('penjualan.pengeluaran.store-sample') }}" novalidate>
         @csrf
 
         {{-- 1 KARTU UTAMA: INFORMASI PENGELUARAN SAMPEL --}}
         <div class="sj-card" style="margin-bottom: 1.5rem;">
             <div class="sj-card-header">
                 <div class="sj-card-header-left">
-                    <span class="sj-card-icon" style="background: #faf5ff; color: #7c3aed;">
+                    <span class="sj-card-icon">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     </span>
                     <div>
@@ -194,11 +214,12 @@
                     <span>Stok fisik gudang akan otomatis dipotong via metode FEFO tanpa membuat tagihan piutang komersial.</span>
                 </div>
                 <div style="display: flex; gap: 0.5rem;">
-                    <a href="{{ route('penjualan.pengeluaran.index') }}" class="btn btn-secondary">
+                    <a href="{{ route('penjualan.pengeluaran.index') }}" style="display: inline-flex; align-items: center; justify-content: center; padding: 0.55rem 1.25rem; border-radius: 9999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 0.8125rem; font-weight: 600; text-decoration: none;">
                         Batal
                     </a>
-                    <button type="submit" id="btnSubmitSample" class="btn btn-primary" style="font-weight: 700; background: #059669; border-color: #047857;">
-                        Catat Pengeluaran Sampel &amp; Potong Stok
+                    <button type="submit" id="btnSubmitSample" style="display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 1.35rem; border-radius: 9999px; border: 1px solid #0f172a; background: #0f172a; color: #ffffff; font-size: 0.8125rem; font-weight: 700; cursor: pointer;">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        <span>Catat Pengeluaran Sampel &amp; Potong Stok</span>
                     </button>
                 </div>
             </div>
@@ -206,11 +227,14 @@
 
     </form>
 </div>
+@include('penjualan.partials.modal-confirm-submit')
 @endsection
 
 @push('scripts')
 <script>
     window.sampleProducts = @json($availableProducts);
+    window.sampleHasServerErrors = {{ (isset($errors) && $errors->any()) ? 'true' : 'false' }};
 </script>
+<script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
 <script src="{{ asset('js/penjualan/pengeluaran/pengeluaran-sample.js') }}?v={{ filemtime(public_path('js/penjualan/pengeluaran/pengeluaran-sample.js')) }}"></script>
 @endpush

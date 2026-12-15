@@ -206,8 +206,10 @@ function openSoDetailModal(soId) {
             }
 
             const fullUrl = d.urls?.show || `/penjualan/so/${soId}`;
-            document.getElementById('btnSoDetailFullHeader').href = fullUrl;
-            document.getElementById('btnSoDetailFullView').href = fullUrl;
+            const btnFullHeader = document.getElementById('btnSoDetailFullHeader');
+            const btnFullView = document.getElementById('btnSoDetailFullView');
+            if (btnFullHeader) btnFullHeader.href = fullUrl;
+            if (btnFullView) btnFullView.href = fullUrl;
 
             const pdfBtn = document.getElementById('btnSoDetailPrimaryPdf');
             const pdfLbl = document.getElementById('btnSoDetailPrimaryPdfLabel');

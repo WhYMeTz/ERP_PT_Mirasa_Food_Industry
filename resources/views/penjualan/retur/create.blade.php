@@ -1,60 +1,148 @@
 @extends('layouts.app')
 
-@section('title', 'Pencatatan Retur Penjualan - ERP PT Mirasa')
+@php
+    $isEdit = $isEdit ?? false;
+    $editRetur = $editRetur ?? null;
+    $defaultReturTgl = old(
+        'retur_tgl',
+        $isEdit && $editRetur?->retur_tgl
+            ? ($editRetur->retur_tgl instanceof \Carbon\CarbonInterface ? $editRetur->retur_tgl->format('Y-m-d') : date('Y-m-d', strtotime((string) $editRetur->retur_tgl)))
+            : date('Y-m-d')
+    );
+    $defaultTindakan = old(
+        'tindakan_cd',
+        $isEdit && $editRetur
+            ? $editRetur->tindakan_cd
+            : (($selectedSo && ($selectedSoIsLunas ?? false)) ? 'TUKAR_GULING' : 'POTONG_TAGIHAN')
+    );
+    $activeSoId = old('so_id', $selectedSo?->so_id ?? '');
+    $activeSoObj = $selectedSo ?: ($activeSoId ? $eligibleSos->firstWhere('so_id', (int) $activeSoId) : null);
+    $detectChannel = static function (?string $soNo): string {
+        $no = (string) ($soNo ?? '');
+        if (str_contains($no, '/PJL/')) {
+            return 'DIRECT';
+        }
+        if (str_contains($no, '/JBP/')) {
+            return 'BAHAN_PENOLONG';
+        }
+        return 'PO';
+    };
+    $defaultChannel = old('source_channel', $activeSoObj ? $detectChannel($activeSoObj->so_no) : 'PO');
+    $fakturPayStatusBySo = $fakturPayStatusBySo ?? [];
+    $eligibleSosJson = $eligibleSos->map(function ($so) use ($detectChannel, $fakturPayStatusBySo) {
+        return [
+            'so_id'          => (int) $so->so_id,
+            'so_no'          => (string) $so->so_no,
+            'channel'        => $detectChannel($so->so_no),
+            'customer_nm'    => (string) ($so->customer?->customer_nm ?: 'Pelanggan Umum'),
+            'so_tgl'         => $so->so_tgl ? \Carbon\Carbon::parse($so->so_tgl)->format('d/m/Y') : '-',
+            'faktur_no'      => (string) ($so->faktur_no ?: ''),
+            'surat_jalan_no' => (string) ($so->surat_jalan_no ?: ''),
+            'status_cd'      => (string) ($so->status_cd ?? ''),
+            'pay_status'     => (string) ($fakturPayStatusBySo[$so->so_id] ?? 'BELUM_FAKTUR'),
+        ];
+    })->values();
+    $initialChannelCount = $eligibleSosJson->where('channel', $defaultChannel)->count();
+@endphp
+
+@section('title', $isEdit ? "Edit Retur Penjualan {$editRetur->retur_no} - ERP PT Mirasa" : 'Input Retur Penjualan - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/po/po-workstation.css') }}?v={{ filemtime(public_path('css/gudang/po/po-workstation.css')) }}">
-    <link rel="stylesheet" href="{{ asset('css/penjualan/so/so-form.css') }}?v={{ filemtime(public_path('css/penjualan/so/so-form.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/retur/retur-create.css') }}?v={{ filemtime(public_path('css/penjualan/retur/retur-create.css')) }}">
 @endpush
 
 @section('content')
-<div class="so-form-container">
-    {{-- PAGE HEADER & TOMBOL KEMBALI --}}
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <a href="{{ $selectedSo ? route('penjualan.so.show', $selectedSo->so_id) : route('penjualan.retur.index') }}" class="so-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Kembali ke Daftar Retur Penjualan
-            </a>
-            <div class="so-title-row">
-                <h1 class="so-page-title">Pencatatan Retur Penjualan</h1>
+<div class="po-full-container">
+    {{-- 1. BREADCRUMB --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('penjualan.so.index') }}">Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('penjualan.retur.index') }}">Retur Penjualan</a>
+        @if ($isEdit && $editRetur)
+            <span class="breadcrumb-separator">/</span>
+            <span>{{ $editRetur->retur_no }}</span>
+        @endif
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">{{ $isEdit ? 'Edit' : 'Baru' }}</span>
+    </nav>
+
+    {{-- 2. HEADER BAR (SELARAS PO & RETUR PEMBELIAN) --}}
+    <div class="po-header-bar">
+        <div class="po-header-info">
+            <div class="po-header-title">
+                <a href="{{ $isEdit ? route('penjualan.retur.index') : ($selectedSo ? route('penjualan.so.show', $selectedSo->so_id) : route('penjualan.retur.index')) }}"
+                   class="po-back-link"
+                   aria-label="Kembali ke daftar retur penjualan">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1>{{ $isEdit ? "Edit Retur Penjualan #{$editRetur->retur_no}" : 'Input Retur Penjualan' }}</h1>
+                <span class="po-pill-badge">{{ $isEdit ? 'Mode Edit' : 'Retur Customer' }}</span>
+                <span class="po-pill-badge po-pill-code" title="{{ $isEdit ? 'Nomor Dokumen Retur' : 'Estimasi Nomor Dokumen Retur' }}">
+                    {{ $isEdit && $editRetur ? $editRetur->retur_no : ($nextReturNo ?? '-') }}
+                </span>
+                @if (!$isEdit)
+                    <span id="returDraftBadge" class="rt-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                        <span class="rt-draft-dot" aria-hidden="true"></span>
+                        <span>Draft Tersimpan</span>
+                    </span>
+                @endif
             </div>
-            <p class="so-page-subtitle">
-                Catat pengembalian barang jadi dari customer, tentukan perlakuan fisik (stok kembali atau pemusnahan), dan penyesuaian komersial.
-            </p>
         </div>
 
-        {{-- Live KPI Widget Ramping di Siku Kanan Atas --}}
-        <div class="po-live-kpi-widget">
-            <div>
-                <div class="po-live-kpi-title">TOTAL NILAI RETUR:</div>
-                <div class="po-live-kpi-val" id="topLiveReturTotal" style="color: #dc2626;">Rp 0</div>
-            </div>
-            <div style="height: 28px; width: 1.5px; background: #e2e8f0;"></div>
-            <div style="font-size: 0.775rem; line-height: 1.35; color: #475569;">
-                <div>Total Qty: <strong id="topLiveQtyRetur" style="color: #0f172a; font-family: monospace;">0 Karton</strong></div>
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span style="font-size: 0.7rem; color: #dc2626; font-weight: 700;">Pengembalian</span>
-                    <span class="badge" style="background: #fef2f2; color: #991b1b; font-size: 0.65rem;">Retur Resmi</span>
+        <div class="po-header-actions">
+            <div class="po-live-kpi-widget">
+                <div>
+                    <div class="po-live-kpi-title">ESTIMASI NILAI RETUR</div>
+                    <div class="po-live-kpi-val" id="topLiveReturTotal">Rp 0</div>
+                </div>
+                <div style="height: 28px; width: 1px; background: #e2e8f0;"></div>
+                <div style="font-size: 0.775rem; line-height: 1.35; color: #475569;">
+                    <div>Qty: <strong id="topLiveQtyRetur" style="color: #0f172a; font-variant-numeric: tabular-nums;">0 Karton</strong></div>
+                    <div id="topLiveChannelLabel" style="font-size: 0.7rem; color: #64748b; font-weight: 600;">
+                        {{ $defaultChannel === 'DIRECT' ? 'Retur Penjualan Langsung' : ($defaultChannel === 'BAHAN_PENOLONG' ? 'Retur Bahan Penolong' : 'Retur PO Penjualan') }}
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
+    @if (!$isEdit)
+        <div id="returDraftRestoreBanner" class="rt-draft-banner" style="display: none;" role="status">
+            <div class="rt-draft-banner-info">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Draft pengisian retur sebelumnya dipulihkan secara otomatis.</span>
+            </div>
+            <button type="button" class="rt-draft-discard-btn" onclick="discardReturPenjualanDraft()">
+                Buang Draft
+            </button>
+        </div>
+    @endif
+
     @if (session('error'))
-        <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.15rem; margin-bottom: 0.85rem; color: #991b1b; font-size: 0.85rem;">
-            <strong>Peringatan:</strong> {{ session('error') }}
+        <div role="alert" class="po-alert-banner">
+            <div class="po-alert-heading">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <span>{{ session('error') }}</span>
+            </div>
         </div>
     @endif
 
     @if (isset($errors) && $errors->any())
-        <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.15rem; margin-bottom: 0.85rem; color: #991b1b;">
-            <div style="font-weight: 700; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                Terdapat kesalahan pada isian form:
+        <div role="alert" class="po-alert-banner">
+            <div class="po-alert-heading">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <span>Mohon periksa kembali isian formulir berikut:</span>
             </div>
-            <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.8rem;">
+            <ul class="po-alert-list">
                 @foreach ($errors->all() as $err)
                     <li>{{ $err }}</li>
                 @endforeach
@@ -62,228 +150,254 @@
         </div>
     @endif
 
-    <form action="{{ route('penjualan.retur.store') }}" method="POST" id="returCreateForm">
+    <form action="{{ $isEdit ? route('penjualan.retur.update', $editRetur->retur_id) : route('penjualan.retur.store') }}" method="POST" id="returCreateForm" novalidate>
         @csrf
+        @if ($isEdit)
+            @method('PUT')
+        @endif
 
-        {{-- 1. TOOLBAR PARAMETER RETUR (UNIFIED COMPACT CARD) --}}
-        <div class="po-toolbar-card" style="margin-bottom: 1.25rem;">
-            {{-- Baris Atas Header Dokumen --}}
+        {{-- 3. TOOLBAR CARD: PARAMETER DOKUMEN RETUR --}}
+        <div class="po-toolbar-card">
             <div class="po-mode-toolbar-wrap">
-                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                    <span style="font-size: 0.725rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.04em;">
-                        Sumber Dokumen:
-                    </span>
-                    <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 0.725rem;">
-                        Sales Order (SO Terkirim)
-                    </span>
+                <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; font-weight: 700; color: #0f172a;">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Parameter Dokumen Retur</span>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span style="font-size: 0.725rem; color: #64748b;">
-                        Tipe Form: <strong style="color: #0f172a;">Retur Penjualan Komersial</strong>
-                    </span>
+                {{-- Segmented Radio Pills: Sumber Saluran & 3 Metode Penyelesaian (Selaras Retur Pembelian) --}}
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <div class="rt-pill-group" id="sourceChannelPillGroup" role="radiogroup" aria-label="Sumber Saluran Penjualan">
+                        <label class="rt-pill-label {{ $defaultChannel === 'PO' ? 'is-active' : '' }} {{ ($isEdit && $defaultChannel !== 'PO') ? 'is-disabled' : '' }}">
+                            <input type="radio" name="source_channel" value="PO" {{ $defaultChannel === 'PO' ? 'checked' : '' }} {{ ($isEdit && $defaultChannel !== 'PO') ? 'disabled' : '' }}>
+                            <span>PO Penjualan</span>
+                        </label>
+                        <label class="rt-pill-label {{ $defaultChannel === 'DIRECT' ? 'is-active' : '' }} {{ ($isEdit && $defaultChannel !== 'DIRECT') ? 'is-disabled' : '' }}">
+                            <input type="radio" name="source_channel" value="DIRECT" {{ $defaultChannel === 'DIRECT' ? 'checked' : '' }} {{ ($isEdit && $defaultChannel !== 'DIRECT') ? 'disabled' : '' }}>
+                            <span>Penjualan Langsung</span>
+                        </label>
+                        <label class="rt-pill-label {{ $defaultChannel === 'BAHAN_PENOLONG' ? 'is-active' : '' }} {{ ($isEdit && $defaultChannel !== 'BAHAN_PENOLONG') ? 'is-disabled' : '' }}">
+                            <input type="radio" name="source_channel" value="BAHAN_PENOLONG" {{ $defaultChannel === 'BAHAN_PENOLONG' ? 'checked' : '' }} {{ ($isEdit && $defaultChannel !== 'BAHAN_PENOLONG') ? 'disabled' : '' }}>
+                            <span>Bahan Penolong</span>
+                        </label>
+                    </div>
+
+                    <div class="rt-pill-group" id="tindakanPillGroup" role="radiogroup" aria-label="Tindakan Komersial Retur">
+                        <label class="rt-pill-label {{ $defaultTindakan === 'TUKAR_GULING' ? 'is-active' : '' }}" id="pillTukarGuling">
+                            <input type="radio" name="tindakan_cd" value="TUKAR_GULING" {{ $defaultTindakan === 'TUKAR_GULING' ? 'checked' : '' }}>
+                            <span>Kirim Ulang (Replace)</span>
+                        </label>
+                        <label class="rt-pill-label {{ $defaultTindakan === 'POTONG_TAGIHAN' ? 'is-active' : '' }} {{ ($selectedSo && ($selectedSoIsLunas ?? false)) ? 'is-disabled' : '' }}" id="pillPotongTagihan">
+                            <input type="radio" name="tindakan_cd" value="POTONG_TAGIHAN"
+                                   {{ $defaultTindakan === 'POTONG_TAGIHAN' ? 'checked' : '' }}
+                                   {{ ($selectedSo && ($selectedSoIsLunas ?? false)) ? 'disabled' : '' }}>
+                            <span>Potong Tagihan (Credit Note)</span>
+                        </label>
+                        <label class="rt-pill-label {{ $defaultTindakan === 'REFUND_TUNAI' ? 'is-active' : '' }} {{ ($selectedSo && !($selectedSoCanRefund ?? true)) ? 'is-disabled' : '' }}" id="pillRefundTunai">
+                            <input type="radio" name="tindakan_cd" value="REFUND_TUNAI"
+                                   {{ $defaultTindakan === 'REFUND_TUNAI' ? 'checked' : '' }}
+                                   {{ ($selectedSo && !($selectedSoCanRefund ?? true)) ? 'disabled' : '' }}>
+                            <span>Refund Tunai / Transfer</span>
+                        </label>
+                    </div>
                 </div>
             </div>
 
-            {{-- Grid Parameter Terpadu --}}
-            <div style="padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
-                {{-- Baris 1: Dokumen Sumber --}}
-                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem;">
-                    <div>
-                        <label class="po-field-label" for="so_id">
-                            Pilih Dokumen Pesanan (SO Terkirim) <span style="color: #ef4444;">*</span>
-                        </label>
-                        <select name="so_id" id="so_id" class="po-field-input" required style="font-size: 0.8125rem;">
-                            <option value="">-- Pilih Dokumen SO Terkirim --</option>
-                            @foreach ($eligibleSos as $so)
-                                <option value="{{ $so->so_id }}" {{ ($selectedSo && $selectedSo->so_id == $so->so_id) || old('so_id') == $so->so_id ? 'selected' : '' }}>
-                                    {{ $so->so_no }} &mdash; {{ $so->customer?->customer_nm ?: 'Pelanggan Umum' }} ({{ \Carbon\Carbon::parse($so->so_tgl)->format('d/m/Y') }})
-                                </option>
-                            @endforeach
-                        </select>
-                        <span style="font-size: 0.7rem; color: #64748b; margin-top: 3px; display: block;">
-                            Menampilkan seluruh SO berstatus Terkirim (Partial/Completed) yang memenuhi syarat retur.
+            {{-- GRID 4 KOLOM (SELARAS WORKSTATION PO/RETUR PEMBELIAN) --}}
+            <div class="rt-toolbar-grid">
+                {{-- [C1] Searchable SO Picker --}}
+                <div class="rt-so-picker-wrap" id="soPickerWrap">
+                    <label class="po-field-label" for="soSearchInput" id="soPickerFieldLabel">
+                        @if ($defaultChannel === 'DIRECT')
+                            Dokumen Penjualan Langsung (PJL)
+                        @elseif ($defaultChannel === 'BAHAN_PENOLONG')
+                            Dokumen Bahan Penolong (JBP)
+                        @else
+                            Dokumen PO Penjualan (SO Terkirim)
+                        @endif
+                        <span style="color: #dc2626;">*</span>
+                    </label>
+                    <input type="hidden" name="so_id" id="so_id" value="{{ $activeSoId }}">
+
+                    <div id="soPickerSearchWrap" class="rt-so-search-box" style="{{ $activeSoObj ? 'display: none;' : '' }}">
+                        <span class="rt-so-search-icon" aria-hidden="true">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         </span>
+                        <input type="text"
+                               id="soSearchInput"
+                               class="po-field-input rt-so-search-input"
+                               placeholder="Cari No. Dokumen, Customer, Faktur, Tanggal..."
+                               autocomplete="off"
+                               aria-autocomplete="list"
+                               aria-controls="soPickerDropdown">
+                        <span class="rt-so-count-pill" id="soPickerCountPill">{{ $initialChannelCount }} Dok</span>
+                        <div id="soPickerDropdown" class="rt-so-dropdown" role="listbox" style="display: none;"></div>
                     </div>
 
-                    <div>
-                        <label class="po-field-label">Surat Jalan Terkait</label>
-                        <input type="text" class="po-field-input" readonly id="infoSjNo" value="{{ $selectedSo?->surat_jalan_no ?: ($selectedSo?->pengeluaran?->first()?->pengeluaran_no ?: '-') }}" style="background: #f8fafc; font-family: monospace; color: #475569; font-weight: 600;">
-                    </div>
-
-                    <div>
-                        <label class="po-field-label">Faktur Penjualan Terkait</label>
-                        <input type="text" class="po-field-input" readonly id="infoFakturNo" value="{{ $selectedSo?->faktur_no ?: ($selectedSo?->faktur?->faktur_no ?: '-') }}" style="background: #f8fafc; font-variant-numeric: tabular-nums; color: #475569; font-weight: 600;">
+                    <div id="soSelectedCard" class="rt-so-selected-card" style="{{ $activeSoObj ? 'display: flex;' : 'display: none;' }}">
+                        <div class="rt-so-selected-main">
+                            <span style="background: #22c55e; color: #ffffff; width: 17px; height: 17px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <div class="rt-so-selected-text">
+                                <strong id="soSelectedNo">{{ $activeSoObj?->so_no ?: '-' }}</strong>
+                                <span id="soSelectedMeta">
+                                    @if ($activeSoObj)
+                                        &mdash; {{ $activeSoObj->customer?->customer_nm ?: 'Pelanggan Umum' }} ({{ $activeSoObj->so_tgl ? \Carbon\Carbon::parse($activeSoObj->so_tgl)->format('d/m/Y') : '-' }})
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                        @if ($isEdit)
+                            <span class="rt-so-lock-tag">Terkunci</span>
+                        @else
+                            <button type="button" id="btnChangeSo" class="rt-so-change-btn" onclick="clearSelectedSo()">Ganti</button>
+                        @endif
                     </div>
                 </div>
 
-                {{-- Detail Pelanggan Strip --}}
-                <div id="soInfoBox" style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; padding: 0.65rem 1rem; display: {{ $selectedSo ? 'flex' : 'none' }}; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font-size: 0.8rem;">
+                {{-- [C2] Referensi SJ & Faktur --}}
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
                     <div>
-                        <span style="color: #0369a1; font-weight: 700;">Nomor SO:</span>
-                        <strong id="infoSoNo" style="font-family: monospace; color: #0c4a6e; margin-left: 4px;">{{ $selectedSo?->so_no ?: '-' }}</strong>
+                        <label class="po-field-label" for="infoSjNo">Surat Jalan</label>
+                        <input type="text" class="po-field-input rt-readonly-input" readonly id="infoSjNo"
+                               value="{{ $selectedSo?->surat_jalan_no ?: ($selectedSo?->pengeluaran?->first()?->pengeluaran_no ?: '-') }}">
                     </div>
                     <div>
-                        <span style="color: #0369a1; font-weight: 700;">Mitra Customer:</span>
-                        <strong id="infoCustNm" style="color: #0c4a6e; margin-left: 4px;">{{ $selectedSo?->customer?->customer_nm ?: '-' }}</strong>
-                    </div>
-                    <div>
-                        <span style="color: #0369a1; font-weight: 700;">Tanggal Terbit SO:</span>
-                        <span id="infoSoTgl" style="font-family: monospace; color: #0c4a6e; margin-left: 4px;">{{ $selectedSo?->so_tgl ? \Carbon\Carbon::parse($selectedSo->so_tgl)->format('d/m/Y') : '-' }}</span>
-                    </div>
-                    <div>
-                        <span style="color: #0369a1; font-weight: 700;">Status Order:</span>
-                        <span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 700; margin-left: 4px;">{{ $selectedSo?->status_cd ?? '-' }}</span>
+                        <label class="po-field-label" for="infoFakturNo">No. Faktur</label>
+                        <input type="text" class="po-field-input rt-readonly-input" readonly id="infoFakturNo"
+                               value="{{ $selectedSo?->faktur_no ?: ($selectedSo?->faktur?->faktur_no ?: '-') }}">
                     </div>
                 </div>
 
-                <div style="height: 1px; background: #f1f5f9; margin: 0.15rem 0;"></div>
-
-                {{-- Baris 2: Parameter Retur & Kebijakan Finansial --}}
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;">
-                    <div>
-                        <label class="po-field-label" for="retur_tgl">
-                            Tanggal Retur <span style="color: #ef4444;">*</span>
-                        </label>
-                        <input type="date" name="retur_tgl" id="retur_tgl" class="po-field-input" value="{{ old('retur_tgl', date('Y-m-d')) }}" required>
-                    </div>
-
-                    <div>
-                        <label class="po-field-label" for="gudang_id">
-                            Gudang Penerima Masuk <span style="color: #ef4444;">*</span>
-                        </label>
-                        <select name="gudang_id" id="gudang_id" class="po-field-input" required>
-                            @foreach ($gudangs as $gdg)
-                                <option value="{{ $gdg->gudang_id }}" {{ old('gudang_id', $defaultGudangId) == $gdg->gudang_id ? 'selected' : '' }}>
-                                    {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
-                                </option>
-                            @endforeach
-                        </select>
-                        <span style="font-size: 0.7rem; color: #64748b; margin-top: 3px; display: block;">Lokasi barang retur yang layak simpan.</span>
-                    </div>
-
-                    <div>
-                        <label class="po-field-label" for="tindakan_cd">
-                            Tindakan Komersial Tagihan <span style="color: #ef4444;">*</span>
-                        </label>
-                        <select name="tindakan_cd" id="tindakan_cd" class="po-field-input" required>
-                            <option value="POTONG_TAGIHAN" {{ old('tindakan_cd', 'POTONG_TAGIHAN') == 'POTONG_TAGIHAN' ? 'selected' : '' }}>
-                                Potong Tagihan Faktur (Pengurangan Piutang)
+                {{-- [C3] Gudang Penerima Masuk --}}
+                <div>
+                    <label class="po-field-label" for="gudang_id">
+                        Gudang Penerima <span style="color: #dc2626;">*</span>
+                    </label>
+                    <select name="gudang_id" id="gudang_id" class="po-field-select" required>
+                        @foreach ($gudangs as $gdg)
+                            <option value="{{ $gdg->gudang_id }}" {{ old('gudang_id', $defaultGudangId) == $gdg->gudang_id ? 'selected' : '' }}>
+                                {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
                             </option>
-                            <option value="TUKAR_GULING" {{ old('tindakan_cd') == 'TUKAR_GULING' ? 'selected' : '' }}>
-                                Tukar Guling / Ganti Barang Fisik Baru
-                            </option>
-                        </select>
-                        <span style="font-size: 0.7rem; color: #64748b; margin-top: 3px; display: block;">Kebijakan finansial terhadap nilai retur.</span>
-                    </div>
-
-                    <div>
-                        <label class="po-field-label" for="alasan_txt">
-                            Alasan / Catatan Pengembalian
-                        </label>
-                        <input type="text" name="alasan_txt" id="alasan_txt" class="po-field-input" placeholder="Contoh: Kemasan penyok saat ekspedisi" value="{{ old('alasan_txt') }}">
-                    </div>
+                        @endforeach
+                    </select>
                 </div>
+
+                {{-- [C4] Tanggal Retur --}}
+                <div>
+                    <label class="po-field-label" for="retur_tgl">
+                        Tanggal Retur <span style="color: #dc2626;">*</span>
+                    </label>
+                    <input type="date" name="retur_tgl" id="retur_tgl" class="po-field-input" value="{{ $defaultReturTgl }}" required>
+                </div>
+            </div>
+
+            {{-- SUBTLE STATUS BAR PIUTANG SO (SELARAS returBillingStatusBox) --}}
+            <div id="returBillingStatusBox"
+                 class="rt-billing-bar {{ $selectedSo ? (($selectedSoIsLunas ?? false) ? 'is-warning' : 'is-neutral') : 'is-hidden' }}"
+                 role="status" aria-live="polite">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span id="returBillingStatusText">
+                    @if ($selectedSo)
+                        @if ($selectedSoIsLunas ?? false)
+                            Faktur <strong>{{ $selectedSo->so_no }}</strong> sudah <strong>LUNAS</strong> (terbayar Rp {{ number_format((float) ($selectedSoTotalDibayar ?? 0), 0, ',', '.') }}). Metode Potong Tagihan dinonaktifkan — gunakan <strong>Kirim Ulang (Replace)</strong> atau <strong>Refund Tunai / Transfer</strong>.
+                        @elseif (!($selectedSoCanRefund ?? true))
+                            Pelanggan: <strong>{{ $selectedSo->customer?->customer_nm ?: '-' }}</strong> &bull; Sisa Piutang: <strong>Rp {{ number_format((float) ($selectedSoSisaPiutang ?? 0), 0, ',', '.') }}</strong> &bull; Belum ada pembayaran masuk (Rp 0), sehingga <strong>Refund Tunai</strong> dinonaktifkan.
+                        @else
+                            Pelanggan: <strong>{{ $selectedSo->customer?->customer_nm ?: '-' }}</strong> &bull; Sisa Piutang: <strong>Rp {{ number_format((float) ($selectedSoSisaPiutang ?? 0), 0, ',', '.') }}</strong> &bull; Dana Tersedia untuk Refund: <strong>Rp {{ number_format((float) ($selectedSoTotalDibayar ?? 0), 0, ',', '.') }}</strong>.
+                        @endif
+                    @endif
+                </span>
             </div>
         </div>
 
-        {{-- 2. TABEL RINCIAN BARANG (EXCEL GRID ENTERPRISE TABLE) --}}
-        <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; margin-bottom: 1.25rem;">
-            <div style="padding: 0.75rem 1.15rem; background: #f8fafc; border-bottom: 1.5px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        {{-- 4. FULL-WIDTH WORKSTATION TABLE CARD --}}
+        <div class="po-workstation-table-card">
+            <div class="po-workstation-table-header">
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="18" height="18" fill="none" stroke="#d97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                    <span style="font-weight: 700; color: #0f172a; font-size: 0.9rem;">Rincian Barang &amp; Disposisi Fisik</span>
+                    <strong style="font-size: 0.875rem; color: #0f172a;">Rincian Barang &amp; Disposisi Fisik</strong>
+                    <span style="font-size: 0.725rem; color: #64748b;" id="badgeItemCount">({{ count($itemsData ?? []) }} item)</span>
                 </div>
                 <span style="font-size: 0.75rem; color: #64748b;">
-                    Tentukan apakah barang <strong>Disimpan Kembali</strong> ke stok atau <strong>Dimusnahkan Resmi</strong>.
+                    Tentukan kuantitas retur dan disposisi fisik (<strong>Masuk Stok</strong> atau <strong>Dimusnahkan</strong>).
                 </span>
             </div>
 
             <div style="overflow-x: auto;">
-                <table class="excel-grid-table" style="width: 100%;">
+                <table class="excel-grid-table rt-excel-table" style="width: 100%;">
                     <thead>
                         <tr>
-                            <th style="width: 35px; text-align: center;">No</th>
-                            <th style="min-width: 200px; text-align: left;">Produk Jadi (FG)</th>
-                            <th style="width: 85px; text-align: right;">Dikirim</th>
-                            <th style="width: 95px; text-align: right;">Bisa Diretur</th>
-                            <th style="width: 110px; text-align: right;">Qty Retur <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 75px; text-align: center;">Satuan</th>
-                            <th style="width: 115px; text-align: right;">Harga Satuan</th>
-                            <th style="width: 240px; text-align: left;">Perlakuan Fisik (Disposisi)</th>
-                            <th style="width: 160px; text-align: left;">Kondisi Barang</th>
-                            <th style="width: 130px; text-align: right;">Subtotal Nilai</th>
+                            <th style="width: 38px; text-align: center;">No</th>
+                            <th style="min-width: 210px; text-align: left;" id="colProductHeader">
+                                {{ $defaultChannel === 'BAHAN_PENOLONG' ? 'Bahan Penolong / Bumbu & Batch' : 'Produk Jadi (FG) & Batch' }}
+                            </th>
+                            <th style="width: 80px; text-align: right;">Dikirim</th>
+                            <th style="width: 96px; text-align: right;">Bisa Diretur</th>
+                            <th style="width: 105px; text-align: right;">Qty Retur <span style="color:#dc2626;">*</span></th>
+                            <th style="width: 72px; text-align: center;">Satuan</th>
+                            <th style="width: 112px; text-align: right;">Harga Satuan</th>
+                            <th style="width: 215px; text-align: left;">Disposisi Fisik</th>
+                            <th style="width: 125px; text-align: right;">Subtotal</th>
                         </tr>
                     </thead>
                     <tbody id="returItemsTbody">
                         @if ($selectedSo && count($itemsData) > 0)
                             @foreach ($itemsData as $idx => $item)
+                                @php
+                                    $initQty = old("items.{$idx}.qty_retur", $item['init_qty_retur'] ?? 0);
+                                    $initPerlakuan = old("items.{$idx}.perlakuan_cd", $item['init_perlakuan_cd'] ?? 'MASUK_PERSEDIAAN');
+                                    $initSubtotal = round(((float) $initQty) * ((float) $item['effective_price']));
+                                @endphp
                                 <tr class="retur-item-row" data-sodtl-id="{{ $item['sodtl_id'] }}" data-price="{{ $item['effective_price'] }}" data-max="{{ $item['max_returnable'] }}">
-                                    <td style="text-align: center; color: #64748b; font-weight: 700;">{{ $idx + 1 }}</td>
+                                    <td style="text-align: center; color: #64748b; font-weight: 600;">{{ $idx + 1 }}</td>
                                     <td>
-                                        <strong style="color: #0f172a; display: block;">{{ $item['barang_nm'] }}</strong>
-                                        <span style="font-size: 0.725rem; color: #0284c7; font-family: monospace;">{{ $item['barang_cd'] }}</span>
-                                        <input type="hidden" name="items[{{ $idx }}][sodtl_id]" value="{{ $item['sodtl_id'] }}">
-                                        <div style="margin-top: 4px;">
+                                        <div style="font-weight: 600; color: #0f172a; font-size: 0.825rem;">{{ $item['barang_nm'] }}</div>
+                                        <div style="display: flex; align-items: center; gap: 0.45rem; margin-top: 4px; flex-wrap: wrap;">
+                                            <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;">{{ $item['barang_cd'] }}</span>
+                                            <input type="hidden" name="items[{{ $idx }}][sodtl_id]" value="{{ $item['sodtl_id'] }}">
                                             <input type="text" name="items[{{ $idx }}][batch_no]"
-                                                   class="form-control"
+                                                   class="rt-batch-input"
                                                    value="{{ old("items.{$idx}.batch_no", $item['batch_no'] ?? '') }}"
                                                    placeholder="No. Batch"
-                                                   title="Nomor Batch / Kode Produksi pada kemasan"
-                                                   style="font-size: 0.7rem; font-family: monospace; height: 26px; padding: 2px 6px; border: 1.5px solid #cbd5e1; border-radius: 4px; max-width: 145px;">
+                                                   title="Nomor Batch / Kode Produksi">
                                         </div>
                                     </td>
-                                    <td style="text-align: right; font-family: monospace; font-weight: 700; color: #475569;">
-                                        {{ number_format($item['kirim_qty'], 0) }}
-                                    </td>
-                                    <td style="text-align: right; font-family: monospace; font-weight: 700; color: #059669;">
-                                        {{ number_format($item['max_returnable'], 0) }} {{ $item['satuan_nm'] }}
-                                    </td>
-                                    <td style="width: 110px;">
+                                    <td class="rt-num-cell" style="color: #475569;">{{ number_format($item['kirim_qty'], 0, ',', '.') }}</td>
+                                    <td class="rt-num-cell" style="color: #059669; font-weight: 700;">{{ number_format($item['max_returnable'], 0, ',', '.') }}</td>
+                                    <td>
                                         <input type="number" step="any" min="0" max="{{ $item['max_returnable'] }}"
-                                            name="items[{{ $idx }}][qty_retur]"
-                                            class="form-control qty-retur-input"
-                                            value="{{ old("items.{$idx}.qty_retur", 0) }}"
-                                            style="text-align: right; font-weight: 800; font-family: monospace; border: 1.5px solid #cbd5e1; border-radius: 5px; height: 32px;"
-                                            data-idx="{{ $idx }}">
+                                               name="items[{{ $idx }}][qty_retur]"
+                                               class="rt-qty-input qty-retur-input"
+                                               value="{{ $initQty }}"
+                                               data-idx="{{ $idx }}">
                                     </td>
-                                    <td style="text-align: center; color: #475569; font-weight: 600;">
-                                        {{ $item['satuan_nm'] }}
-                                    </td>
-                                    <td style="text-align: right; font-family: monospace; color: #475569;">
-                                        {{ $item['formatted_price'] }}
-                                    </td>
-                                    <td style="width: 240px;">
-                                        <div class="disposisi-card-group">
-                                            <label class="disposisi-option opt-simpan">
-                                                <input type="radio" name="items[{{ $idx }}][perlakuan_cd]" value="MASUK_PERSEDIAAN" {{ old("items.{$idx}.perlakuan_cd", 'MASUK_PERSEDIAAN') === 'MASUK_PERSEDIAAN' ? 'checked' : '' }} class="disposisi-radio" data-idx="{{ $idx }}">
-                                                <span>Gunakan Kembali (Masuk Stok)</span>
+                                    <td style="text-align: center; color: #475569; font-size: 0.78rem;">{{ $item['satuan_nm'] }}</td>
+                                    <td class="rt-num-cell" style="color: #475569;">{{ $item['formatted_price'] }}</td>
+                                    <td>
+                                        <div class="rt-disp-segment">
+                                            <label class="rt-disp-pill {{ $initPerlakuan === 'MASUK_PERSEDIAAN' ? 'is-simpan' : '' }}">
+                                                <input type="radio" name="items[{{ $idx }}][perlakuan_cd]" value="MASUK_PERSEDIAAN" {{ $initPerlakuan === 'MASUK_PERSEDIAAN' ? 'checked' : '' }} class="disposisi-radio" data-idx="{{ $idx }}">
+                                                <span>Masuk Stok</span>
                                             </label>
-                                            <label class="disposisi-option opt-musnah">
-                                                <input type="radio" name="items[{{ $idx }}][perlakuan_cd]" value="DIMUSNAHKAN" {{ old("items.{$idx}.perlakuan_cd") === 'DIMUSNAHKAN' ? 'checked' : '' }} class="disposisi-radio" data-idx="{{ $idx }}">
-                                                <span>Dimusnahkan (Afkir / Rusak)</span>
+                                            <label class="rt-disp-pill {{ $initPerlakuan === 'DIMUSNAHKAN' ? 'is-musnah' : '' }}">
+                                                <input type="radio" name="items[{{ $idx }}][perlakuan_cd]" value="DIMUSNAHKAN" {{ $initPerlakuan === 'DIMUSNAHKAN' ? 'checked' : '' }} class="disposisi-radio" data-idx="{{ $idx }}">
+                                                <span>Musnahkan</span>
                                             </label>
                                         </div>
                                     </td>
-                                    <td style="width: 160px;">
-                                        <select name="items[{{ $idx }}][kondisi_cd]" class="form-control" style="font-size: 0.775rem; border: 1.5px solid #cbd5e1; border-radius: 5px; height: 32px;">
-                                            <option value="RUSAK_KEMASAN" {{ old("items.{$idx}.kondisi_cd") == 'RUSAK_KEMASAN' ? 'selected' : '' }}>Kemasan Rusak / Cacat</option>
-                                            <option value="REMUK_MELEMPEM" {{ old("items.{$idx}.kondisi_cd") == 'REMUK_MELEMPEM' ? 'selected' : '' }}>Remuk / Melempem</option>
-                                            <option value="KADALUARSA" {{ old("items.{$idx}.kondisi_cd") == 'KADALUARSA' ? 'selected' : '' }}>Kadaluarsa (Expired)</option>
-                                            <option value="SALAH_KIRIM" {{ old("items.{$idx}.kondisi_cd") == 'SALAH_KIRIM' ? 'selected' : '' }}>Salah Varian / Lebih</option>
-                                            <option value="REJECT_CUSTOMER" {{ old("items.{$idx}.kondisi_cd") == 'REJECT_CUSTOMER' ? 'selected' : '' }}>Reject Mitra / Customer</option>
-                                        </select>
-                                    </td>
-                                    <td style="text-align: right; font-family: monospace; font-weight: 800; color: #0f172a;" class="row-subtotal">
-                                        Rp 0
+                                    <td class="rt-num-cell row-subtotal" style="font-weight: 700; color: #0f172a;">
+                                        Rp {{ number_format($initSubtotal, 0, ',', '.') }}
                                     </td>
                                 </tr>
                             @endforeach
                         @else
                             <tr>
-                                <td colspan="10" style="text-align: center; padding: 2.5rem 1rem; color: #94a3b8;">
-                                    <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin: 0 auto 0.5rem auto; display: block; opacity: 0.5;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                    Silakan pilih Dokumen Pesanan (SO) di atas untuk memuat rincian barang yang dapat diretur.
+                                <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: #94a3b8; font-size: 0.825rem;">
+                                    Pilih Dokumen Pesanan (SO Terkirim) pada panel di atas untuk memuat rincian barang yang dapat diretur.
                                 </td>
                             </tr>
                         @endif
@@ -291,61 +405,250 @@
                 </table>
             </div>
 
-            {{-- FOOTER KALKULASI & TOTALS --}}
-            <div style="background: #ffffff; border-top: 1.5px solid #cbd5e1; padding: 1.15rem 1.25rem; display: grid; grid-template-columns: 1fr 360px; gap: 1.5rem; align-items: start;">
-                <div>
-                    {{-- WARNING BANNER PEMUSNAHAN --}}
-                    <div id="musnahWarningBanner" style="display: none; background: #fff5f5; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1rem; color: #991b1b;">
-                        <div style="display: flex; gap: 0.65rem; align-items: flex-start;">
-                            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0; color: #dc2626;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                            <div>
-                                <strong style="display: block; font-size: 0.85rem; color: #991b1b; margin-bottom: 2px;">
-                                    Peringatan Pemusnahan Barang (<span id="countMusnahText">0</span> unit):
-                                </strong>
-                                <span style="font-size: 0.775rem; line-height: 1.4; color: #7f1d1d; display: block;">
-                                    Barang yang ditandai <strong>Dimusnahkan</strong> tidak akan dimasukkan kembali ke persediaan gudang. Sistem akan otomatis menerbitkan <strong>Berita Acara Pemusnahan Barang Retur</strong> resmi untuk ditandatangani QC &amp; Pimpinan Pabrik.
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+            {{-- TABLE FOOTER BAR (SELARAS RETUR PEMBELIAN) --}}
+            <div class="rt-table-footer-bar">
+                <span>Total Baris Aktif: <strong id="footerItemCount">0 Item</strong></span>
+                <span>Subtotal Retur: <strong id="footerSubtotalVal">Rp 0</strong></span>
+            </div>
+        </div>
+
+        {{-- 5. DUA KARTU BAWAH: ALASAN + QUICK CHIPS (KIRI) & RINGKASAN FINANSIAL + AKSI (KANAN) --}}
+        <div class="rt-bottom-cards-grid">
+            {{-- KARTU KIRI: ALASAN RETUR / PENOLAKAN --}}
+            <div class="rt-bottom-card">
+                <label class="rt-bottom-card-label" for="alasan_txt">Alasan Retur / Penolakan <span style="color: #dc2626;">*</span></label>
+
+                <div class="rt-quick-chips" role="group" aria-label="Pilihan cepat alasan retur">
+                    <button type="button" class="rt-quick-chip" onclick="applyQuickAlasan(this)">Kemasan Rusak / Penyok</button>
+                    <button type="button" class="rt-quick-chip" onclick="applyQuickAlasan(this)">Produk Remuk / Melempem</button>
+                    <button type="button" class="rt-quick-chip" onclick="applyQuickAlasan(this)">Kadaluarsa / Expired</button>
+                    <button type="button" class="rt-quick-chip" onclick="applyQuickAlasan(this)">Salah Kirim Varian</button>
+                    <button type="button" class="rt-quick-chip" onclick="applyQuickAlasan(this)">Reject QC Customer</button>
+                    <button type="button" class="rt-quick-chip" onclick="applyQuickAlasan(this)">Jumlah Lebih Kirim</button>
                 </div>
 
-                {{-- CARD SUMMARY SEBELAH KANAN --}}
-                <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 0.85rem 1.15rem; display: flex; flex-direction: column; gap: 0.45rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #475569;">
-                        <span>Total Kuantitas Retur:</span>
-                        <strong id="dispTotQtyRetur" style="color: #0f172a; font-family: monospace;">0 Karton / Satuan</strong>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #059669;">
-                        <span>&bull; Disimpan ke Gudang:</span>
-                        <strong id="dispTotQtyMasuk" style="font-family: monospace;">0 Karton</strong>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #dc2626;">
-                        <span>&bull; Dimusnahkan:</span>
-                        <strong id="dispTotQtyMusnah" style="font-family: monospace;">0 Karton</strong>
-                    </div>
-                    <div style="border-top: 1.5px dashed #cbd5e1; margin-top: 0.35rem; padding-top: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 0.825rem; font-weight: 700; color: #0f172a;">Total Nilai Retur:</span>
-                        <span id="dispTotNilai" style="font-size: 1.15rem; font-weight: 800; color: #dc2626; font-family: monospace;">Rp 0</span>
-                    </div>
+                <textarea name="alasan_txt" id="alasan_txt" rows="4" class="rt-alasan-textarea" required
+                          placeholder="Tuliskan alasan retur / penolakan barang atau instruksi penanganan...">{{ old('alasan_txt', $isEdit ? ($editRetur->alasan_txt ?? '') : '') }}</textarea>
+
+                <div id="musnahWarningBanner" style="display: none; margin-top: 0.75rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.65rem 0.85rem; color: #991b1b; font-size: 0.775rem; line-height: 1.45;">
+                    <strong>Pemusnahan Barang (<span id="countMusnahText">0</span> unit):</strong>
+                    Barang yang ditandai <em>Musnahkan</em> tidak dikembalikan ke stok gudang, dan sistem akan otomatis menyiapkan <strong>Berita Acara Pemusnahan</strong> setelah disimpan.
                 </div>
             </div>
 
-            {{-- ACTION BUTTONS STICKY/FOOTER --}}
-            <div style="background: #f8fafc; border-top: 1.5px solid #cbd5e1; padding: 0.85rem 1.25rem; display: flex; justify-content: flex-end; gap: 0.75rem; align-items: center;">
-                <a href="{{ $selectedSo ? route('penjualan.so.show', $selectedSo->so_id) : route('penjualan.retur.index') }}" class="btn btn-secondary" style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #475569; font-weight: 700; font-size: 0.825rem; padding: 0.5rem 1.15rem; border-radius: 6px; text-decoration: none;">
-                    Batal
-                </a>
-                <button type="submit" class="btn btn-primary" style="background: #059669; border: 1px solid #047857; color: #ffffff; font-weight: 700; font-size: 0.85rem; padding: 0.55rem 1.35rem; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                    <span>Simpan &amp; Proses Retur</span>
-                </button>
+            {{-- KARTU KANAN: RINGKASAN FINANSIAL DOKUMEN + TOMBOL AKSI --}}
+            <div class="rt-bottom-card rt-summary-card">
+                <div class="rt-summary-heading">RINGKASAN FINANSIAL DOKUMEN</div>
+
+                <div class="rt-summary-rows">
+                    <div class="rt-summary-row">
+                        <span>Total Kuantitas Retur:</span>
+                        <strong id="dispTotQtyRetur">0 Karton</strong>
+                    </div>
+                    <div class="rt-summary-row">
+                        <span>Disimpan ke Gudang (Sortir):</span>
+                        <strong id="dispTotQtyMasuk" style="color: #059669;">0 Karton</strong>
+                    </div>
+                    <div class="rt-summary-row">
+                        <span>Dimusnahkan (Afkir):</span>
+                        <strong id="dispTotQtyMusnah" style="color: #dc2626;">0 Karton</strong>
+                    </div>
+                </div>
+
+                <div class="rt-total-framed-box">
+                    <div>
+                        <div class="rt-total-framed-title">TOTAL NILAI RETUR:</div>
+                        <div class="rt-total-framed-sub" id="totalActionSubtext">
+                            @if ($defaultTindakan === 'TUKAR_GULING')
+                                Buka antrean kirim barang pengganti otomatis
+                            @elseif ($defaultTindakan === 'REFUND_TUNAI')
+                                Menunggu pencairan dana refund (BKK)
+                            @else
+                                Potong tagihan faktur / piutang otomatis
+                            @endif
+                        </div>
+                    </div>
+                    <div class="rt-total-framed-val" id="dispTotNilai">Rp 0</div>
+                </div>
+
+                <div class="rt-card-actions">
+                    <a href="{{ $isEdit ? route('penjualan.retur.index') : ($selectedSo ? route('penjualan.so.show', $selectedSo->so_id) : route('penjualan.retur.index')) }}" class="btn-rt-outline">
+                        Batal
+                    </a>
+                    <button type="button" id="btnTriggerSaveRetur" onclick="validateAndConfirmRetur()" class="btn-rt-dark">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M5 13l4 4L19 7"/></svg>
+                        <span>{{ $isEdit ? 'Simpan Perubahan Retur' : 'Terbitkan Dokumen Retur' }}</span>
+                    </button>
+                </div>
             </div>
         </div>
     </form>
 </div>
+
+@include('penjualan.partials.modal-confirm-submit')
 @endsection
 
 @push('scripts')
+    <script>
+        window.returEligibleSos = @json($eligibleSosJson);
+        window.returIsEditMode = {{ $isEdit ? 'true' : 'false' }};
+        window.activeReturChannel = @json($defaultChannel);
+        window.currentSoSisaPiutang = {{ $selectedSo ? (float) ($selectedSoSisaPiutang ?? 0) : 'null' }};
+        window.currentSoIsLunas = {{ ($selectedSo && ($selectedSoIsLunas ?? false)) ? 'true' : 'false' }};
+        window.currentSoTotalDibayar = {{ $selectedSo ? (float) ($selectedSoTotalDibayar ?? 0) : 'null' }};
+        window.currentSoCanRefund = {{ (!$selectedSo || ($selectedSoCanRefund ?? true)) ? 'true' : 'false' }};
+    </script>
     <script src="{{ asset('js/penjualan/retur/retur-create.js') }}?v={{ filemtime(public_path('js/penjualan/retur/retur-create.js')) }}"></script>
+    <script>
+        window.validateAndConfirmRetur = function () {
+            const form = document.getElementById('returCreateForm');
+            if (!form) return;
+
+            const soHidden = document.getElementById('so_id');
+            const soSearchInput = document.getElementById('soSearchInput');
+            const tglInput = form.querySelector('input[name="retur_tgl"]');
+            const gdgSelect = form.querySelector('select[name="gudang_id"]');
+            const tindakanGroup = document.getElementById('tindakanPillGroup');
+            const alasanInput = document.getElementById('alasan_txt');
+
+            const clearErr = (el) => {
+                if (!el) return;
+                el.classList.remove('po-input-error');
+                const container = el.closest('.rt-so-picker-wrap') || el.parentElement;
+                const prev = container?.querySelector('.po-field-error-msg');
+                if (prev) prev.remove();
+            };
+            const errors = [];
+            let firstErrorEl = null;
+            const addErr = (el, msg) => {
+                errors.push(msg);
+                if (!el) return;
+                if (!firstErrorEl) firstErrorEl = el;
+                el.classList.add('po-input-error');
+                const container = el.closest('.rt-so-picker-wrap') || el.parentElement;
+                if (container && !container.querySelector('.po-field-error-msg')) {
+                    const err = document.createElement('div');
+                    err.className = 'po-field-error-msg';
+                    err.textContent = msg;
+                    container.appendChild(err);
+                }
+                const autoClear = () => {
+                    clearErr(el);
+                    el.removeEventListener('input', autoClear);
+                    el.removeEventListener('change', autoClear);
+                };
+                el.addEventListener('input', autoClear);
+                el.addEventListener('change', autoClear);
+            };
+
+            [soSearchInput, tglInput, gdgSelect, tindakanGroup, alasanInput].forEach(clearErr);
+
+            if (soHidden && !soHidden.value) {
+                addErr(soSearchInput || soHidden, 'Dokumen Pesanan (SO / PJL / JBP) wajib dipilih.');
+            }
+            if (tglInput && !tglInput.value) {
+                addErr(tglInput, 'Tanggal Retur wajib diisi.');
+            }
+            if (gdgSelect && !gdgSelect.value) {
+                addErr(gdgSelect, 'Gudang Penerima wajib dipilih.');
+            }
+
+            const rows = form.querySelectorAll('.retur-item-row');
+            let totalQty = 0;
+            let totalNilai = 0;
+            rows.forEach(row => {
+                const qty = parseFloat(row.querySelector('.qty-retur-input')?.value || 0);
+                const price = parseFloat(row.dataset.price || 0);
+                if (qty > 0) {
+                    totalQty += qty;
+                    totalNilai += qty * price;
+                }
+            });
+            if (soHidden?.value && totalQty <= 0) {
+                const firstQtyInput = form.querySelector('.qty-retur-input');
+                addErr(firstQtyInput, 'Minimal 1 item harus memiliki Qty Retur lebih dari 0.');
+            }
+
+            if (alasanInput && alasanInput.value.trim().length < 3) {
+                addErr(alasanInput, 'Alasan Retur / Penolakan wajib diisi (minimal 3 karakter).');
+            }
+
+            const selectedRadio = form.querySelector('input[name="tindakan_cd"]:checked');
+            const tindakanVal = selectedRadio ? selectedRadio.value : 'POTONG_TAGIHAN';
+
+            if (soHidden?.value && totalQty > 0 && tindakanVal === 'POTONG_TAGIHAN' && window.currentSoSisaPiutang !== null) {
+                if (window.currentSoIsLunas || window.currentSoSisaPiutang <= 0.01) {
+                    addErr(tindakanGroup, 'Faktur sudah LUNAS. Pilih Kirim Ulang (Replace) atau Refund Tunai / Transfer.');
+                } else if (totalNilai > window.currentSoSisaPiutang + 0.01) {
+                    addErr(
+                        tindakanGroup,
+                        `Nilai retur (Rp ${Math.round(totalNilai).toLocaleString('id-ID')}) melebihi sisa piutang (Rp ${Math.round(window.currentSoSisaPiutang).toLocaleString('id-ID')}).`
+                    );
+                }
+            }
+
+            if (soHidden?.value && totalQty > 0 && tindakanVal === 'REFUND_TUNAI' && window.currentSoTotalDibayar !== null) {
+                if (!window.currentSoCanRefund || window.currentSoTotalDibayar <= 0.01) {
+                    addErr(tindakanGroup, 'Faktur belum memiliki pembayaran masuk (Rp 0). Pilih Potong Tagihan atau Kirim Ulang.');
+                } else if (totalNilai > window.currentSoTotalDibayar + 0.01) {
+                    addErr(
+                        tindakanGroup,
+                        `Nilai retur (Rp ${Math.round(totalNilai).toLocaleString('id-ID')}) melebihi dana tersedia untuk refund (Rp ${Math.round(window.currentSoTotalDibayar).toLocaleString('id-ID')}).`
+                    );
+                }
+            }
+
+            if (errors.length > 0) {
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Terdapat ' + errors.length + ' data yang belum lengkap:',
+                        items: errors,
+                        duration: 7000
+                    });
+                }
+                if (firstErrorEl) {
+                    firstErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { firstErrorEl.focus(); } catch (err) {}
+                }
+                return;
+            }
+
+            const soLabel = document.getElementById('soSelectedNo')?.textContent?.trim() || 'SO Terpilih';
+            const totalNilaiTxt = document.getElementById('dispTotNilai')?.textContent?.trim() || 'Rp 0';
+            const qtyMasukTxt = document.getElementById('dispTotQtyMasuk')?.textContent?.trim() || '0 Karton';
+            const qtyMusnahTxt = document.getElementById('dispTotQtyMusnah')?.textContent?.trim() || '0 Karton';
+            const tindakanMap = {
+                POTONG_TAGIHAN: 'Potong Tagihan (Credit Note)',
+                TUKAR_GULING: 'Kirim Ulang (Replace)',
+                REFUND_TUNAI: 'Refund Tunai / Transfer',
+            };
+            const noteMap = {
+                POTONG_TAGIHAN: 'Stok gudang dan saldo piutang faktur akan langsung dikurangi setelah dokumen retur disimpan.',
+                TUKAR_GULING: 'Antrean pengiriman barang pengganti akan otomatis dibuka di modul Pengeluaran Barang tanpa menerbitkan faktur ganda.',
+                REFUND_TUNAI: 'Dokumen retur akan tercatat menunggu pencairan dana Refund Tunai (BKK) oleh bagian Keuangan.',
+            };
+
+            window.openErpSubmitConfirm({
+                title: '{{ $isEdit ? 'Konfirmasi Simpan Perubahan Retur' : 'Konfirmasi Simpan Retur Penjualan' }}',
+                subtitle: 'Pastikan kuantitas retur, disposisi fisik barang, dan metode penyelesaian komersial sudah sesuai.',
+                confirmLabel: '{{ $isEdit ? 'Ya, Perbarui Retur' : 'Ya, Simpan Retur' }}',
+                summaryRows: [
+                    { label: 'Dokumen SO', value: soLabel },
+                    { label: 'Tindakan Komersial', value: tindakanMap[tindakanVal] || tindakanVal },
+                    { label: 'Total Qty Diretur', value: `${totalQty.toLocaleString('id-ID')} Karton` },
+                    { label: 'Disimpan ke Gudang', value: qtyMasukTxt },
+                    { label: 'Dimusnahkan', value: qtyMusnahTxt },
+                    { label: 'Total Nilai Retur', value: totalNilaiTxt, highlight: true }
+                ],
+                note: noteMap[tindakanVal] || 'Dokumen retur akan diproses secara atomik.',
+                onConfirm: function () {
+                    if (typeof clearReturPenjualanDraftStorage === 'function') {
+                        clearReturPenjualanDraftStorage();
+                    }
+                    form.submit();
+                }
+            });
+        };
+    </script>
 @endpush

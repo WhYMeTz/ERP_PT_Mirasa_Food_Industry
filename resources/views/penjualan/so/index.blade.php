@@ -559,77 +559,11 @@
             </table>
         </div>
 
-        {{-- PAGINATION MONOKROMATIK (HARMONIZED WITH PO PEMBELIAN) --}}
-        @if ($orders->total() > 0)
-            <div class="po-pagination-container">
-                <div class="po-pagination-info">
-                    <span>
-                        Menampilkan <strong>{{ $orders->firstItem() ?? 0 }}</strong> &ndash; <strong>{{ $orders->lastItem() ?? 0 }}</strong> dari <strong>{{ number_format($orders->total(), 0, ',', '.') }}</strong> dokumen
-                    </span>
-                </div>
-
-                @if ($orders->hasPages())
-                    <div class="po-pagination-nav">
-                        @if ($orders->onFirstPage())
-                            <span class="po-page-btn disabled" aria-disabled="true">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                                <span>Prev</span>
-                            </span>
-                        @else
-                            <a href="{{ $orders->appends(request()->query())->previousPageUrl() }}" class="po-page-btn" rel="prev">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                                <span>Prev</span>
-                            </a>
-                        @endif
-
-                        <div class="po-page-numbers">
-                            @php
-                                $currentPage = $orders->currentPage();
-                                $lastPage = $orders->lastPage();
-                                $start = max(1, $currentPage - 1);
-                                $end = min($lastPage, $currentPage + 1);
-                                if ($currentPage <= 2) { $end = min($lastPage, 4); }
-                                if ($currentPage >= $lastPage - 1) { $start = max(1, $lastPage - 3); }
-                            @endphp
-
-                            @if ($start > 1)
-                                <a href="{{ $orders->appends(request()->query())->url(1) }}" class="po-page-number">1</a>
-                                @if ($start > 2)
-                                    <span class="po-page-dots">&hellip;</span>
-                                @endif
-                            @endif
-
-                            @for ($page = $start; $page <= $end; $page++)
-                                @if ($page == $currentPage)
-                                    <span class="po-page-number active">{{ $page }}</span>
-                                @else
-                                    <a href="{{ $orders->appends(request()->query())->url($page) }}" class="po-page-number">{{ $page }}</a>
-                                @endif
-                            @endfor
-
-                            @if ($end < $lastPage)
-                                @if ($end < $lastPage - 1)
-                                    <span class="po-page-dots">&hellip;</span>
-                                @endif
-                                <a href="{{ $orders->appends(request()->query())->url($lastPage) }}" class="po-page-number">{{ $lastPage }}</a>
-                            @endif
-                        </div>
-
-                        @if ($orders->hasMorePages())
-                            <a href="{{ $orders->appends(request()->query())->nextPageUrl() }}" class="po-page-btn" rel="next">
-                                <span>Next</span>
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </a>
-                        @else
-                            <span class="po-page-btn disabled" aria-disabled="true">
-                                <span>Next</span>
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </span>
-                        @endif
-                    </div>
-                @endif
-            </div>
-        @endif
+        {{-- PAGINATION STANDAR ERP (BARIS PER HALAMAN + QUICK JUMP) --}}
+        @include('penjualan.partials.pagination-modern', [
+            'paginator' => $orders,
+            'unit' => 'dokumen',
+        ])
         </div>
     </div>
 

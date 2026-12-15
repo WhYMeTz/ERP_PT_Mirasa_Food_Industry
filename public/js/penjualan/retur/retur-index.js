@@ -43,7 +43,17 @@ function toggleSmartActionDropdown(btn, e, menuId) {
     }
 }
 
+function closeAllActionDropdowns() {
+    document.querySelectorAll('.action-dropdown-menu').forEach(m => {
+        m.style.display = 'none';
+    });
+    document.querySelectorAll('.btn-action-trigger').forEach(b => {
+        b.classList.remove('active');
+    });
+}
+
 function openVoidModal(returId, returNo) {
+    closeAllActionDropdowns();
     const modal = document.getElementById('modalVoidReturIndex');
     if (!modal) return;
 
@@ -57,6 +67,14 @@ function openVoidModal(returId, returNo) {
         lbl.textContent = `Dokumen: ${returNo}`;
     }
 
+    const reasonInput = document.getElementById('rtVoidReasonInput');
+    const reasonErr = document.getElementById('rtVoidReasonErr');
+    if (reasonInput) {
+        reasonInput.value = '';
+        reasonInput.style.borderColor = '#cbd5e1';
+    }
+    if (reasonErr) reasonErr.style.display = 'none';
+
     modal.style.display = 'flex';
 }
 
@@ -64,6 +82,101 @@ function closeVoidModal() {
     const modal = document.getElementById('modalVoidReturIndex');
     if (modal) {
         modal.style.display = 'none';
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MODAL PENCAIRAN REFUND TUNAI / TRANSFER BANK (BKK)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+function openRefundReturModal(returId, returNo, soNo, customerNm, totalNilai) {
+    closeAllActionDropdowns();
+    const modal = document.getElementById('modalRefundRetur');
+    const form = document.getElementById('formRefundRetur');
+    if (!modal || !form) return;
+
+    form.action = `/penjualan/retur/${returId}/settle-refund`;
+
+    const sub = document.getElementById('modalRefundSubtitle');
+    if (sub) sub.textContent = `Dokumen: ${returNo}`;
+
+    const soRef = document.getElementById('modalRefundSoRef');
+    if (soRef) soRef.textContent = `Ref SO: ${soNo}`;
+
+    const custEl = document.getElementById('modalRefundCustomerNm');
+    if (custEl) custEl.textContent = customerNm || 'Customer';
+
+    const nomEl = document.getElementById('modalRefundNominal');
+    if (nomEl) nomEl.textContent = 'Rp ' + Math.round(Number(totalNilai || 0)).toLocaleString('id-ID');
+
+    const metodeEl = document.getElementById('rfMetodeBayar');
+    const kasEl = document.getElementById('rfKasBankSelect');
+    const refWrap = document.getElementById('rfRefNoWrapper');
+    const refInput = document.getElementById('rfRefNo');
+    const catInput = document.getElementById('rfCatatan');
+
+    if (metodeEl) metodeEl.value = '';
+    if (refInput) refInput.value = '';
+    if (catInput) catInput.value = '';
+    if (refWrap) refWrap.style.display = 'none';
+
+    filterRefundKasBankOptions('');
+    clearRefundValidationErrors();
+
+    modal.style.display = 'flex';
+}
+
+function closeRefundReturModal() {
+    const modal = document.getElementById('modalRefundRetur');
+    if (modal) modal.style.display = 'none';
+}
+
+function clearRefundValidationErrors() {
+    ['rfMetodeBayar', 'rfTglBayar', 'rfKasBankSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.borderColor = '#cbd5e1';
+    });
+    ['rfMetodeErr', 'rfTglErr', 'rfKasBankErr'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+}
+
+function filterRefundKasBankOptions(metode) {
+    const kasEl = document.getElementById('rfKasBankSelect');
+    const refWrap = document.getElementById('rfRefNoWrapper');
+    if (!kasEl) return;
+
+    const targetTipe = metode === 'CASH' ? 'KAS' : (metode === 'TRANSFER' ? 'BANK' : '');
+    const options = Array.from(kasEl.options);
+
+    kasEl.value = '';
+    if (!targetTipe) {
+        kasEl.disabled = true;
+        kasEl.style.background = '#f8fafc';
+        if (options[0]) options[0].textContent = '-- Pilih Metode Pembayaran Dulu --';
+        options.slice(1).forEach(opt => { opt.hidden = true; opt.disabled = true; });
+        if (refWrap) refWrap.style.display = 'none';
+        return;
+    }
+
+    kasEl.disabled = false;
+    kasEl.style.background = '#ffffff';
+    if (options[0]) {
+        options[0].textContent = targetTipe === 'KAS'
+            ? '-- Pilih Akun Kas Tunai --'
+            : '-- Pilih Rekening Bank --';
+    }
+
+    options.slice(1).forEach(opt => {
+        const tipe = (opt.dataset.tipe || '').toUpperCase();
+        const match = tipe === targetTipe;
+        opt.hidden = !match;
+        opt.disabled = !match;
+    });
+
+    if (refWrap) {
+        refWrap.style.display = metode === 'TRANSFER' ? 'block' : 'none';
     }
 }
 
@@ -465,6 +578,12 @@ window.addEventListener('click', function(e) {
         closeVoidModal();
     }
 
+    // Modal Refund
+    const modalRefund = document.getElementById('modalRefundRetur');
+    if (e.target === modalRefund) {
+        closeRefundReturModal();
+    }
+
     // Modal Create Retur
     const modalCreate = document.getElementById('modalCreateRetur');
     if (e.target === modalCreate) {
@@ -480,3 +599,151 @@ window.addEventListener('scroll', function() {
         b.classList.remove('active');
     });
 }, true);
+
+// Smart Live Search & Validasi Inline Modal Void Retur
+document.addEventListener('DOMContentLoaded', function () {
+    const voidForm = document.getElementById('formVoidReturIndex');
+    if (voidForm) {
+        voidForm.addEventListener('submit', function (e) {
+            const reasonInput = document.getElementById('rtVoidReasonInput');
+            const reasonErr = document.getElementById('rtVoidReasonErr');
+            const val = reasonInput ? reasonInput.value.trim() : '';
+            if (val.length < 5) {
+                e.preventDefault();
+                if (reasonInput) {
+                    reasonInput.style.borderColor = '#dc2626';
+                    reasonInput.focus();
+                }
+                if (reasonErr) reasonErr.style.display = 'block';
+            }
+        });
+    }
+
+    // Event listener & validasi inline Modal Refund Retur
+    const rfMetode = document.getElementById('rfMetodeBayar');
+    if (rfMetode) {
+        rfMetode.addEventListener('change', function () {
+            clearRefundValidationErrors();
+            filterRefundKasBankOptions(this.value);
+        });
+    }
+
+    const refundForm = document.getElementById('formRefundRetur');
+    if (refundForm) {
+        refundForm.addEventListener('submit', function (e) {
+            clearRefundValidationErrors();
+            const metodeEl = document.getElementById('rfMetodeBayar');
+            const tglEl = document.getElementById('rfTglBayar');
+            const kasEl = document.getElementById('rfKasBankSelect');
+
+            let valid = true;
+            if (!metodeEl || !metodeEl.value) {
+                if (metodeEl) metodeEl.style.borderColor = '#dc2626';
+                const err = document.getElementById('rfMetodeErr');
+                if (err) err.style.display = 'block';
+                valid = false;
+            }
+            if (!tglEl || !tglEl.value) {
+                if (tglEl) tglEl.style.borderColor = '#dc2626';
+                const err = document.getElementById('rfTglErr');
+                if (err) err.style.display = 'block';
+                valid = false;
+            }
+            if (!kasEl || kasEl.disabled || !kasEl.value) {
+                if (kasEl) kasEl.style.borderColor = '#dc2626';
+                const err = document.getElementById('rfKasBankErr');
+                if (err) err.style.display = 'block';
+                valid = false;
+            }
+
+            if (!valid) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    const form = document.getElementById('rtFilterForm');
+    const tableContainer = document.getElementById('rtTableCardContainer');
+    const searchInput = document.getElementById('rtSearchInput');
+    const dateFrom = document.getElementById('rtDateFrom');
+    const dateTo = document.getElementById('rtDateTo');
+    const customerSelect = document.getElementById('rtCustomerSelect');
+    const tindakanSelect = document.getElementById('rtTindakanSelect');
+    const statusSelect = document.getElementById('rtStatusSelect');
+    const settleSelect = document.getElementById('rtSettleSelect');
+    const resetBtn = document.getElementById('btnResetRtFilter');
+
+    if (!form || !tableContainer) return;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    function runReturFilter() {
+        if (activeController) activeController.abort();
+        activeController = new AbortController();
+
+        const params = new URLSearchParams();
+        const currentPerPage = new URLSearchParams(window.location.search).get('per_page');
+        if (currentPerPage) params.set('per_page', currentPerPage);
+        if (searchInput && searchInput.value.trim()) params.set('search', searchInput.value.trim());
+        if (dateFrom && dateFrom.value) params.set('date_from', dateFrom.value);
+        if (dateTo && dateTo.value) params.set('date_to', dateTo.value);
+        if (customerSelect && customerSelect.value) params.set('customer_id', customerSelect.value);
+        if (tindakanSelect && tindakanSelect.value) params.set('tindakan_cd', tindakanSelect.value);
+        if (statusSelect && statusSelect.value) params.set('status_cd', statusSelect.value);
+        if (settleSelect && settleSelect.value) params.set('settle_status', settleSelect.value);
+
+        const baseUrl = form.getAttribute('action') || window.location.pathname;
+        const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+
+        tableContainer.style.opacity = '0.55';
+        tableContainer.style.transition = 'opacity 0.15s ease';
+
+        fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+        })
+            .then(res => res.text())
+            .then(html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newCard = doc.getElementById('rtTableCardContainer');
+                if (newCard) tableContainer.innerHTML = newCard.innerHTML;
+
+                const newTotal = doc.getElementById('rtTotalCountValue');
+                const curTotal = document.getElementById('rtTotalCountValue');
+                if (newTotal && curTotal) curTotal.textContent = newTotal.textContent;
+
+                window.history.replaceState({}, '', targetUrl);
+            })
+            .catch(err => {
+                if (err.name !== 'AbortError') console.error('Retur live filter error:', err);
+            })
+            .finally(() => {
+                tableContainer.style.opacity = '1';
+            });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runReturFilter, 260);
+        });
+    }
+
+    [dateFrom, dateTo, customerSelect, tindakanSelect, statusSelect, settleSelect].forEach(el => {
+        if (el) el.addEventListener('change', runReturFilter);
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            if (searchInput) searchInput.value = '';
+            if (dateFrom) dateFrom.value = '';
+            if (dateTo) dateTo.value = '';
+            if (customerSelect) customerSelect.value = '';
+            if (tindakanSelect) tindakanSelect.value = '';
+            if (statusSelect) statusSelect.value = '';
+            if (settleSelect) settleSelect.value = '';
+            runReturFilter();
+        });
+    }
+});

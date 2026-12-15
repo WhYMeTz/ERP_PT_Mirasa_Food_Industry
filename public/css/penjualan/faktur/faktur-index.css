@@ -22,10 +22,11 @@
 }
 
 .fk-page-title {
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-size: 1.625rem;
+    font-weight: 700;
     color: #0f172a;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
     margin: 0;
     display: flex;
     align-items: center;
@@ -33,9 +34,10 @@
 }
 
 .fk-page-subtitle {
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     color: #64748b;
-    margin: 0.25rem 0 0 0;
+    margin: 0.35rem 0 0 0;
+    line-height: 1.45;
 }
 
 .fk-header-buttons {
@@ -123,62 +125,226 @@
     margin-top: 0.35rem;
 }
 
-/* Filter Card */
-.fk-filter-card {
+/* Unified Main Card & Control Bar (Selaras Penerimaan GRN) */
+.fk-main-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+    margin-bottom: 2rem;
+}
+
+.fk-control-bar {
+    padding: 1.15rem 1.35rem;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.fk-tabs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.fk-switcher-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.fk-switcher-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.38rem 0.88rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.fk-switcher-tab:hover {
+    color: #0f172a;
+}
+
+.fk-switcher-tab.active {
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.fk-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    background: #e2e8f0;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+.fk-switcher-tab.active .fk-tab-badge {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.fk-total-badge {
+    font-size: 0.8125rem;
+    color: #64748b;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.fk-total-badge strong {
+    color: #0f172a;
+    font-weight: 700;
 }
 
 .fk-filter-form {
     display: flex;
-    gap: 0.85rem;
+    align-items: center;
+    gap: 0.65rem;
     flex-wrap: wrap;
-    align-items: flex-end;
 }
 
-.fk-form-group {
+.fk-search-wrapper {
+    position: relative;
+    flex: 1;
+    min-width: 240px;
+}
+
+.fk-search-icon {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
     display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+    align-items: center;
 }
 
-.fk-form-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: #475569;
-}
-
-.fk-input, .fk-select {
+.fk-search-input {
+    width: 100%;
     height: 38px;
-    padding: 0 0.75rem;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 6px;
+    padding: 0.45rem 0.85rem 0.45rem 2.35rem;
     font-size: 0.8125rem;
-    color: #1e293b;
+    color: #0f172a;
     background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.fk-search-input:focus {
+    border-color: #0f172a;
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 0 0 1px #0f172a;
 }
 
-.fk-input:focus, .fk-select:focus {
-    border-color: #059669;
-    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+.fk-date-range-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
 }
 
-/* Table Card */
-.fk-table-card {
+.fk-date-input {
+    height: 38px;
+    padding: 0 0.65rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    overflow: hidden;
-    margin-bottom: 2rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.fk-date-input:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.fk-date-sep {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.fk-select-control {
+    height: 38px;
+    padding: 0.45rem 1.85rem 0.45rem 0.8rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    min-width: 165px;
+    box-sizing: border-box;
+}
+
+.fk-select-control:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.btn-fk-reset {
+    height: 38px;
+    padding: 0 0.9rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.btn-fk-reset:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+.fk-table-card {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    margin-bottom: 0;
 }
 
 .fk-table-responsive {

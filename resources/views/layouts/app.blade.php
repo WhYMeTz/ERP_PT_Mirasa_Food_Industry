@@ -949,7 +949,8 @@
                         {{-- Accordion: Penjualan --}}
                         @if (Auth::user()->canAccessSo())
                             @php
-                                $penjualanBadge = $sbCounts['so_pending_ship'];
+                                $penjualanBadge = $sbCounts['so_pending_ship']
+                                    + (Auth::user()?->canAccessFaktur() ? ($sbCounts['faktur_unpaid'] ?? 0) : 0);
                                 $isPenjualanActive = request()->routeIs(
                                     'penjualan.so.*',
                                     'penjualan.langsung.*',
@@ -1022,6 +1023,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Faktur Penjualan &amp; Piutang</span>
+                                                        @if (($sbCounts['faktur_unpaid'] ?? 0) > 0)
+                                                            <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['faktur_unpaid'] }} faktur menunggu pelunasan">{{ $sbCounts['faktur_unpaid'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                             @endif

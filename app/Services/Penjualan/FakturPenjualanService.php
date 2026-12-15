@@ -22,6 +22,27 @@ class FakturPenjualanService
     ) {}
 
     /**
+     * Filter khusus Faktur dari PO Penjualan reguler (mengecualikan Penjualan Langsung /PJL/ & Bahan Penolong /JBP/).
+     */
+    protected function applyRegularFakturFilter($query)
+    {
+        return $query
+            ->where(function ($q) {
+                $q->whereNull('customer_po_no')
+                  ->orWhere(function ($sub) {
+                      $sub->where('customer_po_no', 'not ilike', 'PENJUALAN LANGSUNG%')
+                          ->where('customer_po_no', 'not ilike', 'PENJUALAN BAHAN%');
+                  });
+            })
+            ->where(function ($q) {
+                $q->whereNull('so_id')
+                  ->orWhereHas('order', function ($soQ) {
+                      $soQ->regularSoOnly();
+                  });
+            });
+    }
+
+    /**
      * Mengambil daftar data Faktur Penjualan dengan pagination dan filter.
      */
     public function getAllPaginated(
@@ -31,8 +52,10 @@ class FakturPenjualanService
         ?string $dateFrom = null,
         ?string $dateTo = null
     ): LengthAwarePaginator {
-        $query = DatFakturHdr::with(['customer', 'order', 'pengeluaran', 'details.barang'])
-            ->where('deleted_st', false)
+        $query = $this->applyRegularFakturFilter(
+            DatFakturHdr::with(['customer', 'order', 'pengeluaran', 'details.barang'])
+                ->where('deleted_st', false)
+        )
             ->orderBy('faktur_tgl', 'desc')
             ->orderBy('faktur_id', 'desc');
 
@@ -85,7 +108,8 @@ class FakturPenjualanService
     public function getMetrics(): array
     {
         $currentMonth = now()->format('Y-m');
-        $base = DatFakturHdr::where('deleted_st', false)->where('status_pembayaran', '!=', 'BATAL');
+        $allRegular = $this->applyRegularFakturFilter(DatFakturHdr::where('deleted_st', false));
+        $base = (clone $allRegular)->where('status_pembayaran', '!=', 'BATAL');
 
         $totalPenjualanBulanIni = (float) (clone $base)
             ->whereRaw("TO_CHAR(faktur_tgl, 'YYYY-MM') = ?", [$currentMonth])
@@ -122,17 +146,25 @@ class FakturPenjualanService
         $uninvoicedCount = DatPengeluaranHdr::where('deleted_st', false)
             ->where('status_cd', '!=', 'BATAL')
             ->whereNotNull('so_id')
+            ->whereHas('order', fn ($q) => $q->regularSoOnly())
             ->whereNotIn('so_id', $invoicedSoIds)
             ->whereDoesntHave('faktur', function ($q) {
                 $q->where('deleted_st', false)->where('status_pembayaran', '!=', 'BATAL');
             })
             ->count();
 
+        $countOverdue = (clone $base)
+            ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
+            ->whereNotNull('tgl_jatuh_tempo')
+            ->whereDate('tgl_jatuh_tempo', '<', now()->toDateString())
+            ->count();
+
         return [
-            'total_dokumen'             => DatFakturHdr::where('deleted_st', false)->count(),
+            'total_dokumen'             => (clone $allRegular)->count(),
             'total_omzet'               => (float) (clone $base)->sum('total_tagihan'),
             'total_piutang'             => $totalSisaPiutang,
             'count_belum_lunas'         => (clone $base)->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])->count(),
+            'count_overdue'             => $countOverdue,
             'count_lunas'               => $fakturLunasCount,
             'count_tak_tertagih'        => $countTakTertagih,
             'total_piutang_macet'       => $totalPiutangMacet,
@@ -160,6 +192,7 @@ class FakturPenjualanService
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'BATAL')
             ->whereNotNull('so_id')
+            ->whereHas('order', fn ($q) => $q->regularSoOnly())
             ->whereNotIn('so_id', $invoicedSoIds)
             ->whereDoesntHave('faktur', function ($q) {
                 $q->where('deleted_st', false)->where('status_pembayaran', '!=', 'BATAL');

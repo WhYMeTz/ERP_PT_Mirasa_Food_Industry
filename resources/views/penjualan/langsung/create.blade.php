@@ -27,12 +27,20 @@
                 </a>
                 <h1>Buat Penjualan Langsung</h1>
                 <span class="po-pill-badge po-pill-code">{{ $directSaleNo }}</span>
+                <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                    <span class="erp-draft-dot" aria-hidden="true"></span>
+                    <span>Draft Tersimpan</span>
+                </span>
             </div>
             <p style="color: #64748b; font-size: 0.825rem; margin: 0.3rem 0 0 2.65rem;">
                 Penjualan tunai/eceran langsung di pabrik tanpa PO pelanggan. Sistem otomatis memotong stok Gudang FG dan menerbitkan Nota Kontan lunas.
             </p>
         </div>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pengisian penjualan langsung sebelumnya dipulihkan secara otomatis.',
+    ])
 
     @if (session('error'))
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.15rem; margin-bottom: 1.25rem; color: #991b1b; display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;">
@@ -329,8 +337,10 @@
 @push('scripts')
     <script>
         window.directSalesConfig = {
-            generateCodeUrl: '{{ route("ajax.generate_code") }}'
+            generateCodeUrl: '{{ route("ajax.generate_code") }}',
+            hasServerErrors: {{ $errors->any() ? 'true' : 'false' }}
         };
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/penjualan/direct-sales-create.js') }}?v={{ filemtime(public_path('js/penjualan/direct-sales-create.js')) }}"></script>
 @endpush

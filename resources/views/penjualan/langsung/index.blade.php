@@ -278,16 +278,10 @@
                 </table>
             </div>
 
-            @if ($sales->hasPages())
-                <div class="po-pagination-bar">
-                    <div class="po-pagination-info">
-                        Menampilkan <strong>{{ $sales->firstItem() }}</strong>&ndash;<strong>{{ $sales->lastItem() }}</strong> dari <strong>{{ $sales->total() }}</strong> transaksi
-                    </div>
-                    <div>
-                        {{ $sales->withQueryString()->links() }}
-                    </div>
-                </div>
-            @endif
+            @include('penjualan.partials.pagination-modern', [
+                'paginator' => $sales,
+                'unit' => 'transaksi',
+            ])
         </div>
     </div>
 

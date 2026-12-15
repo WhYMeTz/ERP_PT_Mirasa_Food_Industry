@@ -87,9 +87,99 @@ document.addEventListener('DOMContentLoaded', function () {
                     <span>Menerbitkan Faktur...</span>
                 `;
             }
+            fkDraftMgr?.clearStorage();
+        });
+    }
+
+    // Auto-Save & Restore Draft (Faktur Penjualan)
+    if (typeof window.initPenjualanAutoDraft === 'function' && fakturForm) {
+        const urlSjId = new URLSearchParams(window.location.search).get('pengeluaran_id');
+        fkDraftMgr = window.initPenjualanAutoDraft({
+            storageKey: 'erp_penjualan_faktur_draft_v1',
+            formId: 'fakturCreateForm',
+            skipRestore: Boolean(window.appConfig?.hasServerErrors || urlSjId),
+            serialize: function () {
+                const pengId = pengeluaranSelect?.value || '';
+                const catatan = document.getElementById('catatan_txt')?.value || '';
+                const pot = totalPotonganInput?.value || '0';
+                if (!pengId && !catatan.trim() && parseFloat(pot) <= 0) {
+                    return null;
+                }
+                const items = {};
+                tableBody.querySelectorAll('tr.item-row').forEach((row, idx) => {
+                    items[idx] = {
+                        qty: row.querySelector('.input-qty')?.value || '',
+                        harga: row.querySelector('.input-harga')?.value || '',
+                        diskon: row.querySelector('.input-diskon')?.value || ''
+                    };
+                });
+                return {
+                    pengeluaran_id: pengId,
+                    faktur_tgl: document.getElementById('faktur_tgl')?.value || '',
+                    tgl_jatuh_tempo: document.getElementById('tgl_jatuh_tempo')?.value || '',
+                    faktur_no: document.getElementById('faktur_no')?.value || '',
+                    customer_po_no: document.getElementById('customer_po_no')?.value || '',
+                    top_val: document.getElementById('top_val')?.value || '',
+                    top_unit: document.getElementById('top_unit')?.value || 'HARI',
+                    ppn_tipe: ppnTipeSelect?.value || 'NON_PPN',
+                    catatan_txt: catatan,
+                    total_potongan: pot,
+                    items
+                };
+            },
+            restore: function (draft) {
+                if (draft.pengeluaran_id && pengeluaranSelect) {
+                    const hasOpt = Array.from(pengeluaranSelect.options).some(o => String(o.value) === String(draft.pengeluaran_id));
+                    if (hasOpt) {
+                        window.pendingFakturDraft = draft;
+                        pengeluaranSelect.value = draft.pengeluaran_id;
+                        loadSuratJalanDetail(draft.pengeluaran_id);
+                        return true;
+                    }
+                    return false;
+                }
+                applyPendingFakturDraft(draft);
+                return true;
+            }
         });
     }
 });
+
+let fkDraftMgr = null;
+
+function applyPendingFakturDraft(draft) {
+    if (!draft) return;
+    if (draft.faktur_tgl) document.getElementById('faktur_tgl').value = draft.faktur_tgl;
+    if (draft.tgl_jatuh_tempo) document.getElementById('tgl_jatuh_tempo').value = draft.tgl_jatuh_tempo;
+    if (draft.faktur_no) document.getElementById('faktur_no').value = draft.faktur_no;
+    if (typeof draft.customer_po_no === 'string') document.getElementById('customer_po_no').value = draft.customer_po_no;
+    if (draft.top_val !== undefined && draft.top_unit) {
+        const elV = document.getElementById('top_val');
+        const elU = document.getElementById('top_unit');
+        if (elV) elV.value = draft.top_val;
+        if (elU) elU.value = draft.top_unit;
+        updateTopText('top_val', 'top_unit', 'top_txt');
+    }
+    if (draft.ppn_tipe && document.getElementById('ppn_tipe')) {
+        document.getElementById('ppn_tipe').value = draft.ppn_tipe;
+    }
+    if (typeof draft.catatan_txt === 'string') document.getElementById('catatan_txt').value = draft.catatan_txt;
+    if (draft.total_potongan !== undefined) document.getElementById('total_potongan').value = draft.total_potongan;
+
+    if (draft.items) {
+        document.querySelectorAll('#fakturItemsBody tr.item-row').forEach((row, idx) => {
+            const saved = draft.items[idx];
+            if (!saved) return;
+            const q = row.querySelector('.input-qty');
+            const h = row.querySelector('.input-harga');
+            const d = row.querySelector('.input-diskon');
+            if (q && saved.qty !== '') q.value = saved.qty;
+            if (h && saved.harga !== '') h.value = saved.harga;
+            if (d && saved.diskon !== '') d.value = saved.diskon;
+        });
+    }
+    recalculateAll();
+}
 
 /**
  * Fetch detail Surat Jalan via AJAX
@@ -121,6 +211,11 @@ function loadSuratJalanDetail(pengeluaranId) {
         .then(res => {
             if (res.success && res.data) {
                 populateFakturData(res.data);
+                if (window.pendingFakturDraft) {
+                    const d = window.pendingFakturDraft;
+                    window.pendingFakturDraft = null;
+                    applyPendingFakturDraft(d);
+                }
                 showFeedback('Data pengiriman dan harga berhasil dimuat.', 'info');
             } else {
                 showFeedback(res.message || 'Gagal memuat rincian Surat Jalan.', 'danger');

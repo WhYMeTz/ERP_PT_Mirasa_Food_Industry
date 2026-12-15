@@ -3,28 +3,48 @@
 @section('title', 'Buat Dokumen Pengeluaran Barang - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-form.css') }}?v={{ file_exists(public_path('css/gudang/po/po-form.css')) ? filemtime(public_path('css/gudang/po/po-form.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-form.css') }}?v={{ filemtime(public_path('css/penjualan/pengeluaran/pengeluaran-form.css')) }}">
 @endpush
 
 @section('content')
 <div class="sj-form-container">
 
+    {{-- BREADCRUMB STANDAR ERP --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('penjualan.pengeluaran.index') }}">Komersial &amp; Penjualan</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('penjualan.pengeluaran.index') }}">Pengeluaran Barang</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Buat Dokumen Baru</span>
+    </nav>
+
     {{-- PAGE HEADER --}}
     <div class="sj-page-header">
-        <a href="{{ route('penjualan.pengeluaran.index') }}" class="sj-back-link">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Kembali ke Daftar Pengeluaran Barang
-        </a>
-        <div class="sj-title-row">
+        <div class="sj-title-row" style="gap: 0.65rem;">
+            <a href="{{ route('penjualan.pengeluaran.index') }}"
+               class="po-back-link"
+               aria-label="Kembali ke daftar pengeluaran barang"
+               title="Kembali ke Daftar Pengeluaran Barang">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
             <h1 class="sj-page-title">Buat Dokumen Pengeluaran Barang</h1>
-            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 6px;">
+            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 9999px;">
                 Pengeluaran Fisik
             </span>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
-        <p class="sj-page-subtitle">
+        <p class="sj-page-subtitle" style="margin-left: 2.65rem;">
             Alokasi fisik pengeluaran barang via metode FEFO berdasarkan PO Penjualan yang telah disetujui.
         </p>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pengisian pengeluaran barang sebelumnya dipulihkan secara otomatis.',
+    ])
 
     @if (isset($errors) && $errors->any())
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; color: #991b1b;">
@@ -40,7 +60,7 @@
         </div>
     @endif
 
-    <form id="sjCreateForm" method="POST" action="{{ route('penjualan.pengeluaran.store') }}">
+    <form id="sjCreateForm" method="POST" action="{{ route('penjualan.pengeluaran.store') }}" novalidate>
         @csrf
 
         {{-- 2 KOLOM KARTU HEADER --}}
@@ -469,5 +489,11 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.sjFormConfig = {
+            hasServerErrors: {{ (isset($errors) && $errors->any()) ? 'true' : 'false' }}
+        };
+    </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/penjualan/pengeluaran/pengeluaran-create.js') }}?v={{ filemtime(public_path('js/penjualan/pengeluaran/pengeluaran-create.js')) }}"></script>
 @endpush

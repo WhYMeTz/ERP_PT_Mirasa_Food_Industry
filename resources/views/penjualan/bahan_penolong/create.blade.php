@@ -27,12 +27,20 @@
                 </a>
                 <h1>Buat Penjualan Bahan Penolong</h1>
                 <span class="po-pill-badge po-pill-code">{{ $transaksiNo }}</span>
+                <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                    <span class="erp-draft-dot" aria-hidden="true"></span>
+                    <span>Draft Tersimpan</span>
+                </span>
             </div>
             <p style="color: #64748b; font-size: 0.825rem; margin: 0.3rem 0 0 2.65rem;">
                 Penjualan persediaan karton dus, kemasan, plastik, dan bumbu curah. Sistem otomatis memotong stok gudang bahan/kemasan dan menerbitkan Nota Kontan lunas.
             </p>
         </div>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pengisian penjualan bahan penolong sebelumnya dipulihkan secara otomatis.',
+    ])
 
     @if (session('error'))
         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.15rem; margin-bottom: 1.25rem; color: #991b1b; display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;">
@@ -327,5 +335,11 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.bpFormConfig = {
+            hasServerErrors: {{ (isset($errors) && $errors->any()) ? 'true' : 'false' }}
+        };
+    </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/penjualan/bahan_penolong/bp-form.js') }}?v={{ filemtime(public_path('js/penjualan/bahan_penolong/bp-form.js')) }}"></script>
 @endpush

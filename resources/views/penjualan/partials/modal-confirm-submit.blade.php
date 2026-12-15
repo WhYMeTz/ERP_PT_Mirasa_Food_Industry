@@ -2,14 +2,9 @@
 <div id="erpSubmitConfirmBackdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 99998; align-items: center; justify-content: center; padding: 1rem;">
     <div id="erpSubmitConfirmDialog" role="dialog" aria-modal="true" aria-labelledby="erpSubmitConfirmTitle" style="width: 100%; max-width: 460px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 24px 55px rgba(15, 23, 42, 0.24); overflow: hidden; font-family: inherit;">
         {{-- Header --}}
-        <div style="padding: 1.15rem 1.35rem 0.9rem; border-bottom: 1px solid #f1f5f9; display: flex; align-items: flex-start; gap: 0.75rem;">
-            <div style="width: 38px; height: 38px; border-radius: 10px; background: #f1f5f9; border: 1px solid #e2e8f0; color: #0f172a; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
-            <div style="flex: 1; min-width: 0;">
-                <h3 id="erpSubmitConfirmTitle" style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a; line-height: 1.3;">Konfirmasi Simpan Dokumen</h3>
-                <p id="erpSubmitConfirmSubtitle" style="margin: 0.2rem 0 0; font-size: 0.8rem; color: #64748b; line-height: 1.4;">Pastikan seluruh data sudah sesuai sebelum menyimpan.</p>
-            </div>
+        <div style="padding: 1.15rem 1.35rem 0.9rem; border-bottom: 1px solid #f1f5f9;">
+            <h3 id="erpSubmitConfirmTitle" style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a; line-height: 1.3;">Konfirmasi Simpan Dokumen</h3>
+            <p id="erpSubmitConfirmSubtitle" style="margin: 0.2rem 0 0; font-size: 0.8rem; color: #64748b; line-height: 1.4;">Pastikan seluruh data sudah sesuai sebelum menyimpan.</p>
         </div>
 
         {{-- Body Summary --}}

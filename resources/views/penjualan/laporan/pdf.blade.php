@@ -132,7 +132,7 @@
             <td style="width: 40%; vertical-align: middle;">
                 <div class="doc-title">Rekapitulasi Penjualan</div>
                 <div class="doc-meta">Periode: {{ $dateInfo['label'] }}</div>
-                <div class="doc-meta">Saluran: {{ $channel === 'ALL' ? 'Semua (PO + Non-PO)' : ($channel === 'PO' ? 'PO Langganan' : 'Penjualan Langsung') }}</div>
+                <div class="doc-meta">Saluran: {{ match ($channel) { 'PO' => 'PO Langganan (B2B)', 'DIRECT' => 'Penjualan Langsung', 'BAHAN_PENOLONG' => 'Bahan Penolong & Bumbu', default => 'Semua Saluran (PO + Langsung + BP)' } }}</div>
                 <div class="doc-meta">Dicetak: {{ now()->translatedFormat('d F Y, H:i') }} WIB</div>
             </td>
         </tr>
@@ -152,9 +152,13 @@
                 <div class="metric-sub">{{ $metrics['po_pct'] }}% kontribusi omzet</div>
             </td>
             <td class="metric-box">
-                <div class="metric-title">Penjualan Langsung / Tunai</div>
-                <div class="metric-value">Rp {{ number_format($metrics['direct_omzet'], 0, ',', '.') }}</div>
-                <div class="metric-sub">{{ $metrics['direct_pct'] }}% kontribusi omzet</div>
+                @php
+                    $nonPoOmzetPdf = ($metrics['direct_omzet'] ?? 0) + ($metrics['bp_omzet'] ?? 0);
+                    $nonPoPctPdf = round(($metrics['direct_pct'] ?? 0) + ($metrics['bp_pct'] ?? 0), 1);
+                @endphp
+                <div class="metric-title">Langsung &amp; Bahan Penolong</div>
+                <div class="metric-value">Rp {{ number_format($nonPoOmzetPdf, 0, ',', '.') }}</div>
+                <div class="metric-sub">{{ $metrics['direct_count'] }} Langsung &bull; {{ $metrics['bp_count'] ?? 0 }} BP ({{ $nonPoPctPdf }}%)</div>
             </td>
             <td class="metric-box">
                 <div class="metric-title">Volume &amp; Sisa Piutang</div>

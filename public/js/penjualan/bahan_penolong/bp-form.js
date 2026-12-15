@@ -432,12 +432,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // Tab Metode Pembayaran
+    let bpDraftMgr = null;
     function setActiveTab(activeBtn, methodValue) {
         [tabTunai, tabTransfer, tabQris].forEach(b => {
             if (b) b.classList.remove('active');
         });
         if (activeBtn) activeBtn.classList.add('active');
         if (metodeBayarHidden) metodeBayarHidden.value = methodValue;
+        bpDraftMgr?.scheduleSave();
     }
 
     if (tabTunai) {
@@ -581,6 +583,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     ],
                     onConfirm: function () {
                         bpSubmitConfirmed = true;
+                        bpDraftMgr?.clearStorage();
                         if (submitBtnBp) submitBtnBp.disabled = true;
                         bpForm.submit();
                     }
@@ -588,10 +591,126 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            bpDraftMgr?.clearStorage();
             if (submitBtnBp) {
                 submitBtnBp.disabled = true;
             }
         });
+    }
+
+    // Auto-Save & Restore Draft (Penjualan Bahan Penolong)
+    if (typeof window.initPenjualanAutoDraft === 'function' && tableBody) {
+        bpDraftMgr = window.initPenjualanAutoDraft({
+            storageKey: 'erp_penjualan_bahan_penolong_draft_v1',
+            formId: 'bpForm',
+            skipRestore: Boolean(window.bpFormConfig?.hasServerErrors),
+            serialize: function () {
+                const items = [];
+                let hasItem = false;
+                tableBody.querySelectorAll('.item-row').forEach(row => {
+                    const barangId = row.querySelector('.product-select')?.value || '';
+                    const batchNo = row.querySelector('.batch-input')?.value || '';
+                    const qty = row.querySelector('.qty-input')?.value || '1';
+                    const harga = row.querySelector('.price-input')?.value || '0';
+                    const diskon = row.querySelector('.disc-input')?.value || '0';
+                    if (barangId) hasItem = true;
+                    items.push({ barang_id: barangId, batch_no: batchNo, qty, harga_satuan: harga, diskon_persen: diskon });
+                });
+
+                const pembeli = document.getElementById('nama_pembeli')?.value || '';
+                const catatan = document.getElementById('catatan_txt')?.value || '';
+                const pot = potonganGlobalInput?.value || '0';
+                const isPpn = Boolean(isPpnCheck && isPpnCheck.checked);
+                const metode = metodeBayarHidden?.value || 'TUNAI';
+
+                if (!hasItem && !pembeli.trim() && !catatan.trim() && parseFloat(pot) <= 0 && !isPpn && metode === 'TUNAI') {
+                    return null;
+                }
+
+                return {
+                    tgl_transaksi: document.getElementById('tgl_transaksi')?.value || '',
+                    gudang_id: gudangSelect?.value || '',
+                    nama_pembeli: pembeli,
+                    metode_bayar: metode,
+                    potongan_nominal: pot,
+                    is_ppn: isPpn,
+                    catatan_txt: catatan,
+                    items
+                };
+            },
+            restore: function (draft) {
+                if (draft.gudang_id && gudangSelect) {
+                    gudangSelect.value = draft.gudang_id;
+                    updateAllProductStocks(draft.gudang_id);
+                }
+                const tglEl = document.getElementById('tgl_transaksi');
+                if (tglEl && draft.tgl_transaksi) tglEl.value = draft.tgl_transaksi;
+
+                const elPembeli = document.getElementById('nama_pembeli');
+                if (elPembeli && typeof draft.nama_pembeli === 'string') elPembeli.value = draft.nama_pembeli;
+
+                const elCatatan = document.getElementById('catatan_txt');
+                if (elCatatan && typeof draft.catatan_txt === 'string') elCatatan.value = draft.catatan_txt;
+
+                if (potonganGlobalInput && draft.potongan_nominal !== undefined) {
+                    potonganGlobalInput.value = draft.potongan_nominal;
+                }
+                if (isPpnCheck) isPpnCheck.checked = Boolean(draft.is_ppn);
+
+                if (draft.metode_bayar) {
+                    const tabMap = { TUNAI: tabTunai, TRANSFER: tabTransfer, QRIS: tabQris };
+                    if (tabMap[draft.metode_bayar]) {
+                        [tabTunai, tabTransfer, tabQris].forEach(b => { if (b) b.classList.remove('active'); });
+                        tabMap[draft.metode_bayar].classList.add('active');
+                        if (metodeBayarHidden) metodeBayarHidden.value = draft.metode_bayar;
+                    }
+                }
+
+                if (Array.isArray(draft.items) && draft.items.length > 0 && itemTemplate) {
+                    tableBody.innerHTML = '';
+                    const activeGdg = gudangSelect ? gudangSelect.value : '';
+                    draft.items.forEach((saved, idx) => {
+                        let html = itemTemplate.innerHTML.replace(/__INDEX__/g, idx).replace(/__NUM__/g, idx + 1);
+                        const tempWrap = document.createElement('tbody');
+                        tempWrap.innerHTML = html;
+                        const row = tempWrap.firstElementChild;
+                        if (!row) return;
+                        tableBody.appendChild(row);
+                        bindRowEvents(row);
+
+                        const prodSel = row.querySelector('.product-select');
+                        const batchInp = row.querySelector('.batch-input');
+                        const qtyInp = row.querySelector('.qty-input');
+                        const priceInp = row.querySelector('.price-input');
+                        const discInp = row.querySelector('.disc-input');
+
+                        if (prodSel && saved.barang_id) {
+                            prodSel.value = saved.barang_id;
+                            prodSel.dispatchEvent(new Event('change'));
+                        }
+                        if (batchInp && saved.batch_no) {
+                            batchInp.value = saved.batch_no;
+                            renderInlineBatchInfo(row, activeGdg, false);
+                        }
+                        if (qtyInp && saved.qty !== undefined) qtyInp.value = saved.qty;
+                        if (priceInp && saved.harga_satuan !== undefined && saved.barang_id) priceInp.value = saved.harga_satuan;
+                        if (discInp && saved.diskon_persen !== undefined) discInp.value = saved.diskon_persen;
+                        calculateRowSubtotal(row);
+                    });
+                    reindexRows();
+                }
+
+                calculateGrandTotals();
+                return true;
+            }
+        });
+
+        tableBody.addEventListener('click', function (e) {
+            if (e.target.closest('button[data-action], .btn-ambil-semua-bp, .btn-remove-row')) {
+                bpDraftMgr?.scheduleSave();
+            }
+        });
+        btnAddItem?.addEventListener('click', () => bpDraftMgr?.scheduleSave());
     }
 
     // Hitung awal saat load

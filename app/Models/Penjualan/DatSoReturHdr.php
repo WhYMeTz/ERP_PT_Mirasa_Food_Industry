@@ -25,6 +25,18 @@ class DatSoReturHdr extends Model
         'customer_id',
         'gudang_id',
         'tindakan_cd',
+        'refund_status',
+        'refund_settled_at',
+        'refund_settled_by',
+        'refund_kas_bank_id',
+        'refund_kas_mutasi_id',
+        'refund_metode_bayar',
+        'refund_ref_no',
+        'refund_catatan',
+        'replace_status',
+        'replace_qty_sent',
+        'replace_settled_at',
+        'replace_pengeluaran_id',
         'total_qty',
         'total_qty_masuk_persediaan',
         'total_qty_dimusnahkan',
@@ -41,6 +53,9 @@ class DatSoReturHdr extends Model
 
     protected $casts = [
         'retur_tgl'                  => 'date',
+        'refund_settled_at'          => 'datetime',
+        'replace_settled_at'         => 'datetime',
+        'replace_qty_sent'           => 'decimal:4',
         'total_qty'                  => 'decimal:4',
         'total_qty_masuk_persediaan' => 'decimal:4',
         'total_qty_dimusnahkan'      => 'decimal:4',
@@ -70,6 +85,16 @@ class DatSoReturHdr extends Model
         return $this->hasMany(DatSoReturDtl::class, 'retur_id', 'retur_id');
     }
 
+    public function refundKasBank(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Keuangan\MstKasBank::class, 'refund_kas_bank_id', 'kas_bank_id');
+    }
+
+    public function replacePengeluaran(): BelongsTo
+    {
+        return $this->belongsTo(DatPengeluaranHdr::class, 'replace_pengeluaran_id', 'pengeluaran_id');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('deleted_st', false)->where('active_st', true);
@@ -78,8 +103,9 @@ class DatSoReturHdr extends Model
     public function getTindakanLabelAttribute(): string
     {
         return match ($this->tindakan_cd) {
-            'POTONG_TAGIHAN' => 'Potong Piutang / Tagihan (Credit Note)',
-            'TUKAR_GULING'   => 'Tukar Guling / Ganti Barang Fisik',
+            'POTONG_TAGIHAN' => 'Potong Tagihan (Credit Note)',
+            'TUKAR_GULING'   => 'Kirim Ulang (Replace)',
+            'REFUND_TUNAI'   => 'Refund Tunai / Transfer',
             default          => $this->tindakan_cd,
         };
     }

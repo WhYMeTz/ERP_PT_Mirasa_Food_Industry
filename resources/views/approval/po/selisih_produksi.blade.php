@@ -4,43 +4,49 @@
 
 @section('content')
 <style>
-    /* ODOO / ENTERPRISE ERP CONTROL PANEL */
+    /* OPEN-CANVAS EXECUTIVE HEADER (SELARAS HASIL PRODUKSI, HPP, & PENJUALAN) */
     .sp-exec-header {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        margin-bottom: 1rem;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        margin-bottom: 1.15rem;
         overflow: visible;
     }
     .sp-exec-header-top {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 1rem;
         flex-wrap: wrap;
-        padding: 0.7rem 1rem;
+        padding: 0;
     }
     .sp-header-left {
         display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+    .sp-kicker {
+        display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
-        flex-wrap: wrap;
+        gap: 0.45rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #71717a;
+    }
+    .sp-kicker-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: #18181b;
     }
     .sp-hero-title {
-        font-size: 1.05rem;
+        font-size: 1.65rem;
         font-weight: 700;
-        color: #111827;
-        letter-spacing: -0.01em;
-    }
-    .sp-hero-sub {
-        font-size: 0.82rem;
-        font-weight: 500;
-        color: #6b7280;
-    }
-    .sp-hero-sub::before {
-        content: '/';
-        margin-right: 0.5rem;
-        color: #d1d5db;
+        color: #18181b;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+        margin: 0;
     }
     .sp-hero-controls {
         display: flex;
@@ -50,88 +56,99 @@
     }
     .sp-pabrik-switch {
         display: inline-flex;
-        background: #ffffff;
-        border: 1px solid #d1d5db;
-        border-radius: 6px;
-        padding: 0;
-        gap: 0;
+        align-items: center;
+        background: #f4f4f5;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+        padding: 3px;
+        gap: 2px;
         overflow: hidden;
     }
     .sp-pabrik-btn {
-        height: 30px;
-        padding: 0 0.75rem;
+        height: 28px;
+        padding: 0 0.85rem;
         border: none;
-        border-right: 1px solid #e5e7eb;
-        border-radius: 0;
+        border-right: none;
+        border-radius: 7px;
         background: transparent;
-        color: #374151;
-        font-size: 0.78rem;
+        color: #71717a;
+        font-size: 0.76rem;
         font-weight: 600;
         cursor: pointer;
-        transition: all 0.12s ease;
+        transition: all 0.15s ease;
         white-space: nowrap;
     }
-    .sp-pabrik-btn:last-child { border-right: none; }
-    .sp-pabrik-btn:hover { color: #111827; background: #f9fafb; }
+    .sp-pabrik-btn:hover { color: #18181b; background: transparent; }
     .sp-pabrik-btn.active {
-        background: #111827;
-        color: #ffffff;
-        font-weight: 600;
+        background: #ffffff;
+        color: #18181b;
+        font-weight: 700;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
     .sp-exec-header .sp-date-trigger {
-        height: 32px;
+        height: 36px;
         background: #ffffff;
-        border: 1px solid #d1d5db;
-        color: #111827;
-        border-radius: 6px;
-        padding: 0 0.75rem;
+        border: 1px solid #e4e4e7;
+        color: #18181b;
+        border-radius: 10px;
+        padding: 0 0.85rem;
         font-size: 0.78rem;
         font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     }
     .sp-exec-header .sp-date-trigger:hover {
-        background: #f9fafb;
-        border-color: #9ca3af;
+        background: #fafafa;
+        border-color: #d4d4d8;
     }
     .sp-exec-header .sp-date-trigger.is-active {
-        background: #f9fafb;
-        border-color: #111827;
-        color: #111827;
+        background: #ffffff;
+        border-color: #e4e4e7;
+        color: #18181b;
     }
     .sp-exec-header-tabs {
         display: flex;
         align-items: center;
-        padding: 0 1rem;
-        border-top: 1px solid #f1f5f9;
-        background: #fafafa;
-        border-radius: 0 0 8px 8px;
+        padding: 0;
+        margin-top: 0.95rem;
+        border-top: none;
+        background: transparent;
+        border-radius: 0;
     }
     #spTypePills {
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 3px;
         flex-wrap: wrap;
+        background: #f4f4f5;
+        border: 1px solid #e4e4e7;
+        padding: 3px;
+        border-radius: 10px;
     }
     #spTypePills .btn-tab-pill {
-        padding: 0.55rem 0.75rem;
+        padding: 0.38rem 0.85rem;
         border: none;
-        border-bottom: 2px solid transparent;
-        border-radius: 0;
-        margin-bottom: -1px;
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: #6b7280;
+        border-bottom: none;
+        border-radius: 7px;
+        margin-bottom: 0;
+        font-size: 0.79rem;
+        font-weight: 600;
+        color: #71717a;
         background: transparent;
-        transition: color 0.12s ease, border-color 0.12s ease;
+        transition: all 0.15s ease;
     }
     #spTypePills .btn-tab-pill:hover {
-        color: #111827;
+        color: #18181b;
         background: transparent;
     }
     #spTypePills .btn-tab-pill.active {
-        background: transparent;
-        color: #111827;
+        background: #ffffff;
+        color: #18181b;
         font-weight: 700;
-        border-bottom-color: #111827;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .macos-kpi-card {
+        border-radius: 16px;
+        border-color: #e4e4e7;
     }
     .sp-kpi-row {
         display: grid;
@@ -561,12 +578,15 @@
 @endphp
 <div class="macos-dashboard-container anim-fade-up">
 
-    {{-- MATTE OBSIDIAN SOLID HEADER --}}
+    {{-- OPEN-CANVAS EXECUTIVE HEADER (SELARAS HASIL PRODUKSI, HPP, & PENJUALAN) --}}
     <div class="sp-exec-header">
         <div class="sp-exec-header-top">
             <div class="sp-header-left">
-                <span class="sp-hero-title">Selisih Serah Terima</span>
-                <span class="sp-hero-sub">Produksi WIP &amp; Pengemasan FG</span>
+                <div class="sp-kicker">
+                    <span class="sp-kicker-dot"></span>
+                    <span>Monitoring &amp; Audit &bull; Produksi WIP &amp; Pengemasan FG</span>
+                </div>
+                <h1 class="sp-hero-title">Selisih Serah Terima</h1>
             </div>
 
             <div class="sp-hero-controls">
@@ -706,9 +726,6 @@
             <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
                     Daftar Pelacakan Selisih Serah Terima
-                </div>
-                <div style="font-size: 0.78rem; color: #64748b; margin-top: 0.1rem;">
-                    Klik <strong>Lacak</strong> untuk melihat kronologi lengkap &amp; menandai sudah ditinjau.
                 </div>
             </div>
             <div class="file-toolbar-right-actions">

@@ -333,10 +333,10 @@
                 </div>
             </td>
             <td class="kop-meta-cell">
-                <div><strong>No. Dokumen:</strong> MFI/HACCP/BAP-RET/{{ $tglRetur->format('Y') }}</div>
-                <div><strong>Revisi:</strong> 01</div>
-                <div><strong>Tgl Berlaku:</strong> 01-01-2024</div>
-                <div><strong>Halaman:</strong> 1 dari 1</div>
+                <div><strong>No. Dokumen:</strong></div>
+                <div><strong>Revisi:</strong></div>
+                <div><strong>Tgl Berlaku:</strong></div>
+                <div><strong>Halaman:</strong></div>
             </td>
         </tr>
     </table>
@@ -508,17 +508,17 @@
         <tr>
             <td class="ba-sig-foot-cell">
                 <div class="ba-sig-underline"></div>
-                <div class="ba-sig-name">Raden Rahmat</div>
+                <div class="ba-sig-name">( ........................................ )</div>
                 <div class="ba-sig-caption">Penanggung Jawab Gudang FG</div>
             </td>
             <td class="ba-sig-foot-cell">
                 <div class="ba-sig-underline"></div>
-                <div class="ba-sig-name">Siti Astiyanti</div>
+                <div class="ba-sig-name">( ........................................ )</div>
                 <div class="ba-sig-caption">Staf Pengendalian Mutu (QC)</div>
             </td>
             <td class="ba-sig-foot-cell">
                 <div class="ba-sig-underline"></div>
-                <div class="ba-sig-name">Mei Nur Rahmawati</div>
+                <div class="ba-sig-name">( ........................................ )</div>
                 <div class="ba-sig-caption">Staf Keuangan &amp; Piutang</div>
             </td>
             <td class="ba-sig-foot-cell">

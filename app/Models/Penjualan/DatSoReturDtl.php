@@ -79,11 +79,15 @@ class DatSoReturDtl extends Model
     public function getKondisiLabelAttribute(): string
     {
         return match ($this->kondisi_cd) {
-            'RUSAK_KEMASAN'  => 'Kemasan Rusak / Sobek',
-            'BOCOR_KEMPES'   => 'Bocor / Kempes Udara',
-            'EXPIRED'        => 'Mendekati Kadaluarsa',
-            'CACAT_PRODUKSI' => 'Cacat Mutu / Gosong',
-            default          => 'Lainnya / Sortir',
+            'RUSAK_KEMASAN'   => 'Kemasan Rusak / Penyok',
+            'REMUK_MELEMPEM'  => 'Produk Remuk / Melempem',
+            'KADALUARSA'      => 'Kadaluarsa / Expired',
+            'SALAH_KIRIM'     => 'Salah Kirim / Lebih Kirim',
+            'REJECT_CUSTOMER' => 'Reject QC Customer',
+            'BOCOR_KEMPES'    => 'Bocor / Kempes Udara',
+            'EXPIRED'         => 'Mendekati Kadaluarsa',
+            'CACAT_PRODUKSI'  => 'Cacat Mutu / Gosong',
+            default           => 'Lainnya / Sortir',
         };
     }
 

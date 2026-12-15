@@ -16,15 +16,23 @@
             <span>Kembali ke Rekapitulasi Penjualan</span>
         </a>
 
-        <div class="fk-title-row">
+        <div class="fk-title-row" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
             <h1 class="fk-page-title">
                 Catat Penjualan Baru
             </h1>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
         <p class="fk-page-subtitle">
             Pilih dokumen Surat Jalan pengiriman untuk menarik rincian kuantitas fisik yang telah diterima customer, menghitung DPP &amp; PPN, serta mencatat piutang komersial.
         </p>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pengisian faktur penjualan sebelumnya dipulihkan secara otomatis.',
+    ])
 
     @if ($errors->any())
         <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; color: #991b1b;">
@@ -287,8 +295,10 @@
 @push('scripts')
     <script>
         window.appConfig = {
-            prefilledData: @json($prefilledData)
+            prefilledData: @json($prefilledData),
+            hasServerErrors: {{ $errors->any() ? 'true' : 'false' }}
         };
     </script>
-    <script src="{{ asset('js/penjualan/faktur/faktur-create.js') }}"></script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
+    <script src="{{ asset('js/penjualan/faktur/faktur-create.js') }}?v={{ filemtime(public_path('js/penjualan/faktur/faktur-create.js')) }}"></script>
 @endpush

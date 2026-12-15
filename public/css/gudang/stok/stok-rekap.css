@@ -1,0 +1,754 @@
+/* =========================================================================
+ * ERP PT MIRASA - REKAP SALDO & NILAI PERSEDIAAN STYLES
+ * Clean Enterprise Minimalist (Harmonized with PO Pembelian & Lacak Stok)
+ * ========================================================================= */
+
+.rekap-page-wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding-bottom: 2.5rem;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 1. Top Header Section */
+.rekap-top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.rekap-header-kicker {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+
+.rekap-header-title {
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.025em;
+    margin: 0;
+    line-height: 1.25;
+}
+
+.rekap-header-subtitle {
+    font-size: 0.8125rem;
+    color: #64748b;
+    margin: 0.35rem 0 0 0;
+    line-height: 1.45;
+}
+
+.rekap-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Pill Buttons */
+.btn-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.btn-pill-outline:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-pill-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 1.15rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #ffffff;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    line-height: 1.2;
+}
+
+.btn-pill-dark:hover {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #ffffff;
+}
+
+.btn-pill-sm {
+    padding: 0.42rem 0.95rem;
+    font-size: 0.775rem;
+}
+
+.btn-pill-xs {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.75rem;
+}
+
+/* 2. KPI Summary Cards Grid */
+.rekap-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+@media (max-width: 1100px) {
+    .rekap-metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 560px) {
+    .rekap-metrics-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.rekap-metric-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.rekap-metric-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.6rem;
+}
+
+.rekap-metric-label-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.rekap-metric-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
+.rekap-metric-icon {
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rekap-metric-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+.rekap-metric-unit {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.rekap-metric-split {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.rekap-metric-sep {
+    color: #cbd5e1;
+    font-weight: 400;
+}
+
+.rekap-val-in {
+    color: #16a34a;
+}
+
+.rekap-val-out {
+    color: #dc2626;
+}
+
+.rekap-val-warn {
+    color: #b45309;
+}
+
+.rekap-val-muted {
+    color: #64748b;
+}
+
+.rekap-metric-footer {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 0.45rem;
+    font-weight: 500;
+}
+
+.rekap-metric-footer strong {
+    color: #334155;
+}
+
+.rekap-dot-indicator {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.rekap-dot-warning {
+    background: #d97706;
+}
+
+.rekap-dot-danger {
+    background: #dc2626;
+}
+
+/* 3. Main Card (Tab Switcher + Filter Bar + Table) */
+.rekap-main-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+}
+
+/* Topbar: Tab Switcher + Quick Date Nav */
+.rekap-card-topbar {
+    padding: 0.85rem 1.25rem;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.rekap-tab-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.po-status-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.po-status-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: 9999px;
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.po-status-tab:hover {
+    color: #0f172a;
+    background: #ffffff;
+}
+
+.po-status-tab.active {
+    background: #0f172a;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+
+.po-status-tab .badge-count {
+    font-size: 0.675rem;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: 700;
+}
+
+.po-status-tab.active .badge-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+.rekap-date-nav-group {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.rekap-date-display {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-right: 0.25rem;
+}
+
+.rekap-date-display svg {
+    color: #64748b;
+}
+
+/* Filter Bar */
+.rekap-filter-bar {
+    background: #f8fafc;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.rekap-filter-form {
+    display: grid;
+    grid-template-columns: 0.95fr 1.25fr 1fr 0.95fr 1.35fr auto;
+    gap: 0.75rem;
+    align-items: end;
+}
+
+@media (max-width: 1200px) {
+    .rekap-filter-form {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 720px) {
+    .rekap-filter-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+.rekap-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.rekap-filter-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+
+.rekap-filter-control {
+    height: 36px;
+    width: 100%;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8125rem;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rekap-filter-control:focus {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 1px #0f172a;
+    outline: none;
+}
+
+.rekap-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+/* Table Section Header */
+.rekap-table-header {
+    padding: 0.8rem 1.25rem;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.rekap-table-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.rekap-total-text {
+    color: #64748b;
+    font-size: 0.8125rem;
+}
+
+.rekap-total-text strong {
+    color: #0f172a;
+}
+
+/* 4. Data Table */
+.rekap-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.rekap-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.785rem;
+}
+
+.rekap-data-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.65rem 0.55rem;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.rekap-data-table tbody td {
+    padding: 0.6rem 0.55rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    vertical-align: middle;
+}
+
+.rekap-data-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.rekap-data-table tbody tr.row-moved-today td {
+    background: #fafafa;
+}
+
+.rekap-data-table tbody tr.row-moved-today:hover td {
+    background: #f1f5f9;
+}
+
+.rekap-data-table tfoot td {
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.7rem 0.55rem;
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 0.785rem;
+}
+
+.rekap-col-no {
+    width: 36px;
+    text-align: center !important;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+}
+
+.rekap-col-center {
+    text-align: center !important;
+}
+
+.rekap-col-right {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rekap-code-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.725rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    white-space: nowrap;
+    display: inline-block;
+}
+
+.rekap-item-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.rekap-item-name {
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.3;
+}
+
+.rekap-qty-muted {
+    color: #475569;
+    font-weight: 500;
+}
+
+.rekap-qty-in {
+    font-weight: 700;
+    color: #16a34a;
+}
+
+.rekap-qty-out {
+    font-weight: 700;
+    color: #dc2626;
+}
+
+.rekap-qty-dash {
+    color: #cbd5e1;
+    font-weight: 400;
+}
+
+.rekap-ket-text {
+    color: #64748b;
+    font-size: 0.75rem;
+    max-width: 170px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+}
+
+.rekap-saldo-akhir {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: #0f172a;
+}
+
+.rekap-saldo-akhir.is-habis {
+    color: #dc2626;
+}
+
+.rekap-saldo-akhir.is-rendah {
+    color: #b45309;
+}
+
+.rekap-satuan-cell {
+    font-weight: 600;
+    color: #475569;
+    font-size: 0.75rem;
+}
+
+.rekap-money-muted {
+    color: #64748b;
+    font-size: 0.75rem;
+}
+
+.rekap-money-strong {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.rekap-empty-cell {
+    text-align: center;
+    padding: 3rem 1rem !important;
+    color: #94a3b8;
+}
+
+.rekap-empty-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 0.25rem;
+}
+
+.rekap-empty-desc {
+    font-size: 0.8rem;
+    color: #94a3b8;
+}
+
+/* Pill-Dot Badges (Kategori & Status) */
+.rekap-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    white-space: nowrap;
+    line-height: 1.3;
+}
+
+.rekap-pill-badge .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #94a3b8;
+}
+
+.rekap-badge-aman .dot,
+.rekap-badge-raw .dot,
+.rekap-badge-bb .dot {
+    background: #16a34a;
+}
+
+.rekap-badge-rendah .dot,
+.rekap-badge-wip .dot,
+.rekap-badge-bp .dot {
+    background: #d97706;
+}
+
+.rekap-badge-habis .dot {
+    background: #dc2626;
+}
+
+.rekap-badge-fg .dot {
+    background: #0284c7;
+}
+
+.rekap-badge-pack .dot,
+.rekap-badge-supp .dot {
+    background: #64748b;
+}
+
+/* Smart Action Dropdown */
+.btn-action-trigger {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #1e293b;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-action-trigger:hover,
+.btn-action-trigger.active {
+    background: #f0fdf4;
+    border-color: #059669;
+    color: #059669;
+}
+
+.action-dropdown-menu {
+    display: none;
+    position: fixed;
+    z-index: 999999 !important;
+    min-width: 195px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    padding: 0.35rem 0;
+    text-align: left;
+    overflow: hidden;
+    animation: fadeInDropdown 0.12s ease-out;
+}
+
+@keyframes fadeInDropdown {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.action-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #1e293b;
+    text-decoration: none;
+    transition: background 0.12s ease, color 0.12s ease;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+.action-dropdown-item:hover {
+    background: #f0fdf4;
+    color: #059669;
+}
+
+/* Pagination Footer */
+.rekap-pagination-footer {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.rekap-pagination-info {
+    font-size: 0.775rem;
+    color: #64748b;
+}
+
+.rekap-pagination-info strong {
+    color: #0f172a;
+}

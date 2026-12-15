@@ -2,6 +2,7 @@
 
 namespace App\Models\Gudang;
 
+use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\MasterData\MstGudang;
 use App\Models\User;
 use App\Traits\AuditableTrait;
@@ -23,10 +24,15 @@ class DatTransferHdr extends Model
         'gudang_asal_id',
         'gudang_tujuan_id',
         'no_surat_jalan',
+        'no_segel',
         'sopir_nama',
         'nopol_kendaraan',
         'catatan_txt',
         'status_st',
+        'received_by',
+        'received_at',
+        'receive_notes',
+        'jurnal_id',
         'total_qty',
         'total_nilai',
         'created_by',
@@ -39,8 +45,10 @@ class DatTransferHdr extends Model
 
     protected $casts = [
         'transfer_tgl' => 'date',
+        'received_at'  => 'datetime',
         'total_qty'    => 'decimal:4',
         'total_nilai'  => 'decimal:4',
+        'jurnal_id'    => 'integer',
         'deleted_st'   => 'boolean',
         'active_st'    => 'boolean',
         'version_no'   => 'integer',
@@ -48,7 +56,12 @@ class DatTransferHdr extends Model
 
     public function isPosted(): bool
     {
-        return ($this->status_st ?? 'POSTED') === 'POSTED';
+        return in_array($this->status_st ?? 'POSTED', ['POSTED', 'COMPLETED'], true);
+    }
+
+    public function isInTransit(): bool
+    {
+        return ($this->status_st ?? '') === 'IN_TRANSIT';
     }
 
     public function isVoid(): bool
@@ -82,10 +95,35 @@ class DatTransferHdr extends Model
     }
 
     /**
-     * Relasi ke Pembuat Dokumen
+     * Relasi ke Jurnal Lintas Entitas / Susut
+     */
+    public function jurnal(): BelongsTo
+    {
+        return $this->belongsTo(DatJurnalHdr::class, 'jurnal_id', 'jurnal_id')
+            ->where('deleted_st', false);
+    }
+
+    /**
+     * Relasi ke Pembuat Dokumen (cocokkan berdasarkan nama agar tidak join string ke bigint)
      */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by', 'id');
+        return $this->belongsTo(User::class, 'created_by', 'name');
+    }
+
+    /**
+     * Accessor nama pembuat dokumen yang aman untuk nilai string maupun ID numerik
+     */
+    public function getCreatorNameAttribute(): string
+    {
+        if (empty($this->created_by)) {
+            return 'SYSTEM';
+        }
+
+        if (is_numeric($this->created_by)) {
+            return User::find((int) $this->created_by)?->name ?? (string) $this->created_by;
+        }
+
+        return (string) $this->created_by;
     }
 }

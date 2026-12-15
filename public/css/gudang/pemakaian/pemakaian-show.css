@@ -1,0 +1,829 @@
+/* =========================================================================
+ * ERP PT MIRASA - PEMAKAIAN BAHAN DETAIL STYLES (SHOW)
+ * Harmonized with Purchase Order Detail (po-show.css) - Clean Enterprise Minimalist
+ * Palette: #ffffff / #f8fafc / #e2e8f0 / #0f172a with tabular-nums
+ * ========================================================================= */
+
+:root {
+    --pk-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --pk-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --pk-slate-900: #0f172a;
+    --pk-slate-800: #1e293b;
+    --pk-slate-700: #334155;
+    --pk-slate-600: #475569;
+    --pk-slate-500: #64748b;
+    --pk-slate-400: #94a3b8;
+    --pk-slate-300: #cbd5e1;
+    --pk-slate-200: #e2e8f0;
+    --pk-slate-100: #f1f5f9;
+    --pk-slate-50:  #f8fafc;
+    --pk-white:     #ffffff;
+    --pk-emerald:   #059669;
+    --pk-emerald-light: #ecfdf5;
+    --pk-rose:      #dc2626;
+    --pk-rose-light: #fef2f2;
+    --pk-amber:     #b45309;
+    --pk-amber-light: #fffbeb;
+    --pk-sky:       #0284c7;
+    --pk-sky-light: #f0f9ff;
+    --pk-radius-lg: 12px;
+    --pk-radius-md: 10px;
+    --pk-radius-sm: 6px;
+    --pk-radius-pill: 9999px;
+    --pk-shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.pk-show-wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding-bottom: 3rem;
+    color: var(--pk-slate-900);
+    font-family: var(--pk-font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.text-mono {
+    font-family: var(--pk-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+ * 1. Breadcrumb Navigation
+ * ========================================================================= */
+.pk-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8125rem;
+    color: var(--pk-slate-500);
+    margin-bottom: 0.75rem;
+}
+
+.pk-breadcrumb a {
+    color: var(--pk-slate-500);
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.pk-breadcrumb a:hover {
+    color: var(--pk-slate-900);
+}
+
+.breadcrumb-separator {
+    color: var(--pk-slate-300);
+    font-size: 0.75rem;
+}
+
+.breadcrumb-current {
+    color: var(--pk-slate-900);
+    font-weight: 600;
+}
+
+/* =========================================================================
+ * 2. Header Bar
+ * ========================================================================= */
+.pk-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.pk-header-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.pk-header-title {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.pk-header-title h1 {
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: var(--pk-slate-900);
+    letter-spacing: -0.02em;
+    margin: 0;
+    line-height: 1.25;
+    font-family: var(--pk-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.pk-back-link {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-200);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pk-slate-600);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.pk-back-link:hover {
+    background: var(--pk-slate-50);
+    border-color: var(--pk-slate-300);
+    color: var(--pk-slate-900);
+}
+
+.pk-header-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.pk-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* =========================================================================
+ * 3. Buttons
+ * ========================================================================= */
+.btn-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.95rem;
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-300);
+    border-radius: var(--pk-radius-sm);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--pk-slate-900);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    line-height: 1.25;
+}
+
+.btn-pill-outline:hover {
+    background: var(--pk-slate-50);
+    border-color: var(--pk-slate-400);
+    color: var(--pk-slate-900);
+}
+
+.btn-pill-danger-outline {
+    color: var(--pk-rose);
+    border-color: #fecaca;
+}
+
+.btn-pill-danger-outline:hover {
+    background: var(--pk-rose-light);
+    border-color: var(--pk-rose);
+    color: var(--pk-rose);
+}
+
+.btn-pill-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 1rem;
+    background: var(--pk-slate-900);
+    border: 1px solid var(--pk-slate-900);
+    border-radius: var(--pk-radius-sm);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--pk-white);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    line-height: 1.25;
+}
+
+.btn-pill-dark:hover {
+    background: var(--pk-slate-800);
+    border-color: var(--pk-slate-800);
+    color: var(--pk-white);
+}
+
+/* =========================================================================
+ * 4. Badges & Status Pills
+ * ========================================================================= */
+.pk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--pk-radius-pill);
+    font-size: 0.725rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.pk-badge-neutral { background: var(--pk-slate-50); color: var(--pk-slate-700); border: 1px solid var(--pk-slate-200); }
+.pk-badge-amber   { background: var(--pk-amber-light); color: var(--pk-amber); border: 1px solid #fde68a; }
+.pk-badge-emerald { background: var(--pk-emerald-light); color: var(--pk-emerald); border: 1px solid #a7f3d0; }
+.pk-badge-sky     { background: var(--pk-sky-light); color: var(--pk-sky); border: 1px solid #bae6fd; }
+.pk-badge-rose    { background: var(--pk-rose-light); color: var(--pk-rose); border: 1px solid #fecaca; }
+
+/* =========================================================================
+ * 5. Status Alert Banners
+ * ========================================================================= */
+.pk-alert-banner {
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-200);
+    border-left-width: 3px;
+    border-radius: var(--pk-radius-md);
+    padding: 0.9rem 1.15rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    box-shadow: var(--pk-shadow-subtle);
+}
+
+.pk-alert-warning { border-left-color: var(--pk-amber); background: var(--pk-amber-light); border-color: #fde68a; }
+.pk-alert-success { border-left-color: var(--pk-emerald); background: var(--pk-emerald-light); border-color: #a7f3d0; }
+
+.pk-alert-inner {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    flex: 1;
+    min-width: 240px;
+}
+
+.pk-alert-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-200);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--pk-slate-700);
+}
+
+.pk-alert-warning .pk-alert-icon { color: var(--pk-amber); border-color: #fde68a; }
+.pk-alert-success .pk-alert-icon { color: var(--pk-emerald); border-color: #a7f3d0; }
+
+.pk-alert-title {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--pk-slate-900);
+}
+
+.pk-alert-desc {
+    margin: 0.2rem 0 0;
+    font-size: 0.8rem;
+    color: var(--pk-slate-600);
+    line-height: 1.45;
+}
+
+.pk-alert-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+/* =========================================================================
+ * 6. KPI Strip (4 Clean Cards)
+ * ========================================================================= */
+.pk-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.25rem;
+}
+
+@media (max-width: 1024px) {
+    .pk-metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .pk-metrics-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.pk-metric-card {
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-200);
+    border-radius: var(--pk-radius-lg);
+    padding: 1rem 1.15rem;
+    box-shadow: var(--pk-shadow-subtle);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.pk-metric-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+}
+
+.pk-metric-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.pk-metric-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--pk-radius-sm);
+    background: var(--pk-slate-50);
+    border: 1px solid var(--pk-slate-200);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pk-slate-600);
+    flex-shrink: 0;
+}
+
+.pk-metric-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--pk-slate-500);
+}
+
+.pk-metric-value {
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: var(--pk-slate-900);
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    font-family: var(--pk-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.pk-metric-value-sm {
+    font-size: 1.05rem;
+    font-family: var(--pk-font-sans);
+}
+
+.pk-metric-footer {
+    font-size: 0.75rem;
+    color: var(--pk-slate-500);
+    margin-top: 0.45rem;
+    line-height: 1.35;
+}
+
+/* =========================================================================
+ * 7. Workspace Grid (Main Left + Unified Sticky Sidebar Right)
+ * ========================================================================= */
+.pk-workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2.4fr) minmax(270px, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 1100px) {
+    .pk-workspace-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.pk-main-column {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+.pk-side-column {
+    position: sticky;
+    top: 1rem;
+    min-width: 0;
+}
+
+@media (max-width: 1100px) {
+    .pk-side-column {
+        position: static;
+    }
+}
+
+.pk-card {
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-200);
+    border-radius: var(--pk-radius-lg);
+    box-shadow: var(--pk-shadow-subtle);
+    overflow: hidden;
+}
+
+.pk-card-header {
+    background: var(--pk-white);
+    padding: 0.9rem 1.2rem;
+    border-bottom: 1px solid var(--pk-slate-100);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.pk-card-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--pk-slate-900);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+}
+
+.pk-card-subtitle {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--pk-slate-500);
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* =========================================================================
+ * 8. Clean Table (Harmonized with PO Show)
+ * ========================================================================= */
+.pk-table-responsive {
+    overflow-x: auto;
+    width: 100%;
+}
+
+.pk-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    text-align: left;
+}
+
+.pk-table thead tr {
+    background: var(--pk-slate-50);
+    border-bottom: 1px solid var(--pk-slate-200);
+}
+
+.pk-table th {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--pk-slate-500);
+    white-space: nowrap;
+}
+
+.pk-table tbody tr {
+    border-bottom: 1px solid var(--pk-slate-100);
+    transition: background 0.12s ease;
+}
+
+.pk-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+.pk-table tbody tr:hover {
+    background: var(--pk-slate-50);
+}
+
+.pk-table td {
+    padding: 0.75rem;
+    color: var(--pk-slate-700);
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+}
+
+.pk-table tfoot tr {
+    background: var(--pk-slate-50);
+    border-top: 1.5px solid var(--pk-slate-200);
+    font-weight: 700;
+}
+
+.pk-table .col-no {
+    width: 36px;
+    text-align: center;
+    color: var(--pk-slate-400);
+}
+
+.pk-table .col-right {
+    text-align: right;
+}
+
+.pk-table .col-center {
+    text-align: center;
+}
+
+.pk-batch-pill {
+    font-family: var(--pk-font-mono);
+    font-size: 0.775rem;
+    background: var(--pk-slate-100);
+    color: var(--pk-slate-900);
+    border: 1px solid var(--pk-slate-200);
+    padding: 0.15rem 0.45rem;
+    border-radius: 5px;
+    font-weight: 600;
+    display: inline-block;
+}
+
+/* =========================================================================
+ * 9. Right Sticky Sidebar
+ * ========================================================================= */
+.pk-side-card {
+    background: var(--pk-white);
+    border: 1px solid var(--pk-slate-200);
+    border-radius: var(--pk-radius-lg);
+    box-shadow: var(--pk-shadow-subtle);
+    overflow: hidden;
+}
+
+.pk-side-section {
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid var(--pk-slate-100);
+}
+
+.pk-side-section:last-child {
+    border-bottom: none;
+}
+
+.pk-side-section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.6rem;
+    color: var(--pk-slate-500);
+}
+
+.pk-side-section-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--pk-slate-500);
+    margin: 0;
+}
+
+.pk-side-primary-name {
+    font-size: 0.925rem;
+    font-weight: 700;
+    color: var(--pk-slate-900);
+    display: block;
+    line-height: 1.35;
+}
+
+.pk-side-code {
+    font-size: 0.725rem;
+    font-family: var(--pk-font-mono);
+    color: var(--pk-slate-500);
+    display: block;
+    margin-top: 0.15rem;
+}
+
+.pk-side-dl {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.pk-side-dl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-size: 0.785rem;
+}
+
+.pk-side-label {
+    color: var(--pk-slate-500);
+    font-size: 0.75rem;
+    flex-shrink: 0;
+}
+
+.pk-side-value {
+    color: var(--pk-slate-800);
+    font-weight: 500;
+    text-align: right;
+}
+
+.pk-side-value-strong {
+    color: var(--pk-slate-900);
+    font-weight: 600;
+}
+
+/* =========================================================================
+ * 10. Signature Grid (BPPB)
+ * ========================================================================= */
+.pk-signature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+    text-align: center;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+    .pk-signature-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.pk-signature-box {
+    border: 1px dashed var(--pk-slate-300);
+    border-radius: var(--pk-radius-md);
+    padding: 1rem;
+    background: var(--pk-white);
+}
+
+/* =========================================================================
+ * 11. Modal Delete Confirm (when pemakaian-index.css is not loaded)
+ * ========================================================================= */
+.pk-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    backdrop-filter: blur(2px);
+}
+
+.pk-modal-dialog {
+    background: var(--pk-white);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+    overflow: hidden;
+    border: 1px solid var(--pk-slate-200);
+}
+
+.pk-modal-dialog.is-danger { border-color: #fecaca; }
+
+.pk-modal-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--pk-slate-200);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.pk-modal-header.is-danger {
+    background: #fef2f2;
+    border-bottom-color: #fecaca;
+}
+
+.pk-modal-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.pk-modal-icon-circle.is-danger {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #fee2e2;
+    color: var(--pk-rose);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pk-modal-title {
+    margin: 0;
+    font-size: 0.975rem;
+    font-weight: 700;
+    color: #991b1b;
+}
+
+.pk-modal-subtitle {
+    margin: 2px 0 0;
+    font-size: 0.75rem;
+    color: #b91c1c;
+}
+
+.pk-modal-close {
+    background: none;
+    border: none;
+    font-size: 1.35rem;
+    color: var(--pk-slate-400);
+    cursor: pointer;
+    line-height: 1;
+}
+
+.pk-modal-body {
+    padding: 1.25rem;
+}
+
+.pk-modal-desc {
+    font-size: 0.85rem;
+    color: var(--pk-slate-700);
+    margin: 0 0 0.85rem 0;
+}
+
+.pk-modal-summary-box {
+    background: var(--pk-slate-50);
+    border: 1px solid var(--pk-slate-200);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.pk-modal-note-box {
+    background: var(--pk-slate-50);
+    border: 1px solid var(--pk-slate-200);
+    border-radius: 8px;
+    padding: 0.75rem 0.9rem;
+    font-size: 0.785rem;
+    color: var(--pk-slate-600);
+    display: flex;
+    gap: 0.55rem;
+    align-items: flex-start;
+    margin-bottom: 1.15rem;
+}
+
+.pk-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.btn-pk-danger {
+    background: var(--pk-rose);
+    color: var(--pk-white);
+    border: 1px solid var(--pk-rose);
+    border-radius: var(--pk-radius-sm);
+    padding: 0.45rem 0.95rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-pk-danger:hover {
+    background: #b91c1c;
+}
+
+/* =========================================================================
+ * 12. Print Styles
+ * ========================================================================= */
+.print-only {
+    display: none;
+}
+
+@media print {
+    header, nav, .btn, .no-print, .alert, footer {
+        display: none !important;
+    }
+    body, main {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+    }
+    .pk-workspace-grid {
+        display: block !important;
+    }
+    .pk-side-column {
+        display: none !important;
+    }
+    .pk-card {
+        box-shadow: none !important;
+        border: 1px solid #000000 !important;
+        break-inside: avoid;
+    }
+    .print-only {
+        display: block !important;
+    }
+    .pk-table th,
+    .pk-table td {
+        border: 1px solid #cbd5e1 !important;
+        color: #000000 !important;
+    }
+}

@@ -1,311 +1,183 @@
-/* public/css/gudang/pemakaian/pemakaian-form.css */
-/* Form Pemakaian Bahan Baku & Penolong (BPPB) - ERP PT Mirasa */
+/* =========================================================================
+ * ERP PT MIRASA - PEMAKAIAN BAHAN FORM STYLES (CREATE & EDIT)
+ * Harmonized with Purchase Order (PO) / WaveDash Minimalist Enterprise Standard
+ * Clean Modern Architecture, Bebas Gradasi, Monokromatik Slate Halus
+ * ========================================================================= */
 
-/* 1. Chevron Breadcrumbs Bar (Gaya Akuntansi Enterprise) */
-.erp-chevron-bar {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid #dce4ec;
-    border-radius: 4px;
-    background: #ffffff;
-    height: 32px;
-    margin-bottom: 0.5rem;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
-    overflow: hidden;
-}
-
-.erp-chevron-item {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 0.85rem;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: #64748b;
-    text-decoration: none;
-    height: 100%;
-    transition: all 0.15s ease;
-    white-space: nowrap;
-}
-
-.erp-chevron-item:hover {
-    color: #dc2626;
-    background: #f8fafc;
-}
-
-.erp-chevron-item.active {
+.pk-full-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0.25rem 0 5.5rem 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
     color: #0f172a;
-    font-weight: 700;
-    background: #ffffff;
 }
 
-.erp-chevron-sep {
-    display: inline-flex;
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.text-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   1. Breadcrumb Bar (Harmonized with PO Form)
+   -------------------------------------------------------------------------- */
+.pk-breadcrumb {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    width: 12px;
-    height: 100%;
-    color: #cbd5e1;
-    flex-shrink: 0;
-}
-
-.erp-chevron-end {
-    display: inline-flex;
-    align-items: center;
-    height: 100%;
-    width: 12px;
-    margin-left: -1px;
-}
-
-.excel-grid-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.925rem;
-}
-.excel-grid-table th {
-    background: #0f172a;
-    color: #f8fafc;
-    font-weight: 700;
-    padding: 0.85rem 0.75rem;
-    border: 1px solid #334155;
-    font-size: 0.85rem;
-    letter-spacing: 0.03em;
-    text-align: left;
-}
-.excel-grid-table td {
-    padding: 0.65rem 0.75rem;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    vertical-align: middle;
-}
-.excel-grid-table tr:nth-child(even) td {
-    background: #fafafa;
-}
-.excel-grid-table tr:hover td {
-    background: #fff1f2;
-}
-.excel-grid-table .barang-select {
-    height: 44px !important;
-    font-size: 0.95rem !important;
-    font-weight: 600 !important;
-    border: 1.5px solid #cbd5e1 !important;
-    border-radius: 6px !important;
-    padding: 0.4rem 0.65rem !important;
-    box-sizing: border-box;
-    width: 100%;
-    transition: border-color 0.15s, box-shadow 0.15s;
-}
-.excel-grid-table .barang-select:focus {
-    border-color: #059669 !important;
-    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2) !important;
-    outline: none;
-}
-.excel-grid-table .batch-select {
-    height: 44px !important;
-    font-size: 0.925rem !important;
-    font-family: monospace !important;
-    font-weight: 600 !important;
-    border: 1.5px solid #cbd5e1 !important;
-    border-radius: 6px !important;
-    padding: 0.4rem 0.65rem !important;
-    box-sizing: border-box;
-    width: 100%;
-    transition: border-color 0.15s, box-shadow 0.15s;
-}
-.excel-grid-table .batch-select:focus {
-    border-color: #059669 !important;
-    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2) !important;
-    outline: none;
-}
-.excel-grid-table .batch-select option:disabled {
-    color: #94a3b8 !important;
-    background-color: #f1f5f9 !important;
-    text-decoration: line-through;
-    font-style: italic;
-    cursor: not-allowed !important;
-}
-.excel-grid-table .qty-input {
-    height: 46px !important;
-    font-size: 1.35rem !important;
-    font-weight: 800 !important;
-    font-family: monospace !important;
-    text-align: right !important;
-    color: #b91c1c !important;
-    border: 2px solid #cbd5e1 !important;
-    border-radius: 6px !important;
-    padding: 0.4rem 0.75rem !important;
-    box-sizing: border-box;
-    width: 100%;
-    background: #ffffff !important;
-    transition: border-color 0.15s, box-shadow 0.15s;
-}
-.excel-grid-table .qty-input:focus {
-    border-color: #059669 !important;
-    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2) !important;
-    background: #f0fdf4 !important;
-    outline: none;
-}
-
-.toolbar-label {
-    font-size: 0.85rem !important;
-    font-weight: 800 !important;
-    color: #0f172a !important;
-    display: block !important;
-    margin-bottom: 0.35rem !important;
-    letter-spacing: -0.01em;
-}
-.toolbar-select, .toolbar-input {
-    height: 42px !important;
-    min-height: 42px !important;
-    padding: 0.45rem 0.75rem !important;
-    font-size: 0.925rem !important;
-    font-weight: 600 !important;
-    line-height: normal !important;
-    color: #0f172a !important;
-    background-color: #ffffff !important;
-    border: 1.5px solid #cbd5e1 !important;
-    border-radius: 6px !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-    outline: none !important;
-    transition: border-color 0.15s, box-shadow 0.15s;
-}
-.toolbar-select:focus, .toolbar-input:focus {
-    border-color: #0284c7 !important;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2) !important;
-}
-
-/* ==========================================================================
-   TOOLBAR HEADER BPPB (5 KOLOM SEJAJAR 1 BARIS PAS DI LAYAR)
-   ========================================================================== */
-.toolbar-form-grid {
-    display: grid;
-    grid-template-columns: 1.05fr 0.9fr 0.65fr 1.25fr 1.3fr 1.25fr;
-    gap: 0.75rem;
-    align-items: flex-start;
-    margin-bottom: 0.85rem;
-}
-
-.toolbar-form-grid-4 {
-    display: grid;
-    grid-template-columns: 1.1fr 0.95fr 0.7fr 1.45fr;
-    gap: 0.75rem;
-    align-items: flex-start;
+    gap: 0.45rem;
+    font-size: 0.775rem;
+    color: #64748b;
     margin-bottom: 0.75rem;
 }
 
-.toolbar-form-grid-3 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 0.75rem;
-    align-items: flex-start;
-    margin-bottom: 0.85rem;
+.pk-breadcrumb a {
+    color: #64748b;
+    text-decoration: none;
+    transition: color 0.15s ease;
 }
 
-.toolbar-field-col {
+.pk-breadcrumb a:hover {
+    color: #0f172a;
+}
+
+.breadcrumb-separator {
+    color: #cbd5e1;
+    font-size: 0.75rem;
+}
+
+.breadcrumb-current {
+    color: #0f172a;
+    font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   2. Header Bar (Harmonized with PO Form)
+   -------------------------------------------------------------------------- */
+.pk-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.15rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.pk-header-info {
     display: flex;
     flex-direction: column;
-    justify-content: flex-start;
+    gap: 0.25rem;
 }
 
-.toolbar-field-col .toolbar-label {
-    min-height: 20px;
+.pk-header-title {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-bottom: 0.35rem;
+    gap: 0.75rem;
+    flex-wrap: wrap;
 }
 
-.toolbar-field-col .toolbar-input,
-.toolbar-field-col .toolbar-select {
-    height: 42px !important;
-    min-height: 42px !important;
+.pk-header-title h1 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
 }
 
-.toolbar-help-text {
-    font-size: 0.725rem;
-    color: #15803d;
-    margin-top: 4px;
-    line-height: 1.35;
-    word-break: break-word;
-}
-
-@media (max-width: 1200px) {
-    .toolbar-form-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 900px) {
-    .toolbar-form-grid-4,
-    .toolbar-form-grid-3 {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
-@media (max-width: 768px) {
-    .toolbar-form-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
-@media (max-width: 640px) {
-    .toolbar-form-grid,
-    .toolbar-form-grid-4,
-    .toolbar-form-grid-3 {
-        grid-template-columns: 1fr;
-    }
-}
-
-.btn-chip {
-    padding: 0.45rem 0.85rem;
-    font-size: 0.825rem;
-    font-weight: 700;
-    border-radius: 6px;
-    border: 1.5px solid #cbd5e1;
-    background: #f8fafc;
+.pk-back-link {
     color: #475569;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    line-height: 1.2;
+    text-decoration: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-}
-.btn-chip:hover {
-    background: #e2e8f0;
-    color: #0f172a;
-}
-.btn-chip.active {
-    background: #0284c7;
-    color: #ffffff;
-    border-color: #0284c7;
-    box-shadow: 0 1px 2px rgba(2, 132, 199, 0.2);
-}
-.btn-chip-grade-a.active {
-    background: #059669 !important;
-    color: #ffffff !important;
-    border-color: #059669 !important;
-}
-.btn-chip-grade-b.active {
-    background: #d97706 !important;
-    color: #ffffff !important;
-    border-color: #d97706 !important;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: all 0.15s ease;
+    flex-shrink: 0;
 }
 
+.pk-back-link:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #cbd5e1;
+}
+
+.pk-pill-badge {
+    border-radius: 9999px;
+    font-size: 0.725rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    letter-spacing: 0.01em;
+}
+
+.pk-pill-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+.pk-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.btn-header-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    text-decoration: none;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-header-secondary:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+   3. Live KPI Widget (Clean Monochrome Enterprise)
+   -------------------------------------------------------------------------- */
 .live-kpi-widget {
     display: flex;
     align-items: center;
     gap: 0.85rem;
     background: #ffffff;
-    border: 1.5px solid #a7f3d0;
-    border-radius: 8px;
-    padding: 0.45rem 1rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.5rem 1rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
 .live-kpi-widget.is-floating {
     position: fixed !important;
     top: 56px !important;
@@ -313,11 +185,12 @@
     z-index: 999 !important;
     background: rgba(255, 255, 255, 0.98) !important;
     backdrop-filter: blur(8px) !important;
-    border: 2px solid #059669 !important;
-    border-radius: 10px !important;
-    box-shadow: 0 10px 25px -5px rgba(5, 150, 105, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+    border: 1.5px solid #0f172a !important;
+    border-radius: 12px !important;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.06) !important;
     animation: slideDownFloatingWidget 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
 @keyframes slideDownFloatingWidget {
     from {
         opacity: 0.7;
@@ -329,9 +202,775 @@
     }
 }
 
-/* ==========================================================================
-   ANTI-DOUBLE SUBMIT & SCREEN LOCK LOADING STATE
-   ========================================================================== */
+.live-kpi-label {
+    font-size: 0.675rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 0.04em;
+}
+
+.live-kpi-value-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+}
+
+.live-kpi-value {
+    font-size: 1.45rem;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+    line-height: 1.1;
+}
+
+.live-kpi-unit {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+.live-kpi-divider {
+    height: 30px;
+    width: 1px;
+    background: #e2e8f0;
+}
+
+.live-kpi-grades {
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
+.live-kpi-grade-a {
+    color: #059669;
+    font-weight: 600;
+}
+
+.live-kpi-grade-b {
+    color: #b45309;
+    font-weight: 600;
+}
+
+.live-kpi-items {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.live-kpi-items strong {
+    font-weight: 800;
+    color: #0f172a;
+}
+
+/* --------------------------------------------------------------------------
+   4. Alert / Draft Restore / Validation Banners
+   -------------------------------------------------------------------------- */
+.pk-alert-banner,
+.pk-validation-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    padding: 0.85rem 1.15rem;
+    margin-bottom: 1rem;
+    color: #991b1b;
+    font-size: 0.825rem;
+}
+
+.pk-alert-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    font-size: 0.85rem;
+    margin-bottom: 0.35rem;
+}
+
+.pk-alert-list {
+    margin: 0;
+    padding-left: 1.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+}
+
+.pk-draft-restore-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 0.55rem 1rem;
+    margin-bottom: 1rem;
+    font-size: 0.8rem;
+    color: #334155;
+}
+
+.pk-draft-banner-content {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+}
+
+.btn-draft-discard {
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+}
+
+.btn-draft-discard:hover {
+    background: #fef2f2;
+    border-color: #dc2626;
+}
+
+/* --------------------------------------------------------------------------
+   5. Minimalist Card & Toolbar Card (PO Form Standard)
+   -------------------------------------------------------------------------- */
+.pk-toolbar-card,
+.pk-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    margin-bottom: 1.25rem;
+    position: relative;
+}
+
+.pk-toolbar-card {
+    padding: 1.15rem 1.35rem;
+}
+
+.pk-card-header {
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
+    padding: 0.9rem 1.35rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    border-top-left-radius: 14px;
+    border-top-right-radius: 14px;
+}
+
+.pk-card-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+    letter-spacing: -0.01em;
+}
+
+.pk-kbd-hint {
+    font-size: 0.725rem;
+    color: #64748b;
+}
+
+.pk-kbd-hint kbd {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: #334155;
+    font-size: 0.7rem;
+}
+
+/* --------------------------------------------------------------------------
+   6. Toolbar Inputs & Grid
+   -------------------------------------------------------------------------- */
+.toolbar-label {
+    font-size: 0.775rem !important;
+    font-weight: 700 !important;
+    color: #334155 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.25rem;
+    margin-bottom: 0.35rem !important;
+    letter-spacing: -0.01em;
+    min-height: 20px;
+    white-space: nowrap;
+}
+
+.toolbar-select,
+.toolbar-input {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0.4rem 0.7rem !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    line-height: normal !important;
+    color: #0f172a !important;
+    background-color: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    outline: none !important;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.toolbar-select:focus,
+.toolbar-input:focus {
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 1px #0f172a !important;
+}
+
+.toolbar-input:disabled {
+    background-color: #f8fafc !important;
+    color: #475569 !important;
+    cursor: not-allowed;
+}
+
+.toolbar-form-grid-4 {
+    display: grid;
+    grid-template-columns: 1.1fr 0.95fr 0.75fr 1.4fr;
+    gap: 0.85rem;
+    align-items: flex-start;
+    margin-bottom: 0.85rem;
+}
+
+.toolbar-form-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.85rem;
+    align-items: flex-start;
+    margin-bottom: 0.95rem;
+}
+
+.toolbar-field-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.toolbar-help-text {
+    font-size: 0.725rem;
+    color: #059669;
+    margin-top: 4px;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+/* BOM Bar inside Toolbar */
+.pk-bom-toolbar-row {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    padding-top: 0.9rem;
+    border-top: 1px dashed #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.pk-bom-label-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    padding: 0 0.75rem;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    height: 38px;
+    box-sizing: border-box;
+}
+
+.pk-bom-select-wrap {
+    flex: 2.5;
+    min-width: 260px;
+}
+
+.pk-bom-target-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.pk-bom-target-input {
+    width: 78px !important;
+    text-align: right;
+    font-weight: 700 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.pk-bom-target-unit {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+.pk-bom-notes-wrap {
+    flex: 2;
+    min-width: 180px;
+}
+
+.btn-pk-primary {
+    background: #0f172a;
+    border: 1.5px solid #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    height: 38px;
+    padding: 0 1rem;
+    font-size: 0.825rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-pk-primary:hover {
+    background: #1e293b;
+    border-color: #1e293b;
+}
+
+.btn-pk-secondary {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    font-weight: 600;
+    height: 38px;
+    padding: 0 0.85rem;
+    font-size: 0.825rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-pk-secondary:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+@media (max-width: 900px) {
+    .toolbar-form-grid-4,
+    .toolbar-form-grid-3 {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .toolbar-form-grid-4,
+    .toolbar-form-grid-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   7. Chips & Quick Add Buttons
+   -------------------------------------------------------------------------- */
+.btn-chip {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.775rem;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.25;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+}
+
+.btn-chip:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.btn-chip.active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+.btn-chip-grade-a.active {
+    background: #059669 !important;
+    color: #ffffff !important;
+    border-color: #059669 !important;
+}
+
+.btn-chip-grade-b.active {
+    background: #d97706 !important;
+    color: #ffffff !important;
+    border-color: #d97706 !important;
+}
+
+.pk-quick-add-group {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.pk-quick-add-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #64748b;
+    margin-right: 0.15rem;
+}
+
+.pk-quick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    font-size: 0.775rem;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    padding: 0.35rem 0.7rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pk-quick-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.pk-quick-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    font-size: 0.775rem;
+    border-radius: 7px;
+    border: 1px solid #0f172a;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 0.35rem 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pk-quick-btn-primary:hover {
+    background: #1e293b;
+}
+
+.pk-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.pk-dot-wip { background: #64748b; }
+.pk-dot-bb { background: #d97706; }
+.pk-dot-penolong { background: #0284c7; }
+.pk-dot-kemasan { background: #059669; }
+
+/* --------------------------------------------------------------------------
+   8. Excel-Style High Density Grid Table (Harmonized with PO Form)
+   -------------------------------------------------------------------------- */
+.excel-grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.excel-grid-table th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-weight: 700 !important;
+    padding: 0.65rem 0.65rem !important;
+    border: 1px solid #e2e8f0 !important;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+    font-size: 0.725rem !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    text-align: left;
+}
+
+.excel-grid-table td {
+    padding: 0.5rem 0.6rem;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    vertical-align: middle;
+}
+
+.excel-grid-table tr:nth-child(even) td {
+    background: #fafbfc;
+}
+
+.excel-grid-table tr:hover td {
+    background: #f8fafc;
+}
+
+.excel-grid-table .barang-select,
+.excel-grid-table .batch-select {
+    height: 38px !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 0.35rem 0.6rem !important;
+    box-sizing: border-box;
+    width: 100%;
+    background: #ffffff;
+    color: #0f172a;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.excel-grid-table .batch-select {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    font-size: 0.825rem !important;
+}
+
+.excel-grid-table .barang-select:focus,
+.excel-grid-table .batch-select:focus {
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 1px #0f172a !important;
+    outline: none;
+}
+
+.excel-grid-table .batch-select option:disabled {
+    color: #94a3b8 !important;
+    background-color: #f1f5f9 !important;
+    text-decoration: line-through;
+    font-style: italic;
+    cursor: not-allowed !important;
+}
+
+.excel-grid-table .qty-input {
+    height: 40px !important;
+    font-size: 1.1rem !important;
+    font-weight: 800 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    font-variant-numeric: tabular-nums;
+    text-align: right !important;
+    color: #0f172a !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 0.35rem 0.65rem !important;
+    box-sizing: border-box;
+    width: 100%;
+    background: #ffffff !important;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.excel-grid-table .qty-input:focus {
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 1px #0f172a !important;
+    background: #ffffff !important;
+    outline: none;
+}
+
+.pk-tfoot-row {
+    border-top: 2px solid #cbd5e1;
+    font-weight: 700;
+    background: #f8fafc;
+}
+
+.pk-tfoot-label {
+    padding: 0.75rem 1rem !important;
+    text-align: right;
+    color: #475569;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: #f8fafc !important;
+}
+
+.pk-tfoot-grades {
+    margin-left: 0.85rem;
+    text-transform: none;
+    font-size: 0.775rem;
+    display: inline-flex;
+    gap: 0.5rem;
+    vertical-align: middle;
+}
+
+.pk-tfoot-grade-a {
+    background: #ecfdf5;
+    color: #059669;
+    border: 1px solid #a7f3d0;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.pk-tfoot-grade-b {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.pk-tfoot-total {
+    padding: 0.75rem 0.75rem !important;
+    text-align: right;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: #f8fafc !important;
+}
+
+.pk-tfoot-unit {
+    text-align: center;
+    color: #64748b;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: #f8fafc !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. Sticky Bottom Action Bar (Clean Monochrome)
+   -------------------------------------------------------------------------- */
+.pk-bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.75rem 2rem;
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    z-index: 1000;
+    flex-wrap: wrap;
+}
+
+.pk-bottom-info {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.pk-bottom-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pk-bottom-title {
+    color: #0f172a;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: block;
+}
+
+.pk-bottom-desc {
+    font-size: 0.725rem;
+    color: #64748b;
+}
+
+.pk-bottom-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 0.4rem 0.9rem;
+    border-radius: 8px;
+}
+
+.pk-bottom-summary-label {
+    font-size: 0.725rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.pk-bottom-summary-val {
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #0f172a;
+    line-height: 1;
+}
+
+.pk-bottom-actions {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+}
+
+.btn-dock-cancel {
+    background: #ffffff;
+    color: #475569;
+    border: 1.5px solid #cbd5e1;
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 0.55rem 1.15rem;
+    border-radius: 8px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.btn-dock-cancel:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+.btn-dock-submit {
+    font-weight: 700;
+    padding: 0.55rem 1.4rem;
+    background: #0f172a;
+    border: 1.5px solid #0f172a;
+    color: #ffffff;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.btn-dock-submit:hover {
+    background: #1e293b;
+    border-color: #1e293b;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   10. Anti-Double Submit & Sisa Box
+   -------------------------------------------------------------------------- */
 @keyframes mirasaSpin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
@@ -349,19 +988,249 @@
     vertical-align: middle;
 }
 
-/* ==========================================================================
-   KOLOM SISA STOK DI GUDANG (KARTU BESAR & RAMAH OPERATOR SENIOR)
-   ========================================================================== */
 .sisa-box-wrapper {
     transition: all 0.2s ease-in-out;
 }
+
 .btn-fill-max {
     transition: all 0.15s ease-in-out;
 }
+
 .btn-fill-max:hover {
-    transform: translateY(-1px);
-    filter: brightness(1.08);
+    filter: brightness(1.06);
 }
-.btn-fill-max:active {
-    transform: translateY(0);
+
+/* --------------------------------------------------------------------------
+   11. Modals (Shared Clean Enterprise Style)
+   -------------------------------------------------------------------------- */
+@keyframes modalPop {
+    from { opacity: 0; transform: scale(0.97) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.pk-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(15, 23, 42, 0.6);
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    backdrop-filter: blur(2px);
+}
+
+.pk-modal-box {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pk-modal-box.is-warning { border-color: #fde68a; }
+.pk-modal-box.is-danger { border-color: #fecaca; }
+
+.pk-modal-head {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.pk-modal-head.is-warning {
+    background: #fffbeb;
+    border-bottom-color: #fde68a;
+}
+
+.pk-modal-head.is-danger {
+    background: #fef2f2;
+    border-bottom-color: #fecaca;
+}
+
+.pk-modal-head-left {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.pk-modal-head-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pk-modal-head-icon.is-warning {
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+
+.pk-modal-head-icon.is-danger {
+    background: #fee2e2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+}
+
+.pk-modal-head-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.pk-modal-head.is-warning .pk-modal-head-title { color: #92400e; }
+.pk-modal-head.is-danger .pk-modal-head-title { color: #991b1b; }
+
+.pk-modal-head-sub {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.pk-modal-head.is-warning .pk-modal-head-sub { color: #b45309; }
+.pk-modal-head.is-danger .pk-modal-head-sub { color: #b91c1c; }
+
+.pk-modal-close-btn {
+    background: none;
+    border: none;
+    font-size: 1.35rem;
+    color: #64748b;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 4px;
+}
+
+.pk-modal-close-btn:hover {
+    color: #0f172a;
+}
+
+.pk-modal-body-pad {
+    padding: 1.25rem;
+}
+
+.pk-modal-info-box {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    padding: 0.8rem 0.95rem;
+    margin-bottom: 1.15rem;
+    font-size: 0.8rem;
+    color: #166534;
+    line-height: 1.45;
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+}
+
+.pk-modal-warn-box {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 3px solid #d97706;
+    border-radius: 8px;
+    padding: 0.8rem 0.95rem;
+    margin-bottom: 1.15rem;
+    font-size: 0.8rem;
+    color: #92400e;
+    line-height: 1.45;
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+}
+
+.pk-modal-footer-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 1rem;
+}
+
+.pk-modal-footer-end {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 1rem;
+}
+
+.btn-modal-emerald {
+    background: #059669;
+    border: 1px solid #059669;
+    color: #ffffff;
+    font-size: 0.825rem;
+    font-weight: 700;
+    padding: 0.55rem 1rem;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-modal-emerald:hover { background: #047857; }
+
+.btn-modal-amber {
+    background: #d97706;
+    border: 1px solid #d97706;
+    color: #ffffff;
+    font-size: 0.825rem;
+    font-weight: 700;
+    padding: 0.55rem 1rem;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-modal-amber:hover { background: #b45309; }
+
+.btn-modal-dark {
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    color: #ffffff;
+    font-size: 0.825rem;
+    font-weight: 700;
+    padding: 0.55rem 1rem;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-modal-dark:hover { background: #1e293b; }
+
+.btn-modal-outline {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    font-size: 0.825rem;
+    font-weight: 600;
+    padding: 0.55rem 0.95rem;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-modal-outline:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
 }

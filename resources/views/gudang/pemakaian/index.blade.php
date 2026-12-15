@@ -7,686 +7,578 @@
 @endpush
 
 @section('content')
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-    <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">Pemakaian Bahan (Outbound)</h1>
-        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
-            Buku catatan fisik pengeluaran bahan baku &amp; bahan penolong ke proses produksi, packing, seasoning, atau afkir ulang (FIFO per Batch).
-        </p>
-    </div>
-    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-        <a href="{{ route('gudang.pemakaian.export-rekap-pdf', request()->query()) }}" target="_blank" class="btn btn-secondary" style="background: #ffffff; border: 1.5px solid #dc2626; color: #dc2626; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out;" onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='#ffffff'" title="Buka & Cetak Rekap Barang Keluar PDF Resmi">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            <span>Cetak Rekap (PDF)</span>
-        </a>
-        <a href="{{ route('gudang.pemakaian.export-excel', request()->query()) }}" class="btn btn-secondary" style="background: #ffffff; border: 1.5px solid #059669; color: #059669; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out;" onmouseover="this.style.background='#ecfdf5'" onmouseout="this.style.background='#ffffff'" title="Download Rekap Barang Keluar format Excel (.xlsx)">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Export Excel</span>
-        </a>
-        @if (Auth::user()?->canCreatePemakaian())
-            <button type="button" onclick="document.getElementById('modal-import-pemakaian').style.display='flex'" class="btn btn-secondary" style="background: #ffffff; border: 1.5px solid #7c3aed; color: #7c3aed; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.95rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out;" onmouseover="this.style.background='#faf5ff'" onmouseout="this.style.background='#ffffff'" title="Import data pemakaian dari file Excel">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                <span>Import Excel</span>
-            </button>
-        @endif
-        @if (Auth::user()?->canCreatePemakaian())
-            <a href="{{ route('gudang.pemakaian.create') }}" class="btn btn-primary" style="background: #dc2626;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Catat Pemakaian Bahan
+<div class="pk-page-wrapper">
+
+    {{-- 1. TOP HEADER SECTION --}}
+    <div class="pk-top-header">
+        <div>
+            <div class="pk-header-kicker">Produksi &amp; Gudang</div>
+            <h1 class="pk-header-title">Pemakaian Bahan (Outbound)</h1>
+            <p class="pk-header-subtitle">
+                Buku catatan fisik pengeluaran bahan baku &amp; bahan penolong ke proses produksi, packing, seasoning, atau afkir ulang (FIFO per Batch).
+            </p>
+        </div>
+
+        <div class="pk-header-actions">
+            <a href="{{ route('gudang.pemakaian.export-rekap-pdf', request()->query()) }}" target="_blank" class="btn-pill-outline" title="Buka &amp; Cetak Rekap Barang Keluar PDF Resmi">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <span>Cetak Rekap (PDF)</span>
             </a>
-        @endif
-    </div>
-</div>
 
-{{-- 4 KARTU METRIK OPERASIONAL (SERAGAM DENGAN PO, BARANG MASUK & LACAK STOK) --}}
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
-    {{-- 1. SEMUA DOKUMEN PENGELUARAN --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">
-                    Semua Dokumen Keluar
-                </span>
-                <div style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem;">
-                    {{ number_format($kpiCounts['total'] ?? 0) }}
+            <a href="{{ route('gudang.pemakaian.export-excel', request()->query()) }}" class="btn-pill-outline" title="Download Rekap Barang Keluar format Excel (.xlsx)">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span>Export Excel</span>
+            </a>
+
+            @if (Auth::user()?->canCreatePemakaian())
+                <button type="button" onclick="openImportPemakaianModal()" class="btn-pill-outline" title="Import data pemakaian dari file Excel">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span>Import Excel</span>
+                </button>
+
+                <a href="{{ route('gudang.pemakaian.create') }}" class="btn-pill-dark">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Catat Pemakaian Bahan</span>
+                </a>
+            @endif
+        </div>
+    </div>
+
+    {{-- 2. METRICS CARDS (4 KOLOM ENTERPRISE MINIMALIS) --}}
+    <div class="pk-metrics-grid">
+        {{-- Card 1: Semua Dokumen Keluar --}}
+        <div class="pk-metric-card">
+            <div class="pk-metric-top">
+                <div class="pk-metric-header-left">
+                    <span class="pk-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </span>
+                    <span class="pk-metric-label">Semua Dokumen Keluar</span>
                 </div>
+                <span class="pk-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #475569; flex-shrink: 0;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            </div>
+            <div class="pk-metric-value">{{ number_format($kpiCounts['total'] ?? 0) }}</div>
+            <div class="pk-metric-footer">Total bukti pengeluaran bahan tercatat</div>
         </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            Total bukti pengeluaran bahan tercatat
-        </div>
-    </div>
 
-    {{-- 2. PENGELUARAN HARI INI --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0284c7;">
-                    Pengeluaran Hari Ini
-                </span>
-                <div style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem;">
-                    {{ number_format($kpiCounts['today'] ?? 0) }}
+        {{-- Card 2: Pengeluaran Hari Ini --}}
+        <div class="pk-metric-card">
+            <div class="pk-metric-top">
+                <div class="pk-metric-header-left">
+                    <span class="pk-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </span>
+                    <span class="pk-metric-label">Pengeluaran Hari Ini</span>
                 </div>
+                <span class="pk-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #e0f2fe; display: flex; align-items: center; justify-content: center; color: #0284c7; flex-shrink: 0;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
+            <div class="pk-metric-value">{{ number_format($kpiCounts['today'] ?? 0) }}</div>
+            <div class="pk-metric-footer">Bongkar ke lantai produksi hari ini</div>
         </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            Bongkar ke lantai produksi hari ini
-        </div>
-    </div>
 
-    {{-- 3. TOTAL ITEM BAHAN KELUAR --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #d97706;">
-                    Total Item Bahan Keluar
-                </span>
-                <div style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem;">
-                    {{ number_format($ringkasan['total_item_count'] ?? 0) }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Rincian</span>
+        {{-- Card 3: Total Item Bahan Keluar --}}
+        <div class="pk-metric-card">
+            <div class="pk-metric-top">
+                <div class="pk-metric-header-left">
+                    <span class="pk-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </span>
+                    <span class="pk-metric-label">Total Item Bahan Keluar</span>
                 </div>
+                <span class="pk-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706; flex-shrink: 0;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-            </div>
-        </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            {{ number_format($ringkasan['singkong_qty'] ?? 0, 0, ',', '.') }} kg singkong &bull; {{ number_format(($ringkasan['bumbu_qty'] ?? 0) + ($ringkasan['minyak_qty'] ?? 0), 0, ',', '.') }} kg penolong
-        </div>
-    </div>
-
-    {{-- 4. STATUS OPERASIONAL PROSES PRODUKSI --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #d97706;">
-                    Proses Produksi
-                </span>
-                <div style="font-size: 1.5rem; font-weight: 800; color: #b45309; margin-top: 0.25rem; font-family: monospace;">
-                    {{ number_format($kpiCounts['draft'] ?? 0) }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Dokumen</span>
-                </div>
-            </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706; flex-shrink: 0;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-            </div>
-        </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            {{ number_format($kpiCounts['posted'] ?? 0) }} dokumen telah selesai produksi
-        </div>
-    </div>
-</div>
-
-{{-- TAB FILTER KATEGORI BAHAN (ENTERPRISE SEGMENTED CONTROL INDUSTRIAL ERP) --}}
-<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
-    <div style="display: inline-flex; align-items: center; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.25rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 0.25rem;">
-        
-        {{-- Semua Bahan --}}
-        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => null])) }}" 
-           style="text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.825rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.15s; {{ empty($kategori) ? 'background: #0f172a; color: #ffffff;' : 'background: transparent; color: #475569;' }}">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-            <span>Semua Bahan</span>
-            <span style="font-size: 0.725rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 9999px; {{ empty($kategori) ? 'background: rgba(255,255,255,0.2); color: #ffffff;' : 'background: #f1f5f9; color: #64748b;' }}">
+            <div class="pk-metric-value">
                 {{ number_format($ringkasan['total_item_count'] ?? 0) }}
-            </span>
-        </a>
-
-        {{-- Bahan Baku (Singkong) --}}
-        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => 'BAHAN_BAKU'])) }}" 
-           style="text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.825rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.15s; {{ $kategori === 'BAHAN_BAKU' ? 'background: #0f172a; color: #ffffff;' : 'background: transparent; color: #475569;' }}">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: #d97706; display: inline-block;"></span>
-            <span>Bahan Baku (Singkong)</span>
-            <span style="font-size: 0.725rem; font-weight: 700; font-family: monospace; padding: 0.1rem 0.45rem; border-radius: 9999px; {{ $kategori === 'BAHAN_BAKU' ? 'background: rgba(255,255,255,0.2); color: #ffffff;' : 'background: #fef3c7; color: #92400e;' }}">
-                {{ number_format($ringkasan['singkong_qty'] ?? 0, 0, ',', '.') }} kg
-            </span>
-        </a>
-
-        {{-- Bahan Penolong (Bumbu & Minyak) --}}
-        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => 'BAHAN_PENOLONG'])) }}" 
-           style="text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.825rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.15s; {{ $kategori === 'BAHAN_PENOLONG' ? 'background: #0f172a; color: #ffffff;' : 'background: transparent; color: #475569;' }}">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: #059669; display: inline-block;"></span>
-            <span>Bahan Penolong &amp; Bumbu</span>
-            <span style="font-size: 0.725rem; font-weight: 700; font-family: monospace; padding: 0.1rem 0.45rem; border-radius: 9999px; {{ $kategori === 'BAHAN_PENOLONG' ? 'background: rgba(255,255,255,0.2); color: #ffffff;' : 'background: #ecfdf5; color: #047857;' }}">
-                {{ number_format(($ringkasan['bumbu_qty'] ?? 0) + ($ringkasan['minyak_qty'] ?? 0), 0, ',', '.') }} kg
-            </span>
-        </a>
-
-        {{-- Kemasan & Packaging --}}
-        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => 'KEMASAN'])) }}" 
-           style="text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 6px; font-size: 0.825rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.45rem; transition: all 0.15s; {{ $kategori === 'KEMASAN' ? 'background: #0f172a; color: #ffffff;' : 'background: transparent; color: #475569;' }}">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: #6366f1; display: inline-block;"></span>
-            <span>Kemasan &amp; Dus</span>
-            <span style="font-size: 0.725rem; font-weight: 700; font-family: monospace; padding: 0.1rem 0.45rem; border-radius: 9999px; {{ $kategori === 'KEMASAN' ? 'background: rgba(255,255,255,0.2); color: #ffffff;' : 'background: #eef2ff; color: #4338ca;' }}">
-                {{ number_format($ringkasan['kemasan_qty'] ?? 0, 0, ',', '.') }} unit
-            </span>
-        </a>
-    </div>
-
-    @if (!empty($kategori))
-        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => null])) }}" 
-           style="font-size: 0.8rem; font-weight: 600; color: #64748b; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.65rem; border-radius: 6px; background: #f1f5f9; border: 1px solid #e2e8f0;">
-            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            <span>Reset Kategori</span>
-        </a>
-    @endif
-</div>
-
-{{-- WADAH TABEL UTAMA (PERSIS FORMAT CARD PO & BARANG MASUK) --}}
-<div class="card" style="border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden;">
-    
-    {{-- BARIS 1: PERSPEKTIF VIEW SWITCHER & TOTAL HASIL --}}
-    <div style="background: #ffffff; padding: 0.75rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-        {{-- View Switcher Tab --}}
-        <div style="display: inline-flex; background: #f1f5f9; padding: 0.2rem; border-radius: 6px; border: 1px solid #e2e8f0;">
-            <a href="{{ route('gudang.pemakaian.index', array_merge(request()->query(), ['view' => 'header'])) }}" 
-               style="text-decoration: none; padding: 0.35rem 0.85rem; border-radius: 4px; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; background: {{ ($viewType !== 'item') ? '#ffffff' : 'transparent' }}; color: {{ ($viewType !== 'item') ? '#0f172a' : '#64748b' }}; box-shadow: {{ ($viewType !== 'item') ? '0 1px 2px rgba(0,0,0,0.06)' : 'none' }};">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                Daftar Dokumen (Standar PO)
-            </a>
-            <a href="{{ route('gudang.pemakaian.index', array_merge(request()->query(), ['view' => 'item'])) }}" 
-               style="text-decoration: none; padding: 0.35rem 0.85rem; border-radius: 4px; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; background: {{ $viewType === 'item' ? '#ffffff' : 'transparent' }}; color: {{ $viewType === 'item' ? '#0f172a' : '#64748b' }}; box-shadow: {{ $viewType === 'item' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none' }};">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 4h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                Buku Rekap Bahan (Excel Grid)
-            </a>
+                <span class="pk-metric-unit">Rincian</span>
+            </div>
+            <div class="pk-metric-footer">
+                {{ number_format($ringkasan['singkong_qty'] ?? 0, 0, ',', '.') }} kg singkong &bull; {{ number_format(($ringkasan['bumbu_qty'] ?? 0) + ($ringkasan['minyak_qty'] ?? 0), 0, ',', '.') }} kg penolong
+            </div>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: #64748b;">
-            <span>Total Hasil:</span>
-            <strong style="color: #0f172a; font-family: monospace; font-size: 0.95rem;">{{ $dataList->total() }}</strong>
-            <span>{{ $viewType === 'item' ? 'baris data' : 'dokumen' }}</span>
+        {{-- Card 4: Proses Produksi --}}
+        <div class="pk-metric-card">
+            <div class="pk-metric-top">
+                <div class="pk-metric-header-left">
+                    <span class="pk-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                    </span>
+                    <span class="pk-metric-label">Proses Produksi</span>
+                </div>
+                <span class="pk-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="pk-metric-value">
+                {{ number_format($kpiCounts['draft'] ?? 0) }}
+                <span class="pk-metric-unit">Dokumen</span>
+            </div>
+            <div class="pk-metric-footer">
+                {{ number_format($kpiCounts['posted'] ?? 0) }} dokumen telah selesai produksi
+            </div>
         </div>
     </div>
 
-    {{-- BARIS 2: TOOLBAR FILTER LENGKAP & TERPADU (SELALU TERBUKA TANPA TOGGLE RAHASIA) --}}
-    <div style="background: #f8fafc; padding: 0.75rem 1.25rem; border-bottom: 1px solid #e2e8f0;">
-        <form action="{{ route('gudang.pemakaian.index') }}" method="GET" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-            <input type="hidden" name="view" value="{{ $viewType }}">
-            <input type="hidden" name="kategori" value="{{ $kategori ?? '' }}">
-            
-            {{-- 1. Input Pencarian --}}
-            <div style="flex: 1 1 220px; min-width: 180px;">
-                <input type="text" name="search" value="{{ $search ?? '' }}" 
-                       placeholder="Cari No Dokumen, batch, SPK, bahan..." 
-                       class="form-control" 
-                       style="padding: 0.45rem 0.75rem; font-size: 0.85rem; width: 100%;">
+    {{-- 3. MAIN DATA CARD (TABS, FILTERS, TABLE, PAGINATION) --}}
+    <div class="pk-main-card">
+        <div class="pk-control-bar">
+
+            {{-- Baris 1: Kategori Pills & View Switcher --}}
+            <div class="pk-tabs-row">
+                <div class="pk-status-pills">
+                    <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => null])) }}"
+                       class="pk-status-tab {{ empty($kategori) ? 'active' : '' }}">
+                        <span>Semua Bahan</span>
+                        <span class="badge-count">{{ number_format($ringkasan['total_item_count'] ?? 0) }}</span>
+                    </a>
+
+                    <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => 'BAHAN_BAKU'])) }}"
+                       class="pk-status-tab {{ $kategori === 'BAHAN_BAKU' ? 'active' : '' }}">
+                        <span class="pk-cat-dot is-amber"></span>
+                        <span>Bahan Baku (Singkong)</span>
+                        <span class="badge-count">{{ number_format($ringkasan['singkong_qty'] ?? 0, 0, ',', '.') }} kg</span>
+                    </a>
+
+                    <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => 'BAHAN_PENOLONG'])) }}"
+                       class="pk-status-tab {{ $kategori === 'BAHAN_PENOLONG' ? 'active' : '' }}">
+                        <span class="pk-cat-dot is-emerald"></span>
+                        <span>Bahan Penolong &amp; Bumbu</span>
+                        <span class="badge-count">{{ number_format(($ringkasan['bumbu_qty'] ?? 0) + ($ringkasan['minyak_qty'] ?? 0), 0, ',', '.') }} kg</span>
+                    </a>
+
+                    <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('kategori', 'page'), ['kategori' => 'KEMASAN'])) }}"
+                       class="pk-status-tab {{ $kategori === 'KEMASAN' ? 'active' : '' }}">
+                        <span class="pk-cat-dot is-slate"></span>
+                        <span>Kemasan &amp; Dus</span>
+                        <span class="badge-count">{{ number_format($ringkasan['kemasan_qty'] ?? 0, 0, ',', '.') }} unit</span>
+                    </a>
+                </div>
+
+                <div class="pk-view-controls">
+                    <div class="pk-view-switcher">
+                        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->query(), ['view' => 'header'])) }}"
+                           class="pk-view-btn {{ ($viewType !== 'item') ? 'active' : '' }}">
+                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span>Daftar Dokumen</span>
+                        </a>
+                        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->query(), ['view' => 'item'])) }}"
+                           class="pk-view-btn {{ $viewType === 'item' ? 'active' : '' }}">
+                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 4h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            <span>Buku Rekap Bahan</span>
+                        </a>
+                    </div>
+                </div>
             </div>
 
-            {{-- 2. Dropdown Gudang --}}
-            <div style="flex: 0 1 165px; min-width: 140px;">
-                <select name="gudang_id" class="form-control" style="padding: 0.45rem 0.75rem; font-size: 0.85rem; width: 100%;" onchange="this.form.submit()">
-                    <option value="">-- Semua Gudang --</option>
+            {{-- Baris 2: Filter Form --}}
+            <form action="{{ route('gudang.pemakaian.index') }}" method="GET" class="pk-filter-form">
+                <input type="hidden" name="view" value="{{ $viewType }}">
+                <input type="hidden" name="kategori" value="{{ $kategori ?? '' }}">
+
+                <div class="pk-search-wrapper">
+                    <span class="pk-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </span>
+                    <input type="text"
+                           name="search"
+                           value="{{ $search ?? '' }}"
+                           placeholder="Cari No. Dokumen, Batch, SPK, atau Nama Bahan..."
+                           class="pk-search-input">
+                </div>
+
+                <div class="pk-date-range-group">
+                    <input type="date"
+                           name="start_date"
+                           value="{{ $startDate ?? '' }}"
+                           title="Dari Tanggal"
+                           aria-label="Dari Tanggal"
+                           class="pk-date-input">
+                    <span class="pk-date-sep">s/d</span>
+                    <input type="date"
+                           name="end_date"
+                           value="{{ $endDate ?? '' }}"
+                           title="Sampai Tanggal"
+                           aria-label="Sampai Tanggal"
+                           class="pk-date-input">
+                </div>
+
+                <select name="gudang_id" class="pk-select-control" onchange="this.form.submit()">
+                    <option value="">Semua Gudang</option>
                     @foreach ($gudangList as $gdg)
                         <option value="{{ $gdg->gudang_id }}" {{ ($gudangId == $gdg->gudang_id) ? 'selected' : '' }}>
                             {{ $gdg->display_name }}
                         </option>
                     @endforeach
                 </select>
-            </div>
 
-            {{-- 3. Dropdown Lini Tujuan --}}
-            <div style="flex: 0 1 180px; min-width: 150px;">
-                <select name="tujuan" class="form-control" style="padding: 0.45rem 0.75rem; font-size: 0.85rem; width: 100%;" onchange="this.form.submit()">
-                    <option value="">-- Semua Lini Tujuan --</option>
+                <select name="tujuan" class="pk-select-control" onchange="this.form.submit()">
+                    <option value="">Semua Lini Tujuan</option>
                     @foreach ($tujuanOptions as $opt)
                         <option value="{{ $opt }}" {{ ($tujuan === $opt) ? 'selected' : '' }}>
                             {{ $opt }}
                         </option>
                     @endforeach
                 </select>
-            </div>
 
-            {{-- 4. Kapsul Rentang Tanggal Periode (Selalu Terbuka Rapi & Elegan) --}}
-            <div style="display: inline-flex; align-items: center; gap: 0.35rem; background: {{ (!empty($startDate) || !empty($endDate)) ? '#f0f9ff' : '#ffffff' }}; border: 1px solid {{ (!empty($startDate) || !empty($endDate)) ? '#0284c7' : '#cbd5e1' }}; border-radius: 6px; padding: 0.2rem 0.6rem; height: 35px; box-sizing: border-box;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: {{ (!empty($startDate) || !empty($endDate)) ? '#0284c7' : '#64748b' }}; flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                <input type="date" name="start_date" value="{{ $startDate ?? '' }}" title="Dari Tanggal" 
-                       style="border: none; background: transparent; font-size: 0.825rem; padding: 0; color: #0f172a; outline: none; width: 110px;">
-                <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">s/d</span>
-                <input type="date" name="end_date" value="{{ $endDate ?? '' }}" title="Sampai Tanggal" 
-                       style="border: none; background: transparent; font-size: 0.825rem; padding: 0; color: #0f172a; outline: none; width: 110px;">
-            </div>
+                <button type="submit" class="btn-pk-filter">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    <span>Filter</span>
+                </button>
 
-            {{-- 5. Tombol Aksi Filter & Reset --}}
-            <button type="submit" class="btn btn-primary btn-sm" style="padding: 0.45rem 0.95rem; font-size: 0.825rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
-                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-                <span>Filter</span>
-            </button>
+                @if(!empty($search) || !empty($gudangId) || !empty($tujuan) || !empty($kategori) || !empty($startDate) || !empty($endDate))
+                    <a href="{{ route('gudang.pemakaian.index', ['view' => $viewType]) }}" class="btn-pk-reset" title="Hapus Semua Filter">
+                        Reset
+                    </a>
+                @endif
 
-            @if(!empty($search) || !empty($gudangId) || !empty($tujuan) || !empty($kategori) || !empty($startDate) || !empty($endDate))
-                <a href="{{ route('gudang.pemakaian.index', ['view' => $viewType]) }}" class="btn btn-secondary btn-sm" title="Hapus Semua Filter" style="padding: 0.45rem 0.75rem; font-size: 0.825rem;">
-                    Reset
-                </a>
-            @endif
-        </form>
-    </div>
+                <div class="pk-total-badge">
+                    Total: <strong>{{ $dataList->total() }}</strong> {{ $viewType === 'item' ? 'baris' : 'dokumen' }}
+                </div>
+            </form>
+        </div>
 
-    @if ($viewType === 'item')
-        {{-- VIEW 1: BUKU REKAP BAHAN KELUAR (EXCEL GRID COMPREHENSIVE YANG DISUKAI OPERATOR) --}}
-        <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse;">
-                <thead>
-                    <tr>
-                        <th style="width: 45px; text-align: center;">No</th>
-                        <th style="min-width: 140px;">Tgl &amp; No. Dokumen</th>
-                        <th style="min-width: 180px;">Gudang &amp; Tujuan / SPK</th>
-                        <th style="min-width: 190px;">Bahan Keluar</th>
-                        <th style="min-width: 130px;">No. Batch (FIFO)</th>
-                        <th style="min-width: 110px; text-align: right;">Qty Keluar</th>
-                        <th style="min-width: 120px; text-align: right;">Sisa Barang</th>
-                        <th style="min-width: 120px; text-align: center;">Status Dokumen</th>
-                        <th style="width: 110px; text-align: right;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($dataList as $index => $row)
-                        <tr style="border-bottom: 1px solid #f1f5f9;">
-                            <td style="text-align: center; color: #64748b; font-size: 0.85rem;">
-                                {{ $dataList->firstItem() + $index }}
-                            </td>
-                            <td>
-                                <div style="font-weight: 600; color: #334155; font-size: 0.85rem;">
-                                    {{ \Carbon\Carbon::parse($row->header?->pakai_tgl)->format('d/m/Y') }}
-                                </div>
-                                <a href="{{ route('gudang.pemakaian.show', $row->header?->pakai_id) }}" style="font-size: 0.85rem; font-weight: 700; color: #dc2626; text-decoration: none;">
-                                    {{ $row->header?->pakai_no ?? '-' }}
-                                </a>
-                                @if(($row->header?->status_st ?? 'POSTED') === 'DRAFT')
-                                    <span class="badge" style="background: #fef3c7; color: #92400e; font-size: 0.675rem; padding: 0.1rem 0.35rem; font-weight: 700; border: 1px solid #fde68a; margin-left: 0.25rem;">PROSES</span>
-                                @endif
-                                @if($row->header?->is_ada_koreksi)
-                                    <span class="badge" style="background: #fffbeb; color: #b45309; font-size: 0.675rem; padding: 0.1rem 0.35rem; font-weight: 700; border: 1px solid #fde68a; margin-left: 0.25rem;" title="Data telah dikoreksi verifikator">Koreksi</span>
-                                @endif
-                            </td>
-                            <td>
-                                <div style="font-weight: 600; color: #0f172a; font-size: 0.85rem;">
-                                    {{ $row->header?->gudang?->gudang_nm ?? '-' }}
-                                </div>
-                                @php
-                                    $rowPabrik = !empty($row->header?->lokasi_pabrik) ? strtoupper($row->header?->lokasi_pabrik) : (str_contains(strtoupper($row->header?->pakai_no ?? ''), 'BMB') ? 'BMB' : (str_contains(strtoupper($row->header?->pakai_no ?? ''), 'MFI') ? 'MFI' : null));
-                                @endphp
-                                <div style="margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                                    <div style="display: flex; gap: 0.35rem; align-items: center;">
-                                        @if($rowPabrik === 'BMB')
-                                            <span style="font-size: 0.65rem; font-weight: 800; background: #faf5ff; color: #7e22ce; border: 1px solid #f3e8ff; padding: 1px 5px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
-                                        @elseif($rowPabrik === 'MFI')
-                                            <span style="font-size: 0.65rem; font-weight: 800; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 1px 5px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
+        @if ($viewType === 'item')
+            {{-- VIEW 1: BUKU REKAP BAHAN KELUAR --}}
+            <div class="pk-table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="col-center" style="width: 42px;">No</th>
+                            <th>Tgl &amp; No. Dokumen</th>
+                            <th>Gudang &amp; Tujuan / SPK</th>
+                            <th>Bahan Keluar</th>
+                            <th>No. Batch (FIFO)</th>
+                            <th class="col-right">Qty Keluar</th>
+                            <th class="col-right">Sisa Barang</th>
+                            <th class="col-center">Status</th>
+                            <th class="col-right" style="width: 95px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($dataList as $index => $row)
+                            <tr>
+                                <td class="col-center" style="color: #64748b;">
+                                    {{ $dataList->firstItem() + $index }}
+                                </td>
+                                <td>
+                                    <div class="pk-table-date">
+                                        {{ \Carbon\Carbon::parse($row->header?->pakai_tgl)->format('d/m/Y') }}
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; margin-top: 2px;">
+                                        <a href="{{ route('gudang.pemakaian.show', $row->header?->pakai_id) }}" class="pk-table-no">
+                                            {{ $row->header?->pakai_no ?? '-' }}
+                                        </a>
+                                        @if(($row->header?->status_st ?? 'POSTED') === 'DRAFT')
+                                            <span class="pk-pill-tag is-koreksi">PROSES</span>
                                         @endif
-                                        <span class="badge" style="background: #fee2e2; color: #991b1b; font-weight: 700; font-size: 0.725rem; display: inline-block;">
+                                        @if($row->header?->is_ada_koreksi)
+                                            <span class="pk-pill-tag is-koreksi" title="Data telah dikoreksi verifikator">Koreksi</span>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="pk-entity-name">{{ $row->header?->gudang?->gudang_nm ?? '-' }}</span>
+                                    @php
+                                        $rowPabrik = !empty($row->header?->lokasi_pabrik) ? strtoupper($row->header?->lokasi_pabrik) : (str_contains(strtoupper($row->header?->pakai_no ?? ''), 'BMB') ? 'BMB' : (str_contains(strtoupper($row->header?->pakai_no ?? ''), 'MFI') ? 'MFI' : null));
+                                    @endphp
+                                    <div style="margin-top: 3px; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;">
+                                        @if($rowPabrik === 'BMB')
+                                            <span class="pk-pill-tag is-pabrik" title="CV Bahtera Mandiri Bersama">BMB</span>
+                                        @elseif($rowPabrik === 'MFI')
+                                            <span class="pk-pill-tag is-pabrik" title="PT Mirasa Food Industry">MFI</span>
+                                        @endif
+                                        <span class="pk-pill-tag is-tujuan">
                                             {{ $row->keterangan_txt ?? ($row->header?->tujuan_pemakaian ?? '-') }}
                                         </span>
+                                        @if($row->header?->gudangTujuan)
+                                            <span class="pk-pill-tag" title="Gudang Tujuan Produksi: {{ $row->header->gudangTujuan->gudang_nm }}">
+                                                {{ $row->header->gudangTujuan->gudang_nm }}
+                                            </span>
+                                        @endif
                                     </div>
-                                    @if($row->header?->gudangTujuan)
-                                        <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; font-size: 0.7rem; display: inline-block;" title="Gudang Tujuan Produksi: {{ $row->header->gudangTujuan->gudang_nm }}">
-                                            {{ $row->header->gudangTujuan->gudang_nm }}
+                                </td>
+                                <td>
+                                    <span class="pk-entity-name">{{ $row->barang?->barang_nm ?? '-' }}</span>
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 2px; flex-wrap: wrap;">
+                                        <span class="pk-code-mono">{{ $row->barang?->barang_cd ?? '-' }}</span>
+                                        <span class="pk-pill-tag">
+                                            {{ $row->barang?->jenisBarang?->jenis_barang_nm ?? ($row->barang?->jenisBarang?->jenis_barang_cd ?? '-') }}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;">
+                                        <span class="pk-batch-chip">{{ $row->batch_no }}</span>
+                                        @if(!empty($row->grade_cd))
+                                            @php
+                                                $gDot = ($row->grade_cd === 'A') ? 'is-a' : (($row->grade_cd === 'B') ? 'is-b' : 'is-c');
+                                            @endphp
+                                            <span class="pk-grade-pill">
+                                                <span class="pk-grade-dot {{ $gDot }}"></span>
+                                                <span>Grade {{ $row->grade_cd }}</span>
+                                            </span>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="col-right">
+                                    <span class="pk-qty-value">{{ number_format((float) $row->qty_keluar, 2, ',', '.') }}</span>
+                                    <span class="pk-qty-unit">{{ $row->barang?->satuanDasar?->satuan_nm ?? '-' }}</span>
+                                </td>
+                                <td class="col-right">
+                                    <span class="pk-qty-value {{ ($row->sisa_gudang_qty ?? 0) > 0 ? 'is-positive' : 'is-zero' }}">
+                                        {{ number_format((float) ($row->sisa_gudang_qty ?? 0), 2, ',', '.') }}
+                                    </span>
+                                    <span class="pk-qty-unit">{{ $row->barang?->satuanDasar?->satuan_nm ?? '-' }}</span>
+                                    @if(!empty($row->batch_no) && isset($row->sisa_batch_qty))
+                                        <div class="pk-table-subtext">
+                                            Batch: {{ number_format((float) $row->sisa_batch_qty, 2, ',', '.') }}
+                                        </div>
+                                    @endif
+                                </td>
+                                <td class="col-center">
+                                    @if(($row->header?->status_st ?? 'POSTED') === 'DRAFT')
+                                        <span class="pk-status-indicator pk-status-proses">
+                                            <span class="pk-status-dot"></span>
+                                            <span>PROSES</span>
+                                        </span>
+                                    @else
+                                        <span class="pk-status-indicator pk-status-selesai">
+                                            <span class="pk-status-dot"></span>
+                                            <span>SELESAI</span>
                                         </span>
                                     @endif
-                                </div>
-                            </td>
-                            <td>
-                                <strong style="color: #0f172a; font-size: 0.875rem;">
-                                    {{ $row->barang?->barang_nm ?? '-' }}
-                                </strong>
-                                <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.2rem;">
-                                    <span style="font-family: monospace; font-size: 0.75rem; color: #64748b;">
-                                        {{ $row->barang?->barang_cd ?? '-' }}
-                                    </span>
-                                    <span class="badge" style="background: #f1f5f9; color: #475569; font-size: 0.7rem; padding: 0.1rem 0.35rem;">
-                                        {{ $row->barang?->jenisBarang?->jenis_barang_nm ?? ($row->barang?->jenisBarang?->jenis_barang_cd ?? '-') }}
-                                    </span>
-                                </div>
-                            </td>
-                            <td>
-                                <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                                    <span style="font-family: monospace; font-size: 0.825rem; background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; padding: 0.2rem 0.45rem; border-radius: 4px; font-weight: 700; display: inline-block;">
-                                        {{ $row->batch_no }}
-                                    </span>
-                                    @if(!empty($row->grade_cd))
-                                        @php
-                                            $gColor = ($row->grade_cd === 'A') ? '#059669' : (($row->grade_cd === 'B') ? '#d97706' : '#dc2626');
-                                            $gBg = ($row->grade_cd === 'A') ? '#ecfdf5' : (($row->grade_cd === 'B') ? '#fffbeb' : '#fef2f2');
-                                            $gBorder = ($row->grade_cd === 'A') ? '#a7f3d0' : (($row->grade_cd === 'B') ? '#fde68a' : '#fecaca');
-                                        @endphp
-                                        <span style="font-size: 0.7rem; font-weight: 700; color: {{ $gColor }}; background: {{ $gBg }}; border: 1px solid {{ $gBorder }}; padding: 0.1rem 0.35rem; border-radius: 4px;">
-                                            Grade {{ $row->grade_cd }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </td>
-                            <td style="text-align: right;">
-                                <span style="font-weight: 700; color: #dc2626; font-size: 0.95rem;">
-                                    {{ number_format((float) $row->qty_keluar, 2, ',', '.') }}
-                                </span>
-                                <span style="font-size: 0.8rem; color: #64748b; margin-left: 0.2rem;">
-                                    {{ $row->barang?->satuanDasar?->satuan_nm ?? '-' }}
-                                </span>
-                            </td>
-                            <td style="text-align: right;">
-                                <span style="font-weight: 700; color: {{ ($row->sisa_gudang_qty ?? 0) > 0 ? '#059669' : '#dc2626' }}; font-size: 0.95rem;">
-                                    {{ number_format((float) ($row->sisa_gudang_qty ?? 0), 2, ',', '.') }}
-                                </span>
-                                <span style="font-size: 0.8rem; color: #64748b; margin-left: 0.2rem;">
-                                    {{ $row->barang?->satuanDasar?->satuan_nm ?? '-' }}
-                                </span>
-                                @if(!empty($row->batch_no) && isset($row->sisa_batch_qty))
-                                    <div style="font-size: 0.725rem; color: #64748b; margin-top: 0.15rem;">
-                                        Batch: {{ number_format((float) $row->sisa_batch_qty, 2, ',', '.') }}
-                                    </div>
-                                @endif
-                            </td>
-                            <td style="text-align: center;">
-                                @if(($row->header?->status_st ?? 'POSTED') === 'DRAFT')
-                                    <span class="badge" style="background: #fef3c7; color: #92400e; font-weight: 700; border: 1.5px solid #fde68a; font-size: 0.725rem; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                        PROSES
-                                    </span>
-                                @else
-                                    <span class="badge" style="background: #ecfdf5; color: #065f46; font-weight: 700; border: 1.5px solid #a7f3d0; font-size: 0.725rem; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                        <span>✓</span> SELESAI
-                                    </span>
-                                @endif
-                            </td>
-                            <td style="text-align: right; position: relative;">
-                                @php $rowMenuId = 'dropdown-pakai-item-' . $row->pakai_dtl_id; @endphp
-                                <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $rowMenuId }}')">
-                                    <span>Aksi</span>
-                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-                                <div id="{{ $rowMenuId }}" class="action-dropdown-menu">
-                                    <a href="{{ route('gudang.pemakaian.show', $row->header?->pakai_id) }}" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        <span>Lihat Detail BPPB</span>
-                                    </a>
-                                    <a href="{{ route('gudang.pemakaian.export-pdf', $row->header?->pakai_id) }}" target="_blank" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        <span>Cetak BPPB (PDF)</span>
-                                    </a>
-                                    @if(Auth::user()?->canEditPemakaian() && ($row->header?->status_st ?? 'POSTED') === 'DRAFT')
-                                        <a href="{{ route('gudang.pemakaian.edit', $row->header?->pakai_id) }}" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                            <span>Edit Dokumen</span>
+                                </td>
+                                <td class="col-right" style="position: relative;">
+                                    @php $rowMenuId = 'dropdown-pakai-item-' . $row->pakai_dtl_id; @endphp
+                                    <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $rowMenuId }}')">
+                                        <span>Aksi</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div id="{{ $rowMenuId }}" class="action-dropdown-menu">
+                                        <a href="{{ route('gudang.pemakaian.show', $row->header?->pakai_id) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            <span>Lihat Detail BPPB</span>
                                         </a>
-                                    @endif
-                                    @if(Auth::user()?->canDeletePemakaian() && ($row->header?->status_st ?? 'POSTED') === 'DRAFT')
-                                        <div class="action-dropdown-divider"></div>
-                                        <button type="button" class="action-dropdown-item danger-item" onclick="openDeletePemakaianModal({{ $row->header?->pakai_id }}, '{{ $row->header?->pakai_no }}', '{{ addslashes($row->header?->tujuan_pemakaian ?? '') }}')">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            <span>Hapus Dokumen</span>
-                                        </button>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
+                                        <a href="{{ route('gudang.pemakaian.export-pdf', $row->header?->pakai_id) }}" target="_blank" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                            <span>Cetak BPPB (PDF)</span>
+                                        </a>
+                                        @if(Auth::user()?->canEditPemakaian() && ($row->header?->status_st ?? 'POSTED') === 'DRAFT')
+                                            <a href="{{ route('gudang.pemakaian.edit', $row->header?->pakai_id) }}" class="action-dropdown-item">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                                <span>Edit Dokumen</span>
+                                            </a>
+                                        @endif
+                                        @if(Auth::user()?->canDeletePemakaian() && ($row->header?->status_st ?? 'POSTED') === 'DRAFT')
+                                            <div class="action-dropdown-divider"></div>
+                                            <button type="button" class="action-dropdown-item danger-item" onclick="openDeletePemakaianModal({{ $row->header?->pakai_id }}, '{{ $row->header?->pakai_no }}', '{{ addslashes($row->header?->tujuan_pemakaian ?? '') }}')">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                <span>Hapus Dokumen</span>
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="9" class="pk-empty-cell">
+                                    Belum ada riwayat transaksi pengeluaran barang. Klik tombol <strong>Catat Pemakaian Bahan</strong> di atas.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        @else
+            {{-- VIEW 2: DAFTAR DOKUMEN PENGELUARAN (STANDAR PO PEMBELIAN) --}}
+            <div class="pk-table-scroll">
+                <table>
+                    <thead>
                         <tr>
-                            <td colspan="9" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                                Belum ada riwayat transaksi pengeluaran barang. Klik tombol <strong>"+ Catat Pemakaian Bahan"</strong> di atas.
-                            </td>
+                            <th class="col-center" style="width: 42px;">No</th>
+                            <th>Nomor Pengeluaran (BPPB)</th>
+                            <th>Tanggal Keluar</th>
+                            <th>Gudang Asal</th>
+                            <th>Tujuan Pemakaian / SPK</th>
+                            <th class="col-center">Status Dokumen</th>
+                            <th class="col-right">Total Fisik Keluar</th>
+                            <th class="col-right" style="width: 95px;">Aksi</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    @else
-        {{-- VIEW 2: DAFTAR DOKUMEN PENGELUARAN (STANDAR PO PEMBELIAN - 1 BARIS PER BPPB DENGAN EXPANDABLE ITEMS) --}}
-        <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse;">
-                <thead>
-                    <tr>
-                        <th style="width: 45px; text-align: center;">No</th>
-                        <th style="min-width: 220px;">Nomor Pengeluaran (BPPB)</th>
-                        <th style="min-width: 120px;">Tanggal Keluar</th>
-                        <th style="min-width: 160px;">Gudang Asal</th>
-                        <th style="min-width: 190px;">Tujuan Pemakaian / SPK</th>
-                        <th style="min-width: 150px; text-align: center;">Status Dokumen</th>
-                        <th style="min-width: 140px; text-align: right;">Total Fisik Keluar</th>
-                        <th style="width: 110px; text-align: right;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($dataList as $index => $hdr)
-                        @php
-                            $sumQty = (float) $hdr->details->sum('qty_keluar');
-                            $satuanFirst = $hdr->details->first()?->barang?->satuanDasar?->satuan_nm ?? 'Kg';
-                            $sumNilai = (float) $hdr->details->reduce(function($carry, $item) {
-                                return $carry + ((float) $item->qty_keluar * (float) $item->harga_satuan);
-                            }, 0);
-                        @endphp
-                        <tr style="border-bottom: 1px solid #f1f5f9;">
-                            <td style="text-align: center; color: #64748b; font-size: 0.85rem;">
-                                {{ $dataList->firstItem() + $index }}
-                            </td>
-                            <td>
-                                <div>
+                    </thead>
+                    <tbody>
+                        @forelse ($dataList as $index => $hdr)
+                            @php
+                                $sumQty = (float) $hdr->details->sum('qty_keluar');
+                                $satuanFirst = $hdr->details->first()?->barang?->satuanDasar?->satuan_nm ?? 'Kg';
+                            @endphp
+                            <tr>
+                                <td class="col-center" style="color: #64748b;">
+                                    {{ $dataList->firstItem() + $index }}
+                                </td>
+                                <td>
                                     <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                                        <a href="javascript:void(0)" 
-                                           onclick="openPakaiDetailModal({{ $hdr->pakai_id }})" 
-                                           style="font-weight: 700; color: #dc2626; text-decoration: none; font-size: 0.9rem;"
+                                        <a href="javascript:void(0)"
+                                           onclick="openPakaiDetailModal({{ $hdr->pakai_id }})"
+                                           class="pk-table-no"
                                            title="Klik untuk membuka popup detail dokumen BPPB">
                                             {{ $hdr->pakai_no }}
                                         </a>
                                         @if($hdr->is_ada_koreksi)
-                                            <span class="badge" style="background: #fffbeb; color: #b45309; border: 1.5px solid #fde68a; font-size: 0.675rem; font-weight: 700; padding: 1px 5px; border-radius: 4px;" title="Dokumen ini telah disesuaikan">
-                                                Ada Koreksi
+                                            <span class="pk-pill-tag is-koreksi" title="Dokumen ini telah disesuaikan">Ada Koreksi</span>
+                                        @endif
+                                    </div>
+                                    <span class="pk-table-subtext" style="display: block; margin-top: 2px;">
+                                        {{ $hdr->details->count() }} item bahan fisik
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="pk-table-date">
+                                        {{ \Carbon\Carbon::parse($hdr->pakai_tgl)->format('d/m/Y') }}
+                                    </div>
+                                    @if(!empty($hdr->created_dt))
+                                        <span class="pk-table-subtext" style="display: block;">
+                                            {{ \Carbon\Carbon::parse($hdr->created_dt)->format('H:i') }} WIB
+                                        </span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="pk-entity-name">{{ $hdr->gudang?->gudang_nm ?? '-' }}</span>
+                                    <span class="pk-code-mono">{{ $hdr->gudang?->gudang_cd ?? '' }}</span>
+                                </td>
+                                <td>
+                                    @php
+                                        $hdrPabrik = !empty($hdr->lokasi_pabrik) ? strtoupper($hdr->lokasi_pabrik) : (str_contains(strtoupper($hdr->pakai_no), 'BMB') ? 'BMB' : (str_contains(strtoupper($hdr->pakai_no), 'MFI') ? 'MFI' : null));
+                                    @endphp
+                                    <div style="display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;">
+                                        @if($hdrPabrik === 'BMB')
+                                            <span class="pk-pill-tag is-pabrik" title="CV Bahtera Mandiri Bersama">BMB</span>
+                                        @elseif($hdrPabrik === 'MFI')
+                                            <span class="pk-pill-tag is-pabrik" title="PT Mirasa Food Industry">MFI</span>
+                                        @endif
+                                        <span class="pk-pill-tag is-tujuan">
+                                            {{ $hdr->tujuan_pemakaian }}
+                                        </span>
+                                        @if($hdr->gudangTujuan)
+                                            <span class="pk-pill-tag" title="Gudang Tujuan Produksi: {{ $hdr->gudangTujuan->gudang_nm }}">
+                                                {{ $hdr->gudangTujuan->gudang_nm }}
                                             </span>
                                         @endif
                                     </div>
-                                    <small style="display: block; font-size: 0.725rem; color: #64748b; margin-top: 2px;">
-                                        {{ $hdr->details->count() }} item bahan fisik
-                                    </small>
-                                </div>
-                            </td>
-                            <td>
-                                <div style="font-weight: 600; color: #334155; font-size: 0.85rem;">
-                                    {{ \Carbon\Carbon::parse($hdr->pakai_tgl)->format('d/m/Y') }}
-                                </div>
-                                @if(!empty($hdr->created_dt))
-                                    <small style="display: block; font-size: 0.725rem; color: #64748b;">
-                                        {{ \Carbon\Carbon::parse($hdr->created_dt)->format('H:i') }} WIB
-                                    </small>
-                                @endif
-                            </td>
-                            <td>
-                                <strong style="color: #0f172a; font-size: 0.85rem; display: block;">{{ $hdr->gudang?->gudang_nm ?? '-' }}</strong>
-                                <small style="color: #64748b; font-size: 0.725rem;">{{ $hdr->gudang?->gudang_cd ?? '' }}</small>
-                            </td>
-                            <td>
-                                @php
-                                    $hdrPabrik = !empty($hdr->lokasi_pabrik) ? strtoupper($hdr->lokasi_pabrik) : (str_contains(strtoupper($hdr->pakai_no), 'BMB') ? 'BMB' : (str_contains(strtoupper($hdr->pakai_no), 'MFI') ? 'MFI' : null));
-                                @endphp
-                                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                                    <div style="display: flex; gap: 0.35rem; align-items: center;">
-                                        @if($hdrPabrik === 'BMB')
-                                            <span style="font-size: 0.65rem; font-weight: 800; background: #faf5ff; color: #7e22ce; border: 1px solid #f3e8ff; padding: 1px 5px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
-                                        @elseif($hdrPabrik === 'MFI')
-                                            <span style="font-size: 0.65rem; font-weight: 800; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 1px 5px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
+                                    @if(!empty($hdr->catatan_txt))
+                                        <span class="pk-table-subtext-truncate" title="{{ $hdr->catatan_txt }}">
+                                            Memo: {{ $hdr->catatan_txt }}
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="col-center" style="white-space: nowrap;">
+                                    @php
+                                        $sb = $hdr->status_badge;
+                                        $isDone = $hdr->isSelesaiProduksi();
+                                    @endphp
+                                    <span class="pk-status-indicator {{ $isDone ? 'pk-status-selesai' : 'pk-status-proses' }}">
+                                        <span class="pk-status-dot"></span>
+                                        <span>{{ $sb['label'] }}</span>
+                                    </span>
+                                    <span class="pk-table-subtext" style="display: block; margin-top: 2px;">
+                                        @if(!$isDone)
+                                            {{ $hdr->isPackagingTujuan() ? 'Bahan di Ruang Kemas' : 'Bahan di Lantai Kerja' }}
+                                        @else
+                                            Output Tercatat
                                         @endif
-                                        <span class="badge" style="background: #fee2e2; color: #991b1b; font-weight: 700; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
-                                            {{ $hdr->tujuan_pemakaian }}
-                                        </span>
-                                    </div>
-                                    @if($hdr->gudangTujuan)
-                                        <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; font-size: 0.725rem; padding: 0.15rem 0.45rem; border-radius: 4px; display: inline-block;" title="Gudang Tujuan Produksi: {{ $hdr->gudangTujuan->gudang_nm }}">
-                                            {{ $hdr->gudangTujuan->gudang_nm }}
-                                        </span>
-                                    @endif
-                                </div>
-                                @if(!empty($hdr->catatan_txt))
-                                    <small style="display: block; font-size: 0.725rem; color: #64748b; margin-top: 3px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ $hdr->catatan_txt }}">
-                                        Memo: {{ $hdr->catatan_txt }}
-                                    </small>
-                                @endif
-                            </td>
-                            <td style="text-align: center; white-space: nowrap;">
-                                @php $sb = $hdr->status_badge; @endphp
-                                <span class="badge" style="background: {{ $sb['bg'] }}; color: {{ $sb['color'] }}; font-weight: 700; border: 1.5px solid {{ $sb['border'] }}; font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap;">
-                                    <span>{{ $sb['icon'] }}</span><span>{{ $sb['label'] }}</span>
-                                </span>
-                                @if(!$hdr->isSelesaiProduksi())
-                                    <small style="display: block; font-size: 0.7rem; color: {{ $sb['color'] }}; margin-top: 2px; opacity: 0.85;">{{ $hdr->isPackagingTujuan() ? 'Bahan di Ruang Kemas' : 'Bahan di Lantai Kerja' }}</small>
-                                @else
-                                    <small style="display: block; font-size: 0.7rem; color: {{ $sb['color'] }}; margin-top: 2px; opacity: 0.85;">Output Tercatat</small>
-                                @endif
-                            </td>
-                            <td style="text-align: right;">
-                                <div style="font-weight: 800; color: #dc2626; font-family: monospace; font-size: 1.05rem;">
-                                    {{ number_format($sumQty, 2, ',', '.') }} <span style="font-size: 0.775rem; color: #64748b; font-family: sans-serif;">{{ $satuanFirst }}</span>
-                                </div>
-                            </td>
-                            <td style="text-align: right; position: relative;">
-                                @php $hdrMenuId = 'dropdown-pakai-hdr-' . $hdr->pakai_id; @endphp
-                                <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $hdrMenuId }}')">
-                                    <span>Aksi</span>
-                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-                                <div id="{{ $hdrMenuId }}" class="action-dropdown-menu">
-                                    <button type="button" class="action-dropdown-item" onclick="openPakaiDetailModal({{ $hdr->pakai_id }})">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        <span>Lihat Detail BPPB (Popup)</span>
+                                    </span>
+                                </td>
+                                <td class="col-right">
+                                    <span class="pk-qty-value">{{ number_format($sumQty, 2, ',', '.') }}</span>
+                                    <span class="pk-qty-unit">{{ $satuanFirst }}</span>
+                                </td>
+                                <td class="col-right" style="position: relative;">
+                                    @php $hdrMenuId = 'dropdown-pakai-hdr-' . $hdr->pakai_id; @endphp
+                                    <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $hdrMenuId }}')">
+                                        <span>Aksi</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                     </button>
-                                    <a href="{{ route('gudang.pemakaian.show', $hdr->pakai_id) }}" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                                        <span>Buka Halaman Lengkap</span>
-                                    </a>
-                                    <a href="{{ route('gudang.pemakaian.export-pdf', $hdr->pakai_id) }}" target="_blank" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        <span>Cetak BPPB (PDF)</span>
-                                    </a>
-                                    @if(Auth::user()?->canEditPemakaian() && ($hdr->status_st ?? 'POSTED') === 'DRAFT')
-                                        <a href="{{ route('gudang.pemakaian.edit', $hdr->pakai_id) }}" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                            <span>Edit Dokumen</span>
-                                        </a>
-                                    @endif
-                                    @if(Auth::user()?->canDeletePemakaian() && ($hdr->status_st ?? 'POSTED') === 'DRAFT')
-                                        <div class="action-dropdown-divider"></div>
-                                        <button type="button" class="action-dropdown-item danger-item" onclick="openDeletePemakaianModal({{ $hdr->pakai_id }}, '{{ $hdr->pakai_no }}', '{{ addslashes($hdr->tujuan_pemakaian ?? '') }}')">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            <span>Hapus Dokumen</span>
+                                    <div id="{{ $hdrMenuId }}" class="action-dropdown-menu">
+                                        <button type="button" class="action-dropdown-item" onclick="openPakaiDetailModal({{ $hdr->pakai_id }})">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            <span>Lihat Detail BPPB (Popup)</span>
                                         </button>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                                Belum ada riwayat dokumen pengeluaran barang.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    @endif
-
-@if ($dataList->hasPages())
-        <div style="padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9;">
-            {{ $dataList->withQueryString()->links() }}
-        </div>
-    @endif
-</div>
-@endsection
-
-{{-- ════════════════════════════════════════════════════════ --}}
-{{--  MODAL IMPORT EXCEL PEMAKAIAN BAHAN                      --}}
-{{-- ════════════════════════════════════════════════════════ --}}
-<div id="modal-import-pemakaian" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.55); align-items:center; justify-content:center; padding:1rem;">
-    <div style="background:#fff; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,0.2); width:100%; max-width:520px; overflow:hidden;">
-
-        {{-- Header Modal --}}
-        <div style="background:#134e5e; padding:1rem 1.5rem; display:flex; justify-content:space-between; align-items:center;">
-            <div>
-                <div style="font-weight:700; font-size:1rem; color:#fff;">Import Pemakaian Bahan dari Excel</div>
-                <div style="font-size:0.8rem; color:#a5f3d8; margin-top:2px;">Upload file .xlsx sesuai template resmi ERP Mirasa</div>
+                                        <a href="{{ route('gudang.pemakaian.show', $hdr->pakai_id) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                            <span>Buka Halaman Lengkap</span>
+                                        </a>
+                                        <a href="{{ route('gudang.pemakaian.export-pdf', $hdr->pakai_id) }}" target="_blank" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                            <span>Cetak BPPB (PDF)</span>
+                                        </a>
+                                        @if(Auth::user()?->canEditPemakaian() && ($hdr->status_st ?? 'POSTED') === 'DRAFT')
+                                            <a href="{{ route('gudang.pemakaian.edit', $hdr->pakai_id) }}" class="action-dropdown-item">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                                <span>Edit Dokumen</span>
+                                            </a>
+                                        @endif
+                                        @if(Auth::user()?->canDeletePemakaian() && ($hdr->status_st ?? 'POSTED') === 'DRAFT')
+                                            <div class="action-dropdown-divider"></div>
+                                            <button type="button" class="action-dropdown-item danger-item" onclick="openDeletePemakaianModal({{ $hdr->pakai_id }}, '{{ $hdr->pakai_no }}', '{{ addslashes($hdr->tujuan_pemakaian ?? '') }}')">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                <span>Hapus Dokumen</span>
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="8" class="pk-empty-cell">
+                                    Belum ada riwayat dokumen pengeluaran barang.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-            <button type="button" onclick="document.getElementById('modal-import-pemakaian').style.display='none'" style="background:none; border:none; color:#fff; cursor:pointer; font-size:1.4rem; line-height:1;">&times;</button>
-        </div>
+        @endif
 
-        {{-- Body Modal --}}
-        <div style="padding:1.5rem;">
-
-            @if(session('success'))
-                <div style="background:#dcfce7; border:1px solid #86efac; color:#14532d; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem;">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if(session('warning'))
-                <div style="background:#fef9c3; border:1px solid #fde68a; color:#713f12; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem;">
-                    {{ session('warning') }}
-                </div>
-            @endif
-            @if(session('error'))
-                <div style="background:#fee2e2; border:1px solid #fca5a5; color:#7f1d1d; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem;">
-                    {{ session('error') }}
-                </div>
-            @endif
-
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:0.9rem 1rem; margin-bottom:1.25rem; font-size:0.83rem; color:#475569;">
-                <div style="font-weight:700; color:#0f172a; margin-bottom:0.4rem;">Cara Import:</div>
-                <ol style="margin:0; padding-left:1.25rem; line-height:1.8;">
-                    <li>Download template resmi terlebih dahulu</li>
-                    <li>Isi data di sheet <strong>Barang Keluar</strong> mulai baris ke-7</li>
-                    <li>Gunakan sheet <em>Ref. Kode Barang</em> & <em>Ref. Gudang</em> sebagai referensi</li>
-                    <li>Baris dengan <strong>No. Dokumen sama</strong> dianggap satu dokumen pengeluaran</li>
-                    <li>Batch & stok harus sudah tersedia di gudang yang dituju</li>
-                    <li>Simpan file lalu upload di sini</li>
-                </ol>
+        @if ($dataList->hasPages())
+            <div class="pk-pagination-container">
+                {{ $dataList->withQueryString()->links() }}
             </div>
-
-            <a href="{{ route('gudang.pemakaian.download-template') }}" class="btn" style="display:flex; align-items:center; justify-content:center; gap:0.5rem; background:#f0fdf4; border:1.5px solid #059669; color:#059669; font-weight:700; padding:0.65rem 1rem; border-radius:8px; text-decoration:none; font-size:0.875rem; margin-bottom:1.25rem; width:100%;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
-                Download Template Import (.xlsx)
-            </a>
-
-            <form method="POST" action="{{ route('gudang.pemakaian.import-excel') }}" enctype="multipart/form-data">
-                @csrf
-                <div style="margin-bottom:1rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#374151; margin-bottom:0.5rem;">Pilih File Excel (.xlsx / .xls)</label>
-                    <input type="file" name="import_file" id="import_file_pemakaian" accept=".xlsx,.xls"
-                        style="display:block; width:100%; font-size:0.875rem; border:1.5px solid #cbd5e1; border-radius:8px; padding:0.5rem; background:#f8fafc; cursor:pointer;"
-                        required>
-                    @error('import_file')
-                        <div style="color:#dc2626; font-size:0.8rem; margin-top:0.3rem;">{{ $message }}</div>
-                    @enderror
-                    <div style="font-size:0.77rem; color:#94a3b8; margin-top:0.3rem;">Maksimal 5 MB. Hanya format .xlsx dan .xls. Batch harus sudah ada di stok gudang.</div>
-                </div>
-
-                <div style="display:flex; gap:0.75rem;">
-                    <button type="submit" id="btn-import-pakai" style="flex:1; background:#134e5e; color:#fff; border:none; border-radius:8px; padding:0.7rem 1rem; font-size:0.9rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:0.5rem;">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                        Proses Import
-                    </button>
-                    <button type="button" onclick="document.getElementById('modal-import-pemakaian').style.display='none'" style="background:#f1f5f9; color:#475569; border:1.5px solid #e2e8f0; border-radius:8px; padding:0.7rem 1rem; font-size:0.9rem; font-weight:600; cursor:pointer;">
-                        Batal
-                    </button>
-                </div>
-            </form>
-        </div>
+        @endif
     </div>
 </div>
 
-<script>
-    @if(session('warning') || session('error'))
-        document.addEventListener('DOMContentLoaded', function() {
-            document.getElementById('modal-import-pemakaian').style.display = 'flex';
-        });
-    @endif
-    document.querySelector('#modal-import-pemakaian form')?.addEventListener('submit', function() {
-        const btn = document.getElementById('btn-import-pakai');
-        if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
-    });
-</script>
+{{-- MODAL IMPORT EXCEL PEMAKAIAN BAHAN --}}
+@include('gudang.pemakaian.partials.modal-import-pemakaian')
 
-{{-- MODAL DETAIL PEMAKAIAN BAHAN / BPPB (QUICK VIEW POPUP ALA PO PEMBELIAN) --}}
+{{-- MODAL DETAIL PEMAKAIAN BAHAN / BPPB --}}
 @include('gudang.pemakaian.partials.modal-detail-pemakaian')
 
 {{-- MODAL HAPUS TRANSAKSI PEMAKAIAN BAHAN (DRAFT) --}}
 @include('gudang.pemakaian.partials.modal-delete-confirm')
 
+@endsection
+
 @push('scripts')
     <script src="{{ asset('js/gudang/pemakaian/pemakaian-index.js') }}?v={{ file_exists(public_path('js/gudang/pemakaian/pemakaian-index.js')) ? filemtime(public_path('js/gudang/pemakaian/pemakaian-index.js')) : time() }}"></script>
 @endpush
-
-

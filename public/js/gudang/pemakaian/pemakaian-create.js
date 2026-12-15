@@ -10,6 +10,83 @@
     let rowIndex = 0;
     let allowFifoOverride = false;
 
+    function showPemakaianNotice(message, type = 'error', targetEl = null) {
+        const banner = targetEl || document.getElementById('pemakaianValidationBanner');
+        if (!banner) return;
+        const styles = {
+            error: { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' },
+            warning: { bg: '#fffbeb', border: '#fde68a', color: '#92400e' },
+            info: { bg: '#f8fafc', border: '#cbd5e1', color: '#334155' },
+            success: { bg: '#ecfdf5', border: '#a7f3d0', color: '#065f46' }
+        };
+        const st = styles[type] || styles.error;
+        banner.style.display = 'block';
+        banner.style.background = st.bg;
+        banner.style.border = `1px solid ${st.border}`;
+        banner.style.color = st.color;
+        banner.style.borderRadius = '10px';
+        banner.style.padding = '0.75rem 1rem';
+        banner.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;">
+            <span style="font-size:0.825rem;font-weight:600;line-height:1.45;">${String(message).replace(/\n/g, '<br>')}</span>
+            <button type="button" onclick="this.closest('[id]').style.display='none'" style="background:none;border:none;color:${st.color};font-size:1.1rem;cursor:pointer;line-height:1;padding:0 2px;">&times;</button>
+        </div>`;
+        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearPemakaianNotice() {
+        const banner = document.getElementById('pemakaianValidationBanner');
+        if (banner) {
+            banner.style.display = 'none';
+            banner.innerHTML = '';
+        }
+    }
+
+    function showPemakaianConfirm(title, message, onConfirm, confirmLabel = 'Ya, Lanjutkan') {
+        let modal = document.getElementById('modalPemakaianInlineConfirm');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'modalPemakaianInlineConfirm';
+            modal.className = 'pk-modal-overlay';
+            modal.innerHTML = `
+                <div class="pk-modal-box is-warning" style="max-width:480px;">
+                    <div class="pk-modal-head is-warning">
+                        <div class="pk-modal-head-left">
+                            <div class="pk-modal-head-icon is-warning">
+                                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            </div>
+                            <div>
+                                <h3 id="pkInlineConfirmTitle" class="pk-modal-head-title">Konfirmasi</h3>
+                            </div>
+                        </div>
+                        <button type="button" id="pkInlineConfirmClose" class="pk-modal-close-btn" title="Tutup">&times;</button>
+                    </div>
+                    <div class="pk-modal-body-pad">
+                        <p id="pkInlineConfirmMsg" style="font-size:0.85rem;color:#334155;line-height:1.5;margin:0 0 1.15rem 0;"></p>
+                        <div class="pk-modal-footer-end">
+                            <button type="button" id="pkInlineConfirmCancel" class="btn-modal-outline">Batal</button>
+                            <button type="button" id="pkInlineConfirmOk" class="btn-modal-dark">Ya, Lanjutkan</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        document.getElementById('pkInlineConfirmTitle').textContent = title;
+        document.getElementById('pkInlineConfirmMsg').innerHTML = String(message).replace(/\n/g, '<br>');
+        const okBtn = document.getElementById('pkInlineConfirmOk');
+        const cancelBtn = document.getElementById('pkInlineConfirmCancel');
+        const closeBtn = document.getElementById('pkInlineConfirmClose');
+        okBtn.textContent = confirmLabel;
+        const closeModal = () => { modal.style.display = 'none'; };
+        cancelBtn.onclick = closeModal;
+        closeBtn.onclick = closeModal;
+        okBtn.onclick = () => {
+            closeModal();
+            if (typeof onConfirm === 'function') onConfirm();
+        };
+        modal.style.display = 'flex';
+    }
+
     // Helper: Mendapatkan gudang yang dipilih di toolbar atas
     function getSelectedGudangId() {
         const el = document.getElementById('gudang_id');
@@ -79,7 +156,7 @@
             const tujuanUpper = (tujuanInput.value || '').toUpperCase();
             const isPack = tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
             if (statusBadge) {
-                statusBadge.textContent = isPack ? '📦 PROSES PACKAGING' : '🏭 PROSES PRODUKSI';
+                statusBadge.textContent = isPack ? 'PROSES PACKAGING' : 'PROSES PRODUKSI';
                 statusBadge.style.background = isPack ? '#e0f2fe' : '#fef3c7';
                 statusBadge.style.color = isPack ? '#0369a1' : '#92400e';
                 statusBadge.style.borderColor = isPack ? '#bae6fd' : '#fde68a';
@@ -285,8 +362,8 @@
             <td style="padding: 0.65rem 0.65rem; vertical-align: top;">
                 <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
                     <button type="button" class="btn-chip active" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">🟢 Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">🟡 Grade B</button>
+                    <button type="button" class="btn-chip btn-chip-grade-a" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
+                    <button type="button" class="btn-chip btn-chip-grade-b" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
                 </div>
                 <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="A">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="">
@@ -334,23 +411,28 @@
             // Pulihkan kuantitas batch yang dilepas ke baris lain
             syncBatchOptionsAcrossRows();
         } else {
-            alert('Minimal harus ada 1 item barang yang dikeluarkan.');
+            showPemakaianNotice('Minimal harus ada 1 item barang yang dikeluarkan.', 'warning');
         }
     }
 
     // Reset tabel & bersihkan draft tersimpan
     function resetItemsTable() {
-        if (!confirm('Apakah Anda yakin ingin mengosongkan semua baris dan mereset draft input ini?')) {
-            return;
-        }
-        clearFormDraft();
-        const tbody = document.getElementById('itemsBody');
-        tbody.innerHTML = '';
-        rowIndex = 0;
-        addRow();
-        calculateGrandTotal();
-        const feedback = document.getElementById('resepFeedback');
-        if (feedback) feedback.style.display = 'none';
+        showPemakaianConfirm(
+            'Reset Tabel Pemakaian',
+            'Apakah Anda yakin ingin mengosongkan semua baris dan mereset draft input ini?',
+            function () {
+                clearFormDraft();
+                clearPemakaianNotice();
+                const tbody = document.getElementById('itemsBody');
+                tbody.innerHTML = '';
+                rowIndex = 0;
+                addRow();
+                calculateGrandTotal();
+                const feedback = document.getElementById('resepFeedback');
+                if (feedback) feedback.style.display = 'none';
+            },
+            'Ya, Kosongkan'
+        );
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -517,13 +599,13 @@
         if (visible) {
             badge.style.display = 'flex';
             if (isRestored) {
-                text.innerHTML = `<strong>✓ Data input sebelumnya dipulihkan otomatis dari browser.</strong> Layar aman saat refresh (otomatis dibersihkan jika pindah halaman lain > 1 menit).`;
+                text.innerHTML = `<strong>Data input sebelumnya dipulihkan otomatis dari browser.</strong> Layar aman saat refresh (otomatis dibersihkan jika pindah halaman lain > 1 menit).`;
                 badge.style.background = '#ecfdf5';
                 badge.style.borderColor = '#a7f3d0';
                 badge.style.color = '#065f46';
             } else {
                 const atText = timeStr ? ` (pukul ${timeStr})` : '';
-                text.innerHTML = `<strong>💾 Draft tersimpan otomatis di browser${atText}.</strong> Aman saat refresh layar (otomatis dibersihkan jika pindah halaman lain > 1 menit).`;
+                text.innerHTML = `<strong>Draft tersimpan otomatis di browser${atText}.</strong> Aman saat refresh layar (otomatis dibersihkan jika pindah halaman lain > 1 menit).`;
                 badge.style.background = '#f0f9ff';
                 badge.style.borderColor = '#bae6fd';
                 badge.style.color = '#0369a1';
@@ -645,7 +727,7 @@
         let batchOptions = '';
         if (batchesToShow.length === 0) {
             if (item.batch_no) {
-                batchOptions = `<option value="${item.batch_no}" selected>${item.batch_no} • [Grade ${curGrade}]</option>`;
+                batchOptions = `<option value="${item.batch_no}" selected>${item.batch_no} &middot; [Grade ${curGrade}]</option>`;
             } else {
                 batchOptions = '<option value="">-- Pilih Barang Dulu --</option>';
             }
@@ -665,22 +747,22 @@
                 }
 
                 const isSelected = (b.batch_no === item.batch_no && (b.grade_cd || 'A') === curGrade) ? 'selected' : '';
-                const prefix = isFifoTop ? '⭐ [FIFO Tertua] ' : '';
+                const prefix = isFifoTop ? '[FIFO Tertua] ' : '';
                 const gCd = (b.grade_cd || 'A').toUpperCase();
                 const isNonG = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(gCd);
-                const gradeBadge = (gCd === 'A') ? '🟢 Grade A' : ((gCd === 'B') ? '🟡 Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
+                const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
                 const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
                 const tglTerima = b.tgl_terima ? ` | Masuk: ${b.tgl_terima}` : '';
 
                 let labelText = '';
                 if (draftQty > 0) {
                     if (isFullyBooked) {
-                        labelText = `⛔ [HABIS DIBOOKING DRAFT] ${b.batch_no} • [${gradeBadge}] (Sisa Bebas: 0 | Fisik: ${sisaFisik.toLocaleString('id-ID')} | ⚠️ ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
+                        labelText = `[HABIS DIBOOKING DRAFT] ${b.batch_no} &middot; [${gradeBadge}] (Sisa Bebas: 0 | Fisik: ${sisaFisik.toLocaleString('id-ID')} | ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
                     } else {
-                        labelText = `⚠️ [DRAFT ALLOCATED] ${prefix}${b.batch_no} • [${gradeBadge}] Sisa Bebas: ${sisaBebas.toLocaleString('id-ID')} (Fisik: ${sisaFisik.toLocaleString('id-ID')} | ⚠️ ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
+                        labelText = `[DRAFT ALLOCATED] ${prefix}${b.batch_no} &middot; [${gradeBadge}] Sisa Bebas: ${sisaBebas.toLocaleString('id-ID')} (Fisik: ${sisaFisik.toLocaleString('id-ID')} | ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
                     }
                 } else {
-                    labelText = `${prefix}${b.batch_no} • [${gradeBadge}] (Sisa: ${sisaFisik.toLocaleString('id-ID')})${tglTerima}${expInfo}`;
+                    labelText = `${prefix}${b.batch_no} &middot; [${gradeBadge}] (Sisa: ${sisaFisik.toLocaleString('id-ID')})${tglTerima}${expInfo}`;
                 }
 
                 const disabledAttr = (isFullyBooked && sisaBebas <= 0.0001) ? 'disabled style="color: #94a3b8; background: #f8fafc;"' : '';
@@ -722,8 +804,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
                     <button type="button" class="btn-chip ${curGrade !== 'A' && curGrade !== 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">🟢 Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">🟡 Grade B</button>
+                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
+                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
                 </div>
                 <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${curGrade}">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="${item.stok_id || ''}">
@@ -807,22 +889,22 @@
                 }
 
                 const isSelected = (b.batch_no === item.batch_no && (b.grade_cd || 'A') === curGrade) ? 'selected' : '';
-                const prefix = isFifoTop ? '⭐ [FIFO Tertua] ' : '';
+                const prefix = isFifoTop ? '[FIFO Tertua] ' : '';
                 const gCd = (b.grade_cd || 'A').toUpperCase();
                 const isNonG = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(gCd);
-                const gradeBadge = (gCd === 'A') ? '🟢 Grade A' : ((gCd === 'B') ? '🟡 Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
+                const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
                 const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
                 const tglTerima = b.tgl_terima ? ` | Masuk: ${b.tgl_terima}` : '';
 
                 let labelText = '';
                 if (draftQty > 0) {
                     if (isFullyBooked) {
-                        labelText = `⛔ [HABIS DIBOOKING DRAFT] ${b.batch_no} • [${gradeBadge}] (Sisa Bebas: 0 | Fisik: ${sisaFisik.toLocaleString('id-ID')} | ⚠️ ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
+                        labelText = `[HABIS DIBOOKING DRAFT] ${b.batch_no} &middot; [${gradeBadge}] (Sisa Bebas: 0 | Fisik: ${sisaFisik.toLocaleString('id-ID')} | ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
                     } else {
-                        labelText = `⚠️ [DRAFT ALLOCATED] ${prefix}${b.batch_no} • [${gradeBadge}] Sisa Bebas: ${sisaBebas.toLocaleString('id-ID')} (Fisik: ${sisaFisik.toLocaleString('id-ID')} | ⚠️ ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
+                        labelText = `[DRAFT ALLOCATED] ${prefix}${b.batch_no} &middot; [${gradeBadge}] Sisa Bebas: ${sisaBebas.toLocaleString('id-ID')} (Fisik: ${sisaFisik.toLocaleString('id-ID')} | ${draftQty.toLocaleString('id-ID')} di Draft [${draftDocs}])`;
                     }
                 } else {
-                    labelText = `${prefix}${b.batch_no} • [${gradeBadge}] (Sisa: ${sisaFisik.toLocaleString('id-ID')})${tglTerima}${expInfo}`;
+                    labelText = `${prefix}${b.batch_no} &middot; [${gradeBadge}] (Sisa: ${sisaFisik.toLocaleString('id-ID')})${tglTerima}${expInfo}`;
                 }
 
                 const disabledAttr = (isFullyBooked && sisaBebas <= 0.0001) ? 'disabled style="color: #94a3b8; background: #f8fafc;"' : '';
@@ -848,9 +930,9 @@
         let badgeHtml = '';
         const isCurNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(curGrade);
         const gradeBadgeItem = (curGrade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">🟢 Grade A (Super)</span>`
+            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade A (Super)</span>`
             : ((curGrade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">🟡 Grade B (Standar)</span>`
+                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade B (Standar)</span>`
                 : (isCurNonGrade
                     ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Non Grade</span>`
                     : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade ${curGrade}</span>`));
@@ -862,7 +944,7 @@
             badgeHtml = `<div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                 ${gradeBadgeItem}
                 <span style="color: ${badgeColor}; font-weight: 700; background: ${badgeBg}; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid ${badgeBorder}; display: inline-flex; align-items: center; gap: 0.25rem;">
-                    ${item.catatan_fifo} • Sisa: ${item.sisa_batch.toLocaleString('id-ID')} unit
+                    ${item.catatan_fifo} &middot; Sisa: ${item.sisa_batch.toLocaleString('id-ID')} unit
                 </span>
             </div>`;
         } else {
@@ -893,8 +975,8 @@
             <td style="padding: 0.65rem 0.65rem;">
                 <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
                     <button type="button" class="btn-chip ${curGrade !== 'A' && curGrade !== 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">🟢 Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">🟡 Grade B</button>
+                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
+                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
                 </div>
                 <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${item.grade_cd || 'A'}">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="${item.stok_id || ''}">
@@ -950,7 +1032,7 @@
     function tarikBahanResepFifo() {
         const gudangId = getSelectedGudangId();
         if (!gudangId) {
-            alert('Harap pilih Lokasi Gudang Asal Barang terlebih dahulu!');
+            showPemakaianNotice('Harap pilih Lokasi Gudang Asal Barang terlebih dahulu.', 'warning', document.getElementById('resepFeedback'));
             document.getElementById('gudang_id')?.focus();
             return;
         }
@@ -958,14 +1040,14 @@
         const bomSelect = document.getElementById('bom_select') || document.getElementById('bom_id');
         const bomId = bomSelect ? bomSelect.value : '';
         if (!bomId) {
-            alert('Harap pilih Formula Resep Produk (BOM) terlebih dahulu!');
+            showPemakaianNotice('Harap pilih Formula Resep Produk (BOM) terlebih dahulu.', 'warning', document.getElementById('resepFeedback'));
             bomSelect?.focus();
             return;
         }
 
         const targetQty = parseFloat(document.getElementById('target_produksi_qty')?.value) || 0;
         if (targetQty <= 0) {
-            alert('Target Rencana Produksi harus lebih dari 0 karton!');
+            showPemakaianNotice('Target Rencana Produksi harus lebih dari 0 karton.', 'warning', document.getElementById('resepFeedback'));
             document.getElementById('target_produksi_qty')?.focus();
             return;
         }
@@ -1000,7 +1082,7 @@
                     const items = data.items || [];
 
                     if (items.length === 0) {
-                        alert('Resep ini belum memiliki rincian bahan baku terdaftar.');
+                        showPemakaianNotice('Resep ini belum memiliki rincian bahan baku terdaftar.', 'warning', document.getElementById('resepFeedback'));
                         return;
                     }
 
@@ -1023,11 +1105,11 @@
 
                     let gradeBadgeHeader = '';
                     if (data.grade_filter === 'A') {
-                        gradeBadgeHeader = `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem;">🟢 Khusus Grade A</span>`;
+                        gradeBadgeHeader = `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem;">Khusus Grade A</span>`;
                     } else if (data.grade_filter === 'B') {
-                        gradeBadgeHeader = `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem;">🟡 Khusus Grade B</span>`;
+                        gradeBadgeHeader = `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem;">Khusus Grade B</span>`;
                     } else {
-                        gradeBadgeHeader = `<span style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem;">🔄 Campur / FIFO Bebas</span>`;
+                        gradeBadgeHeader = `<span style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; margin-left: 0.4rem;">Campur / FIFO Bebas</span>`;
                     }
 
                     if (feedback) {
@@ -1054,7 +1136,7 @@
                                 switchCampurBtnHtml = `
                                     <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed #fde68a; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
                                         <span style="font-size: 0.8rem; font-weight: 600; color: #92400e;">
-                                            💡 Tersedia saldo fisik ${data.defisit_info.other_grade_label} sebanyak ${parseFloat(data.defisit_info.other_stock).toLocaleString('id-ID')} ${data.defisit_info.satuan_nm}!
+                                            Tersedia saldo fisik ${data.defisit_info.other_grade_label} sebanyak ${parseFloat(data.defisit_info.other_stock).toLocaleString('id-ID')} ${data.defisit_info.satuan_nm}!
                                         </span>
                                         <button type="button" onclick="window.pemakaianApp.switchBomGradeToCampurAndReload()" class="btn btn-warning btn-sm" style="background: #d97706; border-color: #d97706; color: #ffffff; font-weight: 700; font-size: 0.775rem; border-radius: 6px; padding: 0.35rem 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 2px rgba(217,119,6,0.25);">
                                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -1092,14 +1174,14 @@
 
                     document.getElementById('itemsTable')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 } else {
-                    alert('Gagal: ' + res.message);
+                    showPemakaianNotice('Gagal: ' + res.message, 'error', document.getElementById('resepFeedback'));
                 }
             })
             .catch(err => {
                 console.error(err);
                 if (btn) btn.disabled = false;
                 if (btnText) btnText.innerHTML = 'Muat Batch FIFO Tertua';
-                alert('Terjadi kesalahan koneksi saat menghitung alokasi resep.');
+                showPemakaianNotice('Terjadi kesalahan koneksi saat menghitung alokasi resep.', 'error', document.getElementById('resepFeedback'));
             });
     }
 
@@ -1178,7 +1260,7 @@
         if (batches.length === 0) {
             batchSelect.innerHTML = '<option value="">(Stok Fisik Kosong / Habis di Gudang ini)</option>';
             if (batchInfo) {
-                batchInfo.innerHTML = '<span style="color: #dc2626; font-weight: 700; background: #fee2e2; padding: 0.2rem 0.5rem; border-radius: 4px;">⚠️ Stok fisik bahan ini habis di gudang terpilih.</span>';
+                batchInfo.innerHTML = '<span style="color: #dc2626; font-weight: 700; background: #fee2e2; padding: 0.2rem 0.5rem; border-radius: 4px;">Stok fisik bahan ini habis di gudang terpilih.</span>';
             }
             row.querySelector('.harga-input').value = 0;
             row.querySelector('.stok-id-input').value = '';
@@ -1260,13 +1342,13 @@
 
         let html = '';
         if (firstAvailableIdx === -1) {
-            html += `<option value="" disabled ${selectedIdx === -1 ? 'selected' : ''} style="color: #dc2626; font-weight: 700; background: #fee2e2;">⛔ SEMUA BATCH HABIS DIPAKAI DI BARIS LAIN</option>`;
+            html += `<option value="" disabled ${selectedIdx === -1 ? 'selected' : ''} style="color: #dc2626; font-weight: 700; background: #fee2e2;">SEMUA BATCH HABIS DIPAKAI DI BARIS LAIN</option>`;
         }
 
         filtered.forEach((b, idx) => {
             const isSelected = (idx === selectedIdx);
             const isTop = (idx === firstAvailableIdx);
-            const prefix = isTop ? '⭐ [FIFO Tertua] ' : '';
+            const prefix = isTop ? '[FIFO Tertua] ' : '';
             const gCd = (b.grade_cd || 'A').toUpperCase();
             const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
             
@@ -1286,15 +1368,15 @@
             const gradeLabel = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
 
             if (isUsedUpInForm) {
-                labelText = `⛔ ${b.batch_no} • [${gradeLabel}] (HABIS - Dipakai di ${usedDetails || 'baris lain'})`;
+                labelText = `${b.batch_no} &middot; [${gradeLabel}] (HABIS - Dipakai di ${usedDetails || 'baris lain'})`;
             } else if (b.is_fully_booked || (sisaBebasServer <= 0.0001 && draftQty > 0)) {
-                labelText = `⛔ ${b.batch_no} • [${gradeLabel}] (HABIS di Draft [${draftDocs}])`;
+                labelText = `${b.batch_no} &middot; [${gradeLabel}] (HABIS di Draft [${draftDocs}])`;
             } else if (usedByOthers > 0) {
-                labelText = `⚠️ ${prefix}${b.batch_no} • [${gradeLabel}] (Sisa Bebas: ${netSisaBebas.toLocaleString('id-ID')} | ${usedByOthers.toLocaleString('id-ID')} dipakai di ${usedDetails || 'baris lain'})`;
+                labelText = `${prefix}${b.batch_no} &middot; [${gradeLabel}] (Sisa Bebas: ${netSisaBebas.toLocaleString('id-ID')} | ${usedByOthers.toLocaleString('id-ID')} dipakai di ${usedDetails || 'baris lain'})`;
             } else if (draftQty > 0) {
-                labelText = `⚠️ ${prefix}${b.batch_no} • [${gradeLabel}] (Sisa Bebas: ${netSisaBebas.toLocaleString('id-ID')})${expInfo}`;
+                labelText = `${prefix}${b.batch_no} &middot; [${gradeLabel}] (Sisa Bebas: ${netSisaBebas.toLocaleString('id-ID')})${expInfo}`;
             } else {
-                labelText = `${prefix}${b.batch_no} • [${gradeLabel}] (Sisa: ${netSisaBebas.toLocaleString('id-ID')})${expInfo}`;
+                labelText = `${prefix}${b.batch_no} &middot; [${gradeLabel}] (Sisa: ${netSisaBebas.toLocaleString('id-ID')})${expInfo}`;
             }
 
             const disabledAttr = (isFullyBooked && netSisaBebas <= 0.0001) 
@@ -1331,7 +1413,7 @@
         if (!gudangId) {
             batchSelect.innerHTML = '<option value="">-- Pilih Gudang di Atas Terlebih Dahulu --</option>';
             if (batchInfo) {
-                batchInfo.innerHTML = '<span style="color: #dc2626; font-weight: 600;">⚠️ Harap pilih Gudang Asal Barang di bagian atas terlebih dahulu.</span>';
+                batchInfo.innerHTML = '<span style="color: #dc2626; font-weight: 600;">Harap pilih Gudang Asal Barang di bagian atas terlebih dahulu.</span>';
             }
             return;
         }
@@ -1405,7 +1487,7 @@
         if (isFullyBooked || sisaBebas <= 0.0001) {
             sisaCell.innerHTML = `
                 <div class="sisa-box-wrapper" style="background: #fef2f2; border: 1.5px solid #f87171; border-radius: 8px; padding: 0.45rem 0.5rem; min-height: 68px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-sizing: border-box;">
-                    <span style="font-size: 0.685rem; font-weight: 800; color: #dc2626; text-transform: uppercase;">⛔ Stok Habis</span>
+                    <span style="font-size: 0.685rem; font-weight: 800; color: #dc2626; text-transform: uppercase;">Stok Habis</span>
                     <div style="font-size: 1.35rem; font-weight: 800; color: #b91c1c; font-family: monospace;">0</div>
                     <div style="font-size: 0.685rem; color: #991b1b; font-weight: 600;">Terikat di Draft</div>
                 </div>
@@ -1413,7 +1495,7 @@
         } else if (draftQty > 0) {
             sisaCell.innerHTML = `
                 <div class="sisa-box-wrapper" style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.4rem 0.5rem; min-height: 68px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-sizing: border-box;">
-                    <span style="font-size: 0.685rem; font-weight: 800; color: #b45309; text-transform: uppercase;">⚠️ Sisa Bebas</span>
+                    <span style="font-size: 0.685rem; font-weight: 800; color: #b45309; text-transform: uppercase;">Sisa Bebas</span>
                     <div style="font-size: 1.35rem; font-weight: 800; color: #92400e; font-family: monospace; line-height: 1.15;">
                         ${sisaFormatted}<span style="font-size: 0.725rem; font-weight: 700; color: #b45309;">${satuanText}</span>
                     </div>
@@ -1428,7 +1510,7 @@
         } else {
             sisaCell.innerHTML = `
                 <div class="sisa-box-wrapper" style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.4rem 0.5rem; min-height: 68px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-sizing: border-box;">
-                    <span style="font-size: 0.685rem; font-weight: 800; color: #166534; text-transform: uppercase;">✓ Stok Tersedia</span>
+                    <span style="font-size: 0.685rem; font-weight: 800; color: #166534; text-transform: uppercase;">Stok Tersedia</span>
                     <div style="font-size: 1.35rem; font-weight: 800; color: #15803d; font-family: monospace; line-height: 1.15;">
                         ${sisaFormatted}<span style="font-size: 0.725rem; font-weight: 700; color: #166534;">${satuanText}</span>
                     </div>
@@ -1538,9 +1620,9 @@
 
         const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(grade);
         const gradeBadge = (grade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">🟢 Grade A</span>`
+            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade A</span>`
             : ((grade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">🟡 Grade B</span>`
+                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade B</span>`
                 : (isNonGrade
                     ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Non Grade</span>`
                     : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade ${grade}</span>`));
@@ -1561,7 +1643,7 @@
                 <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.3rem;">
                     ${gradeBadge}
                     <span style="color: #065f46; font-weight: 700; background: #ecfdf5; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid #a7f3d0; font-size: 0.735rem;">
-                        ⭐ Urutan FIFO Tepat (Masuk: ${tglMasuk})
+                        Urutan FIFO Tepat (Masuk: ${tglMasuk})
                     </span>
                 </div>
             `;
@@ -1575,16 +1657,16 @@
                             <div style="display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.15rem;">
                                 ${gradeBadge}
                                 <strong style="color: #b45309; font-size: 0.775rem;">
-                                    ⚠️ Ada Batch Lebih Lama: [${oldestBatchNo}]
+                                    Ada Batch Lebih Lama: [${oldestBatchNo}]
                                 </strong>
                             </div>
                             <div style="font-size: 0.72rem; color: #78350f;">
-                                Masuk: <strong>${oldestMasuk}</strong> • Sisa Bebas: <strong>${oldestSisaBebas.toLocaleString('id-ID')} unit</strong>
+                                Masuk: <strong>${oldestMasuk}</strong> &middot; Sisa Bebas: <strong>${oldestSisaBebas.toLocaleString('id-ID')} unit</strong>
                             </div>
                         </div>
                         <button type="button" onclick="window.pemakaianApp.selectOldestBatchInRow(this)" style="background: #059669; color: #ffffff; font-weight: 700; font-size: 0.735rem; padding: 4px 10px; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem; box-shadow: 0 1px 2px rgba(5,150,105,0.25);" title="Otomatis pilih batch tertua yang tersedia">
                             <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                            <span>👉 Pakai Terlama Ini</span>
+                            <span>Pakai Terlama Ini</span>
                         </button>
                     </div>
                 </div>
@@ -1596,7 +1678,7 @@
                 <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.3rem;">
                     ${gradeBadge}
                     <span style="color: #0369a1; font-weight: 600; background: #f0f9ff; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid #bae6fd; font-size: 0.735rem;">
-                        Pilihan Manual • Masuk: ${tglMasuk}
+                        Pilihan Manual &middot; Masuk: ${tglMasuk}
                     </span>
                 </div>
             `;
@@ -1724,9 +1806,9 @@
 
         const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(grade);
         const gradeBadge = (grade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">🟢 Grade A</span>`
+            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade A</span>`
             : ((grade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">🟡 Grade B</span>`
+                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade B</span>`
                 : (isNonGrade
                     ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Non Grade</span>`
                     : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade ${grade}</span>`));
@@ -1753,14 +1835,14 @@
                     qtyWarning.innerHTML = `
                         <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.35rem 0.5rem; color: #92400e; text-align: left;">
                             <div style="font-weight: 800; font-size: 0.74rem; color: #b45309; display: flex; align-items: center; gap: 0.25rem;">
-                                ⚠️ Bukan Batch Tertua!
+                                Bukan Batch Tertua!
                             </div>
                             <div style="font-size: 0.7rem; color: #78350f; margin-top: 2px; line-height: 1.3;">
                                 Ada <strong>${oldestInfo.batch_no}</strong> (Sisa: ${oldestInfo.sisa_bebas.toLocaleString('id-ID')}).
                             </div>
                             <div style="margin-top: 0.35rem; display: flex; gap: 0.25rem; flex-wrap: wrap;">
                                 <button type="button" onclick="window.pemakaianApp.selectOldestBatchInRow(this)" style="background: #059669; color: #ffffff; font-weight: 700; font-size: 0.715rem; padding: 3px 6px; border: none; border-radius: 4px; cursor: pointer;" title="Alihkan ke batch tertua">
-                                    👉 Pakai ${oldestInfo.batch_no}
+                                    Pakai ${oldestInfo.batch_no}
                                 </button>
                             </div>
                         </div>
@@ -1769,14 +1851,14 @@
                     qtyWarning.innerHTML = `
                         <div style="background: #fef2f2; border: 1.5px solid #f87171; border-radius: 6px; padding: 0.35rem 0.5rem; color: #991b1b; text-align: left;">
                             <div style="font-weight: 800; font-size: 0.74rem; color: #dc2626; display: flex; align-items: center; gap: 0.25rem;">
-                                ⛔ Melebihi Sisa!
+                                Melebihi Sisa!
                             </div>
                             <div style="font-size: 0.7rem; color: #7f1d1d; margin-top: 2px; line-height: 1.3;">
                                 Kurang <strong>${selisih.toLocaleString('id-ID')} ${satuanNm}</strong>.
                             </div>
                             <div style="margin-top: 0.35rem;">
                                 <button type="button" onclick="window.pemakaianApp.autoSplitBatchForRow(this.closest('tr'), 'SAME_GRADE')" style="background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.715rem; padding: 3px 8px; border: none; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; box-shadow: 0 1px 2px rgba(220,38,38,0.25);" title="Pecah otomatis">
-                                    ⚡ Pecah Otomatis
+                                    Pecah Otomatis
                                 </button>
                             </div>
                         </div>
@@ -1794,7 +1876,7 @@
                                 <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.25rem;">
                                     ${gradeBadge}
                                     <strong style="color: #b45309; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                        ⚠️ Prioritas FIFO: Masih Ada Batch Lebih Lama [${oldestInfo.batch_no}]!
+                                        Prioritas FIFO: Masih Ada Batch Lebih Lama [${oldestInfo.batch_no}]!
                                     </strong>
                                 </div>
                                 <div style="font-size: 0.74rem; color: #78350f; line-height: 1.4;">
@@ -1805,11 +1887,11 @@
                             <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
                                 <button type="button" onclick="window.pemakaianApp.selectOldestBatchInRow(this)" style="background: #059669; color: #ffffff; font-weight: 700; font-size: 0.735rem; padding: 6px 12px; border: none; border-radius: 5px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 3px rgba(5,150,105,0.3);" title="Ganti pilihan baris ini ke batch tertua">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                    <span>👉 Alihkan ke Batch Tertua (${oldestInfo.batch_no})</span>
+                                    <span>Alihkan ke Batch Tertua (${oldestInfo.batch_no})</span>
                                 </button>
                                 <button type="button" onclick="window.pemakaianApp.autoSplitFifoStrict(this.closest('tr'), 'SAME_GRADE')" style="background: #0284c7; color: #ffffff; font-weight: 700; font-size: 0.735rem; padding: 6px 12px; border: none; border-radius: 5px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 3px rgba(2,132,199,0.3);" title="Alokasikan mulai dari batch tertua secara otomatis sesuai urutan FIFO">
                                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                    <span>⚡ Pecah Mulai dari Tertua (FIFO)</span>
+                                    <span>Pecah Mulai dari Tertua (FIFO)</span>
                                 </button>
                                 <button type="button" onclick="window.pemakaianApp.autoSplitBatchForRow(this.closest('tr'), 'SAME_GRADE')" style="background: #ffffff; color: #dc2626; border: 1.5px solid #f87171; font-weight: 700; font-size: 0.715rem; padding: 5px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap;" title="Abaikan rekomendasi FIFO dan tetap pecah mulai dari batch ini">
                                     <span>Bypass FIFO (Pecah dari ${selectedBatchOpt.value})</span>
@@ -1820,8 +1902,8 @@
                 `;
             } else {
                 const titleMsg = isDraftConflict
-                    ? `⚠️ Melebihi Sisa Bebas! Terikat di DRAFT Lain`
-                    : (sisaBebas <= 0.0001 && draftQty > 0 ? `⛔ Batch Habis Ter-booking di DRAFT Lain!` : `⚠️ Kuantitas Melebihi Sisa Fisik Batch!`);
+                    ? `Melebihi Sisa Bebas! Terikat di DRAFT Lain`
+                    : (sisaBebas <= 0.0001 && draftQty > 0 ? `Batch Habis Ter-booking di DRAFT Lain!` : `Kuantitas Melebihi Sisa Fisik Batch!`);
 
                 const descMsg = isDraftConflict
                     ? `Batch <strong>${selectedBatchOpt.value}</strong> memiliki fisik <strong>${sisaFisik.toLocaleString('id-ID')} unit</strong>, namun <strong>${draftQty.toLocaleString('id-ID')} unit</strong> telah dibooking di draft <strong>[${draftDocs}]</strong>. Sisa bebas hanya <strong>${sisaBebas.toLocaleString('id-ID')} unit</strong>. Sisa <strong>${(qty - sisaBebas).toLocaleString('id-ID')} unit</strong> harus diambil dari batch lain!`
@@ -1846,11 +1928,11 @@
                             <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
                                 <button type="button" onclick="window.pemakaianApp.autoSplitBatchForRow(this.closest('tr'), 'SAME_GRADE')" style="background: ${grade === 'A' ? '#059669' : '#d97706'}; color: #ffffff; font-weight: 700; font-size: 0.725rem; padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 3px rgba(0,0,0,0.15);" title="Pecah dan ambil lanjutan HANYA dari sesama Grade ${grade}">
                                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                    <span>⚡ Pecah (Grade ${grade} Saja)</span>
+                                    <span>Pecah (Grade ${grade} Saja)</span>
                                 </button>
                                 <button type="button" onclick="window.pemakaianApp.autoSplitBatchForRow(this.closest('tr'), 'CAMPUR')" style="background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.725rem; padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 3px rgba(220,38,38,0.25);" title="Pecah dan ambil lanjutan dari batch tertua apa saja (Campur / Bebas Grade)">
                                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                                    <span>🔄 Pecah Campur (Semua Grade)</span>
+                                    <span>Pecah Campur (Semua Grade)</span>
                                 </button>
                             </div>
                         </div>
@@ -2018,7 +2100,7 @@
                     satuan_nm: row.querySelector('.row-satuan')?.textContent || itemObj?.satuan_dasar?.satuan_nm || 'Kg',
                     is_allocated: true,
                     is_split: true,
-                    catatan_fifo: splitMode === 'SAME_GRADE' ? `⚡ Pecahan Khusus Grade ${bGrade}` : `🔄 Pecahan Campur (FIFO)`,
+                    catatan_fifo: splitMode === 'SAME_GRADE' ? `Pecahan Khusus Grade ${bGrade}` : `Pecahan Campur (FIFO)`,
                     sisa_batch: sisaBebasB,
                     all_batches: allBatches
                 });
@@ -2039,40 +2121,53 @@
             });
 
             if (otherAvailable > 0) {
-                const agree = confirm(`Perhatian: Sisa bebas Grade ${currentGrade} telah habis terpakai!\nMasih kurang ${remainingQty.toLocaleString('id-ID')} unit yang belum terpenuhi.\n\nDi gudang ini masih tersedia saldo bebas Grade lain sebanyak ${otherAvailable.toLocaleString('id-ID')} unit.\n\nApakah Anda ingin melanjutkan alokasi sisa kekurangan tersebut dari Grade lain (Campur)?`);
-                if (agree) {
-                    for (const b of otherBatches) {
-                        if (remainingQty <= 0) break;
-                        const bGrade = (b.grade_cd || 'A').toUpperCase();
-                        const key = `${b.batch_no}_${bGrade}`;
-                        const alreadyUsed = usedBatchMap[key] || 0;
-                        const sisaBebasOther = (b.sisa_bebas !== undefined) ? parseFloat(b.sisa_bebas) : parseFloat(b.sisa_qty);
-                        const availableInBatch = Math.max(0, sisaBebasOther - alreadyUsed);
+                const msg = `Sisa bebas Grade ${currentGrade} telah habis terpakai. Masih kurang ${remainingQty.toLocaleString('id-ID')} unit yang belum terpenuhi.\nDi gudang ini masih tersedia saldo bebas Grade lain sebanyak ${otherAvailable.toLocaleString('id-ID')} unit.\nApakah Anda ingin melanjutkan alokasi sisa kekurangan tersebut dari Grade lain (Campur)?`;
+                showPemakaianConfirm(
+                    'Alokasi Sisa ke Grade Lain',
+                    msg,
+                    function () {
+                        for (const b of otherBatches) {
+                            if (remainingQty <= 0) break;
+                            const bGrade = (b.grade_cd || 'A').toUpperCase();
+                            const key = `${b.batch_no}_${bGrade}`;
+                            const alreadyUsed = usedBatchMap[key] || 0;
+                            const sisaBebasOther = (b.sisa_bebas !== undefined) ? parseFloat(b.sisa_bebas) : parseFloat(b.sisa_qty);
+                            const availableInBatch = Math.max(0, sisaBebasOther - alreadyUsed);
 
-                        if (availableInBatch > 0) {
-                            const takeFromThis = Math.min(remainingQty, availableInBatch);
-                            remainingQty -= takeFromThis;
-                            usedBatchMap[key] = alreadyUsed + takeFromThis;
+                            if (availableInBatch > 0) {
+                                const takeFromThis = Math.min(remainingQty, availableInBatch);
+                                remainingQty -= takeFromThis;
+                                usedBatchMap[key] = alreadyUsed + takeFromThis;
 
-                            const itemObj = BARANG_LIST.find(bl => parseInt(bl.barang_id) === parseInt(barangId));
-                            addRowFromAllocation({
-                                barang_id: barangId,
-                                batch_no: b.batch_no,
-                                grade_cd: bGrade,
-                                stok_id: b.stok_id || '',
-                                qty_keluar: takeFromThis,
-                                harga_satuan: b.harga_satuan || 0,
-                                satuan_nm: row.querySelector('.row-satuan')?.textContent || itemObj?.satuan_dasar?.satuan_nm || 'Kg',
-                                is_allocated: true,
-                                is_split: true,
-                                catatan_fifo: `🔄 Pecahan Campur (Grade ${bGrade})`,
-                                sisa_batch: sisaBebasOther,
-                                all_batches: allBatches
-                            });
-                            addedRows++;
+                                const itemObj = BARANG_LIST.find(bl => parseInt(bl.barang_id) === parseInt(barangId));
+                                addRowFromAllocation({
+                                    barang_id: barangId,
+                                    batch_no: b.batch_no,
+                                    grade_cd: bGrade,
+                                    stok_id: b.stok_id || '',
+                                    qty_keluar: takeFromThis,
+                                    harga_satuan: b.harga_satuan || 0,
+                                    satuan_nm: row.querySelector('.row-satuan')?.textContent || itemObj?.satuan_dasar?.satuan_nm || 'Kg',
+                                    is_allocated: true,
+                                    is_split: true,
+                                    catatan_fifo: `Pecahan Campur (Grade ${bGrade})`,
+                                    sisa_batch: sisaBebasOther,
+                                    all_batches: allBatches
+                                });
+                                addedRows++;
+                            }
                         }
-                    }
-                }
+                        calculateGrandTotal();
+                        syncBatchOptionsAcrossRows();
+                        if (remainingQty > 0) {
+                            showPemakaianNotice(`Berhasil memecah ke ${addedRows} baris batch lanjutan, namun sisa bebas barang ini di seluruh batch gudang sudah habis. Masih kurang ${remainingQty.toLocaleString('id-ID')} unit.`, 'warning');
+                        }
+                    },
+                    'Ya, Lanjutkan Campur'
+                );
+                calculateGrandTotal();
+                syncBatchOptionsAcrossRows();
+                return;
             }
         }
 
@@ -2080,7 +2175,7 @@
         syncBatchOptionsAcrossRows();
 
         if (remainingQty > 0) {
-            alert(`Perhatian: Berhasil memecah ke ${addedRows} baris batch lanjutan.\nNamun sisa bebas barang ini di seluruh batch gudang sudah habis!\nMasih kurang ${remainingQty.toLocaleString('id-ID')} unit yang tidak dapat dialokasikan.`);
+            showPemakaianNotice(`Berhasil memecah ke ${addedRows} baris batch lanjutan, namun sisa bebas barang ini di seluruh batch gudang sudah habis. Masih kurang ${remainingQty.toLocaleString('id-ID')} unit yang tidak dapat dialokasikan.`, 'warning');
         }
     }
 
@@ -2170,9 +2265,9 @@
         let html = '';
         violations.forEach((v, idx) => {
             const gradeBadge = (v.grade === 'A')
-                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">🟢 Grade A</span>`
+                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade A</span>`
                 : ((v.grade === 'B')
-                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">🟡 Grade B</span>`
+                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade B</span>`
                     : `Grade ${v.grade}`);
 
             const isFullyBooked = v.isFullyBooked || (v.sisaBatch <= 0.0001 && v.draftQty > 0);
@@ -2181,10 +2276,10 @@
             let sisaBebasHtml = '';
             if (isFullyBooked) {
                 sisaBebasHtml = `<span style="color:#dc2626; font-weight:800;">0 (Habis)</span>
-                    <div style="font-size:0.68rem; color:#b45309; font-weight:600; font-family:sans-serif; margin-top:2px;">⚠️ ${v.draftQty.toLocaleString('id-ID')} di Draft [${v.draftDocs}]</div>`;
+                    <div style="font-size:0.68rem; color:#b45309; font-weight:600; font-family:sans-serif; margin-top:2px;">${v.draftQty.toLocaleString('id-ID')} di Draft [${v.draftDocs}]</div>`;
             } else if (isDraftConflict) {
                 sisaBebasHtml = `<span style="color:#059669; font-weight:700;">${v.sisaBatch.toLocaleString('id-ID')}</span>
-                    <div style="font-size:0.68rem; color:#b45309; font-weight:600; font-family:sans-serif; margin-top:2px;">⚠️ ${v.draftQty.toLocaleString('id-ID')} di Draft [${v.draftDocs}] (Fisik: ${v.sisaFisik.toLocaleString('id-ID')})</div>`;
+                    <div style="font-size:0.68rem; color:#b45309; font-weight:600; font-family:sans-serif; margin-top:2px;">${v.draftQty.toLocaleString('id-ID')} di Draft [${v.draftDocs}] (Fisik: ${v.sisaFisik.toLocaleString('id-ID')})</div>`;
             } else {
                 sisaBebasHtml = `<span style="color:#059669; font-weight:700;">${v.sisaBatch.toLocaleString('id-ID')}</span>`;
             }
@@ -2201,7 +2296,7 @@
                     </td>
                     <td style="padding: 0.55rem 0.65rem;">
                         <strong style="color: #b45309; font-family: monospace;">${v.batchNo}</strong>
-                        ${isFullyBooked ? `<div style="font-size:0.68rem; color:#dc2626; font-weight:700; margin-top:1px;">⛔ Habis Ter-booking</div>` : ''}
+                        ${isFullyBooked ? `<div style="font-size:0.68rem; color:#dc2626; font-weight:700; margin-top:1px;">Habis Ter-booking</div>` : ''}
                     </td>
                     <td style="padding: 0.55rem 0.65rem; text-align: right; font-weight: 700; color: #dc2626; font-family: monospace;">
                         ${v.qtyRequested.toLocaleString('id-ID')}
@@ -2213,10 +2308,10 @@
                     <td style="padding: 0.55rem 0.65rem; text-align: center;">
                         <div style="display:inline-flex; gap:0.3rem;">
                             <button type="button" onclick="window.pemakaianApp.splitSpecificRowFromModal(${idx}, 'SAME_GRADE')" style="background:${v.grade === 'A' ? '#059669' : '#d97706'}; color:#ffffff; font-weight:700; font-size:0.72rem; padding:4px 8px; border:none; border-radius:4px; cursor:pointer;" title="Pecah khusus Grade ${v.grade}">
-                                ⚡ Grade ${v.grade}
+                                Grade ${v.grade}
                             </button>
                             <button type="button" onclick="window.pemakaianApp.splitSpecificRowFromModal(${idx}, 'CAMPUR')" style="background:#dc2626; color:#ffffff; font-weight:700; font-size:0.72rem; padding:4px 8px; border:none; border-radius:4px; cursor:pointer;" title="Pecah Campur (Semua Grade / FIFO)">
-                                🔄 Campur
+                                Campur
                             </button>
                         </div>
                     </td>
@@ -2403,9 +2498,9 @@
         let html = '';
         violations.forEach((v, idx) => {
             const gradeBadge = (v.grade === 'A')
-                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">🟢 Grade A</span>`
+                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade A</span>`
                 : ((v.grade === 'B')
-                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">🟡 Grade B</span>`
+                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade B</span>`
                     : `Grade ${v.grade}`);
 
             html += `
@@ -2419,8 +2514,8 @@
                         <div style="font-size: 0.72rem; color: #64748b;">Masuk: ${v.chosenMasuk}</div>
                     </td>
                     <td style="padding: 0.55rem 0.65rem; background: #f0fdf4;">
-                        <strong style="color: #065f46; font-family: monospace;">⭐ ${v.oldestBatch}</strong>
-                        <div style="font-size: 0.72rem; color: #047857;">Sisa: ${v.oldestSisa} unit • Masuk: ${v.oldestMasuk}</div>
+                        <strong style="color: #065f46; font-family: monospace;">${v.oldestBatch}</strong>
+                        <div style="font-size: 0.72rem; color: #047857;">Sisa: ${v.oldestSisa} unit &middot; Masuk: ${v.oldestMasuk}</div>
                     </td>
                 </tr>
             `;
@@ -2456,10 +2551,16 @@
         const reason = reasonInput ? reasonInput.value.trim() : '';
 
         if (!reason) {
-            alert('Harap tuliskan alasan singkat mengapa melompati batch terlama (misal: batch lama rusak / di-karantina).');
+            const errEl = document.getElementById('overrideReasonError');
+            if (errEl) {
+                errEl.textContent = 'Harap tuliskan alasan singkat mengapa melompati batch terlama (misal: batch lama rusak / di-karantina).';
+                errEl.style.display = 'block';
+            }
             reasonInput?.focus();
             return;
         }
+        const errEl = document.getElementById('overrideReasonError');
+        if (errEl) errEl.style.display = 'none';
 
         const catatanInput = document.getElementById('catatan_txt');
         if (catatanInput) {
@@ -2498,7 +2599,7 @@
             content.innerHTML = `
                 <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.85rem;">
                     <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
-                        <span style="font-size: 1.25rem; line-height: 1;">⚠️</span>
+                        <svg width="18" height="18" fill="none" stroke="#d97706" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:2px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         <div>
                             <strong style="color: #92400e; font-size: 0.875rem; display: block; margin-bottom: 0.25rem;">
                                 Defisit Bahan: ${info.barang_nm} (${info.barang_cd})
@@ -2512,7 +2613,7 @@
 
                 <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0.85rem 1rem;">
                     <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
-                        <span style="font-size: 1.25rem; line-height: 1;">💡</span>
+                        <svg width="18" height="18" fill="none" stroke="#059669" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:2px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <div>
                             <strong style="color: #166534; font-size: 0.875rem; display: block; margin-bottom: 0.25rem;">
                                 Stok Fisik di Grade Lain Tersedia:
@@ -2565,9 +2666,10 @@
 
     // Validasi Terpadu Sebelum Submit Form (Mencegah submit jika ada pelanggaran stok, draft collision, atau batch kosong)
     function validateFormBeforeSubmit() {
+        clearPemakaianNotice();
         const rows = document.querySelectorAll('#itemsBody tr');
         if (rows.length === 0) {
-            alert('Minimal harus ada 1 baris bahan yang dikeluarkan.');
+            showPemakaianNotice('Minimal harus ada 1 baris bahan yang dikeluarkan.', 'error');
             return false;
         }
 
@@ -2594,12 +2696,12 @@
         });
 
         if (hasEmptyBatch) {
-            alert(`Perhatian: Bahan "${emptyBatchItemName}" belum memiliki batch yang valid (stok fisik di gudang kosong atau habis terikat draft lain)!\nHarap pilih batch lain yang tersedia atau hapus baris ini terlebih dahulu.`);
+            showPemakaianNotice(`Bahan "${emptyBatchItemName}" belum memiliki batch yang valid (stok fisik di gudang kosong atau habis terikat draft lain). Harap pilih batch lain yang tersedia atau hapus baris ini terlebih dahulu.`, 'error');
             return false;
         }
 
         if (hasZeroQty) {
-            alert('Harap pastikan semua kuantitas pengeluaran bahan yang diisi lebih besar dari 0!');
+            showPemakaianNotice('Harap pastikan semua kuantitas pengeluaran bahan yang diisi lebih besar dari 0.', 'error');
             return false;
         }
 
@@ -2818,8 +2920,8 @@
                         <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;">
                             <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
                             <span style="font-weight: 600;">Manual: <span style="font-family: monospace; color: #92400e;">${currentParts.seq}</span> | Periode: <strong>${monthName}</strong></span>
-                            <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan nomor urut ke rekomendasi sistem"><span>↺</span> No</button>
-                            <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})"><span>↺</span> Periode</button>
+                            <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan nomor urut ke rekomendasi sistem"><span>Reset</span> No</button>
+                            <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})"><span>Reset</span> Periode</button>
                         </div>
                     `;
                     pakaiNoInput.style.borderColor = '#f59e0b';
@@ -2834,7 +2936,7 @@
                             <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
                             <span style="font-weight: 600;">Manual: <span style="font-family: monospace; color: #92400e;">${currentParts.seq}</span> <span style="color: #64748b; font-weight: normal;">(Saran: <span style="font-family: monospace; color: #047857; font-weight: 700;">${suggestedParts.seq}</span>)</span></span>
                             <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" title="Kembalikan nomor urut ke rekomendasi sistem">
-                                <span>↺</span> Reset
+                                <span>Reset</span> Reset
                             </button>
                         </div>
                     `;
@@ -2850,7 +2952,7 @@
                             <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
                             <span style="font-weight: 600;">Periode: <strong>${monthName}</strong></span>
                             <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})">
-                                <span>↺</span> Reset Periode
+                                <span>Reset</span> Reset Periode
                             </button>
                         </div>
                     `;
@@ -2866,7 +2968,7 @@
                         <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fee2e2; color: #dc2626; font-size: 0.65rem; font-weight: 800; border: 1px solid #fca5a5;">!</span>
                         <span style="font-weight: 600;">Format Manual (Saran: <span style="font-family: monospace;">${lastSystemSuggestedPakaiNo}</span>)</span>
                         <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
-                            <span>↺</span> Reset
+                            <span>Reset</span> Reset
                         </button>
                     </div>
                 `;
@@ -2884,7 +2986,7 @@
                 pakaiNoHelp.style.display = 'block';
                 pakaiNoHelp.innerHTML = `
                     <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 4px; font-size: 0.725rem; color: #15803d; line-height: 1.2;" title="Nomor BPPB disesuaikan otomatis (${reason}): ${lastSystemSuggestedPakaiNo}">
-                        <span style="font-weight: 800;">✓</span>
+                        <span style="font-weight: 800;">OK</span>
                         <span style="font-weight: 600;">Otomatis sistem</span>
                     </div>
                 `;
@@ -2896,7 +2998,7 @@
             pakaiNoInput.style.pointerEvents = 'none';
             if (pakaiNoHelp) {
                 pakaiNoHelp.style.display = 'block';
-                pakaiNoHelp.innerHTML = `<span style="color:#0284c7;">⚡ Memeriksa urutan nomor BPPB untuk periode ${formatTanggalIndo(targetDateStr)}...</span>`;
+                pakaiNoHelp.innerHTML = `<span style="color:#0284c7;">Memeriksa urutan nomor BPPB untuk periode ${formatTanggalIndo(targetDateStr)}...</span>`;
             }
 
             const elPabrik = document.getElementById('lokasi_pabrik');

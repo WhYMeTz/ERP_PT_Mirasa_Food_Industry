@@ -17,15 +17,7 @@ function togglePakaiRow(rowId, btn) {
         icon.style.transform = isHidden ? 'rotate(90deg)' : 'rotate(0deg)';
     }
 
-    if (isHidden) {
-        btn.style.background = '#e2e8f0';
-        btn.style.borderColor = '#dc2626';
-        btn.style.color = '#dc2626';
-    } else {
-        btn.style.background = '#f1f5f9';
-        btn.style.borderColor = '#cbd5e1';
-        btn.style.color = '#475569';
-    }
+    btn.classList.toggle('is-expanded', isHidden);
 }
 
 // Global Smart Action Dropdown Controller
@@ -40,7 +32,6 @@ function toggleSmartActionDropdown(triggerBtn, event, menuId) {
     const menu = document.getElementById(menuId);
     if (!menu) return;
 
-    // Jika menu ini sudah aktif, tutup
     if (activeSmartDropdown === menu) {
         closeAllActionDropdowns();
         return;
@@ -48,19 +39,16 @@ function toggleSmartActionDropdown(triggerBtn, event, menuId) {
 
     closeAllActionDropdowns();
 
-    // Hitung posisi trigger button
     const rect = triggerBtn.getBoundingClientRect();
     const menuWidth = 210;
-    const menuHeight = 220; // Estimasi tinggi menu
+    const menuHeight = 220;
     const windowWidth = window.innerWidth;
     const windowHeight = window.innerHeight;
 
-    // Posisi horizontal: utamakan rata kanan tombol
     let left = rect.right - menuWidth;
     if (left < 10) left = rect.left;
     if (left + menuWidth > windowWidth - 10) left = windowWidth - menuWidth - 10;
 
-    // Posisi vertikal: jika ruang bawah tidak cukup, letakkan di atas tombol
     let top = rect.bottom + 4;
     if (top + menuHeight > windowHeight - 10 && rect.top > menuHeight) {
         top = rect.top - menuHeight - 4;
@@ -70,6 +58,7 @@ function toggleSmartActionDropdown(triggerBtn, event, menuId) {
     menu.style.top = `${top}px`;
     menu.style.display = 'block';
 
+    triggerBtn.classList.add('active');
     activeSmartDropdown = menu;
 }
 
@@ -81,9 +70,11 @@ function closeAllActionDropdowns() {
     document.querySelectorAll('.action-dropdown-menu').forEach(m => {
         m.style.display = 'none';
     });
+    document.querySelectorAll('.btn-action-trigger.active').forEach(b => {
+        b.classList.remove('active');
+    });
 }
 
-// Tutup dropdown jika klik di luar atau saat scrolling
 document.addEventListener('click', (e) => {
     if (!e.target.closest('.action-dropdown-menu') && !e.target.closest('.btn-action-trigger')) {
         closeAllActionDropdowns();
@@ -99,27 +90,40 @@ window.addEventListener('resize', () => {
 });
 
 // =========================================================================
-// MODAL POPUP DETAIL DOKUMEN PEMAKAIAN BAHAN (ALA PO PEMBELIAN)
+// MODAL POPUP DETAIL DOKUMEN PEMAKAIAN BAHAN (BPPB)
 // =========================================================================
+
+function showPakaiDetailError(message) {
+    const spinner = document.getElementById('pakaiDetailLoadingSpinner');
+    const content = document.getElementById('pakaiDetailContentBody');
+    const errorBox = document.getElementById('pakaiDetailErrorState');
+    const errorMsg = document.getElementById('pakaiDetailErrorMessage');
+
+    if (spinner) spinner.style.display = 'none';
+    if (content) content.style.display = 'none';
+    if (errorBox) errorBox.style.display = 'block';
+    if (errorMsg) errorMsg.textContent = message || 'Terjadi kesalahan saat mengambil rincian dokumen.';
+}
 
 function openPakaiDetailModal(pakaiId) {
     closeAllActionDropdowns();
     const modal = document.getElementById('modalDetailPemakaian');
     const spinner = document.getElementById('pakaiDetailLoadingSpinner');
     const content = document.getElementById('pakaiDetailContentBody');
+    const errorBox = document.getElementById('pakaiDetailErrorState');
 
-    if (!modal) {
-        console.error('Modal #modalDetailPemakaian tidak ditemukan di DOM!');
-        return;
-    }
+    if (!modal) return;
 
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 
     if (spinner) spinner.style.display = 'block';
     if (content) content.style.display = 'none';
+    if (errorBox) errorBox.style.display = 'none';
 
-    // Link tombol Full Page di titlebar & footer
+    const elNo = document.getElementById('pakaiDetailNo');
+    if (elNo) elNo.textContent = '...';
+
     const fullUrl = `/gudang/pemakaian/${pakaiId}`;
     const btnFullHeader = document.getElementById('btnPakaiDetailFullHeader');
     const btnFullFooter = document.getElementById('btnPakaiDetailFullView');
@@ -143,14 +147,11 @@ function openPakaiDetailModal(pakaiId) {
         if (res.status === 'success' && res.data) {
             renderPakaiDetail(res.data);
         } else {
-            alert(res.message || 'Gagal memuat rincian dokumen.');
-            closePakaiDetailModal();
+            showPakaiDetailError(res.message || 'Gagal memuat rincian dokumen.');
         }
     })
-    .catch(err => {
-        console.error(err);
-        alert('Terjadi kesalahan koneksi saat memuat rincian dokumen.');
-        closePakaiDetailModal();
+    .catch(() => {
+        showPakaiDetailError('Terjadi kesalahan koneksi saat memuat rincian dokumen.');
     });
 }
 
@@ -175,18 +176,23 @@ function togglePakaiDetailMaximize() {
 function renderPakaiDetail(pakai) {
     const spinner = document.getElementById('pakaiDetailLoadingSpinner');
     const content = document.getElementById('pakaiDetailContentBody');
+    const errorBox = document.getElementById('pakaiDetailErrorState');
 
     if (spinner) spinner.style.display = 'none';
+    if (errorBox) errorBox.style.display = 'none';
     if (content) content.style.display = 'block';
 
-    // Titlebar Badge
+    // Titlebar No & Status Badge
+    const elNo = document.getElementById('pakaiDetailNo');
+    if (elNo) elNo.textContent = pakai.pakai_no || '-';
+
     const elBadge = document.getElementById('pakaiDetailStatusBadge');
     const isSelesai = (pakai.is_selesai_produksi || pakai.status_st === 'POSTED');
     if (elBadge) {
-        elBadge.textContent = isSelesai ? '✓ SELESAI PRODUKSI' : '🏭 PROSES PRODUKSI';
-        elBadge.style.background = isSelesai ? '#ecfdf5' : '#fef3c7';
-        elBadge.style.color = isSelesai ? '#065f46' : '#92400e';
-        elBadge.style.borderColor = isSelesai ? '#a7f3d0' : '#fde68a';
+        elBadge.textContent = isSelesai ? 'SELESAI PRODUKSI' : 'PROSES PRODUKSI';
+        elBadge.style.background = isSelesai ? '#f0fdf4' : '#fffbeb';
+        elBadge.style.color = isSelesai ? '#166534' : '#92400e';
+        elBadge.style.borderColor = isSelesai ? '#dcfce7' : '#fef3c7';
     }
 
     // Box 1: Gudang Asal
@@ -204,14 +210,18 @@ function renderPakaiDetail(pakai) {
     if (elGdgTujuan) {
         if (pakai.gudang_tujuan) {
             elGdgTujuan.style.display = 'block';
-            elGdgTujuan.textContent = `🏬 Gudang Tujuan: ${pakai.gudang_tujuan.gudang_nm} (${pakai.gudang_tujuan.gudang_cd})`;
+            elGdgTujuan.textContent = `Gudang Tujuan: ${pakai.gudang_tujuan.gudang_nm} (${pakai.gudang_tujuan.gudang_cd})`;
         } else {
             elGdgTujuan.style.display = 'none';
         }
     }
 
     const elCatatan = document.getElementById('pakaiDetailCatatan');
-    if (elCatatan) elCatatan.textContent = pakai.catatan_txt ? `Catatan: ${pakai.catatan_txt}` : 'Tidak ada memo / catatan tambahan.';
+    if (elCatatan) {
+        elCatatan.textContent = pakai.catatan_txt
+            ? `Catatan: ${pakai.catatan_txt}`
+            : 'Tidak ada memo / catatan tambahan.';
+    }
 
     // Box 3: Tanggal & Waktu
     const formatDate = (str) => {
@@ -240,26 +250,28 @@ function renderPakaiDetail(pakai) {
     const elCreator = document.getElementById('pakaiDetailCreator');
     if (elCreator) elCreator.textContent = pakai.creator_name || pakai.created_by || 'Staff Gudang';
 
-    // Box 4: Status Operasional & Stok Gudang (Murni Fisik Logistik, Tanpa Unsur Keuangan)
+    // Box 4: Status Operasional & Stok Gudang
     const elStatusText = document.getElementById('pakaiDetailStatusText');
     if (elStatusText) {
         elStatusText.textContent = isSelesai ? 'SELESAI PRODUKSI' : 'PROSES PRODUKSI';
-        elStatusText.style.color = isSelesai ? '#059669' : '#b45309';
+        elStatusText.style.color = isSelesai ? '#059669' : '#d97706';
     }
 
     const elStokEffect = document.getElementById('pakaiDetailStokEffect');
     if (elStokEffect) {
-        elStokEffect.textContent = '✓ Stok fisik gudang langsung terpotong';
+        elStokEffect.textContent = 'Stok fisik gudang langsung terpotong';
         elStokEffect.style.color = '#059669';
     }
 
     const elProduksiStatus = document.getElementById('pakaiDetailProduksiStatus');
     if (elProduksiStatus) {
-        elProduksiStatus.textContent = isSelesai ? '✓ Output produksi tercatat' : '⏳ Sedang diolah di lantai produksi';
-        elProduksiStatus.style.color = isSelesai ? '#059669' : '#b45309';
+        elProduksiStatus.textContent = isSelesai
+            ? 'Output produksi tercatat'
+            : 'Sedang diolah di lantai produksi';
+        elProduksiStatus.style.color = isSelesai ? '#059669' : '#d97706';
     }
 
-    // Hitung Total Akumulasi Fisik
+    // Tabel Rincian Item
     const items = pakai.details || [];
     let totalQty = 0;
     let satuanNm = 'Kg';
@@ -278,42 +290,39 @@ function renderPakaiDetail(pakai) {
                 }
 
                 const gCd = (item.grade_cd || 'A').toUpperCase();
-                const gradeBadge = (gCd === 'A')
-                    ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.7rem;">🟢 Grade A</span>`
-                    : ((gCd === 'B')
-                        ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.7rem;">🟡 Grade B</span>`
-                        : `Grade ${gCd}`);
+                const dotClass = (gCd === 'A') ? 'is-a' : ((gCd === 'B') ? 'is-b' : 'is-c');
+                const gradeBadge = `<span class="pk-grade-pill"><span class="pk-grade-dot ${dotClass}"></span><span>Grade ${gCd}</span></span>`;
 
                 const tr = document.createElement('tr');
-                tr.style.background = idx % 2 === 1 ? '#fafafa' : '#ffffff';
+                if (idx % 2 === 1) {
+                    tr.style.background = '#fafafa';
+                }
                 tr.innerHTML = `
-                    <td style="text-align: center; color: #64748b; font-weight: 600; padding: 0.55rem 0.65rem;">${idx + 1}</td>
-                    <td style="padding: 0.55rem 0.65rem;">
-                        <strong style="color: #0f172a; font-size: 0.85rem; display: block;">${item.barang?.barang_nm || '-'}</strong>
-                        <span style="font-family: monospace; font-size: 0.72rem; color: #64748b;">${item.barang?.barang_cd || '-'}</span>
+                    <td style="text-align: center; color: #64748b; font-weight: 600;">${idx + 1}</td>
+                    <td>
+                        <strong class="pk-entity-name">${item.barang?.barang_nm || '-'}</strong>
+                        <span class="pk-code-mono">${item.barang?.barang_cd || '-'}</span>
                     </td>
-                    <td style="padding: 0.55rem 0.65rem;">
-                        <span class="badge" style="background: #f1f5f9; color: #475569; font-size: 0.725rem; font-weight: 600;">
+                    <td>
+                        <span class="pk-pill-tag">
                             ${item.barang?.jenis_barang?.jenis_barang_nm || item.barang?.jenis_barang?.jenis_barang_cd || 'Bahan'}
                         </span>
                     </td>
-                    <td style="padding: 0.55rem 0.65rem;">
+                    <td>
                         <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                            <span style="font-family: monospace; font-size: 0.825rem; font-weight: 700; background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; padding: 0.15rem 0.45rem; border-radius: 4px;">
-                                ${item.batch_no || '-'}
-                            </span>
+                            <span class="pk-batch-chip">${item.batch_no || '-'}</span>
                             ${gradeBadge}
                         </div>
                     </td>
-                    <td style="padding: 0.55rem 0.65rem;">
-                        ${item.keterangan_txt ? `<span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-size: 0.725rem; font-weight: 600; padding: 2px 7px; border-radius: 4px;">${item.keterangan_txt}</span>` : '<span style="color: #94a3b8; font-size: 0.75rem;">-</span>'}
+                    <td>
+                        ${item.keterangan_txt ? `<span class="pk-pill-tag">${item.keterangan_txt}</span>` : '<span style="color: #94a3b8; font-size: 0.75rem;">-</span>'}
                     </td>
-                    <td style="text-align: right; padding: 0.55rem 0.65rem;">
-                        <strong style="color: #dc2626; font-family: monospace; font-size: 0.95rem;">
+                    <td style="text-align: right;">
+                        <span class="pk-qty-value">
                             ${q.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </strong>
+                        </span>
                     </td>
-                    <td style="text-align: center; color: #64748b; font-size: 0.8rem; padding: 0.55rem 0.65rem;">
+                    <td style="text-align: center; color: #64748b; font-size: 0.8rem;">
                         ${item.barang?.satuan_dasar?.satuan_nm || 'Kg'}
                     </td>
                 `;
@@ -322,7 +331,6 @@ function renderPakaiDetail(pakai) {
         }
     }
 
-    // Update Tfoot Modal Fisik
     const tfoot = document.getElementById('pakaiDetailItemsTfoot');
     if (tfoot) {
         if (items.length > 0) {
@@ -336,7 +344,6 @@ function renderPakaiDetail(pakai) {
         }
     }
 
-    // Update Banner Angka Fisik
     const elTotalQty = document.getElementById('pakaiDetailTotalQty');
     if (elTotalQty) {
         elTotalQty.textContent = `${totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${satuanNm}`;
@@ -352,15 +359,10 @@ function renderPakaiDetail(pakai) {
     if (elFootCount) elFootCount.textContent = `Menampilkan ${items.length} rincian bahan fisik`;
 }
 
-// Tutup modal jika tombol ESC ditekan
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        closePakaiDetailModal();
-        closeDeletePemakaianModal();
-    }
-});
+// =========================================================================
+// MODAL HAPUS & MODAL IMPORT EXCEL
+// =========================================================================
 
-// Modal Hapus Transaksi Pemakaian (DRAFT)
 function openDeletePemakaianModal(id, no, tujuan) {
     closeAllActionDropdowns();
     const modal = document.getElementById('modal-delete-pemakaian');
@@ -385,6 +387,42 @@ function closeDeletePemakaianModal() {
     if (modal) modal.style.display = 'none';
 }
 
+function openImportPemakaianModal() {
+    const modal = document.getElementById('modal-import-pemakaian');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeImportPemakaianModal() {
+    const modal = document.getElementById('modal-import-pemakaian');
+    if (modal) modal.style.display = 'none';
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closePakaiDetailModal();
+        closeDeletePemakaianModal();
+        closeImportPemakaianModal();
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const importModal = document.getElementById('modal-import-pemakaian');
+    if (importModal && importModal.dataset.autoOpen === '1') {
+        importModal.style.display = 'flex';
+    }
+
+    const importForm = document.getElementById('form-import-pemakaian');
+    if (importForm) {
+        importForm.addEventListener('submit', () => {
+            const btn = document.getElementById('btn-import-pakai');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Memproses...';
+            }
+        });
+    }
+});
+
 // Ekspor ke window global
 window.togglePakaiRow = togglePakaiRow;
 window.toggleSmartActionDropdown = toggleSmartActionDropdown;
@@ -394,3 +432,5 @@ window.closePakaiDetailModal = closePakaiDetailModal;
 window.togglePakaiDetailMaximize = togglePakaiDetailMaximize;
 window.openDeletePemakaianModal = openDeletePemakaianModal;
 window.closeDeletePemakaianModal = closeDeletePemakaianModal;
+window.openImportPemakaianModal = openImportPemakaianModal;
+window.closeImportPemakaianModal = closeImportPemakaianModal;

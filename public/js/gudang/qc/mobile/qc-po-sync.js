@@ -101,6 +101,8 @@
                 opt.dataset.supplierId = po.supplier_id != null ? String(po.supplier_id) : '';
                 opt.dataset.supplierNm = po.supplier_nm || '';
                 opt.dataset.gudangId = po.gudang_id != null ? String(po.gudang_id) : '';
+                opt.dataset.hasOpenReplace = po.has_open_replace ? '1' : '0';
+                opt.dataset.openReplaceQty = po.open_replace_qty != null ? String(po.open_replace_qty) : '0';
                 opt.dataset.search = po.search || '';
 
                 if (selectedVal && poIdStr === String(selectedVal)) {

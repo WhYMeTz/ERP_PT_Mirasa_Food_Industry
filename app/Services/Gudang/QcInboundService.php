@@ -28,10 +28,13 @@ class QcInboundService
             'supplier', 
             'gudang', 
             'po.details', 
+            'retur',
+            'parentQc.retur',
             'details.barang.satuanDasar', 
             'terima', 
             'pengujian2List.details.barang.satuanDasar',
-            'pengujian2List.terima'
+            'pengujian2List.terima',
+            'pengujian2List.retur',
         ])
             ->where('deleted_st', false)
             ->orderBy('tgl_periksa', 'desc')
@@ -53,6 +56,7 @@ class QcInboundService
                   ->orWhere('plat_nomor_truk', 'ilike', "%{$search}%")
                   ->orWhere('sopir_nama', 'ilike', "%{$search}%")
                   ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_nm', 'ilike', "%{$search}%"))
+                  ->orWhereHas('retur', fn($rq) => $rq->where('retur_no', 'ilike', "%{$search}%"))
                   ->orWhereHas('pengujian2List', fn($pq) => $pq->where('qc_no', 'ilike', "%{$search}%"));
             });
         }
@@ -141,6 +145,7 @@ class QcInboundService
             'supplier',
             'gudang',
             'po.details',
+            'retur',
             'details.barang.satuanDasar',
             'pengujian2List.details.barang.satuanDasar',
         ])
@@ -285,6 +290,8 @@ class QcInboundService
                 'grades'                => $grades,
                 'po_id'                 => $h->po_id,
                 'po_no'                 => $h->po?->po_no ?? 'Non-PO',
+                'retur_id'              => $h->retur_id,
+                'retur_no'              => $h->retur?->retur_no,
                 'supplier_id'           => $h->supplier_id,
                 'supplier_nm'           => $h->supplier?->supplier_nm ?? '-',
                 'gudang_id'             => $h->gudang_id,
@@ -1057,6 +1064,7 @@ class QcInboundService
             $header = DatQcInboundHdr::create([
                 'qc_no'                       => $qcNo,
                 'po_id'                       => $poId,
+                'retur_id'                    => $parentQc?->retur_id,
                 'supplier_id'                 => $supplierId ?: 1,
                 'gudang_id'                   => $gudangId ?: 1,
                 'kategori_barang'             => 'SINGKONG',

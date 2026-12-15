@@ -225,41 +225,43 @@
     gap: 0.75rem;
 }
 
-/* Switcher Pills (View Type) */
+/* Switcher Pills (View Type) - Selaras dengan PO Pembelian */
 .terima-switcher-pills {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 0.25rem;
-    background: #f1f5f9;
+    gap: 0.35rem;
+    background: #f8fafc;
     padding: 0.25rem;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    border: 1px solid #f1f5f9;
+    flex-wrap: wrap;
 }
 
 .terima-switcher-tab {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.35rem 0.85rem;
-    border-radius: 6px;
-    font-size: 0.8rem;
+    padding: 0.4rem 0.95rem;
+    border-radius: 9999px;
+    font-size: 0.775rem;
     font-weight: 600;
     color: #64748b;
     text-decoration: none;
     transition: all 0.15s ease;
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
 }
 
 .terima-switcher-tab:hover {
     color: #0f172a;
+    background: #ffffff;
 }
 
 .terima-switcher-tab.active {
-    background: #ffffff;
-    color: #0f172a;
-    font-weight: 700;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
 }
 
 .terima-filter-form {
@@ -1379,16 +1381,19 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
+    font-size: 0.7rem;
+    padding: 1px 6px;
     border-radius: 9999px;
-    background: #0f172a;
-    color: #ffffff;
-    font-size: 0.6875rem;
+    background: #e2e8f0;
+    color: #334155;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
+}
+
+.terima-switcher-tab.active .terima-tab-badge {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
 }
 
 .terima-queue-toolbar {
@@ -1410,36 +1415,41 @@
 }
 
 .terima-queue-source-pills {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 0.25rem;
-    background: #f1f5f9;
-    padding: 0.2rem;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
+    gap: 0.35rem;
+    background: #f8fafc;
+    padding: 0.25rem;
+    border-radius: 9999px;
+    border: 1px solid #f1f5f9;
+    flex-wrap: wrap;
 }
 
 .terima-queue-source-btn {
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid transparent;
     background: transparent;
     color: #64748b;
     font-size: 0.775rem;
     font-weight: 600;
-    padding: 0.35rem 0.75rem;
-    border-radius: 6px;
+    padding: 0.4rem 0.95rem;
+    border-radius: 9999px;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .terima-queue-source-btn:hover {
     color: #0f172a;
+    background: #ffffff;
 }
 
 .terima-queue-source-btn.active {
-    background: #ffffff;
-    color: #0f172a;
-    font-weight: 700;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
 }
 
 .terima-queue-table-scroll {
@@ -1518,6 +1528,28 @@
     border: 1px solid #e2e8f0;
     padding: 1px 6px;
     border-radius: 4px;
+}
+
+.terima-queue-retur-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+
+.terima-queue-retur-pill.is-replace {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+}
+
+.terima-queue-retur-pill.is-info {
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #e2e8f0;
 }
 
 .terima-queue-qty-line {

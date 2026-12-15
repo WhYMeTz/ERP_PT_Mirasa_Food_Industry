@@ -18,6 +18,8 @@
                 </option>
             @endif
         </select>
+        <input type="hidden" id="retur_id_locked_hidden" value="{{ $currentReturId ?? '' }}">
+        <span id="returLockedBadge" class="retur-locked-badge" style="display: none;">Terkunci</span>
     </div>
     <div id="returReplaceInfo" style="font-size: 0.75rem; color: #475569; font-weight: 600;"></div>
 </div>

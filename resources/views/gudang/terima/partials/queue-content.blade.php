@@ -42,14 +42,21 @@
                     @php
                         $isQc = ($row['type'] ?? '') === 'QC';
                         $docNo = $isQc ? ($row['qc_no'] ?? '-') : ($row['po_no'] ?? '-');
-                        $createUrl = $isQc
-                            ? route('gudang.terima.create', ['qc_id' => $row['qc_id']])
-                            : route('gudang.terima.create', ['po_id' => $row['po_id']]);
+                        $createParams = $isQc
+                            ? ['qc_id' => $row['qc_id']]
+                            : array_filter([
+                                'po_id' => $row['po_id'],
+                                'retur_id' => !empty($row['open_replace_retur_id']) ? $row['open_replace_retur_id'] : null,
+                            ], fn ($v) => $v !== null);
+                        $createUrl = route('gudang.terima.create', $createParams);
                         $sisaFormatted = rtrim(rtrim(number_format((float) ($row['sisa_qty'] ?? 0), 2, ',', '.'), '0'), ',');
                         $searchBlob = strtolower(implode(' ', array_filter([
                             $docNo,
                             $row['po_no'] ?? '',
                             $row['sj_no'] ?? '',
+                            $row['retur_no'] ?? '',
+                            $row['retur_nos'] ?? '',
+                            $row['open_replace_retur_nos'] ?? '',
                             $row['supplier_nm'] ?? '',
                             $row['item_summary'] ?? '',
                             $row['gudang_nm'] ?? '',
@@ -89,9 +96,24 @@
                                     @if (!empty($row['sj_no']))
                                         <span class="terima-queue-ref-pill">SJ: {{ $row['sj_no'] }}</span>
                                     @endif
+                                    @if (!empty($row['retur_no']))
+                                        <span class="terima-queue-retur-pill is-replace">Pengganti Retur: {{ $row['retur_no'] }}</span>
+                                    @endif
                                 @else
                                     @if (!empty($row['gudang_nm']) && $row['gudang_nm'] !== '-')
                                         <span class="terima-queue-ref-pill">Tujuan: {{ $row['gudang_nm'] }}</span>
+                                    @endif
+                                    @if ((float) ($row['open_replace_qty'] ?? 0) > 0.0001)
+                                        @php
+                                            $openReplaceFormatted = rtrim(rtrim(number_format((float) $row['open_replace_qty'], 2, ',', '.'), '0'), ',');
+                                        @endphp
+                                        <span class="terima-queue-retur-pill is-replace" title="Retur REPLACE terbuka: {{ $row['open_replace_retur_nos'] ?? '-' }}">
+                                            Pengganti Retur: {{ !empty($row['open_replace_retur_nos']) ? $row['open_replace_retur_nos'] : '-' }} (Sisa {{ $openReplaceFormatted !== '' ? $openReplaceFormatted : '0' }} {{ $row['satuan'] ?? '' }})
+                                        </span>
+                                    @elseif (!empty($row['has_retur']))
+                                        <span class="terima-queue-retur-pill is-info" title="Retur: {{ $row['retur_nos'] ?? '-' }}">
+                                            Ada Retur ({{ (int) ($row['retur_count'] ?? 1) }})
+                                        </span>
                                     @endif
                                 @endif
                             </div>

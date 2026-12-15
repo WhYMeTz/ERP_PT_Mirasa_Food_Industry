@@ -75,6 +75,9 @@
         <div class="pl-hero-badges">
             <span class="pl-pill pl-pill-commodity">PLASTIK</span>
             <span class="pl-pill pl-pill-doc font-mono">QC-RM-030</span>
+            @if (!empty($qc->retur))
+                <span class="pl-pill" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">Pengganti Retur: {{ $qc->retur->retur_no }}</span>
+            @endif
         </div>
 
         <div class="pl-hero-title-row">

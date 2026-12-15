@@ -22,6 +22,14 @@
     let isConfirmedSubmit = false;
     let isRestoringDraft = false;
     let draftSaveTimer = null;
+
+    function isEditMode() {
+        return Boolean(window.returConfig && window.returConfig.isEdit && window.returConfig.editReturId);
+    }
+
+    function getExcludeReturId() {
+        return isEditMode() ? window.returConfig.editReturId : null;
+    }
     let supplierModalCategory = 'ALL';
     let selectedSupplierBatchKeys = new Set();
 
@@ -50,6 +58,181 @@
 
     function formatRupiah(nominal) {
         return 'Rp ' + Math.round(parseFloat(nominal || 0)).toLocaleString('id-ID');
+    }
+
+    function formatQtyDisplay(val) {
+        const num = parseFloat(val || 0);
+        if (isNaN(num)) return '0';
+        return Number(num.toFixed(4)).toString();
+    }
+
+    function getRowQuotaContext(rowId) {
+        const tr = document.getElementById(`row_${rowId}`);
+        if (!tr || tr.dataset.infoRow === '1') return null;
+
+        const batchSelect = document.getElementById(`batch_select_${rowId}`);
+        const qtyInput = document.getElementById(`qty_${rowId}`);
+        const warningEl = document.getElementById(`qty_warning_${rowId}`);
+        const barangEl = tr.querySelector(`input[type="hidden"][name="items[${rowId}][barang_id]"]`)
+            || tr.querySelector(`select[name="items[${rowId}][barang_id]"]`);
+        const podtlEl = tr.querySelector(`input[name="items[${rowId}][podtl_id]"]`);
+
+        const barangId = barangEl ? String(barangEl.value || '') : '';
+        const podtlId = podtlEl ? String(podtlEl.value || '') : '';
+        const batchNo = batchSelect ? String(batchSelect.value || '') : '';
+        const selectedOpt = batchSelect && batchSelect.selectedIndex >= 0
+            ? batchSelect.options[batchSelect.selectedIndex]
+            : null;
+        const gradeCd = String(
+            selectedOpt?.getAttribute('data-grade')
+            || document.getElementById(`grade_input_${rowId}`)?.value
+            || ''
+        ).trim().toUpperCase();
+
+        const grnMaxAttr = batchSelect ? batchSelect.getAttribute('data-grn-max') : null;
+        const poMaxAttr = batchSelect ? batchSelect.getAttribute('data-po-max') : null;
+        const docTypeAttr = batchSelect ? batchSelect.getAttribute('data-doc-type') : '';
+
+        let docMax = null;
+        let docType = docTypeAttr || '';
+        if (grnMaxAttr !== null && grnMaxAttr !== '' && !isNaN(parseFloat(grnMaxAttr))) {
+            docMax = parseFloat(grnMaxAttr);
+            if (!docType) docType = 'GRN';
+        } else if (poMaxAttr !== null && poMaxAttr !== '' && !isNaN(parseFloat(poMaxAttr))) {
+            docMax = parseFloat(poMaxAttr);
+            if (!docType) docType = 'PO';
+        }
+
+        const docMasukAttr = batchSelect ? batchSelect.getAttribute('data-doc-masuk') : null;
+        const docMasuk = (docMasukAttr !== null && docMasukAttr !== '' && !isNaN(parseFloat(docMasukAttr)))
+            ? parseFloat(docMasukAttr)
+            : docMax;
+
+        const stokSisa = selectedOpt && selectedOpt.value
+            ? parseFloat(selectedOpt.getAttribute('data-sisa') || 0)
+            : null;
+
+        const satuan = selectedOpt?.getAttribute('data-satuan')
+            || batchSelect?.getAttribute('data-satuan')
+            || document.getElementById(`satuan_label_${rowId}`)?.textContent?.trim()
+            || '';
+
+        const qty = parseFloat(qtyInput?.value || 0) || 0;
+
+        return {
+            rowId,
+            tr,
+            batchSelect,
+            qtyInput,
+            warningEl,
+            barangId,
+            podtlId,
+            batchNo,
+            gradeCd,
+            docType,
+            docMax,
+            docMasuk,
+            stokSisa,
+            satuan,
+            qty
+        };
+    }
+
+    function evaluateAllRowQtyWarnings() {
+        const tbody = document.getElementById('itemTableBody');
+        if (!tbody) return;
+
+        const contexts = [];
+        const sumByPodtl = {};
+        const countByPodtl = {};
+        const sumByGrnBarang = {};
+        const countByGrnBarang = {};
+        const sumByBatch = {};
+        const countByBatch = {};
+
+        tbody.querySelectorAll('tr').forEach((tr) => {
+            if (tr.dataset.infoRow === '1') return;
+            const rowId = tr.id.replace('row_', '');
+            const ctx = getRowQuotaContext(rowId);
+            if (!ctx) return;
+            contexts.push(ctx);
+
+            if (ctx.podtlId) {
+                sumByPodtl[ctx.podtlId] = (sumByPodtl[ctx.podtlId] || 0) + ctx.qty;
+                if (ctx.qty > 0) countByPodtl[ctx.podtlId] = (countByPodtl[ctx.podtlId] || 0) + 1;
+            }
+            if (ctx.docType === 'GRN' && ctx.barangId) {
+                sumByGrnBarang[ctx.barangId] = (sumByGrnBarang[ctx.barangId] || 0) + ctx.qty;
+                if (ctx.qty > 0) countByGrnBarang[ctx.barangId] = (countByGrnBarang[ctx.barangId] || 0) + 1;
+            }
+            if (ctx.barangId && ctx.batchNo) {
+                const batchKey = `${ctx.barangId}|${ctx.batchNo}|${ctx.gradeCd}`;
+                sumByBatch[batchKey] = (sumByBatch[batchKey] || 0) + ctx.qty;
+                if (ctx.qty > 0) countByBatch[batchKey] = (countByBatch[batchKey] || 0) + 1;
+            }
+        });
+
+        contexts.forEach((ctx) => {
+            const { qtyInput, warningEl, qty, docMax, docType, stokSisa, satuan, podtlId, barangId, batchNo, gradeCd } = ctx;
+            if (!qtyInput) return;
+
+            if (qty <= 0) {
+                qtyInput.classList.remove('is-invalid');
+                if (warningEl) {
+                    warningEl.textContent = '';
+                    warningEl.classList.remove('is-visible');
+                }
+                return;
+            }
+
+            let warningMsg = '';
+            const satuanSuffix = satuan ? ` ${satuan}` : '';
+
+            if (docMax !== null && !isNaN(docMax)) {
+                let docTotal = qty;
+                let hasMultiDoc = false;
+                if (podtlId) {
+                    docTotal = sumByPodtl[podtlId] || qty;
+                    hasMultiDoc = (countByPodtl[podtlId] || 0) > 1;
+                } else if (docType === 'GRN' && barangId) {
+                    docTotal = sumByGrnBarang[barangId] || qty;
+                    hasMultiDoc = (countByGrnBarang[barangId] || 0) > 1;
+                }
+
+                const docLabel = docType || 'GRN/PO';
+                if (qty > docMax + 0.0001) {
+                    warningMsg = `Melebihi sisa kuota ${docLabel} (Maks: ${formatQtyDisplay(docMax)}${satuanSuffix})`;
+                } else if (hasMultiDoc && docTotal > docMax + 0.0001) {
+                    warningMsg = `Akumulasi baris (${formatQtyDisplay(docTotal)}) melebihi sisa kuota ${docLabel} (Maks: ${formatQtyDisplay(docMax)}${satuanSuffix})`;
+                }
+            }
+
+            if (!warningMsg && stokSisa !== null && !isNaN(stokSisa)) {
+                const batchKey = (barangId && batchNo) ? `${barangId}|${batchNo}|${gradeCd}` : '';
+                const batchTotal = batchKey ? (sumByBatch[batchKey] || qty) : qty;
+                const hasMultiBatch = batchKey ? ((countByBatch[batchKey] || 0) > 1) : false;
+
+                if (qty > stokSisa + 0.0001) {
+                    warningMsg = `Melebihi stok fisik batch di gudang (Tersedia: ${formatQtyDisplay(stokSisa)}${satuanSuffix})`;
+                } else if (hasMultiBatch && batchTotal > stokSisa + 0.0001) {
+                    warningMsg = `Akumulasi batch (${formatQtyDisplay(batchTotal)}) melebihi stok fisik di gudang (Tersedia: ${formatQtyDisplay(stokSisa)}${satuanSuffix})`;
+                }
+            }
+
+            if (warningMsg) {
+                qtyInput.classList.add('is-invalid');
+                if (warningEl) {
+                    warningEl.textContent = warningMsg;
+                    warningEl.classList.add('is-visible');
+                }
+            } else {
+                qtyInput.classList.remove('is-invalid');
+                if (warningEl) {
+                    warningEl.textContent = '';
+                    warningEl.classList.remove('is-visible');
+                }
+            }
+        });
     }
 
     function syncTaxInputs(ppnPersen, pphPersen, pphJenis) {
@@ -135,6 +318,7 @@
     }
 
     function clearReturDraftStorage() {
+        if (isEditMode()) return;
         if (draftSaveTimer) {
             clearTimeout(draftSaveTimer);
             draftSaveTimer = null;
@@ -146,6 +330,7 @@
     }
 
     function readReturDraftFromStorage() {
+        if (isEditMode()) return null;
         try {
             const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
             if (!raw) return null;
@@ -183,7 +368,6 @@
             const ppnEl = document.getElementById(`ppn_persen_${rowId}`);
             const pphEl = document.getElementById(`pph_persen_${rowId}`);
             const pphJenisEl = document.getElementById(`pph_jenis_${rowId}`);
-            const alasanEl = document.getElementById(`alasan_${rowId}`) || tr.querySelector('.item-alasan-reject');
 
             items.push({
                 barang_id: barangEl ? barangEl.value : '',
@@ -194,8 +378,7 @@
                 harga_satuan: hargaEl ? hargaEl.value : '',
                 ppn_persen: ppnEl ? ppnEl.value : '',
                 pph_persen: pphEl ? pphEl.value : '',
-                pph_jenis: pphJenisEl ? pphJenisEl.value : '',
-                alasan_reject: alasanEl ? alasanEl.value : ''
+                pph_jenis: pphJenisEl ? pphJenisEl.value : ''
             });
         });
 
@@ -232,7 +415,6 @@
                     it.barang_id
                     || it.batch_no
                     || it.retur_qty
-                    || (it.alasan_reject && String(it.alasan_reject).trim() !== '')
                 );
             });
         }
@@ -240,7 +422,7 @@
     }
 
     function saveReturDraftNow() {
-        if (isRestoringDraft || isConfirmedSubmit) return;
+        if (isEditMode() || isRestoringDraft || isConfirmedSubmit) return;
         const draft = collectReturDraftState();
         if (!hasMeaningfulDraftData(draft)) {
             clearReturDraftStorage();
@@ -253,7 +435,7 @@
     }
 
     function scheduleDraftSave() {
-        if (isRestoringDraft || isConfirmedSubmit) return;
+        if (isEditMode() || isRestoringDraft || isConfirmedSubmit) return;
         if (draftSaveTimer) clearTimeout(draftSaveTimer);
         draftSaveTimer = setTimeout(saveReturDraftNow, 300);
     }
@@ -261,6 +443,97 @@
     function findBarangById(id) {
         if (!id) return null;
         return MASTER_BARANG.find(b => String(b.barang_id) === String(id)) || null;
+    }
+
+    function renderDynamicReasonChips() {
+        const container = document.getElementById('returReasonChips');
+        if (!container) return;
+
+        let hasSingkong = false;
+        let hasMinyak = false;
+        let hasKemasanOrPenolong = false;
+
+        document.querySelectorAll('#itemTableBody tr').forEach(function (tr) {
+            if (tr.dataset.infoRow === '1') return;
+
+            const barangIdInput = tr.querySelector('.item-barang-id');
+            const barangId = barangIdInput ? barangIdInput.value : '';
+            const barang = barangId ? findBarangById(barangId) : null;
+
+            const searchInput = tr.querySelector('.item-barang-search');
+            const rowTitleEl = tr.querySelector('td:nth-child(2)');
+            const combined = [
+                barang?.barang_nm || '',
+                barang?.kategori_kelompok || '',
+                barang?.kategori || '',
+                barang?.jenis_barang?.jenis_barang_nm || '',
+                barang?.jenis_barang?.jenis_barang_cd || '',
+                searchInput ? searchInput.value : '',
+                rowTitleEl ? rowTitleEl.textContent : ''
+            ].join(' ').toUpperCase();
+
+            if (combined.includes('SINGKONG')) {
+                hasSingkong = true;
+            }
+            if (combined.includes('MINYAK')) {
+                hasMinyak = true;
+            }
+            if (
+                combined.includes('KEMASAN')
+                || combined.includes('KARTON')
+                || combined.includes('PLASTIK')
+                || combined.includes('PENOLONG')
+                || combined.includes('BUMBU')
+                || barang?.kategori_kelompok === 'KEMASAN'
+                || barang?.kategori_kelompok === 'BAHAN_PENOLONG'
+            ) {
+                hasKemasanOrPenolong = true;
+            }
+        });
+
+        const chips = [];
+        const addChip = function (label) {
+            if (!chips.includes(label)) chips.push(label);
+        };
+
+        if (hasSingkong) {
+            addChip('Hasil Goreng Mbeling / Gambos / Lengket');
+            addChip('Singkong Mentah Pahit');
+            addChip('Singkong Busuk / Basah');
+            addChip('Berserat / Keras');
+        }
+        if (hasMinyak) {
+            addChip('Minyak Tengik / Bau');
+            addChip('Minyak Keruh / Berampas');
+            addChip('Kadar Asam (FFA) Tinggi');
+            addChip('Jerigen / Kemasan Bocor');
+        }
+        if (hasKemasanOrPenolong) {
+            addChip('Kemasan Rusak / Sobek / Bocor');
+            addChip('Cetakan / Label Tidak Sesuai');
+            addChip('Lembab / Menggumpal');
+        }
+
+        addChip('Barang Salah Kirim');
+        addChip('Kadaluarsa / Expired');
+        addChip('Kualitas / Grade Tidak Sesuai');
+
+        container.innerHTML = '';
+        chips.forEach(function (label) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'rt-reason-chip';
+            btn.textContent = label;
+            btn.addEventListener('click', function () {
+                const alasanEl = document.getElementById('alasan_txt');
+                if (!alasanEl) return;
+                alasanEl.value = label;
+                alasanEl.classList.remove('is-invalid');
+                alasanEl.focus();
+                scheduleDraftSave();
+            });
+            container.appendChild(btn);
+        });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -283,9 +556,11 @@
         initSupplierSearchEvents();
 
         const hasOldServerInput = Boolean(window.returConfig && window.returConfig.hasOldServerInput);
-        const savedDraft = !hasOldServerInput ? readReturDraftFromStorage() : null;
+        const savedDraft = (!isEditMode() && !hasOldServerInput) ? readReturDraftFromStorage() : null;
 
-        if (savedDraft && hasMeaningfulDraftData(savedDraft)) {
+        if (isEditMode() && window.returConfig && window.returConfig.editData && !hasOldServerInput) {
+            initEditMode(window.returConfig.editData);
+        } else if (savedDraft && hasMeaningfulDraftData(savedDraft)) {
             restoreReturDraft(savedDraft);
         } else {
             if (window.returConfig && window.returConfig.activeSupplierId) {
@@ -304,6 +579,8 @@
             onSourceTypeChanged();
             onTindakanChanged();
         }
+
+        renderDynamicReasonChips();
 
         const modalConfirm = document.getElementById('modalConfirmRetur');
         if (modalConfirm) {
@@ -473,6 +750,10 @@
         if (itemRows.length === 0) {
             errors.push('Minimal satu baris item yang akan diretur harus ditambahkan.');
         } else {
+            const podtlAgg = {};
+            const grnBarangAgg = {};
+            const batchAgg = {};
+
             itemRows.forEach(function (tr, idx) {
                 const rowNum = idx + 1;
                 const rowId = tr.id.replace('row_', '');
@@ -480,14 +761,13 @@
                     || tr.querySelector(`select[name="items[${rowId}][barang_id]"]`);
                 const batchEl = document.getElementById(`batch_select_${rowId}`);
                 const qtyEl = document.getElementById(`qty_${rowId}`);
-                const alasanEl = tr.querySelector('.item-alasan-reject')
-                    || tr.querySelector(`input[name="items[${rowId}][alasan_reject]"]`);
 
                 const barangVal = barangEl ? barangEl.value : '';
                 const batchVal = batchEl ? batchEl.value : '';
                 const qtyVal = qtyEl ? parseFloat(qtyEl.value || 0) : 0;
                 const maxVal = qtyEl && qtyEl.max ? parseFloat(qtyEl.max) : null;
-                const alasanVal = alasanEl ? alasanEl.value.trim() : '';
+
+                const ctx = getRowQuotaContext(rowId);
 
                 if (!barangVal) {
                     const searchDisplay = tr.querySelector('.item-barang-search') || tr.querySelector('.barang-select');
@@ -506,16 +786,66 @@
                     markInvalid(qtyEl);
                     if (!firstInvalidEl) firstInvalidEl = qtyEl;
                     errors.push(`Baris ${rowNum}: Qty retur harus lebih besar dari 0.`);
-                } else if (maxVal !== null && !isNaN(maxVal) && qtyVal > maxVal) {
+                } else if (maxVal !== null && !isNaN(maxVal) && qtyVal > maxVal + 0.0001) {
                     markInvalid(qtyEl);
                     if (!firstInvalidEl) firstInvalidEl = qtyEl;
-                    errors.push(`Baris ${rowNum}: Qty retur (${qtyVal}) melebihi sisa saldo maksimal (${maxVal}).`);
+                    errors.push(`Baris ${rowNum}: Qty retur (${formatQtyDisplay(qtyVal)}) melebihi batas maksimal (${formatQtyDisplay(maxVal)}).`);
                 }
 
-                if (!alasanVal) {
-                    markInvalid(alasanEl);
-                    if (!firstInvalidEl) firstInvalidEl = alasanEl;
-                    errors.push(`Baris ${rowNum}: Alasan cacat / reject wajib diisi.`);
+                if (qtyVal > 0 && ctx) {
+                    if (ctx.podtlId && ctx.docMax !== null && !isNaN(ctx.docMax)) {
+                        if (!podtlAgg[ctx.podtlId]) {
+                            podtlAgg[ctx.podtlId] = { total: 0, max: ctx.docMax, label: ctx.docType || 'PO', els: [] };
+                        }
+                        podtlAgg[ctx.podtlId].total += qtyVal;
+                        podtlAgg[ctx.podtlId].els.push(qtyEl);
+                    } else if (ctx.docType === 'GRN' && ctx.barangId && ctx.docMax !== null && !isNaN(ctx.docMax)) {
+                        if (!grnBarangAgg[ctx.barangId]) {
+                            grnBarangAgg[ctx.barangId] = { total: 0, max: ctx.docMax, els: [] };
+                        }
+                        grnBarangAgg[ctx.barangId].total += qtyVal;
+                        grnBarangAgg[ctx.barangId].els.push(qtyEl);
+                    }
+
+                    if (ctx.barangId && ctx.batchNo && ctx.stokSisa !== null && !isNaN(ctx.stokSisa)) {
+                        const bKey = `${ctx.barangId}|${ctx.batchNo}|${ctx.gradeCd}`;
+                        if (!batchAgg[bKey]) {
+                            batchAgg[bKey] = { total: 0, max: ctx.stokSisa, batchNo: ctx.batchNo, els: [] };
+                        }
+                        batchAgg[bKey].total += qtyVal;
+                        batchAgg[bKey].els.push(qtyEl);
+                    }
+                }
+            });
+
+            const alasanTxtEl = document.getElementById('alasan_txt');
+            if (!alasanTxtEl || !alasanTxtEl.value.trim()) {
+                markInvalid(alasanTxtEl);
+                if (!firstInvalidEl) firstInvalidEl = alasanTxtEl;
+                errors.push('Alasan retur / penolakan wajib diisi.');
+            }
+
+            Object.values(podtlAgg).forEach((agg) => {
+                if (agg.els.length > 1 && agg.total > agg.max + 0.0001) {
+                    agg.els.forEach(el => markInvalid(el));
+                    if (!firstInvalidEl && agg.els[0]) firstInvalidEl = agg.els[0];
+                    errors.push(`Akumulasi qty retur untuk item ${agg.label} yang sama (${formatQtyDisplay(agg.total)}) melebihi sisa kuota (${formatQtyDisplay(agg.max)}).`);
+                }
+            });
+
+            Object.values(grnBarangAgg).forEach((agg) => {
+                if (agg.els.length > 1 && agg.total > agg.max + 0.0001) {
+                    agg.els.forEach(el => markInvalid(el));
+                    if (!firstInvalidEl && agg.els[0]) firstInvalidEl = agg.els[0];
+                    errors.push(`Akumulasi qty retur untuk item GRN yang sama (${formatQtyDisplay(agg.total)}) melebihi sisa kuota GRN (${formatQtyDisplay(agg.max)}).`);
+                }
+            });
+
+            Object.values(batchAgg).forEach((agg) => {
+                if (agg.els.length > 1 && agg.total > agg.max + 0.0001) {
+                    agg.els.forEach(el => markInvalid(el));
+                    if (!firstInvalidEl && agg.els[0]) firstInvalidEl = agg.els[0];
+                    errors.push(`Akumulasi qty retur untuk batch ${agg.batchNo} (${formatQtyDisplay(agg.total)}) melebihi stok fisik di gudang (${formatQtyDisplay(agg.max)}).`);
                 }
             });
         }
@@ -667,6 +997,72 @@
         return toggle ? toggle.checked : true;
     }
 
+    function setDocumentLockState(isLocked, lockLabel = 'Terkunci dari PO') {
+        const locked = Boolean(isLocked);
+        const btnChangeSup = document.getElementById('btnChangeSupplier');
+        const linkOpenSupModal = document.getElementById('btnOpenSupplierModalLink');
+        const supLockBadge = document.getElementById('supplierLockBadge');
+        const gudangSelect = document.getElementById('gudang_id');
+        const gudangLockedHidden = document.getElementById('gudang_id_locked_hidden');
+        const btnAddRowHeader = document.getElementById('btnAddRowHeader');
+        const addRowWideWrapper = document.getElementById('addRowWideWrapper');
+        const btnAddRowWide = document.getElementById('btnAddRowWide');
+        const categoryFilterGroup = document.getElementById('returCategoryFilterGroup');
+        const nonPoTools = document.getElementById('nonPoSupplierTools');
+
+        if (btnChangeSup) {
+            btnChangeSup.style.display = locked ? 'none' : '';
+        }
+        if (linkOpenSupModal) {
+            linkOpenSupModal.style.display = locked ? 'none' : 'inline-flex';
+        }
+        if (supLockBadge) {
+            if (locked) {
+                supLockBadge.textContent = lockLabel || 'Terkunci dari PO';
+                supLockBadge.style.display = 'inline-flex';
+            } else {
+                supLockBadge.style.display = 'none';
+            }
+        }
+
+        if (gudangSelect && gudangSelect.tagName === 'SELECT') {
+            if (locked) {
+                gudangSelect.disabled = true;
+                gudangSelect.classList.add('is-locked-field');
+                gudangSelect.removeAttribute('name');
+                if (gudangLockedHidden) {
+                    gudangLockedHidden.disabled = false;
+                    gudangLockedHidden.setAttribute('name', 'gudang_id');
+                    gudangLockedHidden.value = gudangSelect.value;
+                }
+            } else {
+                gudangSelect.disabled = false;
+                gudangSelect.classList.remove('is-locked-field');
+                gudangSelect.setAttribute('name', 'gudang_id');
+                if (gudangLockedHidden) {
+                    gudangLockedHidden.disabled = true;
+                    gudangLockedHidden.removeAttribute('name');
+                    gudangLockedHidden.value = '';
+                }
+            }
+        }
+
+        if (btnAddRowHeader) {
+            btnAddRowHeader.style.display = locked ? 'none' : '';
+        }
+        if (addRowWideWrapper) {
+            addRowWideWrapper.style.display = locked ? 'none' : '';
+        } else if (btnAddRowWide) {
+            btnAddRowWide.style.display = locked ? 'none' : '';
+        }
+        if (categoryFilterGroup) {
+            categoryFilterGroup.style.display = locked ? 'none' : 'inline-flex';
+        }
+        if (nonPoTools && locked) {
+            nonPoTools.style.display = 'none';
+        }
+    }
+
     function syncNonPoUiControls() {
         const type = getSelectedSourceType();
         const supId = getSelectedSupplierId();
@@ -677,6 +1073,7 @@
         const btnOpenModal = document.getElementById('btnOpenSupplierStockModal');
 
         if (type === 'NON_PO') {
+            const hasNonPoGrn = Boolean(nonPoGrnSelect && nonPoGrnSelect.value);
             if (nonPoGrnGroup) nonPoGrnGroup.style.display = 'block';
             if (nonPoGrnSelect) {
                 nonPoGrnSelect.disabled = false;
@@ -686,8 +1083,8 @@
                 terimaSelect.disabled = true;
                 terimaSelect.removeAttribute('name');
             }
-            if (nonPoTools) nonPoTools.style.display = 'inline-flex';
-            if (btnOpenModal) btnOpenModal.style.display = supId ? 'inline-flex' : 'none';
+            if (nonPoTools) nonPoTools.style.display = hasNonPoGrn ? 'none' : 'inline-flex';
+            if (btnOpenModal) btnOpenModal.style.display = (supId && !hasNonPoGrn) ? 'inline-flex' : 'none';
         } else {
             if (nonPoGrnGroup) nonPoGrnGroup.style.display = 'none';
             if (nonPoGrnSelect) {
@@ -745,8 +1142,12 @@
         const baseUrl = (window.returConfig && window.returConfig.grnDataUrl)
             ? window.returConfig.grnDataUrl
             : '/gudang/retur/grn-data';
+        const excludeId = getExcludeReturId();
+        const url = excludeId
+            ? `${baseUrl}/${encodeURIComponent(terimaId)}?exclude_retur_id=${encodeURIComponent(excludeId)}`
+            : `${baseUrl}/${encodeURIComponent(terimaId)}`;
 
-        return fetch(`${baseUrl}/${encodeURIComponent(terimaId)}`)
+        return fetch(url)
             .then(res => res.json())
             .then(res => {
                 if (res.status === 'success' && res.data) {
@@ -754,8 +1155,36 @@
                     currentLoadedGrnNo = grnData.terima_no || '';
 
                     const sjInput = document.getElementById('suratjalan_supplier_no');
-                    if (sjInput && grnData.suratjalan_supplier_no) {
-                        sjInput.value = grnData.suratjalan_supplier_no;
+                    if (sjInput) {
+                        if (grnData.suratjalan_no) {
+                            sjInput.value = grnData.suratjalan_no;
+                            sjInput.readOnly = true;
+                            sjInput.classList.add('is-locked-field');
+                        } else if (grnData.suratjalan_supplier_no) {
+                            sjInput.value = grnData.suratjalan_supplier_no;
+                            if (!isPoMode || !currentPoData?.suratjalan_supplier_no) {
+                                sjInput.readOnly = false;
+                                sjInput.classList.remove('is-locked-field');
+                            }
+                        } else if (!isPoMode || !currentPoData?.suratjalan_supplier_no) {
+                            sjInput.readOnly = false;
+                            sjInput.classList.remove('is-locked-field');
+                        }
+                    }
+
+                    if (!isPoMode) {
+                        if (grnData.supplier_id) {
+                            selectSupplier(grnData.supplier_id, { preservePo: true, skipFetch: true });
+                        }
+                        if (grnData.gudang_id) {
+                            const gdSelect = document.getElementById('gudang_id');
+                            if (gdSelect && gdSelect.tagName === 'SELECT') {
+                                gdSelect.value = String(grnData.gudang_id);
+                            }
+                        }
+                        setDocumentLockState(true, 'Terkunci dari GRN');
+                    } else {
+                        setDocumentLockState(true, 'Terkunci dari PO');
                     }
 
                     if (isPoMode) {
@@ -797,12 +1226,13 @@
         if (!tbody) return;
         tbody.innerHTML = `
             <tr data-info-row="1">
-                <td colspan="9" style="text-align: center; padding: 1.5rem 1rem; color: #475569; font-size: 0.8125rem; background: #f8fafc;">
+                <td colspan="8" style="text-align: center; padding: 1.5rem 1rem; color: #475569; font-size: 0.8125rem; background: #f8fafc;">
                     PO ini memiliki lebih dari 1 dokumen GRN. Silakan pilih salah satu GRN pada kolom <strong>No. GRN Sumber</strong> di atas untuk memuat item &amp; batch.
                 </td>
             </tr>
         `;
         updateTotals();
+        renderDynamicReasonChips();
     }
 
     window.onPoGrnSelected = function () {
@@ -834,6 +1264,13 @@
 
         if (!terimaId) {
             currentLoadedGrnNo = '';
+            setDocumentLockState(false);
+            syncNonPoUiControls();
+            const sjInput = document.getElementById('suratjalan_supplier_no');
+            if (sjInput) {
+                sjInput.readOnly = false;
+                sjInput.classList.remove('is-locked-field');
+            }
             syncTaxInputs(0, 0, '');
             updateBillingStatusUI(null);
             updateTotals();
@@ -860,6 +1297,7 @@
         });
 
         updateTotals();
+        renderDynamicReasonChips();
         scheduleDraftSave();
     }
 
@@ -869,8 +1307,16 @@
         const rowId = rowCounter++;
         const isPoMode = Boolean(options.isPoMode);
 
-        const maxQty = parseFloat(grnItem.max_retur_qty || grnItem.sisa_grn_qty || 0);
+        const terimaQty = parseFloat(grnItem.terima_qty || 0);
+        const sisaGrnQty = parseFloat(grnItem.sisa_grn_qty || 0);
         const stokSisa = parseFloat(grnItem.stok_sisa_qty || 0);
+        const docMax = terimaQty > 0 ? Math.min(terimaQty, sisaGrnQty) : sisaGrnQty;
+        const maxQty = parseFloat(
+            grnItem.max_retur_qty !== undefined && grnItem.max_retur_qty !== null
+                ? grnItem.max_retur_qty
+                : Math.min(docMax, stokSisa)
+        );
+        const satuanText = grnItem.satuan || '';
         const itemPpnPersen = grnItem.ppn_persen !== undefined && grnItem.ppn_persen !== null
             ? (parseFloat(grnItem.ppn_persen) || 0)
             : currentPpnPersen;
@@ -910,31 +1356,29 @@
                 </div>
                 <div style="margin-top: 3px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
                     <span style="display: inline-block; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.675rem; font-weight: 700; padding: 1px 6px;">
-                        Terkunci dari GRN ${isPoMode ? 'PO' : 'Non-PO'} (Sisa GRN: ${grnItem.sisa_grn_qty} ${escapeHtml(grnItem.satuan)})
+                        Terkunci dari GRN ${isPoMode ? 'PO' : 'Non-PO'} (Sisa GRN: ${formatQtyDisplay(docMax)} ${escapeHtml(satuanText)})
                     </span>
                     ${gradeBadgeHtml}
                 </div>
             </td>
             <td>
-                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" data-grn-max="${maxQty}" onchange="onBatchSelected(${rowId})" required>
+                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" data-grn-max="${docMax}" data-doc-masuk="${terimaQty}" data-doc-type="GRN" data-satuan="${escapeHtml(satuanText)}" onchange="onBatchSelected(${rowId})" required>
                     <option value="">-- Pilih Batch --</option>
                 </select>
-                <div id="batch_info_${rowId}" style="font-size: 0.7rem; color: #64748b; margin-top: 2px;"></div>
+                <div id="batch_info_${rowId}" class="rt-batch-info"></div>
             </td>
             <td>
-                <input type="number" step="0.0001" min="0.0001" max="${maxQty}" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="Maks: ${maxQty}" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
+                <input type="number" step="0.0001" min="0.0001" max="${maxQty}" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="Maks: ${formatQtyDisplay(maxQty)}" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
+                <div id="qty_warning_${rowId}" class="rt-qty-warning"></div>
             </td>
             <td style="font-size: 0.8rem; color: #475569; text-align: center; font-weight: 600;">
                 <span id="satuan_label_${rowId}">${escapeHtml(grnItem.satuan)}</span>
             </td>
             <td>
-                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${grnItem.harga_nominal || 0}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
+                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${grnItem.harga_nominal || 0}" class="form-control is-locked-field" placeholder="0" readonly tabindex="-1" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
             </td>
             <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; vertical-align: middle; font-family: monospace;">
                 <span id="subtotal_text_${rowId}">Rp 0</span>
-            </td>
-            <td>
-                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / catatan..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
@@ -950,7 +1394,10 @@
             if (grnItem.batch_no) {
                 const exp = grnItem.expired_tgl ? ` (Exp: ${grnItem.expired_tgl})` : '';
                 const gradeLabel = grnItem.grade_cd ? ` &bull; Grade ${escapeHtml(grnItem.grade_cd)}` : '';
-                const refLabel = currentLoadedGrnNo ? `${escapeHtml(currentLoadedGrnNo)} &bull; ` : '';
+                const maxQtyFmt = formatQtyDisplay(maxQty);
+                const stokSisaFmt = formatQtyDisplay(stokSisa);
+                const satuanEsc = escapeHtml(satuanText);
+                const satuanPart = satuanEsc ? ` ${satuanEsc}` : '';
                 batchSelect.innerHTML = `
                     <option value="${escapeHtml(grnItem.batch_no)}"
                             data-sisa="${stokSisa}"
@@ -958,10 +1405,14 @@
                             data-exp="${escapeHtml(grnItem.expired_tgl || '-')}"
                             data-terima-no="${escapeHtml(currentLoadedGrnNo || '')}"
                             data-grade="${escapeHtml(grnItem.grade_cd || '')}"
+                            data-satuan="${satuanEsc}"
                             selected>
-                        ${escapeHtml(grnItem.batch_no)}${gradeLabel} [${refLabel}Sisa Stok: ${stokSisa} ${escapeHtml(grnItem.satuan || '')}]${exp}
+                        ${escapeHtml(grnItem.batch_no)}${gradeLabel} [Bisa Retur: ${maxQtyFmt}${satuanPart} | Stok Gudang: ${stokSisaFmt}${satuanPart}]${exp}
                     </option>
                 `;
+                batchSelect.classList.add('is-locked-field');
+                batchSelect.style.pointerEvents = 'none';
+                batchSelect.tabIndex = -1;
                 onBatchSelected(rowId);
             } else {
                 batchSelect.innerHTML = '<option value="">-- Batch tidak tersedia --</option>';
@@ -998,9 +1449,23 @@
 
         if (type === 'NON_PO') {
             if (poGroup) poGroup.style.display = 'none';
-            if (poSelect) poSelect.value = '';
+            if (poSelect) {
+                poSelect.value = '';
+                poSelect.disabled = true;
+            }
+            currentPoData = null;
+            currentLoadedGrnNo = '';
             if (grnGroup) grnGroup.style.display = 'none';
             if (terimaSelect) terimaSelect.innerHTML = '<option value="">-- Semua GRN pada PO ini --</option>';
+            const nonPoGrnVal = document.getElementById('nonPoGrnSelect')?.value || '';
+            if (!nonPoGrnVal) {
+                setDocumentLockState(false);
+                const sjInput = document.getElementById('suratjalan_supplier_no');
+                if (sjInput) {
+                    sjInput.readOnly = false;
+                    sjInput.classList.remove('is-locked-field');
+                }
+            }
             syncTaxInputs(0, 0, '');
             updateBillingStatusUI(null);
             syncNonPoUiControls();
@@ -1012,10 +1477,21 @@
             updateTotals();
         } else {
             if (poGroup) poGroup.style.display = 'block';
+            if (poSelect) poSelect.disabled = false;
             syncNonPoUiControls();
             const currentSupId = document.getElementById('supplier_id')?.value || '';
             filterPoOptionsBySupplier(currentSupId, { preservePo: true });
             const activePoId = poSelect ? poSelect.value : '';
+            if (activePoId) {
+                setDocumentLockState(true, 'Terkunci dari PO');
+            } else {
+                setDocumentLockState(false);
+                const sjInput = document.getElementById('suratjalan_supplier_no');
+                if (sjInput) {
+                    sjInput.readOnly = false;
+                    sjInput.classList.remove('is-locked-field');
+                }
+            }
             if (activePoId && currentPoData && String(currentPoData.po_id) === String(activePoId)) {
                 updateBillingStatusUI(currentPoData.billing_status || null);
             } else {
@@ -1126,6 +1602,12 @@
         if (!poId) {
             currentPoData = null;
             currentLoadedGrnNo = '';
+            setDocumentLockState(false);
+            const sjInput = document.getElementById('suratjalan_supplier_no');
+            if (sjInput) {
+                sjInput.readOnly = false;
+                sjInput.classList.remove('is-locked-field');
+            }
             syncTaxInputs(0, 0, '');
             populateGrnDropdown([]);
             updateBillingStatusUI(null);
@@ -1133,9 +1615,13 @@
             return Promise.resolve();
         }
 
-        const url = (window.returConfig && window.returConfig.poDataUrl)
+        const basePoUrl = (window.returConfig && window.returConfig.poDataUrl)
             ? `${window.returConfig.poDataUrl}/${poId}`
             : `/gudang/retur/po-data/${poId}`;
+        const excludeId = getExcludeReturId();
+        const url = excludeId
+            ? `${basePoUrl}?exclude_retur_id=${encodeURIComponent(excludeId)}`
+            : basePoUrl;
 
         return fetch(url)
             .then(res => res.json())
@@ -1149,10 +1635,15 @@
                         selectSupplier(poData.supplier_id, { preservePo: true, skipFetch: isRestoringDraft });
                     }
 
-                    if (poData.suratjalan_supplier_no) {
-                        const sjInput = document.getElementById('suratjalan_supplier_no');
-                        if (sjInput) {
+                    const sjInput = document.getElementById('suratjalan_supplier_no');
+                    if (sjInput) {
+                        if (poData.suratjalan_supplier_no) {
                             sjInput.value = poData.suratjalan_supplier_no;
+                            sjInput.readOnly = true;
+                            sjInput.classList.add('is-locked-field');
+                        } else {
+                            sjInput.readOnly = false;
+                            sjInput.classList.remove('is-locked-field');
                         }
                     }
 
@@ -1166,12 +1657,15 @@
                         const gdSelect = document.getElementById('gudang_id');
                         if (gdSelect && gdSelect.tagName === 'SELECT' && gdSelect.value != poData.gudang_id) {
                             gdSelect.value = poData.gudang_id;
+                            setDocumentLockState(true, 'Terkunci dari PO');
                             return onGudangChanged().then(function () {
+                                setDocumentLockState(true, 'Terkunci dari PO');
                                 return handlePoGrnsAndItems(poData);
                             });
                         }
                     }
 
+                    setDocumentLockState(true, 'Terkunci dari PO');
                     return handlePoGrnsAndItems(poData);
                 }
             })
@@ -1243,6 +1737,7 @@
         });
 
         updateTotals();
+        renderDynamicReasonChips();
         scheduleDraftSave();
     }
 
@@ -1259,9 +1754,17 @@
         const itemPphJenis = poItem.pph_jenis !== undefined && poItem.pph_jenis !== null
             ? String(poItem.pph_jenis || '')
             : currentPphJenis;
+        const poMasuk = parseFloat(poItem.terima_qty || 0);
+        const poMax = parseFloat(
+            poItem.sisa_retur_qty !== undefined && poItem.sisa_retur_qty !== null
+                ? poItem.sisa_retur_qty
+                : poMasuk
+        );
+        const satuanText = poItem.satuan || '';
 
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
+        tr.dataset.lockedPo = '1';
         tr.innerHTML = `
             <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
                 ${tbody.children.length + 1}
@@ -1278,30 +1781,28 @@
                 </div>
                 <div style="margin-top: 3px;">
                     <span style="display: inline-block; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 0.675rem; font-weight: 700; padding: 1px 6px;">
-                        Terkunci dari PO (Diterima: ${poItem.terima_qty} ${escapeHtml(poItem.satuan)})
+                        Terkunci dari PO (Diterima: ${formatQtyDisplay(poMasuk)} | Sisa Retur: ${formatQtyDisplay(poMax)} ${escapeHtml(satuanText)})
                     </span>
                 </div>
             </td>
             <td>
-                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" onchange="onBatchSelected(${rowId})" required>
+                <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" data-po-max="${poMax}" data-doc-masuk="${poMasuk}" data-doc-type="PO" data-satuan="${escapeHtml(satuanText)}" onchange="onBatchSelected(${rowId})" required>
                     <option value="">-- Pilih Batch --</option>
                 </select>
-                <div id="batch_info_${rowId}" style="font-size: 0.7rem; color: #64748b; margin-top: 2px;"></div>
+                <div id="batch_info_${rowId}" class="rt-batch-info"></div>
             </td>
             <td>
-                <input type="number" step="0.0001" min="0.0001" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="0" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
+                <input type="number" step="0.0001" min="0.0001" max="${poMax}" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="Maks: ${formatQtyDisplay(poMax)}" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
+                <div id="qty_warning_${rowId}" class="rt-qty-warning"></div>
             </td>
             <td style="font-size: 0.8rem; color: #475569; text-align: center; font-weight: 600;">
                 <span id="satuan_label_${rowId}">${escapeHtml(poItem.satuan)}</span>
             </td>
             <td>
-                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${poItem.harga_nominal}" class="form-control" placeholder="0" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
+                <input type="number" step="0.01" min="0" name="items[${rowId}][harga_satuan]" id="harga_${rowId}" value="${poItem.harga_nominal}" class="form-control is-locked-field" placeholder="0" readonly tabindex="-1" oninput="calculateSubtotal(${rowId})" style="text-align: right; font-family: monospace;">
             </td>
             <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; vertical-align: middle; font-family: monospace;">
                 <span id="subtotal_text_${rowId}">Rp 0</span>
-            </td>
-            <td>
-                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / catatan..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
@@ -1371,6 +1872,10 @@
         let url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}`;
         if (supplierId) {
             url += `&supplier_id=${encodeURIComponent(supplierId)}`;
+        }
+        const excludeId = getExcludeReturId();
+        if (excludeId) {
+            url += `&exclude_retur_id=${encodeURIComponent(excludeId)}`;
         }
 
         return fetch(url)
@@ -1681,6 +2186,7 @@
 
         updateBatchDropdownForRow(rowId);
         calculateSubtotal(rowId);
+        renderDynamicReasonChips();
         scheduleDraftSave();
     }
 
@@ -1815,6 +2321,7 @@
 
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
+        tr.dataset.lockedPo = '1';
         tr.innerHTML = `
             <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
                 ${tbody.children.length + 1}
@@ -1841,10 +2348,11 @@
                 <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" onchange="onBatchSelected(${rowId})" required>
                     <option value="">-- Pilih Batch --</option>
                 </select>
-                <div id="batch_info_${rowId}" style="font-size: 0.7rem; color: #64748b; margin-top: 2px;"></div>
+                <div id="batch_info_${rowId}" class="rt-batch-info"></div>
             </td>
             <td>
                 <input type="number" step="0.0001" min="0.0001" name="items[${rowId}][retur_qty]" id="qty_${rowId}" class="form-control item-qty" placeholder="0" oninput="calculateSubtotal(${rowId})" required style="font-weight: 700; color: #0f172a; text-align: right;">
+                <div id="qty_warning_${rowId}" class="rt-qty-warning"></div>
             </td>
             <td style="font-size: 0.8rem; color: #475569; text-align: center; font-weight: 600;">
                 <span id="satuan_label_${rowId}">${escapeHtml(initialSatuan)}</span>
@@ -1854,9 +2362,6 @@
             </td>
             <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.85rem; vertical-align: middle; font-family: monospace;">
                 <span id="subtotal_text_${rowId}">Rp 0</span>
-            </td>
-            <td>
-                <input type="text" name="items[${rowId}][alasan_reject]" id="alasan_${rowId}" maxlength="255" list="alasanRejectSuggestions" class="form-control item-alasan-reject" placeholder="Ketik alasan retur / catatan..." required>
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="removeRow(${rowId})" style="color: #dc2626; padding: 0.2rem 0.45rem; font-size: 0.75rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;" title="Hapus Baris">
@@ -1869,6 +2374,7 @@
         initBarangCombobox(tr, rowId);
         updateBatchDropdownForRow(rowId, preselectBatchNo ? [preselectBatchNo] : [], preselectGradeCd || '');
         updateTotals();
+        renderDynamicReasonChips();
 
         if (!options.skipFocus) {
             setTimeout(() => {
@@ -1938,29 +2444,28 @@
                 if (gradeEl && saved.grade_cd !== undefined && saved.grade_cd !== '') {
                     gradeEl.value = saved.grade_cd;
                 }
+                const isLockedRow = tr.dataset.lockedGrn === '1' || tr.dataset.lockedPo === '1';
                 const qtyEl = document.getElementById(`qty_${rowId}`);
                 if (qtyEl && saved.retur_qty !== undefined && saved.retur_qty !== '') {
                     qtyEl.value = saved.retur_qty;
                 }
-                const hargaEl = document.getElementById(`harga_${rowId}`);
-                if (hargaEl && saved.harga_satuan !== undefined && saved.harga_satuan !== '') {
-                    hargaEl.value = saved.harga_satuan;
-                }
-                const ppnEl = document.getElementById(`ppn_persen_${rowId}`);
-                if (ppnEl && saved.ppn_persen !== undefined && saved.ppn_persen !== '') {
-                    ppnEl.value = saved.ppn_persen;
-                }
-                const pphEl = document.getElementById(`pph_persen_${rowId}`);
-                if (pphEl && saved.pph_persen !== undefined && saved.pph_persen !== '') {
-                    pphEl.value = saved.pph_persen;
-                }
-                const pphJenisEl = document.getElementById(`pph_jenis_${rowId}`);
-                if (pphJenisEl && saved.pph_jenis !== undefined && saved.pph_jenis !== '') {
-                    pphJenisEl.value = saved.pph_jenis;
-                }
-                const alasanEl = document.getElementById(`alasan_${rowId}`) || tr.querySelector('.item-alasan-reject');
-                if (alasanEl && saved.alasan_reject !== undefined) {
-                    alasanEl.value = saved.alasan_reject;
+                if (!isLockedRow) {
+                    const hargaEl = document.getElementById(`harga_${rowId}`);
+                    if (hargaEl && saved.harga_satuan !== undefined && saved.harga_satuan !== '') {
+                        hargaEl.value = saved.harga_satuan;
+                    }
+                    const ppnEl = document.getElementById(`ppn_persen_${rowId}`);
+                    if (ppnEl && saved.ppn_persen !== undefined && saved.ppn_persen !== '') {
+                        ppnEl.value = saved.ppn_persen;
+                    }
+                    const pphEl = document.getElementById(`pph_persen_${rowId}`);
+                    if (pphEl && saved.pph_persen !== undefined && saved.pph_persen !== '') {
+                        pphEl.value = saved.pph_persen;
+                    }
+                    const pphJenisEl = document.getElementById(`pph_jenis_${rowId}`);
+                    if (pphJenisEl && saved.pph_jenis !== undefined && saved.pph_jenis !== '') {
+                        pphJenisEl.value = saved.pph_jenis;
+                    }
                 }
                 calculateSubtotal(rowId);
             }
@@ -1972,7 +2477,6 @@
                 item.barang_id
                 || item.batch_no
                 || item.retur_qty
-                || (item.alasan_reject && String(item.alasan_reject).trim() !== '')
             );
         });
 
@@ -2003,10 +2507,6 @@
                     const hargaEl = document.getElementById(`harga_${rowId}`);
                     if (hargaEl && item.harga_satuan !== undefined && item.harga_satuan !== '') {
                         hargaEl.value = item.harga_satuan;
-                    }
-                    const alasanEl = document.getElementById(`alasan_${rowId}`);
-                    if (alasanEl && item.alasan_reject !== undefined) {
-                        alasanEl.value = item.alasan_reject;
                     }
                     calculateSubtotal(rowId);
                 }
@@ -2112,10 +2612,6 @@
                             if (hargaEl && item.harga_satuan !== undefined && item.harga_satuan !== '') {
                                 hargaEl.value = item.harga_satuan;
                             }
-                            const alasanEl = document.getElementById(`alasan_${rowId}`);
-                            if (alasanEl && item.alasan_reject !== undefined) {
-                                alasanEl.value = item.alasan_reject;
-                            }
                             calculateSubtotal(rowId);
                         }
                     });
@@ -2129,15 +2625,20 @@
                 returTglEl.value = draft.retur_tgl;
             }
             const sjInput = document.getElementById('suratjalan_supplier_no');
-            if (sjInput && typeof draft.suratjalan_supplier_no === 'string') {
+            if (sjInput && !sjInput.readOnly && typeof draft.suratjalan_supplier_no === 'string') {
                 sjInput.value = draft.suratjalan_supplier_no;
             }
             const catatanEl = document.getElementById('alasan_txt');
             if (catatanEl && typeof draft.catatan === 'string') {
                 catatanEl.value = draft.catatan;
             }
+            renderDynamicReasonChips();
 
-            if (draft.ppn_persen !== undefined || draft.pph_persen !== undefined || draft.pph_jenis !== undefined) {
+            const hasLockedSourceDoc = Boolean(
+                (document.getElementById('poSelect')?.value)
+                || (document.getElementById('nonPoGrnSelect')?.value)
+            );
+            if (!hasLockedSourceDoc && (draft.ppn_persen !== undefined || draft.pph_persen !== undefined || draft.pph_jenis !== undefined)) {
                 syncTaxInputs(
                     draft.ppn_persen !== undefined ? draft.ppn_persen : currentPpnPersen,
                     draft.pph_persen !== undefined ? draft.pph_persen : currentPphPersen,
@@ -2150,6 +2651,144 @@
             setDraftUiVisibility({ badge: true, banner: true });
         } catch (err) {
             console.error('Error restoring retur draft:', err);
+        } finally {
+            isRestoringDraft = false;
+        }
+    }
+
+    async function initEditMode(editData) {
+        if (!editData || typeof editData !== 'object') return;
+        isRestoringDraft = true;
+
+        try {
+            const sourceType = editData.source_type === 'NON_PO' ? 'NON_PO' : 'PO';
+            const sourceRadio = document.querySelector(`input[name="source_type"][value="${sourceType}"]`);
+            if (sourceRadio) sourceRadio.checked = true;
+            onSourceTypeChanged();
+
+            const tindakanVal = ['REPLACE', 'CREDIT_NOTE', 'REFUND_TUNAI'].includes(editData.tindakan_cd) ? editData.tindakan_cd : 'REPLACE';
+            const tindakanRadio = document.querySelector(`input[name="tindakan_cd"][value="${tindakanVal}"]`);
+            if (tindakanRadio) tindakanRadio.checked = true;
+            onTindakanChanged();
+
+            const gudangSelect = document.getElementById('gudang_id');
+            if (gudangSelect && gudangSelect.tagName === 'SELECT' && editData.gudang_id) {
+                const hasOpt = Array.from(gudangSelect.options).some(opt => String(opt.value) === String(editData.gudang_id));
+                if (hasOpt) gudangSelect.value = String(editData.gudang_id);
+            }
+
+            if (editData.supplier_id) {
+                selectSupplier(editData.supplier_id, { preservePo: true, skipFetch: true });
+            }
+
+            await Promise.all([
+                fetchBatchesForGudangAndSupplier(),
+                fetchNonPoGrnsForSupplier(),
+                fetchSupplierSummaryForGudang()
+            ]);
+
+            if (sourceType === 'PO' && editData.po_id) {
+                const poSelect = document.getElementById('poSelect');
+                if (poSelect) {
+                    const hasPoOpt = Array.from(poSelect.options).some(opt => String(opt.value) === String(editData.po_id) && !opt.disabled);
+                    if (hasPoOpt) {
+                        poSelect.value = String(editData.po_id);
+                        await window.onPoSelected();
+
+                        const terimaSelect = document.getElementById('terimaSelect');
+                        if (editData.terima_id && terimaSelect) {
+                            const hasGrnOpt = Array.from(terimaSelect.options).some(opt => String(opt.value) === String(editData.terima_id));
+                            if (hasGrnOpt && String(terimaSelect.value) !== String(editData.terima_id)) {
+                                terimaSelect.value = String(editData.terima_id);
+                                await loadGrnDataToTable(editData.terima_id, { isPoMode: true });
+                            }
+                        }
+
+                        applyDraftItemsToLoadedRows(editData.items);
+                    }
+                }
+            } else if (sourceType === 'NON_PO' && editData.terima_id) {
+                const nonPoGrnSelect = document.getElementById('nonPoGrnSelect');
+                if (nonPoGrnSelect) {
+                    const hasGrnOpt = Array.from(nonPoGrnSelect.options).some(opt => String(opt.value) === String(editData.terima_id));
+                    if (hasGrnOpt) {
+                        nonPoGrnSelect.value = String(editData.terima_id);
+                        await loadGrnDataToTable(editData.terima_id, { isPoMode: false });
+                        applyDraftItemsToLoadedRows(editData.items);
+                    }
+                }
+            }
+
+            const tbody = document.getElementById('itemTableBody');
+            const hasPopulatedRows = tbody && Array.from(tbody.querySelectorAll('tr')).some(tr => tr.dataset.infoRow !== '1');
+            if (!hasPopulatedRows) {
+                if (tbody) tbody.innerHTML = '';
+                if (Array.isArray(editData.items) && editData.items.length > 0) {
+                    editData.items.forEach(function (item) {
+                        const rowId = addRowWithBarang(
+                            item.barang_id || null,
+                            item.harga_satuan !== undefined && item.harga_satuan !== '' ? item.harga_satuan : 0,
+                            '',
+                            item.batch_no || '',
+                            item.grade_cd || '',
+                            { skipFocus: true }
+                        );
+                        if (rowId !== null) {
+                            const podtlInput = document.querySelector(`#row_${rowId} input[name="items[${rowId}][podtl_id]"]`);
+                            if (podtlInput && item.podtl_id !== undefined && item.podtl_id !== null && item.podtl_id !== '') {
+                                podtlInput.value = item.podtl_id;
+                            }
+                            const gradeEl = document.getElementById(`grade_input_${rowId}`);
+                            if (gradeEl && item.grade_cd !== undefined && item.grade_cd !== '') {
+                                gradeEl.value = item.grade_cd;
+                            }
+                            const qtyEl = document.getElementById(`qty_${rowId}`);
+                            if (qtyEl && item.retur_qty !== undefined && item.retur_qty !== '') {
+                                qtyEl.value = item.retur_qty;
+                            }
+                            const hargaEl = document.getElementById(`harga_${rowId}`);
+                            if (hargaEl && item.harga_satuan !== undefined && item.harga_satuan !== '') {
+                                hargaEl.value = item.harga_satuan;
+                            }
+                            calculateSubtotal(rowId);
+                        }
+                    });
+                } else {
+                    addRowWithBarang(null, 0, '', '', '', { skipFocus: true });
+                }
+            }
+
+            const returTglEl = document.getElementById('retur_tgl');
+            if (returTglEl && editData.retur_tgl) {
+                returTglEl.value = editData.retur_tgl;
+            }
+            const sjInput = document.getElementById('suratjalan_supplier_no');
+            if (sjInput && !sjInput.readOnly && typeof editData.suratjalan_supplier_no === 'string') {
+                sjInput.value = editData.suratjalan_supplier_no;
+            }
+            const catatanEl = document.getElementById('alasan_txt');
+            if (catatanEl && typeof editData.alasan_txt === 'string') {
+                catatanEl.value = editData.alasan_txt;
+            }
+            renderDynamicReasonChips();
+
+            const hasLockedSourceDoc = Boolean(
+                (document.getElementById('poSelect')?.value)
+                || (document.getElementById('nonPoGrnSelect')?.value)
+            );
+            if (!hasLockedSourceDoc) {
+                syncTaxInputs(
+                    editData.ppn_persen !== undefined ? editData.ppn_persen : currentPpnPersen,
+                    editData.pph_persen !== undefined ? editData.pph_persen : currentPphPersen,
+                    editData.pph_jenis !== undefined ? editData.pph_jenis : currentPphJenis
+                );
+            }
+
+            renumberRows();
+            updateTotals();
+            setDraftUiVisibility({ badge: false, banner: false });
+        } catch (err) {
+            console.error('Error initializing retur edit mode:', err);
         } finally {
             isRestoringDraft = false;
         }
@@ -2187,7 +2826,12 @@
             if (nonPoGrnSelect) nonPoGrnSelect.innerHTML = '<option value="">-- Pilih Manual / Tanpa GRN --</option>';
 
             const sjInput = document.getElementById('suratjalan_supplier_no');
-            if (sjInput) sjInput.value = '';
+            if (sjInput) {
+                sjInput.value = '';
+                sjInput.readOnly = false;
+                sjInput.classList.remove('is-locked-field');
+            }
+            setDocumentLockState(false);
 
             const catatanEl = document.getElementById('alasan_txt');
             if (catatanEl) catatanEl.value = '';
@@ -2245,6 +2889,8 @@
 
             renumberRows();
             updateTotals();
+            renderDynamicReasonChips();
+            evaluateAllRowQtyWarnings();
             scheduleDraftSave();
         }
     };
@@ -2377,6 +3023,11 @@
         let autoSelectedBatch = null;
         let autoSelectedGrade = '';
 
+        const poMaxAttr = batchSelect.getAttribute('data-po-max');
+        const poMax = (poMaxAttr !== null && poMaxAttr !== '' && !isNaN(parseFloat(poMaxAttr)))
+            ? parseFloat(poMaxAttr)
+            : null;
+
         filtered.forEach(b => {
             const exp = b.expired_tgl ? ` (Exp: ${b.expired_tgl})` : '';
             const gradeCd = b.grade_cd ? String(b.grade_cd).trim() : '';
@@ -2384,24 +3035,36 @@
             const isPreferred = Array.isArray(preferredBatches) && preferredBatches.includes(b.batch_no)
                 && (!preferredGradeCd || gradeCd.toUpperCase() === preferredGradeCd.toUpperCase());
             const isSupMatch = b.is_supplier_match === true;
-            const grnLabel = b.terima_no ? `${b.terima_no} &bull; ` : (isPreferred ? 'Batch PO &bull; ' : '');
-            const supTag = isSupMatch && !b.terima_no ? 'Milik Supplier &bull; ' : '';
             const hargaBeli = parseFloat(b.harga_beli || b.harga_satuan || 0);
+            const stokBatch = parseFloat(b.sisa_qty || 0);
+            const stokFmt = formatQtyDisplay(stokBatch);
+            const satuanEsc = escapeHtml(b.satuan || '');
+            const satuanPart = satuanEsc ? ` ${satuanEsc}` : '';
 
             if (isPreferred && !autoSelectedBatch) {
                 autoSelectedBatch = b.batch_no;
                 autoSelectedGrade = gradeCd;
             }
 
+            let optionLabel = '';
+            if (poMax !== null) {
+                const effectiveOptMax = Math.min(stokBatch, poMax);
+                optionLabel = `${escapeHtml(b.batch_no)}${gradeLabel} [Bisa Retur: ${formatQtyDisplay(effectiveOptMax)}${satuanPart} | Stok Gudang: ${stokFmt}${satuanPart}]${exp}`;
+            } else {
+                const refGrn = b.terima_no ? escapeHtml(b.terima_no) : (isSupMatch ? 'Stok Supplier' : 'Non-PO');
+                optionLabel = `${escapeHtml(b.batch_no)}${gradeLabel} [${refGrn} &bull; Stok Gudang: ${stokFmt}${satuanPart}]${exp}`;
+            }
+
             batchSelect.innerHTML += `
                 <option value="${escapeHtml(b.batch_no)}"
-                        data-sisa="${b.sisa_qty}"
+                        data-sisa="${stokBatch}"
                         data-harga="${hargaBeli}"
                         data-exp="${b.expired_tgl || '-'}"
                         data-terima-no="${escapeHtml(b.terima_no || '')}"
                         data-grade="${escapeHtml(gradeCd)}"
+                        data-satuan="${satuanEsc}"
                         ${isPreferred || isSupMatch ? 'style="font-weight: 700; color: #0f172a;"' : ''}>
-                    ${escapeHtml(b.batch_no)}${gradeLabel} [${grnLabel}${supTag}Sisa: ${b.sisa_qty} ${escapeHtml(b.satuan)}]${exp}
+                    ${optionLabel}
                 </option>
             `;
         });
@@ -2444,14 +3107,29 @@
         const hargaInput = document.getElementById(`harga_${rowId}`);
         const gradeInput = document.getElementById(`grade_input_${rowId}`);
         const grnMaxAttr = batchSelect.getAttribute('data-grn-max');
-        const grnMax = grnMaxAttr ? parseFloat(grnMaxAttr) : null;
+        const poMaxAttr = batchSelect.getAttribute('data-po-max');
+        const docMasukAttr = batchSelect.getAttribute('data-doc-masuk');
+        const docTypeAttr = batchSelect.getAttribute('data-doc-type') || '';
+
+        let docMax = null;
+        let docType = docTypeAttr;
+        if (grnMaxAttr !== null && grnMaxAttr !== '' && !isNaN(parseFloat(grnMaxAttr))) {
+            docMax = parseFloat(grnMaxAttr);
+            if (!docType) docType = 'GRN';
+        } else if (poMaxAttr !== null && poMaxAttr !== '' && !isNaN(parseFloat(poMaxAttr))) {
+            docMax = parseFloat(poMaxAttr);
+            if (!docType) docType = 'PO';
+        }
+        const docMasuk = (docMasukAttr !== null && docMasukAttr !== '' && !isNaN(parseFloat(docMasukAttr)))
+            ? parseFloat(docMasukAttr)
+            : docMax;
 
         if (selectedOpt && selectedOpt.value) {
             const sisa = parseFloat(selectedOpt.getAttribute('data-sisa') || 0);
             const harga = parseFloat(selectedOpt.getAttribute('data-harga') || 0);
             const terimaNo = selectedOpt.getAttribute('data-terima-no') || '';
             const gradeCd = selectedOpt.getAttribute('data-grade') || '';
-            const effectiveMax = (grnMax !== null && !isNaN(grnMax)) ? Math.min(sisa, grnMax) : sisa;
+            const effectiveMax = (docMax !== null && !isNaN(docMax)) ? Math.min(sisa, docMax) : sisa;
 
             if (gradeInput) {
                 gradeInput.value = gradeCd;
@@ -2459,10 +3137,7 @@
 
             if (qtyInput) {
                 qtyInput.max = effectiveMax;
-                qtyInput.placeholder = `Maks: ${effectiveMax}`;
-                if (qtyInput.value && parseFloat(qtyInput.value) > effectiveMax) {
-                    qtyInput.value = '';
-                }
+                qtyInput.placeholder = `Maks: ${formatQtyDisplay(effectiveMax)}`;
             }
 
             if (hargaInput && harga > 0 && (!hargaInput.value || parseFloat(hargaInput.value) === 0)) {
@@ -2470,9 +3145,23 @@
             }
 
             if (batchInfo) {
-                const gradeText = gradeCd ? `Grade ${escapeHtml(gradeCd)} | ` : '';
-                const refText = terimaNo ? ` | Ref: ${escapeHtml(terimaNo)}` : '';
-                batchInfo.innerHTML = `<span style="color: #047857; font-weight: 600;">${gradeText}Saldo fisik: ${sisa} (Maksimal: ${effectiveMax})${refText}</span>`;
+                const stokFmt = formatQtyDisplay(sisa);
+                if (docMax !== null && !isNaN(docMax)) {
+                    const docLabel = docType === 'PO' ? 'PO' : 'GRN';
+                    const masukFmt = formatQtyDisplay(docMasuk);
+                    const docMaxFmt = formatQtyDisplay(docMax);
+                    let noteHtml = '';
+                    if (sisa > effectiveMax) {
+                        noteHtml = '<span class="rt-batch-info-note">Batas retur mengikuti sisa penerimaan GRN/PO</span>';
+                    } else if (sisa < docMax) {
+                        noteHtml = '<span class="rt-batch-info-note is-stock-limited">Batas retur mengikuti sisa stok fisik di gudang</span>';
+                    }
+                    batchInfo.innerHTML = `<span class="rt-batch-info-main">Masuk ${docLabel}: ${masukFmt} | Sisa Bisa Diretur: ${docMaxFmt} | Stok Gudang: ${stokFmt}</span>${noteHtml}`;
+                } else {
+                    const gradeText = gradeCd ? `Grade ${escapeHtml(gradeCd)} | ` : '';
+                    const refText = terimaNo ? ` | Ref: ${escapeHtml(terimaNo)}` : '';
+                    batchInfo.innerHTML = `<span class="rt-batch-info-main">${gradeText}Stok Batch Gudang: ${stokFmt} | Maks. Retur: ${stokFmt}${refText}</span>`;
+                }
             }
             calculateSubtotal(rowId);
         } else {
@@ -2480,15 +3169,16 @@
                 gradeInput.value = '';
             }
             if (qtyInput) {
-                if (grnMax !== null && !isNaN(grnMax)) {
-                    qtyInput.max = grnMax;
-                    qtyInput.placeholder = `Maks: ${grnMax}`;
+                if (docMax !== null && !isNaN(docMax)) {
+                    qtyInput.max = docMax;
+                    qtyInput.placeholder = `Maks: ${formatQtyDisplay(docMax)}`;
                 } else {
                     qtyInput.removeAttribute('max');
                     qtyInput.placeholder = '0';
                 }
             }
             if (batchInfo) batchInfo.innerHTML = '';
+            evaluateAllRowQtyWarnings();
         }
     };
 
@@ -2497,21 +3187,13 @@
         const qty = parseFloat(qtyInput?.value || 0);
         const harga = parseFloat(document.getElementById(`harga_${rowId}`)?.value || 0);
 
-        if (qtyInput && qtyInput.max) {
-            const max = parseFloat(qtyInput.max);
-            if (qty > max) {
-                qtyInput.classList.add('is-invalid');
-            } else {
-                qtyInput.classList.remove('is-invalid');
-            }
-        }
-
         const subtotal = qty * harga;
         const subtotalText = document.getElementById(`subtotal_text_${rowId}`);
         if (subtotalText) {
             subtotalText.textContent = formatRupiah(subtotal);
         }
 
+        evaluateAllRowQtyWarnings();
         updateTotals();
     };
 

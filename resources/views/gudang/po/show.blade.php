@@ -227,6 +227,23 @@
                         </a>
                     @endif
 
+                    @if ($po->returs->isNotEmpty() && Auth::user()?->canAccessRetur())
+                        @if ($po->returs->count() === 1)
+                            @php $firstRetur = $po->returs->first(); @endphp
+                            <a href="{{ route('gudang.retur.berita_acara', $firstRetur->retur_id) }}" target="_blank" class="action-dropdown-item" title="Berita Acara Retur ({{ $firstRetur->retur_no }})">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span>Berita Acara Retur</span>
+                            </a>
+                        @else
+                            @foreach ($po->returs as $retur)
+                                <a href="{{ route('gudang.retur.berita_acara', $retur->retur_id) }}" target="_blank" class="action-dropdown-item">
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    <span>Berita Acara Retur ({{ $retur->retur_no }})</span>
+                                </a>
+                            @endforeach
+                        @endif
+                    @endif
+
                     @if ($canEdit)
                         <a href="{{ route('gudang.po.edit', $po->po_id) }}" class="action-dropdown-item">
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
@@ -990,6 +1007,9 @@
                                             <th>Rincian Item &amp; Qty</th>
                                             <th>Gudang</th>
                                             <th class="col-right">Nominal Retur</th>
+                                            @if ($canViewRetur || Auth::user()?->canAccessRetur())
+                                                <th class="col-right">Aksi</th>
+                                            @endif
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1055,6 +1075,22 @@
                                                 <td class="col-right col-top po-subtotal-val">
                                                     Rp {{ number_format((float) $r->total_nominal, 0, ',', '.') }}
                                                 </td>
+                                                @if ($canViewRetur || Auth::user()?->canAccessRetur())
+                                                    <td class="col-right col-top">
+                                                        <div class="po-qc-actions">
+                                                            @if ($canViewRetur)
+                                                                <a href="{{ route('gudang.retur.show', $r->retur_id) }}" class="btn-table-sm">
+                                                                    Lihat Detail
+                                                                </a>
+                                                            @endif
+                                                            @if (Auth::user()?->canAccessRetur())
+                                                                <a href="{{ route('gudang.retur.berita_acara', $r->retur_id) }}" target="_blank" class="btn-table-sm">
+                                                                    Berita Acara
+                                                                </a>
+                                                            @endif
+                                                        </div>
+                                                    </td>
+                                                @endif
                                             </tr>
                                         @endforeach
                                     </tbody>

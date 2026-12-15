@@ -212,26 +212,29 @@
     display: inline-flex;
     align-items: center;
     background: #f1f5f9;
-    padding: 3px;
-    border-radius: 8px;
+    padding: 0.25rem;
+    border-radius: 9999px;
     border: 1px solid #e2e8f0;
-    gap: 2px;
+    gap: 0.35rem;
+    flex-wrap: wrap;
 }
 
 .retur-pill-label {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.75rem;
+    padding: 0.4rem 0.95rem;
+    font-size: 0.775rem;
     font-weight: 600;
     color: #475569;
-    border-radius: 6px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
     cursor: pointer;
     margin-bottom: 0;
     transition: all 0.15s ease;
     user-select: none;
     line-height: 1.25;
+    white-space: nowrap;
 }
 
 .retur-pill-label input[type="radio"] {
@@ -1510,4 +1513,112 @@
 .retur-lampiran-clear:hover {
     background: #fef2f2;
     border-color: #fca5a5;
+}
+
+/* --------------------------------------------------------------------------
+   Helper Kuota Batch & Peringatan Real-Time Input Qty Retur
+   -------------------------------------------------------------------------- */
+.rt-batch-info {
+    font-size: 0.7rem;
+    color: #475569;
+    margin-top: 3px;
+    line-height: 1.35;
+}
+
+.rt-batch-info-main {
+    color: #0f172a;
+    font-weight: 600;
+}
+
+.rt-batch-info-note {
+    display: block;
+    margin-top: 2px;
+    color: #047857;
+    font-weight: 600;
+}
+
+.rt-batch-info-note.is-stock-limited {
+    color: #b45309;
+}
+
+.rt-qty-warning {
+    display: none;
+    margin-top: 4px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+}
+
+.rt-qty-warning.is-visible {
+    display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Saran Cepat Alasan Retur (Dynamic Reason Chips)
+   -------------------------------------------------------------------------- */
+.rt-reason-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.55rem;
+}
+
+.rt-reason-chip {
+    appearance: none;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 9999px;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    padding: 0.3rem 0.7rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.rt-reason-chip:hover {
+    background: #f1f5f9;
+    border-color: #0f172a;
+    color: #0f172a;
+}
+
+.rt-reason-chip:focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 1px;
+}
+
+/* --------------------------------------------------------------------------
+   Locked Field & Badge (Terkunci dari PO / GRN)
+   -------------------------------------------------------------------------- */
+.is-locked-field,
+.form-control.is-locked-field,
+.po-field-input.is-locked-field,
+.po-field-select.is-locked-field {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    cursor: not-allowed !important;
+    border-color: #e2e8f0 !important;
+}
+
+.rt-lock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 0.675rem;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    flex-shrink: 0;
 }

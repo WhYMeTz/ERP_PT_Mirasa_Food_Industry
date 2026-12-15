@@ -66,6 +66,10 @@
                             $terimaObj = $qc->terima ?: ($p2?->terima);
                             $isLocked = !empty($terimaObj) && !Auth::user()?->isSuperAdmin() && !Auth::user()?->isGudang();
 
+                            // Deteksi Tiket Pengganti Retur Pembelian (REPLACE)
+                            $returObj = $qc->retur ?: ($qc->parentQc?->retur ?: ($p2?->retur ?? null));
+                            $isReturReplace = !empty($returObj) || !empty($qc->retur_id) || !empty($qc->parentQc?->retur_id);
+
                             // Cek Over-Delivery terhadap PO
                             $poObj = $qc->po;
                             $poTotalPesan = $poObj ? (float) $poObj->details->sum('pesan_qty') : 0;
@@ -83,7 +87,7 @@
                         @endphp
 
                         {{-- BARIS UTAMA TRUK (BERSIH, LEGA, & TERATUR) --}}
-                        <tr id="row-{{ $qc->qc_id }}" class="qc-main-row">
+                        <tr id="row-{{ $qc->qc_id }}" class="qc-main-row {{ $isReturReplace ? 'is-retur-row' : '' }}">
                             {{-- 0. NOMOR URUT --}}
                             <td class="qc-col-no" style="text-align: center; color: #64748b; font-size: 0.8125rem; font-weight: 600;">
                                 {{ $inspeksiList->firstItem() ? ($inspeksiList->firstItem() + $loop->index) : $loop->iteration }}
@@ -115,6 +119,23 @@
                                         </span>
                                     @endif
                                 </div>
+                                @if ($isReturReplace)
+                                    <div style="margin-top: 0.25rem;">
+                                        @if ($returObj && Auth::user()?->canAccessRetur())
+                                            <a href="{{ route('gudang.retur.show', $returObj->retur_id) }}"
+                                               class="qc-web-retur-pill"
+                                               title="Tiket QC dari Retur Pembelian (REPLACE) {{ $returObj->retur_no }}">
+                                                <span class="qc-web-retur-dot"></span>
+                                                <span>Pengganti Retur &bull; {{ $returObj->retur_no }}</span>
+                                            </a>
+                                        @else
+                                            <span class="qc-web-retur-pill" title="Tiket QC dari Retur Pembelian (REPLACE)">
+                                                <span class="qc-web-retur-dot"></span>
+                                                <span>Pengganti Retur{{ $returObj?->retur_no ? ' • ' . $returObj->retur_no : '' }}</span>
+                                            </span>
+                                        @endif
+                                    </div>
+                                @endif
                                 @if (!$isBahanBaku && $barangNm)
                                     <div style="font-size: 0.75rem; font-weight: 600; color: #0f172a; margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px;" title="{{ $barangNm }}">
                                         {{ $barangNm }}

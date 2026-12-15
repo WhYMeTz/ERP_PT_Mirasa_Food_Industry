@@ -124,6 +124,11 @@
                             </span>
                         @endif
                     @endif
+                    @if (!empty($qc->retur))
+                        <span style="font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 6px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">
+                            Pengganti Retur: {{ $qc->retur->retur_no }}
+                        </span>
+                    @endif
                 </div>
                 <h1 class="qc-detail-ticket-no" style="margin-top: 0.35rem;">{{ $qc->qc_no }}</h1>
             </div>

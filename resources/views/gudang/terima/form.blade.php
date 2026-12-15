@@ -767,8 +767,6 @@
                     </button>
                 </div>
             </div>
-
-            @include('gudang.terima.partials.retur-replace-bar')
         </div>
     </form>
 

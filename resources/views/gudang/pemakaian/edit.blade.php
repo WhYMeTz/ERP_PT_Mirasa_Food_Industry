@@ -58,8 +58,8 @@
             </div>
             <div style="height: 32px; width: 1px; background: #e2e8f0;"></div>
             <div style="font-size: 0.775rem; line-height: 1.45;">
-                <div style="color: #065f46; font-weight: 700;">🟢 Grade A: <strong id="sideGradeAQty" style="font-family: monospace;">0,00 Kg</strong></div>
-                <div style="color: #b45309; font-weight: 700;">🟡 Grade B: <strong id="sideGradeBQty" style="font-family: monospace;">0,00 Kg</strong></div>
+                <div style="color: #065f46; font-weight: 700;">Grade A: <strong id="sideGradeAQty" style="font-family: monospace;">0,00 Kg</strong></div>
+                <div style="color: #b45309; font-weight: 700;">Grade B: <strong id="sideGradeBQty" style="font-family: monospace;">0,00 Kg</strong></div>
             </div>
             <div style="height: 32px; width: 1px; background: #e2e8f0;"></div>
             <div style="font-size: 0.775rem; color: #64748b; font-weight: 600;">
@@ -217,8 +217,8 @@
             <input type="hidden" id="bom_grade_filter" value="">
             <div class="grade-pill-group" style="display: flex; gap: 0.35rem; height: 42px; align-items: center;">
                 <button type="button" class="btn-chip active" id="btnBomGradeAll" onclick="setBomGradeFilter(this, '')" style="height: 40px; padding: 0 0.85rem;">Campur</button>
-                <button type="button" class="btn-chip btn-chip-grade-a" id="btnBomGradeA" onclick="setBomGradeFilter(this, 'A')" style="height: 40px; padding: 0 0.85rem;">🟢 Grade A</button>
-                <button type="button" class="btn-chip btn-chip-grade-b" id="btnBomGradeB" onclick="setBomGradeFilter(this, 'B')" style="height: 40px; padding: 0 0.85rem;">🟡 Grade B</button>
+                <button type="button" class="btn-chip btn-chip-grade-a" id="btnBomGradeA" onclick="setBomGradeFilter(this, 'A')" style="height: 40px; padding: 0 0.85rem;">Grade A</button>
+                <button type="button" class="btn-chip btn-chip-grade-b" id="btnBomGradeB" onclick="setBomGradeFilter(this, 'B')" style="height: 40px; padding: 0 0.85rem;">Grade B</button>
             </div>
 
             <button type="button" id="btnTarikResep" class="btn btn-primary" onclick="tarikBahanResepFifo()" style="background: #0284c7; border: 1.5px solid #0284c7; font-weight: 700; height: 42px; padding: 0 1.25rem; font-size: 0.875rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; cursor: pointer;">
@@ -245,7 +245,7 @@
             <div style="display: flex; align-items: center; gap: 0.5rem;">
                 <strong style="color: #0f172a; font-size: 0.975rem;">Rincian Fisik Bahan Dikeluarkan &amp; Alokasi Batch</strong>
                 <span style="font-size: 0.775rem; color: #64748b;">
-                    💡 Tekan <kbd style="background:#e2e8f0; padding:1px 5px; border-radius:3px; font-weight:700;">Enter</kbd> untuk baris baru
+                    Tekan <kbd style="background:#e2e8f0; padding:1px 5px; border-radius:3px; font-weight:700;">Enter</kbd> untuk baris baru
                 </span>
             </div>
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center;">
@@ -289,10 +289,10 @@
                             Total Akumulasi Fisik:
                             <span style="margin-left: 0.85rem; text-transform: none; font-size: 0.8rem; display: inline-flex; gap: 0.5rem; vertical-align: middle;">
                                 <span style="background: #ecfdf5; color: #065f46; border: 1.5px solid #a7f3d0; padding: 3px 8px; border-radius: 6px; font-weight: 700;">
-                                    🟢 Grade A: <strong id="footGradeAQty" style="font-family: monospace; font-size: 0.95rem;">0,00</strong>
+                                    Grade A: <strong id="footGradeAQty" style="font-family: monospace; font-size: 0.95rem;">0,00</strong>
                                 </span>
                                 <span style="background: #fffbeb; color: #b45309; border: 1.5px solid #fde68a; padding: 3px 8px; border-radius: 6px; font-weight: 700;">
-                                    🟡 Grade B: <strong id="footGradeBQty" style="font-family: monospace; font-size: 0.95rem;">0,00</strong>
+                                    Grade B: <strong id="footGradeBQty" style="font-family: monospace; font-size: 0.95rem;">0,00</strong>
                                 </span>
                             </span>
                         </td>

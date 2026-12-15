@@ -496,6 +496,9 @@ class PemakaianService
                 throw new Exception("Minimal harus ada 1 item bahan yang dikeluarkan.");
             }
 
+            $oldGudangId = (int) $header->gudang_id;
+            $wasPackTujuan = $header->isPackagingTujuan();
+
             $gudangId = (int) ($data['gudang_id'] ?? $header->gudang_id);
             $tujuanPemakaian = !empty($data['tujuan_pemakaian']) ? trim($data['tujuan_pemakaian']) : $header->tujuan_pemakaian;
             $actor = $user?->name ?? auth()->user()?->name ?? 'SYSTEM';
@@ -552,7 +555,7 @@ class PemakaianService
             foreach ($header->details as $oldDtl) {
                 if ((float) $oldDtl->qty_keluar > 0) {
                     $this->stokService->addStock(
-                        $header->gudang_id,
+                        $oldGudangId,
                         $oldDtl->barang_id,
                         $oldDtl->batch_no,
                         (float) $oldDtl->qty_keluar,
@@ -562,6 +565,25 @@ class PemakaianService
                         (float) $oldDtl->harga_satuan,
                         $oldDtl->grade_cd
                     );
+
+                    if ($wasPackTujuan) {
+                        $brgBufOld = MstBarang::with(['jenisBarang', 'satuanDasar'])->find($oldDtl->barang_id);
+                        $jCdOld = strtoupper((string) ($brgBufOld?->jenisBarang?->jenis_barang_cd ?? ''));
+                        $bCdOld = strtoupper((string) ($brgBufOld?->barang_cd ?? ''));
+                        if ($jCdOld !== 'WIP' && !str_starts_with($bCdOld, 'WIP')) {
+                            \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                                (int) $oldDtl->barang_id,
+                                'VOID_OUT',
+                                (float) $oldDtl->qty_keluar,
+                                now()->format('Y-m-d'),
+                                $header->pakai_id,
+                                null,
+                                $brgBufOld?->satuanDasar?->satuan_cd ?? 'PCS',
+                                "Koreksi BPPB {$header->pakai_no} (Reversal)",
+                                $actor
+                            );
+                        }
+                    }
                 }
             }
 
@@ -579,26 +601,45 @@ class PemakaianService
                     throw new Exception("Nomor batch wajib dipilih untuk setiap item barang yang dikeluarkan.");
                 }
 
-                $gradeCd = !empty($item['grade_cd']) ? strtoupper(trim($item['grade_cd'])) : 'A';
+                $barang = MstBarang::with(['jenisBarang', 'satuanDasar'])->find($barangId);
 
-                // Ambil harga satuan dari batch atau master barang
-                $stokBatch = DatStokBatch::where('gudang_id', $gudangId)
+                if (!empty($item['grade_cd'])) {
+                    $gradeCd = strtoupper(trim((string) $item['grade_cd']));
+                    if (in_array($gradeCd, ['NON_GRADE', 'NON GRADE'], true)) {
+                        $gradeCd = 'NON-GRADE';
+                    }
+                } else {
+                    $gradeCd = $barang?->hasGrade() ? 'A' : 'NON-GRADE';
+                }
+
+                // Ambil harga satuan dari batch atau master barang dengan filter grade_cd yang akurat
+                $stokBatchQuery = DatStokBatch::where('gudang_id', $gudangId)
                     ->where('barang_id', $barangId)
                     ->where('batch_no', $batchNo)
-                    ->first();
+                    ->where('deleted_st', false);
+
+                if (!empty($item['stok_id'])) {
+                    $stokBatch = (clone $stokBatchQuery)->where('stok_id', $item['stok_id'])->lockForUpdate()->first();
+                } else {
+                    $stokBatch = (clone $stokBatchQuery)->where('grade_cd', $gradeCd)->lockForUpdate()->first();
+                }
+
+                if (!$stokBatch && empty($item['grade_cd'])) {
+                    $stokBatch = $stokBatchQuery->lockForUpdate()->first();
+                }
 
                 if (!$stokBatch) {
-                    throw new Exception("Batch '{$batchNo}' tidak ditemukan di gudang yang dipilih.");
+                    throw new Exception("Batch '{$batchNo}' (Grade {$gradeCd}) tidak ditemukan di gudang yang dipilih.");
                 }
+
+                $gradeCd = $stokBatch->grade_cd ?? $gradeCd;
 
                 $sisaStokFisik = (float) ($stokBatch->sisa_qty ?? 0);
                 if ($qtyKeluar > $sisaStokFisik) {
-                    $barang = MstBarang::find($barangId);
                     $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
                     throw new Exception("Kuantitas pengeluaran '{$barangNm}' pada batch '{$batchNo}' (" . number_format($qtyKeluar, 2, ',', '.') . ") melebihi sisa fisik di gudang (" . number_format($sisaStokFisik, 2, ',', '.') . "). Silakan sesuaikan kuantitas atau pecah pemakaian ke batch berikutnya.");
                 }
 
-                $barang = MstBarang::with('satuanDasar')->find($barangId);
                 $hargaSatuan = ($stokBatch && (float) $stokBatch->harga_satuan > 0)
                     ? (float) $stokBatch->harga_satuan
                     : (!empty($item['harga_satuan']) && (float) $item['harga_satuan'] > 0
@@ -629,6 +670,25 @@ class PemakaianService
                     "Pengeluaran ({$tujuanPemakaian}) - " . ($keteranganDetail ?: $tujuanPemakaian),
                     $gradeCd
                 );
+
+                // Sinkronisasi Buffer Bahan Ruang Kemas jika tujuan adalah PACKAGING
+                if ($isPackTujuan) {
+                    $jCdNew = strtoupper((string) ($barang?->jenisBarang?->jenis_barang_cd ?? ''));
+                    $bCdNew = strtoupper((string) ($barang?->barang_cd ?? ''));
+                    if ($jCdNew !== 'WIP' && !str_starts_with($bCdNew, 'WIP')) {
+                        \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                            $barangId,
+                            'IN_BPPB',
+                            $qtyKeluar,
+                            (string) ($header->pakai_tgl ? $header->pakai_tgl->format('Y-m-d') : date('Y-m-d')),
+                            $header->pakai_id,
+                            null,
+                            $barang?->satuanDasar?->satuan_cd ?? 'PCS',
+                            "Masuk ruang kemas dari BPPB {$header->pakai_no}",
+                            $actor
+                        );
+                    }
+                }
 
                 $newDetailsSnapshot[] = [
                     'barang_id'     => $barangId,

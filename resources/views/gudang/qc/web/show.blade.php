@@ -3,6 +3,7 @@
 @section('title', 'Dokumen QC: ' . $qc->qc_no . ' - PT Mirasa')
 
 @push('styles')
+<link rel="stylesheet" href="{{ asset('css/gudang/qc/web/qc-admin-index.css') }}?v={{ file_exists(public_path('css/gudang/qc/web/qc-admin-index.css')) ? filemtime(public_path('css/gudang/qc/web/qc-admin-index.css')) : time() }}">
 <style>
     @media print {
         @page {
@@ -81,6 +82,8 @@
     $totalReject = $qc->details->sum('qty_reject');
     $totalNetto = $qc->details->sum('qty_netto_lolos');
     $isLocked = !empty($qc->terima) && !Auth::user()?->isSuperAdmin() && !Auth::user()?->isGudang();
+    $returObj = $qc->retur ?: ($qc->parentQc?->retur ?? null);
+    $isReturReplace = !empty($returObj) || !empty($qc->retur_id) || !empty($qc->parentQc?->retur_id);
 
     // Deteksi Satuan
     $satuanRaw = $firstDetail?->barang?->satuanDasar?->satuan_nm
@@ -210,6 +213,21 @@
                         </span>
                     @endif
                 @endif
+                @if ($isReturReplace)
+                    @if ($returObj && Auth::user()?->canAccessRetur())
+                        <a href="{{ route('gudang.retur.show', $returObj->retur_id) }}"
+                           class="qc-web-retur-pill"
+                           title="Buka dokumen Retur Pembelian {{ $returObj->retur_no }}">
+                            <span class="qc-web-retur-dot"></span>
+                            <span>Pengganti Retur &bull; {{ $returObj->retur_no }}</span>
+                        </a>
+                    @else
+                        <span class="qc-web-retur-pill">
+                            <span class="qc-web-retur-dot"></span>
+                            <span>Pengganti Retur{{ $returObj?->retur_no ? ' • ' . $returObj->retur_no : '' }}</span>
+                        </span>
+                    @endif
+                @endif
                 @if ($qc->terima)
                     <a href="{{ route('gudang.terima.show', $qc->terima->terima_id) }}" style="font-size: 0.75rem; font-weight: 700; background: #dcfce7; color: #15803d; padding: 0.2rem 0.55rem; border-radius: 9999px; text-decoration: none; border: 1px solid #86efac;">
                         GRN #{{ $qc->terima->terima_no }}
@@ -264,6 +282,29 @@
                     Cetak Lembar HACCP (A4)
                 </button>
             </div>
+        </div>
+    @endif
+
+    {{-- INFO REFERENSI RETUR PEMBELIAN (REPLACE) --}}
+    @if ($isReturReplace)
+        <div class="no-print qc-web-retur-info-bar">
+            <div>
+                <div class="qc-web-retur-info-title">
+                    Kedatangan Pengganti Retur Pembelian (REPLACE)
+                    @if ($returObj?->retur_no)
+                        &mdash; {{ $returObj->retur_no }}
+                    @endif
+                </div>
+                <div class="qc-web-retur-info-sub">
+                    Tiket QC ini merupakan penerimaan barang pengganti atas dokumen retur pembelian ke supplier.
+                </div>
+            </div>
+            @if ($returObj && Auth::user()?->canAccessRetur())
+                <a href="{{ route('gudang.retur.show', $returObj->retur_id) }}" class="qc-web-retur-link">
+                    <span>Lihat Dokumen Retur ({{ $returObj->retur_no }})</span>
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                </a>
+            @endif
         </div>
     @endif
 

@@ -104,6 +104,10 @@
                 <span class="sk-pill sk-pill-tahap1">UJI I</span>
             @endif
 
+            @if (!empty($p1->retur))
+                <span class="sk-pill" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">Pengganti Retur: {{ $p1->retur->retur_no }}</span>
+            @endif
+
             @if ($gradeGabungan === 'B')
                 <span class="sk-pill sk-pill-grade-b">GRADE B</span>
             @elseif ($gradeGabungan === 'REJECT')

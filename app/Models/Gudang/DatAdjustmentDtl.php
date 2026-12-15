@@ -19,6 +19,8 @@ class DatAdjustmentDtl extends Model
         'adj_id',
         'barang_id',
         'batch_no',
+        'grade_cd',
+        'expired_tgl',
         'stok_sistem_qty',
         'harga_satuan',
         'total_sistem_nilai',
@@ -36,6 +38,7 @@ class DatAdjustmentDtl extends Model
     ];
 
     protected $casts = [
+        'expired_tgl'         => 'date',
         'stok_sistem_qty'     => 'decimal:4',
         'harga_satuan'        => 'decimal:4',
         'total_sistem_nilai'  => 'decimal:4',

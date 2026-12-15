@@ -2,6 +2,7 @@
 
 namespace App\Models\Gudang;
 
+use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\MasterData\MstGudang;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,6 +27,9 @@ class DatAdjustmentHdr extends Model
         'total_selisih_qty',
         'total_selisih_nilai',
         'status_cd',
+        'approved_by',
+        'approved_at',
+        'jurnal_id',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -42,6 +46,8 @@ class DatAdjustmentHdr extends Model
         'deleted_st'          => 'boolean',
         'active_st'           => 'boolean',
         'version_no'          => 'integer',
+        'jurnal_id'           => 'integer',
+        'approved_at'         => 'datetime',
     ];
 
     /**
@@ -58,6 +64,14 @@ class DatAdjustmentHdr extends Model
     public function details(): HasMany
     {
         return $this->hasMany(DatAdjustmentDtl::class, 'adj_id', 'adj_id');
+    }
+
+    /**
+     * Relasi ke Jurnal Akuntansi
+     */
+    public function jurnal(): BelongsTo
+    {
+        return $this->belongsTo(DatJurnalHdr::class, 'jurnal_id', 'jurnal_id');
     }
 
     /**

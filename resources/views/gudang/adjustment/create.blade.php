@@ -1,237 +1,369 @@
 @extends('layouts.app')
 
-@section('title', 'Buat Adjustment Baru - ERP PT Mirasa')
+@php
+    $isEdit = $isEdit ?? false;
+    $adjustment = $adjustment ?? null;
+    $initialItems = old('items');
+    if ($initialItems === null && $isEdit && $adjustment) {
+        $initialItems = $adjustment->details->map(function ($dtl) {
+            return [
+                'barang_id'       => $dtl->barang_id,
+                'batch_no'        => $dtl->batch_no,
+                'grade_cd'        => $dtl->grade_cd,
+                'expired_tgl'     => $dtl->expired_tgl ? $dtl->expired_tgl->format('Y-m-d') : '',
+                'stok_sistem_qty' => (float) $dtl->stok_sistem_qty,
+                'harga_satuan'    => (float) $dtl->harga_satuan,
+                'stok_fisik_qty'  => (float) $dtl->stok_fisik_qty,
+                'alasan_txt'      => $dtl->alasan_txt,
+            ];
+        })->values()->toArray();
+    }
+    $initialItemCount = is_array($initialItems) && count($initialItems) > 0 ? count($initialItems) : 1;
+    $selectedGudang = old('gudang_id', $adjustment?->gudang_id);
+    $selectedKategori = old('kategori_adj', $adjustment?->kategori_adj ?? 'OPNAME_RUTIN');
+@endphp
+
+@section('title', ($isEdit ? 'Edit Draft Stok Opname: ' . $adjustment->adj_no : 'Buat Dokumen Stok Opname') . ' - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/gudang/adjustment/adjustment-index.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/gudang/adjustment/adjustment-form.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/adjustment/adjustment-index.css') }}?v={{ file_exists(public_path('css/gudang/adjustment/adjustment-index.css')) ? filemtime(public_path('css/gudang/adjustment/adjustment-index.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/adjustment/adjustment-form.css') }}?v={{ file_exists(public_path('css/gudang/adjustment/adjustment-form.css')) ? filemtime(public_path('css/gudang/adjustment/adjustment-form.css')) : time() }}">
 @endpush
 
 @section('content')
-<div class="adj-container">
+<div class="adj-full-container">
 
-    {{-- 1. Header Halaman Standar Mirasa --}}
-    <div class="adj-page-header">
-        <a href="{{ route('gudang.adjustment.index') }}" class="adj-back-link">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Kembali ke Daftar Adjustment
-        </a>
-        <h1 class="adj-page-title">Buat Adjustment Baru</h1>
-        <p class="adj-page-subtitle">Sesuaikan stok sistem dengan hasil timbangan fisik di gudang. Sistem otomatis menghitung selisih dan mengoreksi kartu stok.</p>
-    </div>
+    {{-- 1. BREADCRUMB --}}
+    <nav class="adj-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('gudang.adjustment.index') }}">Gudang &amp; Stok</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('gudang.adjustment.index') }}">Stok Opname</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">{{ $isEdit ? ('Edit: ' . $adjustment->adj_no) : 'Buat Dokumen Opname' }}</span>
+    </nav>
 
-    {{-- Form Start --}}
-    <form method="POST" action="{{ route('gudang.adjustment.store') }}">
-        @csrf
+    {{-- 2. TOP HEADER BAR --}}
+    <div class="adj-header-bar">
+        <div class="adj-header-info">
+            <div class="adj-header-title">
+                <a href="{{ route('gudang.adjustment.index') }}"
+                   class="adj-back-link"
+                   aria-label="Kembali ke daftar stok opname">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1>{{ $isEdit ? 'Edit Draft Stok Opname' : 'Buat Dokumen Stok Opname' }}</h1>
+                <span class="adj-pill-badge">Opname Fisik Gudang</span>
+                @if($isEdit)
+                    <span class="adj-pill-badge adj-pill-code">{{ $adjustment->adj_no }}</span>
+                    <span class="adj-pill-badge">{{ $adjustment->status_cd }}</span>
+                @else
+                    <span class="adj-pill-badge adj-pill-code">ADJ-NEW (Auto)</span>
+                @endif
+            </div>
+        </div>
 
-        {{-- KARTU 1: INFORMASI DOKUMEN & LOKASI OPNAME --}}
-        <div class="adj-card">
-            <div class="adj-card-header">
-                <strong class="adj-card-header-title">1. Informasi Dokumen &amp; Lokasi Opname</strong>
+        <div class="adj-header-actions">
+            <div class="adj-summary-pill" aria-live="polite">
+                <div class="adj-summary-pill-col">
+                    <span class="adj-summary-pill-label">Item Opname</span>
+                    <span class="adj-summary-pill-count" id="topLiveItemCount">0 Item</span>
+                </div>
+                <div class="adj-summary-pill-divider"></div>
+                <div class="adj-summary-pill-col">
+                    <span class="adj-summary-pill-label">Net Selisih Nilai</span>
+                    <span class="adj-summary-pill-val" id="topLiveNetValue">Rp 0</span>
+                </div>
             </div>
 
-            <div class="adj-card-body">
-                <div class="adj-header-fields-grid">
-                    {{-- Tanggal Pelaksanaan --}}
-                    <div class="form-group">
-                        <label for="adj_tgl" class="form-label">Tanggal Pelaksanaan <span style="color: #ef4444;">*</span></label>
-                        <input type="date" name="adj_tgl" id="adj_tgl" class="form-control" 
-                               value="{{ old('adj_tgl', date('Y-m-d')) }}" required>
-                        <small style="color: #64748b; font-size: 0.725rem; display: block; margin-top: 0.25rem;">Waktu pelaksanaan stock opname fisik.</small>
-                    </div>
+            @if($isEdit)
+                <a href="{{ route('gudang.adjustment.show', $adjustment->adj_id) }}" class="btn-header-secondary">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                    <span>Lihat Dokumen</span>
+                </a>
+            @endif
 
-                    {{-- Gudang Penyimpanan --}}
-                    <div class="form-group">
-                        <label for="adjGudangSelect" class="form-label">Gudang Penyimpanan <span style="color: #ef4444;">*</span></label>
-                        <select name="gudang_id" id="adjGudangSelect" class="form-control" required onchange="onGudangChanged(this.value)">
-                            <option value="" {{ old('gudang_id') ? '' : 'selected' }} disabled>-- Pilih Gudang Penyimpanan Terlebih Dahulu --</option>
-                            @foreach($gudangList as $g)
-                                <option value="{{ $g->gudang_id }}" {{ old('gudang_id') == $g->gudang_id ? 'selected' : '' }}>
-                                    {{ $g->display_name ?? $g->gudang_nm }} ({{ $g->gudang_cd }})
-                                </option>
-                            @endforeach
-                        </select>
-                        <small id="gudangInfoBadge" style="color: #64748b; font-size: 0.725rem; display: block; margin-top: 0.25rem;">
-                            Pilih gudang agar daftar komoditas yang tersedia di gudang tersebut tampil otomatis.
-                        </small>
-                    </div>
+            <a href="{{ route('gudang.adjustment.index') }}" class="btn-header-secondary">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                </svg>
+                <span>Daftar Opname</span>
+            </a>
+        </div>
+    </div>
 
-                    {{-- Kategori Default Otomatis (Hidden) --}}
-                    <input type="hidden" name="kategori_adj" value="OPNAME_RUTIN">
+    @if(session('error'))
+        <div role="alert" class="adj-alert-banner">
+            <div class="adj-alert-heading">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <span>{{ session('error') }}</span>
+            </div>
+        </div>
+    @endif
 
-                    {{-- Catatan / Berita Acara --}}
-                    <div class="form-group">
-                        <label for="catatan_txt" class="form-label">Catatan / Berita Acara</label>
-                        <input type="text" name="catatan_txt" id="catatan_txt" class="form-control" 
-                               placeholder="Contoh: Berita acara opname drum minyak line 1" 
-                               value="{{ old('catatan_txt') }}">
-                        <small style="color: #64748b; font-size: 0.725rem; display: block; margin-top: 0.25rem;">Keterangan tambahan untuk audit fisik.</small>
-                    </div>
+    @if($errors->any())
+        <div role="alert" class="adj-alert-banner">
+            <div class="adj-alert-heading">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <span>Mohon periksa kembali formulir berikut:</span>
+            </div>
+            <ul class="adj-alert-list">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div id="adjFormAlert" role="alert" class="adj-alert-banner" style="display: none;"></div>
+
+    {{-- Form Start --}}
+    <form method="POST" action="{{ $isEdit ? route('gudang.adjustment.update', $adjustment->adj_id) : route('gudang.adjustment.store') }}" id="adjForm" novalidate>
+        @csrf
+        @if($isEdit)
+            @method('PUT')
+        @endif
+
+        {{-- 3. CARD 1: PARAMETER DOKUMEN OPNAME --}}
+        <div class="adj-toolbar-card">
+            <div class="adj-mode-toolbar-wrap">
+                <div class="adj-card-title-group">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Parameter Dokumen Opname</span>
+                </div>
+
+                <div class="adj-doc-badge">
+                    <span>Est. No:</span>
+                    <strong>{{ $isEdit ? $adjustment->adj_no : 'ADJ-AUTO' }}</strong>
+                </div>
+            </div>
+
+            <div class="adj-toolbar-grid">
+                <div>
+                    <label for="adjGudangSelect" class="adj-field-label">
+                        Gudang Lokasi <span class="adj-required">*</span>
+                    </label>
+                    <select name="gudang_id" id="adjGudangSelect" class="adj-field-select" required onchange="onGudangChanged(this.value)">
+                        <option value="" {{ $selectedGudang ? '' : 'selected' }} disabled>-- Pilih Gudang Lokasi --</option>
+                        @foreach($gudangList as $g)
+                            <option value="{{ $g->gudang_id }}" {{ $selectedGudang == $g->gudang_id ? 'selected' : '' }}>
+                                {{ $g->display_name ?? $g->gudang_nm }} ({{ $g->gudang_cd }})
+                            </option>
+                        @endforeach
+                    </select>
+                    <small id="gudangInfoBadge" class="adj-field-hint">
+                        Pilih gudang untuk memuat daftar komoditas yang tersimpan.
+                    </small>
+                </div>
+
+                <div>
+                    <label for="adj_tgl" class="adj-field-label">
+                        Tanggal Opname <span class="adj-required">*</span>
+                    </label>
+                    <input type="date" name="adj_tgl" id="adj_tgl" class="adj-field-input"
+                           value="{{ old('adj_tgl', $adjustment?->adj_tgl ? $adjustment->adj_tgl->format('Y-m-d') : date('Y-m-d')) }}" required>
+                    <small class="adj-field-hint">Tanggal pelaksanaan hitung fisik gudang.</small>
+                </div>
+
+                <div>
+                    <label for="kategori_adj" class="adj-field-label">
+                        Kategori Opname <span class="adj-required">*</span>
+                    </label>
+                    <select name="kategori_adj" id="kategori_adj" class="adj-field-select" required>
+                        <option value="OPNAME_RUTIN" {{ $selectedKategori === 'OPNAME_RUTIN' ? 'selected' : '' }}>Opname Rutin</option>
+                        <option value="KOREKSI_SELISIH" {{ $selectedKategori === 'KOREKSI_SELISIH' ? 'selected' : '' }}>Koreksi Selisih Stok</option>
+                        <option value="BARANG_RUSAK" {{ $selectedKategori === 'BARANG_RUSAK' ? 'selected' : '' }}>Barang Rusak / Afkir</option>
+                        <option value="LAINNYA" {{ $selectedKategori === 'LAINNYA' ? 'selected' : '' }}>Penyesuaian Lainnya</option>
+                    </select>
+                    <small class="adj-field-hint">Klasifikasi tujuan penyesuaian stok.</small>
                 </div>
             </div>
         </div>
 
-        {{-- KARTU 2: DETAIL BARANG & HASIL HITUNG FISIK (EXCEL GRID TABLE - SAMA DENGAN BARANG MASUK) --}}
-        <div class="card" style="border: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 1.5rem; background: #ffffff; border-radius: 8px;">
-            <div class="card-header" style="background: #ffffff; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding: 0.875rem 1.25rem; flex-wrap: wrap; gap: 0.5rem; border-top-left-radius: 8px; border-top-right-radius: 8px;">
-                <div>
-                    <strong style="color: #0f172a; font-size: 0.95rem;">2. Daftar Komoditas &amp; Hasil Hitung Fisik</strong>
-                    <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.5rem;">
-                        💡 Tekan <kbd style="background:#e2e8f0; padding:2px 5px; border-radius:3px; font-weight:700;">Tab</kbd> untuk berpindah kolom layaknya Excel
-                    </span>
+        {{-- 4. CARD 2: RINCIAN ITEM & HITUNG FISIK --}}
+        <div class="adj-workstation-table-card">
+            <div class="adj-table-card-header">
+                <div class="adj-table-header-left">
+                    <strong class="adj-table-title">Rincian Item &amp; Hitung Fisik</strong>
+                    <span class="adj-item-count-badge" id="badgeItemCount">({{ $initialItemCount }} baris)</span>
+
+                    <div class="adj-bulk-controls">
+                        <select id="bulkKategoriSelect" class="adj-bulk-select" aria-label="Filter Kategori Komoditas">
+                            <option value="">Semua Kategori / Jenis</option>
+                            @foreach(($jenisBarangList ?? collect()) as $j)
+                                <option value="{{ $j->jenis_barang_cd }}">{{ $j->jenis_barang_nm }} ({{ $j->jenis_barang_cd }})</option>
+                            @endforeach
+                        </select>
+                        <button type="button" id="btnLoadBulkStok" class="adj-btn-bulk-load">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            <span>Muat Stok Gudang</span>
+                        </button>
+                        <button type="button" id="btnSyncFisikSistem" class="adj-btn-bulk-sync">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            <span>Samakan Fisik = Sistem</span>
+                        </button>
+                    </div>
                 </div>
-                <button type="button" onclick="addAdjustmentRow()" class="btn btn-primary btn-sm" style="font-weight: 600; background: #059669; border: none; padding: 0.4rem 0.85rem; border-radius: 6px; color: #ffffff; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
-                    + Tambah Baris
-                </button>
+
+                <div class="adj-table-header-right">
+                    <span id="bulkLoadStatus" class="adj-bulk-status"></span>
+                    <span class="adj-card-header-sub">
+                        Tekan <kbd class="adj-kbd">Tab</kbd> untuk berpindah kolom
+                    </span>
+                    <button type="button" onclick="addAdjustmentRow()" class="btn-header-add">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span>Tambah Baris</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="excel-table-scroll" style="overflow-x: auto;">
-                <table class="excel-grid-table" id="tableAdjItems" style="width: 100%;">
+            <div class="excel-table-scroll">
+                <table class="excel-grid-table" id="adjItemsTable">
                     <thead>
                         <tr>
-                            <th style="width: 35px; text-align: center;">No</th>
-                            <th class="col-adj-barang" style="width: 380px; min-width: 350px; max-width: 420px; text-align: left;">Nama Komoditas / Barang <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 55px; text-align: center;">Satuan</th>
-                            <th style="width: 90px; text-align: right;">Stok Sistem</th>
-                            <th style="width: 100px; text-align: right; background: #064e3b; color: #ffffff;">Fisik Aktual <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 85px; text-align: right;">Selisih Qty</th>
-                            <th style="width: 105px; text-align: right;">Harga Satuan (HPP)</th>
-                            <th style="width: 115px; text-align: right;">Total Fisik (Rp)</th>
-                            <th style="width: 115px; text-align: right; background: #0f172a; color: #ffffff;">Nilai Selisih (Rp)</th>
-                            <th class="col-adj-catatan" style="min-width: 200px; text-align: left;">Catatan / Alasan</th>
-                            <th style="width: 40px; text-align: center;">Hapus</th>
+                            <th style="width: 38px; text-align: center;">#</th>
+                            <th class="col-adj-barang" style="text-align: left;">Barang / Komoditas <span class="adj-required">*</span></th>
+                            <th style="width: 65px; text-align: center;">Satuan</th>
+                            <th style="width: 100px; text-align: right;">Stok Sistem</th>
+                            <th class="is-highlight" style="width: 115px; text-align: right;">Fisik Aktual <span class="adj-required">*</span></th>
+                            <th style="width: 95px; text-align: right;">Selisih Qty</th>
+                            <th style="width: 115px; text-align: right;">Harga Satuan (HPP)</th>
+                            <th style="width: 120px; text-align: right;">Total Fisik (Rp)</th>
+                            <th class="is-highlight" style="width: 120px; text-align: right;">Nilai Selisih (Rp)</th>
+                            <th class="col-adj-catatan" style="text-align: left;">Catatan / Alasan</th>
+                            <th style="width: 45px; text-align: center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="adjItemsTbody">
-                        {{-- Baris pertama akan diisi otomatis oleh JavaScript saat dibuka --}}
+                        {{-- Baris diisi oleh adjustment-form.js --}}
                     </tbody>
                     <tfoot>
-                        <tr style="background: #f8fafc; font-weight: 700; border-top: 2px solid #cbd5e1;">
-                            <td colspan="3" style="text-align: right; padding: 0.55rem 0.75rem; color: #475569; font-size: 0.775rem; text-transform: uppercase; letter-spacing: 0.03em;">
-                                Total:
-                            </td>
-                            <td id="tfootTotalSistemDisplay" style="padding: 0.45rem 0.5rem; color: #334155; font-size: 0.825rem; text-align: right; font-family: monospace; font-weight: 700;" title="Total Stok Sistem">
-                                0,00
-                            </td>
-                            <td id="tfootTotalFisikDisplay" style="padding: 0.45rem 0.5rem; color: #047857; font-size: 0.85rem; text-align: right; background: #dcfce7; font-family: monospace; font-weight: 800;" title="Total Fisik Aktual">
-                                0,00
-                            </td>
-                            <td id="tfootTotalSelisihDisplay" style="padding: 0.45rem 0.5rem; color: #0f172a; font-size: 0.825rem; text-align: right; font-family: monospace; font-weight: 800;" title="Total Selisih Qty">
-                                0,00
-                            </td>
+                        <tr>
+                            <td colspan="3" class="adj-tfoot-label">Akumulasi:</td>
+                            <td id="tfootTotalSistemDisplay" class="adj-tfoot-val" title="Total Stok Sistem">0,00</td>
+                            <td id="tfootTotalFisikDisplay" class="adj-tfoot-val is-fisik" title="Total Fisik Aktual">0,00</td>
+                            <td id="tfootTotalSelisihDisplay" class="adj-tfoot-val" title="Total Selisih Qty">0,00</td>
                             <td></td>
-                            <td id="tfootTotalFisikNilaiDisplay" style="padding: 0.45rem 0.5rem; color: #0f172a; font-size: 0.825rem; text-align: right; font-family: monospace; font-weight: 700;" title="Total Nilai Fisik">
-                                Rp 0
-                            </td>
-                            <td id="tfootTotalSelisihNilaiDisplay" style="padding: 0.45rem 0.5rem; color: #0f172a; font-size: 0.85rem; text-align: right; font-family: monospace; font-weight: 800;" title="Total Nilai Selisih">
-                                Rp 0
-                            </td>
+                            <td id="tfootTotalFisikNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Fisik">Rp 0</td>
+                            <td id="tfootTotalSelisihNilaiDisplay" class="adj-tfoot-val" title="Total Nilai Selisih">Rp 0</td>
                             <td colspan="2"></td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
 
-            {{-- Kartu Ringkasan & Footer Aksi Standar Mirasa (Sama dengan Barang Masuk) --}}
-            <div class="card-footer" style="background: #ffffff; border-top: 1px solid #cbd5e1; padding: 0.85rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;">
-                <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
-                    <div>
-                        <span style="font-size: 0.68rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; display: block; line-height: 1;">Total Komoditas</span>
-                        <div style="margin-top: 0.2rem; font-size: 1.15rem; font-weight: 800; color: #0f172a; font-family: monospace; line-height: 1.2;" id="summaryTotalItem">
-                            0 Komoditas
-                        </div>
-                    </div>
-                    <div style="width: 1px; height: 30px; background: #cbd5e1;"></div>
-                    <div>
-                        <span style="font-size: 0.68rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; display: block; line-height: 1;">Total Selisih Qty</span>
-                        <div style="margin-top: 0.2rem; font-size: 1.15rem; font-weight: 800; color: #0f172a; font-family: monospace; line-height: 1.2;" id="summarySelisihQty">
-                            0
-                        </div>
-                    </div>
-                    <div style="width: 1px; height: 30px; background: #cbd5e1;"></div>
-                    <div>
-                        <span style="font-size: 0.68rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; display: block; line-height: 1;">Net Dampak Persediaan</span>
-                        <div style="margin-top: 0.2rem; font-size: 1.15rem; font-weight: 800; color: #0f172a; font-family: monospace; line-height: 1.2;" id="summarySelisihNilai">
-                            Rp 0
-                        </div>
-                    </div>
+            <div class="adj-table-bottom-bar">
+                <button type="button" class="btn-add-row-wide" onclick="addAdjustmentRow()">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Tambah Baris Baru</span>
+                </button>
+            </div>
+        </div>
+
+        {{-- 5. BOTTOM 2-COLUMN GRID: CATATAN (KIRI) & RINGKASAN (KANAN) --}}
+        <div class="adj-bottom-grid">
+            <div class="adj-bottom-left">
+                <div class="adj-notes-card">
+                    <label for="catatan_txt" class="adj-field-label adj-notes-label">
+                        <span>Catatan / Keterangan Opname</span>
+                        <small>Tampil di berita acara opname</small>
+                    </label>
+                    <textarea id="catatan_txt" name="catatan_txt" rows="4" class="adj-notes-textarea"
+                        placeholder="Tuliskan berita acara, lokasi rak, kondisi barang, atau keterangan audit fisik gudang...">{{ old('catatan_txt', $adjustment?->catatan_txt) }}</textarea>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 0.65rem;">
-                    <a href="{{ route('gudang.adjustment.index') }}" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.55rem 1.15rem; border-radius: 6px; font-weight: 600; background: #ffffff; border: 1px solid #cbd5e1; color: #475569; text-decoration: none;">
+                <div class="adj-guide-box">
+                    <strong>Standar Operasional:</strong> Gunakan tombol <em>Muat Stok Gudang</em> untuk menarik seluruh stok aktif per batch/grade, lalu sesuaikan kolom <em>Fisik Aktual</em>. Simpan sebagai <em>Draft</em> bila penghitungan belum selesai.
+                </div>
+            </div>
+
+            <div class="adj-financial-card">
+                <div class="adj-financial-header">
+                    Ringkasan Dokumen Opname
+                </div>
+
+                <div class="adj-financial-row">
+                    <span class="adj-fin-label">Total Item:</span>
+                    <strong id="summaryTotalItem" class="adj-fin-val">0 Komoditas</strong>
+                </div>
+
+                <div class="adj-financial-row">
+                    <span class="adj-fin-label">Total Surplus (+):</span>
+                    <span id="summarySurplus" class="adj-fin-val is-surplus">0 Item</span>
+                </div>
+
+                <div class="adj-financial-row">
+                    <span class="adj-fin-label">Total Defisit (-):</span>
+                    <span id="summaryDefisit" class="adj-fin-val is-defisit">0 Item</span>
+                </div>
+
+                <div class="adj-financial-row">
+                    <span class="adj-fin-label">Total Selisih Qty:</span>
+                    <span id="summarySelisihQty" class="adj-fin-val">0</span>
+                </div>
+
+                <div class="adj-grand-total-box">
+                    <div>
+                        <span class="adj-grand-label">Net Selisih Nilai:</span>
+                        <span class="adj-grand-sub">Dampak valuasi persediaan</span>
+                    </div>
+                    <div class="adj-grand-total-val" id="summarySelisihNilai">Rp 0</div>
+                </div>
+
+                <div class="adj-action-bar">
+                    <a href="{{ route('gudang.adjustment.index') }}" class="btn-dock-cancel">
                         Batal
                     </a>
-                    <button type="submit" class="btn btn-primary" style="background: #059669; font-size: 0.875rem; font-weight: 700; padding: 0.55rem 1.35rem; border-radius: 6px; box-shadow: 0 1px 3px rgba(5, 150, 105, 0.25); display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; border: none; color: #ffffff;">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
-                        <span>Simpan &amp; Posting Adjustment</span>
-                    </button>
+                    <div class="adj-action-submit-group">
+                        <input type="hidden" name="save_as_draft" id="adjSaveAsDraftHidden" value="0" disabled>
+                        <button type="submit" id="btnSaveDraftAdj" name="save_as_draft" value="1" class="btn-dock-secondary">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span>Simpan Draft (Worksheet)</span>
+                        </button>
+                        <button type="submit" id="btnSubmitAdj" name="save_as_draft" value="0" class="btn-dock-submit">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            <span>Simpan &amp; Posting Adjustment</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </form>
 
 </div>
-
-{{-- Template Tersembunyi untuk Dropdown Opsi Barang (Dikelompokkan sesuai format Barang Masuk) --}}
-<select id="barangOptionsTemplate" style="display: none;">
-    <option value="">-- Pilih Barang (Bahan Baku / Penolong / Kemasan / Jadi) --</option>
-    
-    @php
-        $rawItems = $barangList->filter(fn($b) => in_array($b->jenisBarang?->jenis_barang_cd, ['RAW', 'BB']));
-        $suppItems = $barangList->filter(fn($b) => in_array($b->jenisBarang?->jenis_barang_cd, ['SUPP', 'BUMBU', 'BP']) && !preg_match('/(PLASTIK|KARTON|ROLL|LAKBAN|SARUNG|RAFIA)/i', $b->barang_nm));
-        $packItems = $barangList->filter(fn($b) => in_array($b->jenisBarang?->jenis_barang_cd, ['PACK']) || (in_array($b->jenisBarang?->jenis_barang_cd, ['BP']) && preg_match('/(PLASTIK|KARTON|ROLL|LAKBAN|SARUNG|RAFIA)/i', $b->barang_nm)));
-        $otherItems = $barangList->reject(fn($b) => $rawItems->contains($b) || $suppItems->contains($b) || $packItems->contains($b));
-    @endphp
-
-    @if($rawItems->isNotEmpty())
-        <optgroup label="BAHAN BAKU (RAW MATERIAL)">
-            @foreach($rawItems as $b)
-                <option value="{{ $b->barang_id }}" data-cd="{{ $b->barang_cd }}" data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}">
-                    {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                </option>
-            @endforeach
-        </optgroup>
-    @endif
-
-    @if($suppItems->isNotEmpty())
-        <optgroup label="BUMBU &amp; BAHAN PENOLONG">
-            @foreach($suppItems as $b)
-                <option value="{{ $b->barang_id }}" data-cd="{{ $b->barang_cd }}" data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}">
-                    {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                </option>
-            @endforeach
-        </optgroup>
-    @endif
-
-    @if($packItems->isNotEmpty())
-        <optgroup label="BAHAN KEMASAN &amp; PACKAGING">
-            @foreach($packItems as $b)
-                <option value="{{ $b->barang_id }}" data-cd="{{ $b->barang_cd }}" data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}">
-                    {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                </option>
-            @endforeach
-        </optgroup>
-    @endif
-
-    @if($otherItems->isNotEmpty())
-        <optgroup label="PRODUK LAINNYA / JADI / WIP">
-            @foreach($otherItems as $b)
-                <option value="{{ $b->barang_id }}" data-cd="{{ $b->barang_cd }}" data-satuan="{{ $b->satuanDasar?->satuan_nm ?? '-' }}">
-                    {{ $b->barang_nm }} ({{ $b->barang_cd }})
-                </option>
-            @endforeach
-        </optgroup>
-    @endif
-</select>
-
 @endsection
 
 @push('scripts')
     <script>
         window.adjConfig = {
             ajaxItemInfoUrl: "{{ route('gudang.adjustment.ajax-item-info') }}",
-            ajaxBarangByGudangUrl: "{{ route('gudang.adjustment.ajax-barang-by-gudang') }}"
+            ajaxBarangByGudangUrl: "{{ route('gudang.adjustment.ajax-barang-by-gudang') }}",
+            ajaxBulkStokUrl: "{{ route('gudang.adjustment.ajax_bulk_stok') }}",
+            isEdit: @json((bool) $isEdit),
+            initialItems: @json($initialItems ?? [])
         };
     </script>
-    <script src="{{ asset('js/gudang/adjustment/adjustment-form.js') }}"></script>
+    <script src="{{ asset('js/gudang/adjustment/adjustment-form.js') }}?v={{ file_exists(public_path('js/gudang/adjustment/adjustment-form.js')) ? filemtime(public_path('js/gudang/adjustment/adjustment-form.js')) : time() }}"></script>
 @endpush

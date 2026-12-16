@@ -260,6 +260,15 @@
                 <div class="hpd-meta-pills">
                     <span class="hpd-pill">{{ $hdr->gudang_nm ?? $pabrikCd }}</span>
                     <span class="hpd-pill">Pengemasan FG</span>
+                    @php
+                        $fgIsKw2 = strtoupper((string) ($hdr->barang_grade_cd ?? '')) === 'KW2'
+                            || str_contains(strtoupper((string) ($hdr->barang_nm ?? '')), 'KW 2')
+                            || str_contains(strtoupper((string) ($hdr->barang_nm ?? '')), 'KW2')
+                            || $materials->contains(fn ($m) => strtoupper((string) ($m->barang_grade_cd ?? '')) === 'KW2' || str_starts_with(strtoupper((string) ($m->batch_no ?? '')), 'RWK-'));
+                    @endphp
+                    @if ($fgIsKw2)
+                        <span class="hpd-pill" style="background: #fffbeb; color: #b45309; border-color: #fde68a;">Grade KW 2</span>
+                    @endif
                     <span class="hpd-pill">Shift {{ $hdr->shift ?: '-' }}</span>
                     <span class="hpd-pill">{{ $tglFmt }}</span>
                 </div>
@@ -459,12 +468,19 @@
                                 $matKat = strtoupper((string) ($mat->kategori_bahan ?? ''));
                                 $matNmUpper = strtoupper((string) ($mat->barang_nm ?? ''));
                                 $isSeasoningMat = in_array($matKat, ['BUMBU', 'SEASONING'], true) || str_contains($matNmUpper, 'SEASONING') || str_contains($matNmUpper, 'BUMBU');
+                                $isMatKw2 = strtoupper((string) ($mat->barang_grade_cd ?? '')) === 'KW2'
+                                    || str_starts_with(strtoupper((string) ($mat->batch_no ?? '')), 'RWK-')
+                                    || str_contains($matNmUpper, 'KW 2')
+                                    || str_contains($matNmUpper, 'KW2');
                             @endphp
                             <tr>
                                 <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $mIdx + 1 }}</td>
                                 <td>
                                     <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                                         <span style="font-weight: 600; color: #0f172a;">{{ $mat->barang_nm ?? '-' }}</span>
+                                        @if ($isMatKw2)
+                                            <span style="display: inline-flex; align-items: center; padding: 0.1rem 0.45rem; border-radius: 5px; font-size: 0.66rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">KW 2</span>
+                                        @endif
                                         @if ($isSeasoningMat)
                                             <span style="display: inline-flex; align-items: center; padding: 0.1rem 0.45rem; border-radius: 5px; font-size: 0.66rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">Seasoning</span>
                                         @endif

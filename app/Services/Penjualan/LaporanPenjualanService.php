@@ -7,6 +7,7 @@ use App\Models\MasterData\MstCustomer;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
+use App\Models\Penjualan\DatSoReturHdr;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as ConcreteLengthAwarePaginator;
@@ -510,5 +511,124 @@ class LaporanPenjualanService
         ?string $paymentStatus = null
     ): Collection {
         return $this->buildTransactionLedgerQuery($startDate, $endDate, $channel, $search, $paymentStatus)->get();
+    }
+
+    /**
+     * Query builder Retur Penjualan aktif dalam periode & saluran terpilih (Portal Atasan)
+     */
+    protected function buildReturReportQuery(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $channel = null,
+        ?string $search = null,
+        ?string $tindakan = null,
+        ?string $reviewStatus = null
+    ) {
+        $query = DatSoReturHdr::with(['order', 'customer', 'gudang', 'details.barang.satuanDasar'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'CONFIRMED')
+            ->when(!empty($startDate), fn ($q) => $q->whereDate('retur_tgl', '>=', $startDate))
+            ->when(!empty($endDate), fn ($q) => $q->whereDate('retur_tgl', '<=', $endDate));
+
+        if (!empty($channel)) {
+            $query->whereHas('order', function ($oq) use ($channel) {
+                $this->applyChannelFilter($oq, $channel);
+            });
+        }
+
+        if (!empty($tindakan)) {
+            $tdk = strtoupper(trim($tindakan));
+            if ($tdk === 'DIMUSNAHKAN') {
+                $query->where('total_qty_dimusnahkan', '>', 0);
+            } elseif ($tdk === 'MASUK_STOK') {
+                $query->where('total_qty_masuk_persediaan', '>', 0);
+            } else {
+                $query->where('tindakan_cd', $tdk);
+            }
+        }
+
+        if (!empty($reviewStatus)) {
+            $rv = strtoupper(trim($reviewStatus));
+            if ($rv === 'UNREVIEWED') {
+                $query->whereRaw('COALESCE(atasan_reviewed_st, false) = false');
+            } elseif ($rv === 'REVIEWED') {
+                $query->where('atasan_reviewed_st', true);
+            }
+        }
+
+        if (!empty($search)) {
+            $searchTrim = trim($search);
+            $query->where(function ($q) use ($searchTrim) {
+                $q->where('retur_no', 'ilike', "%{$searchTrim}%")
+                  ->orWhere('alasan_txt', 'ilike', "%{$searchTrim}%")
+                  ->orWhereHas('order', fn ($oq) => $oq->where('so_no', 'ilike', "%{$searchTrim}%"))
+                  ->orWhereHas('customer', function ($cq) use ($searchTrim) {
+                      $cq->where('customer_nm', 'ilike', "%{$searchTrim}%")
+                         ->orWhere('customer_cd', 'ilike', "%{$searchTrim}%");
+                  })
+                  ->orWhereHas('details.barang', fn ($bq) => $bq->where('barang_nm', 'ilike', "%{$searchTrim}%"));
+            });
+        }
+
+        return $query
+            ->orderByRaw('COALESCE(atasan_reviewed_st, false) ASC')
+            ->orderByDesc('retur_tgl')
+            ->orderByDesc('retur_id');
+    }
+
+    /**
+     * Ringkasan KPI & Dampak Finansial Retur Penjualan untuk Portal Atasan
+     */
+    public function getReturSummary(?string $startDate = null, ?string $endDate = null, ?string $channel = null): array
+    {
+        $rows = $this->buildReturReportQuery($startDate, $endDate, $channel)->get();
+
+        $nilaiMusnah = 0.0;
+        foreach ($rows as $row) {
+            foreach ($row->details as $dtl) {
+                $qtyM = (float) ($dtl->qty_dimusnahkan ?? 0);
+                if ($qtyM > 0) {
+                    $nilaiMusnah += $qtyM * (float) ($dtl->harga_satuan ?? 0);
+                }
+            }
+        }
+
+        $refundRows = $rows->where('tindakan_cd', 'REFUND_TUNAI');
+        $allUnreviewed = DatSoReturHdr::where('deleted_st', false)
+            ->where('status_cd', 'CONFIRMED')
+            ->whereRaw('COALESCE(atasan_reviewed_st, false) = false')
+            ->count();
+
+        return [
+            'total_docs'           => $rows->count(),
+            'total_nilai'          => (float) $rows->sum('total_nilai'),
+            'total_qty'            => (float) $rows->sum('total_qty'),
+            'total_qty_masuk'      => (float) $rows->sum('total_qty_masuk_persediaan'),
+            'total_qty_musnah'     => (float) $rows->sum('total_qty_dimusnahkan'),
+            'nilai_musnah'         => round($nilaiMusnah, 2),
+            'total_refund'         => (float) $refundRows->sum('total_nilai'),
+            'refund_pending_count' => $refundRows->filter(fn ($r) => strtoupper((string) $r->refund_status) !== 'SETTLED')->count(),
+            'refund_settled_count' => $refundRows->filter(fn ($r) => strtoupper((string) $r->refund_status) === 'SETTLED')->count(),
+            'total_potong_tagihan' => (float) $rows->where('tindakan_cd', 'POTONG_TAGIHAN')->sum('total_nilai'),
+            'total_replace'        => (float) $rows->where('tindakan_cd', 'TUKAR_GULING')->sum('total_nilai'),
+            'unreviewed_count'     => $rows->filter(fn ($r) => !$r->atasan_reviewed_st)->count(),
+            'all_unreviewed_count' => $allUnreviewed,
+        ];
+    }
+
+    /**
+     * Daftar Dokumen Retur Penjualan berpaginasi untuk Portal Atasan
+     */
+    public function getReturReportList(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $channel = null,
+        ?string $search = null,
+        int $perPage = 15,
+        ?string $tindakan = null,
+        ?string $reviewStatus = null
+    ): LengthAwarePaginator {
+        return $this->buildReturReportQuery($startDate, $endDate, $channel, $search, $tindakan, $reviewStatus)
+            ->paginate($perPage);
     }
 }

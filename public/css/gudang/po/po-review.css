@@ -1139,11 +1139,13 @@
     }
 }
 
-/* Print Media Override */
+/* Print Media Override (hanya aktif ketika Modal Pratinjau Dokumen PO terbuka) */
 @media print {
-    body * { visibility: hidden; }
-    .macos-doc-modal-window, .modal-a4-paper-sheet, .modal-a4-paper-sheet * { visibility: visible; }
-    .macos-doc-modal-window {
+    body:has(#modalDocumentPreview.show) * { visibility: hidden; }
+    body:has(#modalDocumentPreview.show) .macos-doc-modal-window,
+    body:has(#modalDocumentPreview.show) .modal-a4-paper-sheet,
+    body:has(#modalDocumentPreview.show) .modal-a4-paper-sheet * { visibility: visible; }
+    body:has(#modalDocumentPreview.show) .macos-doc-modal-window {
         position: absolute;
         left: 0;
         top: 0;

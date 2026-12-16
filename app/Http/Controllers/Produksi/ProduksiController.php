@@ -341,6 +341,9 @@ class ProduksiController extends Controller
         // 4. Atau dokumen yang secara eksplisit dipilih via query parameter ($selectedProduksiId)
         $produksiList = DatProduksiHdr::with(['gudang', 'outputs'])
             ->where('deleted_st', false)
+            ->where(function ($q) {
+                $q->whereNull('produksi_no')->orWhere('produksi_no', 'not like', 'RWK-%');
+            })
             ->where(function ($statusQ) use ($selectedProduksiId) {
                 $statusQ->where('status_cd', 'POSTED');
                 if ($selectedProduksiId) {
@@ -378,68 +381,12 @@ class ProduksiController extends Controller
         $fohRates = $this->tarifService->getFohRates();
         $defaultCngTarifUsd = (float) ($energiRates['cng_tarif_usd'] ?? 14.50);
 
-        // Kelompokkan dokumen fisik siap kalkulasi HPP berdasarkan Tanggal Produksi DAN Entitas (MFI vs BMB)
-        // Agar HPP MFI dan BMB terpisah mandiri untuk perbandingan rendemen & efisiensi biaya
-        $harianGrouped = $produksiList->groupBy(function ($item) {
-            $tgl = Carbon::parse($item->produksi_tgl)->format('Y-m-d');
-            $isBmb = in_array(strtoupper($item->lokasi_pabrik ?? 'MFI'), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-            $entitas = $isBmb ? 'BMB' : 'MFI';
-            return "{$tgl}_{$entitas}";
-        });
-
         $harianList = [];
-        foreach ($harianGrouped as $key => $docs) {
-            $primaryDoc = $docs->first();
-            $tglStr = Carbon::parse($primaryDoc->produksi_tgl)->format('Y-m-d');
-            $tglFmt = Carbon::parse($primaryDoc->produksi_tgl)->format('d/m/Y');
-
-            $isBmb = in_array(strtoupper($primaryDoc->lokasi_pabrik ?? 'MFI'), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-            $entitasNm = $isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry';
-            $entitasCd = $isBmb ? 'BMB' : 'MFI';
-
-            $totalWip = (float) $docs->sum(function ($p) {
-                if ($p->outputs && $p->outputs->isNotEmpty()) {
-                    $terimaSum = (float) $p->outputs->sum(function ($o) {
-                        $qtySetor = $o->qty_hasil > 0 ? (float) $o->qty_hasil : (float) $o->qty_kg;
-                        if (($o->verif_status ?? '') === 'VERIFIED' && $o->qty_terima_gudang !== null) {
-                            $ratio = ($qtySetor > 0 && (float) $o->qty_kg > 0) ? ((float) $o->qty_kg / $qtySetor) : 1;
-                            return round((float) $o->qty_terima_gudang * $ratio, 2);
-                        }
-                        return (float) $o->qty_kg;
-                    });
-                    if ($terimaSum > 0) return $terimaSum;
-                }
-                return (float) $p->total_wip_qty;
-            });
-
-            $docNumbers = $docs->pluck('produksi_no')->implode(', ');
-            $label = "[{$tglFmt}] {$entitasNm} ({$docNumbers}) — " . number_format($totalWip, 2, ',', '.') . " kg WIP";
-
-            $harianList[] = (object) [
-                'tanggal'         => $tglStr,
-                'tanggal_fmt'     => $tglFmt,
-                'primary_id'      => $primaryDoc->produksi_id,
-                'doc_ids'         => $docs->pluck('produksi_id')->toArray(),
-                'label'           => $label,
-                'entitas_cd'      => $entitasCd,
-                'entitas_nm'      => $entitasNm,
-                'pabrik_summary'  => $entitasCd,
-                'has_barat'       => !$isBmb,
-                'has_timur'       => $isBmb,
-                'has_mfi'         => !$isBmb,
-                'has_bmb'         => $isBmb,
-                'docs_count'      => $docs->count(),
-                'total_wip_qty'   => $totalWip,
-            ];
-        }
 
         // Ambil dokumen terpilih atau dokumen pertama untuk acuan tanggal produksi
         $selectedProduksi = null;
         if ($selectedProduksiId) {
             $selectedProduksi = DatProduksiHdr::find($selectedProduksiId);
-        }
-        if (!$selectedProduksi && count($harianList) > 0) {
-            $selectedProduksi = DatProduksiHdr::find($harianList[0]->primary_id);
         }
         if (!$selectedProduksi && $produksiList->isNotEmpty()) {
             $selectedProduksi = $produksiList->first();
@@ -565,7 +512,7 @@ class ProduksiController extends Controller
             $produksi = $this->produksiService->saveHppCalculation((int) $validated['produksi_id'], $request->all(), $userId);
 
             $tglFmt = Carbon::parse($produksi->produksi_tgl)->format('d/m/Y');
-            $msg = "Kalkulasi HPP Konsolidasi Harian ({$tglFmt}) berhasil difinalisasi dan 1 lembar Jurnal Keuangan telah diterbitkan.";
+            $msg = "Kalkulasi HPP SPK {$produksi->produksi_no} ({$tglFmt}) berhasil disimpan dan Jurnal Harian otomatis diperbarui.";
 
             return redirect()->route('produksi.hpp.show', $produksi->produksi_id)->with('success', $msg);
         } catch (Exception $e) {
@@ -1192,7 +1139,8 @@ class ProduksiController extends Controller
      */
     public function showHppTerpadu(int $id, Request $request): View
     {
-        $data = $this->produksiService->getHppTerpaduData($id);
+        $scope = $request->query('scope') === 'harian' ? 'harian' : 'spk';
+        $data = $this->produksiService->getHppTerpaduData($id, $scope);
         $highlightPackId = $request->query('pack_id');
 
         return view('produksi.hpp.terpadu', array_merge($data, [

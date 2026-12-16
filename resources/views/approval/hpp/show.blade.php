@@ -3,11 +3,36 @@
 @section('title', 'Detail HPP Terpadu - ' . $produksi->produksi_no)
 
 @section('content')
+<link rel="stylesheet" href="{{ asset('css/gudang/po/po-review.css') }}?v={{ filemtime(public_path('css/gudang/po/po-review.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-terpadu.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-terpadu.css')) }}">
 <style>
     .terpadu-grid-table th { text-align: left !important; }
     .terpadu-grid-table th.text-right, .terpadu-grid-table td.text-right { text-align: right !important; }
     .terpadu-grid-table th.text-center, .terpadu-grid-table td.text-center { text-align: center !important; }
+    .terpadu-exec-wrap { max-width: 100%; padding: 0 0 2rem; }
+    .terpadu-exec-wrap .mac-doc-title-block h1 { font-size: 1.18rem; }
+    .terpadu-exec-wrap .terpadu-executive-ribbon,
+    .terpadu-exec-wrap .terpadu-sheet {
+        border-radius: 14px;
+        border-color: #e4e4e7;
+    }
+    .terpadu-exec-meta-card {
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 14px;
+        padding: 0.9rem 1.2rem;
+        margin-bottom: 1.15rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+    }
+    .terpadu-exec-chip-pending {
+        background: #fef3c7;
+        border-color: #fde68a;
+        color: #92400e;
+    }
+    @media print {
+        .no-print { display: none !important; }
+        .terpadu-exec-wrap { padding-bottom: 0 !important; }
+    }
 </style>
 
 @php
@@ -32,62 +57,58 @@
     $visibleBahanItems = collect($bahan_baku_items ?? [])->filter(fn($b) => (float) ($b['subtotal'] ?? 0) > 0)->values();
 @endphp
 
-<div class="terpadu-container" style="max-width: 100%; padding: 0;">
-    {{-- BARIS NAVIGASI & AKSI (NO-PRINT) --}}
-    <div class="terpadu-nav-row no-print">
-        <div>
-            <a href="{{ route('gudang.po.approval_center.hpp', ['pabrik' => $pabrikParam, 'tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month]) }}" class="btn-terpadu-back">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Laporan HPP Terpadu</span>
+<div class="terpadu-container terpadu-exec-wrap">
+    {{-- HEADER STANDAR PORTAL ATASAN (SELARAS DETAIL PO / SO / RETUR) --}}
+    <div class="mac-review-header no-print">
+        <div class="mac-header-left">
+            <a href="{{ route('gudang.po.approval_center.hpp', ['pabrik' => $pabrikParam, 'tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month]) }}" class="btn-mac-back">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span>Laporan HPP Terpadu</span>
             </a>
-        </div>
-        <div class="terpadu-actions-group">
-            <button type="button" onclick="window.print()" class="btn-terpadu-print">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                <span>Cetak Lembar HPP Terpadu</span>
-            </button>
-        </div>
-    </div>
 
-    {{-- IDENTITY & METADATA BANNER --}}
-    <div class="terpadu-identity-card">
-        <div class="terpadu-identity-main">
-            <div>
-                <h1 class="terpadu-spk-title" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <div class="mac-doc-title-block">
+                <h1>
                     <span>{{ $produksi->produksi_no }}</span>
-                    <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">{{ $pabrikLabel }}</span>
-                    <span class="terpadu-badge {{ $isShiftB ? 'badge-shift-b' : 'badge-shift-a' }}">Shift {{ strtoupper($produksi->shift_cd ?: 'A') }}</span>
-                    <span class="terpadu-badge {{ $isIfm ? 'badge-lini-ifm' : 'badge-lini-manual' }}">{{ $produksi->lini_produksi ?: 'PRODUKSI MANUAL' }}</span>
                 </h1>
-                <div class="terpadu-meta-row">
-                    <span class="terpadu-meta-item">
-                        <strong>Tanggal Produksi:</strong> {{ $tglCarbon->translatedFormat('l, d F Y') }}
-                    </span>
-                    <span class="terpadu-meta-divider">&bull;</span>
-                    <span class="terpadu-meta-item">
-                        <strong>Gudang Asal:</strong> {{ $produksi->gudang?->gudang_nm ?? ($isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry') }}
-                    </span>
-                    <span class="terpadu-meta-divider">&bull;</span>
-                    <span class="terpadu-meta-item">
-                        <strong>Nomor Batch WIP:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $produksi->batch_wip_no ?: '-' }}</code>
-                    </span>
-                </div>
             </div>
 
-            <div style="text-align: right;">
-                <span style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.25rem;">Status Pengemasan</span>
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                <span class="mac-status-chip">{{ $pabrikLabel }}</span>
+                <span class="mac-status-chip">Shift {{ strtoupper($produksi->shift_cd ?: 'A') }} &bull; {{ $produksi->lini_produksi ?: 'Produksi Manual' }}</span>
                 @if(count($packaging_branches ?? []) > 0)
-                    <span class="status-pill success">
-                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                        <span>Terkemas ({{ count($packaging_branches) }} Dokumen)</span>
+                    <span class="mac-status-chip approved">
+                        &#10003; Terkemas ({{ count($packaging_branches) }} Dokumen)
                     </span>
                 @else
-                    <span class="status-pill warning">
-                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2"/></svg>
-                        <span>Belum Dikemas</span>
+                    <span class="mac-status-chip terpadu-exec-chip-pending">
+                        &#9679; Belum Dikemas
                     </span>
                 @endif
             </div>
+        </div>
+
+        <div class="mac-header-right">
+            <a href="{{ route('gudang.po.approval_center.hpp_export_pdf', $produksi->produksi_id) }}" target="_blank" rel="noopener" class="btn-mac-back" style="background: #18181b; color: #ffffff; border-color: #18181b;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Cetak PDF HPP Terpadu</span>
+            </a>
+        </div>
+    </div>
+
+    {{-- METADATA RINGKAS & SWITCHER SHIFT / LINI --}}
+    <div class="terpadu-exec-meta-card">
+        <div class="terpadu-meta-row" style="margin-top: 0;">
+            <span class="terpadu-meta-item">
+                <strong>Tanggal Produksi:</strong> {{ $tglCarbon->translatedFormat('l, d F Y') }}
+            </span>
+            <span class="terpadu-meta-divider">&bull;</span>
+            <span class="terpadu-meta-item">
+                <strong>Gudang Asal:</strong> {{ $produksi->gudang?->gudang_nm ?? ($isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry') }}
+            </span>
+            <span class="terpadu-meta-divider">&bull;</span>
+            <span class="terpadu-meta-item">
+                <strong>Nomor Batch WIP:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $produksi->batch_wip_no ?: '-' }}</code>
+            </span>
         </div>
 
         {{-- SWITCHER SHIFT / LINI HARI YANG SAMA --}}
@@ -281,8 +302,18 @@
                     <tbody>
                         @foreach($outputs_list as $outItem)
                             <tr>
+                                @php $outGrade = strtoupper((string) ($outItem['grade_cd'] ?? 'RILIS')); @endphp
                                 <td>
-                                    <strong style="color: #0f172a;">{{ $outItem['barang_nm'] }}</strong>
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                                        <strong style="color: #0f172a;">{{ $outItem['barang_nm'] }}</strong>
+                                        @if ($outGrade === 'KW2')
+                                            <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.66rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">KW 2</span>
+                                        @elseif ($outGrade === 'HOLD')
+                                            <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.66rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">HOLD</span>
+                                        @elseif ($outGrade === 'AFKIR')
+                                            <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.66rem; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">AFKIR</span>
+                                        @endif
+                                    </div>
                                     <span style="font-size: 0.7rem; color: #64748b; display: block; text-transform: capitalize;">Kategori: {{ $outItem['kategori_output'] }}</span>
                                 </td>
                                 <td>
@@ -371,7 +402,16 @@
                                     <span style="display: block; font-size: 0.7rem; color: #64748b;">{{ !empty($pb['pack_tgl']) ? \Carbon\Carbon::parse($pb['pack_tgl'])->format('d/m/Y') : '-' }} (Shift {{ $pb['shift'] ?? 'A' }})</span>
                                 </td>
                                 <td>
-                                    <strong style="color: #0f172a;">{{ $pb['barang_jadi_nm'] ?? '-' }}</strong>
+                                    @php
+                                        $pbIsKw2 = collect($pb['wip_taken'] ?? [])->contains(fn ($wt) => !empty($wt['is_kw2']))
+                                            || str_contains(strtoupper((string) ($pb['barang_jadi_nm'] ?? '')), 'KW 2');
+                                    @endphp
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                                        <strong style="color: #0f172a;">{{ $pb['barang_jadi_nm'] ?? '-' }}</strong>
+                                        @if ($pbIsKw2)
+                                            <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.65rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">KW 2</span>
+                                        @endif
+                                    </div>
                                     <span style="display: block; font-size: 0.7rem; color: #64748b; font-family: monospace;">{{ $pb['barang_jadi_cd'] ?? '-' }}</span>
                                 </td>
                                 <td>
@@ -417,7 +457,12 @@
                                                 <tbody>
                                                     @forelse($pb['wip_taken'] ?? [] as $wItem)
                                                         <tr>
-                                                            <td>{{ $wItem['barang_nm'] }}</td>
+                                                            <td>
+                                                                {{ $wItem['barang_nm'] }}
+                                                                @if (!empty($wItem['is_kw2']))
+                                                                    <span style="display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 0.64rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; margin-left: 4px;">KW 2</span>
+                                                                @endif
+                                                            </td>
                                                             <td class="text-right num-val">{{ number_format((float) ($wItem['qty'] ?? 0), 2, ',', '.') }} {{ $wItem['satuan'] ?? '' }}</td>
                                                             <td class="text-right num-val">Rp {{ number_format((float) ($wItem['harga_satuan'] ?? 0), 2, ',', '.') }}</td>
                                                             <td class="text-right num-val" style="font-weight: 700;">Rp {{ number_format((float) ($wItem['subtotal_nilai'] ?? 0), 0, ',', '.') }}</td>

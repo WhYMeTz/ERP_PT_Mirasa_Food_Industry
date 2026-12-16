@@ -297,7 +297,11 @@
                 <div class="hpd-doc-no">{{ $hdr->produksi_no }}</div>
                 <div class="hpd-meta-pills">
                     <span class="hpd-pill">{{ $hdr->gudang_nm ?? $pabrikCd }}</span>
-                    <span class="hpd-pill">Lini {{ $liniLabel }}</span>
+                    @if (!empty($isRework))
+                        <span class="hpd-pill" style="background: #fffbeb; color: #b45309; border-color: #fde68a;">Sortir Ulang (KW 2)</span>
+                    @else
+                        <span class="hpd-pill">Lini {{ $liniLabel }}</span>
+                    @endif
                     <span class="hpd-pill">Shift {{ $hdr->shift_cd ?: '-' }}</span>
                     <span class="hpd-pill">{{ $tglFmt }}</span>
                 </div>
@@ -338,7 +342,12 @@
                 {{ $fmtNum($totalSetor) }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Kg</span>
             </div>
             <div class="kpi-sub-text">
-                <span>Termasuk berko: {{ $fmtNum($berkoKg) }} Kg ({{ $totalSetor > 0 ? $fmtNum(($berkoKg / $totalSetor) * 100, 1) : '0' }}%)</span>
+                <span>
+                    Termasuk berko: {{ $fmtNum($berkoKg) }} Kg ({{ $totalSetor > 0 ? $fmtNum(($berkoKg / $totalSetor) * 100, 1) : '0' }}%)
+                    @if (($kw2SetorKg ?? 0) > 0)
+                        &bull; <strong style="color: #b45309;">KW 2: {{ $fmtNum($kw2SetorKg) }} Kg</strong>
+                    @endif
+                </span>
             </div>
         </div>
 
@@ -370,21 +379,35 @@
         @endphp
         <div class="macos-kpi-card">
             <div class="kpi-top-row">
-                <span class="kpi-label">{{ $isRendemenCampur ? 'Rendemen Setara Kulit' : ($isRendemenKupasUtama ? 'Rendemen Kupas' : 'Rendemen Kulit') }}</span>
-                <span class="kpi-chip {{ $rendemenOptimal ? 'green' : 'amber' }}">{{ $rendemenOptimal ? 'Optimal' : 'Pantau' }}</span>
-            </div>
-            <div class="kpi-value-big" style="color: #0f172a;">
-                {{ $fmtNum($rendemenUtamaDisp) }}<span style="font-size: 1rem; font-weight: 600; color: #71717a;">%</span>
-            </div>
-            <div class="kpi-sub-text">
-                @if($isRendemenCampur)
-                    <span>Campur &bull; Setara kupas: {{ $fmtNum($rendemenKupas) }}%</span>
-                @elseif($isRendemenKupasUtama)
-                    <span>Setara rendemen kulit: {{ $fmtNum($rendemenKulit) }}%</span>
+                @if (!empty($isRework))
+                    <span class="kpi-label">Susut / Waste Sortir</span>
+                    <span class="kpi-chip amber">Sortir Ulang</span>
                 @else
-                    <span>Standar rendemen kulit &ge; 33%</span>
+                    <span class="kpi-label">{{ $isRendemenCampur ? 'Rendemen Setara Kulit' : ($isRendemenKupasUtama ? 'Rendemen Kupas' : 'Rendemen Kulit') }}</span>
+                    <span class="kpi-chip {{ $rendemenOptimal ? 'green' : 'amber' }}">{{ $rendemenOptimal ? 'Optimal' : 'Pantau' }}</span>
                 @endif
             </div>
+            @if (!empty($isRework))
+                <div class="kpi-value-big" style="color: #0f172a;">
+                    {{ $fmtNum((float) ($hdr->waste_total_qty ?? 0)) }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Kg</span>
+                </div>
+                <div class="kpi-sub-text">
+                    <span>Dokumen sortir ulang KW 2 (tanpa input singkong)</span>
+                </div>
+            @else
+                <div class="kpi-value-big" style="color: #0f172a;">
+                    {{ $fmtNum($rendemenUtamaDisp) }}<span style="font-size: 1rem; font-weight: 600; color: #71717a;">%</span>
+                </div>
+                <div class="kpi-sub-text">
+                    @if($isRendemenCampur)
+                        <span>Campur &bull; Setara kupas: {{ $fmtNum($rendemenKupas) }}%</span>
+                    @elseif($isRendemenKupasUtama)
+                        <span>Setara rendemen kulit: {{ $fmtNum($rendemenKulit) }}%</span>
+                    @else
+                        <span>Standar rendemen kulit &ge; 33%</span>
+                    @endif
+                </div>
+            @endif
         </div>
     </div>
 
@@ -444,7 +467,19 @@
                         <tr>
                             <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $idx + 1 }}</td>
                             <td>
-                                <div style="font-weight: 700; color: #0f172a;">{{ $item['barang_nm'] }}</div>
+                                @php
+                                    $itemGrade = strtoupper((string) ($item['grade'] ?? 'RILIS'));
+                                @endphp
+                                <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                    <span style="font-weight: 700; color: #0f172a;">{{ $item['barang_nm'] }}</span>
+                                    @if ($itemGrade === 'KW2')
+                                        <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">KW 2</span>
+                                    @elseif ($itemGrade === 'HOLD')
+                                        <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">HOLD</span>
+                                    @elseif ($itemGrade === 'AFKIR')
+                                        <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">AFKIR</span>
+                                    @endif
+                                </div>
                                 <div style="font-size: 0.72rem; color: #64748b;">{{ $item['barang_cd'] }} &bull; {{ $item['kategori'] }}</div>
                             </td>
                             <td style="white-space: nowrap; color: #334155; font-weight: 600;">{{ $item['batch_no'] }}</td>

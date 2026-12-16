@@ -2586,4 +2586,444 @@ class PackagingService
 
         return $jurnal;
     }
+
+    /**
+     * Hitung jumlah item aktif (saldo > 0) pada Floor Stock Ruang Kemas (Bahan Kemas/Bumbu + Sisa Pack).
+     */
+    public function getFloorStockBadgeCount(): int
+    {
+        $count = 0;
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
+            $matCount = \App\Models\Produksi\DatPackagingMaterialBufferLog::query()
+                ->select('barang_id', 'saldo_akhir')
+                ->orderByDesc('buffer_log_id')
+                ->get()
+                ->unique('barang_id')
+                ->filter(fn ($r) => (float) $r->saldo_akhir > 0.0001)
+                ->count();
+            $count += $matCount;
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_buffer_log')) {
+            $packCount = DatPackagingBufferLog::where('deleted_st', false)
+                ->select('barang_jadi_id', 'saldo_akhir_pack')
+                ->orderByDesc('buffer_id')
+                ->get()
+                ->unique('barang_jadi_id')
+                ->filter(fn ($r) => (float) $r->saldo_akhir_pack > 0.0001)
+                ->count();
+            $count += $packCount;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Ringkasan lengkap Floor Stock Ruang Kemas (Sisa Bahan Kemas/Bumbu dari BPPB + Sisa Eceran Pack FG).
+     */
+    public function getFloorStockSummary(?string $search = null, ?string $saldoStatus = null): array
+    {
+        $searchTrim = mb_strtolower(trim((string) $search));
+        $saldoFilter = strtoupper(trim((string) $saldoStatus));
+
+        $materials = collect();
+        $totalMaterialLogs = 0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
+            $allMatLogs = \App\Models\Produksi\DatPackagingMaterialBufferLog::with([
+                'barang.satuanDasar',
+                'barang.jenisBarang',
+                'pakai',
+                'packaging',
+            ])
+                ->orderByDesc('buffer_log_id')
+                ->get();
+
+            $totalMaterialLogs = $allMatLogs->count();
+            $groupedMat = $allMatLogs->groupBy('barang_id');
+
+            $materials = $groupedMat->map(function ($logs) {
+                $latest = $logs->first();
+                $brg = $latest->barang;
+                $satuan = strtoupper((string) ($latest->satuan_cd ?: ($brg?->satuanDasar?->satuan_cd ?? 'PCS')));
+                $saldo = round((float) ($latest->saldo_akhir ?? 0), 4);
+                $katNm = $brg?->jenisBarang?->jenis_barang_nm ?? ($brg?->jenisBarang?->jenis_barang_cd ?? 'Bahan Kemas / Penolong');
+
+                $latestMeta = $this->formatMaterialBufferRow($latest, $satuan);
+
+                return [
+                    'barang_id'       => (int) $latest->barang_id,
+                    'barang_cd'       => (string) ($brg?->barang_cd ?? '-'),
+                    'barang_nm'       => (string) ($brg?->barang_nm ?? 'Bahan Kemas'),
+                    'kategori_nm'     => (string) $katNm,
+                    'satuan'          => $satuan,
+                    'saldo'           => $saldo,
+                    'last_tgl'        => $latestMeta['tgl'],
+                    'last_tipe'       => $latestMeta['tipe_label'],
+                    'last_ref_no'     => $latestMeta['ref_no'],
+                    'last_ref_url'    => $latestMeta['ref_url'],
+                    'last_keterangan' => $latestMeta['keterangan'],
+                    'history_count'   => $logs->count(),
+                ];
+            })->values();
+        }
+
+        $activeMaterialCountAll = $materials->filter(fn ($m) => $m['saldo'] > 0.0001)->count();
+        $totalMaterialItemsAll = $materials->count();
+
+        if ($searchTrim !== '') {
+            $materials = $materials->filter(function ($m) use ($searchTrim) {
+                $hay = mb_strtolower($m['barang_cd'] . ' ' . $m['barang_nm'] . ' ' . $m['kategori_nm'] . ' ' . $m['last_ref_no']);
+                return str_contains($hay, $searchTrim);
+            })->values();
+        }
+        if ($saldoFilter === 'ADA') {
+            $materials = $materials->filter(fn ($m) => $m['saldo'] > 0.0001)->values();
+        } elseif ($saldoFilter === 'HABIS') {
+            $materials = $materials->filter(fn ($m) => $m['saldo'] <= 0.0001)->values();
+        }
+
+        $materials = $materials->sort(function ($a, $b) {
+            $aHas = $a['saldo'] > 0.0001 ? 1 : 0;
+            $bHas = $b['saldo'] > 0.0001 ? 1 : 0;
+            if ($aHas !== $bHas) return $bHas <=> $aHas;
+            return strcmp($a['barang_nm'], $b['barang_nm']);
+        })->values();
+
+        $packBuffers = collect();
+        $totalPackLogs = 0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_buffer_log')) {
+            $allPackLogs = DatPackagingBufferLog::with(['barangJadi', 'packaging'])
+                ->where('deleted_st', false)
+                ->orderByDesc('buffer_id')
+                ->get();
+
+            $totalPackLogs = $allPackLogs->count();
+            $groupedPack = $allPackLogs->groupBy('barang_jadi_id');
+
+            $packBuffers = $groupedPack->map(function ($logs) {
+                $latest = $logs->first();
+                $fg = $latest->barangJadi;
+                $saldo = round((float) ($latest->saldo_akhir_pack ?? 0), 4);
+                $isiKtn = (int) ($latest->packaging?->isi_per_karton_pcs ?? ($fg?->konversi_qty ?? 0));
+
+                $latestMeta = $this->formatPackBufferRow($latest);
+
+                return [
+                    'barang_jadi_id'  => (int) $latest->barang_jadi_id,
+                    'barang_cd'       => (string) ($fg?->barang_cd ?? '-'),
+                    'barang_nm'       => (string) ($fg?->barang_nm ?? 'Produk Jadi FG'),
+                    'isi_per_karton'  => $isiKtn,
+                    'saldo_pack'      => $saldo,
+                    'last_tgl'        => $latestMeta['tgl'],
+                    'last_shift'      => (string) ($latest->packaging?->shift ?? '-'),
+                    'last_ref_no'     => $latestMeta['ref_no'],
+                    'last_ref_url'    => $latestMeta['ref_url'],
+                    'last_keterangan' => $latestMeta['keterangan'],
+                    'history_count'   => $logs->count(),
+                ];
+            })->values();
+        }
+
+        $activePackItemsAll = $packBuffers->filter(fn ($p) => $p['saldo_pack'] > 0.0001)->count();
+        $totalPackSaldoAll = round((float) $packBuffers->sum('saldo_pack'), 2);
+
+        if ($searchTrim !== '') {
+            $packBuffers = $packBuffers->filter(function ($p) use ($searchTrim) {
+                $hay = mb_strtolower($p['barang_cd'] . ' ' . $p['barang_nm'] . ' ' . $p['last_ref_no']);
+                return str_contains($hay, $searchTrim);
+            })->values();
+        }
+        if ($saldoFilter === 'ADA') {
+            $packBuffers = $packBuffers->filter(fn ($p) => $p['saldo_pack'] > 0.0001)->values();
+        } elseif ($saldoFilter === 'HABIS') {
+            $packBuffers = $packBuffers->filter(fn ($p) => $p['saldo_pack'] <= 0.0001)->values();
+        }
+
+        $packBuffers = $packBuffers->sort(function ($a, $b) {
+            $aHas = $a['saldo_pack'] > 0.0001 ? 1 : 0;
+            $bHas = $b['saldo_pack'] > 0.0001 ? 1 : 0;
+            if ($aHas !== $bHas) return $bHas <=> $aHas;
+            return strcmp($a['barang_nm'], $b['barang_nm']);
+        })->values();
+
+        return [
+            'materials'   => $materials,
+            'packBuffers' => $packBuffers,
+            'metrics'     => [
+                'active_material_items' => $activeMaterialCountAll,
+                'total_material_items'  => $totalMaterialItemsAll,
+                'active_pack_items'     => $activePackItemsAll,
+                'total_pack_saldo'      => $totalPackSaldoAll,
+                'total_logs'            => $totalMaterialLogs + $totalPackLogs,
+            ],
+        ];
+    }
+
+    /**
+     * Format satu baris log buffer bahan kemas / bumbu untuk ringkasan & kartu floor stock.
+     */
+    private function formatMaterialBufferRow(\App\Models\Produksi\DatPackagingMaterialBufferLog $row, string $fallbackSatuan = 'PCS'): array
+    {
+        $tp = strtoupper((string) $row->tipe_transaksi);
+        $isIn = in_array($tp, ['IN_BPPB', 'VOID_IN'], true);
+        $tipeLabel = match ($tp) {
+            'IN_BPPB'  => 'Masuk BPPB',
+            'OUT_PACK' => 'Dipakai Packing',
+            'VOID_IN'  => 'Batal Packing (Kembali)',
+            'VOID_OUT' => 'Batal BPPB',
+            default    => $tp,
+        };
+
+        $refNo = '-';
+        $refUrl = null;
+        if ($row->packaging) {
+            $refNo = $row->packaging->pack_no;
+            $refUrl = route('produksi.packaging.show', $row->packaging->pack_id);
+        } elseif ($row->pakai) {
+            $refNo = $row->pakai->pakai_no;
+            $refUrl = route('gudang.pemakaian.show', $row->pakai->pakai_id);
+        }
+
+        return [
+            'tgl'         => $row->transaksi_tgl ? $row->transaksi_tgl->format('d/m/Y') : '-',
+            'created_at'  => $row->created_at ? $row->created_at->format('H:i') : '-',
+            'tipe_cd'     => $tp,
+            'tipe_label'  => $tipeLabel,
+            'is_in'       => $isIn,
+            'qty'         => (float) $row->qty,
+            'saldo_akhir' => (float) $row->saldo_akhir,
+            'satuan'      => strtoupper((string) ($row->satuan_cd ?: $fallbackSatuan)),
+            'ref_no'      => $refNo,
+            'ref_url'     => $refUrl,
+            'keterangan'  => (string) ($row->keterangan_txt ?? ''),
+            'actor'       => (string) ($row->created_by ?? '-'),
+        ];
+    }
+
+    /**
+     * Format satu baris log sisa eceran pack FG untuk ringkasan & kartu floor stock.
+     */
+    private function formatPackBufferRow(DatPackagingBufferLog $row): array
+    {
+        $tp = strtoupper((string) $row->tipe_transaksi);
+        $isIn = in_array($tp, ['IN', 'VOID_IN'], true);
+        $tipeLabel = match ($tp) {
+            'IN'       => 'Sisa Pack Masuk',
+            'OUT'      => 'Digabung ke Packing',
+            'VOID_IN'  => 'Batal Packing (Kembali)',
+            'VOID_OUT' => 'Batal Sisa Pack',
+            default    => $tp,
+        };
+
+        $refNo = $row->packaging?->pack_no ?? '-';
+        $refUrl = $row->packaging ? route('produksi.packaging.show', $row->packaging->pack_id) : null;
+
+        return [
+            'tgl'         => $row->transaksi_tgl ? $row->transaksi_tgl->format('d/m/Y') : '-',
+            'created_at'  => $row->created_at ? $row->created_at->format('H:i') : '-',
+            'tipe_cd'     => $tp,
+            'tipe_label'  => $tipeLabel,
+            'is_in'       => $isIn,
+            'qty'         => (float) $row->qty_pack,
+            'saldo_akhir' => (float) $row->saldo_akhir_pack,
+            'satuan'      => 'PACK',
+            'ref_no'      => $refNo,
+            'ref_url'     => $refUrl,
+            'keterangan'  => (string) ($row->keterangan_txt ?? ''),
+            'actor'       => (string) ($row->created_by ?? '-'),
+        ];
+    }
+
+    /**
+     * Data Kartu Floor Stock Ruang Kemas (paginasi server-side + filter tanggal/tipe/pencarian)
+     * untuk Bahan Kemas/Bumbu maupun Sisa Eceran Pack FG.
+     */
+    public function getFloorStockLedger(array $filters, int $perPage = 25): array
+    {
+        $jenis = strtolower(trim((string) ($filters['jenis'] ?? 'material')));
+        if (!in_array($jenis, ['material', 'pack'], true)) {
+            $jenis = 'material';
+        }
+        $barangId = (int) ($filters['barang_id'] ?? 0);
+        $tglDari = trim((string) ($filters['tgl_dari'] ?? ''));
+        $tglSampai = trim((string) ($filters['tgl_sampai'] ?? ''));
+        $arah = strtoupper(trim((string) ($filters['arah'] ?? ''))); // '', 'IN', 'OUT'
+        $search = trim((string) ($filters['search'] ?? ''));
+        $sortDir = strtolower(trim((string) ($filters['sort_dir'] ?? 'desc'))) === 'asc' ? 'asc' : 'desc';
+
+        $hasMatTable = \Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log');
+        $hasPackTable = \Illuminate\Support\Facades\Schema::hasTable('dat_packaging_buffer_log');
+
+        // Daftar pilihan dropdown di halaman Kartu Floor Stock (digabung agar bisa pindah item cepat)
+        $materialOptions = collect();
+        if ($hasMatTable) {
+            $matIds = \App\Models\Produksi\DatPackagingMaterialBufferLog::query()
+                ->select('barang_id')
+                ->distinct()
+                ->pluck('barang_id');
+            if ($matIds->isNotEmpty()) {
+                $materialOptions = MstBarang::with(['satuanDasar', 'jenisBarang'])
+                    ->whereIn('barang_id', $matIds)
+                    ->orderBy('barang_nm')
+                    ->get();
+            }
+        }
+
+        $packOptions = collect();
+        if ($hasPackTable) {
+            $packIds = DatPackagingBufferLog::where('deleted_st', false)
+                ->select('barang_jadi_id')
+                ->distinct()
+                ->pluck('barang_jadi_id');
+            if ($packIds->isNotEmpty()) {
+                $packOptions = MstBarang::with(['satuanDasar', 'jenisBarang'])
+                    ->whereIn('barang_id', $packIds)
+                    ->orderBy('barang_nm')
+                    ->get();
+            }
+        }
+
+        // Tentukan default jenis & item bila belum dipilih
+        if ($jenis === 'material' && $materialOptions->isEmpty() && $packOptions->isNotEmpty()) {
+            $jenis = 'pack';
+        }
+        if ($barangId <= 0) {
+            $firstOpt = $jenis === 'pack' ? $packOptions->first() : $materialOptions->first();
+            $barangId = (int) ($firstOpt?->barang_id ?? 0);
+        }
+
+        $selectedBarang = $barangId > 0 ? MstBarang::with(['satuanDasar', 'jenisBarang'])->find($barangId) : null;
+        $selectedMeta = null;
+        $ledgerPaginator = null;
+        $summary = [
+            'total_masuk'     => 0.0,
+            'total_keluar'    => 0.0,
+            'total_transaksi' => 0,
+            'saldo_saat_ini'  => 0.0,
+        ];
+
+        if ($selectedBarang && $jenis === 'material' && $hasMatTable) {
+            $satuan = strtoupper((string) ($selectedBarang->satuanDasar?->satuan_cd ?? 'PCS'));
+            $latestLog = \App\Models\Produksi\DatPackagingMaterialBufferLog::where('barang_id', $barangId)
+                ->orderByDesc('buffer_log_id')
+                ->first();
+            if ($latestLog && $latestLog->satuan_cd) {
+                $satuan = strtoupper((string) $latestLog->satuan_cd);
+            }
+
+            $selectedMeta = [
+                'barang_id'   => (int) $selectedBarang->barang_id,
+                'barang_cd'   => (string) $selectedBarang->barang_cd,
+                'barang_nm'   => (string) $selectedBarang->barang_nm,
+                'kategori_nm' => (string) ($selectedBarang->jenisBarang?->jenis_barang_nm ?? 'Bahan Kemas / Penolong'),
+                'satuan'      => $satuan,
+            ];
+            $summary['saldo_saat_ini'] = round((float) ($latestLog?->saldo_akhir ?? 0), 4);
+
+            $baseQ = \App\Models\Produksi\DatPackagingMaterialBufferLog::with(['pakai', 'packaging'])
+                ->where('barang_id', $barangId);
+
+            if ($tglDari !== '') {
+                $baseQ->whereDate('transaksi_tgl', '>=', $tglDari);
+            }
+            if ($tglSampai !== '') {
+                $baseQ->whereDate('transaksi_tgl', '<=', $tglSampai);
+            }
+            if ($arah === 'IN') {
+                $baseQ->whereIn('tipe_transaksi', ['IN_BPPB', 'VOID_IN']);
+            } elseif ($arah === 'OUT') {
+                $baseQ->whereIn('tipe_transaksi', ['OUT_PACK', 'VOID_OUT']);
+            }
+            if ($search !== '') {
+                $like = '%' . $search . '%';
+                $baseQ->where(function ($q) use ($like) {
+                    $q->where('keterangan_txt', 'like', $like)
+                        ->orWhere('created_by', 'like', $like)
+                        ->orWhereHas('packaging', fn ($sub) => $sub->where('pack_no', 'like', $like))
+                        ->orWhereHas('pakai', fn ($sub) => $sub->where('pakai_no', 'like', $like));
+                });
+            }
+
+            $sumMasuk = (clone $baseQ)->whereIn('tipe_transaksi', ['IN_BPPB', 'VOID_IN'])->sum('qty');
+            $sumKeluar = (clone $baseQ)->whereIn('tipe_transaksi', ['OUT_PACK', 'VOID_OUT'])->sum('qty');
+            $summary['total_masuk'] = round((float) $sumMasuk, 4);
+            $summary['total_keluar'] = round((float) $sumKeluar, 4);
+
+            $ledgerPaginator = $baseQ->orderBy('buffer_log_id', $sortDir)
+                ->paginate($perPage)
+                ->through(fn ($row) => $this->formatMaterialBufferRow($row, $satuan));
+            $summary['total_transaksi'] = $ledgerPaginator->total();
+        } elseif ($selectedBarang && $jenis === 'pack' && $hasPackTable) {
+            $latestLog = DatPackagingBufferLog::with('packaging')
+                ->where('deleted_st', false)
+                ->where('barang_jadi_id', $barangId)
+                ->orderByDesc('buffer_id')
+                ->first();
+
+            $isiKtn = (int) ($latestLog?->packaging?->isi_per_karton_pcs ?? ($selectedBarang->konversi_qty ?? 0));
+            $selectedMeta = [
+                'barang_id'      => (int) $selectedBarang->barang_id,
+                'barang_cd'      => (string) $selectedBarang->barang_cd,
+                'barang_nm'      => (string) $selectedBarang->barang_nm,
+                'kategori_nm'    => ($isiKtn > 0 ? "Produk Jadi ({$isiKtn} Pcs/Karton)" : 'Produk Jadi (FG)'),
+                'satuan'         => 'PACK',
+                'isi_per_karton' => $isiKtn,
+            ];
+            $summary['saldo_saat_ini'] = round((float) ($latestLog?->saldo_akhir_pack ?? 0), 4);
+
+            $baseQ = DatPackagingBufferLog::with('packaging')
+                ->where('deleted_st', false)
+                ->where('barang_jadi_id', $barangId);
+
+            if ($tglDari !== '') {
+                $baseQ->whereDate('transaksi_tgl', '>=', $tglDari);
+            }
+            if ($tglSampai !== '') {
+                $baseQ->whereDate('transaksi_tgl', '<=', $tglSampai);
+            }
+            if ($arah === 'IN') {
+                $baseQ->whereIn('tipe_transaksi', ['IN', 'VOID_IN']);
+            } elseif ($arah === 'OUT') {
+                $baseQ->whereIn('tipe_transaksi', ['OUT', 'VOID_OUT']);
+            }
+            if ($search !== '') {
+                $like = '%' . $search . '%';
+                $baseQ->where(function ($q) use ($like) {
+                    $q->where('keterangan_txt', 'like', $like)
+                        ->orWhere('created_by', 'like', $like)
+                        ->orWhereHas('packaging', fn ($sub) => $sub->where('pack_no', 'like', $like));
+                });
+            }
+
+            $sumMasuk = (clone $baseQ)->whereIn('tipe_transaksi', ['IN', 'VOID_IN'])->sum('qty_pack');
+            $sumKeluar = (clone $baseQ)->whereIn('tipe_transaksi', ['OUT', 'VOID_OUT'])->sum('qty_pack');
+            $summary['total_masuk'] = round((float) $sumMasuk, 4);
+            $summary['total_keluar'] = round((float) $sumKeluar, 4);
+
+            $ledgerPaginator = $baseQ->orderBy('buffer_id', $sortDir)
+                ->paginate($perPage)
+                ->through(fn ($row) => $this->formatPackBufferRow($row));
+            $summary['total_transaksi'] = $ledgerPaginator->total();
+        }
+
+        return [
+            'jenis'           => $jenis,
+            'barangId'        => $barangId,
+            'materialOptions' => $materialOptions,
+            'packOptions'     => $packOptions,
+            'selectedItem'    => $selectedMeta,
+            'summary'         => $summary,
+            'ledgerList'      => $ledgerPaginator,
+            'filters'         => [
+                'jenis'      => $jenis,
+                'barang_id'  => $barangId,
+                'tgl_dari'   => $tglDari,
+                'tgl_sampai' => $tglSampai,
+                'arah'       => $arah,
+                'search'     => $search,
+                'sort_dir'   => $sortDir,
+            ],
+        ];
+    }
 }

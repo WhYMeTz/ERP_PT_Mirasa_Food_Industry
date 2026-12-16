@@ -306,11 +306,25 @@ Route::middleware('auth')->group(function () {
         Route::get('po/approval-center/hpp/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'show'])
             ->name('po.approval_center.hpp_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/hpp/{id}/export-pdf', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'exportPdf'])
+            ->name('po.approval_center.hpp_export_pdf')
+            ->whereNumber('id');
         Route::get('po/approval-center/hpp/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'showFg'])
             ->name('po.approval_center.hpp_fg_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/hpp/fg/{id}/export-pdf', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'exportFgPdf'])
+            ->name('po.approval_center.hpp_fg_export_pdf')
+            ->whereNumber('id');
         Route::get('po/approval-center/laporan-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveIndex'])
             ->name('po.approval_center.laporan_penjualan');
+        Route::get('po/approval-center/retur-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturIndex'])
+            ->name('po.approval_center.retur_penjualan');
+        Route::get('po/approval-center/retur-penjualan/{id}', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturShow'])
+            ->name('po.approval_center.retur_penjualan_show')
+            ->whereNumber('id');
+        Route::post('po/approval-center/retur-penjualan/{id}/review', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'reviewRetur'])
+            ->name('po.approval_center.retur_penjualan_review')
+            ->whereNumber('id');
         // PO Penjualan (Sales Order): Verifikasi Khusus Eksekutif / Atasan
         Route::get('po/approval-center/so', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'index'])
             ->name('po.approval_center.so');
@@ -657,6 +671,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/packaging/ajax-produksi-details', [PackagingController::class, 'ajaxProduksiDetails'])->name('packaging.ajax-produksi-details');
         Route::get('/packaging/ajax-pakai-details', [PackagingController::class, 'ajaxPakaiDetails'])->name('packaging.ajax-pakai-details');
         Route::get('/packaging', [PackagingController::class, 'index'])->name('packaging.index');
+        Route::get('/packaging/floor-stock/ledger', [PackagingController::class, 'floorStockLedger'])->name('packaging.floor-stock-ledger');
         Route::get('/packaging/export-excel', [PackagingController::class, 'exportExcel'])->name('packaging.export-excel');
         Route::get('/packaging/download-template', [PackagingController::class, 'downloadTemplate'])->name('packaging.download-template');
         Route::post('/packaging/import-excel', [PackagingController::class, 'importExcel'])->name('packaging.import-excel')->middleware('role:produksi_create');

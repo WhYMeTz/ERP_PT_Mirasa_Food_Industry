@@ -43,13 +43,6 @@
                 <span>Import Excel</span>
             </button>
 
-            <a href="{{ route('produksi.cng-monitoring', ['tahun' => $year, 'bulan' => $month]) }}" 
-               class="hpp-btn-mono" 
-               title="Pusat Monitoring Penggunaan Gas CNG Harian, Balancing MMBTU &amp; Rekonsiliasi Faktur Vendor">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                <span>Gas CNG</span>
-            </a>
-
             <a href="{{ route('produksi.hpp.create') }}" 
                class="hpp-btn-primary-mono" 
                title="Buat Kalkulasi Lembar HPP Baru">
@@ -82,7 +75,7 @@
             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
         </div>
         <div class="hpp-master-tab-content">
-            <span class="hpp-master-tab-title">1. HPP Olahan Dapur</span>
+            <span class="hpp-master-tab-title">HPP Olahan Dapur</span>
             <span class="hpp-master-tab-desc">WIP Masak Curah • Singkong, Gas CNG, Upah Regu &amp; Rendemen</span>
         </div>
         <span class="hpp-master-tab-tag">WIP Curah (Rp/Kg)</span>
@@ -93,7 +86,7 @@
             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
         </div>
         <div class="hpp-master-tab-content">
-            <span class="hpp-master-tab-title">2. HPP Pengemasan</span>
+            <span class="hpp-master-tab-title">HPP Pengemasan</span>
             <span class="hpp-master-tab-desc">Barang Jadi (FG) • Curah ke Karton, Dus, Plastik &amp; Borongan</span>
         </div>
         <span class="hpp-master-tab-tag">Produk Jadi (Karton/Pcs)</span>

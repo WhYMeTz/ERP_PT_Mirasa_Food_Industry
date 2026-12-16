@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Penjualan;
 
 use App\Http\Controllers\Controller;
+use App\Models\Gudang\DatStokBatch;
+use App\Models\Penjualan\DatSoReturHdr;
 use App\Services\Penjualan\LaporanPenjualanService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -147,6 +152,153 @@ class LaporanPenjualanController extends Controller
     }
 
     /**
+     * Halaman Khusus Monitoring & Tinjauan Retur Penjualan di Portal Atasan
+     */
+    public function executiveReturIndex(Request $request): View
+    {
+        $preset = strtoupper(trim((string) $request->query('preset', 'ALL')));
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
+
+        if ($preset === 'TODAY') {
+            $dateFrom = $dateTo = now()->toDateString();
+        } elseif ($preset === '7D') {
+            $dateFrom = now()->subDays(7)->toDateString();
+            $dateTo = now()->toDateString();
+        } elseif ($preset === '30D') {
+            $dateFrom = now()->subDays(30)->toDateString();
+            $dateTo = now()->toDateString();
+        } elseif ($preset === 'MONTH') {
+            $dateFrom = now()->startOfMonth()->toDateString();
+            $dateTo = now()->toDateString();
+        } elseif ($preset === 'LAST_MONTH') {
+            $dateFrom = now()->subMonthNoOverflow()->startOfMonth()->toDateString();
+            $dateTo = now()->subMonthNoOverflow()->endOfMonth()->toDateString();
+        } elseif ($preset === 'CUSTOM') {
+            if ($dateFrom === '' && $dateTo === '') {
+                $preset = 'ALL';
+            }
+        } else {
+            $preset = 'ALL';
+            $dateFrom = '';
+            $dateTo = '';
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        $tindakan = trim((string) $request->query('tindakan', ''));
+        $reviewStatus = trim((string) $request->query('review_status', ''));
+        $perPage = (int) $request->query('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $startFilter = $dateFrom !== '' ? $dateFrom : null;
+        $endFilter = $dateTo !== '' ? $dateTo : null;
+
+        $returSummary = $this->laporanService->getReturSummary($startFilter, $endFilter);
+        $returList = $this->laporanService->getReturReportList(
+            $startFilter,
+            $endFilter,
+            null,
+            $search !== '' ? $search : null,
+            $perPage,
+            $tindakan !== '' ? $tindakan : null,
+            $reviewStatus !== '' ? $reviewStatus : null
+        );
+
+        return view('approval.penjualan.retur', compact(
+            'preset',
+            'dateFrom',
+            'dateTo',
+            'search',
+            'tindakan',
+            'reviewStatus',
+            'perPage',
+            'returSummary',
+            'returList'
+        ));
+    }
+
+    /**
+     * Halaman Detail Retur Penjualan Khusus Portal Atasan (Executive Suite)
+     */
+    public function executiveReturShow(int $id): View
+    {
+        $retur = DatSoReturHdr::with([
+            'order.faktur',
+            'order.fakturs',
+            'order.pengeluaran',
+            'customer',
+            'gudang',
+            'details.barang.satuanDasar',
+            'details.orderDetail',
+            'refundKasBank',
+            'replacePengeluaran',
+        ])
+            ->where('deleted_st', false)
+            ->findOrFail($id);
+
+        $stokReturMap = [];
+        if ($retur->gudang_id && $retur->details->isNotEmpty()) {
+            $barangIds = $retur->details->pluck('barang_id')->filter()->unique()->all();
+            $batches = DatStokBatch::where('gudang_id', $retur->gudang_id)
+                ->whereIn('barang_id', $barangIds)
+                ->where('deleted_st', false)
+                ->where('active_st', true)
+                ->get()
+                ->groupBy(fn ($b) => $b->barang_id . '|' . trim((string) $b->batch_no));
+
+            foreach ($retur->details as $dtl) {
+                $batchNo = trim((string) ($dtl->production_batch_no ?: $dtl->batch_no));
+                $matched = $batches->get($dtl->barang_id . '|' . $batchNo, collect());
+                $returBatch = $matched->first(fn ($b) => strtoupper((string) $b->grade_cd) === 'RETUR')
+                    ?? $matched->first();
+                if ($returBatch) {
+                    $stokReturMap[$dtl->retur_dtl_id] = [
+                        'grade_cd'     => strtoupper((string) ($returBatch->grade_cd ?: '-')),
+                        'status_batch' => strtoupper((string) ($returBatch->status_batch ?: '-')),
+                        'sisa_qty'     => (float) ($returBatch->sisa_qty ?? 0),
+                    ];
+                }
+            }
+        }
+
+        return view('approval.penjualan.retur_show', compact('retur', 'stokReturMap'));
+    }
+
+    /**
+     * Tandai Dokumen Retur Penjualan telah ditinjau oleh Pimpinan / Atasan (Portal Atasan)
+     */
+    public function reviewRetur(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'atasan_catatan' => 'nullable|string|max:500',
+        ]);
+
+        $retur = DatSoReturHdr::where('deleted_st', false)
+            ->where('status_cd', 'CONFIRMED')
+            ->findOrFail($id);
+
+        $reviewer = Auth::user()?->name ?? 'Pimpinan';
+        $catatan = !empty($validated['atasan_catatan']) ? trim((string) $validated['atasan_catatan']) : null;
+
+        $retur->update([
+            'atasan_reviewed_st' => true,
+            'atasan_reviewed_by' => $reviewer,
+            'atasan_reviewed_at' => now(),
+            'atasan_catatan'     => $catatan,
+        ]);
+
+        return response()->json([
+            'status'      => 'success',
+            'message'     => "Retur {$retur->retur_no} berhasil ditandai telah ditinjau.",
+            'reviewed_by' => $reviewer,
+            'reviewed_at' => now()->format('d/m/Y H:i'),
+            'catatan'     => $catatan,
+        ]);
+    }
+
+    /**
      * Dashboard Rekapitulasi & Analisis Penjualan (ERP Operasional)
      */
     public function index(Request $request): View
@@ -157,8 +309,12 @@ class LaporanPenjualanController extends Controller
     /**
      * Monitoring Laporan Penjualan di Portal Atasan (Executive Portal)
      */
-    public function executiveIndex(Request $request): View
+    public function executiveIndex(Request $request): View|RedirectResponse
     {
+        if ($request->input('tab') === 'retur') {
+            return redirect()->route('gudang.po.approval_center.retur_penjualan');
+        }
+
         return view('approval.penjualan.laporan', $this->buildReportData($request));
     }
 

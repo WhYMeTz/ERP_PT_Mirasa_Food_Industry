@@ -34,7 +34,7 @@ class ApprovalProduksiController extends Controller
         $selectedPerusahaan = $perusahaans->first(fn ($p) => strtoupper((string) $p->gudang_cd) === $pabrik);
 
         $tab = strtolower((string) $request->input('tab', 'wip'));
-        if (!in_array($tab, ['wip', 'fg'], true)) {
+        if (!in_array($tab, ['wip', 'fg', 'rework'], true)) {
             $tab = 'wip';
         }
 
@@ -91,6 +91,7 @@ class ApprovalProduksiController extends Controller
                 'h.total_berko_qty',
                 'h.berko_persen',
                 'h.rendemen_persen',
+                'h.waste_total_qty',
                 'h.batch_wip_no',
                 'h.status_cd',
                 'g.gudang_nm',
@@ -106,7 +107,16 @@ class ApprovalProduksiController extends Controller
                 ->leftJoin('mst_barang as b', 'b.barang_id', '=', 'd.barang_id')
                 ->whereIn('d.produksi_id', $wipIds)
                 ->where('d.deleted_st', false)
-                ->select(['d.produksi_id', 'd.verif_status', 'd.qty_kg', 'd.qty_terima_gudang', 'b.barang_nm'])
+                ->select([
+                    'd.produksi_id',
+                    'd.verif_status',
+                    'd.qty_kg',
+                    'd.qty_terima_gudang',
+                    'd.grade_cd',
+                    'd.kategori_output',
+                    'b.barang_nm',
+                    'b.grade_cd as barang_grade_cd',
+                ])
                 ->get()
                 ->groupBy('produksi_id');
         }
@@ -119,7 +129,7 @@ class ApprovalProduksiController extends Controller
             'date_to'   => $dateTo,
         ], fn ($v) => $v !== null && $v !== '');
 
-        $wipRows = $wipRaw->map(function ($r) use ($wipDetailsByProd, $detailFilterQuery) {
+        $allMappedWip = $wipRaw->map(function ($r) use ($wipDetailsByProd, $detailFilterQuery) {
             $dtls = $wipDetailsByProd->get($r->produksi_id, collect());
             $verifStatus = 'MENUNGGU';
             if ($dtls->isNotEmpty()) {
@@ -127,6 +137,23 @@ class ApprovalProduksiController extends Controller
                     $verifStatus = 'REVISI';
                 } elseif ($dtls->every(fn ($d) => in_array(strtoupper((string) $d->verif_status), ['VERIFIED', 'TERVERIFIKASI'], true))) {
                     $verifStatus = 'TERVERIFIKASI';
+                }
+            }
+
+            $isRework = $this->isReworkHeader($r->produksi_no ?? null, $r->lini_produksi ?? null);
+
+            $kw2Kg = 0.0;
+            $holdKg = 0.0;
+            $afkirKg = 0.0;
+            foreach ($dtls as $d) {
+                $g = $this->resolveOutputGrade($d->grade_cd ?? null, $d->barang_grade_cd ?? null, $d->kategori_output ?? null, $d->barang_nm ?? null);
+                $qKg = (float) ($d->qty_kg ?? 0);
+                if ($g === 'KW2') {
+                    $kw2Kg += $qKg;
+                } elseif ($g === 'HOLD') {
+                    $holdKg += $qKg;
+                } elseif ($g === 'AFKIR') {
+                    $afkirKg += $qKg;
                 }
             }
 
@@ -152,6 +179,8 @@ class ApprovalProduksiController extends Controller
             $rendemenKupas = $effectiveKupasKg > 0 ? round(($outputKg / $effectiveKupasKg) * 100, 2) : $rendemenKulit;
             $rendemenUtama = $isKupasRow ? $rendemenKupas : $rendemenKulit;
 
+            $rowTab = $isRework ? 'rework' : 'wip';
+
             return [
                 'id'              => (int) $r->produksi_id,
                 'no'              => (string) $r->produksi_no,
@@ -159,8 +188,13 @@ class ApprovalProduksiController extends Controller
                 'tgl_fmt'         => $r->produksi_tgl ? Carbon::parse($r->produksi_tgl)->format('d/m/Y') : '-',
                 'shift'           => (string) ($r->shift_cd ?: '-'),
                 'lini'            => $liniLabel,
+                'is_rework'       => $isRework,
                 'input_kg'        => $inputKg,
                 'output_kg'       => $outputKg,
+                'kw2_kg'          => round($kw2Kg, 2),
+                'hold_kg'         => round($holdKg, 2),
+                'afkir_kg'        => round($afkirKg, 2),
+                'waste_kg'        => round((float) ($r->waste_total_qty ?? 0), 2),
                 'berko_kg'        => $berkoKg,
                 'berko_persen'    => $outputKg > 0 ? round(($berkoKg / $outputKg) * 100, 2) : (float) ($r->berko_persen ?? 0),
                 'rendemen_persen' => $rendemenUtama,
@@ -169,9 +203,13 @@ class ApprovalProduksiController extends Controller
                 'varian_count'    => $dtls->count(),
                 'varian_summary'  => $barangNames->take(2)->implode(', ') . ($barangNames->count() > 2 ? ' +' . ($barangNames->count() - 2) : ''),
                 'verif_status'    => $verifStatus,
-                'detail_url'      => route('gudang.po.approval_center.hasil_produksi_wip_show', array_merge(['id' => $r->produksi_id], $detailFilterQuery)),
+                'detail_url'      => route('gudang.po.approval_center.hasil_produksi_wip_show', array_merge(['id' => $r->produksi_id], $detailFilterQuery, ['tab' => $rowTab])),
             ];
         })->values();
+
+        // Pisahkan Produksi Masak Baru vs Sortir Ulang (KW 2) agar KPI rendemen & output dapur tidak terdistorsi/terhitung ganda
+        $wipRows = $allMappedWip->where('is_rework', false)->values();
+        $reworkRows = $allMappedWip->where('is_rework', true)->values();
 
         // --- 2. QUERY PENGEMASAN FG ---
         $fgQuery = DB::table('dat_packaging_hdr as p')
@@ -199,7 +237,7 @@ class ApprovalProduksiController extends Controller
             'date_to'   => $dateTo,
         ], fn ($v) => $v !== null && $v !== '');
 
-        $fgRows = $fgQuery
+        $fgRaw = $fgQuery
             ->select([
                 'p.pack_id',
                 'p.pack_no',
@@ -215,15 +253,43 @@ class ApprovalProduksiController extends Controller
                 'p.verif_status',
                 'b.barang_nm',
                 'b.barang_cd',
+                'b.grade_cd as barang_grade_cd',
             ])
             ->orderByDesc('p.pack_tgl')
             ->orderByDesc('p.pack_id')
-            ->get()
-            ->map(function ($p) use ($fgDetailFilterQuery) {
+            ->get();
+
+        $fgIds = $fgRaw->pluck('pack_id')->all();
+        $kw2WipPackIds = [];
+        if (!empty($fgIds)) {
+            $kw2WipPackIds = DB::table('dat_packaging_dtl as pd')
+                ->leftJoin('mst_barang as pb', 'pb.barang_id', '=', 'pd.barang_id')
+                ->whereIn('pd.pack_id', $fgIds)
+                ->where('pd.deleted_st', false)
+                ->where(function ($q) {
+                    $q->where('pb.grade_cd', 'KW2')
+                      ->orWhere('pd.batch_no', 'ilike', 'RWK-%')
+                      ->orWhere('pb.barang_nm', 'ilike', '%KW 2%')
+                      ->orWhere('pb.barang_nm', 'ilike', '%KW2%');
+                })
+                ->pluck('pd.pack_id')
+                ->flip()
+                ->all();
+        }
+
+        $fgRows = $fgRaw
+            ->map(function ($p) use ($fgDetailFilterQuery, $kw2WipPackIds) {
                 $rawVerif = strtoupper((string) ($p->verif_status ?: 'PENDING'));
                 $verif = in_array($rawVerif, ['VERIFIED', 'TERVERIFIKASI'], true)
                     ? 'TERVERIFIKASI'
                     : ($rawVerif === 'REVISI' ? 'REVISI' : 'MENUNGGU');
+                $fgGrade = strtoupper((string) ($p->barang_grade_cd ?? ''));
+                $fgNmUpper = strtoupper((string) ($p->barang_nm ?? ''));
+                $isKw2Fg = $fgGrade === 'KW2'
+                    || str_contains($fgNmUpper, 'KW 2')
+                    || str_contains($fgNmUpper, 'KW2')
+                    || isset($kw2WipPackIds[$p->pack_id]);
+
                 return [
                     'id'            => (int) $p->pack_id,
                     'no'            => (string) $p->pack_no,
@@ -233,6 +299,7 @@ class ApprovalProduksiController extends Controller
                     'operator'      => (string) ($p->operator_nama ?: '-'),
                     'barang_nm'     => (string) ($p->barang_nm ?: '-'),
                     'barang_cd'     => (string) ($p->barang_cd ?: ''),
+                    'is_kw2'        => $isKw2Fg,
                     'batch_no'      => (string) ($p->batch_no ?: '-'),
                     'karton_qty'    => (float) ($p->hasil_karton_qty ?? 0),
                     'pcs_qty'       => (float) ($p->hasil_pcs_qty ?? 0),
@@ -261,6 +328,7 @@ class ApprovalProduksiController extends Controller
             'total_input_kg'  => $wipTotalInput,
             'avg_rendemen'    => $wipAvgRendemen,
             'total_berko_kg'  => $wipTotalBerko,
+            'total_kw2_kg'    => round((float) $wipRows->sum('kw2_kg'), 2),
             'berko_persen'    => $wipBerkoPct,
             'total_batch'     => $wipRows->count(),
             'verified_count'  => $wipVerifiedCount,
@@ -268,8 +336,9 @@ class ApprovalProduksiController extends Controller
 
         $wipTrendChart = $this->buildTrendPayload($wipRows, 'wip', $dateFrom, $dateTo);
 
-        $wipVarianGrouped = $wipDetailsByProd
-            ->flatten(1)
+        $regularWipIds = $wipRows->pluck('id')->all();
+        $wipVarianGrouped = collect($regularWipIds)
+            ->flatMap(fn ($pid) => $wipDetailsByProd->get($pid, collect()))
             ->groupBy(fn ($d) => (string) ($d->barang_nm ?: 'Tanpa Nama Varian'))
             ->map(fn ($g) => round((float) $g->sum('qty_kg'), 2))
             ->filter(fn ($v) => $v > 0);
@@ -322,6 +391,34 @@ class ApprovalProduksiController extends Controller
             'total_batch'     => $fgRows->count(),
             'verified_count'  => $fgVerifiedCount,
             'selisih_count'   => $fgSelisihCount,
+            'kw2_batch'       => $fgRows->where('is_kw2', true)->count(),
+        ];
+
+        $reworkKpi = [
+            'total_kw2_kg'   => round((float) $reworkRows->sum('output_kg'), 2),
+            'total_waste_kg' => round((float) $reworkRows->sum('waste_kg'), 2),
+            'total_batch'    => $reworkRows->count(),
+            'verified_count' => $reworkRows->where('verif_status', 'TERVERIFIKASI')->count(),
+        ];
+
+        $reworkTrendChart = $this->buildTrendPayload($reworkRows, 'rework', $dateFrom, $dateTo);
+
+        $reworkIds = $reworkRows->pluck('id')->all();
+        $reworkVarianGrouped = collect($reworkIds)
+            ->flatMap(fn ($pid) => $wipDetailsByProd->get($pid, collect()))
+            ->groupBy(fn ($d) => (string) ($d->barang_nm ?: 'Curah Sortir KW 2'))
+            ->map(fn ($g) => round((float) $g->sum('qty_kg'), 2))
+            ->filter(fn ($v) => $v > 0);
+
+        $reworkWasteTotal = (float) ($reworkKpi['total_waste_kg'] ?? 0);
+        if ($reworkWasteTotal > 0.01 && !$reworkVarianGrouped->keys()->contains(fn ($k) => str_contains(strtoupper((string) $k), 'LENGKET') || str_contains(strtoupper((string) $k), 'REMAHAN'))) {
+            $reworkVarianGrouped['Susut / Afkir Sortir'] = round($reworkWasteTotal, 2);
+        }
+        $reworkVarianGrouped = $reworkVarianGrouped->sortDesc();
+
+        $reworkProdChart = [
+            'labels' => $reworkVarianGrouped->keys()->values()->all(),
+            'values' => $reworkVarianGrouped->values()->all(),
         ];
 
         $fgTrendChart = $this->buildTrendPayload($fgRows, 'fg', $dateFrom, $dateTo);
@@ -352,7 +449,11 @@ class ApprovalProduksiController extends Controller
             'fgRows',
             'fgKpi',
             'fgTrendChart',
-            'fgProdChart'
+            'fgProdChart',
+            'reworkRows',
+            'reworkKpi',
+            'reworkTrendChart',
+            'reworkProdChart'
         ));
     }
 
@@ -375,6 +476,7 @@ class ApprovalProduksiController extends Controller
                 'output'      => [],
                 'berko'       => [],
                 'input'       => [],
+                'waste'       => [],
                 'karton'      => [],
                 'pcs'         => [],
                 'terima'      => [],
@@ -445,6 +547,9 @@ class ApprovalProduksiController extends Controller
             $base['output'] = $grouped->map(fn ($g) => round((float) $g->sum('output_kg'), 2))->values()->all();
             $base['berko'] = $grouped->map(fn ($g) => round((float) $g->sum('berko_kg'), 2))->values()->all();
             $base['input'] = $grouped->map(fn ($g) => round((float) $g->sum('input_kg'), 2))->values()->all();
+        } elseif ($type === 'rework') {
+            $base['output'] = $grouped->map(fn ($g) => round((float) $g->sum('output_kg'), 2))->values()->all();
+            $base['waste'] = $grouped->map(fn ($g) => round((float) $g->sum('waste_kg'), 2))->values()->all();
         } else {
             $base['karton'] = $grouped->map(fn ($g) => round((float) $g->sum('karton_qty'), 2))->values()->all();
             $base['pcs'] = $grouped->map(fn ($g) => round((float) $g->sum('pcs_qty'), 0))->values()->all();
@@ -486,6 +591,7 @@ class ApprovalProduksiController extends Controller
                 'd.*',
                 'b.barang_cd',
                 'b.barang_nm',
+                'b.grade_cd as barang_grade_cd',
             ])
             ->get();
 
@@ -563,10 +669,18 @@ class ApprovalProduksiController extends Controller
                 ? 'TERVERIFIKASI'
                 : ($rawV === 'REVISI' ? 'REVISI' : 'MENUNGGU');
 
+            $grade = $this->resolveOutputGrade(
+                $d->grade_cd ?? null,
+                $d->barang_grade_cd ?? null,
+                $d->kategori_output ?? null,
+                $d->barang_nm ?? null
+            );
+
             return [
                 'barang_cd'       => (string) ($d->barang_cd ?: '-'),
                 'barang_nm'       => (string) ($d->barang_nm ?: '-'),
                 'kategori'        => (string) ($d->kategori_output ?: 'WIP'),
+                'grade'           => $grade,
                 'batch_no'        => (string) ($d->batch_no ?: '-'),
                 'satuan'          => $satuan,
                 'is_non_kg'       => $isNonKg,
@@ -635,8 +749,13 @@ class ApprovalProduksiController extends Controller
             $singkongTipe = $isCampurFb ? 'CAMPUR' : ($kupasanKg > 0 && abs($inputKg - $kupasanKg) < 0.1 ? 'KUPAS' : 'KULIT');
         }
 
+        $isRework = $this->isReworkHeader($hdr->produksi_no ?? null, $hdr->lini_produksi ?? null);
+        $kw2SetorKg = (float) $mappedOutputs->where('grade', 'KW2')->sum('qty_setor');
+
         return view('approval.produksi.show-wip', compact(
             'hdr',
+            'isRework',
+            'kw2SetorKg',
             'creatorName',
             'totalSetor',
             'inputKg',
@@ -676,6 +795,7 @@ class ApprovalProduksiController extends Controller
                 'ga.gudang_nm as gudang_asal_nm',
                 'b.barang_cd',
                 'b.barang_nm',
+                'b.grade_cd as barang_grade_cd',
                 'prd.produksi_no as spk_no',
                 'prd.produksi_tgl as spk_tgl',
                 'pk.pakai_no',
@@ -696,6 +816,7 @@ class ApprovalProduksiController extends Controller
                 'd.satuan_cd',
                 'b.barang_cd',
                 'b.barang_nm',
+                'b.grade_cd as barang_grade_cd',
             ])
             ->get();
 
@@ -748,5 +869,41 @@ class ApprovalProduksiController extends Controller
             'terimaKtn',
             'selisihKtn'
         ));
+    }
+
+    private function isReworkHeader(?string $produksiNo, ?string $liniProduksi): bool
+    {
+        $no = strtoupper(trim((string) $produksiNo));
+        $lini = strtoupper(trim((string) $liniProduksi));
+
+        return str_starts_with($no, 'RWK-')
+            || str_contains($lini, 'SORTIR')
+            || str_contains($lini, 'REWORK');
+    }
+
+    private function resolveOutputGrade(?string $dtlGrade, ?string $barangGrade, ?string $kategoriOutput, ?string $barangNm): string
+    {
+        $rawGrade = strtoupper(trim((string) $dtlGrade));
+        $masterGrade = strtoupper(trim((string) $barangGrade));
+        $kat = strtoupper(trim((string) $kategoriOutput));
+        $nm = strtoupper(trim((string) $barangNm));
+
+        if ($rawGrade === 'AFKIR' || $kat === 'AFKIR') {
+            return 'AFKIR';
+        }
+        if ($rawGrade === 'HOLD' || $kat === 'HOLD') {
+            return 'HOLD';
+        }
+        if (
+            $rawGrade === 'KW2'
+            || $masterGrade === 'KW2'
+            || $kat === 'KW2'
+            || str_contains($nm, 'KW 2')
+            || str_contains($nm, 'KW2')
+        ) {
+            return 'KW2';
+        }
+
+        return 'RILIS';
     }
 }

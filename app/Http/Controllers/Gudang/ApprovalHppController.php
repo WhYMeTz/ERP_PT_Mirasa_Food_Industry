@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
 use App\Services\Produksi\ProduksiService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ApprovalHppController extends Controller
@@ -106,12 +109,24 @@ class ApprovalHppController extends Controller
             $prodQuery->whereDate('produksi_tgl', '<=', $dateTo);
         }
 
-        $allRecords = $prodQuery
+        $allRecordsRaw = $prodQuery
             ->orderBy('produksi_tgl', 'desc')
             ->orderBy('shift_cd', 'asc')
             ->orderBy('produksi_id', 'desc')
             ->get()
             ->filter(fn ($r) => $pabrik === 'BMB' ? $isBmbFn($r) : !$isBmbFn($r));
+
+        $isReworkFn = function ($r): bool {
+            $no = strtoupper(trim((string) ($r->produksi_no ?? '')));
+            $lini = strtoupper(trim((string) ($r->lini_produksi ?? '')));
+            return str_starts_with($no, 'RWK-')
+                || str_contains($lini, 'SORTIR')
+                || str_contains($lini, 'REWORK');
+        };
+
+        $reworkCount = $allRecordsRaw->filter($isReworkFn)->count();
+        // Kecualikan dokumen Sortir Ulang (RWK) dari antrean HPP Masak Singkong agar tidak terbaca sebagai false-pending & double-counting
+        $allRecords = $allRecordsRaw->reject($isReworkFn);
 
         if ($lini === 'IFM') {
             $allRecords = $allRecords->filter($isIfmFn);
@@ -212,6 +227,16 @@ class ApprovalHppController extends Controller
                 }
             }
 
+            $kw2Kg = (float) $rec->outputs
+                ->filter(function ($o) {
+                    $g = strtoupper(trim((string) ($o->grade_cd ?? '')));
+                    $mg = strtoupper(trim((string) ($o->barang?->grade_cd ?? '')));
+                    $kat = strtoupper(trim((string) ($o->kategori_output ?? '')));
+                    $nm = strtoupper(trim((string) ($o->barang?->barang_nm ?? '')));
+                    return $g === 'KW2' || $mg === 'KW2' || $kat === 'KW2' || str_contains($nm, 'KW 2') || str_contains($nm, 'KW2');
+                })
+                ->sum('qty_kg');
+
             $rows[] = [
                 'produksi_id'         => $rec->produksi_id,
                 'produksi_no'         => $rec->produksi_no,
@@ -225,6 +250,7 @@ class ApprovalHppController extends Controller
                 'kupasan_qty'         => (float) ($rec->kupasan_qty ?: 0),
                 'singkong_tipe'       => $singkongTipe,
                 'total_wip_qty'       => (float) $rec->total_wip_qty,
+                'kw2_kg'              => round($kw2Kg, 2),
                 'rendemen_display'    => $rendemenDisplay,
                 'is_hpp_final'        => $isFinal,
                 'biaya_bahan'         => $isFinal ? (float) ($rec->total_bahan_nilai ?? 0) : 0,
@@ -367,6 +393,7 @@ class ApprovalHppController extends Controller
             'kpi'           => $kpi,
             'hppTrendChart' => $hppTrendChart,
             'hppCostChart'  => $hppCostChart,
+            'reworkCount'   => $reworkCount,
             'rows'          => $paginatedRows,
         ]);
     }
@@ -422,5 +449,69 @@ class ApprovalHppController extends Controller
             'sameDatePackaging' => $sameDatePackaging,
             'adjustmentLogs'    => $header->visibleAdjustmentLogs(),
         ]);
+    }
+
+    /**
+     * Cetak PDF Resmi Lembar Rincian Lengkap HPP Terpadu (Standar A4 Sistem).
+     */
+    public function exportPdf(int $id): Response
+    {
+        $data = $this->produksiService->getHppTerpaduData($id);
+        $produksi = $data['produksi'];
+        $adjustmentLogs = $produksi->visibleAdjustmentLogs();
+
+        $logoPath = public_path('images/logo.png');
+        $logoBase64 = file_exists($logoPath)
+            ? ('data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath)))
+            : null;
+
+        $pdf = Pdf::loadView('approval.hpp.pdf_terpadu', array_merge($data, [
+            'adjustmentLogs' => $adjustmentLogs,
+            'logoBase64'     => $logoBase64,
+            'printedAt'      => now()->translatedFormat('d F Y H:i'),
+            'printedBy'      => Auth::user()?->karyawan?->karyawan_nm ?? (Auth::user()?->name ?? 'Pimpinan'),
+        ]));
+
+        $pdf->setPaper('a4', 'portrait');
+        $fileName = 'HPP_TERPADU_' . preg_replace('/[^A-Za-z0-9\-]/', '', (string) $produksi->produksi_no) . '.pdf';
+
+        return $pdf->stream($fileName);
+    }
+
+    /**
+     * Cetak PDF Resmi Lembar HPP Pengemasan Barang Jadi FG (Standar A4 Sistem).
+     */
+    public function exportFgPdf(int $id): Response
+    {
+        $header = DatPackagingHdr::with([
+            'barangJadi.satuanDasar',
+            'gudang',
+            'details.barang.satuanDasar',
+            'produksi.gudang',
+            'adjustmentLogs',
+        ])->findOrFail($id);
+
+        $currGdCd = strtoupper((string) ($header->gudang?->gudang_cd ?? ''));
+        $currGdNm = strtoupper((string) ($header->gudang?->gudang_nm ?? ''));
+        $currentIsBmb = str_contains($currGdCd, 'BMB') || str_contains($currGdNm, 'BAHTERA');
+
+        $logoPath = public_path('images/logo.png');
+        $logoBase64 = file_exists($logoPath)
+            ? ('data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath)))
+            : null;
+
+        $pdf = Pdf::loadView('approval.hpp.pdf_fg', [
+            'header'         => $header,
+            'isBmb'          => $currentIsBmb,
+            'adjustmentLogs' => $header->visibleAdjustmentLogs(),
+            'logoBase64'     => $logoBase64,
+            'printedAt'      => now()->translatedFormat('d F Y H:i'),
+            'printedBy'      => Auth::user()?->karyawan?->karyawan_nm ?? (Auth::user()?->name ?? 'Pimpinan'),
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+        $fileName = 'HPP_PENGEMASAN_' . preg_replace('/[^A-Za-z0-9\-]/', '', (string) $header->pack_no) . '.pdf';
+
+        return $pdf->stream($fileName);
     }
 }

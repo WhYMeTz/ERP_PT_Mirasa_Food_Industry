@@ -61,6 +61,7 @@ use App\Http\Controllers\Manajemen\WhatsAppWebhookController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\MasterData\SupplierImportExportController;
 use App\Http\Controllers\MasterData\CustomerImportExportController;
+use App\Http\Controllers\Manajemen\AlokasiKelompokController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -268,6 +269,8 @@ Route::middleware('auth')->group(function () {
                 Route::get('/payroll/export', [PayrollController::class, 'export'])->name('payroll.export');
                 Route::get('/payroll/template', [PayrollController::class, 'template'])->name('payroll.template');
                 Route::post('/payroll/import',  [PayrollController::class, 'import'])->name('payroll.import');
+                Route::post('payroll-harian/alokasi', [AlokasiKelompokController::class, 'simpan'])->name('payroll_harian.alokasi.simpan');
+                Route::delete('payroll-harian/alokasi', [AlokasiKelompokController::class, 'hapus'])->name('payroll_harian.alokasi.hapus');
                 Route::get('/payroll-harian/rincian', [PayrollHarianController::class, 'rincian'])->name('payroll_harian.rincian');
                 Route::get('/payroll-harian/export',  [PayrollHarianController::class, 'export'])->name('payroll_harian.export');
                 Route::get('/payroll/multi-payroll',       [MultiPayrollController::class, 'index'])->name('payroll.multi.index');

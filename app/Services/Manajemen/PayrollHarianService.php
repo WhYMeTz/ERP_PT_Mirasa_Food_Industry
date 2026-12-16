@@ -126,7 +126,7 @@ class PayrollHarianService
             return PayrollHitung::tunjanganMasaKerjaPerHari(PayrollHitung::masaKerjaTahun($tgl, $akhirPeriode));
         });
 
-        return $absensi
+        $hasil = $absensi
             ->filter(fn ($r) => ($gaji[$r->id_absen] ?? 0) > 0)
             ->map(function ($r) use ($gaji, $tunjHari, $shifts) {
                 $h    = PayrollHitung::hitungHari($gaji[$r->id_absen], $this->payroll->petaBaris($r, $shifts));
@@ -155,6 +155,9 @@ class PayrollHarianService
                     'total' => $h['pokok'] + $tunj + $h['honor1'] + $h['honor2'],
                 ];
             })->values();
+
+        // bagi biaya karyawan yang pindah kelompok di hari yang sama (hanya laporan, gaji tidak berubah)
+        return app(AlokasiKelompokService::class)->pecah($hasil, $dari, $sampai);
     }
 
     /** Gaji harian per karyawan: isian periode ini, atau isian periode terakhir sebelumnya (sama seperti Payroll Draft). */
@@ -191,7 +194,7 @@ class PayrollHarianService
     private function sel(Collection $x): array
     {
         return [
-            'orang' => $x->where('masuk', true)->count(),
+            'orang' => $x->where('masuk', true)->unique(fn ($r) => $r['tanggal'] . '|' . $r['id_absen'])->count(),
             'biaya' => (int) round($x->sum('total')),
         ];
     }
@@ -209,4 +212,4 @@ class PayrollHarianService
 
         return (int) round($terkini - $angkaFinal);
     }
-}
+}

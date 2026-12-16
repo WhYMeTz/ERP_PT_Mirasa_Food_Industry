@@ -34,6 +34,7 @@
     </div>
 </div>
 
+@include('manajemen.payroll_harian._alokasi')
 @if ($flag->isNotEmpty())
     <div class="fp-alert fp-alert-warn">
         <b>{{ $flag->count() }} absensi belum dihitung pada tanggal ini</b> (tidak ikut dijumlahkan sampai diperbaiki):

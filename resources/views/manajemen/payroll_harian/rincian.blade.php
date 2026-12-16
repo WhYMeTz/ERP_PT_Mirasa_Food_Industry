@@ -13,8 +13,8 @@
     $f2 = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',') ?: '0';
     $f4 = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, ',', '.'), '0'), ',') ?: '0';
     $d  = \Carbon\Carbon::parse($tanggal)->locale('id');
-    $pilihan = ['' => 'Semua', 'langsung' => 'Total Langsung', 'Langsung IFM' => 'IFM', 'Langsung Manual' => 'Manual',
-                'Langsung Packing' => 'Packing', 'Langsung Rengginang' => 'Rengginang', 'Tidak Langsung' => 'Tidak Langsung', 'Lainnya' => 'Lainnya'];
+    $pilihan = ['' => 'Semua', 'langsung' => 'Total Langsung', 'LANGSUNG IFM' => 'IFM', 'LANGSUNG MANUAL' => 'Manual',
+                'LANGSUNG PACKING' => 'Packing', 'LANGSUNG RENGGINANG' => 'Rengginang', 'TIDAK LANGSUNG' => 'Tidak Langsung', 'Lainnya' => 'Lainnya'];
 @endphp
 
 <div class="fp-head">
@@ -54,7 +54,7 @@
         <table class="fp-table fp-table-sm">
             <thead>
                 <tr>
-                    <th>No</th><th>Nama</th><th>ID Karyawan</th><th>Kelompok</th><th>Shift</th><th>Status</th>
+                    <th>No</th><th>Nama</th><th>ID Karyawan</th><th>Kelompok</th><th>Jam</th><th>Shift</th><th>Status</th>
                     <th class="ph-num">Kehadiran</th><th class="ph-num">Gaji Pokok</th><th class="ph-num">Tunj. Masa Kerja</th>
                     <th class="ph-num">Lembur I</th><th class="ph-num">Lembur II</th><th class="ph-num">Total</th>
                 </tr>
@@ -66,6 +66,7 @@
                         <td style="font-weight:600">{{ $r['nama'] }}</td>
                         <td class="fp-mono">{{ $r['nik'] ?? $r['id_absen'] }}</td>
                         <td>{{ $r['kelompok_asli'] }}</td>
+                        <td style="white-space:nowrap">{{ $r['jam'] }}</td>
                         <td>@if ($r['kode_shift']) <span class="fp-badge fp-badge-info">{{ $r['kode_shift'] }}</span> @else - @endif</td>
                         <td><span class="fp-badge {{ $r['status'] === 'OK' ? 'fp-badge-ok' : 'fp-badge-err' }}">{{ $r['status'] }}</span></td>
                         <td class="ph-num">{{ $f4($r['k']) }}</td>
@@ -76,11 +77,11 @@
                         <td class="ph-num"><b>{{ $rp($r['total']) }}</b></td>
                     </tr>
                 @empty
-                    <tr><td colspan="12" class="fp-empty">Tidak ada karyawan yang terhitung pada tanggal dan kelompok ini.</td></tr>
+                    <tr><td colspan="13" class="fp-empty">Tidak ada karyawan yang terhitung pada tanggal dan kelompok ini.</td></tr>
                 @endforelse
                 @if ($rows->isNotEmpty())
                     <tr class="ph-total-row">
-                        <td colspan="7">TOTAL</td>
+                        <td colspan="8">TOTAL</td>
                         <td class="ph-num">{{ $rp($rows->sum('pokok')) }}</td>
                         <td class="ph-num">{{ $rp($rows->sum('tunj')) }}</td>
                         <td class="ph-num">{{ $rp($rows->sum('honor1')) }}</td>

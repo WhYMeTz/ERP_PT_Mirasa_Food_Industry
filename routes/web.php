@@ -273,6 +273,7 @@ Route::middleware('auth')->group(function () {
                 Route::delete('payroll-harian/alokasi', [AlokasiKelompokController::class, 'hapus'])->name('payroll_harian.alokasi.hapus');
                 Route::get('/payroll-harian/rincian', [PayrollHarianController::class, 'rincian'])->name('payroll_harian.rincian');
                 Route::get('/payroll-harian/export',  [PayrollHarianController::class, 'export'])->name('payroll_harian.export');
+                Route::get('/payroll-harian/cetak', [PayrollHarianController::class, 'cetak'])->name('payroll_harian.cetak');
                 Route::get('/payroll/multi-payroll',       [MultiPayrollController::class, 'index'])->name('payroll.multi.index');
                 Route::get('/payroll/multi-payroll/excel', [MultiPayrollController::class, 'excel'])->name('payroll.multi.excel');
                 Route::post('/payroll/kirim-wa', [PayrollController::class, 'kirimWa'])->name('payroll.kirim-wa');

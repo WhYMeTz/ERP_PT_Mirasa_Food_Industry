@@ -44,6 +44,10 @@ class AlokasiKelompokService
                 }
                 $baris['kelompok_asli'] = $kelompok;
                 $baris['kelompok']      = $kelompok;
+                $baris['jam'] = $seg->where('kelompok', $kelompok)
+                    ->sortBy('jam_mulai')
+                    ->map(fn ($s) => substr($s->jam_mulai, 0, 5) . '-' . substr($s->jam_selesai, 0, 5))
+                    ->implode(', ');
                 $hasil[] = $baris;
             }
 

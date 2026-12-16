@@ -17,8 +17,8 @@ use Illuminate\Support\Collection;
  */
 class PayrollHarianService
 {
-    public const LANGSUNG = ['Langsung IFM', 'Langsung Manual', 'Langsung Packing', 'Langsung Rengginang'];
-    public const TIDAK    = 'Tidak Langsung';
+    public const LANGSUNG = ['LANGSUNG IFM', 'LANGSUNG MANUAL', 'LANGSUNG PACKING', 'LANGSUNG RENGGINANG'];
+    public const TIDAK    = 'TIDAK LANGSUNG';
     
 
     public function __construct(private PayrollService $payroll)
@@ -141,6 +141,9 @@ class PayrollHarianService
                     'status'     => $r->status,
                     'catatan'    => $r->catatan,
                     'masuk'      => $r->status === 'OK',
+                    'jam' => $r->masuk_bulat && $r->pulang_bulat
+                    ? Carbon::parse($r->masuk_bulat)->format('H:i') . '-' . Carbon::parse($r->pulang_bulat)->format('H:i')
+                    : '-',
                 ];
 
                 if ($h === null) {   // Perlu dicek / Tanpa jadwal
@@ -212,4 +215,4 @@ class PayrollHarianService
 
         return (int) round($terkini - $angkaFinal);
     }
-}
+}

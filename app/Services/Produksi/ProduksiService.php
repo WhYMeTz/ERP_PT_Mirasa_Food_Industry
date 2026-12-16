@@ -1183,6 +1183,11 @@ class ProduksiService
             $targetKelompok = 'langsung';
         }
 
+        $liniUp    = strtoupper((string) $lini);
+        $isIfm     = str_contains($liniUp, 'IFM') || str_contains($liniUp, 'IFL');
+        $isPacking = str_contains($liniUp, 'PACK') || str_contains($liniUp, 'KEMAS');
+        $prodLabel = $isPacking ? 'Karyawan Langsung Packing' : ($isIfm ? 'Karyawan Langsung IFM' : 'Karyawan Langsung Manual');
+
         try {
             $payrollHarian = app(PayrollHarianService::class);
             // Panggil rincian tanpa menyentuh/mengubah kode PayrollHarianService sama sekali
@@ -1190,7 +1195,7 @@ class ProduksiService
             $rows = collect($rincian['rows'] ?? []);
 
             $isIfm = !empty($lini) && (str_contains(strtoupper($lini), 'IFM') || str_contains(strtoupper($lini), 'IFL'));
-            $isManualOnly = !empty($lini) && str_contains(strtoupper($lini), 'MANUAL');
+            $isManualOnly = !$isPacking && $targetKelompok !== 'Langsung IFM';
             $isPacking = !empty($lini) && (str_contains(strtoupper($lini), 'PACK') || str_contains(strtoupper($lini), 'KEMAS'));
 
             // 1. Karyawan Langsung Produksi / Pengemasan
@@ -1242,8 +1247,8 @@ class ProduksiService
                 return str_contains($kAsli, 'TIDAK');
             });
 
-            $langsungOrang = $prodRows->count();
-            $langsungBiaya = (float) $prodRows->sum('total');
+            $langsungOrang = $prodRows->unique('id_absen')->count();
+            $langsungBiaya = round((float) $prodRows->sum('total'), 2);
 
             // Karyawan tidak langsung (mandor, QC, kebersihan) diperlakukan sebagai operasional perusahaan,
             // sehingga untuk HPP Produksi murni hanya menggunakan Biaya Tenaga Kerja Langsung (BTKL).
@@ -2234,8 +2239,8 @@ class ProduksiService
                         $pakaiHdr->update([
                             'status_st'  => 'POSTED',
                             'posted_at'  => now(),
-                            'posted_by'  => auth()->user()?->name ?? 'SYSTEM PRODUKSI',
-                            'updated_by' => auth()->user()?->name ?? 'SYSTEM PRODUKSI',
+                            'posted_by'  => \Illuminate\Support\Facades\Auth::user()?->name ?? 'SYSTEM PRODUKSI',
+                            'updated_by' => \Illuminate\Support\Facades\Auth::user()?->name ?? 'SYSTEM PRODUKSI',
                         ]);
                     }
                 }
@@ -4004,7 +4009,7 @@ class ProduksiService
             $kategoriUnique = array_values(array_unique($kategoriList));
             $kategoriStr = count($kategoriUnique) === 1 ? $kategoriUnique[0] : (count($kategoriUnique) > 1 ? 'MULTI' : 'LAINNYA');
 
-            $authUser = auth()->user();
+            $authUser = \Illuminate\Support\Facades\Auth::user();
             $logUserId = $authUser?->id;
             $logRoleCd = $authUser?->role_cd ?? 'SUPERADMIN';
 

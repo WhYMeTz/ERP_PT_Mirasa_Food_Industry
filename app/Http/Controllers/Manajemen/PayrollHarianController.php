@@ -32,6 +32,11 @@ class PayrollHarianController extends Controller
         return Excel::download(new PayrollHarianExport($svc->laporan($periode)), "payroll-harian-{$periode}.xlsx");
     }
 
+    public function cetak(Request $request, PayrollHarianService $svc)
+    {
+        return view('manajemen.payroll_harian.cetak', $svc->laporan($this->periode($request)));
+    }
+
     private function periode(Request $request): string
     {
         $p = (string) $request->input('periode');

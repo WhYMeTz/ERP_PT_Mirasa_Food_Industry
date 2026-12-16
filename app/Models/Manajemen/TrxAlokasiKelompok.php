@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TrxAlokasiKelompok extends Model
 {
-    public const KELOMPOK = ['Langsung IFM', 'Langsung Manual', 'Langsung Packing', 'Langsung Rengginang', 'Tidak Langsung'];
+    public const KELOMPOK = ['LANGSUNG IFM', 'LANGSUNG MANUAL', 'LANGSUNG PACKING', 'LANGSUNG RENGGINANG', 'TIDAK LANGSUNG'];
 
     protected $table = 'trx_alokasi_kelompok';
     protected $guarded = [];

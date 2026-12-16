@@ -75,7 +75,7 @@ class MstKaryawan extends Model
 
     public const DIVISI = [
         'UMUM', 'POT.RENDAM', 'SORTIR AC', 'BATCH FRYER', 'PACKING',
-        'MAKARONI', 'DRIVER', 'SECURITY', 'KEUANGAN', 'QUALITYCONTROL',
+        'RENGGINANG', 'DRIVER', 'SECURITY', 'KEUANGAN', 'QUALITYCONTROL',
     ];
 
     /**

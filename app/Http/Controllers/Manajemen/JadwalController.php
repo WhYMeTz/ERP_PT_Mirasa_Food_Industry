@@ -61,7 +61,7 @@ class JadwalController extends Controller
                                   <=> [$b->jam_masuk === null ? 1 : 0, $b->jam_masuk, $b->jam_pulang, $b->kode])
                 ->keyBy('kode'),
             'kelompoks' => $kelompoks = TrxJadwalKaryawan::whereNotNull('kelompok_kerja')->distinct()->orderBy('kelompok_kerja')->pluck('kelompok_kerja'),
-            'kelompokOpsi' => collect(MstKaryawan::KELOMPOK)->values()->merge($kelompoks)->unique()->sort()->values(),
+            'kelompokOpsi' => collect(MstKaryawan::KELOMPOK)->values()->merge($kelompoks)->unique(fn ($v) => mb_strtolower(trim($v)))->sort()->values(),
             'karyawanOpsi' => MstKaryawan::whereNotNull('id_absensi')->orderBy('karyawan_nm')->get()->map(fn ($k) => [
                 'id'       => str_pad(trim($k->id_absensi), 9, '0', STR_PAD_LEFT),
                 'nama'     => $k->karyawan_nm,

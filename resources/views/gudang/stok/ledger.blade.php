@@ -206,9 +206,14 @@
                                 <td class="ledger-col-center">
                                     @php
                                         $lgUpper = strtoupper(trim((string)$row->grade_cd));
-                                        $lgIsNonGrade = in_array($lgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE']) || ($row->barang && !$row->barang->hasGrade());
+                                        $lgIsSpecial = in_array($lgUpper, ['RETUR', 'KW2', 'KW 2', 'REJECT', 'R'], true);
+                                        $lgIsNonGrade = !$lgIsSpecial && (in_array($lgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE', '']) || ($row->barang && !$row->barang->hasGrade()));
                                     @endphp
-                                    @if ($lgIsNonGrade)
+                                    @if ($lgUpper === 'RETUR')
+                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>Retur</span></span>
+                                    @elseif (in_array($lgUpper, ['KW2', 'KW 2'], true))
+                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>KW 2</span></span>
+                                    @elseif ($lgIsNonGrade)
                                         <span class="ledger-pill-badge ledger-badge-grade-none"><span class="dot"></span><span>Non-Grade</span></span>
                                     @elseif ($lgUpper === 'B')
                                         <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>Grade B</span></span>

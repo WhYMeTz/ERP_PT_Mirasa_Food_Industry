@@ -16,15 +16,25 @@
         </a>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <div>
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
-                    Pencatatan Hasil Produksi Fisik
-                </h1>
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
+                        Pencatatan Hasil Produksi Fisik
+                    </h1>
+                    <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                        <span class="erp-draft-dot" aria-hidden="true"></span>
+                        <span>Draft Tersimpan</span>
+                    </span>
+                </div>
                 <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
                     Pencatatan aktual hasil penggorengan, penimbangan output fisik barang setengah jadi (WIP), dan pemantauan rendemen olahan berdasarkan dokumen pengeluaran gudang (BPPB).
                 </p>
             </div>
         </div>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pencatatan hasil produksi sebelumnya dipulihkan secara otomatis.'
+    ])
 
     @if(session('error'))
         <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.25rem; color: #991b1b; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600;">
@@ -358,6 +368,59 @@
             quickUpdateTarifUrl: "{{ route('master.tarif_produksi.quick-update') }}"
         };
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/produksi-create.js') }}?v={{ time() }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const formProd = document.getElementById('formProduksi');
+            if (formProd) {
+                formProd.addEventListener('click', function (e) {
+                    if (e.target.closest('button') && window.__activeErpDraftManager) {
+                        setTimeout(() => window.__activeErpDraftManager.scheduleSave(), 80);
+                    }
+                });
+            }
+            if (typeof window.initErpAutoDraft === 'function') {
+                window.initErpAutoDraft({
+                    formId: 'formProduksi',
+                    storageKey: 'erp_mirasa_draft_produksi_create_v1',
+                    skipRestore: {{ ($errors->any() || session('error') || request()->filled('pakai_id')) ? 'true' : 'false' }},
+                    beforeRestore: function (draft) {
+                        const f = draft && draft.fields ? draft.fields : {};
+                        const lokasiEl = document.getElementById('lokasi_pabrik');
+                        if (lokasiEl && f.lokasi_pabrik) {
+                            lokasiEl.value = f.lokasi_pabrik;
+                            if (typeof window.onLokasiProduksiChange === 'function') {
+                                window.onLokasiProduksiChange(f.lokasi_pabrik);
+                            }
+                        }
+                        let maxIdx = -1;
+                        Object.keys(f).forEach((k) => {
+                            const m = k.match(/^output_items\[(\d+)\]/);
+                            if (m) {
+                                const idx = parseInt(m[1], 10);
+                                if (idx > maxIdx) maxIdx = idx;
+                            }
+                        });
+                        const tbody = document.getElementById('tbodyOutputFg');
+                        if (tbody && typeof window.addFgRow === 'function' && maxIdx >= 0) {
+                            while (tbody.querySelectorAll('.row-output-fg').length <= maxIdx) {
+                                window.addFgRow();
+                            }
+                        }
+                    },
+                    onRestore: function (draft) {
+                        const f = draft && draft.fields ? draft.fields : {};
+                        if (f.pakai_id && typeof window.loadPakaiData === 'function') {
+                            window.loadPakaiData(f.pakai_id);
+                        }
+                        if (typeof window.recalculateSummary === 'function') {
+                            window.recalculateSummary();
+                        }
+                    }
+                });
+            }
+        });
+    </script>
 @endpush
 @endsection

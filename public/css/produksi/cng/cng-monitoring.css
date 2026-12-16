@@ -74,15 +74,17 @@
     gap: 0.35rem;
 }
 
-/* ─── SEGMENTED TAB SWITCHER TERPADU (ENTERPRISE UNDERLINE STYLE) ─── */
+/* ─── SEGMENTED TAB SWITCHER TERPADU (MONOKROM OBSIDIAN) ─── */
 .cng-tab-switcher-wrap {
-    display: flex;
+    display: inline-flex;
+    align-items: center;
     gap: 0.25rem;
-    border-bottom: 2px solid #e2e8f0;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
     margin-bottom: 1.25rem;
     flex-wrap: wrap;
-    background: transparent;
-    padding: 0;
 }
 
 /* ─── FILTER PERIODE BULAN & TAHUN PROPOSIONAL ─── */
@@ -100,38 +102,37 @@
 }
 
 .hpp-filter-form select.hpp-select-control:focus {
-    border-color: #0284c7;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+    border-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
 }
 
 .cng-tab-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.65rem 1.15rem;
-    font-size: 0.85rem;
+    gap: 0.45rem;
+    padding: 0.42rem 0.95rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #64748b;
     background: transparent;
     border: none;
-    border-bottom: 3px solid transparent;
     cursor: pointer;
-    transition: all 0.18s ease;
-    margin-bottom: -2px;
-    border-radius: 6px 6px 0 0;
+    transition: all 0.15s ease;
+    border-radius: 6px;
     text-decoration: none;
+    font-family: inherit;
+    white-space: nowrap;
 }
 
 .cng-tab-btn:hover {
-    color: #0284c7;
-    background: #f8fafc;
+    color: #0f172a;
 }
 
 .cng-tab-btn.active {
-    color: #0284c7;
-    border-bottom-color: #0284c7;
-    background: #f0f9ff;
+    color: #0f172a;
+    background: #ffffff;
     font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 /* ─── TAB PANE WRAPPERS ─── */

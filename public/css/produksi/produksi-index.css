@@ -3,21 +3,23 @@
    PT Mirasa Food Industry
 */
 
-/* Navigasi Tab Entitas Pabrik (Semua, MFI, BMB) */
+/* Navigasi Tab Entitas Pabrik (Segmented Switcher Monokrom Obsidian) */
 .pabrik-tab-btn {
-    transition: all 0.2s ease;
+    transition: all 0.15s ease;
 }
 .pabrik-tab-active {
-    background: #0f172a !important;
-    color: #ffffff !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .pabrik-tab-inactive {
     background: transparent !important;
-    color: #475569 !important;
+    color: #64748b !important;
+    font-weight: 600 !important;
 }
 .pabrik-tab-inactive:hover {
-    background: #e2e8f0 !important;
+    background: transparent !important;
     color: #0f172a !important;
 }
 
@@ -2579,73 +2581,83 @@
 }
 
 .po-status-pills {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    background: #f8fafc;
+    gap: 0.25rem;
+    background: #f1f5f9;
     padding: 0.25rem;
-    border-radius: 9999px;
-    border: 1px solid #f1f5f9;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
     flex-wrap: wrap;
 }
 
 .po-status-tab {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.4rem 0.95rem;
-    border-radius: 9999px;
-    font-size: 0.775rem;
+    gap: 0.45rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #64748b;
     text-decoration: none;
     transition: all 0.15s ease;
-    border: 1px solid transparent;
+    border: none;
+    background: transparent;
+    white-space: nowrap;
 }
 
 .po-status-tab:hover {
     color: #0f172a;
-    background: #ffffff;
+    background: transparent;
 }
 
 .po-status-tab.active {
-    background: #0f172a;
-    color: #ffffff;
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .po-status-tab .badge-count {
-    font-size: 0.7rem;
-    padding: 1px 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
     border-radius: 9999px;
-    background: #e2e8f0;
-    color: #334155;
+    font-size: 0.6875rem;
     font-weight: 700;
+    line-height: 1;
+    background: #e2e8f0;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
 }
 
 .po-status-tab.active .badge-count {
-    background: rgba(255, 255, 255, 0.2);
+    background: #0f172a;
     color: #ffffff;
 }
 
 .po-status-tab .badge-count.badge-amber {
-    background: #fef3c7;
-    color: #b45309;
+    background: #e2e8f0;
+    color: #475569;
 }
 
-.po-status-tab .badge-count.badge-amber-alert {
-    background: #f59e0b;
+.po-status-tab.active .badge-count.badge-amber {
+    background: #0f172a;
     color: #ffffff;
 }
 
-.po-status-tab.active .badge-count.badge-amber,
+.po-status-tab .badge-count.badge-amber-alert,
 .po-status-tab.active .badge-count.badge-amber-alert {
     background: #f59e0b;
     color: #ffffff;
 }
 
-.po-status-tab .badge-count.badge-red-alert {
+.po-status-tab .badge-count.badge-red-alert,
+.po-status-tab.active .badge-count.badge-red-alert {
     background: #dc2626;
     color: #ffffff;
 }

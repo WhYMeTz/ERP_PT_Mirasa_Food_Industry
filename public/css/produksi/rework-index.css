@@ -1,0 +1,101 @@
+/* ==========================================================================
+   SORTIR ULANG & REWORK PRODUK - INDEX STYLES (PURE MONOKROM OBSIDIAN)
+   ERP PT Mirasa Food Industry
+   ========================================================================== */
+
+/* Segmented 2-Tab Switcher (Selaras Faktur & PO Penjualan) */
+.rwk-switcher-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.rwk-switcher-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.rwk-switcher-tab:hover {
+    color: #0f172a;
+}
+
+.rwk-switcher-tab.active {
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.rwk-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    background: #e2e8f0;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+.rwk-switcher-tab.active .rwk-tab-badge {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.rwk-mono-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #1e293b;
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rwk-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rwk-status-ok {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.rwk-status-hold {
+    background: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}

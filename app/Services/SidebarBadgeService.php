@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Gudang\DatPakaiHdr;
 use App\Models\Gudang\DatPoHdr;
 use App\Models\Gudang\DatQcInboundHdr;
+use App\Models\Gudang\DatStokBatch;
 use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
@@ -12,6 +13,7 @@ use App\Models\Keuangan\DatKasKeluarHdr;
 use App\Models\Keuangan\DatKasMasukHdr;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoHdr;
+use App\Models\Penjualan\DatSoReturDtl;
 use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
 use App\Services\Gudang\QcInboundService;
@@ -183,6 +185,75 @@ class SidebarBadgeService
     }
 
     /**
+     * Peta referensi dokumen retur penjualan aktif per (barang_id|batch_no)
+     * untuk mendeteksi antrean stok siap sortir ulang / rework.
+     */
+    public static function getReturBatchReferenceMap(): array
+    {
+        $returDtls = DatSoReturDtl::with(['header.customer'])
+            ->whereHas('header', function ($q) {
+                $q->where('deleted_st', false)
+                  ->where('status_cd', 'CONFIRMED');
+            })
+            ->where(function ($q) {
+                $q->where('perlakuan_cd', '!=', 'DIMUSNAHKAN')
+                  ->orWhereNull('perlakuan_cd');
+            })
+            ->where(function ($q) {
+                $q->where('qty_masuk_persediaan', '>', 0)
+                  ->orWhere('qty_dimusnahkan', '<=', 0)
+                  ->orWhereNull('qty_masuk_persediaan');
+            })
+            ->orderByDesc('retur_dtl_id')
+            ->get();
+
+        $map = [];
+        foreach ($returDtls as $d) {
+            $batchKey = trim((string) ($d->batch_no ?? ''));
+            if ($batchKey === '') {
+                continue;
+            }
+            $key = (int) $d->barang_id . '|' . $batchKey;
+            if (!isset($map[$key])) {
+                $hdr = $d->header;
+                $map[$key] = [
+                    'retur_id'    => (int) ($hdr?->retur_id ?? 0),
+                    'retur_no'    => $hdr?->retur_no ?? '-',
+                    'customer_nm' => $hdr?->customer?->customer_nm ?? 'Pelanggan Umum',
+                    'alasan_txt'  => $hdr?->alasan_txt,
+                    'kondisi_cd'  => $d->kondisi_cd,
+                    'retur_tgl'   => $hdr?->retur_tgl ? Carbon::parse($hdr->retur_tgl)->format('d/m/Y') : '-',
+                    'sort_date'   => $hdr?->retur_tgl ? Carbon::parse($hdr->retur_tgl)->format('Y-m-d') : '0000-00-00',
+                ];
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Hitung jumlah batch antrean siap sortir ulang / rework (Retur / Hold / Retur Customer).
+     */
+    public static function getReworkPendingCount(): int
+    {
+        $returRefMap = self::getReturBatchReferenceMap();
+
+        return DatStokBatch::where('deleted_st', false)
+            ->where('sisa_qty', '>', 0)
+            ->get(['stok_id', 'barang_id', 'batch_no', 'grade_cd', 'status_batch'])
+            ->filter(function ($batch) use ($returRefMap) {
+                $gradeCd = strtoupper(trim((string) ($batch->grade_cd ?? '')));
+                $statusBatch = strtoupper(trim((string) ($batch->status_batch ?: 'RELEASED')));
+                $refKey = (int) $batch->barang_id . '|' . trim((string) $batch->batch_no);
+
+                return $gradeCd === 'RETUR'
+                    || $statusBatch !== 'RELEASED'
+                    || isset($returRefMap[$refKey]);
+            })
+            ->count();
+    }
+
+    /**
      * Hitung seluruh antrean dokumen yang belum selesai untuk badge sidebar.
      */
     public static function getCounts(): array
@@ -252,6 +323,7 @@ class SidebarBadgeService
             'wip_pending' => DatProduksiHdr::where('deleted_st', false)
                 ->whereIn('status_cd', ['DRAFT', 'PENDING_VERIF', 'PARTIAL_VERIF'])
                 ->count(),
+            'rework_pending' => self::getReworkPendingCount(),
             'kemas_operator_submitted' => DatPackagingHdr::where('deleted_st', false)
                 ->where('status_cd', 'PENDING_VERIF')
                 ->count(),

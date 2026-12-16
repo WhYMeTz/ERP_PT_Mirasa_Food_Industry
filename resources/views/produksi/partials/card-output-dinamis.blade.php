@@ -17,6 +17,9 @@
             <span id="badgeRilisOutputKg" style="font-size: 0.775rem; font-weight: 700; color: #059669; background: #f0fdf4; border: 1px solid #a7f3d0; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;" title="Total hasil penggorengan yang lolos rilis">
                 Lolos Rilis: 0.00 kg
             </span>
+            <span id="badgeKw2OutputKg" style="font-size: 0.775rem; font-weight: 700; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;" title="Hasil penggorengan masuk Grade KW 2 (HPP tetap terhitung)">
+                KW 2: 0.00 kg
+            </span>
             <span id="badgeHoldOutputKg" style="font-size: 0.775rem; font-weight: 700; color: #d97706; background: #fffbeb; border: 1px solid #fde68a; padding: 0.25rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none;" title="Barang tidak jadi rilis (Hold QC)">
                 Hold QC: 0.00 kg
             </span>
@@ -147,6 +150,10 @@
                         $oldBarangId = old('output_items.0.barang_id');
                         $oldJenis = old('output_items.0.jenis_cd', 'WIP');
                         $oldSatuan = old('output_items.0.satuan_cd', 'KG');
+                        $oldGrade = strtoupper((string) old('output_items.0.grade_cd', 'RILIS'));
+                        if ($oldGrade === 'KW1' || $oldGrade === '') {
+                            $oldGrade = 'RILIS';
+                        }
                     @endphp
                     <tr id="fgRow_0" class="row-output-fg" style="border-bottom: 1px solid #e2e8f0;">
                         <td style="padding: 0.5rem 0.75rem; text-align: center; font-weight: 700; color: #64748b;" class="fg-row-number">

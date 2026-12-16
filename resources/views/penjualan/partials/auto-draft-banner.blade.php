@@ -1,5 +1,6 @@
 @php
     $bannerId = $bannerId ?? 'erpDraftRestoreBanner';
+    $textId = $textId ?? null;
     $message = $message ?? 'Draft pengisian formulir sebelumnya dipulihkan secara otomatis.';
     $onDiscard = $onDiscard ?? 'window.discardErpFormDraft && window.discardErpFormDraft()';
 @endphp
@@ -74,7 +75,7 @@
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
-        <span>{{ $message }}</span>
+        <span @if(!empty($textId)) id="{{ $textId }}" @endif>{{ $message }}</span>
     </div>
     <button type="button" class="erp-draft-discard-btn" onclick="{{ $onDiscard }}">
         Buang Draft

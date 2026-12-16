@@ -13,7 +13,7 @@
     {{-- 1. TOP HEADER SECTION --}}
     <div class="ledger-top-header">
         <div>
-            <div class="ledger-header-kicker">Produksi &amp; Gudang Jadi</div>
+            <div class="ledger-header-kicker">Produksi</div>
             <h1 class="ledger-header-title">Kartu Stok Hasil Produksi (WIP &amp; FG)</h1>
             <p class="ledger-header-subtitle">
                 Histori audit trail mutasi masuk (hasil masak/goreng) dan keluar (proses kemas / kirim penjualan) untuk olahan setengah jadi (WIP) dan barang jadi (FG).
@@ -67,7 +67,12 @@
                     <span class="ledger-metric-unit">{{ $selectedBarang->satuanDasar?->satuan_cd ?? '' }}</span>
                 </div>
                 <div class="ledger-metric-footer">
-                    Akumulasi saldo fisik on-hand sesuai filter lokasi
+                    @if(($totalReturHold ?? 0) > 0)
+                        Siap Kirim: <strong style="color: #059669;">{{ number_format((float) ($totalReleased ?? 0), 2, ',', '.') }}</strong> &middot;
+                        Retur / Hold: <strong style="color: #b45309;">{{ number_format((float) $totalReturHold, 2, ',', '.') }}</strong>
+                    @else
+                        Akumulasi saldo fisik on-hand sesuai filter lokasi
+                    @endif
                 </div>
             </div>
 
@@ -195,9 +200,14 @@
                                 <td class="ledger-col-center">
                                     @php
                                         $lgUpper = strtoupper(trim((string)$row->grade_cd));
-                                        $lgIsNonGrade = in_array($lgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE']) || ($row->barang && !$row->barang->hasGrade());
+                                        $lgIsSpecial = in_array($lgUpper, ['RETUR', 'KW2', 'KW 2', 'REJECT', 'R'], true);
+                                        $lgIsNonGrade = !$lgIsSpecial && (in_array($lgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE', '']) || ($row->barang && !$row->barang->hasGrade()));
                                     @endphp
-                                    @if ($lgIsNonGrade)
+                                    @if ($lgUpper === 'RETUR')
+                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>Retur</span></span>
+                                    @elseif (in_array($lgUpper, ['KW2', 'KW 2'], true))
+                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>KW 2</span></span>
+                                    @elseif ($lgIsNonGrade)
                                         <span class="ledger-pill-badge ledger-badge-grade-none"><span class="dot"></span><span>Non-Grade</span></span>
                                     @elseif ($lgUpper === 'B')
                                         <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>Grade B</span></span>

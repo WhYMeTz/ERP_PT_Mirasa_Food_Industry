@@ -21,15 +21,25 @@
         </a>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <div>
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
-                    Kalkulasi &amp; Penetapan Lembar HPP Pengemasan (FG)
-                </h1>
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
+                        Kalkulasi &amp; Penetapan Lembar HPP Pengemasan (FG)
+                    </h1>
+                    <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                        <span class="erp-draft-dot" aria-hidden="true"></span>
+                        <span>Draft Tersimpan</span>
+                    </span>
+                </div>
                 <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
                     Penetapan nilai HPP bahan keripik curah WIP, biaya kemasan pabrik, dan pembebanan upah tenaga kerja kemas (BTKL).
                 </p>
             </div>
         </div>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft kalkulasi HPP pengemasan sebelumnya dipulihkan secara otomatis.'
+    ])
 
     @if(session('error'))
         <div class="alert-danger-hpp" style="margin-bottom: 1.25rem;">
@@ -441,5 +451,17 @@
             tarifTkHarian: {{ (float) (App\Models\MasterData\MstTarifProduksi::where('kode_tarif', 'TARIF_TK_HARIAN')->value('nilai_tarif') ?? 91300) }}
         };
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/packaging/packaging-hpp-create.js') }}?v={{ filemtime(public_path('js/produksi/packaging/packaging-hpp-create.js')) }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof window.initErpAutoDraft === 'function') {
+                window.initErpAutoDraft({
+                    formId: 'formHppPackaging',
+                    storageKey: 'erp_mirasa_draft_packaging_hpp_create_v1',
+                    skipRestore: {{ ($errors->any() || session('error') || !empty($selectedPackId)) ? 'true' : 'false' }}
+                });
+            }
+        });
+    </script>
 @endpush

@@ -12,10 +12,11 @@
     {{-- Header Halaman (Seragam dengan Pencatatan Hasil Produksi) --}}
     <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
         <div>
-            <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">
+            <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Produksi</div>
+            <h1 style="font-size: 1.625rem; font-weight: 700; color: #0f172a; margin: 0; letter-spacing: -0.025em; line-height: 1.25;">
                 Riwayat Pengemasan Barang Jadi (FG)
             </h1>
-            <p style="margin: 0.25rem 0 0 0; font-size: 0.825rem; color: #64748b;">
+            <p style="margin: 0.35rem 0 0 0; font-size: 0.8125rem; color: #64748b; line-height: 1.45;">
                 Monitoring hasil pengemasan (FG) dari Form Packaging, verifikasi penerimaan gudang, dan histori konversi WIP.
             </p>
         </div>

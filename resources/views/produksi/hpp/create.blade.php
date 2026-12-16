@@ -20,15 +20,25 @@
         </a>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <div>
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
-                    Kalkulasi &amp; Penetapan Lembar HPP Produksi
-                </h1>
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
+                        Kalkulasi &amp; Penetapan Lembar HPP Produksi
+                    </h1>
+                    <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                        <span class="erp-draft-dot" aria-hidden="true"></span>
+                        <span>Draft Tersimpan</span>
+                    </span>
+                </div>
                 <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
                     Penetapan nilai rupiah bahan baku, utilitas energi gas CNG (kurs JISDOR BI), biaya tenaga kerja, dan alokasi HPP per jenis produk WIP.
                 </p>
             </div>
         </div>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft kalkulasi HPP produksi sebelumnya dipulihkan secara otomatis.'
+    ])
 
     @if(session('warning'))
         <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 0.85rem 1.25rem; color: #92400e; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600; display: flex; align-items: flex-start; gap: 0.75rem;">
@@ -681,5 +691,17 @@
             defaultCngTarif: {{ $defaultCngTarif }}
         };
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/hpp/hpp-create.js') }}?v={{ filemtime(public_path('js/produksi/hpp/hpp-create.js')) }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof window.initErpAutoDraft === 'function') {
+                window.initErpAutoDraft({
+                    formId: 'formHppProduksi',
+                    storageKey: 'erp_mirasa_draft_produksi_hpp_create_v1',
+                    skipRestore: {{ ($errors->any() || session('error') || !empty($selectedProduksiId)) ? 'true' : 'false' }}
+                });
+            }
+        });
+    </script>
 @endpush

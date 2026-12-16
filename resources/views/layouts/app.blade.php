@@ -829,11 +829,13 @@
                         @if (Auth::user()->canAccessPemakaian() || Auth::user()->canAccessProduksi())
                             @php
                                 $produksiBadge = (Auth::user()->canAccessPemakaian() ? $sbCounts['spk_draft'] : 0)
-                                    + (Auth::user()->canAccessProduksi() ? $sbCounts['wip_pending'] : 0);
+                                    + (Auth::user()->canAccessProduksi() ? $sbCounts['wip_pending'] : 0)
+                                    + (Auth::user()->canAccessProduksi() && Auth::user()->canCreateProduksi() ? ($sbCounts['rework_pending'] ?? 0) : 0);
                                 $isProduksiActive = request()->routeIs(
                                     'gudang.pemakaian.*',
                                     'produksi.index',
                                     'produksi.create',
+                                    'produksi.rework*',
                                     'produksi.packaging.index',
                                     'produksi.packaging.show',
                                     'produksi.packaging.create',
@@ -898,6 +900,19 @@
                                                         <span class="sb-tree-label">Pengemasan Barang Jadi</span>
                                                     </a>
                                                 </li>
+                                                @if (Auth::user()->canCreateProduksi())
+                                                    <li class="sb-tree-node">
+                                                        <a href="{{ route('produksi.rework.index') }}" class="sb-tree-item {{ request()->routeIs('produksi.rework*') ? 'active' : '' }}">
+                                                            <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                                            </svg>
+                                                            <span class="sb-tree-label">Sortir Ulang (Rework)</span>
+                                                            @if (($sbCounts['rework_pending'] ?? 0) > 0)
+                                                                <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['rework_pending'] }} antrean batch menunggu sortir ulang">{{ $sbCounts['rework_pending'] }}</span>
+                                                            @endif
+                                                        </a>
+                                                    </li>
+                                                @endif
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.rekap') }}" class="sb-tree-item {{ request()->routeIs('produksi.rekap*') || request()->routeIs('produksi.packaging.rekap*') || request()->routeIs('produksi.hpp.*') || request()->routeIs('produksi.packaging.hpp.*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">

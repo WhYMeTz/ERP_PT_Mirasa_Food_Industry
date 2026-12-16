@@ -43,6 +43,8 @@ class SoService
 
         if (!empty($status)) {
             $query->where('status_cd', $status);
+        } elseif (($filters['tab'] ?? '') === 'menunggu') {
+            $query->whereIn('status_cd', ['PENDING_APPROVAL', 'REVISION', 'APPROVED', 'PROCESSING', 'PARTIAL']);
         }
 
         // Pencarian teks umum (Kode Pesanan, Customer, Nama Barang)
@@ -132,6 +134,8 @@ class SoService
 
         if (!empty($status)) {
             $query->where('status_cd', $status);
+        } elseif (($filters['tab'] ?? '') === 'menunggu') {
+            $query->whereIn('status_cd', ['PENDING_APPROVAL', 'REVISION', 'APPROVED', 'PROCESSING', 'PARTIAL']);
         }
 
         if (!empty($search)) {
@@ -1148,16 +1152,25 @@ class SoService
                     ? trim((string) $item['batch_no'])
                     : (!empty($shippedBatch) ? trim((string) $shippedBatch) : $batchNo);
 
+                $kondisiCd = !empty($item['kondisi_cd'])
+                    ? strtoupper(trim((string) $item['kondisi_cd']))
+                    : $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null);
+
                 // Kembalikan fisik stok ke gudang HANYA jika dialokasikan masuk persediaan menggunakan batch asli
                 if ($qtyMasuk > 0) {
                     $origBatch = \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
                         ->where('barang_id', $dtl->barang_id)
                         ->where('batch_no', $itemBatch)
-                        ->first();
+                        ->whereRaw("COALESCE(grade_cd, '') != 'RETUR'")
+                        ->first()
+                        ?? \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
+                            ->where('barang_id', $dtl->barang_id)
+                            ->where('batch_no', $itemBatch)
+                            ->first();
                     $expiredTgl = $origBatch?->expired_tgl ? $origBatch->expired_tgl->format('Y-m-d') : null;
-                    $gradeCd = $origBatch?->grade_cd;
+                    $stockIdentity = $this->resolveReturStockIdentity($kondisiCd, $origBatch?->grade_cd);
 
-                    $ket = "Retur Penjualan SO {$header->so_no} (Masuk Stok) - " . ($data['alasan_txt'] ?? 'Retur Customer');
+                    $ket = "Retur Penjualan SO {$header->so_no} (Masuk Stok - Grade {$stockIdentity['grade_cd']}) - " . ($data['alasan_txt'] ?? 'Retur Customer');
                     $this->stokService->addStock(
                         gudangId: $gudangId,
                         barangId: $dtl->barang_id,
@@ -1167,7 +1180,8 @@ class SoService
                         dokumenNo: $returNo,
                         keterangan: $ket,
                         hargaSatuan: (float) $dtl->harga_satuan,
-                        gradeCd: $gradeCd
+                        gradeCd: $stockIdentity['grade_cd'],
+                        statusBatch: $stockIdentity['status_batch']
                     );
                 }
 
@@ -1181,7 +1195,7 @@ class SoService
                     'perlakuan_cd'           => $perlakuanCd,
                     'harga_satuan'           => $effectiveUnitPrice,
                     'subtotal_nilai'         => $subtotalRow,
-                    'kondisi_cd'             => !empty($item['kondisi_cd']) ? $item['kondisi_cd'] : $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null),
+                    'kondisi_cd'             => $kondisiCd,
                     'catatan_txt'            => $item['catatan_txt'] ?? null,
                 ];
 
@@ -1367,24 +1381,14 @@ class SoService
                 }
 
                 if ($qtyMasuk > 0) {
-                    // Prioritaskan batch asli yang tersimpan di detail retur; fallback ke RET-{so_no} untuk data retur lama
-                    $targetBatchNo = $dtl->batch_no;
-                    $origExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
-                        ->where('barang_id', $dtl->barang_id)
-                        ->where('batch_no', $targetBatchNo)
-                        ->where('sisa_qty', '>=', $qtyMasuk)
-                        ->exists();
-                    if (!$origExists && $retur->order) {
-                        $retBatchNo = 'RET-' . $retur->order->so_no;
-                        $retBatchExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
-                            ->where('barang_id', $dtl->barang_id)
-                            ->where('batch_no', $retBatchNo)
-                            ->where('sisa_qty', '>=', $qtyMasuk)
-                            ->exists();
-                        if ($retBatchExists) {
-                            $targetBatchNo = $retBatchNo;
-                        }
-                    }
+                    [$targetBatchNo, $targetGradeCd] = $this->resolveRollbackBatchAndGrade(
+                        (int) $retur->gudang_id,
+                        (int) $dtl->barang_id,
+                        (string) $dtl->batch_no,
+                        $qtyMasuk,
+                        $retur->order,
+                        $dtl->kondisi_cd
+                    );
 
                     $this->stokService->deductStock(
                         gudangId: $retur->gudang_id,
@@ -1392,7 +1396,8 @@ class SoService
                         batchNo: $targetBatchNo,
                         qty: $qtyMasuk,
                         dokumenNo: $retur->retur_no,
-                        keterangan: "Pembatalan Retur Penjualan {$retur->retur_no}: {$reason}"
+                        keterangan: "Pembatalan Retur Penjualan {$retur->retur_no}: {$reason}",
+                        gradeCd: $targetGradeCd
                     );
                 }
             }
@@ -1599,6 +1604,67 @@ class SoService
     }
 
     /**
+     * Memisahkan identitas stok retur agar tidak pernah tercampur dengan stok utama.
+     * Semua barang retur masuk persediaan wajib terpisah sebagai Grade 'RETUR' + status 'HOLD'
+     * hingga diputuskan untuk dirilis ulang oleh gudang/QC atau dibongkar lewat Rework.
+     *
+     * @return array{grade_cd: ?string, status_batch: string}
+     */
+    protected function resolveReturStockIdentity(?string $kondisiCd, ?string $origGradeCd = null): array
+    {
+        return [
+            'grade_cd'     => 'RETUR',
+            'status_batch' => 'HOLD',
+        ];
+    }
+
+    /**
+     * Menentukan pasangan batch_no dan grade_cd yang tepat saat void / rollback edit retur,
+     * agar tidak keliru memotong stok utama Grade A / Non-Grade jika terdapat batch_no yang sama.
+     *
+     * @return array{0: string, 1: ?string}
+     */
+    protected function resolveRollbackBatchAndGrade(
+        int $gudangId,
+        int $barangId,
+        string $savedBatchNo,
+        float $qtyMasuk,
+        ?DatSoHdr $order = null,
+        ?string $kondisiCd = null
+    ): array {
+        $candidates = array_values(array_filter(array_unique([
+            $savedBatchNo,
+            $order ? ('RET-' . $order->so_no) : null,
+        ])));
+
+        foreach ($candidates as $batchCandidate) {
+            $returGradeRow = \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
+                ->where('barang_id', $barangId)
+                ->where('batch_no', $batchCandidate)
+                ->where('grade_cd', 'RETUR')
+                ->where('deleted_st', false)
+                ->where('sisa_qty', '>=', $qtyMasuk)
+                ->first();
+            if ($returGradeRow) {
+                return [$batchCandidate, $returGradeRow->grade_cd];
+            }
+
+            $anyRow = \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
+                ->where('barang_id', $barangId)
+                ->where('batch_no', $batchCandidate)
+                ->where('deleted_st', false)
+                ->where('sisa_qty', '>=', $qtyMasuk)
+                ->orderByRaw("CASE WHEN grade_cd = 'RETUR' THEN 0 ELSE 1 END")
+                ->first();
+            if ($anyRow) {
+                return [$batchCandidate, $anyRow->grade_cd];
+            }
+        }
+
+        return [$savedBatchNo, null];
+    }
+
+    /**
      * Mengecek apakah dokumen retur penjualan memenuhi syarat untuk diedit.
      *
      * @return array{editable: bool, reason: ?string}
@@ -1704,11 +1770,13 @@ class SoService
             return true;
         }
 
+        $inferredKondisi = $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null);
         $oldCore = $retur->details
             ->map(fn($d) => [
                 'sodtl_id'     => (int) $d->sodtl_id,
                 'qty_retur'    => round((float) $d->qty_retur, 4),
                 'perlakuan_cd' => strtoupper(trim((string) ($d->perlakuan_cd ?: 'MASUK_PERSEDIAAN'))),
+                'is_retur_hold' => strtoupper(trim((string) ($d->kondisi_cd ?: 'RUSAK_KEMASAN'))) !== 'SALAH_KIRIM',
             ])
             ->sortBy('sodtl_id')
             ->values()
@@ -1716,11 +1784,15 @@ class SoService
 
         $newCore = collect($data['items'] ?? [])
             ->filter(fn($i) => (float) ($i['qty_retur'] ?? 0) > 0)
-            ->map(fn($i) => [
-                'sodtl_id'     => (int) ($i['sodtl_id'] ?? 0),
-                'qty_retur'    => round((float) ($i['qty_retur'] ?? 0), 4),
-                'perlakuan_cd' => strtoupper(trim((string) ($i['perlakuan_cd'] ?? 'MASUK_PERSEDIAAN'))),
-            ])
+            ->map(function ($i) use ($inferredKondisi) {
+                $k = strtoupper(trim((string) (!empty($i['kondisi_cd']) ? $i['kondisi_cd'] : $inferredKondisi)));
+                return [
+                    'sodtl_id'      => (int) ($i['sodtl_id'] ?? 0),
+                    'qty_retur'     => round((float) ($i['qty_retur'] ?? 0), 4),
+                    'perlakuan_cd'  => strtoupper(trim((string) ($i['perlakuan_cd'] ?? 'MASUK_PERSEDIAAN'))),
+                    'is_retur_hold' => $k !== 'SALAH_KIRIM',
+                ];
+            })
             ->sortBy('sodtl_id')
             ->values()
             ->all();
@@ -1795,23 +1867,14 @@ class SoService
                 }
 
                 if ($qtyMasukOld > 0) {
-                    $targetBatchNo = $oldDtl->batch_no;
-                    $origExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
-                        ->where('barang_id', $oldDtl->barang_id)
-                        ->where('batch_no', $targetBatchNo)
-                        ->where('sisa_qty', '>=', $qtyMasukOld)
-                        ->exists();
-                    if (!$origExists) {
-                        $retBatchNo = 'RET-' . $header->so_no;
-                        $retBatchExists = \App\Models\Gudang\DatStokBatch::where('gudang_id', $retur->gudang_id)
-                            ->where('barang_id', $oldDtl->barang_id)
-                            ->where('batch_no', $retBatchNo)
-                            ->where('sisa_qty', '>=', $qtyMasukOld)
-                            ->exists();
-                        if ($retBatchExists) {
-                            $targetBatchNo = $retBatchNo;
-                        }
-                    }
+                    [$targetBatchNo, $targetGradeCd] = $this->resolveRollbackBatchAndGrade(
+                        (int) $retur->gudang_id,
+                        (int) $oldDtl->barang_id,
+                        (string) $oldDtl->batch_no,
+                        $qtyMasukOld,
+                        $header,
+                        $oldDtl->kondisi_cd
+                    );
 
                     $this->stokService->deductStock(
                         gudangId: (int) $retur->gudang_id,
@@ -1819,7 +1882,8 @@ class SoService
                         batchNo: $targetBatchNo,
                         qty: $qtyMasukOld,
                         dokumenNo: $retur->retur_no . '-EDIT',
-                        keterangan: "Rollback Edit Retur Penjualan {$retur->retur_no}"
+                        keterangan: "Rollback Edit Retur Penjualan {$retur->retur_no}",
+                        gradeCd: $targetGradeCd
                     );
                 }
             }
@@ -1946,15 +2010,24 @@ class SoService
                     ? trim((string) $item['batch_no'])
                     : (!empty($shippedBatch) ? trim((string) $shippedBatch) : $batchNo);
 
+                $kondisiCd = !empty($item['kondisi_cd'])
+                    ? strtoupper(trim((string) $item['kondisi_cd']))
+                    : $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null);
+
                 if ($qtyMasuk > 0) {
                     $origBatch = \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
                         ->where('barang_id', $dtl->barang_id)
                         ->where('batch_no', $itemBatch)
-                        ->first();
+                        ->whereRaw("COALESCE(grade_cd, '') != 'RETUR'")
+                        ->first()
+                        ?? \App\Models\Gudang\DatStokBatch::where('gudang_id', $gudangId)
+                            ->where('barang_id', $dtl->barang_id)
+                            ->where('batch_no', $itemBatch)
+                            ->first();
                     $expiredTgl = $origBatch?->expired_tgl ? $origBatch->expired_tgl->format('Y-m-d') : null;
-                    $gradeCd = $origBatch?->grade_cd;
+                    $stockIdentity = $this->resolveReturStockIdentity($kondisiCd, $origBatch?->grade_cd);
 
-                    $ket = "Edit Retur Penjualan SO {$header->so_no} (Masuk Stok) - " . ($data['alasan_txt'] ?? 'Retur Customer');
+                    $ket = "Edit Retur Penjualan SO {$header->so_no} (Masuk Stok - Grade {$stockIdentity['grade_cd']}) - " . ($data['alasan_txt'] ?? 'Retur Customer');
                     $this->stokService->addStock(
                         gudangId: $gudangId,
                         barangId: (int) $dtl->barang_id,
@@ -1964,7 +2037,8 @@ class SoService
                         dokumenNo: $retur->retur_no . '-EDIT',
                         keterangan: $ket,
                         hargaSatuan: (float) $dtl->harga_satuan,
-                        gradeCd: $gradeCd
+                        gradeCd: $stockIdentity['grade_cd'],
+                        statusBatch: $stockIdentity['status_batch']
                     );
                 }
                 $detailsToSave[] = [
@@ -1978,7 +2052,7 @@ class SoService
                     'perlakuan_cd'         => $perlakuanCd,
                     'harga_satuan'         => $effectiveUnitPrice,
                     'subtotal_nilai'       => $subtotalRow,
-                    'kondisi_cd'           => !empty($item['kondisi_cd']) ? $item['kondisi_cd'] : $this->inferSalesReturnKondisi($data['alasan_txt'] ?? null),
+                    'kondisi_cd'           => $kondisiCd,
                     'catatan_txt'          => $item['catatan_txt'] ?? null,
                 ];
 

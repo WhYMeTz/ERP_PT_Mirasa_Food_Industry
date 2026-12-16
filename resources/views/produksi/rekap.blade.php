@@ -9,6 +9,7 @@
 @section('content')
 <div class="hpp-hub-header">
     <div>
+        <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Produksi</div>
         <h1 class="hpp-hub-title">
             Buku Rekapitulasi HPP Pabrik
         </h1>

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * JavaScript Logika Hasil Produksi & Kalkulasi HPP Harian - ERP PT Mirasa
  * Mengatur interaksi Shift A/B, kalkulasi rentang nomor karton, stiker fisik WIP-FCC, dan HPP
  */
@@ -1572,6 +1572,7 @@
         // 3. Output Hasil Produksi (Tabel Terpadu FG & WIP)
         let totalOutputKg = 0;
         let totalRilisKg = 0;
+        let totalKw2Kg = 0;
         let totalHoldKg = 0;
         let totalAfkirKg = 0;
         let totalBerkoKg = 0;
@@ -1592,12 +1593,15 @@
             const grade = (row.querySelector('.select-fg-grade')?.value || opt?.dataset?.grade || '').toUpperCase();
 
             const isHold = cd.includes('HLD') || nm.includes('HOLD') || grade === 'HOLD';
-            const isAfkir = cd.includes('AFK') || nm.includes('AFKIR') || cd.includes('BRK') || cd.includes('LGT') || cd.includes('RMH') || nm.includes('BERKO') || nm.includes('LENGKET') || nm.includes('REMAHAN');
+            const isAfkir = grade === 'AFKIR' || cd.includes('AFK') || nm.includes('AFKIR') || cd.includes('BRK') || cd.includes('LGT') || cd.includes('RMH') || nm.includes('BERKO') || nm.includes('LENGKET') || nm.includes('REMAHAN');
+            const isKw2 = !isHold && !isAfkir && grade === 'KW2';
 
             if (isHold) {
                 totalHoldKg += kgVal;
             } else if (isAfkir) {
                 totalAfkirKg += kgVal;
+            } else if (isKw2) {
+                totalKw2Kg += kgVal;
             } else {
                 totalRilisKg += kgVal;
             }
@@ -1630,7 +1634,7 @@
             badgeTotalOutput.textContent = 'Total Hasil: ' + formatNumber(totalOutputKg, 2) + ' kg';
         }
 
-        const hasNonRilis = (totalHoldKg > 0) || (totalAfkirKg > 0);
+        const hasNonRilis = (totalKw2Kg > 0) || (totalHoldKg > 0) || (totalAfkirKg > 0);
         const badgeRilis = document.getElementById('badgeRilisOutputKg');
         if (badgeRilis) {
             if (hasNonRilis && totalRilisKg > 0) {
@@ -1638,6 +1642,16 @@
                 badgeRilis.style.display = 'inline-block';
             } else {
                 badgeRilis.style.display = 'none';
+            }
+        }
+
+        const badgeKw2 = document.getElementById('badgeKw2OutputKg');
+        if (badgeKw2) {
+            if (totalKw2Kg > 0) {
+                badgeKw2.textContent = 'KW 2: ' + formatNumber(totalKw2Kg, 2) + ' kg';
+                badgeKw2.style.display = 'inline-block';
+            } else {
+                badgeKw2.style.display = 'none';
             }
         }
 
@@ -2776,19 +2790,47 @@
         wrapper.style.display = 'block';
     };
 
-    // Handler perubahan Grade pada baris output WIP (KW 1 vs KW 2)
+    // Handler perubahan Grade pada baris output WIP (Utama / KW 2 / Hold / Afkir)
     window.onGradeOutputChange = function (sel, idx) {
         if (!sel) return;
-        const val = sel.value;
+        const val = (sel.value || 'RILIS').toUpperCase();
         if (sel.tagName === 'SELECT') {
             if (val === 'KW2') {
                 sel.style.background = '#fef3c7';
                 sel.style.color = '#92400e';
                 sel.style.borderColor = '#fde68a';
+            } else if (val === 'HOLD') {
+                sel.style.background = '#fffbeb';
+                sel.style.color = '#b45309';
+                sel.style.borderColor = '#fcd34d';
+            } else if (val === 'AFKIR') {
+                sel.style.background = '#fef2f2';
+                sel.style.color = '#b91c1c';
+                sel.style.borderColor = '#fecaca';
             } else {
                 sel.style.background = '#f0fdf4';
                 sel.style.color = '#166534';
                 sel.style.borderColor = '#bbf7d0';
+            }
+        }
+
+        // Proteksi anti-duplikat (barang_id + grade_cd sama persis di baris lain)
+        const row = sel.closest('.row-output-fg');
+        const curBarang = row?.querySelector('.select-fg-barang')?.value || '';
+        if (curBarang) {
+            const tbody = document.getElementById('tbodyOutputFg');
+            const otherRows = Array.from(tbody?.querySelectorAll('.row-output-fg') || []).filter(r => r !== row);
+            const hasExactDup = otherRows.some(r => {
+                const otherB = r.querySelector('.select-fg-barang')?.value || '';
+                const otherG = (r.querySelector('.select-fg-grade')?.value || 'RILIS').toUpperCase();
+                return otherB === curBarang && otherG === val;
+            });
+            if (hasExactDup) {
+                alert('⚠️ Kombinasi barang & grade ini sudah ada di baris lain. Silakan pilih grade berbeda (mis. KW 2) atau gabungkan jumlahnya.');
+                const fallbackG = val === 'RILIS' ? 'KW2' : 'RILIS';
+                sel.value = fallbackG;
+                window.onGradeOutputChange(sel, idx);
+                return;
             }
         }
 
@@ -2797,6 +2839,9 @@
         }
         if (typeof window.syncMasterSwitchFromTable === 'function') {
             window.syncMasterSwitchFromTable();
+        }
+        if (typeof window.calcAll === 'function') {
+            window.calcAll();
         }
     };
 
@@ -3124,21 +3169,25 @@
         const nm = (opt.dataset.nm || '').toUpperCase();
         const gradeSel = document.getElementById(`gradeCd_${idx}`);
 
-        // Deteksi default grade: jika nama/kode mengandung HOLD set HOLD; jika KW 2 / Afkir / Berko / Remahan / Lengket set KW2; jika tidak set KW1
-        let targetGrade = opt.dataset.grade || 'KW1';
+        // Deteksi default grade: jika nama/kode mengandung HOLD set HOLD; jika Afkir / Berko / Remahan / Lengket set AFKIR; jika tidak set RILIS (atau KW2 jika RILIS sudah dipakai baris lain)
+        let targetGrade = (opt.dataset.grade || 'RILIS').toUpperCase();
+        if (targetGrade === 'KW1') targetGrade = 'RILIS';
+
         if (cd.includes('HLD') || nm.includes('HOLD') || targetGrade === 'HOLD') {
             targetGrade = 'HOLD';
-        } else if (cd.includes('AFK') || nm.includes('AFKIR') || cd.startsWith('WIP-KW') || nm.includes('KW 2') || nm.includes('KW2') || nm.includes('BERKO') || nm.includes('REMAHAN') || nm.includes('LENGKET')) {
+        } else if (cd.includes('AFK') || nm.includes('AFKIR') || cd.includes('BRK') || cd.includes('LGT') || cd.includes('RMH') || nm.includes('BERKO') || nm.includes('REMAHAN') || nm.includes('LENGKET') || targetGrade === 'AFKIR') {
+            targetGrade = 'AFKIR';
+        } else if (cd.startsWith('WIP-KW') || nm.includes('KW 2') || nm.includes('KW2') || targetGrade === 'KW2') {
             targetGrade = 'KW2';
         } else {
             const tbody = document.getElementById('tbodyOutputFg');
             const otherRows = Array.from(tbody?.querySelectorAll('.row-output-fg') || []).filter(r => r.id !== `fgRow_${idx}`);
-            const hasSameWithKw1 = otherRows.some(r => {
+            const hasSameWithRilis = otherRows.some(r => {
                 const otherB = r.querySelector('.select-fg-barang')?.value;
-                const otherG = r.querySelector('.select-fg-grade')?.value || 'KW1';
-                return otherB === sel.value && otherG === 'KW1';
+                const otherG = (r.querySelector('.select-fg-grade')?.value || 'RILIS').toUpperCase();
+                return otherB === sel.value && (otherG === 'RILIS' || otherG === 'KW1');
             });
-            if (hasSameWithKw1) {
+            if (hasSameWithRilis) {
                 targetGrade = 'KW2';
             }
         }
@@ -3150,7 +3199,7 @@
             }
         }
 
-        // Proteksi Anti-Duplikat: Cek apakah barang ini sudah dipilih di baris lain
+        // Proteksi Anti-Duplikat: 1 item barang tidak dipilih dua kali dalam 1 dokumen produksi
         const currentVal = sel.value;
         if (currentVal) {
             const tbody = document.getElementById('tbodyOutputFg');
@@ -3160,7 +3209,7 @@
                 return otherB === currentVal;
             });
             if (isDuplicate) {
-                alert(`⚠️ Barang ini sudah dipilih pada baris lain!\n\nSilakan gabungkan kuantitas hasilnya pada baris yang sudah ada.`);
+                alert('⚠️ Barang ini sudah dipilih pada baris lain!\n\nSilakan gabungkan kuantitas hasilnya pada baris yang sudah ada.');
                 sel.value = '';
                 resetFgBarangRow(sel, idx);
                 if (typeof window.updateFgDuplicateProtection === 'function') {

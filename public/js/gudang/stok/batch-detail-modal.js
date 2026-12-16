@@ -285,15 +285,19 @@ function renderTabSaldo(items, satuan) {
 
     let html = '';
     items.forEach((it, idx) => {
-        const itGradeUpper = (it.grade_cd || '').toUpperCase();
-        const isItNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes(itGradeUpper);
-        const gradeBadge = isItNonGrade
-            ? '<span class="batch-status-chip is-muted"><span class="dot"></span><span>Non-Grade</span></span>'
-            : (itGradeUpper === 'B'
-                ? '<span class="batch-status-chip is-warning"><span class="dot"></span><span>Grade B</span></span>'
-                : (itGradeUpper === 'REJECT' || itGradeUpper === 'R'
-                    ? '<span class="batch-status-chip is-danger"><span class="dot"></span><span>Afkir</span></span>'
-                    : '<span class="batch-status-chip is-info"><span class="dot"></span><span>Grade A</span></span>'));
+        const itGradeUpper = (it.grade_cd || '').trim().toUpperCase();
+        const isItNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', ''].includes(itGradeUpper);
+        const gradeBadge = itGradeUpper === 'RETUR'
+            ? '<span class="batch-status-chip is-warning"><span class="dot"></span><span>Retur</span></span>'
+            : (itGradeUpper === 'KW2' || itGradeUpper === 'KW 2'
+                ? '<span class="batch-status-chip is-warning"><span class="dot"></span><span>KW 2</span></span>'
+                : (isItNonGrade
+                    ? '<span class="batch-status-chip is-muted"><span class="dot"></span><span>Non-Grade</span></span>'
+                    : (itGradeUpper === 'B'
+                        ? '<span class="batch-status-chip is-warning"><span class="dot"></span><span>Grade B</span></span>'
+                        : (itGradeUpper === 'REJECT' || itGradeUpper === 'R'
+                            ? '<span class="batch-status-chip is-danger"><span class="dot"></span><span>Afkir</span></span>'
+                            : '<span class="batch-status-chip is-info"><span class="dot"></span><span>Grade A</span></span>'))));
 
         const sisaColor = it.is_habis ? '#94a3b8' : '#0f172a';
         const expColor = it.is_expired ? '#dc2626; font-weight: 700;' : '#64748b;';

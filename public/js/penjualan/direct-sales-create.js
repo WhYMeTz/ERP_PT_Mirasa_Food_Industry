@@ -91,11 +91,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        // Update juga pada template baris untuk baris yang baru ditambah
-        if (itemTemplate) {
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = itemTemplate.innerHTML;
-            const tplSelect = tempDiv.querySelector('.product-select');
+        // Update juga pada template baris untuk baris yang baru ditambah (mutasi langsung DocumentFragment agar tag <td> tidak ter-strip oleh parser)
+        if (itemTemplate && itemTemplate.content) {
+            const tplSelect = itemTemplate.content.querySelector('.product-select');
             if (tplSelect) {
                 Array.from(tplSelect.options).forEach(opt => {
                     if (!opt.value) return;
@@ -114,7 +112,6 @@ document.addEventListener('DOMContentLoaded', function () {
                         opt.textContent = `${name} [${code}] - Stok: ${stock.toLocaleString('id-ID')} ${unit}`;
                     }
                 });
-                itemTemplate.innerHTML = tempDiv.innerHTML;
             }
         }
     }

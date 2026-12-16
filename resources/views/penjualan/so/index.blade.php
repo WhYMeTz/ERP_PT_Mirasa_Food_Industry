@@ -114,47 +114,36 @@
     {{-- 3. MAIN DATA CARD (TABLE & CONTROLS) --}}
     <div class="po-main-card">
         {{-- Control Bar --}}
+        @php $curTab = $activeTab ?? 'menunggu'; @endphp
         <div class="po-control-bar">
-            {{-- Tabs Status Row --}}
-            <div class="po-tabs-row">
-                <div class="po-status-pills">
-                    <a href="{{ route('penjualan.so.index') }}"
-                       class="po-status-tab {{ empty($currentStatus) ? 'active' : '' }}">
-                        <span>Semua</span>
-                        <span class="badge-count">{{ $statusCounts['all'] ?? 0 }}</span>
-                    </a>
-                    <a href="{{ route('penjualan.so.index', ['status' => 'PENDING_APPROVAL']) }}"
-                       class="po-status-tab {{ $currentStatus === 'PENDING_APPROVAL' ? 'active' : '' }}">
-                        <span>Menunggu Verifikasi</span>
-                        <span class="badge-count">{{ $statusCounts['pending_approval'] ?? 0 }}</span>
-                    </a>
-                    @if(($statusCounts['revision'] ?? 0) > 0 || $currentStatus === 'REVISION')
-                        <a href="{{ route('penjualan.so.index', ['status' => 'REVISION']) }}"
-                           class="po-status-tab {{ $currentStatus === 'REVISION' ? 'active' : '' }}">
-                            <span>Perlu Revisi</span>
-                            <span class="badge-count">{{ $statusCounts['revision'] ?? 0 }}</span>
-                        </a>
-                    @endif
-                    <a href="{{ route('penjualan.so.index', ['status' => 'APPROVED']) }}"
-                       class="po-status-tab {{ $currentStatus === 'APPROVED' ? 'active' : '' }}">
-                        <span>Disetujui</span>
-                        <span class="badge-count">{{ $statusCounts['approved'] ?? 0 }}</span>
-                    </a>
-                    <a href="{{ route('penjualan.so.index', ['status' => 'PARTIAL']) }}"
-                       class="po-status-tab {{ in_array($currentStatus, ['PROCESSING', 'PARTIAL']) ? 'active' : '' }}">
-                        <span>Proses / Parsial</span>
-                        <span class="badge-count">{{ $statusCounts['partial'] ?? 0 }}</span>
-                    </a>
-                    <a href="{{ route('penjualan.so.index', ['status' => 'COMPLETED']) }}"
-                       class="po-status-tab {{ $currentStatus === 'COMPLETED' ? 'active' : '' }}">
-                        <span>Selesai</span>
-                        <span class="badge-count">{{ $statusCounts['completed'] ?? 0 }}</span>
-                    </a>
+            {{-- Segmented 2-Tab Switcher & Total Counter (Selaras Faktur Penjualan) --}}
+            <div class="po-tabs-row" style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+                <div class="so-switcher-pills">
+                    <button type="button"
+                            id="soTabBtnMenunggu"
+                            onclick="switchSoTab('menunggu')"
+                            class="so-switcher-tab {{ $curTab === 'menunggu' ? 'active' : '' }}">
+                        <span>Menunggu Proses</span>
+                        <span class="so-tab-badge">{{ number_format($statusCounts['menunggu_proses'] ?? 0, 0, ',', '.') }}</span>
+                    </button>
+
+                    <button type="button"
+                            id="soTabBtnSemua"
+                            onclick="switchSoTab('semua')"
+                            class="so-switcher-tab {{ $curTab === 'semua' ? 'active' : '' }}">
+                        <span>Semua PO Penjualan</span>
+                        <span class="so-tab-badge">{{ number_format($statusCounts['all'] ?? 0, 0, ',', '.') }}</span>
+                    </button>
+                </div>
+
+                <div class="po-total-badge" id="soTotalCountBadge" style="margin-left: auto;">
+                    Total PO: <strong>{{ $orders->total() }}</strong> dokumen
                 </div>
             </div>
 
             {{-- Filter Form Row (Smart Live Search + Auto Filter Dropdown, Tanpa Tombol Filter) --}}
             <form action="{{ route('penjualan.so.index') }}" method="GET" id="searchFilterForm" class="po-filter-form">
+                <input type="hidden" id="soActiveTabInput" name="tab" value="{{ $curTab }}">
                 <div class="po-search-wrapper">
                     <span class="po-search-icon">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -170,24 +159,22 @@
                            class="po-search-input">
                 </div>
 
-                <select name="status" id="soStatusFilterSelect" class="po-select-control">
-                    <option value="">-- Semua Status --</option>
-                    <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Verifikasi Atasan</option>
-                    <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi</option>
-                    <option value="APPROVED" {{ ($currentStatus == 'APPROVED') ? 'selected' : '' }}>Disetujui (Approved)</option>
-                    <option value="REJECTED" {{ ($currentStatus == 'REJECTED') ? 'selected' : '' }}>Ditolak Atasan</option>
-                    <option value="PROCESSING" {{ ($currentStatus == 'PROCESSING') ? 'selected' : '' }}>Diproses (Processing)</option>
-                    <option value="PARTIAL" {{ ($currentStatus == 'PARTIAL') ? 'selected' : '' }}>Sebagian Dikeluarkan</option>
-                    <option value="COMPLETED" {{ ($currentStatus == 'COMPLETED') ? 'selected' : '' }}>Dikeluarkan (100%)</option>
-                    <option value="DRAFT" {{ ($currentStatus == 'DRAFT') ? 'selected' : '' }}>Draft</option>
-                    <option value="CANCELLED" {{ ($currentStatus == 'CANCELLED') ? 'selected' : '' }}>Dibatalkan</option>
-                </select>
-
-                <a href="{{ route('penjualan.so.index') }}" id="btnSoResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
-
-                <div class="po-total-badge" id="soTotalCountBadge">
-                    Total PO: <strong>{{ $orders->total() }}</strong> dokumen
+                <div id="soStatusFilterWrap" style="{{ $curTab === 'menunggu' ? 'display: none;' : '' }}">
+                    <select name="status" id="soStatusFilterSelect" class="po-select-control">
+                        <option value="">-- Semua Status --</option>
+                        <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Verifikasi Atasan</option>
+                        <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi</option>
+                        <option value="APPROVED" {{ ($currentStatus == 'APPROVED') ? 'selected' : '' }}>Disetujui (Approved)</option>
+                        <option value="REJECTED" {{ ($currentStatus == 'REJECTED') ? 'selected' : '' }}>Ditolak Atasan</option>
+                        <option value="PROCESSING" {{ ($currentStatus == 'PROCESSING') ? 'selected' : '' }}>Diproses (Processing)</option>
+                        <option value="PARTIAL" {{ ($currentStatus == 'PARTIAL') ? 'selected' : '' }}>Sebagian Dikeluarkan</option>
+                        <option value="COMPLETED" {{ ($currentStatus == 'COMPLETED') ? 'selected' : '' }}>Dikeluarkan (100%)</option>
+                        <option value="DRAFT" {{ ($currentStatus == 'DRAFT') ? 'selected' : '' }}>Draft</option>
+                        <option value="CANCELLED" {{ ($currentStatus == 'CANCELLED') ? 'selected' : '' }}>Dibatalkan</option>
+                    </select>
                 </div>
+
+                <a href="{{ route('penjualan.so.index', ['tab' => $curTab]) }}" id="btnSoResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
             </form>
         </div>
 

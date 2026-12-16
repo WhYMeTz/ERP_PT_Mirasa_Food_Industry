@@ -58,28 +58,13 @@
     <form method="POST" action="{{ route('penjualan.so.store') }}" id="formPo" novalidate>
         @csrf
 
-        {{-- Banner Pemulihan Draf Otomatis (Identik dengan PO Pembelian) --}}
-        <div id="soDraftRestoreBanner" class="po-draft-restore-banner" style="display: none;">
-            <div class="po-draft-banner-content">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span id="soDraftRestoreText">Draf formulir PO Penjualan dipulihkan otomatis.</span>
-            </div>
-            <div class="po-draft-banner-actions">
-                <button type="button" class="btn-draft-discard" onclick="discardSoCreateDraft()" title="Hapus draf dan kosongkan formulir kembali">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                    </svg>
-                    <span>Buang Draf</span>
-                </button>
-                <button type="button" class="btn-draft-dismiss" onclick="dismissSoDraftBanner()" title="Tutup pemberitahuan ini">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
+        {{-- Banner Pemulihan Draf Otomatis --}}
+        @include('penjualan.partials.auto-draft-banner', [
+            'bannerId' => 'soDraftRestoreBanner',
+            'textId' => 'soDraftRestoreText',
+            'message' => 'Draf formulir PO Penjualan dipulihkan otomatis.',
+            'onDiscard' => 'discardSoCreateDraft()'
+        ])
 
         {{-- 2. TOOLBAR PARAMETER PESANAN (UNIFIED COMPACT CARD - 4 KOLOM X 3 BARIS SIMETRIS) --}}
         <div class="po-toolbar-card">

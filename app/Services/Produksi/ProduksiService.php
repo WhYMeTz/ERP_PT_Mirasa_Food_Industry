@@ -1183,15 +1183,16 @@ class ProduksiService
             $targetKelompok = 'langsung';
         }
 
+        $isIfm = !empty($lini) && (str_contains(strtoupper($lini), 'IFM') || str_contains(strtoupper($lini), 'IFL'));
+        $isManualOnly = !empty($lini) && str_contains(strtoupper($lini), 'MANUAL');
+        $isPacking = !empty($lini) && (str_contains(strtoupper($lini), 'PACK') || str_contains(strtoupper($lini), 'KEMAS'));
+        $prodLabel = $isPacking ? 'Karyawan Langsung Packing' : ($isIfm ? 'Karyawan Langsung IFM' : 'Karyawan Langsung Manual');
+
         try {
             $payrollHarian = app(PayrollHarianService::class);
             // Panggil rincian tanpa menyentuh/mengubah kode PayrollHarianService sama sekali
             $rincian = $payrollHarian->rincian($tgl);
             $rows = collect($rincian['rows'] ?? []);
-
-            $isIfm = !empty($lini) && (str_contains(strtoupper($lini), 'IFM') || str_contains(strtoupper($lini), 'IFL'));
-            $isManualOnly = !empty($lini) && str_contains(strtoupper($lini), 'MANUAL');
-            $isPacking = !empty($lini) && (str_contains(strtoupper($lini), 'PACK') || str_contains(strtoupper($lini), 'KEMAS'));
 
             // 1. Karyawan Langsung Produksi / Pengemasan
             $prodRows = $rows->filter(function ($row) use ($isIfm, $isManualOnly, $isPacking) {
@@ -1249,8 +1250,6 @@ class ProduksiService
             // sehingga untuk HPP Produksi murni hanya menggunakan Biaya Tenaga Kerja Langsung (BTKL).
             $totalOrang = $langsungOrang;
             $totalBiaya = (float) $langsungBiaya;
-
-            $prodLabel = $isPacking ? 'Karyawan Langsung Packing' : ($isIfm ? 'Karyawan Langsung IFM' : 'Karyawan Langsung Manual');
 
             if ($totalOrang > 0 || $totalBiaya > 0) {
                 return [
@@ -2091,16 +2090,21 @@ class ProduksiService
 
             // Output Dinamis: Barang Jadi (Finish Good / FG) atau Varian Kustom (Sesuai Blueprint 9.B)
             if (!empty($data['output_items']) && is_array($data['output_items'])) {
-                // Proteksi Konsolidasi Backend: Otomatis gabungkan kuantitas jika ada barang_id yang sama dalam 1 dokumen
+                // Proteksi Konsolidasi Backend: Otomatis gabungkan kuantitas jika ada barang_id + grade_cd yang sama dalam 1 dokumen
                 $mergedItems = [];
                 foreach ($data['output_items'] as $it) {
                     $bId = (int) ($it['barang_id'] ?? 0);
                     if ($bId <= 0) continue;
-                    if (isset($mergedItems[$bId])) {
-                        $mergedItems[$bId]['qty_hasil'] = (float)($mergedItems[$bId]['qty_hasil'] ?? 0) + (float)($it['qty_hasil'] ?? 0);
-                        $mergedItems[$bId]['qty_kg'] = (float)($mergedItems[$bId]['qty_kg'] ?? 0) + (float)($it['qty_kg'] ?? 0);
+                    $gKey = strtoupper(trim((string) ($it['grade_cd'] ?? 'RILIS')));
+                    if ($gKey === 'KW1' || $gKey === '') {
+                        $gKey = 'RILIS';
+                    }
+                    $mergeKey = "{$bId}|{$gKey}";
+                    if (isset($mergedItems[$mergeKey])) {
+                        $mergedItems[$mergeKey]['qty_hasil'] = (float)($mergedItems[$mergeKey]['qty_hasil'] ?? 0) + (float)($it['qty_hasil'] ?? 0);
+                        $mergedItems[$mergeKey]['qty_kg'] = (float)($mergedItems[$mergeKey]['qty_kg'] ?? 0) + (float)($it['qty_kg'] ?? 0);
                     } else {
-                        $mergedItems[$bId] = $it;
+                        $mergedItems[$mergeKey] = $it;
                     }
                 }
                 $outputItemsToProcess = array_values($mergedItems);
@@ -2159,20 +2163,31 @@ class ProduksiService
                     $finalQtyHasil = $qtyHasil > 0 ? $qtyHasil : $qtyKg;
                     $finalQtyKg = $qtyKg > 0 ? $qtyKg : $qtyHasil;
                     $subtotalNilai = round($finalQtyKg * $hppItem, 2);
+                    $rawGrade = strtoupper(trim((string) ($item['grade_cd'] ?? '')));
+                    $masterGrade = strtoupper(trim((string) ($barang->grade_cd ?? '')));
+
                     $isHold = str_contains(strtoupper($barang->barang_cd), 'HLD')
                         || str_contains(strtoupper($barang->barang_nm), 'HOLD')
-                        || (($item['grade_cd'] ?? '') === 'HOLD');
+                        || $rawGrade === 'HOLD';
 
                     $isAfkir = str_contains(strtoupper($barang->barang_cd), 'AFK')
                         || str_contains(strtoupper($barang->barang_nm), 'AFKIR')
-                        || (!empty($item['grade_cd']) && ($item['grade_cd'] === 'AFKIR' || $item['grade_cd'] === 'KW2'))
-                        || ($barang->grade_cd === 'AFKIR' || $barang->grade_cd === 'KW2')
+                        || $rawGrade === 'AFKIR'
+                        || $masterGrade === 'AFKIR'
                         || str_contains(strtoupper($barang->barang_nm), 'BERKO')
                         || str_contains(strtoupper($barang->barang_nm), 'REMAHAN')
                         || str_contains(strtoupper($barang->barang_nm), 'LENGKET')
                         || str_starts_with(strtoupper($barang->barang_cd), 'WIP-BRK');
 
-                    $itemGradeCd = $isHold ? 'HOLD' : ($isAfkir ? 'AFKIR' : 'RILIS');
+                    $isKw2 = !$isHold && !$isAfkir && (
+                        $rawGrade === 'KW2'
+                        || $masterGrade === 'KW2'
+                        || str_starts_with(strtoupper($barang->barang_cd), 'WIP-KW')
+                        || str_contains(strtoupper($barang->barang_nm), 'KW 2')
+                        || str_contains(strtoupper($barang->barang_nm), 'KW2')
+                    );
+
+                    $itemGradeCd = $isHold ? 'HOLD' : ($isAfkir ? 'AFKIR' : ($isKw2 ? 'KW2' : 'RILIS'));
 
                     if ($isAfkir) {
                         $hppItem = 0;
@@ -4138,8 +4153,9 @@ class ProduksiService
 
     /**
      * Menyimpan transaksi Sortir Ulang / Rework KW 2 (Poin 23 & Poin 24).
-     * Memotong stok batch asal, menambah stok [WIP-KW2], limbah lengket, remahan,
-     * serta mencatat pemulihan kemasan dus sirkular.
+     * Mendukung pembongkaran batch FG Retur (Karton -> Kg WIP) maupun WIP (Kg -> Kg),
+     * memisahkan identitas batch RWK + grade KW2, konversi HPP proporsional Rp/Karton -> Rp/Kg,
+     * pemulihan Karton Puteran (KIF00G-PUT), serta pencatatan jurnal selisih rework.
      */
     public function storeRework(array $data): DatProduksiHdr
     {
@@ -4147,7 +4163,8 @@ class ProduksiService
             $tgl = $data['produksi_tgl'] ?? date('Y-m-d');
             $gudangId = (int) $data['gudang_id'];
             $barangId = (int) $data['barang_id'];
-            $batchNo = trim($data['batch_no']);
+            $batchNo = trim((string) $data['batch_no']);
+            $sourceGradeFilter = !empty($data['source_grade_cd']) ? strtoupper(trim((string) $data['source_grade_cd'])) : null;
             $qtyRework = (float) $data['qty_rework'];
             $qtyKw2 = (float) $data['qty_kw2'];
             $qtyLengket = (float) ($data['qty_lengket'] ?? 0);
@@ -4155,106 +4172,199 @@ class ProduksiService
             $dusDibongkar = (int) ($data['dus_dibongkar'] ?? 0);
             $dusPuteran = (int) ($data['dus_puteran'] ?? 0);
             $dusRusak = (int) ($data['dus_rusak'] ?? 0);
-            $alasanQc = trim($data['alasan_qc']);
-            $catatan = trim($data['catatan_txt'] ?? '');
+            $alasanQc = trim((string) ($data['alasan_qc'] ?? ''));
+            $catatan = trim((string) ($data['catatan_txt'] ?? ''));
+            if ($alasanQc === '') {
+                throw new Exception('Alasan penyortiran & QC wajib diisi.');
+            }
 
-            // 1. Validasi Barang Asal
-            $sourceBarang = MstBarang::findOrFail($barangId);
+            $dayNamesIndo = [
+                0 => 'Minggu',
+                1 => 'Senin',
+                2 => 'Selasa',
+                3 => 'Rabu',
+                4 => 'Kamis',
+                5 => 'Jumat',
+                6 => 'Sabtu',
+            ];
 
-            // 2. Cek Stok Batch Asal
-            $sourceBatch = DatStokBatch::where('gudang_id', $gudangId)
+            // 1. Validasi Barang Asal & Barang Curah/WIP Tujuan
+            $sourceBarang = MstBarang::with('jenisBarang')->findOrFail($barangId);
+            $targetBarangId = !empty($data['target_barang_id']) ? (int) $data['target_barang_id'] : 0;
+            $barangKw2 = $targetBarangId > 0
+                ? MstBarang::findOrFail($targetBarangId)
+                : (MstBarang::where('barang_cd', 'WIP-RMH')->first() ?? MstBarang::first());
+            if (!$barangKw2) {
+                throw new Exception("Master Barang untuk penampungan curah hasil sortir tidak ditemukan.");
+            }
+
+            // 2. Cek Stok Batch Asal (prioritaskan Grade sesuai pilihan / RETUR agar tidak salah memotong Grade A)
+            $batchQuery = DatStokBatch::where('gudang_id', $gudangId)
                 ->where('barang_id', $barangId)
                 ->where('batch_no', $batchNo)
-                ->first();
+                ->where('deleted_st', false);
+
+            if ($sourceGradeFilter !== null) {
+                $batchQuery->whereRaw("UPPER(COALESCE(grade_cd, 'NON-GRADE')) = ?", [$sourceGradeFilter]);
+            } else {
+                $batchQuery->orderByRaw("CASE WHEN UPPER(COALESCE(grade_cd, '')) = 'RETUR' THEN 0 WHEN UPPER(COALESCE(status_batch, 'RELEASED')) != 'RELEASED' THEN 1 ELSE 2 END");
+            }
+
+            $sourceBatch = $batchQuery->lockForUpdate()->first();
 
             if (!$sourceBatch || (float) $sourceBatch->sisa_qty < $qtyRework) {
                 $tersedia = $sourceBatch ? (float) $sourceBatch->sisa_qty : 0;
-                throw new Exception("Sisa stok batch {$batchNo} untuk {$sourceBarang->barang_nm} tidak mencukupi (Tersedia: {$tersedia}, Diminta: {$qtyRework}).");
+                $gradeDesc = $sourceGradeFilter ?: ($sourceBatch?->grade_cd ?: '-');
+                throw new Exception("Sisa stok batch {$batchNo} (Grade {$gradeDesc}) untuk {$sourceBarang->barang_nm} tidak mencukupi (Tersedia: {$tersedia}, Diminta: {$qtyRework}).");
             }
 
-            $hppSatuan = (float) $sourceBatch->harga_satuan;
+            $sourceGrade = strtoupper(trim((string) ($sourceBatch->grade_cd ?: 'NON-GRADE')));
+            $jenisCdSumber = strtoupper((string) ($sourceBarang->jenisBarang?->jenis_barang_cd ?? ''));
+            $isSourceFg = ($jenisCdSumber === 'FG' || $sourceBarang->jenis_barang_id == 4 || str_starts_with(strtoupper((string) $sourceBarang->barang_cd), 'FG-'));
 
-            // 3. Generate Nomor Dokumen Rework & Nomor Batch Baru Output KW 2
+            $totalTimbangKg = round($qtyKw2 + $qtyLengket + $qtyRemahan, 4);
+            if ($totalTimbangKg <= 0) {
+                throw new Exception("Total hasil timbang sortir (Kg) wajib lebih besar dari 0.");
+            }
+
+            if (!$isSourceFg && $totalTimbangKg > $qtyRework + 0.001) {
+                throw new Exception("Total hasil sortir ({$totalTimbangKg} Kg) melebihi kuantitas WIP yang disortir ({$qtyRework} Kg).");
+            }
+
+            if ($isSourceFg && $dusDibongkar > 0 && ($dusPuteran + $dusRusak) > $dusDibongkar) {
+                throw new Exception("Jumlah Dus Puteran ({$dusPuteran}) + Dus Rusak ({$dusRusak}) melebihi total dus yang dibongkar ({$dusDibongkar}).");
+            }
+
+            // 3. Hitung HPP Proporsional (Konversi Rp/Karton -> Rp/Kg bila sumber FG)
+            $hargaSumber = (float) $sourceBatch->harga_satuan;
+            $totalNilaiSumber = round($qtyRework * $hargaSumber, 2);
+
+            if ($isSourceFg) {
+                $bomFg = \App\Models\Produksi\MstBomHdr::with(['details.barangMentah.jenisBarang'])
+                    ->where('barang_jadi_id', $barangId)
+                    ->where('deleted_st', false)
+                    ->where('active_st', true)
+                    ->where('batch_ukuran_qty', '>', 0)
+                    ->first();
+
+                $estimasiBomKg = 0.0;
+                if ($bomFg) {
+                    $wipKgBom = (float) $bomFg->details
+                        ->filter(function ($d) {
+                            $cd = strtoupper((string) ($d->barangMentah?->barang_cd ?? ''));
+                            $jCd = strtoupper((string) ($d->barangMentah?->jenisBarang?->jenis_barang_cd ?? ''));
+                            return $jCd === 'WIP' || str_starts_with($cd, 'WIP');
+                        })
+                        ->sum('kebutuhan_qty');
+                    $estimasiBomKg = round(($wipKgBom / (float) $bomFg->batch_ukuran_qty) * $qtyRework, 4);
+                }
+
+                $basisBeratKg = $estimasiBomKg > 0 ? max($totalTimbangKg, $estimasiBomKg) : $totalTimbangKg;
+                $hppPerKg = $basisBeratKg > 0 ? round($totalNilaiSumber / $basisBeratKg, 2) : 0.0;
+            } else {
+                $hppPerKg = round($hargaSumber, 2);
+            }
+
+            $nilaiWipMasuk = round($qtyKw2 * $hppPerKg, 2);
+            if ($nilaiWipMasuk > $totalNilaiSumber && $totalNilaiSumber > 0) {
+                $nilaiWipMasuk = $totalNilaiSumber;
+                $hppPerKg = $qtyKw2 > 0 ? round($nilaiWipMasuk / $qtyKw2, 2) : 0.0;
+            }
+            $kerugianRework = max(0.0, round($totalNilaiSumber - $nilaiWipMasuk, 2));
+
+            // 4. Generate Nomor Dokumen Rework, Batch RWK Baru, & Tanggal Expired Terpendek (HACCP)
             $docNo = $this->codeGenerator->generateProduksiNo($tgl);
             $outputBatchNo = 'RWK-' . Carbon::parse($tgl)->format('ymd') . '-' . rand(100, 999);
-            $expiredDate = Carbon::parse($tgl)->addMonths(6)->toDateString();
-
-            // 4. Potong Stok Barang Asal
-            $this->stokService->deductStock(
-                $gudangId,
-                $barangId,
-                $batchNo,
-                $qtyRework,
-                $docNo,
-                "Rework / Sortir Ulang Batch {$batchNo}: {$alasanQc}"
-            );
-
-            // 5. Tambah Stok Hasil Sortir (Fallback ke Remahan jika tidak ada WIP khusus)
-            $barangKw2 = MstBarang::where('barang_cd', 'WIP-RMH')->first() ?? MstBarang::first();
-            if (!$barangKw2) {
-                throw new Exception("Master Barang untuk penampungan sortir tidak ditemukan.");
+            if (!empty($data['expired_tgl'])) {
+                $expiredDate = Carbon::parse($data['expired_tgl'])->toDateString();
+            } elseif ($sourceBatch->expired_tgl) {
+                $expiredDate = $sourceBatch->expired_tgl->format('Y-m-d');
+            } else {
+                $expiredDate = Carbon::parse($tgl)->addMonths(6)->toDateString();
             }
 
-            $this->stokService->addStock(
-                $gudangId,
-                $barangKw2->barang_id,
-                $outputBatchNo,
-                $qtyKw2,
-                $expiredDate,
-                $docNo,
-                "Hasil Sortir KW 2 dari batch {$batchNo} ({$sourceBarang->barang_nm})",
-                $hppSatuan,
-                'KW2'
+            $traceOriginText = "[Asal: {$sourceBarang->barang_nm} | Batch: {$batchNo} | Grade: {$sourceGrade}]";
+
+            // 5. Potong Stok Barang Asal (spesifik grade sumber agar Grade A utama aman)
+            $this->stokService->deductStock(
+                gudangId: $gudangId,
+                barangId: $barangId,
+                batchNo: $batchNo,
+                qty: $qtyRework,
+                dokumenNo: $docNo,
+                keterangan: "Rework / Sortir Ulang {$traceOriginText}: {$alasanQc}",
+                gradeCd: $sourceBatch->grade_cd
             );
 
-            // 6. Tambah Stok Afkir Lengket jika ada (Item ID: 76 - WIP-LGT)
+            // 6. Tambah Stok Hasil Sortir Layak Olah ke Item WIP Tujuan (Identitas terpisah: RWK-... & Grade KW2)
+            $this->stokService->addStock(
+                gudangId: $gudangId,
+                barangId: $barangKw2->barang_id,
+                batchNo: $outputBatchNo,
+                qty: $qtyKw2,
+                expiredTgl: $expiredDate,
+                dokumenNo: $docNo,
+                keterangan: "Hasil Sortir Rework {$traceOriginText}",
+                hargaSatuan: $hppPerKg,
+                gradeCd: 'KW2',
+                statusBatch: 'RELEASED'
+            );
+
+            // 7. Tambah Stok Afkir Lengket jika ada (WIP-LGT)
+            $barangLgt = null;
             if ($qtyLengket > 0) {
                 $barangLgt = MstBarang::where('barang_cd', 'WIP-LGT')->first() ?? MstBarang::find(76);
                 if ($barangLgt) {
                     $this->stokService->addStock(
-                        $gudangId,
-                        $barangLgt->barang_id,
-                        $outputBatchNo,
-                        $qtyLengket,
-                        $expiredDate,
-                        $docNo,
-                        "Afkir Lengket dari Sortir Ulang batch {$batchNo}",
-                        0,
-                        'KW2'
+                        gudangId: $gudangId,
+                        barangId: $barangLgt->barang_id,
+                        batchNo: $outputBatchNo,
+                        qty: $qtyLengket,
+                        expiredTgl: $expiredDate,
+                        dokumenNo: $docNo,
+                        keterangan: "Afkir Lengket dari Rework {$traceOriginText}",
+                        hargaSatuan: 0,
+                        gradeCd: 'KW2',
+                        statusBatch: 'RELEASED'
                     );
                 }
             }
 
-            // 7. Tambah Stok Afkir Remahan jika ada (Item ID: 81 - WIP-RMH)
+            // 8. Tambah Stok Afkir Remahan jika ada (WIP-RMH)
+            $barangRmh = null;
             if ($qtyRemahan > 0) {
                 $barangRmh = MstBarang::where('barang_cd', 'WIP-RMH')->first() ?? MstBarang::find(81);
                 if ($barangRmh) {
                     $this->stokService->addStock(
-                        $gudangId,
-                        $barangRmh->barang_id,
-                        $outputBatchNo,
-                        $qtyRemahan,
-                        $expiredDate,
-                        $docNo,
-                        "Afkir Remahan dari Sortir Ulang batch {$batchNo}",
-                        0,
-                        'KW2'
+                        gudangId: $gudangId,
+                        barangId: $barangRmh->barang_id,
+                        batchNo: $outputBatchNo,
+                        qty: $qtyRemahan,
+                        expiredTgl: $expiredDate,
+                        dokumenNo: $docNo,
+                        keterangan: "Afkir Remahan dari Rework {$traceOriginText}",
+                        hargaSatuan: 0,
+                        gradeCd: 'KW2',
+                        statusBatch: 'RELEASED'
                     );
                 }
             }
 
-            // 8. Kemasan Sirkular: Dus Puteran (Item ID: 82) & Afkir Dus (Item ID: 79)
+            // 9. Kemasan Sirkular: Dus Puteran IFM (KIF00G-PUT) & Afkir Dus Rusak (RSK-KTN01)
             if ($dusPuteran > 0) {
                 $barangPuteran = MstBarang::where('barang_cd', 'KIF00G-PUT')->first() ?? MstBarang::find(82);
                 if ($barangPuteran) {
                     $this->stokService->addStock(
-                        $gudangId,
-                        $barangPuteran->barang_id,
-                        'PUT-' . Carbon::parse($tgl)->format('ymd'),
-                        $dusPuteran,
-                        null,
-                        $docNo,
-                        "Pengembalian Dus Puteran Layak Pakai dari Rework batch {$batchNo}"
+                        gudangId: $gudangId,
+                        barangId: $barangPuteran->barang_id,
+                        batchNo: 'PUT-' . Carbon::parse($tgl)->format('ymd'),
+                        qty: $dusPuteran,
+                        expiredTgl: null,
+                        dokumenNo: $docNo,
+                        keterangan: "Pengembalian Dus Puteran Layak Pakai dari Rework {$traceOriginText}",
+                        hargaSatuan: 0,
+                        gradeCd: 'A',
+                        statusBatch: 'RELEASED'
                     );
                 }
             }
@@ -4263,19 +4373,21 @@ class ProduksiService
                 $barangDusRusak = MstBarang::where('barang_cd', 'RSK-KTN01')->first() ?? MstBarang::find(79);
                 if ($barangDusRusak) {
                     $this->stokService->addStock(
-                        $gudangId,
-                        $barangDusRusak->barang_id,
-                        'REJ-' . Carbon::parse($tgl)->format('ymd'),
-                        $dusRusak,
-                        null,
-                        $docNo,
-                        "Afkir Dus Rusak dari Rework batch {$batchNo}"
+                        gudangId: $gudangId,
+                        barangId: $barangDusRusak->barang_id,
+                        batchNo: 'REJ-' . Carbon::parse($tgl)->format('ymd'),
+                        qty: $dusRusak,
+                        expiredTgl: null,
+                        dokumenNo: $docNo,
+                        keterangan: "Afkir Dus Rusak dari Rework {$traceOriginText}",
+                        hargaSatuan: 0,
+                        gradeCd: 'R',
+                        statusBatch: 'RELEASED'
                     );
                 }
             }
 
-            // 9. Simpan Header Produksi Rework
-            $totalNilai = round($qtyKw2 * $hppSatuan, 2);
+            // 10. Simpan Header Produksi Rework
             $userId = Auth::user()->user_id ?? 'SYSTEM';
             $headerData = [
                 'produksi_no'           => $docNo,
@@ -4288,9 +4400,9 @@ class ProduksiService
                 'total_wip_qty'         => $qtyKw2,
                 'waste_lengket_qty'     => $qtyLengket,
                 'waste_total_qty'       => $qtyLengket + $qtyRemahan,
-                'hpp_per_kg'            => $hppSatuan,
-                'total_biaya_produksi'  => $totalNilai,
-                'catatan_txt'           => "Sortir Ulang dari {$sourceBarang->barang_nm} (Batch {$batchNo}). Alasan QC: {$alasanQc}." . ($catatan ? " Catatan: {$catatan}" : ""),
+                'hpp_per_kg'            => $hppPerKg,
+                'total_biaya_produksi'  => $nilaiWipMasuk,
+                'catatan_txt'           => "Sortir Ulang {$traceOriginText} ({$qtyRework} " . ($isSourceFg ? 'Karton' : 'Kg') . " -> {$qtyKw2} Kg {$barangKw2->barang_nm}). Alasan QC: {$alasanQc}." . ($catatan ? " Catatan: {$catatan}" : ""),
                 'created_by'            => $userId,
                 'active_st'             => true,
                 'deleted_st'            => false,
@@ -4298,52 +4410,111 @@ class ProduksiService
             ];
             $produksiHdr = DatProduksiHdr::create($headerData);
 
-            // 10. Simpan Detail Produksi: KW 2
+            // 11. Simpan Detail Produksi: Hasil Sortir Layak Olah (KW 2)
             DatProduksiDtl::create([
-                'produksi_id'     => $produksiHdr->produksi_id,
-                'barang_id'       => $barangKw2->barang_id,
-                'jenis_cd'        => 'WIP',
-                'kategori_output' => 'KW2',
-                'qty_hasil'       => $qtyKw2,
-                'satuan_cd'       => 'KG',
-                'qty_kg'          => $qtyKw2,
-                'batch_no'        => $outputBatchNo,
-                'hpp_satuan'      => $hppSatuan,
-                'total_nilai'     => $totalNilai,
-                'keterangan_txt'  => "Hasil Sortir KW 2 dari batch {$batchNo}",
+                'produksi_id'       => $produksiHdr->produksi_id,
+                'barang_id'         => $barangKw2->barang_id,
+                'jenis_cd'          => 'WIP',
+                'kategori_output'   => 'KW2',
+                'grade_cd'          => 'KW2',
+                'qty_hasil'         => $qtyKw2,
+                'satuan_cd'         => 'KG',
+                'qty_kg'            => $qtyKw2,
+                'batch_no'          => $outputBatchNo,
+                'hpp_satuan'        => $hppPerKg,
+                'total_nilai'       => $nilaiWipMasuk,
+                'verif_status'      => 'VERIFIED',
+                'qty_terima_gudang' => $qtyKw2,
+                'keterangan_txt'    => "Hasil Sortir Rework {$traceOriginText}",
             ]);
 
-            // Simpan Detail Produksi: Lengket (jika ada)
-            if ($qtyLengket > 0 && isset($barangLgt)) {
+            // Detail Produksi: Lengket (jika ada)
+            if ($qtyLengket > 0 && $barangLgt) {
                 DatProduksiDtl::create([
-                    'produksi_id'     => $produksiHdr->produksi_id,
-                    'barang_id'       => $barangLgt->barang_id,
-                    'jenis_cd'        => 'WIP',
-                    'kategori_output' => 'LENGKET',
-                    'qty_hasil'       => $qtyLengket,
-                    'satuan_cd'       => 'KG',
-                    'qty_kg'          => $qtyLengket,
-                    'batch_no'        => $outputBatchNo,
-                    'hpp_satuan'      => 0,
-                    'total_nilai'     => 0,
-                    'keterangan_txt'  => "Afkir Lengket dari Sortir Ulang batch {$batchNo}",
+                    'produksi_id'       => $produksiHdr->produksi_id,
+                    'barang_id'         => $barangLgt->barang_id,
+                    'jenis_cd'          => 'WIP',
+                    'kategori_output'   => 'LENGKET',
+                    'grade_cd'          => 'KW2',
+                    'qty_hasil'         => $qtyLengket,
+                    'satuan_cd'         => 'KG',
+                    'qty_kg'            => $qtyLengket,
+                    'batch_no'          => $outputBatchNo,
+                    'hpp_satuan'        => 0,
+                    'total_nilai'       => 0,
+                    'verif_status'      => 'VERIFIED',
+                    'qty_terima_gudang' => $qtyLengket,
+                    'keterangan_txt'    => "Afkir Lengket dari Rework {$traceOriginText}",
                 ]);
             }
 
-            // Simpan Detail Produksi: Remahan (jika ada)
-            if ($qtyRemahan > 0 && isset($barangRmh)) {
+            // Detail Produksi: Remahan (jika ada)
+            if ($qtyRemahan > 0 && $barangRmh) {
                 DatProduksiDtl::create([
-                    'produksi_id'     => $produksiHdr->produksi_id,
-                    'barang_id'       => $barangRmh->barang_id,
-                    'jenis_cd'        => 'WIP',
-                    'kategori_output' => 'REMAHAN',
-                    'qty_hasil'       => $qtyRemahan,
-                    'satuan_cd'       => 'KG',
-                    'qty_kg'          => $qtyRemahan,
-                    'batch_no'        => $outputBatchNo,
-                    'hpp_satuan'      => 0,
-                    'total_nilai'     => 0,
-                    'keterangan_txt'  => "Afkir Remahan dari Sortir Ulang batch {$batchNo}",
+                    'produksi_id'       => $produksiHdr->produksi_id,
+                    'barang_id'         => $barangRmh->barang_id,
+                    'jenis_cd'          => 'WIP',
+                    'kategori_output'   => 'REMAHAN',
+                    'grade_cd'          => 'KW2',
+                    'qty_hasil'         => $qtyRemahan,
+                    'satuan_cd'         => 'KG',
+                    'qty_kg'            => $qtyRemahan,
+                    'batch_no'          => $outputBatchNo,
+                    'hpp_satuan'        => 0,
+                    'total_nilai'       => 0,
+                    'verif_status'      => 'VERIFIED',
+                    'qty_terima_gudang' => $qtyRemahan,
+                    'keterangan_txt'    => "Afkir Remahan dari Rework {$traceOriginText}",
+                ]);
+            }
+
+            // 12. Terbitkan Jurnal Akuntansi Rework (Pemindahan FG -> WIP + Selisih Kerugian Susut/Afkir Rework)
+            if ($totalNilaiSumber > 0) {
+                $akunPersediaan = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_WIP', '1151');
+                $akunKerugian = \App\Models\Keuangan\MstCoa::where('kode_akun', '6110')->value('kode_akun')
+                    ?? \App\Models\Keuangan\MstCoa::where('kode_akun', '5000')->value('kode_akun')
+                    ?? $akunPersediaan;
+
+                $ketJurnal = "Sortir Ulang / Rework {$sourceBarang->barang_nm} (Batch {$batchNo} -> {$outputBatchNo})";
+                $entries = [];
+
+                if ($nilaiWipMasuk > 0) {
+                    $entries[] = [
+                        'kode_akun'  => $akunPersediaan,
+                        'debet'      => $nilaiWipMasuk,
+                        'kredit'     => 0,
+                        'keterangan' => "Masuk Stok Curah Hasil Sortir ({$qtyKw2} Kg @ Rp " . number_format($hppPerKg, 0, ',', '.') . ") - Batch {$outputBatchNo}",
+                    ];
+                }
+
+                if ($kerugianRework > 0) {
+                    $entries[] = [
+                        'kode_akun'  => $akunKerugian,
+                        'debet'      => $kerugianRework,
+                        'kredit'     => 0,
+                        'keterangan' => "Beban Selisih / Afkir Sortir Ulang {$traceOriginText}",
+                    ];
+                }
+
+                $entries[] = [
+                    'kode_akun'  => $akunPersediaan,
+                    'debet'      => 0,
+                    'kredit'     => $totalNilaiSumber,
+                    'keterangan' => "Pengeluaran Stok Sumber Rework ({$qtyRework} " . ($isSourceFg ? 'Karton' : 'Kg') . ") - Batch {$batchNo}",
+                ];
+
+                $jurnal = $this->jurnalService->catatJurnal(
+                    'REWORK_SORTIR',
+                    Carbon::parse($tgl)->format('Y-m-d'),
+                    $docNo,
+                    $produksiHdr->produksi_id,
+                    $ketJurnal,
+                    $entries,
+                    Auth::user()
+                );
+
+                $produksiHdr->update([
+                    'jurnal_id' => $jurnal->jurnal_id,
                 ]);
             }
 

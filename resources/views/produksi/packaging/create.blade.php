@@ -17,15 +17,25 @@
         </a>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <div>
-                <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">
-                    Catat Pengemasan Barang Jadi (Finished Goods)
-                </h1>
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">
+                        Catat Pengemasan Barang Jadi (Finished Goods)
+                    </h1>
+                    <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                        <span class="erp-draft-dot" aria-hidden="true"></span>
+                        <span>Draft Tersimpan</span>
+                    </span>
+                </div>
                 <p style="color: #64748b; font-size: 0.825rem; margin-top: 0.25rem; margin-bottom: 0;">
                     Pencatatan konversi keripik curah (WIP) ke produk kemasan (FG) dan konsumsi fisik bahan kemasan di lantai gudang.
                 </p>
             </div>
         </div>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft pencatatan pengemasan barang jadi sebelumnya dipulihkan secara otomatis.'
+    ])
 
     @if(session('error'))
         <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.25rem; color: #991b1b; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600;">
@@ -2065,5 +2075,59 @@
             matchPackagingBppb();
         }
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/packaging/packaging-create.js') }}?v={{ filemtime(public_path('js/produksi/packaging/packaging-create.js')) }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const formPkg = document.getElementById('formPackagingCreate');
+            if (formPkg) {
+                formPkg.addEventListener('click', function (e) {
+                    if (e.target.closest('button') && window.__activeErpDraftManager) {
+                        setTimeout(() => window.__activeErpDraftManager.scheduleSave(), 80);
+                    }
+                });
+            }
+            if (typeof window.initErpAutoDraft === 'function') {
+                window.initErpAutoDraft({
+                    formId: 'formPackagingCreate',
+                    storageKey: 'erp_mirasa_draft_packaging_create_v1',
+                    excludeNames: ['packaging_bppb_pick'],
+                    skipRestore: {{ ($errors->any() || session('error') || !empty($selectedLaporan)) ? 'true' : 'false' }},
+                    beforeRestore: function (draft) {
+                        const f = draft && draft.fields ? draft.fields : {};
+                        let maxWipIdx = 0;
+                        let maxKemasanIdx = -1;
+                        Object.keys(f).forEach((k) => {
+                            const mw = k.match(/^wip_items\[(\d+)\]/);
+                            if (mw) maxWipIdx = Math.max(maxWipIdx, parseInt(mw[1], 10));
+                            const mk = k.match(/^kemasan_tambahan\[(\d+)\]/);
+                            if (mk) maxKemasanIdx = Math.max(maxKemasanIdx, parseInt(mk[1], 10));
+                        });
+                        if (typeof window.addWipCurahRow === 'function') {
+                            while (document.querySelectorAll('.select-wip-batch').length <= maxWipIdx) {
+                                window.addWipCurahRow();
+                            }
+                        }
+                        if (typeof window.addKemasanTambahanRow === 'function' && maxKemasanIdx >= 0) {
+                            while (document.querySelectorAll('#kemasanTambahanTbody tr').length <= maxKemasanIdx) {
+                                window.addKemasanTambahanRow();
+                            }
+                        }
+                    },
+                    onRestore: function (draft) {
+                        const f = draft && draft.fields ? draft.fields : {};
+                        if (f.shift && typeof window.selectWebShift === 'function') {
+                            window.selectWebShift(f.shift);
+                        }
+                        if (typeof window.recalcCurahTotal === 'function') {
+                            window.recalcCurahTotal();
+                        }
+                        if (typeof matchPackagingBppb === 'function') {
+                            matchPackagingBppb();
+                        }
+                    }
+                });
+            }
+        });
+    </script>
 @endpush

@@ -9,10 +9,11 @@
 @section('content')
 <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
     <div>
-        <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">
+        <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Produksi</div>
+        <h1 style="font-size: 1.625rem; font-weight: 700; color: #0f172a; margin: 0; letter-spacing: -0.025em; line-height: 1.25;">
             Hasil Barang Produksi Pabrik
         </h1>
-        <p style="margin: 0.25rem 0 0 0; font-size: 0.825rem; color: #64748b;">
+        <p style="margin: 0.35rem 0 0 0; font-size: 0.8125rem; color: #64748b; line-height: 1.45;">
             Pencatatan output fisik barang setengah jadi (WIP) hasil olahan &amp; penggorengan, histori pengerjaan shift, dan mutasi kartu stok gudang simpan.
         </p>
     </div>
@@ -66,33 +67,33 @@
          NAVIGASI 3 TAB UTAMA: 1. SEMUA LOKASI PRODUKSI | 2. PT MIRASA FOOD INDUSTRY | 3. CV BAHTERA MANDIRI BERSAMA
          ═════════════════════════════════════════════════════════════ --}}
     <div style="margin-bottom: 1.25rem;">
-        <div style="display: flex; gap: 0.5rem; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #cbd5e1; width: fit-content; flex-wrap: wrap;">
+        <div style="display: inline-flex; gap: 0.25rem; background: #f1f5f9; padding: 0.25rem; border-radius: 8px; border: 1px solid #e2e8f0; flex-wrap: wrap;">
             <a href="{{ route('produksi.index', array_merge(request()->except('pabrik', 'page'), ['pabrik' => 'ALL'])) }}" 
                class="pabrik-tab-btn {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-               style="padding: 0.55rem 1.25rem; font-weight: 800; font-size: 0.85rem; border-radius: 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+               style="padding: 0.45rem 1.05rem; font-size: 0.825rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 <span>1. Semua Lokasi Produksi</span>
-                <span style="font-size: 0.725rem; background: {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'rgba(255,255,255,0.25)' : '#e2e8f0' }}; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">
+                <span style="font-size: 0.7rem; background: {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? '#0f172a' : '#e2e8f0' }}; color: {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? '#ffffff' : '#475569' }}; padding: 0.15rem 0.55rem; border-radius: 9999px; font-weight: 700;">
                     {{ $countTotalAll ?? $totalCount }} Dokumen
                 </span>
             </a>
 
             <a href="{{ route('produksi.index', array_merge(request()->except('pabrik', 'page'), ['pabrik' => 'MFI'])) }}" 
                class="pabrik-tab-btn {{ in_array(($pabrikFilter ?? 'ALL'), ['MFI', 'BARAT']) ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-               style="padding: 0.55rem 1.25rem; font-weight: 800; font-size: 0.85rem; border-radius: 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+               style="padding: 0.45rem 1.05rem; font-size: 0.825rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 <span>2. PT Mirasa Food Industry</span>
-                <span style="font-size: 0.725rem; background: {{ in_array(($pabrikFilter ?? 'ALL'), ['MFI', 'BARAT']) ? 'rgba(255,255,255,0.25)' : '#e2e8f0' }}; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">
+                <span style="font-size: 0.7rem; background: {{ in_array(($pabrikFilter ?? 'ALL'), ['MFI', 'BARAT']) ? '#0f172a' : '#e2e8f0' }}; color: {{ in_array(($pabrikFilter ?? 'ALL'), ['MFI', 'BARAT']) ? '#ffffff' : '#475569' }}; padding: 0.15rem 0.55rem; border-radius: 9999px; font-weight: 700;">
                     {{ $countTotalMfi ?? $countTotalBarat ?? 0 }} Dokumen
                 </span>
             </a>
 
             <a href="{{ route('produksi.index', array_merge(request()->except('pabrik', 'page'), ['pabrik' => 'BMB'])) }}" 
                class="pabrik-tab-btn {{ in_array(($pabrikFilter ?? 'ALL'), ['BMB', 'TIMUR']) ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-               style="padding: 0.55rem 1.25rem; font-weight: 800; font-size: 0.85rem; border-radius: 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+               style="padding: 0.45rem 1.05rem; font-size: 0.825rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 <span>3. CV Bahtera Mandiri Bersama</span>
-                <span style="font-size: 0.725rem; background: {{ in_array(($pabrikFilter ?? 'ALL'), ['BMB', 'TIMUR']) ? 'rgba(255,255,255,0.25)' : '#e2e8f0' }}; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">
+                <span style="font-size: 0.7rem; background: {{ in_array(($pabrikFilter ?? 'ALL'), ['BMB', 'TIMUR']) ? '#0f172a' : '#e2e8f0' }}; color: {{ in_array(($pabrikFilter ?? 'ALL'), ['BMB', 'TIMUR']) ? '#ffffff' : '#475569' }}; padding: 0.15rem 0.55rem; border-radius: 9999px; font-weight: 700;">
                     {{ $countTotalBmb ?? $countTotalTimur ?? 0 }} Dokumen
                 </span>
             </a>

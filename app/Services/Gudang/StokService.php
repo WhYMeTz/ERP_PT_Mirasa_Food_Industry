@@ -34,10 +34,16 @@ class StokService
         string $dokumenNo,
         ?string $keterangan = null,
         float $hargaSatuan = 0,
-        ?string $gradeCd = null
+        ?string $gradeCd = null,
+        string $statusBatch = 'RELEASED'
     ): DatStokBatch {
         if ($qty <= 0) {
             throw new Exception("Kuantitas penambahan stok harus lebih besar dari 0.");
+        }
+
+        $normalizedStatus = strtoupper(trim($statusBatch));
+        if (!in_array($normalizedStatus, ['RELEASED', 'QUARANTINE', 'HOLD'], true)) {
+            $normalizedStatus = 'RELEASED';
         }
 
         if (empty($gradeCd)) {
@@ -69,6 +75,7 @@ class StokService
                 'qty_awal'     => $qty,
                 'harga_satuan' => $hargaSatuan,
                 'sisa_qty'     => $qty,
+                'status_batch' => $normalizedStatus,
             ]);
         } else {
             $stok->qty_awal = (float) $stok->qty_awal + $qty;
@@ -78,6 +85,9 @@ class StokService
             }
             if (!empty($expiredTgl)) {
                 $stok->expired_tgl = $expiredTgl;
+            }
+            if ($normalizedStatus !== 'RELEASED' || empty($stok->status_batch)) {
+                $stok->status_batch = $normalizedStatus;
             }
             $stok->save();
         }

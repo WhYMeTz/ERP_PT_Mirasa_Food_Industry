@@ -659,6 +659,7 @@ class ProduksiController extends Controller
             'output_items'                 => 'nullable|array',
             'output_items.*.barang_id'     => 'nullable|exists:mst_barang,barang_id',
             'output_items.*.jenis_cd'      => 'nullable|string|in:WIP,FG',
+            'output_items.*.grade_cd'      => 'nullable|string|in:RILIS,KW1,KW2,HOLD,AFKIR',
             'output_items.*.qty_hasil'     => 'nullable|numeric|min:0',
             'output_items.*.satuan_cd'     => 'nullable|string|max:50',
             'output_items.*.qty_kg'        => 'nullable|numeric|min:0',
@@ -693,16 +694,214 @@ class ProduksiController extends Controller
     }
 
     /**
+     * Memetakan referensi dokumen Retur Penjualan aktif (CONFIRMED) per barang_id + batch_no
+     * agar operator dapat mencari batch retur berdasarkan No. Retur atau Customer tanpa menghafal nama produk.
+     *
+     * @return array<string, array{retur_no: string, customer_nm: string, alasan_txt: ?string, kondisi_cd: ?string, retur_tgl: ?string}>
+     */
+    protected function getReturBatchReferenceMap(): array
+    {
+        return \App\Services\SidebarBadgeService::getReturBatchReferenceMap();
+    }
+
+    /**
+     * Halaman Daftar Dokumen Sortir Ulang / Rework & Antrean Stok Retur Siap Sortir.
+     */
+    public function reworkIndex(Request $request): View
+    {
+        $search = trim((string) $request->input('search', ''));
+        $gudangId = $request->input('gudang_id');
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $activeTab = $request->input('tab');
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $gudangList = MstGudang::where('deleted_st', false)
+            ->where('active_st', true)
+            ->orderByRaw("CASE WHEN gudang_cd = 'MFI' OR tipe_gudang_cd = 'Pusat' THEN 0 ELSE 1 END")
+            ->orderBy('gudang_nm')
+            ->get();
+
+        $baseQuery = DatProduksiHdr::with(['gudang', 'details.barang.satuanDasar'])
+            ->where('deleted_st', false)
+            ->where(function ($q) {
+                $q->where('lini_produksi', 'LIKE', '%REWORK%')
+                  ->orWhere('batch_wip_no', 'LIKE', 'RWK-%');
+            });
+
+        $kpiQuery = clone $baseQuery;
+        $kpiDocs = $kpiQuery->get();
+
+        if ($search !== '') {
+            $baseQuery->where(function ($q) use ($search) {
+                $q->where('produksi_no', 'ILIKE', "%{$search}%")
+                  ->orWhere('batch_wip_no', 'ILIKE', "%{$search}%")
+                  ->orWhere('catatan_txt', 'ILIKE', "%{$search}%")
+                  ->orWhereHas('details.barang', fn($bq) => $bq->where('barang_nm', 'ILIKE', "%{$search}%"));
+            });
+        }
+        if (!empty($gudangId)) {
+            $baseQuery->where('gudang_id', (int) $gudangId);
+        }
+        if (!empty($dateFrom)) {
+            $baseQuery->whereDate('produksi_tgl', '>=', $dateFrom);
+        }
+        if (!empty($dateTo)) {
+            $baseQuery->whereDate('produksi_tgl', '<=', $dateTo);
+        }
+
+        $reworkDocs = $baseQuery->orderByDesc('produksi_tgl')
+            ->orderByDesc('produksi_id')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        // Hitung sisa stok terkini dari batch RWK-... agar operator tahu mana yang siap dikemas ulang
+        $rwkBatches = $reworkDocs->getCollection()->pluck('batch_wip_no')->filter()->unique()->values()->all();
+        $rwkRemainingMap = [];
+        if (!empty($rwkBatches)) {
+            $rwkRemainingMap = DatStokBatch::whereIn('batch_no', $rwkBatches)
+                ->where('deleted_st', false)
+                ->where('grade_cd', 'KW2')
+                ->where('sisa_qty', '>', 0)
+                ->selectRaw('batch_no, SUM(sisa_qty) as total_sisa')
+                ->groupBy('batch_no')
+                ->pluck('total_sisa', 'batch_no')
+                ->toArray();
+        }
+
+        $returRefMap = $this->getReturBatchReferenceMap();
+
+        $queueQuery = DatStokBatch::with(['barang.satuanDasar', 'barang.jenisBarang', 'gudang'])
+            ->where('deleted_st', false)
+            ->where('sisa_qty', '>', 0)
+            ->when(!empty($gudangId), fn($q) => $q->where('gudang_id', (int) $gudangId));
+
+        $returQueueAll = $queueQuery->orderByDesc('stok_id')
+            ->get()
+            ->filter(function ($batch) use ($returRefMap, $search, $dateFrom, $dateTo) {
+                $gradeCd = strtoupper(trim((string) ($batch->grade_cd ?? '')));
+                $statusBatch = strtoupper(trim((string) ($batch->status_batch ?: 'RELEASED')));
+                $refKey = (int) $batch->barang_id . '|' . trim((string) $batch->batch_no);
+                $returRef = $returRefMap[$refKey] ?? null;
+
+                $isQueueItem = ($gradeCd === 'RETUR' || $statusBatch !== 'RELEASED' || $returRef !== null);
+                if (!$isQueueItem) {
+                    return false;
+                }
+
+                $itemDate = (!empty($returRef['sort_date']) && $returRef['sort_date'] !== '0000-00-00')
+                    ? $returRef['sort_date']
+                    : ($batch->created_at ? $batch->created_at->format('Y-m-d') : null);
+
+                if (!empty($dateFrom) && ($itemDate === null || $itemDate < $dateFrom)) {
+                    return false;
+                }
+                if (!empty($dateTo) && ($itemDate === null || $itemDate > $dateTo)) {
+                    return false;
+                }
+
+                if ($search !== '') {
+                    $needle = mb_strtolower($search);
+                    $haystack = mb_strtolower(implode(' ', array_filter([
+                        $batch->batch_no,
+                        $batch->barang?->barang_nm,
+                        $batch->barang?->barang_cd,
+                        $returRef['retur_no'] ?? null,
+                        $returRef['customer_nm'] ?? null,
+                        $returRef['alasan_txt'] ?? null,
+                    ])));
+                    if (!str_contains($haystack, $needle)) {
+                        return false;
+                    }
+                }
+
+                $batch->retur_ref = $returRef;
+                return true;
+            })
+            ->sortByDesc(function ($batch) {
+                $sortDate = $batch->retur_ref['sort_date'] ?? ($batch->created_at ? $batch->created_at->format('Y-m-d') : '0000-00-00');
+                $returId = str_pad((string) ($batch->retur_ref['retur_id'] ?? 0), 8, '0', STR_PAD_LEFT);
+                $stokId = str_pad((string) $batch->stok_id, 8, '0', STR_PAD_LEFT);
+                return "{$sortDate}|{$returId}|{$stokId}";
+            })
+            ->values();
+
+        if (!in_array($activeTab, ['antrean', 'riwayat'], true)) {
+            $activeTab = $returQueueAll->isNotEmpty() ? 'antrean' : 'riwayat';
+        }
+
+        $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
+        $returQueue = (new \Illuminate\Pagination\LengthAwarePaginator(
+            $returQueueAll->forPage($currentPage, $perPage)->values(),
+            $returQueueAll->count(),
+            $perPage,
+            $currentPage,
+            ['path' => $request->url()]
+        ))->withQueryString();
+
+        $kpi = [
+            'total_docs'     => $kpiDocs->count(),
+            'total_curah_kg' => (float) $kpiDocs->sum('total_wip_qty'),
+            'total_afkir_kg' => (float) $kpiDocs->sum('waste_total_qty'),
+            'queue_count'    => $returQueueAll->count(),
+            'queue_qty'      => (float) $returQueueAll->sum('sisa_qty'),
+        ];
+
+        return view('produksi.rework.index', compact(
+            'reworkDocs',
+            'rwkRemainingMap',
+            'returQueue',
+            'gudangList',
+            'kpi',
+            'search',
+            'gudangId',
+            'dateFrom',
+            'dateTo',
+            'activeTab',
+            'perPage'
+        ));
+    }
+
+    /**
      * Tampilkan formulir lengkap pengerjaan Sortir Ulang / Rework KW 2.
      */
     public function createRework(Request $request): View
     {
         $gudangList = MstGudang::where('deleted_st', false)
             ->where('active_st', true)
+            ->orderByRaw("CASE WHEN gudang_cd = 'MFI' OR tipe_gudang_cd = 'Pusat' THEN 0 ELSE 1 END")
             ->orderBy('gudang_nm')
             ->get();
 
-        return view('produksi.rework.create', compact('gudangList'));
+        $wipTargets = MstBarang::with(['jenisBarang', 'satuanDasar'])
+            ->where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereHas('jenisBarang', function ($q) {
+                $q->where('jenis_barang_cd', 'WIP');
+            })
+            ->whereNotIn('barang_cd', ['WIP-LGT', 'WIP-AFK', 'WIP-RMH', 'WIP-FCC-HLD'])
+            ->orderByRaw("CASE WHEN barang_cd IN ('WIP-ASB', 'WIP-ASW', 'WIP-BRK', 'WIP-FCC') THEN 0 ELSE 1 END")
+            ->orderBy('barang_nm')
+            ->get();
+
+        $defaultGudangId = $request->input('gudang_id')
+            ?: (MstGudang::where('deleted_st', false)
+                ->where('active_st', true)
+                ->orderByRaw("CASE WHEN gudang_cd = 'MFI' THEN 0 WHEN tipe_gudang_cd = 'Pusat' THEN 1 WHEN gudang_cd = 'GDG-FG' THEN 2 ELSE 3 END")
+                ->value('gudang_id') ?? $gudangList->first()?->gudang_id);
+
+        $preselect = [
+            'barang_id' => $request->input('barang_id', ''),
+            'batch_no'  => $request->input('batch_no', ''),
+            'grade_cd'  => $request->input('grade_cd', ''),
+        ];
+
+        $nextReworkNo = $this->codeGenerator->generateProduksiNo(date('Y-m-d'));
+
+        return view('produksi.rework.create', compact('gudangList', 'wipTargets', 'defaultGudangId', 'preselect', 'nextReworkNo'));
     }
 
     /**
@@ -725,22 +924,177 @@ class ProduksiController extends Controller
             $query->where('gudang_id', $gudangId);
         }
 
-        $batches = $query->orderBy('updated_at', 'desc')->get()->map(function ($stok) {
-            $isFg = ($stok->barang?->jenis_barang_id == 4 || str_starts_with($stok->barang?->barang_cd ?? '', 'FG-'));
-            return [
-                'stok_id'      => $stok->stok_id,
-                'gudang_id'    => $stok->gudang_id,
-                'gudang_nm'    => $stok->gudang?->gudang_nm ?? '-',
-                'barang_id'    => $stok->barang_id,
-                'barang_cd'    => $stok->barang?->barang_cd ?? '-',
-                'barang_nm'    => $stok->barang?->barang_nm ?? '-',
-                'batch_no'     => $stok->batch_no,
-                'sisa_qty'     => (float) $stok->sisa_qty,
-                'harga_satuan' => (float) $stok->harga_satuan,
-                'satuan_nm'    => $stok->barang?->satuanDasar?->satuan_nm ?? ($isFg ? 'DUS' : 'KG'),
-                'is_fg'        => $isFg,
+        $excludedWipCodes = ['WIP-LGT', 'WIP-AFK', 'WIP-RMH', 'WIP-FCC-HLD'];
+
+        // 1. Lacak asal bahan WIP aktual dari riwayat Packaging (barang_jadi_id + batch_no -> barang_jadi_id terbaru)
+        $packWipByFgBatch = [];
+        $packWipByFg = [];
+        $recentPacks = \App\Models\Produksi\DatPackagingHdr::with(['details.barang.jenisBarang'])
+            ->where('deleted_st', false)
+            ->where('status_cd', '!=', 'VOID')
+            ->orderByDesc('pack_id')
+            ->get();
+
+        foreach ($recentPacks as $pack) {
+            $fgId = (int) ($pack->barang_jadi_id ?? 0);
+            if ($fgId <= 0) {
+                continue;
+            }
+            $wipDetail = $pack->details
+                ->filter(function ($d) use ($excludedWipCodes) {
+                    $cd = strtoupper((string) ($d->barang?->barang_cd ?? ''));
+                    $jCd = strtoupper((string) ($d->barang?->jenisBarang?->jenis_barang_cd ?? ''));
+                    $kat = strtoupper((string) ($d->kategori_bahan ?? ''));
+                    if (in_array($cd, $excludedWipCodes, true)) {
+                        return false;
+                    }
+                    return $kat === 'WIP' || $jCd === 'WIP' || str_starts_with($cd, 'WIP');
+                })
+                ->sortByDesc('qty_aktual')
+                ->first();
+
+            if (!$wipDetail || empty($wipDetail->barang_id)) {
+                continue;
+            }
+
+            $info = [
+                'wip_id'  => (int) $wipDetail->barang_id,
+                'pack_no' => (string) ($pack->pack_no ?? ''),
             ];
-        });
+            $batchKey = trim((string) ($pack->batch_no ?? ''));
+            if ($batchKey !== '' && !isset($packWipByFgBatch["{$fgId}|{$batchKey}"])) {
+                $packWipByFgBatch["{$fgId}|{$batchKey}"] = $info;
+            }
+            if (!isset($packWipByFg[$fgId])) {
+                $packWipByFg[$fgId] = $info;
+            }
+        }
+
+        // 2. Hitung estimasi berat isi WIP (Kg) per Karton & default item WIP tujuan dari BOM aktif (fallback)
+        $bomWeightsByFgId = [];
+        $bomWipIdByFgId = [];
+        $activeBoms = \App\Models\Produksi\MstBomHdr::with(['details.barangMentah.jenisBarang'])
+            ->where('deleted_st', false)
+            ->where('active_st', true)
+            ->where('batch_ukuran_qty', '>', 0)
+            ->get();
+
+        foreach ($activeBoms as $bom) {
+            $wipDetails = $bom->details->filter(function ($d) {
+                $cd = strtoupper((string) ($d->barangMentah?->barang_cd ?? ''));
+                $jCd = strtoupper((string) ($d->barangMentah?->jenisBarang?->jenis_barang_cd ?? ''));
+                return $jCd === 'WIP' || str_starts_with($cd, 'WIP');
+            });
+            $wipKg = (float) $wipDetails->sum('kebutuhan_qty');
+            $fgIdKey = (int) $bom->barang_jadi_id;
+            $bomWeightsByFgId[$fgIdKey] = $bom->batch_ukuran_qty > 0 ? round($wipKg / (float) $bom->batch_ukuran_qty, 4) : 0;
+            $firstWip = $wipDetails->first(function ($d) use ($excludedWipCodes) {
+                return !in_array(strtoupper((string) ($d->barangMentah?->barang_cd ?? '')), $excludedWipCodes, true);
+            });
+            if ($firstWip && !empty($firstWip->barang_mentah_id)) {
+                $bomWipIdByFgId[$fgIdKey] = (int) $firstWip->barang_mentah_id;
+            }
+        }
+
+        $fallbackWipIds = MstBarang::where('deleted_st', false)
+            ->whereIn('barang_cd', ['WIP-BRK', 'WIP-ASB', 'WIP-FCC'])
+            ->pluck('barang_id', 'barang_cd')
+            ->toArray();
+
+        $returRefMap = $this->getReturBatchReferenceMap();
+
+        $batches = $query
+            ->orderByDesc('stok_id')
+            ->get()
+            ->map(function ($stok) use ($bomWeightsByFgId, $bomWipIdByFgId, $packWipByFgBatch, $packWipByFg, $fallbackWipIds, $returRefMap, $excludedWipCodes) {
+                $jenisCd = strtoupper((string) ($stok->barang?->jenisBarang?->jenis_barang_cd ?? ''));
+                $barangCdUpper = strtoupper((string) ($stok->barang?->barang_cd ?? ''));
+                $barangNmUpper = strtoupper((string) ($stok->barang?->barang_nm ?? ''));
+                $isFg = ($jenisCd === 'FG' || $stok->barang?->jenis_barang_id == 4 || str_starts_with($barangCdUpper, 'FG-'));
+                $gradeCd = strtoupper(trim((string) ($stok->grade_cd ?? '')));
+                $statusBatch = strtoupper(trim((string) ($stok->status_batch ?: 'RELEASED')));
+                $refKey = (int) $stok->barang_id . '|' . trim((string) $stok->batch_no);
+                $returRef = $returRefMap[$refKey] ?? null;
+                $isRetur = ($gradeCd === 'RETUR' || $statusBatch !== 'RELEASED' || $returRef !== null);
+                $estimasiKgPerUnit = $isFg
+                    ? (float) ($bomWeightsByFgId[(int) $stok->barang_id] ?? 0)
+                    : 1.0;
+
+                // Prioritas Rekomendasi Item WIP Tujuan:
+                // 1. Curah WIP non-hold -> dirinya sendiri
+                // 2. Packaging aktual FG + batch_no sama (traceability persis asal kemas)
+                // 3. Riwayat Packaging terakhir untuk produk FG yang sama
+                // 4. BOM aktif produk FG
+                // 5. Fallback kategori nama produk
+                $recReason = null;
+                if (!$isFg) {
+                    if (in_array($barangCdUpper, $excludedWipCodes, true)) {
+                        $defaultWipBarangId = (int) ($fallbackWipIds['WIP-FCC'] ?? $fallbackWipIds['WIP-BRK'] ?? 0);
+                        $recReason = 'Dialihkan ke curah layak olah';
+                    } else {
+                        $defaultWipBarangId = (int) $stok->barang_id;
+                        $recReason = 'Sesuai curah sumber';
+                    }
+                } elseif (!empty($packWipByFgBatch[$refKey])) {
+                    $hit = $packWipByFgBatch[$refKey];
+                    $defaultWipBarangId = (int) $hit['wip_id'];
+                    $recReason = "Asal kemas ({$hit['pack_no']})";
+                } elseif (!empty($packWipByFg[(int) $stok->barang_id])) {
+                    $hit = $packWipByFg[(int) $stok->barang_id];
+                    $defaultWipBarangId = (int) $hit['wip_id'];
+                    $recReason = "Riwayat kemas ({$hit['pack_no']})";
+                } elseif (!empty($bomWipIdByFgId[(int) $stok->barang_id])) {
+                    $defaultWipBarangId = (int) $bomWipIdByFgId[(int) $stok->barang_id];
+                    $recReason = 'Sesuai standar resep BOM';
+                } elseif (str_contains($barangNmUpper, 'EKSPOR') || str_contains($barangNmUpper, 'NAGINDO')) {
+                    $defaultWipBarangId = (int) ($fallbackWipIds['WIP-FCC'] ?? $fallbackWipIds['WIP-BRK'] ?? 0);
+                    $recReason = 'Default curah Ekspor';
+                } elseif (str_contains($barangNmUpper, 'MAKSI')) {
+                    $defaultWipBarangId = (int) ($fallbackWipIds['WIP-BRK'] ?? $fallbackWipIds['WIP-ASB'] ?? 0);
+                    $recReason = 'Default varian MAKSI';
+                } else {
+                    $defaultWipBarangId = (int) ($fallbackWipIds['WIP-BRK'] ?? 0);
+                    $recReason = 'Default curah olah ulang';
+                }
+
+                $sortDate = $returRef['sort_date'] ?? ($stok->created_at ? $stok->created_at->format('Y-m-d') : '0000-00-00');
+                $returIdSort = str_pad((string) ($returRef['retur_id'] ?? 0), 8, '0', STR_PAD_LEFT);
+                $stokIdSort = str_pad((string) $stok->stok_id, 8, '0', STR_PAD_LEFT);
+
+                return [
+                    'stok_id'               => $stok->stok_id,
+                    'gudang_id'             => $stok->gudang_id,
+                    'gudang_nm'             => $stok->gudang?->gudang_nm ?? '-',
+                    'barang_id'             => $stok->barang_id,
+                    'barang_cd'             => $stok->barang?->barang_cd ?? '-',
+                    'barang_nm'             => $stok->barang?->barang_nm ?? '-',
+                    'batch_no'              => $stok->batch_no,
+                    'grade_cd'              => $gradeCd !== '' ? $gradeCd : 'NON-GRADE',
+                    'status_batch'          => $statusBatch,
+                    'is_retur'              => $isRetur,
+                    'retur_no'              => $returRef['retur_no'] ?? null,
+                    'retur_tgl'             => $returRef['retur_tgl'] ?? null,
+                    'customer_nm'           => $returRef['customer_nm'] ?? null,
+                    'alasan_txt'            => $returRef['alasan_txt'] ?? null,
+                    'kondisi_cd'            => $returRef['kondisi_cd'] ?? null,
+                    'expired_tgl'           => $stok->expired_tgl ? $stok->expired_tgl->format('Y-m-d') : null,
+                    'expired_tgl_label'     => $stok->expired_tgl ? $stok->expired_tgl->format('d/m/Y') : '-',
+                    'sisa_qty'              => (float) $stok->sisa_qty,
+                    'harga_satuan'          => (float) $stok->harga_satuan,
+                    'satuan_nm'             => $stok->barang?->satuanDasar?->satuan_nm ?? ($isFg ? 'Karton' : 'KG'),
+                    'is_fg'                 => $isFg,
+                    'estimasi_kg_per_unit'  => $estimasiKgPerUnit,
+                    'default_wip_barang_id' => $defaultWipBarangId ?: null,
+                    'recommendation_reason' => $recReason,
+                    '_sort_key'             => ($isRetur ? '1' : '0') . "|{$sortDate}|{$returIdSort}|{$stokIdSort}",
+                ];
+            })
+            ->sortByDesc('_sort_key')
+            ->map(function ($b) {
+                unset($b['_sort_key']);
+                return $b;
+            })
+            ->values();
 
         return response()->json([
             'success' => true,
@@ -754,26 +1108,40 @@ class ProduksiController extends Controller
     public function storeRework(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'produksi_tgl'   => 'required|date',
-            'gudang_id'      => 'required|exists:mst_gudang,gudang_id',
-            'barang_id'      => 'required|exists:mst_barang,barang_id',
-            'batch_no'       => 'required|string|max:100',
-            'qty_rework'     => 'required|numeric|min:0.01',
-            'qty_kw2'        => 'required|numeric|min:0.01',
-            'qty_lengket'    => 'nullable|numeric|min:0',
-            'qty_remahan'    => 'nullable|numeric|min:0',
-            'dus_dibongkar'  => 'nullable|integer|min:0',
-            'dus_puteran'    => 'nullable|integer|min:0',
-            'dus_rusak'      => 'nullable|integer|min:0',
-            'alasan_qc'      => 'required|string|max:255',
-            'catatan_txt'    => 'nullable|string|max:1000',
+            'produksi_tgl'     => 'required|date',
+            'gudang_id'        => 'required|exists:mst_gudang,gudang_id',
+            'barang_id'        => 'required|exists:mst_barang,barang_id',
+            'batch_no'         => 'required|string|max:100',
+            'source_grade_cd'  => 'nullable|string|max:30',
+            'target_barang_id' => 'required|exists:mst_barang,barang_id',
+            'expired_tgl'      => 'nullable|date',
+            'qty_rework'       => 'required|numeric|min:0.01',
+            'qty_kw2'          => 'required|numeric|min:0.01',
+            'qty_lengket'      => 'nullable|numeric|min:0',
+            'qty_remahan'      => 'nullable|numeric|min:0',
+            'dus_dibongkar'    => 'nullable|integer|min:0',
+            'dus_puteran'      => 'nullable|integer|min:0',
+            'dus_rusak'        => 'nullable|integer|min:0',
+            'alasan_qc'        => 'required|string|max:1000',
+            'catatan_txt'      => 'nullable|string|max:1000',
+        ], [
+            'produksi_tgl.required'     => 'Tanggal pengerjaan sortir wajib diisi.',
+            'gudang_id.required'        => 'Lokasi gudang asal wajib dipilih.',
+            'barang_id.required'        => 'Batch sumber yang akan disortir wajib dipilih.',
+            'batch_no.required'         => 'Nomor batch sumber wajib dipilih.',
+            'target_barang_id.required' => 'Item curah/WIP tujuan hasil sortir wajib dipilih.',
+            'qty_rework.required'       => 'Kuantitas bahan yang disortir wajib diisi lebih dari 0.',
+            'qty_rework.min'            => 'Kuantitas bahan yang disortir minimal 0,01.',
+            'qty_kw2.required'          => 'Kuantitas hasil layak olah (Kg) wajib diisi lebih dari 0.',
+            'qty_kw2.min'               => 'Kuantitas hasil layak olah minimal 0,01 Kg.',
+            'alasan_qc.required'        => 'Alasan penyortiran & QC wajib diisi.',
         ]);
 
         try {
             $produksi = $this->produksiService->storeRework($validated);
 
-            return redirect()->route('produksi.index', ['grade_cd' => 'KW2'])
-                ->with('success', "Sortir Ulang / Rework KW 2 ({$produksi->produksi_no}) berhasil dicatat. Stok KS CURAH SORTIR (KW 2) telah ditambahkan ke gudang.");
+            return redirect()->route('produksi.rework.index', ['tab' => 'riwayat'])
+                ->with('success', "Sortir Ulang / Rework ({$produksi->produksi_no}) berhasil dicatat. Stok curah hasil sortir (batch {$produksi->batch_wip_no}) telah ditambahkan ke gudang dan siap dipakai di Pengemasan Barang Jadi.");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()
@@ -1752,6 +2120,7 @@ class ProduksiController extends Controller
             'output_items.*.qty_kg'     => 'required|numeric|min:0.01',
             'output_items.*.qty_hasil'  => 'nullable|numeric|min:0.01',
             'output_items.*.satuan_cd'  => 'nullable|string|max:30',
+            'output_items.*.grade_cd'   => 'nullable|string|in:RILIS,KW1,KW2,HOLD,AFKIR',
         ], [
             'pakai_id.required' => 'SPK Masak / BPPB dari Gudang belum ditemukan untuk Tanggal, Shift, Lokasi Pabrik, dan Lini ini.',
         ]);

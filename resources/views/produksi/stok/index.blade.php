@@ -13,7 +13,7 @@
     {{-- 1. TOP HEADER SECTION --}}
     <div class="stok-top-header">
         <div>
-            <div class="stok-header-kicker">Produksi &amp; Gudang Jadi</div>
+            <div class="stok-header-kicker">Produksi</div>
             <h1 class="stok-header-title">Stok Hasil Produksi (WIP &amp; Barang Jadi)</h1>
             <p class="stok-header-subtitle">
                 Pantau saldo fisik on-hand olahan setengah jadi (WIP) di area produksi dan barang jadi kemasan (FG) siap jual.
@@ -509,9 +509,14 @@
                                                     <td class="stok-nowrap" style="text-align: center;">
                                                         @php
                                                             $bgUpper = strtoupper(trim((string)$b->grade_cd));
-                                                            $bIsNonGrade = in_array($bgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE']) || !$item->hasGrade();
+                                                            $bIsSpecial = in_array($bgUpper, ['RETUR', 'KW2', 'KW 2', 'REJECT', 'R'], true);
+                                                            $bIsNonGrade = !$bIsSpecial && (in_array($bgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE', '']) || !$item->hasGrade());
                                                         @endphp
-                                                        @if ($bIsNonGrade)
+                                                        @if ($bgUpper === 'RETUR')
+                                                            <span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Retur</span></span>
+                                                        @elseif (in_array($bgUpper, ['KW2', 'KW 2'], true))
+                                                            <span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>KW 2</span></span>
+                                                        @elseif ($bIsNonGrade)
                                                             <span class="stok-pill-badge stok-pill-grade-none"><span class="dot"></span><span>Non-Grade</span></span>
                                                         @elseif ($bgUpper === 'B')
                                                             <span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Grade B</span></span>

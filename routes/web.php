@@ -631,6 +631,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/mobile/match-spk', [ProduksiController::class, 'mobileMatchSpk'])->name('mobile.match-spk')->middleware('role:produksi_create');
         Route::get('/mobile/riwayat', [ProduksiController::class, 'mobileRiwayat'])->name('mobile.riwayat')->middleware('role:produksi_create');
         Route::get('/mobile/check-duplicate', [ProduksiController::class, 'mobileCheckDuplicate'])->name('mobile.check-duplicate')->middleware('role:produksi_create');
+        Route::get('/rework', [ProduksiController::class, 'reworkIndex'])->name('rework.index')->middleware('role:produksi_view,produksi_create');
         Route::get('/rework/create', [ProduksiController::class, 'createRework'])->name('rework.create')->middleware('role:produksi_create');
         Route::get('/ajax-batches-rework', [ProduksiController::class, 'ajaxBatchesRework'])->name('ajax-batches-rework');
         Route::post('/rework', [ProduksiController::class, 'storeRework'])->name('rework.store')->middleware('role:produksi_create');

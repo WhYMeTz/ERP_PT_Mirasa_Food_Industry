@@ -538,6 +538,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('searchFilterForm');
     const searchInput = document.getElementById('soSmartSearchInput');
     const statusSelect = document.getElementById('soStatusFilterSelect');
+    const statusWrap = document.getElementById('soStatusFilterWrap');
+    const tabInput = document.getElementById('soActiveTabInput');
+    const tabBtnMenunggu = document.getElementById('soTabBtnMenunggu');
+    const tabBtnSemua = document.getElementById('soTabBtnSemua');
+    const resetBtn = document.getElementById('btnSoResetFilter');
     const tableRegion = document.getElementById('soTableRegion');
     const totalBadge = document.getElementById('soTotalCountBadge');
 
@@ -553,10 +558,12 @@ document.addEventListener('DOMContentLoaded', function () {
         activeController = new AbortController();
 
         const params = new URLSearchParams();
+        const curTab = tabInput?.value || 'menunggu';
         const q = (searchInput?.value || '').trim();
         const st = statusSelect?.value || '';
+        params.set('tab', curTab);
         if (q) params.set('search', q);
-        if (st) params.set('status', st);
+        if (curTab === 'semua' && st) params.set('status', st);
 
         const baseUrl = form.getAttribute('action') || window.location.pathname;
         const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
@@ -580,6 +587,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (newBadge && totalBadge) {
                     totalBadge.innerHTML = newBadge.innerHTML;
                 }
+                if (resetBtn) {
+                    resetBtn.href = `${baseUrl}?tab=${encodeURIComponent(curTab)}`;
+                }
                 window.history.replaceState({}, '', targetUrl);
             })
             .catch(err => {
@@ -590,6 +600,26 @@ document.addEventListener('DOMContentLoaded', function () {
             .finally(() => {
                 tableRegion.style.opacity = '1';
             });
+    };
+
+    window.switchSoTab = function (tab) {
+        if (!tabInput) return;
+        const nextTab = tab === 'semua' ? 'semua' : 'menunggu';
+        if (tabInput.value === nextTab) return;
+
+        tabInput.value = nextTab;
+        if (tabBtnMenunggu) tabBtnMenunggu.classList.toggle('active', nextTab === 'menunggu');
+        if (tabBtnSemua) tabBtnSemua.classList.toggle('active', nextTab === 'semua');
+
+        if (statusWrap) {
+            statusWrap.style.display = nextTab === 'menunggu' ? 'none' : '';
+        }
+        if (nextTab === 'menunggu' && statusSelect) {
+            statusSelect.value = '';
+        }
+
+        clearTimeout(debounceTimer);
+        runLiveFilter();
     };
 
     if (searchInput) {

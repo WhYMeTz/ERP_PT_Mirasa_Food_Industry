@@ -52,5 +52,13 @@ class DatPakaiRevisiLog extends Model
     {
         return $this->belongsTo(DatPakaiHdr::class, 'pakai_id', 'pakai_id');
     }
+
+    /**
+     * Relasi ke User Pembuat/Verifikator Log
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\User::class, 'created_by', 'id');
+    }
 }
 

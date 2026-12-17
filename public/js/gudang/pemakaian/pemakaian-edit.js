@@ -11,27 +11,98 @@
     let rowIndex = 0;
     let allowFifoOverride = false;
 
+    function showFallbackToast(title, message, type = 'error') {
+        let toast = document.getElementById('pkFallbackToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'pkFallbackToast';
+            toast.setAttribute('role', 'alert');
+            toast.style.cssText = 'position:fixed;top:16px;right:16px;z-index:9999;max-width:380px;padding:12px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;box-shadow:0 10px 25px rgba(15,23,42,0.12);font-size:0.8125rem;line-height:1.45;';
+            document.body.appendChild(toast);
+        }
+        const palette = {
+            error: { border: '#fecaca', bg: '#fef2f2', color: '#991b1b' },
+            warning: { border: '#fde68a', bg: '#fffbeb', color: '#92400e' },
+            info: { border: '#cbd5e1', bg: '#f8fafc', color: '#334155' },
+            success: { border: '#a7f3d0', bg: '#ecfdf5', color: '#065f46' }
+        }[type] || { border: '#fecaca', bg: '#fef2f2', color: '#991b1b' };
+
+        toast.style.borderColor = palette.border;
+        toast.style.background = palette.bg;
+        toast.style.color = palette.color;
+        toast.innerHTML = '';
+
+        const wrapper = document.createElement('div');
+        wrapper.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:10px;';
+
+        const content = document.createElement('div');
+        const titleEl = document.createElement('div');
+        titleEl.style.cssText = 'font-weight:700;margin-bottom:2px;';
+        titleEl.textContent = String(title || 'Informasi');
+        const msgEl = document.createElement('div');
+        msgEl.textContent = String(message || '');
+        content.appendChild(titleEl);
+        content.appendChild(msgEl);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = '\u00D7';
+        closeBtn.setAttribute('aria-label', 'Tutup pemberitahuan');
+        closeBtn.style.cssText = 'background:none;border:none;color:inherit;font-size:1rem;cursor:pointer;line-height:1;padding:0 2px;';
+        closeBtn.onclick = function () { toast.style.display = 'none'; };
+
+        wrapper.appendChild(content);
+        wrapper.appendChild(closeBtn);
+        toast.appendChild(wrapper);
+        toast.style.display = 'block';
+    }
+
     function showPemakaianNotice(message, type = 'error', targetEl = null) {
-        const banner = targetEl || document.getElementById('pemakaianValidationBanner');
-        if (!banner) return;
+        const resolvedType = ['error', 'warning', 'info', 'success'].includes(type) ? type : 'error';
+        const titleMap = {
+            error: 'Validasi Pemakaian Bahan',
+            warning: 'Perhatian Pemakaian Bahan',
+            info: 'Informasi',
+            success: 'Berhasil'
+        };
+
+        if (!targetEl) {
+            const globalBanner = document.getElementById('pemakaianValidationBanner');
+            if (globalBanner) {
+                globalBanner.style.display = 'none';
+                globalBanner.innerHTML = '';
+            }
+            if (typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: resolvedType,
+                    title: titleMap[resolvedType] || 'Informasi',
+                    message: String(message),
+                    duration: resolvedType === 'error' ? 6500 : 4500
+                });
+            } else {
+                showFallbackToast(titleMap[resolvedType] || 'Informasi', String(message), resolvedType);
+            }
+            return;
+        }
+
         const styles = {
             error: { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' },
             warning: { bg: '#fffbeb', border: '#fde68a', color: '#92400e' },
             info: { bg: '#f8fafc', border: '#cbd5e1', color: '#334155' },
             success: { bg: '#ecfdf5', border: '#a7f3d0', color: '#065f46' }
         };
-        const st = styles[type] || styles.error;
-        banner.style.display = 'block';
-        banner.style.background = st.bg;
-        banner.style.border = `1px solid ${st.border}`;
-        banner.style.color = st.color;
-        banner.style.borderRadius = '10px';
-        banner.style.padding = '0.75rem 1rem';
-        banner.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;">
+        const st = styles[resolvedType] || styles.error;
+        targetEl.style.display = 'block';
+        targetEl.style.background = st.bg;
+        targetEl.style.border = `1px solid ${st.border}`;
+        targetEl.style.color = st.color;
+        targetEl.style.borderRadius = '10px';
+        targetEl.style.padding = '0.75rem 1rem';
+        targetEl.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;">
             <span style="font-size:0.825rem;font-weight:600;line-height:1.45;">${String(message).replace(/\n/g, '<br>')}</span>
             <button type="button" onclick="this.closest('[id]').style.display='none'" style="background:none;border:none;color:${st.color};font-size:1.1rem;cursor:pointer;line-height:1;padding:0 2px;">&times;</button>
         </div>`;
-        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function clearPemakaianNotice() {
@@ -93,10 +164,544 @@
         return el ? el.value : '';
     }
 
+    function isPackagingOption(opt) {
+        if (!opt || !opt.value) return false;
+        const valUpper = (opt.value || '').toUpperCase();
+        const groupLabelUpper = (opt.parentElement && opt.parentElement.tagName === 'OPTGROUP' ? opt.parentElement.label : '').toUpperCase();
+        return valUpper.includes('PACKAGING') || valUpper.includes('PENGEMASAN') || valUpper.includes('PACKING')
+            || groupLabelUpper.includes('PENGEMASAN') || groupLabelUpper.includes('FG');
+    }
+
     function isPackagingMode() {
         const tujuanInput = document.getElementById('tujuan_pemakaian');
-        const tujuanUpper = (tujuanInput ? tujuanInput.value : '').toUpperCase();
-        return tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+        if (!tujuanInput) return false;
+        if (tujuanInput.tagName === 'SELECT') {
+            const opt = tujuanInput.options[tujuanInput.selectedIndex];
+            if (opt && opt.value) return isPackagingOption(opt);
+        }
+        const tujuanUpper = (tujuanInput.value || '').toUpperCase();
+        if (tujuanUpper) {
+            return tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+        }
+        return document.getElementById('btnModeFg')?.classList.contains('active') || false;
+    }
+
+    function syncSearchableSelect(selectElOrId) {
+        const selectEl = typeof selectElOrId === 'string'
+            ? document.getElementById(selectElOrId)
+            : selectElOrId;
+        if (selectEl && typeof selectEl._syncCombobox === 'function') {
+            selectEl._syncCombobox();
+        }
+    }
+
+    function closeAllSearchableComboboxes(exceptDropdown = null) {
+        document.querySelectorAll('.pk-combobox-dropdown.is-open').forEach(dd => {
+            if (dd !== exceptDropdown && typeof dd._closeOwner === 'function') {
+                dd._closeOwner(true);
+            }
+        });
+    }
+
+    function initSearchableSelect(selectElOrId, { placeholder = 'Ketik untuk mencari...', minDropdownWidth = 0 } = {}) {
+        const selectEl = typeof selectElOrId === 'string'
+            ? document.getElementById(selectElOrId)
+            : selectElOrId;
+        if (!selectEl || selectEl.tagName !== 'SELECT') return;
+        if (selectEl.dataset.comboboxReady === '1') {
+            syncSearchableSelect(selectEl);
+            return;
+        }
+        selectEl.dataset.comboboxReady = '1';
+
+        const wrap = document.createElement('div');
+        wrap.className = 'pk-combobox-wrap';
+        selectEl.parentNode.insertBefore(wrap, selectEl);
+        wrap.appendChild(selectEl);
+
+        selectEl.classList.add('pk-combobox-native-hidden');
+        selectEl.tabIndex = -1;
+        selectEl.setAttribute('aria-hidden', 'true');
+
+        const defaultOpt = selectEl.querySelector('option[value=""]');
+        const resolvedPlaceholder = (defaultOpt ? defaultOpt.textContent.trim() : '') || placeholder;
+
+        const isRequired = selectEl.required || selectEl.hasAttribute('required');
+        if (isRequired) {
+            selectEl.dataset.wasRequired = '1';
+            selectEl.required = false;
+        }
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'toolbar-input pk-combobox-input';
+        input.placeholder = resolvedPlaceholder;
+        if (isRequired) {
+            input.required = true;
+        }
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+
+        const chevronBtn = document.createElement('button');
+        chevronBtn.type = 'button';
+        chevronBtn.className = 'pk-combobox-chevron';
+        chevronBtn.tabIndex = -1;
+        chevronBtn.setAttribute('aria-label', 'Buka daftar pilihan');
+        chevronBtn.innerHTML = '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>';
+
+        wrap.appendChild(input);
+        wrap.appendChild(chevronBtn);
+
+        const dropdown = document.createElement('div');
+        dropdown.className = 'pk-combobox-dropdown';
+        dropdown.setAttribute('role', 'listbox');
+        document.body.appendChild(dropdown);
+
+        let renderedItems = [];
+        let highlightedIdx = -1;
+
+        function getSelectedText() {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            if (!opt || opt.value === '' || opt.hidden || opt.disabled) return '';
+            return opt.textContent.trim();
+        }
+
+        function syncFromSelect() {
+            const curDefaultOpt = selectEl.querySelector('option[value=""]');
+            const nextPlaceholder = (curDefaultOpt ? curDefaultOpt.textContent.trim() : '') || placeholder;
+            if (nextPlaceholder) {
+                input.placeholder = nextPlaceholder;
+            }
+            if (!dropdown.classList.contains('is-open')) {
+                input.value = getSelectedText();
+            }
+            const hasErr = selectEl.classList.contains('is-invalid') || selectEl.classList.contains('pk-input-error');
+            input.classList.toggle('is-invalid', hasErr);
+            input.classList.toggle('pk-input-error', hasErr);
+            if (dropdown.classList.contains('is-open')) {
+                renderOptions(input.value === getSelectedText() ? '' : input.value);
+            }
+        }
+
+        function positionDropdown() {
+            const rect = input.getBoundingClientRect();
+            const viewportH = window.innerHeight;
+            const viewportW = window.innerWidth;
+            const desiredWidth = Math.max(rect.width, minDropdownWidth || 0);
+            const finalWidth = Math.min(desiredWidth, viewportW - 16);
+            let left = rect.left;
+            if (left + finalWidth > viewportW - 8) {
+                left = Math.max(8, viewportW - finalWidth - 8);
+            }
+
+            dropdown.style.width = finalWidth + 'px';
+            dropdown.style.left = left + 'px';
+
+            const spaceBelow = viewportH - rect.bottom - 8;
+            const spaceAbove = rect.top - 8;
+            const maxH = 280;
+            if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+                const availH = Math.min(maxH, spaceAbove);
+                dropdown.style.maxHeight = availH + 'px';
+                dropdown.style.top = 'auto';
+                dropdown.style.bottom = (viewportH - rect.top + 4) + 'px';
+            } else {
+                const availH = Math.min(maxH, Math.max(140, spaceBelow));
+                dropdown.style.maxHeight = availH + 'px';
+                dropdown.style.bottom = 'auto';
+                dropdown.style.top = (rect.bottom + 4) + 'px';
+            }
+        }
+
+        function highlightAt(idx) {
+            const optionEls = Array.from(dropdown.querySelectorAll('.pk-combobox-option'));
+            optionEls.forEach(el => el.classList.remove('is-highlighted'));
+            if (idx < 0 || idx >= optionEls.length) {
+                highlightedIdx = -1;
+                return;
+            }
+            highlightedIdx = idx;
+            const target = optionEls[idx];
+            target.classList.add('is-highlighted');
+            target.scrollIntoView({ block: 'nearest' });
+        }
+
+        function selectValue(val) {
+            selectEl.value = val;
+            input.value = getSelectedText();
+            selectEl.classList.remove('is-invalid', 'pk-input-error');
+            input.classList.remove('is-invalid', 'pk-input-error');
+            closeDropdown(true);
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function renderOptions(queryText) {
+            const tokens = (queryText || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+            const allOptions = Array.from(selectEl.options);
+            const currentVal = selectEl.value;
+
+            dropdown.innerHTML = '';
+            renderedItems = [];
+            let lastGroupLabel = null;
+
+            allOptions.forEach(opt => {
+                if (opt.hidden || opt.disabled) return;
+                if (opt.value === '' && tokens.length > 0) return;
+
+                const text = opt.textContent.trim();
+                const searchHaystack = (
+                    text + ' ' +
+                    (opt.dataset.nomor || '') + ' ' +
+                    (opt.dataset.nama || '')
+                ).toLowerCase();
+
+                if (tokens.length > 0 && !tokens.every(t => searchHaystack.includes(t))) {
+                    return;
+                }
+
+                const parentGroup = opt.parentElement && opt.parentElement.tagName === 'OPTGROUP'
+                    ? opt.parentElement
+                    : null;
+                if (parentGroup && !parentGroup.hidden && !parentGroup.disabled) {
+                    const gLabel = parentGroup.label || '';
+                    if (gLabel && gLabel !== lastGroupLabel) {
+                        const groupEl = document.createElement('div');
+                        groupEl.className = 'pk-combobox-group-label';
+                        groupEl.textContent = gLabel;
+                        dropdown.appendChild(groupEl);
+                        lastGroupLabel = gLabel;
+                    }
+                }
+
+                const itemEl = document.createElement('div');
+                itemEl.className = 'pk-combobox-option';
+                if (opt.value === '') itemEl.classList.add('is-placeholder');
+                if (opt.value === currentVal && currentVal !== '') itemEl.classList.add('is-selected');
+                itemEl.setAttribute('role', 'option');
+                itemEl.setAttribute('aria-selected', opt.value === currentVal ? 'true' : 'false');
+                itemEl.dataset.value = opt.value;
+                itemEl.textContent = text;
+
+                itemEl.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    selectValue(opt.value);
+                });
+
+                dropdown.appendChild(itemEl);
+                renderedItems.push({ opt, el: itemEl });
+            });
+
+            if (renderedItems.length === 0) {
+                const emptyEl = document.createElement('div');
+                emptyEl.className = 'pk-combobox-empty';
+                emptyEl.textContent = 'Tidak ada data yang cocok.';
+                dropdown.appendChild(emptyEl);
+                highlightedIdx = -1;
+            } else {
+                const selectedIdx = renderedItems.findIndex(x => x.opt.value === currentVal && currentVal !== '');
+                const firstNonPlaceholderIdx = renderedItems.findIndex(x => x.opt.value !== '');
+                const initIdx = selectedIdx >= 0 ? selectedIdx : (firstNonPlaceholderIdx >= 0 ? firstNonPlaceholderIdx : 0);
+                highlightAt(initIdx);
+            }
+        }
+
+        function openDropdown(showAll = false) {
+            closeAllSearchableComboboxes(dropdown);
+            renderOptions(showAll ? '' : input.value);
+            positionDropdown();
+            dropdown.classList.add('is-open');
+            input.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function closeDropdown(restoreText = true) {
+            dropdown.classList.remove('is-open');
+            input.classList.remove('is-open');
+            input.setAttribute('aria-expanded', 'false');
+            highlightedIdx = -1;
+            if (restoreText) {
+                input.value = getSelectedText();
+            }
+        }
+
+        dropdown._closeOwner = closeDropdown;
+        selectEl._syncCombobox = syncFromSelect;
+        selectEl._comboboxInput = input;
+
+        input.addEventListener('focus', () => {
+            openDropdown(true);
+            try { input.select(); } catch (e) {}
+        });
+
+        input.addEventListener('click', () => {
+            if (!dropdown.classList.contains('is-open')) {
+                openDropdown(true);
+                try { input.select(); } catch (e) {}
+            }
+        });
+
+        input.addEventListener('input', () => {
+            if (!dropdown.classList.contains('is-open')) {
+                openDropdown(false);
+            } else {
+                renderOptions(input.value);
+                positionDropdown();
+            }
+        });
+
+        input.addEventListener('keydown', (e) => {
+            const isOpen = dropdown.classList.contains('is-open');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openDropdown(true);
+                } else if (renderedItems.length > 0) {
+                    highlightAt((highlightedIdx + 1) % renderedItems.length);
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openDropdown(true);
+                } else if (renderedItems.length > 0) {
+                    highlightAt((highlightedIdx - 1 + renderedItems.length) % renderedItems.length);
+                }
+            } else if (e.key === 'Enter') {
+                if (isOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (highlightedIdx >= 0 && renderedItems[highlightedIdx]) {
+                        selectValue(renderedItems[highlightedIdx].opt.value);
+                    } else if (renderedItems.length === 1) {
+                        selectValue(renderedItems[0].opt.value);
+                    }
+                }
+            } else if (e.key === 'Escape') {
+                if (isOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeDropdown(true);
+                }
+            } else if (e.key === 'Tab') {
+                closeDropdown(true);
+            }
+        });
+
+        chevronBtn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+        });
+
+        chevronBtn.addEventListener('click', () => {
+            if (dropdown.classList.contains('is-open')) {
+                closeDropdown(true);
+            } else {
+                input.focus();
+                openDropdown(true);
+            }
+        });
+
+        function onDocMouseDown(e) {
+            if (!document.body.contains(selectEl)) {
+                destroyCombobox();
+                return;
+            }
+            if (!wrap.contains(e.target) && !dropdown.contains(e.target)) {
+                if (dropdown.classList.contains('is-open')) {
+                    closeDropdown(true);
+                }
+            }
+        }
+
+        function onWinScroll(e) {
+            if (!document.body.contains(selectEl)) {
+                destroyCombobox();
+                return;
+            }
+            if (dropdown.classList.contains('is-open') && e.target !== dropdown && !dropdown.contains(e.target)) {
+                positionDropdown();
+            }
+        }
+
+        function onWinResize() {
+            if (!document.body.contains(selectEl)) {
+                destroyCombobox();
+                return;
+            }
+            if (dropdown.classList.contains('is-open')) {
+                positionDropdown();
+            }
+        }
+
+        function destroyCombobox() {
+            document.removeEventListener('mousedown', onDocMouseDown);
+            window.removeEventListener('scroll', onWinScroll, true);
+            window.removeEventListener('resize', onWinResize);
+            dropdown.remove();
+            delete selectEl._destroyCombobox;
+        }
+
+        selectEl._destroyCombobox = destroyCombobox;
+
+        document.addEventListener('mousedown', onDocMouseDown);
+        window.addEventListener('scroll', onWinScroll, true);
+        window.addEventListener('resize', onWinResize);
+
+        syncFromSelect();
+    }
+
+    function cleanupTableComboboxes(tbody) {
+        if (!tbody) return;
+        tbody.querySelectorAll('.barang-select').forEach(sel => {
+            if (typeof sel._destroyCombobox === 'function') {
+                sel._destroyCombobox();
+            }
+        });
+    }
+
+    function initRowBarangCombobox(tr) {
+        const barangSelect = tr?.querySelector('.barang-select');
+        if (!barangSelect) return;
+        initSearchableSelect(barangSelect, {
+            placeholder: isPackagingMode() ? '-- Pilih WIP / Kemasan / Bumbu --' : '-- Pilih Bahan Produksi --',
+            minDropdownWidth: 360
+        });
+    }
+
+    function filterTujuanLiniByMode(isPack) {
+        const tujuanSelect = document.getElementById('tujuan_pemakaian');
+        if (!tujuanSelect || tujuanSelect.tagName !== 'SELECT') return;
+
+        const activeMode = isPack ? 'FG' : 'WIP';
+        Array.from(tujuanSelect.querySelectorAll('option')).forEach(opt => {
+            if (!opt.value) {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+            const optMode = (opt.dataset.mode || (isPackagingOption(opt) ? 'FG' : 'WIP')).toUpperCase();
+            const isVisible = optMode === activeMode;
+            opt.hidden = !isVisible;
+            opt.disabled = !isVisible;
+        });
+
+        Array.from(tujuanSelect.querySelectorAll('optgroup')).forEach(group => {
+            const hasVisible = Array.from(group.querySelectorAll('option')).some(o => o.value !== '' && !o.hidden && !o.disabled);
+            group.hidden = !hasVisible;
+            group.disabled = !hasVisible;
+        });
+
+        syncSearchableSelect(tujuanSelect);
+    }
+
+    function syncModeSwitcherUI(isPack) {
+        const btnWip = document.getElementById('btnModeWip');
+        const btnFg = document.getElementById('btnModeFg');
+        if (btnWip) {
+            btnWip.classList.toggle('active', !isPack);
+            btnWip.setAttribute('aria-pressed', !isPack ? 'true' : 'false');
+        }
+        if (btnFg) {
+            btnFg.classList.toggle('active', isPack);
+            btnFg.setAttribute('aria-pressed', isPack ? 'true' : 'false');
+        }
+    }
+
+    function findFirstLiniOption(tujuanSelect, mode) {
+        if (!tujuanSelect) return null;
+        const optgroups = Array.from(tujuanSelect.querySelectorAll('optgroup'));
+        const targetGroup = optgroups.find(group => {
+            const lbl = (group.label || '').toUpperCase();
+            return mode === 'FG'
+                ? (lbl.includes('PENGEMASAN') || lbl.includes('FG'))
+                : lbl.includes('WIP');
+        });
+        if (targetGroup) {
+            const firstOpt = Array.from(targetGroup.querySelectorAll('option')).find(o => o.value !== '');
+            if (firstOpt) return firstOpt;
+        }
+        return Array.from(tujuanSelect.options).find(o => {
+            if (!o.value) return false;
+            return mode === 'FG' ? isPackagingOption(o) : !isPackagingOption(o);
+        }) || null;
+    }
+
+    function setPemakaianMode(mode) {
+        const tujuanSelect = document.getElementById('tujuan_pemakaian');
+        if (tujuanSelect) {
+            const currentlyPack = isPackagingMode();
+            if (mode === 'FG' && !currentlyPack) {
+                const firstFgOpt = findFirstLiniOption(tujuanSelect, 'FG');
+                if (firstFgOpt) {
+                    tujuanSelect.value = firstFgOpt.value;
+                }
+            } else if (mode === 'WIP' && (currentlyPack || !tujuanSelect.value)) {
+                const firstWipOpt = findFirstLiniOption(tujuanSelect, 'WIP');
+                if (firstWipOpt) {
+                    tujuanSelect.value = firstWipOpt.value;
+                }
+            }
+        }
+        updateSidebarInfo();
+    }
+    window.setPemakaianMode = setPemakaianMode;
+
+    function filterBomOptionsByContext({ autoSelectSingle = true } = {}) {
+        const bomSelect = document.getElementById('bom_select') || document.getElementById('bom_id');
+        if (!bomSelect) return;
+
+        const isPack = isPackagingMode();
+        const targetFgId = document.getElementById('target_barang_jadi_id')?.value || '';
+        const options = Array.from(bomSelect.options).filter(opt => opt.value !== '');
+        const hasFgBom = options.some(opt => (opt.dataset.jenisBom || '').toUpperCase() === 'FG');
+        const hasNonFgBom = options.some(opt => (opt.dataset.jenisBom || '').toUpperCase() !== 'FG');
+
+        const visibleOptions = [];
+        options.forEach(opt => {
+            const optBarangJadiId = opt.dataset.barangJadiId || '';
+            const optJenisBom = (opt.dataset.jenisBom || '').toUpperCase();
+            let isVisible = true;
+
+            if (isPack) {
+                if (targetFgId !== '') {
+                    isVisible = (optBarangJadiId === String(targetFgId));
+                } else if (hasFgBom) {
+                    isVisible = (optJenisBom === 'FG');
+                }
+            } else if (hasNonFgBom) {
+                isVisible = (optJenisBom !== 'FG');
+            }
+
+            opt.hidden = !isVisible;
+            opt.disabled = !isVisible;
+            if (isVisible) {
+                visibleOptions.push(opt);
+            }
+        });
+
+        const selectedOpt = bomSelect.options[bomSelect.selectedIndex];
+        if (bomSelect.value && selectedOpt && (selectedOpt.hidden || selectedOpt.disabled)) {
+            bomSelect.value = '';
+        }
+
+        if (isPack && targetFgId !== '' && autoSelectSingle && visibleOptions.length === 1) {
+            bomSelect.value = visibleOptions[0].value;
+        }
+        syncBomTargetUnitLabel();
+        syncSearchableSelect(bomSelect);
+    }
+
+    function syncBomTargetUnitLabel() {
+        const bomSelect = document.getElementById('bom_select') || document.getElementById('bom_id');
+        const unitLabel = document.getElementById('bomTargetUnitLabel');
+        if (!bomSelect || !unitLabel) return;
+
+        const selectedOpt = bomSelect.options[bomSelect.selectedIndex];
+        const unit = (selectedOpt && selectedOpt.value && selectedOpt.dataset.satuanTarget)
+            ? selectedOpt.dataset.satuanTarget
+            : 'Ktn';
+        unitLabel.textContent = unit;
     }
 
     function syncPackagingModeRows(isPack) {
@@ -127,6 +732,7 @@
             if (currentVal && !sel.querySelector(`option[value="${currentVal}"]`)) {
                 sel.value = '';
             }
+            syncSearchableSelect(sel);
         });
     }
 
@@ -149,16 +755,21 @@
         }
 
         const statusBadge = document.getElementById('pemakaianStatusBadge');
+        const bottomTitle = document.querySelector('.pk-bottom-title');
         const targetFgWrap = document.getElementById('targetFgWrapper');
         const targetFgSel = document.getElementById('target_barang_jadi_id');
         if (tujuanInput) {
-            const tujuanUpper = (tujuanInput.value || '').toUpperCase();
-            const isPack = tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+            const isPack = isPackagingMode();
             if (statusBadge) {
                 statusBadge.textContent = isPack ? 'PROSES PACKAGING' : 'PROSES PRODUKSI';
                 statusBadge.style.background = isPack ? '#e0f2fe' : '#fef3c7';
                 statusBadge.style.color = isPack ? '#0369a1' : '#92400e';
                 statusBadge.style.borderColor = isPack ? '#bae6fd' : '#fde68a';
+            }
+            if (bottomTitle) {
+                bottomTitle.textContent = isPack
+                    ? 'Dokumen Pengeluaran Bahan & WIP Pengemasan (FG)'
+                    : 'Dokumen Pengeluaran Bahan Baku Produksi';
             }
             if (targetFgWrap) {
                 targetFgWrap.style.display = isPack ? 'flex' : 'none';
@@ -166,8 +777,12 @@
             if (targetFgSel) {
                 targetFgSel.required = isPack;
                 if (!isPack) targetFgSel.value = '';
+                syncSearchableSelect(targetFgSel);
             }
+            syncModeSwitcherUI(isPack);
+            filterTujuanLiniByMode(isPack);
             syncPackagingModeRows(isPack);
+            filterBomOptionsByContext({ autoSelectSingle: true });
         }
     }
 
@@ -267,6 +882,7 @@
         if (currentVal && !barangSelect.value) {
             onBarangSelect(barangSelect);
         }
+        syncSearchableSelect(barangSelect);
     }
 
     function updateRowNumbers() {
@@ -290,7 +906,8 @@
                             addRow();
                             const newRows = document.querySelectorAll('#itemsBody tr');
                             const lastRow = newRows[newRows.length - 1];
-                            lastRow.querySelector('.barang-select')?.focus();
+                            const barangSel = lastRow?.querySelector('.barang-select');
+                            (barangSel?._comboboxInput || barangSel)?.focus();
                         } else {
                             const nextRow = allRows[currentRowIdx + 1];
                             const targetClass = input.classList.contains('qty-input') ? '.qty-input' : '.harga-input';
@@ -370,6 +987,7 @@
         `;
 
         tbody.appendChild(tr);
+        initRowBarangCombobox(tr);
         attachExcelKeyboardEvents(tr);
         rowIndex++;
         updateRowNumbers();
@@ -386,6 +1004,7 @@
         const stokIdInput = tr.querySelector('.stok-id-input');
 
         barangSelect.value = detail.barang_id;
+        syncSearchableSelect(barangSelect);
         qtyInput.value = parseFloat(detail.qty_keluar);
         hargaInput.value = detail.harga_satuan || 0;
         gradeInput.value = detail.grade_cd || 'A';
@@ -477,7 +1096,9 @@
     function removeRow(btn) {
         const tbody = document.getElementById('itemsBody');
         if (tbody.children.length > 1) {
-            btn.closest('tr').remove();
+            const tr = btn.closest('tr');
+            tr?.querySelector('.barang-select')?._destroyCombobox?.();
+            tr?.remove();
             updateRowNumbers();
             calculateGrandTotal();
         } else {
@@ -487,6 +1108,7 @@
 
     function resetItemsTable() {
         const tbody = document.getElementById('itemsBody');
+        cleanupTableComboboxes(tbody);
         tbody.innerHTML = '';
         rowIndex = 0;
         addRow();
@@ -633,6 +1255,7 @@
         `;
 
         tbody.appendChild(tr);
+        initRowBarangCombobox(tr);
         attachExcelKeyboardEvents(tr);
         rowIndex++;
         updateRowNumbers();
@@ -709,7 +1332,20 @@
                         return;
                     }
 
+                    const selectedBomOpt = bomSelect?.options?.[bomSelect.selectedIndex];
+                    const jenisBom = (selectedBomOpt?.dataset?.jenisBom || '').toUpperCase();
+                    const tujuanInput = document.getElementById('tujuan_pemakaian');
+                    if (tujuanInput && !tujuanInput.value) {
+                        if (jenisBom === 'FG' && typeof setPemakaianMode === 'function') {
+                            setPemakaianMode('FG');
+                        } else {
+                            tujuanInput.value = 'PRODUKSI BERKO';
+                            updateSidebarInfo();
+                        }
+                    }
+
                     const tbody = document.getElementById('itemsBody');
+                    cleanupTableComboboxes(tbody);
                     tbody.innerHTML = '';
                     rowIndex = 0;
 
@@ -1748,8 +2384,48 @@
         if (modal) modal.style.display = 'none';
     }
 
+    function syncFifoOverrideHiddenInput(reason) {
+        const form = document.getElementById('pemakaianForm');
+        if (!form) return;
+        let hidden = document.getElementById('fifo_override_reason');
+        if (!hidden) {
+            hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.id = 'fifo_override_reason';
+            hidden.name = 'fifo_override_reason';
+            form.appendChild(hidden);
+        }
+        hidden.value = reason || '';
+    }
+
     function proceedOverrideFifo() {
         if (isSubmitting) return;
+
+        const reasonInput = document.getElementById('override_reason_input');
+        const reason = reasonInput ? reasonInput.value.trim() : '';
+        if (reasonInput && !reason) {
+            const errEl = document.getElementById('overrideReasonError');
+            if (errEl) {
+                errEl.textContent = 'Harap tuliskan alasan singkat mengapa melompati batch terlama (misal: batch lama rusak / di-karantina).';
+                errEl.style.display = 'block';
+            }
+            reasonInput.focus();
+            return;
+        }
+        const errEl = document.getElementById('overrideReasonError');
+        if (errEl) errEl.style.display = 'none';
+
+        if (reason) {
+            syncFifoOverrideHiddenInput(reason);
+            const catatanInput = document.getElementById('catatan_txt');
+            if (catatanInput) {
+                const prev = catatanInput.value.trim();
+                if (!prev.includes(`[OVERRIDE FIFO: ${reason}]`)) {
+                    catatanInput.value = prev ? `${prev} [OVERRIDE FIFO: ${reason}]` : `[OVERRIDE FIFO: ${reason}]`;
+                }
+            }
+        }
+
         allowFifoOverride = true;
         closeWarningFifoModal();
 
@@ -1796,21 +2472,48 @@
             return false;
         }
 
+        let hasEmptyBarang = false;
         let hasEmptyBatch = false;
         let emptyBatchItemName = '';
         let hasZeroQty = false;
+        let duplicateBatchMsg = '';
+        const seenKeys = new Set();
 
         rows.forEach(r => {
             const barangSelect = r.querySelector('.barang-select');
             const batchSelect = r.querySelector('.batch-select');
+            const gradeInput = r.querySelector('.grade-input');
             const qtyInput = r.querySelector('.qty-input');
             const qty = parseFloat(qtyInput?.value || 0);
 
+            if (!barangSelect || !barangSelect.value) {
+                hasEmptyBarang = true;
+                if (barangSelect) {
+                    barangSelect.classList.add('is-invalid', 'pk-input-error');
+                    if (barangSelect._comboboxInput) {
+                        barangSelect._comboboxInput.classList.add('is-invalid', 'pk-input-error');
+                    }
+                }
+                return;
+            }
+
             if (barangSelect && barangSelect.value) {
+                barangSelect.classList.remove('is-invalid', 'pk-input-error');
+                if (barangSelect._comboboxInput) {
+                    barangSelect._comboboxInput.classList.remove('is-invalid', 'pk-input-error');
+                }
                 const barangNm = barangSelect.selectedOptions[0]?.textContent?.trim() || 'Barang';
                 if (!batchSelect || !batchSelect.value) {
                     hasEmptyBatch = true;
                     emptyBatchItemName = barangNm;
+                } else {
+                    const gradeCd = (gradeInput?.value || 'A').trim().toUpperCase();
+                    const compositeKey = `${barangSelect.value}|${batchSelect.value.trim().toUpperCase()}|${gradeCd}`;
+                    if (seenKeys.has(compositeKey)) {
+                        duplicateBatchMsg = `Terdapat baris duplikat untuk bahan "${barangNm}" (Batch ${batchSelect.value}, Grade ${gradeCd}). Harap gabungkan kuantitas ke satu baris saja.`;
+                    } else {
+                        seenKeys.add(compositeKey);
+                    }
                 }
                 if (qty <= 0) {
                     hasZeroQty = true;
@@ -1818,8 +2521,18 @@
             }
         });
 
+        if (hasEmptyBarang) {
+            showPemakaianNotice('Harap pilih Komponen Bahan pada setiap baris yang tersedia.', 'error');
+            return false;
+        }
+
         if (hasEmptyBatch) {
             showPemakaianNotice(`Bahan "${emptyBatchItemName}" belum memiliki batch yang valid (stok fisik di gudang kosong atau habis terikat draft lain). Harap pilih batch lain yang tersedia atau hapus baris ini terlebih dahulu.`, 'error');
+            return false;
+        }
+
+        if (duplicateBatchMsg) {
+            showPemakaianNotice(duplicateBatchMsg, 'error');
             return false;
         }
 
@@ -2308,6 +3021,9 @@
         }
 
         updateSidebarInfo();
+        initSearchableSelect('tujuan_pemakaian', { placeholder: '-- Pilih Lini Produksi --' });
+        initSearchableSelect('target_barang_jadi_id', { placeholder: '-- Pilih Target Produk FG --' });
+        initSearchableSelect('bom_select', { placeholder: '-- Pilih Formula Resep Standar --', minDropdownWidth: 380 });
         initFloatingWidget();
         initEditPakaiDateNumberSync();
 
@@ -2327,6 +3043,11 @@
 
         document.getElementById('tujuan_pemakaian')?.addEventListener('change', updateSidebarInfo);
         document.getElementById('tujuan_pemakaian')?.addEventListener('input', updateSidebarInfo);
+        document.getElementById('target_barang_jadi_id')?.addEventListener('change', () => {
+            filterBomOptionsByContext({ autoSelectSingle: true });
+        });
+        (document.getElementById('bom_select') || document.getElementById('bom_id'))?.addEventListener('change', syncBomTargetUnitLabel);
+        syncBomTargetUnitLabel();
         document.getElementById('gudang_tujuan_id')?.addEventListener('change', updateSidebarInfo);
         document.getElementById('gudang_id')?.addEventListener('change', onGudangChanged);
 

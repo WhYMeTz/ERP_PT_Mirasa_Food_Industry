@@ -10,6 +10,40 @@
 @php
     $pakaiBadge = $pakai->status_badge;
     $grandQty = (float) $pakai->details->sum('qty_keluar');
+    $fifoOverrideReason = $pakai->fifo_override_reason;
+    $catatanClean = $pakai->catatan_clean;
+    $revisiCount = $pakai->revisiLogs ? $pakai->revisiLogs->count() : 0;
+    $versionNo = (int) ($pakai->version_no ?? 1);
+    $bufferLogs = $pakai->relationLoaded('bufferLogs') ? $pakai->bufferLogs : collect();
+    $relatedDocs = [];
+    if ($pakai->produksi) {
+        $relatedDocs[] = [
+            'jenis'  => 'Tiket Produksi',
+            'no'     => $pakai->produksi->produksi_no,
+            'status' => $pakai->produksi->status_st ?? '-',
+            'url'    => route('produksi.show', $pakai->produksi->produksi_id),
+            'btn'    => 'Lihat Produksi',
+        ];
+    }
+    if ($pakai->produksiTerkait && (!$pakai->produksi || $pakai->produksiTerkait->produksi_id !== $pakai->produksi->produksi_id)) {
+        $relatedDocs[] = [
+            'jenis'  => 'Produksi Terkait',
+            'no'     => $pakai->produksiTerkait->produksi_no,
+            'status' => $pakai->produksiTerkait->status_st ?? '-',
+            'url'    => route('produksi.show', $pakai->produksiTerkait->produksi_id),
+            'btn'    => 'Lihat Produksi',
+        ];
+    }
+    if ($pakai->packaging) {
+        $relatedDocs[] = [
+            'jenis'  => 'Tiket Packaging',
+            'no'     => $pakai->packaging->pack_no,
+            'status' => $pakai->packaging->status_st ?? '-',
+            'url'    => route('produksi.packaging.show', $pakai->packaging->pack_id),
+            'btn'    => 'Lihat Packaging',
+        ];
+    }
+    $relatedDocsCount = count($relatedDocs);
     $formatQty = static function ($qty): string {
         $val = (float) $qty;
         return fmod($val, 1.0) === 0.0
@@ -168,6 +202,22 @@
                 @endif
             </div>
         @endif
+
+        @if($fifoOverrideReason)
+            <div class="pk-alert-banner pk-alert-fifo">
+                <div class="pk-alert-inner">
+                    <div class="pk-alert-icon">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4 class="pk-alert-title">Override FIFO Terdeteksi (Audit Pengambilan Batch)</h4>
+                        <p class="pk-alert-desc">{{ $fifoOverrideReason }}</p>
+                    </div>
+                </div>
+            </div>
+        @endif
     </div>
 
     {{-- 4. KPI METRICS CARDS (4 CLEAN CARDS) --}}
@@ -236,16 +286,44 @@
     {{-- 5. WORKSPACE GRID --}}
     <div class="pk-workspace-grid">
         <div class="pk-main-column">
-            {{-- CARD 1: RINCIAN PENGELUARAN BAHAN --}}
+            {{-- CARD 1: TABBED WORKSPACE (RINCIAN BAHAN / RIWAYAT REVISI / BUFFER RUANG KEMAS / DOKUMEN TERKAIT) --}}
             <div class="pk-card">
-                <div class="pk-card-header">
-                    <h2 class="pk-card-title">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                        </svg>
-                        <span>Rincian Pengeluaran Bahan</span>
-                        <span class="pk-card-subtitle">({{ $pakai->details->count() }} item)</span>
-                    </h2>
+                <div class="pk-tabs-header no-print">
+                    <div class="pk-segmented-tabs" role="tablist" aria-label="Workspace Dokumen Pemakaian Bahan">
+                        <button type="button"
+                                class="pk-tab-btn active"
+                                role="tab"
+                                aria-selected="true"
+                                data-tab-target="items">
+                            <span>Rincian Bahan</span>
+                            <span class="pk-tab-count">{{ $pakai->details->count() }}</span>
+                        </button>
+                        <button type="button"
+                                class="pk-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab-target="revisi">
+                            <span>Riwayat Revisi</span>
+                            <span class="pk-tab-count">{{ $revisiCount }}</span>
+                        </button>
+                        <button type="button"
+                                class="pk-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab-target="buffer">
+                            <span>Buffer Ruang Kemas</span>
+                            <span class="pk-tab-count">{{ $bufferLogs->count() }}</span>
+                        </button>
+                        <button type="button"
+                                class="pk-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab-target="related">
+                            <span>Dokumen Terkait</span>
+                            <span class="pk-tab-count">{{ $relatedDocsCount }}</span>
+                        </button>
+                    </div>
+
                     <span class="pk-card-subtitle">
                         {{ $pakai->gudang?->gudang_nm }}
                         @if($pakai->gudangTujuan)
@@ -254,88 +332,213 @@
                     </span>
                 </div>
 
-                <div class="pk-table-responsive">
-                    <table class="pk-table">
-                        <thead>
-                            <tr>
-                                <th class="col-no">#</th>
-                                <th>Kode Batch &amp; Grade</th>
-                                <th>Kode</th>
-                                <th>Nama Barang</th>
-                                <th>Jenis</th>
-                                <th>Keterangan / SPK</th>
-                                <th class="col-right">Qty Keluar</th>
-                                <th>Satuan</th>
-                                <th class="col-right">Sisa Gudang</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($pakai->details as $index => $dtl)
+                {{-- TAB PANEL 1: RINCIAN BAHAN --}}
+                <div class="pk-tab-panel active" data-tab-panel="items" role="tabpanel">
+                    <div class="pk-table-responsive">
+                        <table class="pk-table">
+                            <thead>
                                 <tr>
-                                    <td class="col-no">{{ $index + 1 }}</td>
-                                    <td>
-                                        <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                                            <span class="pk-batch-pill">{{ $dtl->batch_no }}</span>
-                                            @if(!empty($dtl->grade_cd))
-                                                @php
-                                                    $gradeBadgeClass = ($dtl->grade_cd === 'A') ? 'pk-badge-emerald' : (($dtl->grade_cd === 'B') ? 'pk-badge-amber' : 'pk-badge-rose');
-                                                @endphp
-                                                <span class="pk-badge {{ $gradeBadgeClass }}">
-                                                    Grade {{ $dtl->grade_cd }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                    </td>
-                                    <td class="text-mono" style="color: #475569; font-weight: 600;">
-                                        {{ $dtl->barang?->barang_cd }}
-                                    </td>
-                                    <td style="font-weight: 600; color: #0f172a;">
-                                        {{ $dtl->barang?->barang_nm }}
-                                    </td>
-                                    <td>
-                                        <span class="pk-badge pk-badge-neutral">
-                                            {{ $dtl->barang?->jenisBarang?->jenis_barang_cd ?? '-' }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        {{ $dtl->keterangan_txt ?? $pakai->tujuan_pemakaian }}
-                                    </td>
-                                    <td class="col-right text-mono" style="font-weight: 700; color: #0f172a;">
-                                        {{ number_format((float) $dtl->qty_keluar, 2, ',', '.') }}
-                                    </td>
-                                    <td style="color: #64748b;">
-                                        {{ $dtl->barang?->satuanDasar?->satuan_nm }}
-                                    </td>
-                                    <td class="col-right text-mono" style="font-weight: 600; color: {{ ($dtl->sisa_gudang_qty ?? 0) > 0 ? '#059669' : '#dc2626' }};">
-                                        {{ number_format((float) ($dtl->sisa_gudang_qty ?? 0), 2, ',', '.') }}
-                                        @if (!empty($dtl->batch_no) && isset($dtl->sisa_batch_qty))
-                                            <div style="font-size: 0.7rem; color: #64748b; font-weight: 500;">
-                                                Batch: {{ number_format((float) $dtl->sisa_batch_qty, 2, ',', '.') }}
+                                    <th class="col-no">#</th>
+                                    <th>Kode Batch &amp; Grade</th>
+                                    <th>Kode</th>
+                                    <th>Nama Barang</th>
+                                    <th>Jenis</th>
+                                    <th>Keterangan / SPK</th>
+                                    <th class="col-right">Qty Keluar</th>
+                                    <th>Satuan</th>
+                                    <th class="col-right">Sisa Gudang</th>
+                                    <th class="col-center no-print">Kartu Stok</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($pakai->details as $index => $dtl)
+                                    <tr>
+                                        <td class="col-no">{{ $index + 1 }}</td>
+                                        <td>
+                                            <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                                                <span class="pk-batch-pill">{{ $dtl->batch_no }}</span>
+                                                @if(!empty($dtl->grade_cd))
+                                                    @php
+                                                        $gradeBadgeClass = ($dtl->grade_cd === 'A') ? 'pk-badge-emerald' : (($dtl->grade_cd === 'B') ? 'pk-badge-amber' : 'pk-badge-rose');
+                                                    @endphp
+                                                    <span class="pk-badge {{ $gradeBadgeClass }}">
+                                                        Grade {{ $dtl->grade_cd }}
+                                                    </span>
+                                                @endif
                                             </div>
-                                        @endif
+                                        </td>
+                                        <td class="text-mono" style="color: #475569; font-weight: 600;">
+                                            {{ $dtl->barang?->barang_cd }}
+                                        </td>
+                                        <td style="font-weight: 600; color: #0f172a;">
+                                            {{ $dtl->barang?->barang_nm }}
+                                        </td>
+                                        <td>
+                                            <span class="pk-badge pk-badge-neutral">
+                                                {{ $dtl->barang?->jenisBarang?->jenis_barang_cd ?? '-' }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {{ $dtl->keterangan_txt ?? $pakai->tujuan_pemakaian }}
+                                        </td>
+                                        <td class="col-right text-mono" style="font-weight: 700; color: #0f172a;">
+                                            {{ number_format((float) $dtl->qty_keluar, 2, ',', '.') }}
+                                        </td>
+                                        <td style="color: #64748b;">
+                                            {{ $dtl->barang?->satuanDasar?->satuan_nm }}
+                                        </td>
+                                        <td class="col-right text-mono" style="font-weight: 600; color: {{ ($dtl->sisa_gudang_qty ?? 0) > 0 ? '#059669' : '#dc2626' }};">
+                                            {{ number_format((float) ($dtl->sisa_gudang_qty ?? 0), 2, ',', '.') }}
+                                            @if (!empty($dtl->batch_no) && isset($dtl->sisa_batch_qty))
+                                                <div style="font-size: 0.7rem; color: #64748b; font-weight: 500;">
+                                                    Batch: {{ number_format((float) $dtl->sisa_batch_qty, 2, ',', '.') }}
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td class="col-center no-print">
+                                            <a href="{{ route('gudang.stok.ledger', ['barang_id' => $dtl->barang_id, 'gudang_id' => $pakai->gudang_id, 'search' => $dtl->batch_no]) }}"
+                                               class="pk-ledger-link"
+                                               title="Buka Kartu Stok Buku Besar">
+                                                Kartu Stok &rarr;
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="6" class="col-right" style="padding: 0.85rem 1rem; color: #475569;">
+                                        Total Akumulasi Fisik:
+                                    </td>
+                                    <td class="col-right text-mono" style="color: #0f172a; font-size: 1rem; padding: 0.85rem 0.75rem;">
+                                        {{ number_format($grandQty, 2, ',', '.') }}
+                                    </td>
+                                    <td colspan="3" style="color: #64748b; font-size: 0.775rem;">
+                                        Total Kuantitas Fisik Keluar
                                     </td>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="6" class="col-right" style="padding: 0.85rem 1rem; color: #475569;">
-                                    Total Akumulasi Fisik:
-                                </td>
-                                <td class="col-right text-mono" style="color: #0f172a; font-size: 1rem; padding: 0.85rem 0.75rem;">
-                                    {{ number_format($grandQty, 2, ',', '.') }}
-                                </td>
-                                <td colspan="2" style="color: #64748b; font-size: 0.775rem;">
-                                    Total Kuantitas Fisik Keluar
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- TAB PANEL 2: RIWAYAT REVISI --}}
+                <div class="pk-tab-panel no-print" data-tab-panel="revisi" role="tabpanel">
+                    @include('gudang.pemakaian.partials.revisi-history-content')
+                </div>
+
+                {{-- TAB PANEL 3: BUFFER RUANG KEMAS --}}
+                <div class="pk-tab-panel no-print" data-tab-panel="buffer" role="tabpanel">
+                    @if($bufferLogs->isNotEmpty())
+                        <div class="pk-table-responsive">
+                            <table class="pk-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-no">#</th>
+                                        <th>Tipe Mutasi</th>
+                                        <th>Material Kemasan</th>
+                                        <th class="col-right">Qty Mutasi</th>
+                                        <th class="col-right">Saldo Akhir</th>
+                                        <th>Waktu Pencatatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($bufferLogs as $bIdx => $bLog)
+                                        @php
+                                            $tipeUpper = strtoupper((string) ($bLog->tipe_transaksi ?? ''));
+                                            $tipeClass = in_array($tipeUpper, ['IN_BPPB', 'VOID_IN'], true) ? 'pk-badge-emerald' : 'pk-badge-amber';
+                                        @endphp
+                                        <tr>
+                                            <td class="col-no">{{ $bIdx + 1 }}</td>
+                                            <td>
+                                                <span class="pk-badge {{ $tipeClass }}">
+                                                    {{ $tipeUpper ?: '-' }}
+                                                </span>
+                                            </td>
+                                            <td style="font-weight: 600; color: #0f172a;">
+                                                {{ $bLog->barang?->barang_nm ?? ('Barang #' . $bLog->barang_id) }}
+                                            </td>
+                                            <td class="col-right text-mono" style="font-weight: 700;">
+                                                {{ $formatQty($bLog->qty) }} {{ $bLog->satuan_cd ?? $bLog->barang?->satuanDasar?->satuan_cd ?? '' }}
+                                            </td>
+                                            <td class="col-right text-mono">
+                                                {{ $formatQty($bLog->saldo_akhir) }}
+                                            </td>
+                                            <td class="tabular-nums" style="color: #475569; font-size: 0.775rem;">
+                                                {{ $bLog->created_at ? $bLog->created_at->format('d/m/Y H:i') : ($bLog->transaksi_tgl ? \Carbon\Carbon::parse($bLog->transaksi_tgl)->format('d/m/Y') : '-') }}
+                                                @if($bLog->created_at) WIB @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="pk-empty-compact">
+                            <div class="pk-empty-icon">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="pk-empty-title">Belum ada mutasi buffer ruang kemas</span>
+                                <p class="pk-empty-desc">Log mutasi buffer IN_BPPB / VOID_OUT akan muncul saat BPPB pengemasan diproses.</p>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                {{-- TAB PANEL 4: DOKUMEN TERKAIT --}}
+                <div class="pk-tab-panel no-print" data-tab-panel="related" role="tabpanel">
+                    @if($relatedDocsCount > 0)
+                        <div class="pk-table-responsive">
+                            <table class="pk-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-no">#</th>
+                                        <th>Jenis Dokumen</th>
+                                        <th>Nomor Dokumen</th>
+                                        <th>Status</th>
+                                        <th class="col-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($relatedDocs as $rIdx => $doc)
+                                        <tr>
+                                            <td class="col-no">{{ $rIdx + 1 }}</td>
+                                            <td style="font-weight: 600; color: #0f172a;">{{ $doc['jenis'] }}</td>
+                                            <td>
+                                                <a href="{{ $doc['url'] }}" class="pk-link-code text-mono">{{ $doc['no'] }}</a>
+                                            </td>
+                                            <td>
+                                                <span class="pk-badge pk-badge-neutral">{{ $doc['status'] }}</span>
+                                            </td>
+                                            <td class="col-right">
+                                                <a href="{{ $doc['url'] }}" class="btn-table-sm">
+                                                    <span>{{ $doc['btn'] }}</span>
+                                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="pk-empty-compact">
+                            <div class="pk-empty-icon">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="pk-empty-title">Belum ada dokumen produksi atau packaging terkait</span>
+                                <p class="pk-empty-desc">Dokumen BPPB ini belum tertaut ke Tiket Produksi maupun Tiket Packaging.</p>
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
-
-            {{-- CARD 2: RIWAYAT KOREKSI VERIFIKASI KEUANGAN --}}
-            @include('gudang.pemakaian.partials.card-revisi-history')
 
             {{-- CARD 3: TANDA TANGAN BUKTI PENGELUARAN (BPPB) --}}
             <div class="pk-card">
@@ -424,23 +627,86 @@
                             <span class="pk-side-value">Shift {{ $pakai->shift_cd ?? 'A' }}</span>
                         </div>
                         <div class="pk-side-dl-row">
-                            <span class="pk-side-label">Dibuat Oleh</span>
-                            <span class="pk-side-value pk-side-value-strong">{{ $pakai->creator_name }}</span>
+                            <span class="pk-side-label">Versi Dokumen</span>
+                            <span class="pk-side-value">
+                                @if($revisiCount > 0)
+                                    <span class="pk-badge pk-badge-amber">Revisi {{ $revisiCount }}x (v{{ $versionNo }})</span>
+                                @else
+                                    <span class="pk-badge pk-badge-neutral">Versi Orisinal</span>
+                                @endif
+                            </span>
                         </div>
+                        <div class="pk-side-dl-row">
+                            <span class="pk-side-label">Dibuat Oleh</span>
+                            <span class="pk-side-value pk-side-value-strong">
+                                {{ $pakai->creator_name }}
+                                @if($pakai->created_at)
+                                    <span class="pk-side-meta-sub">{{ $pakai->created_at->format('d/m/Y H:i') }} WIB</span>
+                                @endif
+                            </span>
+                        </div>
+                        @if($pakai->updater_name || $pakai->updated_at)
+                            <div class="pk-side-dl-row">
+                                <span class="pk-side-label">Terakhir Diubah</span>
+                                <span class="pk-side-value">
+                                    {{ $pakai->updater_name ?? '-' }}
+                                    @if($pakai->updated_at)
+                                        <span class="pk-side-meta-sub">{{ $pakai->updated_at->format('d/m/Y H:i') }} WIB</span>
+                                    @endif
+                                </span>
+                            </div>
+                        @endif
+                        @if($pakai->posted_at || $pakai->poster_name)
+                            <div class="pk-side-dl-row">
+                                <span class="pk-side-label">Diposting Oleh</span>
+                                <span class="pk-side-value">
+                                    {{ $pakai->poster_name ?? 'Sistem' }}
+                                    @if($pakai->posted_at)
+                                        <span class="pk-side-meta-sub">{{ $pakai->posted_at->format('d/m/Y H:i') }} WIB</span>
+                                    @endif
+                                </span>
+                            </div>
+                        @endif
                         @if($pakai->produksi)
                             <div class="pk-side-dl-row">
-                                <span class="pk-side-label">Lembar Produksi</span>
+                                <span class="pk-side-label">Tiket Produksi</span>
                                 <span class="pk-side-value">
-                                    <a href="{{ route('produksi.show', $pakai->produksi->produksi_id) }}" class="text-mono" style="color: #059669; font-weight: 700; text-decoration: none;">
-                                        {{ $pakai->produksi->produksi_no }}
+                                    <a href="{{ route('produksi.show', $pakai->produksi->produksi_id) }}" class="pk-side-link">
+                                        {{ $pakai->produksi->produksi_no }} &rarr;
                                     </a>
                                 </span>
                             </div>
                         @endif
-                        @if(!empty($pakai->catatan_txt))
+                        @if($pakai->produksiTerkait && (!$pakai->produksi || $pakai->produksiTerkait->produksi_id !== $pakai->produksi->produksi_id))
+                            <div class="pk-side-dl-row">
+                                <span class="pk-side-label">Produksi Terkait</span>
+                                <span class="pk-side-value">
+                                    <a href="{{ route('produksi.show', $pakai->produksiTerkait->produksi_id) }}" class="pk-side-link">
+                                        {{ $pakai->produksiTerkait->produksi_no }} &rarr;
+                                    </a>
+                                </span>
+                            </div>
+                        @endif
+                        @if($pakai->packaging)
+                            <div class="pk-side-dl-row">
+                                <span class="pk-side-label">Tiket Packaging</span>
+                                <span class="pk-side-value">
+                                    <a href="{{ route('produksi.packaging.show', $pakai->packaging->pack_id) }}" class="pk-side-link">
+                                        {{ $pakai->packaging->pack_no }} &rarr;
+                                    </a>
+                                </span>
+                            </div>
+                        @endif
+                        @if($fifoOverrideReason)
+                            <div class="pk-fifo-note">
+                                <span class="pk-fifo-note-title">Override FIFO</span>
+                                <span class="pk-fifo-note-desc">{{ $fifoOverrideReason }}</span>
+                            </div>
+                        @endif
+                        @if(!empty($catatanClean))
                             <div style="margin-top: 0.35rem; padding-top: 0.45rem; border-top: 1px dashed #e2e8f0;">
                                 <span class="pk-side-label" style="display: block; margin-bottom: 0.2rem;">Catatan</span>
-                                <span style="font-size: 0.785rem; color: #334155; line-height: 1.4;">{{ $pakai->catatan_txt }}</span>
+                                <span style="font-size: 0.785rem; color: #334155; line-height: 1.4;">{{ $catatanClean }}</span>
                             </div>
                         @endif
                     </div>
@@ -453,3 +719,7 @@
     @include('gudang.pemakaian.partials.modal-delete-confirm')
 </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/gudang/pemakaian/pemakaian-show.js') }}?v={{ file_exists(public_path('js/gudang/pemakaian/pemakaian-show.js')) ? filemtime(public_path('js/gudang/pemakaian/pemakaian-show.js')) : time() }}"></script>
+@endpush

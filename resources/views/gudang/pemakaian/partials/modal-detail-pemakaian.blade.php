@@ -22,6 +22,8 @@
                 </svg>
                 <span>Dokumen BPPB: <strong id="pakaiDetailNo" class="mac-po-title-no">-</strong></span>
                 <span id="pakaiDetailStatusBadge" class="mac-po-title-chip">-</span>
+                <span id="pakaiDetailRevisiBadge" class="pk-revisi-chip">Versi Orisinal</span>
+                <span id="pakaiDetailFifoBadge" class="pk-fifo-chip" style="display: none;">Override FIFO</span>
             </div>
 
             <div class="mac-po-actions-right">
@@ -56,6 +58,19 @@
 
             {{-- Content Container --}}
             <div id="pakaiDetailContentBody" style="display: none;">
+
+                {{-- Alert Override FIFO (tampil bila ada) --}}
+                <div id="pakaiDetailFifoAlert" class="pk-fifo-alert" style="display: none;">
+                    <div class="pk-fifo-alert-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <span class="pk-fifo-alert-title">Override FIFO Terdeteksi</span>
+                        <p id="pakaiDetailFifoReason" class="pk-fifo-alert-desc">-</p>
+                    </div>
+                </div>
 
                 {{-- A. 2 KPI Summary Cards --}}
                 <div class="mac-pk-kpi-grid">
@@ -123,14 +138,14 @@
                         </div>
                     </div>
 
-                    {{-- Box 3: Parameter Tanggal & Operator --}}
+                    {{-- Box 3: Parameter Tanggal, Operator & Audit Trail --}}
                     <div class="mac-po-card">
                         <div class="mac-po-card-header">
                             <span class="mac-po-card-label">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                <span>Jadwal Pengeluaran</span>
+                                <span>Jadwal &amp; Jejak Audit</span>
                             </span>
-                            <span class="mac-badge-pill">Logistik</span>
+                            <span class="mac-badge-pill">Audit Trail</span>
                         </div>
                         <div class="mac-po-kv-list">
                             <div class="mac-po-kv-row">
@@ -142,24 +157,37 @@
                                 <span class="mac-po-kv-val" id="pakaiDetailShift">-</span>
                             </div>
                             <div class="mac-po-kv-row">
-                                <span class="mac-po-kv-key">Waktu Input</span>
-                                <span class="mac-po-kv-val" id="pakaiDetailWaktu">-</span>
+                                <span class="mac-po-kv-key">Dibuat Oleh</span>
+                                <span class="mac-po-kv-val pk-audit-val">
+                                    <span id="pakaiDetailCreator">-</span>
+                                    <span id="pakaiDetailWaktu" class="pk-audit-sub">-</span>
+                                </span>
                             </div>
-                            <div class="mac-po-kv-row">
-                                <span class="mac-po-kv-key">Petugas Input</span>
-                                <span class="mac-po-kv-val" id="pakaiDetailCreator">-</span>
+                            <div class="mac-po-kv-row" id="pakaiDetailUpdaterRow" style="display: none;">
+                                <span class="mac-po-kv-key">Diubah Oleh</span>
+                                <span class="mac-po-kv-val pk-audit-val">
+                                    <span id="pakaiDetailUpdater">-</span>
+                                    <span id="pakaiDetailUpdatedAt" class="pk-audit-sub">-</span>
+                                </span>
+                            </div>
+                            <div class="mac-po-kv-row" id="pakaiDetailPosterRow" style="display: none;">
+                                <span class="mac-po-kv-key">Diposting Oleh</span>
+                                <span class="mac-po-kv-val pk-audit-val">
+                                    <span id="pakaiDetailPoster">-</span>
+                                    <span id="pakaiDetailPostedAt" class="pk-audit-sub">-</span>
+                                </span>
                             </div>
                         </div>
                     </div>
 
-                    {{-- Box 4: Status Operasional & Stok Gudang --}}
+                    {{-- Box 4: Status Operasional & Traceability --}}
                     <div class="mac-po-card">
                         <div class="mac-po-card-header">
                             <span class="mac-po-card-label">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                <span>Status Operasional &amp; Stok</span>
+                                <span>Status &amp; Traceability</span>
                             </span>
-                            <span class="mac-badge-pill">Real-Time</span>
+                            <span class="mac-badge-pill">Lintas Modul</span>
                         </div>
                         <div class="mac-po-kv-list">
                             <div class="mac-po-kv-row">
@@ -174,44 +202,102 @@
                                 <span class="mac-po-kv-key">Hasil Produksi</span>
                                 <span class="mac-po-kv-val" id="pakaiDetailProduksiStatus">-</span>
                             </div>
+                            <div class="mac-po-kv-row" id="pakaiDetailProduksiRow" style="display: none;">
+                                <span class="mac-po-kv-key">Tiket Produksi</span>
+                                <span class="mac-po-kv-val">
+                                    <a id="pakaiDetailProduksiLink" href="#" class="pk-trace-link">-</a>
+                                </span>
+                            </div>
+                            <div class="mac-po-kv-row" id="pakaiDetailPackagingRow" style="display: none;">
+                                <span class="mac-po-kv-key">Tiket Packaging</span>
+                                <span class="mac-po-kv-val">
+                                    <a id="pakaiDetailPackagingLink" href="#" class="pk-trace-link">-</a>
+                                </span>
+                            </div>
+                            <div class="mac-po-kv-row" id="pakaiDetailTargetFgRow" style="display: none;">
+                                <span class="mac-po-kv-key">Target FG</span>
+                                <span class="mac-po-kv-val" id="pakaiDetailTargetFgVal">-</span>
+                            </div>
                         </div>
                     </div>
 
                 </div>
 
-                {{-- C. Tabel Rincian Bahan Baku & Alokasi Batch (FIFO) --}}
+                {{-- C. Tabbed Audit & Rincian Bahan Baku (FIFO) --}}
                 <div class="mac-po-table-wrap">
-                    <div class="mac-po-table-header">
-                        <span class="mac-po-card-label">
-                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-                            <span>Rincian Bahan Produksi &amp; Alokasi Batch Fisik</span>
-                        </span>
+                    <div class="pk-popup-tabs-header">
+                        <div class="pk-popup-tabs" role="tablist" aria-label="Rincian dan Riwayat Revisi BPPB">
+                            <button type="button"
+                                    class="pk-popup-tab-btn active"
+                                    role="tab"
+                                    aria-selected="true"
+                                    data-popup-tab="items"
+                                    onclick="switchPakaiPopupTab('items')">
+                                <span>Rincian Bahan</span>
+                                <span id="pakaiPopupTabCountItems" class="pk-popup-tab-count">0</span>
+                            </button>
+                            <button type="button"
+                                    class="pk-popup-tab-btn"
+                                    role="tab"
+                                    aria-selected="false"
+                                    data-popup-tab="revisi"
+                                    onclick="switchPakaiPopupTab('revisi')">
+                                <span>Riwayat Revisi</span>
+                                <span id="pakaiPopupTabCountRevisi" class="pk-popup-tab-count">0</span>
+                            </button>
+                        </div>
                         <span id="pakaiDetailTableBadgeCount" class="mac-badge-pill">0 Item Terdaftar</span>
                     </div>
-                    <div class="mac-po-table-scroll">
-                        <table class="mac-po-table">
-                            <thead>
-                                <tr>
-                                    <th class="col-no">#</th>
-                                    <th>Bahan Produksi</th>
-                                    <th>Kategori</th>
-                                    <th>Alokasi Batch &amp; Grade (FIFO)</th>
-                                    <th>Keterangan / Lini Produksi</th>
-                                    <th class="col-right">Kuantitas Keluar</th>
-                                    <th class="col-center">Satuan</th>
-                                </tr>
-                            </thead>
-                            <tbody id="pakaiDetailItemsTbody">
-                                {{-- Diisi dinamis via JavaScript --}}
-                            </tbody>
-                            <tfoot id="pakaiDetailItemsTfoot" style="display: none;">
-                                <tr>
-                                    <td colspan="5" style="text-align: right; color: #475569; font-size: 0.75rem; text-transform: uppercase;">Total Kuantitas Fisik:</td>
-                                    <td id="pakaiDetailFootQty" style="text-align: right; color: #0f172a; font-variant-numeric: tabular-nums; font-size: 0.95rem;">0,00</td>
-                                    <td id="pakaiDetailFootSatuan" style="text-align: center; color: #64748b; font-size: 0.75rem;">Kg</td>
-                                </tr>
-                            </tfoot>
-                        </table>
+
+                    {{-- Panel 1: Rincian Bahan --}}
+                    <div id="pakaiPopupPaneItems" class="pk-popup-pane active" role="tabpanel">
+                        <div class="mac-po-table-scroll">
+                            <table class="mac-po-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-no">#</th>
+                                        <th>Bahan Produksi</th>
+                                        <th>Batch &amp; Grade (FIFO)</th>
+                                        <th class="col-right col-qty">Qty Keluar</th>
+                                        <th class="col-right col-ledger">Kartu Stok</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pakaiDetailItemsTbody">
+                                    {{-- Diisi dinamis via JavaScript --}}
+                                </tbody>
+                                <tfoot id="pakaiDetailItemsTfoot" style="display: none;">
+                                    <tr>
+                                        <td colspan="3" class="pk-tfoot-label">Total Kuantitas Fisik:</td>
+                                        <td id="pakaiDetailFootQty" class="col-right pk-tfoot-qty">0,00 Kg</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    {{-- Panel 2: Riwayat Revisi --}}
+                    <div id="pakaiPopupPaneRevisi" class="pk-popup-pane" role="tabpanel">
+                        <div id="pakaiPopupRevisiEmpty" class="pk-popup-empty">
+                            <strong>Dokumen masih versi orisinal</strong>
+                            <span>Pengeluaran bahan ini belum pernah mengalami perubahan atau koreksi sejak dicatat.</span>
+                        </div>
+                        <div id="pakaiPopupRevisiTableWrap" class="mac-po-table-scroll" style="display: none;">
+                            <table class="mac-po-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-no">#</th>
+                                        <th>No. Revisi &amp; Waktu</th>
+                                        <th>Pengoreksi</th>
+                                        <th>Kategori</th>
+                                        <th>Catatan &amp; Rincian Perubahan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pakaiPopupRevisiTbody">
+                                    {{-- Diisi dinamis via JavaScript --}}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 

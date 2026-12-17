@@ -7,6 +7,10 @@
 @endpush
 
 @section('content')
+@php
+    $initTujuanUpper = strtoupper((string) old('tujuan_pemakaian', 'PRODUKSI BERKO'));
+    $initIsPack = str_contains($initTujuanUpper, 'PACKAGING') || str_contains($initTujuanUpper, 'PENGEMASAN') || str_contains($initTujuanUpper, 'PACKING');
+@endphp
 <div class="pk-full-container">
     {{-- 1. BREADCRUMB --}}
     <nav class="pk-breadcrumb" aria-label="Breadcrumb">
@@ -30,8 +34,8 @@
                 </a>
                 <h1>Form Pemakaian Bahan (BPPB)</h1>
                 <span class="pk-pill-badge pk-pill-code">{{ $autoNo }}</span>
-                <span id="pemakaianStatusBadge" class="pk-pill-badge" style="background: #fffbeb; color: #b45309; border-color: #fde68a;" title="Stok fisik gudang langsung dipotong saat disimpan">
-                    PROSES PRODUKSI
+                <span id="pemakaianStatusBadge" class="pk-pill-badge" title="Stok fisik gudang langsung dipotong saat disimpan">
+                    {{ $initIsPack ? 'PROSES PACKAGING' : 'PROSES PRODUKSI' }}
                 </span>
             </div>
         </div>
@@ -71,23 +75,7 @@
         </div>
     </div>
 
-    @if ($errors->any())
-        <div role="alert" class="pk-alert-banner">
-            <div class="pk-alert-heading">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                </svg>
-                <span>Mohon periksa kembali formulir berikut:</span>
-            </div>
-            <ul class="pk-alert-list">
-                @foreach ($errors->all() as $err)
-                    <li>{{ $err }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <form action="{{ route('gudang.pemakaian.store') }}" method="POST" id="pemakaianForm">
+    <form action="{{ route('gudang.pemakaian.store') }}" method="POST" id="pemakaianForm" novalidate>
         @csrf
 
         {{-- BADGE STATUS AUTO-SAVE & PULIHKAN DRAFT --}}
@@ -107,6 +95,29 @@
 
         {{-- PANEL TOOLBAR TERPADU (INFO DOKUMEN & RESEP BOM) --}}
         <div class="pk-toolbar-card">
+            {{-- BAR MODE OPERASI (SEGMENTED SWITCHER) --}}
+            <div class="pk-mode-bar" role="group" aria-label="Mode Pemakaian Bahan">
+                <span class="pk-mode-bar-label">Mode Operasi</span>
+                <div class="pk-segmented-control" id="pemakaianModeSwitcher">
+                    <button type="button"
+                            id="btnModeWip"
+                            class="pk-segmented-btn {{ !$initIsPack ? 'active' : '' }}"
+                            data-mode="WIP"
+                            aria-pressed="{{ !$initIsPack ? 'true' : 'false' }}"
+                            onclick="window.setPemakaianMode('WIP')">
+                        Produksi (WIP)
+                    </button>
+                    <button type="button"
+                            id="btnModeFg"
+                            class="pk-segmented-btn {{ $initIsPack ? 'active' : '' }}"
+                            data-mode="FG"
+                            aria-pressed="{{ $initIsPack ? 'true' : 'false' }}"
+                            onclick="window.setPemakaianMode('FG')">
+                        Pengemasan (FG)
+                    </button>
+                </div>
+            </div>
+
             {{-- BARIS 1 (4 KOLOM): NO BPPB, TANGGAL, SHIFT, GUDANG ASAL --}}
             <div class="toolbar-form-grid-4">
                 <div class="toolbar-field-col">
@@ -188,19 +199,19 @@
                             $fgLini = $liniList->filter(fn($l) => !str_contains(strtoupper($l->kategori_lini ?? ''), 'WIP'));
                         @endphp
                         @if($wipLini->isNotEmpty())
-                            <optgroup label="Lini Produksi WIP (Setengah Jadi)">
+                            <optgroup label="Lini Produksi WIP (Setengah Jadi)" data-mode="WIP">
                                 @foreach($wipLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" {{ old('tujuan_pemakaian', 'PRODUKSI BERKO') === $lini->lini_nm ? 'selected' : '' }}>
-                                        {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
+                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" {{ old('tujuan_pemakaian', 'PRODUKSI BERKO') === $lini->lini_nm ? 'selected' : '' }}>
+                                        {{ $lini->lini_nm }}
                                     </option>
                                 @endforeach
                             </optgroup>
                         @endif
                         @if($fgLini->isNotEmpty())
-                            <optgroup label="Lini Pengemasan / FG">
+                            <optgroup label="Lini Pengemasan / FG" data-mode="FG">
                                 @foreach($fgLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" {{ old('tujuan_pemakaian') === $lini->lini_nm ? 'selected' : '' }}>
-                                        {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
+                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" {{ old('tujuan_pemakaian') === $lini->lini_nm ? 'selected' : '' }}>
+                                        {{ $lini->lini_nm }}
                                     </option>
                                 @endforeach
                             </optgroup>
@@ -208,10 +219,6 @@
                     </select>
                 </div>
 
-                @php
-                    $initTujuanUpper = strtoupper((string) old('tujuan_pemakaian', 'PRODUKSI BERKO'));
-                    $initIsPack = str_contains($initTujuanUpper, 'PACKAGING') || str_contains($initTujuanUpper, 'PENGEMASAN') || str_contains($initTujuanUpper, 'PACKING');
-                @endphp
                 <div id="targetFgWrapper" class="toolbar-field-col" style="display: {{ $initIsPack ? 'flex' : 'none' }};">
                     <label for="target_barang_jadi_id" class="toolbar-label">
                         <span>Target Produk FG</span> <span style="color:#dc2626;">*</span>
@@ -240,8 +247,17 @@
                     <select id="bom_select" name="bom_id" class="toolbar-select">
                         <option value="">-- Pilih Formula Resep Standar --</option>
                         @foreach ($bomList as $bom)
-                            <option value="{{ $bom->bom_id }}" data-nomor="{{ $bom->bom_no }}" data-nama="{{ $bom->bom_nm }}" data-batch="{{ (float) $bom->batch_ukuran_qty }}">
-                                [{{ $bom->bom_no }}] {{ $bom->bom_nm }} (Basis: {{ number_format($bom->batch_ukuran_qty, 0, ',', '.') }} Ktn)
+                            @php
+                                $bomTargetUnit = $bom->barangJadi?->satuanDasar?->satuan_nm ?? 'Ktn';
+                            @endphp
+                            <option value="{{ $bom->bom_id }}"
+                                    data-nomor="{{ $bom->bom_no }}"
+                                    data-nama="{{ $bom->bom_nm }}"
+                                    data-batch="{{ (float) $bom->batch_ukuran_qty }}"
+                                    data-barang-jadi-id="{{ $bom->barang_jadi_id ?? '' }}"
+                                    data-jenis-bom="{{ strtoupper((string) ($bom->barangJadi?->jenisBarang?->jenis_barang_cd ?? '')) }}"
+                                    data-satuan-target="{{ $bomTargetUnit }}">
+                                [{{ $bom->bom_no }}] {{ $bom->bom_nm }} (Basis: {{ number_format($bom->batch_ukuran_qty, 0, ',', '.') }} {{ $bomTargetUnit }})
                             </option>
                         @endforeach
                     </select>
@@ -249,7 +265,7 @@
 
                 <div class="pk-bom-target-wrap">
                     <input type="number" id="target_produksi_qty" value="100" min="1" step="1" class="toolbar-input pk-bom-target-input" title="Target Produksi">
-                    <span class="pk-bom-target-unit">Ktn</span>
+                    <span id="bomTargetUnitLabel" class="pk-bom-target-unit">Ktn</span>
                 </div>
 
                 <input type="hidden" id="bom_grade_filter" value="">
@@ -354,7 +370,7 @@
                     </svg>
                 </div>
                 <div>
-                    <strong class="pk-bottom-title">Dokumen Pengeluaran Bahan Baku Produksi</strong>
+                    <strong class="pk-bottom-title">{{ $initIsPack ? 'Dokumen Pengeluaran Bahan & WIP Pengemasan (FG)' : 'Dokumen Pengeluaran Bahan Baku Produksi' }}</strong>
                     <span class="pk-bottom-desc">Stok fisik langsung terpotong saat disimpan &amp; status berubah otomatis setelah laporan produksi diinput.</span>
                 </div>
             </div>

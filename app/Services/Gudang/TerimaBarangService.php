@@ -1160,7 +1160,8 @@ class TerimaBarangService
                         $oldNetto,
                         $terima->terima_no,
                         "Penyesuaian (Rollback Edit) Dokumen Penerimaan {$terima->terima_no}",
-                        $dtl->grade_cd ?? 'A'
+                        $dtl->grade_cd ?? 'A',
+                        false
                     );
 
                     // Kembalikan terima_qty di PO Detail jika terkait PO lama
@@ -1537,7 +1538,8 @@ class TerimaBarangService
                         $dtlNetto,
                         $terima->terima_no,
                         "Pembatalan Dokumen Penerimaan Barang No {$terima->terima_no}",
-                        $dtl->grade_cd ?? 'A'
+                        $dtl->grade_cd ?? 'A',
+                        false
                     );
 
                     // 2. Kembalikan terima_qty di PO Detail jika terkait PO

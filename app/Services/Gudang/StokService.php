@@ -116,7 +116,8 @@ class StokService
         float $qty,
         string $dokumenNo,
         ?string $keterangan = null,
-        ?string $gradeCd = null
+        ?string $gradeCd = null,
+        bool $validateBatchStatus = true
     ): DatStokBatch {
         if ($qty <= 0) {
             throw new Exception("Kuantitas pengurangan stok harus lebih besar dari 0.");
@@ -133,8 +134,25 @@ class StokService
 
         $stok = $query->lockForUpdate()->first();
 
-        $currentQty = $stok ? (float) $stok->sisa_qty : 0;
-        if (!$stok || $currentQty < $qty) {
+        if (!$stok) {
+            $gradeInfo = !empty($gradeCd) ? " (Grade {$gradeCd})" : "";
+            throw new Exception("Batch '{$batchNo}'{$gradeInfo} tidak ditemukan atau sudah dihapus di gudang ini.");
+        }
+
+        if ($validateBatchStatus) {
+            $statusBatch = strtoupper(trim((string) ($stok->status_batch ?? 'RELEASED')));
+            if ($statusBatch !== 'RELEASED') {
+                throw new Exception("Batch '{$batchNo}' berstatus {$statusBatch} dan tidak dapat digunakan untuk pengeluaran stok.");
+            }
+
+            if ($stok->expired_tgl && Carbon::parse($stok->expired_tgl)->lt(Carbon::today())) {
+                $expFmt = Carbon::parse($stok->expired_tgl)->format('d/m/Y');
+                throw new Exception("Batch '{$batchNo}' sudah kadaluarsa (Expired: {$expFmt}) dan tidak dapat digunakan.");
+            }
+        }
+
+        $currentQty = (float) $stok->sisa_qty;
+        if ($currentQty < $qty) {
             $gradeInfo = !empty($gradeCd) ? " (Grade {$gradeCd})" : "";
             throw new Exception("Stok tidak mencukupi untuk Batch '{$batchNo}'{$gradeInfo}. Tersedia: {$currentQty}, Dibutuhkan: {$qty}");
         }

@@ -1007,7 +1007,8 @@ class ReturPembelianService
                     $valItem['retur_qty'],
                     $header->retur_no,
                     $ket,
-                    $gradeCd
+                    $gradeCd,
+                    false
                 );
 
                 // 3. Efek terhadap PO (jika barang berasal dari PO)
@@ -1756,7 +1757,8 @@ class ReturPembelianService
                     $valItem['retur_qty'],
                     $retur->retur_no,
                     $ket,
-                    $gradeCd
+                    $gradeCd,
+                    false
                 );
 
                 if ($poId && !empty($valItem['podtl_id'])) {

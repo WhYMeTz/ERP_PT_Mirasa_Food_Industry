@@ -773,7 +773,8 @@ class AdjustmentService
                         qty: $qtyToDeduct,
                         dokumenNo: $adjNo,
                         keterangan: $ket,
-                        gradeCd: $gradeCd
+                        gradeCd: $gradeCd,
+                        validateBatchStatus: false
                     );
                 } else {
                     $this->stokService->deductStockFifo(
@@ -897,7 +898,8 @@ class AdjustmentService
                         qty: $selisihQty,
                         dokumenNo: $dokVoid,
                         keterangan: "Pembatalan Adjustment Masuk {$header->adj_no}: " . ($reason ?? 'Batal Opname'),
-                        gradeCd: $defaultGrade
+                        gradeCd: $defaultGrade,
+                        validateBatchStatus: false
                     );
                 } elseif ($selisihQty < 0) {
                     // Waktu itu defisit (kurangi stok), sekarang kembalikan stok

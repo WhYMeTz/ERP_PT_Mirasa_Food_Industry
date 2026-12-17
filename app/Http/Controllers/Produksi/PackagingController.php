@@ -1274,15 +1274,24 @@ class PackagingController extends Controller
         }
 
         $hasTargetCol = \Illuminate\Support\Facades\Schema::hasColumn('dat_pakai_hdr', 'target_barang_jadi_id');
+        $fgLiniNames = \App\Models\Gudang\DatPakaiHdr::getNonWipLiniNames();
 
         $query = \App\Models\Gudang\DatPakaiHdr::with(['gudang', 'gudangTujuan', 'targetBarangJadi', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
             ->where('deleted_st', false)
             ->whereIn('status_st', ['DRAFT', 'POSTED'])
             ->whereDate('pakai_tgl', $tanggal)
-            ->where(function ($q) {
+            ->where(function ($q) use ($hasTargetCol, $fgLiniNames) {
                 $q->where('tujuan_pemakaian', 'ILIKE', '%PACKAGING%')
                   ->orWhere('tujuan_pemakaian', 'ILIKE', '%PENGEMASAN%')
                   ->orWhere('tujuan_pemakaian', 'ILIKE', '%PACKING%');
+
+                if ($hasTargetCol) {
+                    $q->orWhereNotNull('target_barang_jadi_id');
+                }
+
+                if (!empty($fgLiniNames)) {
+                    $q->orWhereIn(\Illuminate\Support\Facades\DB::raw('UPPER(TRIM(tujuan_pemakaian))'), $fgLiniNames);
+                }
             })
             ->where(function ($q) {
                 $q->whereNull('catatan_txt')

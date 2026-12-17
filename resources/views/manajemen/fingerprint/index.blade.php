@@ -39,15 +39,17 @@
            href="{{ route('manajemen.fingerprint.export', ['q' => request('q'), 'dari' => $dari, 'sampai' => $sampai, 'belum_pulang' => $belumPulang ? 1 : null]) }}"
            title="Unduh data yang sedang tampil (sesuai filter), semua halaman">
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4 4m0 0l4-4m-4 4V4"/></svg>
-            Export Excel</a>
-
-        <button type="button" class="fp-btn fp-btn-emerald" onclick="fpOpenManual()">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Tambah Manual</button>
+            Export Excel
+        </a>
 
         <button type="button" class="fp-btn fp-btn-primary" onclick="fpOpenModal()">
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
             Impor Data Finger Print
+        </button>
+
+        <button type="button" class="fp-btn fp-btn-emerald" onclick="fpOpenManual()">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Tambah Manual
         </button>
     </div>
 </div>

@@ -36,6 +36,16 @@ class DatPackagingMaterialBufferLog extends Model
         return $this->belongsTo(MstBarang::class, 'barang_id', 'barang_id');
     }
 
+    public function pakai(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Gudang\DatPakaiHdr::class, 'pakai_id', 'pakai_id');
+    }
+
+    public function packaging(): BelongsTo
+    {
+        return $this->belongsTo(DatPackagingHdr::class, 'pack_id', 'pack_id');
+    }
+
     public static function currentSaldo(int $barangId): float
     {
         if (!\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {

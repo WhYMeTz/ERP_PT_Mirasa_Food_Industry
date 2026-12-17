@@ -8,15 +8,21 @@
 
 @section('content')
 @php
+    $isDailyScope = !empty($is_daily_scope);
     $packagingBranches = $packagingBranches ?? ($packaging_branches ?? []);
     $tglCarbon = \Carbon\Carbon::parse($produksi->produksi_tgl)->locale('id');
-    $shiftUpper = strtoupper($produksi->shift_cd ?? 'A');
+    $shiftDisplay = $isDailyScope ? ($daily_shift_label ?? 'A') : ($produksi->shift_cd ?? 'A');
+    $shiftUpper = strtoupper($shiftDisplay);
     $isShiftB = str_contains($shiftUpper, 'B') && !str_contains($shiftUpper, 'A');
-    $liniUpper = strtoupper($produksi->lini_produksi ?? 'REGULER');
+    $liniDisplayTerpadu = $isDailyScope ? ($daily_lini_label ?? 'Produksi Reguler') : ($produksi->lini_produksi ?? 'REGULER');
+    $liniUpper = strtoupper($liniDisplayTerpadu);
     $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'INDOFOOD');
     $pabrikCd = strtoupper(trim((string)$produksi->lokasi_pabrik));
     $isBmb = in_array($pabrikCd, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
     $pabrikNm = $isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry';
+    $docTitleBadge = $isDailyScope
+        ? ('Gabungan Harian (' . ($daily_scope_docs_count ?? count($sibling_spks ?? [])) . ' SPK)')
+        : $produksi->produksi_no;
 @endphp
 
 <div class="terpadu-container">
@@ -32,7 +38,7 @@
             </div>
             <div style="text-align: right;">
                 <strong style="font-size: 0.95rem; color: #0f172a; display: block; text-transform: uppercase;">Lembar Rincian HPP Terpadu (Produksi &amp; Pengemasan)</strong>
-                <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700;">No. Dokumen: {{ $produksi->produksi_no }}</span>
+                <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700;">No. Dokumen: {{ $docTitleBadge }}</span>
             </div>
         </div>
     </div>
@@ -40,7 +46,7 @@
     {{-- BARIS NAVIGASI & AKSI --}}
     <div class="terpadu-nav-row no-print">
         <div>
-            <a href="{{ route('produksi.rekap', ['tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month]) }}" class="btn-terpadu-back">
+            <a href="{{ route('produksi.rekap', ['tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month, 'pabrik' => $isBmb ? 'BMB' : 'MFI']) }}" class="btn-terpadu-back">
                 <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                 <span>Kembali ke Buku Rekap Bulanan</span>
             </a>
@@ -48,7 +54,7 @@
         <div class="terpadu-actions-group">
             <a href="{{ route('produksi.hpp.show', $produksi->produksi_id) }}" class="btn-terpadu-print" style="text-decoration: none;">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                <span>Lembar HPP Produksi</span>
+                <span>{{ $isDailyScope ? 'Lembar HPP Utama' : 'Lembar HPP Produksi' }}</span>
             </a>
             <button type="button" onclick="window.print()" class="btn-terpadu-print">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
@@ -62,14 +68,14 @@
         <div class="terpadu-identity-main">
             <div>
                 <h1 class="terpadu-spk-title" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                    <span>{{ $produksi->produksi_no }}</span>
+                    <span>{{ $docTitleBadge }}</span>
                     @if($isBmb)
                         <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">CV Bahtera Mandiri Bersama (BMB)</span>
                     @else
                         <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">PT Mirasa Food Industry (MFI)</span>
                     @endif
-                    <span class="terpadu-badge {{ $isShiftB ? 'badge-shift-b' : 'badge-shift-a' }}">Shift {{ $produksi->shift_cd }}</span>
-                    <span class="terpadu-badge {{ $isIfm ? 'badge-lini-ifm' : 'badge-lini-manual' }}">{{ $produksi->lini_produksi }}</span>
+                    <span class="terpadu-badge {{ $isShiftB ? 'badge-shift-b' : 'badge-shift-a' }}">Shift {{ $shiftDisplay }}</span>
+                    <span class="terpadu-badge {{ $isIfm ? 'badge-lini-ifm' : 'badge-lini-manual' }}">{{ $liniDisplayTerpadu }}</span>
                 </h1>
                 <div class="terpadu-meta-row">
                     <span class="terpadu-meta-item">
@@ -79,10 +85,12 @@
                     <span class="terpadu-meta-item">
                         <strong>Gudang Asal:</strong> {{ $produksi->gudang?->gudang_nm ?? ($isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry') }}
                     </span>
-                    <span class="terpadu-meta-divider">&bull;</span>
-                    <span class="terpadu-meta-item">
-                        <strong>Nomor Batch WIP:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $produksi->batch_wip_no ?: 'BELUM TERBIT' }}</code>
-                    </span>
+                    @if(!$isDailyScope)
+                        <span class="terpadu-meta-divider">&bull;</span>
+                        <span class="terpadu-meta-item">
+                            <strong>Nomor Batch WIP:</strong> <code style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $produksi->batch_wip_no ?: 'BELUM TERBIT' }}</code>
+                        </span>
+                    @endif
                     @if($produksi->operator_nama)
                         <span class="terpadu-meta-divider">&bull;</span>
                         <span class="terpadu-meta-item">
@@ -121,6 +129,59 @@
                     </span>
                 </div>
                 <div class="terpadu-switcher-grid">
+                    {{-- KARTU GABUNGAN KESELURUHAN HARI INI (SEMUA SPK) --}}
+                    @php
+                        $primaryIdForDaily = $sibling_spks[0]['produksi_id'] ?? $produksi->produksi_id;
+                        $dailyEntityBadge = $isBmb ? 'BMB' : 'MFI';
+                    @endphp
+                    @if($isDailyScope)
+                        <div class="terpadu-switch-card active {{ $isBmb ? 'card-bmb' : 'card-mfi' }}">
+                            <div class="switch-card-top">
+                                <div class="switch-card-title">
+                                    <span class="switch-card-badge {{ $isBmb ? 'badge-bmb' : 'badge-mfi' }}">{{ $dailyEntityBadge }}</span>
+                                    <strong>Semua Lini &amp; Shift ({{ count($sibling_spks) }} SPK)</strong>
+                                </div>
+                                <span class="switch-card-active-label">Sedang Dilihat</span>
+                            </div>
+                            <div class="switch-card-meta">
+                                <span class="switch-card-spk">Gabungan Harian</span>
+                                <span class="meta-sep">&bull;</span>
+                                <span>{{ number_format($daily_wip_total ?? $total_wip_kg_produced, 0, ',', '.') }} kg WIP</span>
+                                <span class="meta-sep">&bull;</span>
+                                <span class="switch-card-hpp">
+                                    @if(($daily_avg_hpp_per_kg ?? 0) > 0)
+                                        Rp {{ number_format($daily_avg_hpp_per_kg, 0, ',', '.') }}/kg
+                                    @else
+                                        <span style="font-size: 0.72rem; color: #b45309; font-weight: 700;">Belum Final</span>
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                    @else
+                        <a href="{{ route('produksi.hpp.terpadu', ['id' => $primaryIdForDaily, 'scope' => 'harian']) }}" class="terpadu-switch-card {{ $isBmb ? 'card-bmb' : 'card-mfi' }}" title="Lihat gabungan keseluruhan HPP terpadu pada tanggal ini">
+                            <div class="switch-card-top">
+                                <div class="switch-card-title">
+                                    <span class="switch-card-badge {{ $isBmb ? 'badge-bmb' : 'badge-mfi' }}">{{ $dailyEntityBadge }}</span>
+                                    <strong>Semua Lini &amp; Shift ({{ count($sibling_spks) }} SPK)</strong>
+                                </div>
+                                <span class="switch-card-hint">Lihat Gabungan &rarr;</span>
+                            </div>
+                            <div class="switch-card-meta">
+                                <span class="switch-card-spk">Gabungan Harian</span>
+                                <span class="meta-sep">&bull;</span>
+                                <span>{{ number_format($daily_wip_total ?? 0, 0, ',', '.') }} kg WIP</span>
+                                <span class="meta-sep">&bull;</span>
+                                <span class="switch-card-hpp">
+                                    @if(($daily_avg_hpp_per_kg ?? 0) > 0)
+                                        Rp {{ number_format($daily_avg_hpp_per_kg, 0, ',', '.') }}/kg
+                                    @else
+                                        <span style="font-size: 0.72rem; color: #b45309; font-weight: 700;">Belum Final</span>
+                                    @endif
+                                </span>
+                            </div>
+                        </a>
+                    @endif
+
                     @foreach($sibling_spks as $sib)
                         @php
                             $isSibBmb = ($sib['lokasi_pabrik'] ?? '') === 'BMB';
@@ -140,9 +201,10 @@
                                     <span>{{ number_format($sib['total_wip_qty'] ?? 0, 0, ',', '.') }} kg WIP</span>
                                     <span class="meta-sep">&bull;</span>
                                     <span class="switch-card-hpp">
-                                        Rp {{ number_format($sib['hpp_per_kg'], 0, ',', '.') }}/kg
-                                        @if(!($sib['is_hpp_final'] ?? false))
-                                            <span style="font-size: 0.72rem; color: #b45309; font-weight: 600;">(Estimasi)</span>
+                                        @if($sib['is_hpp_final'] ?? false)
+                                            Rp {{ number_format($sib['hpp_per_kg'], 0, ',', '.') }}/kg
+                                        @else
+                                            <span style="font-size: 0.72rem; color: #b45309; font-weight: 700;">Belum Dihitung HPP</span>
                                         @endif
                                     </span>
                                 </div>
@@ -162,9 +224,10 @@
                                     <span>{{ number_format($sib['total_wip_qty'] ?? 0, 0, ',', '.') }} kg WIP</span>
                                     <span class="meta-sep">&bull;</span>
                                     <span class="switch-card-hpp">
-                                        Rp {{ number_format($sib['hpp_per_kg'], 0, ',', '.') }}/kg
-                                        @if(!($sib['is_hpp_final'] ?? false))
-                                            <span style="font-size: 0.72rem; color: #b45309; font-weight: 600;">(Estimasi)</span>
+                                        @if($sib['is_hpp_final'] ?? false)
+                                            Rp {{ number_format($sib['hpp_per_kg'], 0, ',', '.') }}/kg
+                                        @else
+                                            <span style="font-size: 0.72rem; color: #b45309; font-weight: 700;">Belum Dihitung HPP</span>
                                         @endif
                                     </span>
                                 </div>
@@ -245,7 +308,11 @@
                 <span class="terpadu-sheet-badge badge-phase-1">Tahap 1</span>
                 <span>Biaya Produksi</span>
             </div>
-            @if($produksi->pemakaianBahan)
+            @if(!empty($bppb_numbers))
+                <span style="font-size: 0.75rem; color: #475569; font-weight: 600;">
+                    BPPB Gudang: <strong style="font-family: monospace; color: #0f172a;">#{{ implode(', #', $bppb_numbers) }}</strong>
+                </span>
+            @elseif($produksi->pemakaianBahan)
                 <span style="font-size: 0.75rem; color: #475569; font-weight: 600;">
                     BPPB Gudang: <strong style="font-family: monospace; color: #0f172a;">#{{ $produksi->pemakaianBahan->pakai_no }}</strong>
                 </span>
@@ -351,7 +418,12 @@
                         <tr>
                             <td>
                                 <strong style="color: #0f172a;">{{ $outItem['barang_nm'] }}</strong>
-                                <span style="font-size: 0.7rem; color: #64748b; display: block; text-transform: capitalize;">Kategori: {{ $outItem['kategori_output'] }}</span>
+                                <span style="font-size: 0.7rem; color: #64748b; display: block; text-transform: capitalize;">
+                                    Kategori: {{ $outItem['kategori_output'] }}
+                                    @if($isDailyScope && !empty($outItem['spk_no']))
+                                        &bull; <code style="font-size: 0.68rem; color: #334155;">#{{ $outItem['spk_no'] }} (Shift {{ $outItem['shift_cd'] ?? 'A' }})</code>
+                                    @endif
+                                </span>
                             </td>
                             <td>
                                 <code style="font-size: 0.75rem; font-weight: 700; color: #0f172a;">{{ $outItem['batch_no'] }}</code>

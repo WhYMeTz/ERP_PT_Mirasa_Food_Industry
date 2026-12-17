@@ -38,7 +38,7 @@
             <label class="fp-label" style="margin:0">Periode:</label>
             <input type="month" name="periode" value="{{ $periode }}" class="fp-input" onchange="this.form.submit()">
         </form>
-        <button type="button" class="fp-btn fp-btn-soft" onclick="window.print()">Cetak Laporan</button>
+        <a href="{{ route('manajemen.payroll_harian.cetak', ['periode' => $periode]) }}" target="_blank" class="fp-btn fp-btn-soft">Cetak Laporan</a>
         <a href="{{ route('manajemen.payroll_harian.export', ['periode' => $periode]) }}" class="fp-btn fp-btn-primary">Export Excel</a>
     </div>
 </div>

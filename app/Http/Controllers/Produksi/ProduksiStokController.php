@@ -139,12 +139,36 @@ class ProduksiStokController extends Controller
             ? $this->stokService->getTotalStock($selectedBarang->barang_id, $effectiveGudang)
             : 0;
 
+        $totalReleased = 0.0;
+        $totalReturHold = 0.0;
+        if ($selectedBarang) {
+            $splitQuery = \App\Models\Gudang\DatStokBatch::where('barang_id', $selectedBarang->barang_id)
+                ->where('deleted_st', false)
+                ->where('sisa_qty', '>', 0);
+            if ($effectiveGudang !== null) {
+                is_array($effectiveGudang)
+                    ? $splitQuery->whereIn('gudang_id', $effectiveGudang)
+                    : $splitQuery->where('gudang_id', (int) $effectiveGudang);
+            }
+            foreach ($splitQuery->get(['sisa_qty', 'grade_cd', 'status_batch']) as $sb) {
+                $g = strtoupper(trim((string) ($sb->grade_cd ?? '')));
+                $st = strtoupper(trim((string) ($sb->status_batch ?: 'RELEASED')));
+                if ($g === 'RETUR' || $st !== 'RELEASED') {
+                    $totalReturHold += (float) $sb->sisa_qty;
+                } else {
+                    $totalReleased += (float) $sb->sisa_qty;
+                }
+            }
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
-                'status'     => 'success',
-                'barang'     => $selectedBarang,
-                'total_stok' => $totalStok,
-                'data'       => $ledgerList,
+                'status'           => 'success',
+                'barang'           => $selectedBarang,
+                'total_stok'       => $totalStok,
+                'total_released'   => $totalReleased,
+                'total_retur_hold' => $totalReturHold,
+                'data'             => $ledgerList,
             ]);
         }
 
@@ -157,7 +181,9 @@ class ProduksiStokController extends Controller
             'gudangId',
             'startDate',
             'endDate',
-            'totalStok'
+            'totalStok',
+            'totalReleased',
+            'totalReturHold'
         ));
     }
 

@@ -84,8 +84,8 @@
                     {{ $isEdit && $editRetur ? $editRetur->retur_no : ($nextReturNo ?? '-') }}
                 </span>
                 @if (!$isEdit)
-                    <span id="returDraftBadge" class="rt-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
-                        <span class="rt-draft-dot" aria-hidden="true"></span>
+                    <span id="returDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                        <span class="erp-draft-dot" aria-hidden="true"></span>
                         <span>Draft Tersimpan</span>
                     </span>
                 @endif
@@ -110,17 +110,11 @@
     </div>
 
     @if (!$isEdit)
-        <div id="returDraftRestoreBanner" class="rt-draft-banner" style="display: none;" role="status">
-            <div class="rt-draft-banner-info">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span>Draft pengisian retur sebelumnya dipulihkan secara otomatis.</span>
-            </div>
-            <button type="button" class="rt-draft-discard-btn" onclick="discardReturPenjualanDraft()">
-                Buang Draft
-            </button>
-        </div>
+        @include('penjualan.partials.auto-draft-banner', [
+            'bannerId' => 'returDraftRestoreBanner',
+            'message' => 'Draft pengisian retur sebelumnya dipulihkan secara otomatis.',
+            'onDiscard' => 'discardReturPenjualanDraft()'
+        ])
     @endif
 
     @if (session('error'))

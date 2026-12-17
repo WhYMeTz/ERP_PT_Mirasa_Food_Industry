@@ -12,8 +12,15 @@
     }
 
     function renderGradeBadge(gradeCd, hasGrade) {
-        const bGradeUpper = String(gradeCd || '').toUpperCase();
-        const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes(bGradeUpper) || hasGrade === false;
+        const bGradeUpper = String(gradeCd || '').trim().toUpperCase();
+        if (bGradeUpper === 'RETUR') {
+            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Retur</span></span>';
+        }
+        if (bGradeUpper === 'KW2' || bGradeUpper === 'KW 2') {
+            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>KW 2</span></span>';
+        }
+        const isSpecial = ['A', 'B', 'REJECT', 'R'].includes(bGradeUpper);
+        const isNonGrade = !isSpecial && (['NON-GRADE', 'NON_GRADE', 'NON GRADE', ''].includes(bGradeUpper) || hasGrade === false);
         if (isNonGrade) {
             return '<span class="stok-pill-badge stok-pill-grade-none"><span class="dot"></span><span>Non-Grade</span></span>';
         }

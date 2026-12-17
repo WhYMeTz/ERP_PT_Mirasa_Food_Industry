@@ -21,6 +21,6 @@ return [
         'POT.RENDAM'  => ['kode' => 'PT', 'remarks1' => 'POT RENDAM'],
         'UMUM'        => ['kode' => 'UM', 'remarks1' => 'UMUM', 'alias' => ['DRIVER', 'SECURITY', 'KEUANGAN', 'QUALITYCONTROL']],
         'PACKING'     => ['kode' => 'BU', 'remarks1' => 'PACKING'],
-        'MAKARONI'    => ['kode' => 'MKR', 'remarks1' => 'MAKARONI'],
+        'RENGGINANG'    => ['kode' => 'MKR', 'remarks1' => 'RENGGINANG'],
     ],
 ];

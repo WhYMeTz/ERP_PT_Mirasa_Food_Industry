@@ -42,6 +42,7 @@ class SoController extends Controller
 
         $search = $request->query('search');
         $status = $request->query('status');
+        $requestedTab = $request->query('tab');
         $filters = [
             'barang_id'   => $request->query('barang_id'),
             'barang_cd'   => $request->query('barang_cd'),
@@ -58,15 +59,6 @@ class SoController extends Controller
             $perPage = 15;
         }
 
-        $orders = $this->soService->getAllPaginated($perPage, $search, $status, $filters);
-
-        // Konsolidasi otomatis jika ada SO pengiriman parsial dengan faktur terpecah
-        foreach ($orders as $ord) {
-            if ($ord->so_id) {
-                $this->fakturService->consolidateSplitFaktursForSo($ord->so_id);
-            }
-        }
-
         // Status Counts & Metrik Konsisten dengan PO Pembelian (khusus PO Penjualan reguler, tanpa PJL/PBP)
         $rawCounts = DatSoHdr::where('deleted_st', false)
             ->regularSoOnly()
@@ -81,8 +73,32 @@ class SoController extends Controller
             ")
             ->first();
 
+        $menungguProsesCount = (int) ($rawCounts->pending_approval_count ?? 0)
+            + (int) ($rawCounts->revision_count ?? 0)
+            + (int) ($rawCounts->approved_count ?? 0)
+            + (int) ($rawCounts->partial_count ?? 0);
+
+        if (in_array($requestedTab, ['menunggu', 'semua'], true)) {
+            $activeTab = $requestedTab;
+        } elseif (!empty($status)) {
+            $activeTab = 'semua';
+        } else {
+            $activeTab = $menungguProsesCount > 0 ? 'menunggu' : 'semua';
+        }
+
+        $filters['tab'] = $activeTab;
+        $orders = $this->soService->getAllPaginated($perPage, $search, $status, $filters);
+
+        // Konsolidasi otomatis jika ada SO pengiriman parsial dengan faktur terpecah
+        foreach ($orders as $ord) {
+            if ($ord->so_id) {
+                $this->fakturService->consolidateSplitFaktursForSo($ord->so_id);
+            }
+        }
+
         $statusCounts = [
             'all'              => (int) ($rawCounts->all_count ?? 0),
+            'menunggu_proses'  => $menungguProsesCount,
             'pending_approval' => (int) ($rawCounts->pending_approval_count ?? 0),
             'revision'         => (int) ($rawCounts->revision_count ?? 0),
             'approved'         => (int) ($rawCounts->approved_count ?? 0),
@@ -103,7 +119,7 @@ class SoController extends Controller
         $customers = MstCustomer::active()->orderBy('customer_nm')->get(['customer_id', 'customer_cd', 'customer_nm']);
         $barangs = MstBarang::produkJadi()->active()->orderBy('barang_nm')->get(['barang_id', 'barang_cd', 'barang_nm']);
 
-        return view('penjualan.so.index', compact('orders', 'kpi', 'statusCounts', 'customers', 'barangs', 'search', 'status', 'filters'));
+        return view('penjualan.so.index', compact('orders', 'kpi', 'statusCounts', 'customers', 'barangs', 'search', 'status', 'filters', 'activeTab'));
     }
 
     /**

@@ -259,7 +259,17 @@
                                 <div style="font-size: 7.5pt; color: #475569; margin-top: 2px;">Catatan: {{ $out->verif_catatan }}</div>
                             @endif
                         </td>
-                        <td style="color: #475569;">{{ $out->kategori_output ?: 'Produk Utama' }}</td>
+                        <td style="color: #475569;">
+                            {{ $out->kategori_output ?: 'Produk Utama' }}
+                            @php $outGradeUp = strtoupper((string) ($out->grade_cd ?? '')); @endphp
+                            @if($outGradeUp === 'KW2')
+                                <span style="display: inline-block; margin-left: 4px; padding: 1px 5px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 4px; font-size: 6.8pt; font-weight: 700;">KW 2</span>
+                            @elseif($outGradeUp === 'HOLD')
+                                <span style="display: inline-block; margin-left: 4px; padding: 1px 5px; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; font-size: 6.8pt; font-weight: 700;">HOLD</span>
+                            @elseif($outGradeUp === 'AFKIR')
+                                <span style="display: inline-block; margin-left: 4px; padding: 1px 5px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 4px; font-size: 6.8pt; font-weight: 700;">AFKIR</span>
+                            @endif
+                        </td>
                         <td style="font-family: monospace; text-align: center;">
                             @if(in_array($out->batch_no, ['BELUM TERBIT', 'PENDING']))
                                 <span style="display: inline-block; padding: 0.1rem 0.35rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 3px; font-size: 7pt; font-weight: 700;">BELUM TERBIT</span>

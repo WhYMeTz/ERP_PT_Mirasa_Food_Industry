@@ -8,15 +8,23 @@
 
     {{-- JUDUL HALAMAN FORM --}}
     <div class="pkg-page-header">
-        <div class="pkg-page-title-row">
+        <div class="pkg-page-title-row" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
             <h1 class="pkg-page-title">
                 <span>Laporan Pengemasan</span>
             </h1>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
         <p class="pkg-page-subtitle">
             Pencatatan real-time operator lapangan &bull; Otomatis masuk antrean Verifikasi Gudang FG
         </p>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft laporan pengemasan sebelumnya dipulihkan secara otomatis.'
+    ])
 
     {{-- SEKSI 1: INFORMASI KERJA & SHIFT --}}
     <div class="pkg-card-section">
@@ -1043,5 +1051,45 @@
             matchMobilePackBppb();
         }
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/packaging_operator/packaging-operator.js') }}?v={{ filemtime(public_path('js/produksi/packaging_operator/packaging-operator.js')) }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const formOp = document.getElementById('formLaporanKemas');
+            if (formOp) {
+                formOp.addEventListener('click', function (e) {
+                    if (e.target.closest('button, .pkg-ac-wrap') && window.__activeErpDraftManager) {
+                        setTimeout(() => window.__activeErpDraftManager.scheduleSave(), 80);
+                    }
+                });
+            }
+            if (typeof window.initErpAutoDraft === 'function') {
+                window.initErpAutoDraft({
+                    formId: 'formLaporanKemas',
+                    storageKey: 'erp_mirasa_draft_packaging_mobile_v1',
+                    excludeNames: ['mobile_bppb_pick'],
+                    skipRestore: {{ ($errors->any() || session('error') || session('success')) ? 'true' : 'false' }},
+                    onRestore: function (draft) {
+                        const f = draft && draft.fields ? draft.fields : {};
+                        const shiftVal = f.shift || document.getElementById('inputShift')?.value || 'A';
+                        document.querySelectorAll('.pkg-shift-btn').forEach(btn => {
+                            btn.classList.toggle('active', btn.dataset.shift === shiftVal);
+                        });
+                        const karSearch = document.getElementById('karyawan_search');
+                        const clearKar = document.getElementById('btnClearMobileKar');
+                        if (clearKar) clearKar.style.display = (karSearch && karSearch.value) ? 'flex' : 'none';
+                        const fgSearch = document.getElementById('barang_jadi_search');
+                        const clearFg = document.getElementById('btnClearMobileFg');
+                        if (clearFg) clearFg.style.display = (fgSearch && fgSearch.value) ? 'flex' : 'none';
+                        if (typeof updatePackagingSubmitState === 'function') {
+                            updatePackagingSubmitState();
+                        }
+                        if (typeof matchMobilePackBppb === 'function') {
+                            matchMobilePackBppb();
+                        }
+                    }
+                });
+            }
+        });
+    </script>
 @endpush

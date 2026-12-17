@@ -11,7 +11,7 @@ return new class extends Migration
     private array $peta = [
         'UMUM' => 'UMUM', 'DRIVER' => 'DRIVER', 'SECURITY' => 'SECURITY', 'PACKING' => 'PACKING',
         'POTONG RENDAM' => 'POT.RENDAM', 'POT RENDAM' => 'POT.RENDAM', 'POT.RENDAM' => 'POT.RENDAM',
-        'BATCH FRYER' => 'BATCH FRYER', 'SORTIR AC' => 'SORTIR AC', 'MAKARONI' => 'MAKARONI',
+        'BATCH FRYER' => 'BATCH FRYER', 'SORTIR AC' => 'SORTIR AC', 'RENGGINANG' => 'RENGGINANG',
         'KEUANGAN' => 'KEUANGAN', 'QUALITYCONTROL' => 'QUALITYCONTROL', 'QUALITY CONTROL' => 'QUALITYCONTROL', 'QC' => 'QUALITYCONTROL',
     ];
 

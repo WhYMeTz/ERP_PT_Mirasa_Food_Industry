@@ -178,7 +178,13 @@
                             }
                         }
                     @endphp
-                    <a href="{{ route('produksi.hpp.show', $pItem->produksi_id) }}" 
+                    @php
+                        $pItemFinal = (bool) $pItem->is_hpp_final;
+                        $cardHref = $pItemFinal
+                            ? route('produksi.hpp.show', $pItem->produksi_id)
+                            : route('produksi.hpp.create', ['produksi_id' => $pItem->produksi_id]);
+                    @endphp
+                    <a href="{{ $cardHref }}" 
                        class="line-split-tab-card {{ $isActive ? 'active' : '' }} {{ $isIfmTab ? 'tab-lini-ifm' : 'tab-lini-manual' }}">
                         <div class="tab-card-top">
                             <div class="tab-card-title-group">
@@ -187,6 +193,8 @@
                             </div>
                             @if($isActive)
                                 <span class="tab-card-active-pill">Sedang Ditampilkan</span>
+                            @elseif(!$pItemFinal)
+                                <span class="tab-card-switch-hint" style="color: #92400e;">Hitung HPP &rarr;</span>
                             @else
                                 <span class="tab-card-switch-hint">Beralih ke Lini Ini &rarr;</span>
                             @endif
@@ -197,9 +205,10 @@
                             <span class="meta-qty">{{ number_format($pItem->total_wip_qty, 0, ',', '.') }} kg WIP</span>
                             <span class="meta-sep">&bull;</span>
                             <span class="meta-hpp">
-                                HPP Rp {{ number_format($pItem->hpp_per_kg, 0, ',', '.') }}/kg
-                                @if(!$pItem->is_hpp_final)
-                                    <span style="font-size: 0.72rem; color: #b45309; font-weight: 600;">(Estimasi)</span>
+                                @if($pItemFinal)
+                                    HPP Rp {{ number_format($pItem->hpp_per_kg, 0, ',', '.') }}/kg
+                                @else
+                                    <span style="font-size: 0.72rem; color: #b45309; font-weight: 700;">Belum Dihitung HPP</span>
                                 @endif
                             </span>
                         </div>

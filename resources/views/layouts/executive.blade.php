@@ -86,6 +86,11 @@
             ->where('status_cd', 'PENDING_APPROVAL')
             ->count();
 
+        $unreviewedReturCount = \App\Models\Penjualan\DatSoReturHdr::where('deleted_st', false)
+            ->where('status_cd', 'CONFIRMED')
+            ->whereRaw('COALESCE(atasan_reviewed_st, false) = false')
+            ->count();
+
         $recentPos = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
             ->latest('created_at')
             ->limit(5)
@@ -329,6 +334,18 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('gudang.po.approval_center.retur_penjualan') }}"
+                           data-nav="retur_penjualan"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.retur_penjualan*') ? 'active' : '' }}"
+                           data-tooltip="Retur &amp; Pemusnahan Penjualan">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                            <span class="sidebar-hide-on-collapse">Retur &amp; Pemusnahan</span>
+                            @if($unreviewedReturCount > 0)
+                                <span class="macos-circle-badge red" id="sidebarReturBadge" title="{{ $unreviewedReturCount }} retur menunggu tinjauan atasan">{{ $unreviewedReturCount }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('gudang.po.approval_center.selisih_produksi_page') }}" 
                            data-nav="selisih_produksi"
                            class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.selisih_produksi_page') ? 'active' : '' }}" 
@@ -421,7 +438,7 @@
 
             <div id="execContentArea">
                 {{-- TOP NAV SEARCH BAR --}}
-                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*'))
+                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*') && !request()->routeIs('gudang.po.approval_center.retur_penjualan*'))
                 <div class="top-nav-search-bar">
                     <div class="search-box-wrap">
                         <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>

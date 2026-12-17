@@ -5,6 +5,84 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-index.css') }}?v={{ filemtime(public_path('css/produksi/produksi-index.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-index.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-index.css')) }}">
+    <style>
+        .pck-switcher-bar {
+            margin-bottom: 1.15rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .pck-switcher-pills {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            background: #f1f5f9;
+            padding: 0.25rem;
+            border-radius: 9px;
+            border: 1px solid #e2e8f0;
+        }
+        .pck-switcher-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.42rem 0.95rem;
+            border-radius: 7px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: #64748b;
+            text-decoration: none;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .pck-switcher-tab:hover {
+            color: #0f172a;
+        }
+        .pck-switcher-tab.active {
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 700;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+        .pck-switcher-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background: #e2e8f0;
+            color: #475569;
+        }
+        .pck-switcher-tab.active .pck-switcher-badge {
+            background: #0f172a;
+            color: #ffffff;
+        }
+        .pck-switcher-badge.has-items {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .pck-switcher-tab.active .pck-switcher-badge.has-items {
+            background: #0f172a;
+            color: #ffffff;
+        }
+        .pck-fs-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .pck-fs-chip.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .pck-fs-chip.empty { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+        .pck-fs-chip.amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    </style>
 @endpush
 
 @section('content')
@@ -12,37 +90,307 @@
     {{-- Header Halaman (Seragam dengan Pencatatan Hasil Produksi) --}}
     <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
         <div>
-            <h1 style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">
+            <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Produksi</div>
+            <h1 style="font-size: 1.625rem; font-weight: 700; color: #0f172a; margin: 0; letter-spacing: -0.025em; line-height: 1.25;">
                 Riwayat Pengemasan Barang Jadi (FG)
             </h1>
-            <p style="margin: 0.25rem 0 0 0; font-size: 0.825rem; color: #64748b;">
+            <p style="margin: 0.35rem 0 0 0; font-size: 0.8125rem; color: #64748b; line-height: 1.45;">
                 Monitoring hasil pengemasan (FG) dari Form Packaging, verifikasi penerimaan gudang, dan histori konversi WIP.
             </p>
         </div>
 
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <a id="btnExportPackagingExcel"
-               href="{{ route('produksi.packaging.export-excel', request()->all()) }}"
-               class="btn-pill-outline"
-               title="Download data riwayat pengemasan format Excel (.xlsx)">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Export Excel</span>
-            </a>
+            @if(($activeTab ?? 'riwayat') === 'riwayat')
+                <a id="btnExportPackagingExcel"
+                   href="{{ route('produksi.packaging.export-excel', request()->all()) }}"
+                   class="btn-pill-outline"
+                   title="Download data riwayat pengemasan format Excel (.xlsx)">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Export Excel</span>
+                </a>
 
-            @if(Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging())
-                <button type="button"
-                        onclick="document.getElementById('modal-import-packaging').style.display='flex'"
-                        class="btn-pill-outline"
-                        title="Import data riwayat pengemasan dari berkas Excel">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                    <span>Import Excel</span>
-                </button>
+                @if(Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging())
+                    <button type="button"
+                            onclick="document.getElementById('modal-import-packaging').style.display='flex'"
+                            class="btn-pill-outline"
+                            title="Import data riwayat pengemasan dari berkas Excel">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>Import Excel</span>
+                    </button>
+                @endif
             @endif
         </div>
     </div>
 
+    {{-- TAB SWITCHER UTAMA (DIPISAH TEGAS DARI FILTER STATUS DOKUMEN) --}}
+    <div class="pck-switcher-bar">
+        <div class="pck-switcher-pills" role="tablist">
+            <a href="{{ route('produksi.packaging.index') }}"
+               class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'riwayat' ? 'active' : '' }}">
+                <span>Riwayat Pengemasan</span>
+                <span class="pck-switcher-badge">{{ number_format((int) ($statusCounts['ALL'] ?? 0), 0, ',', '.') }}</span>
+            </a>
+            <a href="{{ route('produksi.packaging.index', ['tab' => 'floor_stock']) }}"
+               class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'floor_stock' ? 'active' : '' }}">
+                <span>Floor Stock Ruang Kemas</span>
+                <span class="pck-switcher-badge {{ ($floorStockBadgeCount ?? 0) > 0 ? 'has-items' : '' }}">{{ number_format((int) ($floorStockBadgeCount ?? 0), 0, ',', '.') }}</span>
+            </a>
+        </div>
+    </div>
 
+@if(($activeTab ?? 'riwayat') === 'floor_stock')
+    @php
+        $fsMetrics = $floorStockData['metrics'] ?? ['active_material_items' => 0, 'total_material_items' => 0, 'active_pack_items' => 0, 'total_pack_saldo' => 0, 'total_logs' => 0];
+        $fsMaterials = $floorStockData['materials'] ?? collect();
+        $fsPacks = $floorStockData['packBuffers'] ?? collect();
+    @endphp
 
+    {{-- 4 KARTU METRIK FLOOR STOCK RUANG KEMAS --}}
+    <div class="executive-stat-grid">
+        <div class="executive-stat-card">
+            <div class="executive-stat-card-header">
+                <div>
+                    <span class="executive-stat-label" style="color: #64748b;">Bahan Kemas / Bumbu Aktif</span>
+                    <div class="executive-stat-value">
+                        {{ number_format((int) $fsMetrics['active_material_items'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Item</span>
+                    </div>
+                </div>
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                </div>
+            </div>
+            <div class="executive-stat-subtext">Dari {{ number_format((int) $fsMetrics['total_material_items'], 0, ',', '.') }} item BPPB pernah masuk ruang kemas</div>
+        </div>
+
+        <div class="executive-stat-card">
+            <div class="executive-stat-card-header">
+                <div>
+                    <span class="executive-stat-label" style="color: #64748b;">Sisa Pack Eceran (FG)</span>
+                    <div class="executive-stat-value">
+                        {{ number_format((float) $fsMetrics['total_pack_saldo'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Pack</span>
+                    </div>
+                </div>
+                <div class="executive-stat-icon-box" style="background: #fffbeb; color: #b45309;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                </div>
+            </div>
+            <div class="executive-stat-subtext">{{ number_format((int) $fsMetrics['active_pack_items'], 0, ',', '.') }} produk FG memiliki sisa belum utuh 1 karton</div>
+        </div>
+
+        <div class="executive-stat-card">
+            <div class="executive-stat-card-header">
+                <div>
+                    <span class="executive-stat-label" style="color: #64748b;">Total Item Terpantau</span>
+                    <div class="executive-stat-value">
+                        {{ number_format((int) ($fsMetrics['total_material_items'] + $fsPacks->count()), 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Baris</span>
+                    </div>
+                </div>
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                </div>
+            </div>
+            <div class="executive-stat-subtext">Akumulasi bahan kemas/bumbu &amp; pack eceran</div>
+        </div>
+
+        <div class="executive-stat-card">
+            <div class="executive-stat-card-header">
+                <div>
+                    <span class="executive-stat-label" style="color: #64748b;">Total Mutasi Tercatat</span>
+                    <div class="executive-stat-value">
+                        {{ number_format((int) $fsMetrics['total_logs'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Log</span>
+                    </div>
+                </div>
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+            </div>
+            <div class="executive-stat-subtext">Masuk dari BPPB, pemakaian packing &amp; pembatalan</div>
+        </div>
+    </div>
+
+    {{-- FILTER BAR FLOOR STOCK --}}
+    <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="po-control-bar">
+            <form method="GET" action="{{ route('produksi.packaging.index') }}" class="po-filter-form" style="width: 100%;">
+                <input type="hidden" name="tab" value="floor_stock">
+
+                <div class="po-search-wrapper" style="flex: 1; min-width: 240px;">
+                    <span class="po-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </span>
+                    <input type="text"
+                           name="search"
+                           value="{{ $filters['search'] ?? '' }}"
+                           placeholder="Cari kode/nama bahan kemas, bumbu, produk FG, atau no. dokumen..."
+                           class="po-search-input">
+                </div>
+
+                <select name="saldo_status" class="po-select-control" onchange="this.form.submit()" aria-label="Filter status saldo">
+                    <option value="">Semua Saldo</option>
+                    <option value="ADA" {{ ($saldoStatus ?? '') === 'ADA' ? 'selected' : '' }}>Masih Ada Sisa (&gt; 0)</option>
+                    <option value="HABIS" {{ ($saldoStatus ?? '') === 'HABIS' ? 'selected' : '' }}>Sudah Habis (0)</option>
+                </select>
+
+                <button type="submit" class="btn-po-reset" style="background: #0f172a; color: #ffffff; border-color: #0f172a; cursor: pointer;">Cari</button>
+                <a href="{{ route('produksi.packaging.index', ['tab' => 'floor_stock']) }}" class="btn-po-reset">Reset</a>
+            </form>
+        </div>
+    </div>
+
+    {{-- TABEL 1: SISA BAHAN KEMAS & BUMBU DI RUANG KEMAS (BPPB) --}}
+    <div class="card" style="margin-bottom: 1.5rem; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <div style="padding: 0.9rem 1.25rem; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">1. Sisa Bahan Kemas &amp; Bumbu di Ruang Kemas (Floor Stock BPPB)</div>
+                <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Saldo fisik plastik, bumbu tabur, karton, dan lakban yang sudah keluar dari gudang via BPPB dan siap dipakai lintas shift.</div>
+            </div>
+            <span class="pck-fs-chip ok">{{ $fsMaterials->filter(fn($m) => $m['saldo'] > 0.0001)->count() }} Item Tersisa</span>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="table" style="width: 100%; border-collapse: collapse; margin: 0; font-size: 0.85rem;">
+                <thead style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
+                    <tr>
+                        <th style="padding: 0.7rem 0.75rem; width: 48px; text-align: center;">NO</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">KODE &amp; NAMA BAHAN</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">KATEGORI</th>
+                        <th style="padding: 0.7rem 1rem; text-align: right;">SALDO RUANG KEMAS</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center;">SATUAN</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">AKTIVITAS TERAKHIR</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center;">STATUS</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center; width: 140px;">KARTU STOK</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($fsMaterials as $mIdx => $mat)
+                        @php
+                            $hasSaldo = $mat['saldo'] > 0.0001;
+                            $fmtSaldo = rtrim(rtrim(number_format((float) $mat['saldo'], 2, ',', '.'), '0'), ',') ?: '0';
+                        @endphp
+                        <tr style="background: {{ $mIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}; border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 0.7rem 0.75rem; text-align: center; color: #64748b;">{{ $mIdx + 1 }}</td>
+                            <td style="padding: 0.7rem 1rem;">
+                                <div style="font-weight: 700; color: #0f172a;">{{ $mat['barang_nm'] }}</div>
+                                <div style="font-size: 0.73rem; color: #64748b; font-family: monospace;">{{ $mat['barang_cd'] }}</div>
+                            </td>
+                            <td style="padding: 0.7rem 1rem; color: #475569;">{{ $mat['kategori_nm'] }}</td>
+                            <td style="padding: 0.7rem 1rem; text-align: right; font-weight: 800; font-size: 0.92rem; color: {{ $hasSaldo ? '#0f172a' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                                {{ $fmtSaldo }}
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: center; font-weight: 600; color: #475569;">{{ $mat['satuan'] }}</td>
+                            <td style="padding: 0.7rem 1rem;">
+                                <div style="font-size: 0.78rem; font-weight: 600; color: #334155;">{{ $mat['last_tgl'] }} &bull; {{ $mat['last_tipe'] }}</div>
+                                <div style="font-size: 0.72rem; color: #64748b;">
+                                    @if($mat['last_ref_url'])
+                                        <a href="{{ $mat['last_ref_url'] }}" style="color: #0284c7; font-weight: 600; text-decoration: none;">{{ $mat['last_ref_no'] }}</a>
+                                    @else
+                                        {{ $mat['last_ref_no'] }}
+                                    @endif
+                                </div>
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: center;">
+                                <span class="pck-fs-chip {{ $hasSaldo ? 'ok' : 'empty' }}">
+                                    {{ $hasSaldo ? 'Ada Sisa' : 'Habis' }}
+                                </span>
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: center;">
+                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'material', 'barang_id' => $mat['barang_id']]) }}"
+                                   class="btn-action-trigger"
+                                   style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                    <span>Kartu Stok</span>
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 2.25rem 1rem; color: #94a3b8;">
+                                Belum ada catatan buffer bahan kemas / bumbu di ruang kemas untuk filter yang dipilih.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- TABEL 2: SISA ECERAN PACK PER PRODUK JADI (FG) --}}
+    <div class="card" style="margin-bottom: 1.5rem; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <div style="padding: 0.9rem 1.25rem; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">2. Sisa Eceran Pack per Produk Jadi (FG)</div>
+                <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Bungkus eceran di luar karton utuh yang disimpan di ruang kemas untuk digabungkan ke target karton pada pengemasan berikutnya.</div>
+            </div>
+            <span class="pck-fs-chip amber">{{ $fsPacks->filter(fn($p) => $p['saldo_pack'] > 0.0001)->count() }} Produk Ada Sisa</span>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="table" style="width: 100%; border-collapse: collapse; margin: 0; font-size: 0.85rem;">
+                <thead style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
+                    <tr>
+                        <th style="padding: 0.7rem 0.75rem; width: 48px; text-align: center;">NO</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">KODE &amp; PRODUK JADI (FG)</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center;">ISI / KARTON</th>
+                        <th style="padding: 0.7rem 1rem; text-align: right;">SALDO SISA PACK</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">DOKUMEN &amp; SHIFT TERAKHIR</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center;">STATUS</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center; width: 140px;">KARTU STOK</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($fsPacks as $pIdx => $pk)
+                        @php
+                            $hasPack = $pk['saldo_pack'] > 0.0001;
+                            $fmtPack = rtrim(rtrim(number_format((float) $pk['saldo_pack'], 2, ',', '.'), '0'), ',') ?: '0';
+                        @endphp
+                        <tr style="background: {{ $pIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}; border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 0.7rem 0.75rem; text-align: center; color: #64748b;">{{ $pIdx + 1 }}</td>
+                            <td style="padding: 0.7rem 1rem;">
+                                <div style="font-weight: 700; color: #0f172a;">{{ $pk['barang_nm'] }}</div>
+                                <div style="font-size: 0.73rem; color: #64748b; font-family: monospace;">{{ $pk['barang_cd'] }}</div>
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: center; color: #475569;">
+                                {{ $pk['isi_per_karton'] > 0 ? ($pk['isi_per_karton'] . ' Pcs') : '-' }}
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: right; font-weight: 800; font-size: 0.92rem; color: {{ $hasPack ? '#b45309' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                                {{ $fmtPack }} Pack
+                            </td>
+                            <td style="padding: 0.7rem 1rem;">
+                                <div style="font-size: 0.78rem; font-weight: 600; color: #334155;">{{ $pk['last_tgl'] }} &bull; Shift {{ $pk['last_shift'] }}</div>
+                                <div style="font-size: 0.72rem; color: #64748b;">
+                                    @if($pk['last_ref_url'])
+                                        <a href="{{ $pk['last_ref_url'] }}" style="color: #0284c7; font-weight: 600; text-decoration: none;">{{ $pk['last_ref_no'] }}</a>
+                                    @else
+                                        {{ $pk['last_ref_no'] }}
+                                    @endif
+                                </div>
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: center;">
+                                <span class="pck-fs-chip {{ $hasPack ? 'amber' : 'empty' }}">
+                                    {{ $hasPack ? 'Menunggu Gabung' : 'Habis' }}
+                                </span>
+                            </td>
+                            <td style="padding: 0.7rem 1rem; text-align: center;">
+                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'pack', 'barang_id' => $pk['barang_jadi_id']]) }}"
+                                   class="btn-action-trigger"
+                                   style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                    <span>Kartu Stok</span>
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" style="text-align: center; padding: 2.25rem 1rem; color: #94a3b8;">
+                                Belum ada catatan sisa pack eceran di ruang kemas untuk filter yang dipilih.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+@else
     {{-- 4 KARTU METRIK EKSEKUTIF (SERAGAM 100% DENGAN REKAP PRODUKSI & MODUL LAIN) --}}
     <div class="executive-stat-grid">
         {{-- METRIK 1: TOTAL DOKUMEN --}}
@@ -513,9 +861,11 @@
 @include('produksi.packaging.partials.modal-finalize-hpp')
 @include('produksi.packaging.partials.modal-warning-prod-hpp')
 @include('produksi.packaging.partials.modal-import')
+@endif
 @endsection
 
 @push('scripts')
+    @if(($activeTab ?? 'riwayat') !== 'floor_stock')
     <script>
         function applyPackagingQuickPeriode(val) {
             const dari = document.getElementById('pckFilterTglDari');
@@ -664,4 +1014,5 @@
         })();
     </script>
     <script src="{{ asset('js/produksi/packaging/packaging-index.js') }}"></script>
+    @endif
 @endpush

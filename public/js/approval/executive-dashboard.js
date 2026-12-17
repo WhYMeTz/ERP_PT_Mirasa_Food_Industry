@@ -76,6 +76,20 @@
         }, 150);
     }
 
+    const SPA_EXCLUDED_PATHS = [
+        '/review',
+        '/selisih-produksi-gudang',
+        '/hasil-produksi',
+        '/hpp',
+        '/approval-center/so',
+        '/laporan-penjualan',
+        '/retur-penjualan'
+    ];
+
+    function isSpaExcludedPath(pathname) {
+        return SPA_EXCLUDED_PATHS.some(seg => String(pathname || '').includes(seg));
+    }
+
     // Intercept internal links for in-place content swapping
     document.addEventListener('click', function(e) {
         const link = e.target.closest('a');
@@ -94,16 +108,9 @@
                 return; // Let standard browser navigation take user back to regular ERP
             }
 
-            // Exclude review/detail page and links on review page from SPA interception
-            // so page-specific styles, scripts, and print/modal handlers always load cleanly
+            // Exclude pages with custom Chart.js, date-picker, or modal scripts from SPA interception
             const linkUrl = new URL(link.href, window.location.origin);
-            if (
-                linkUrl.pathname.includes('/review') || window.location.pathname.includes('/review') ||
-                linkUrl.pathname.includes('/selisih-produksi-gudang') || window.location.pathname.includes('/selisih-produksi-gudang') ||
-                linkUrl.pathname.includes('/hasil-produksi') || window.location.pathname.includes('/hasil-produksi') ||
-                linkUrl.pathname.includes('/hpp') || window.location.pathname.includes('/hpp') ||
-                linkUrl.pathname.includes('/approval-center/so') || window.location.pathname.includes('/approval-center/so')
-            ) {
+            if (isSpaExcludedPath(linkUrl.pathname) || isSpaExcludedPath(window.location.pathname)) {
                 return; // Full browser navigation
             }
 
@@ -120,13 +127,14 @@
 
     // Browser History navigation (Back / Forward)
     window.addEventListener('popstate', function(e) {
-        if (e.state && e.state.url) {
-            updateSidebarActiveStates(e.state.url);
-            fetchAndSwapContent(e.state.url, false);
-        } else {
-            updateSidebarActiveStates(window.location.href);
-            fetchAndSwapContent(window.location.href, false);
+        const targetUrl = (e.state && e.state.url) ? e.state.url : window.location.href;
+        const targetObj = new URL(targetUrl, window.location.origin);
+        if (isSpaExcludedPath(targetObj.pathname)) {
+            window.location.reload();
+            return;
         }
+        updateSidebarActiveStates(targetUrl);
+        fetchAndSwapContent(targetUrl, false);
     });
 
     function navigateToUrl(url) {

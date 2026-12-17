@@ -20,9 +20,19 @@
 <div class="prod-mob-wrap" style="max-width: 560px; margin: 0 auto; padding-bottom: 5.5rem;">
     {{-- Header --}}
     <div style="margin-bottom: 0.85rem;">
-        <h1 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">Form Hasil Produksi (WIP)</h1>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+            <h1 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">Form Hasil Produksi (WIP)</h1>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
+        </div>
         <p style="margin: 0.15rem 0 0; font-size: 0.78rem; color: #64748b;">Catat hasil timbangan produksi &bull; Otomatis masuk antrean verifikasi gudang</p>
     </div>
+
+    @include('penjualan.partials.auto-draft-banner', [
+        'message' => 'Draft setoran hasil produksi sebelumnya dipulihkan secara otomatis.'
+    ])
 
     @if($errors->any())
         <div style="background: #fef2f2; border: 1.5px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.82rem;">
@@ -368,6 +378,9 @@
             }
         }
         syncMobileQtyKg(hidden);
+        if (window.__activeErpDraftManager) {
+            window.__activeErpDraftManager.scheduleSave();
+        }
     }
 
     document.addEventListener('click', function(e) {
@@ -573,6 +586,9 @@
         if (rows.length <= 1) return;
         btn.closest('.mobile-wip-row').remove();
         refreshMobileRowLabels();
+        if (window.__activeErpDraftManager) {
+            window.__activeErpDraftManager.scheduleSave();
+        }
     }
 
     function refreshMobileRowLabels() {
@@ -702,6 +718,49 @@
             btn.textContent = 'Simpan Hasil Produksi';
         }
         openConfirmSaveProd();
+    });
+</script>
+<script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof window.initErpAutoDraft === 'function') {
+            window.initErpAutoDraft({
+                formId: 'formMobileProduksi',
+                storageKey: 'erp_mirasa_draft_produksi_mobile_v1',
+                excludeNames: ['matched_spk_pick'],
+                skipRestore: {{ ($errors->any() || session('error') || session('success')) ? 'true' : 'false' }},
+                beforeRestore: function (draft) {
+                    const f = draft && draft.fields ? draft.fields : {};
+                    let maxIdx = 0;
+                    Object.keys(f).forEach((k) => {
+                        const m = k.match(/^output_items\[(\d+)\]/);
+                        if (m) {
+                            const idx = parseInt(m[1], 10);
+                            if (idx > maxIdx) maxIdx = idx;
+                        }
+                    });
+                    while (document.querySelectorAll('#mobileWipRows .mobile-wip-row').length <= maxIdx) {
+                        addMobileWipRow();
+                    }
+                },
+                onRestore: function () {
+                    document.querySelectorAll('#mobileWipRows .mobile-wip-row').forEach((row) => {
+                        const hid = row.querySelector('.mobile-barang-id');
+                        const search = row.querySelector('.mobile-barang-search');
+                        if (hid && hid.value && typeof MOBILE_BARANG_LIST !== 'undefined') {
+                            const item = MOBILE_BARANG_LIST.find(b => String(b.id) === String(hid.value));
+                            if (item) {
+                                hid.dataset.konversi = item.konversi;
+                                hid.dataset.satuanDasar = item.satuan;
+                                if (search) search.value = `${item.nm} (${item.cd})`;
+                            }
+                        }
+                        if (hid) syncMobileQtyKg(hid);
+                    });
+                    onMobilePabrikChange(document.getElementById('mobile_pabrik'));
+                }
+            });
+        }
     });
 </script>
 @endpush

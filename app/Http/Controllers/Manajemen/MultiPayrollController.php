@@ -21,7 +21,7 @@ use Maatwebsite\Excel\Facades\Excel;
 class MultiPayrollController extends Controller
 {
     /** Nama sheet di Excel menurut kode bagian, sama dengan Excel Multi Payroll lama. */
-    private const NAMA_SHEET = ['AC' => 'AC', 'GO' => 'BATCH-FRYER', 'PT' => 'POT', 'UM' => 'UMUM', 'BU' => 'PACKING', 'MKR' => 'MAKARONI'];
+    private const NAMA_SHEET = ['AC' => 'AC', 'GO' => 'BATCH-FRYER', 'PT' => 'POT', 'UM' => 'UMUM', 'BU' => 'PACKING', 'MKR' => 'RENGGINANG'];
 
     public function index(Request $request, MultiPayrollService $svc)
     {

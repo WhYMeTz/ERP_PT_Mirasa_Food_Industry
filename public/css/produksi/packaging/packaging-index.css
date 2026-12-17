@@ -5,7 +5,7 @@
  * =========================================================================
  */
 
-@import url('/css/produksi/produksi-index.css');
+/* Base styles already loaded with versioned ?v= via produksi-index.css in Blade views */
 
 .packaging-index-container {
     width: 100%;

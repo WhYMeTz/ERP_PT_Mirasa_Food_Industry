@@ -49,19 +49,19 @@
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
             Jadwal dari Finger Print
         </button>
-        <button type="button" class="fp-btn fp-btn-emerald" onclick="fpOpenAdd()">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Tambah Jadwal
-        </button>
-    <button type="button" class="fp-btn fp-btn-primary" onclick="fpOpenModal()">
-        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
-        Impor Jadwal
-    </button>
         <a href="{{ route('manajemen.jadwal.export', array_merge(request()->only(['q', 'kelompok', 'shift']), ['dari' => $dari, 'sampai' => $sampai])) }}"
            class="fp-btn fp-btn-soft" title="Export sesuai filter yang sedang tampil (semua halaman)">
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4 4m0 0l4-4m-4 4V4"/></svg>
             Export Excel
         </a>
+        <button type="button" class="fp-btn fp-btn-primary" onclick="fpOpenModal()">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Impor Jadwal
+        </button>
+        <button type="button" class="fp-btn fp-btn-emerald" onclick="fpOpenAdd()">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Tambah Jadwal
+        </button>
     </div>
 </div>
 

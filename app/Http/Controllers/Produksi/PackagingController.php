@@ -33,6 +33,11 @@ class PackagingController extends Controller
      */
     public function index(Request $request): View
     {
+        $activeTab = strtolower((string) $request->input('tab', 'riwayat'));
+        if (!in_array($activeTab, ['riwayat', 'floor_stock'], true)) {
+            $activeTab = 'riwayat';
+        }
+
         $filters = [
             'search'         => $request->input('search'),
             'pack_tgl'       => $request->input('pack_tgl'),
@@ -49,6 +54,12 @@ class PackagingController extends Controller
         $dataList = $this->packagingService->getAllPaginated($perPage, $filters);
         $metrics = $this->packagingService->getMetrics($filters);
         $statusCounts = $this->packagingService->getStatusCounts($filters);
+        $floorStockBadgeCount = $this->packagingService->getFloorStockBadgeCount();
+
+        $saldoStatus = (string) $request->input('saldo_status', '');
+        $floorStockData = $activeTab === 'floor_stock'
+            ? $this->packagingService->getFloorStockSummary($filters['search'] ?? null, $saldoStatus)
+            : null;
 
         // Ambil daftar barang jadi aktif untuk filter (Khusus FG)
         $barangJadiList = MstBarang::active()
@@ -56,7 +67,44 @@ class PackagingController extends Controller
             ->orderBy('barang_nm')
             ->get(['barang_id', 'barang_cd', 'barang_nm']);
 
-        return view('produksi.packaging.index', compact('dataList', 'metrics', 'statusCounts', 'filters', 'barangJadiList', 'perPage'));
+        return view('produksi.packaging.index', compact(
+            'activeTab',
+            'dataList',
+            'metrics',
+            'statusCounts',
+            'floorStockBadgeCount',
+            'floorStockData',
+            'saldoStatus',
+            'filters',
+            'barangJadiList',
+            'perPage'
+        ));
+    }
+
+    /**
+     * Halaman penuh Kartu Floor Stock Ruang Kemas (Ledger Bahan Kemas/Bumbu & Sisa Pack FG)
+     * dengan filter rentang tanggal, tipe mutasi, pencarian dokumen, dan paginasi server-side.
+     */
+    public function floorStockLedger(Request $request): View
+    {
+        $perPage = (int) $request->input('per_page', 25);
+        if (!in_array($perPage, [15, 25, 50, 100], true)) {
+            $perPage = 25;
+        }
+
+        $ledgerData = $this->packagingService->getFloorStockLedger([
+            'jenis'      => $request->input('jenis', 'material'),
+            'barang_id'  => $request->input('barang_id'),
+            'tgl_dari'   => $request->input('tgl_dari'),
+            'tgl_sampai' => $request->input('tgl_sampai'),
+            'arah'       => $request->input('arah'),
+            'search'     => $request->input('search'),
+            'sort_dir'   => $request->input('sort_dir', 'desc'),
+        ], $perPage);
+
+        return view('produksi.packaging.floor_stock_ledger', array_merge($ledgerData, [
+            'perPage' => $perPage,
+        ]));
     }
 
     /**

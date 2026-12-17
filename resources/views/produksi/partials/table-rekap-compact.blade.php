@@ -32,19 +32,115 @@
         </div>
     </div>
 
+    <style>
+        .hpp-pending-pill {
+            display: inline-block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #92400e;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            padding: 2px 7px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        /* Zebra striping per kelompok tanggal (#ffffff vs #edf2f7 agar jelas terbaca) */
+        .table-compact-hpp tbody tr.main-data-row.zebra-odd > td,
+        .table-compact-hpp tbody tr.spk-child-row.zebra-odd > td {
+            background-color: #ffffff !important;
+            border-bottom: 1px solid #e2e8f0;
+            transition: background-color 0.15s ease;
+        }
+        .table-compact-hpp tbody tr.main-data-row.zebra-even > td,
+        .table-compact-hpp tbody tr.spk-child-row.zebra-even > td {
+            background-color: #edf2f7 !important;
+            border-bottom: 1px solid #dfe6ef;
+            transition: background-color 0.15s ease;
+        }
+        .table-compact-hpp tbody tr.main-data-row:hover > td,
+        .table-compact-hpp tbody tr.spk-child-row:hover > td {
+            background-color: #e2e8f0 !important;
+        }
+        /* Sub-baris SPK bertingkat mengikuti warna kelompok atasnya (tidak selang-seling sendiri) */
+        .table-compact-hpp tbody tr.spk-child-row > td {
+            padding-top: 0.48rem;
+            padding-bottom: 0.48rem;
+            color: #334155;
+        }
+        .table-compact-hpp tbody tr.spk-child-row.is-last-child > td {
+            border-bottom: 1.5px solid #cbd5e1;
+        }
+        .table-compact-hpp tbody tr.spk-child-row td:first-child {
+            padding-left: 1.5rem;
+        }
+        .table-compact-hpp tbody tr.spk-child-row td:nth-child(2) {
+            padding-left: 1.25rem;
+        }
+        .spk-tree-branch {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .spk-tree-elbow {
+            color: #94a3b8;
+            font-weight: 700;
+            font-size: 0.82rem;
+            line-height: 1;
+            margin-right: 0.1rem;
+        }
+        .spk-date-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.38rem;
+            cursor: pointer;
+            user-select: none;
+        }
+        .spk-date-trigger:hover .btn-tree-caret {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+        .btn-tree-caret {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            padding: 0;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-tree-caret svg {
+            transition: transform 0.16s ease;
+        }
+        .btn-tree-caret[data-expanded="true"] {
+            background: #0f172a;
+            border-color: #0f172a;
+            color: #ffffff;
+        }
+        .btn-tree-caret[data-expanded="true"] svg {
+            transform: rotate(90deg);
+        }
+    </style>
+
     {{-- KONTEN TABEL RINGKAS (100% FIT DI LAYAR TANPA SCROLL KANAN-KIRI) --}}
     <table class="table-compact-hpp">
         <thead>
             <tr>
-                <th style="width: 12%;">Tanggal &amp; Shift</th>
-                <th style="width: 17%;">Produk, Lini &amp; Batch</th>
-                <th style="width: 11%; text-align: right;">Bahan Baku (Kg)</th>
-                <th style="width: 12%; text-align: right;">Total WIP (Kg)</th>
-                <th style="width: 9%; text-align: center;">Rendemen</th>
-                <th style="width: 13%; text-align: right;">Total Biaya (Rp)</th>
+                <th style="width: 14.5%;">Tanggal &amp; Shift</th>
+                <th style="width: 18.5%;">Produk, Lini &amp; Batch</th>
+                <th style="width: 10%; text-align: right;">Bahan Baku (Kg)</th>
+                <th style="width: 11%; text-align: right;">Total WIP (Kg)</th>
+                <th style="width: 8%; text-align: center;">Rendemen</th>
+                <th style="width: 11.5%; text-align: right;">Total Biaya (Rp)</th>
                 <th style="width: 10%; text-align: right;">HPP / Kg</th>
                 <th style="width: 9%; text-align: center;">Rincian</th>
-                <th style="width: 7%; text-align: center;">Aksi</th>
+                <th style="width: 7.5%; text-align: center;">Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -92,6 +188,7 @@
                     </td>
                 </tr>
             @else
+                @php $activeDayRowCounter = 0; @endphp
                 @foreach ($report['days'] as $d)
                     @php
                         // Filter Kalender Operasional:
@@ -104,6 +201,8 @@
                     @endphp
                     @if ($d['has_data'])
                     @php
+                        $activeDayRowCounter++;
+                        $zebraRowClass = ($activeDayRowCounter % 2 === 0) ? 'zebra-even' : 'zebra-odd';
                         // Status Rendemen Pabrik Mirasa (Kulit >= 33%, Kupas >= 44%)
                         $rendemen = (float) $d['rendemen_persen'];
                         $singkongTipeBadge = strtoupper((string) ($d['singkong_tipe'] ?? 'KULIT'));
@@ -134,173 +233,275 @@
                         $isBarco = str_contains($liniUpper, 'BARCO');
                     @endphp
 
-                    @if(!empty($d['is_hpp_final']))
-                        {{-- 1. BARIS DATA UTAMA RESMI (SUDAH DIFINALISASI FINANCE) --}}
-                        <tr class="main-data-row" id="main-row-{{ $d['day'] }}" data-hpp-state="final">
-                        {{-- Tanggal & Shift --}}
+                    @php
+                        $dayShiftDocs = $d['shift_records'] ?? [];
+                        $totalCountSpk = (int) ($d['total_spk_count'] ?? count($dayShiftDocs));
+                        $finalCountSpk = (int) ($d['finalized_spk_count'] ?? 0);
+                        $isMultiSpk = $totalCountSpk > 1;
+                        $isAllFinal = !empty($d['is_hpp_final']);
+                        $isPartial = !empty($d['is_hpp_partial']);
+                        $rowHppState = $isAllFinal ? 'final' : 'pending';
+                        $defaultSpksExpanded = $isMultiSpk && !$isAllFinal;
+
+                        $produkNames = $d['produk_names'] ?? [];
+                        $cleanLiniList = array_map(function($l) {
+                            $u = strtoupper($l);
+                            if (str_contains($u, 'IFM') || str_contains($u, 'IFL') || str_contains($u, 'INDOFOOD')) return 'Lini IFM';
+                            return 'Lini Manual';
+                        }, $d['lini_list'] ?? []);
+                        $cleanLiniList = array_values(array_unique($cleanLiniList));
+                        $liniDisplay = !empty($cleanLiniList) ? implode(' & ', $cleanLiniList) : (str_contains(strtoupper($d['lini_produksi'] ?? ''), 'IFM') ? 'Lini IFM' : 'Lini Manual');
+
+                        $rowBahanQty = (float) ($d['bahan_utama_qty'] ?? $d['singkong_qty'] ?? 0);
+                        $rowBahanNilai = (float) ($d['bahan_utama_nilai'] ?? $d['singkong_nilai'] ?? 0);
+                        $rowWipQty = (float) ($d['total_wip_qty'] ?? 0);
+
+                        $singkongTipeRow = strtoupper((string) ($d['singkong_tipe'] ?? 'KULIT'));
+                        $rKupasVal = isset($d['rendemen_kupas_persen']) && $d['rendemen_kupas_persen'] > 0
+                            ? (float) $d['rendemen_kupas_persen']
+                            : round($rendemen / 0.711, 2);
+                        $displayRendemenBadge = ($singkongTipeRow === 'KUPAS') ? $rKupasVal : $rendemen;
+                        $rendemenTooltip = $singkongTipeRow === 'KUPAS'
+                            ? 'Rendemen Kupas: ' . number_format($rKupasVal, 2, ',', '.') . '% (Std 44-45%) | Setara Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%)'
+                            : ($singkongTipeRow === 'CAMPUR'
+                                ? 'Campur (Kulit + Kupas) | Setara Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%) | Setara Kupas: ' . number_format($rKupasVal, 2, ',', '.') . '% (Std 44-45%)'
+                                : 'Rendemen Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%)');
+                    @endphp
+
+                    {{-- BARIS UTAMA HARIAN SERAGAM 9 KOLOM UNTUK SEMUA STATUS (FINAL / PARSIAL / BELUM HPP) --}}
+                    <tr class="main-data-row {{ $zebraRowClass }}"
+                        id="main-row-{{ $d['day'] }}"
+                        data-hpp-state="{{ $rowHppState }}"
+                        data-day-num="{{ $d['day'] }}">
+                        {{-- 1. Tanggal, Shift & Progres Status HPP --}}
                         <td>
-                            <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
-                                {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
-                            </div>
-                            <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem;">
+                            @if($isMultiSpk)
+                                <div class="spk-date-trigger"
+                                     onclick="toggleSpkSubrows({{ $d['day'] }})"
+                                     title="Klik untuk buka/tutup {{ $totalCountSpk }} dokumen SPK">
+                                    <button type="button"
+                                            id="btn-spk-toggle-{{ $d['day'] }}"
+                                            class="btn-tree-caret"
+                                            data-expanded="{{ $defaultSpksExpanded ? 'true' : 'false' }}"
+                                            aria-label="Buka atau tutup daftar {{ $totalCountSpk }} SPK">
+                                        <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M9 5l7 7-7 7"/></svg>
+                                    </button>
+                                    <span style="font-weight: 700; color: #0f172a; font-size: 0.815rem;">
+                                        {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
+                                    </span>
+                                </div>
+                            @else
+                                <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
+                                    {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
+                                </div>
+                            @endif
+                            <div style="display: flex; gap: 0.3rem; align-items: center; margin-top: 0.25rem; flex-wrap: wrap;">
                                 @if(!empty($d['shift_cd']))
                                     <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;" title="Shift {{ $d['shift_cd'] }}">
                                         Shift {{ $d['shift_cd'] }}
                                     </span>
                                 @endif
-                                <span style="font-size: 0.7rem; color: #64748b;">
-                                    Tgl {{ $d['day'] }}
-                                </span>
+                                @if($isPartial)
+                                    <span style="font-size: 0.64rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #fefce8; color: #a16207; border: 1px solid #fde047;">
+                                        Parsial {{ $finalCountSpk }}/{{ $totalCountSpk }} SPK
+                                    </span>
+                                @elseif(!$isAllFinal)
+                                    <span style="font-size: 0.64rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #fffbeb; color: #92400e; border: 1px solid #fde68a;">
+                                        {{ $isMultiSpk ? '0/' . $totalCountSpk . ' SPK' : 'Belum HPP' }}
+                                    </span>
+                                @elseif($isMultiSpk)
+                                    <span style="font-size: 0.64rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;">
+                                        {{ $totalCountSpk }}/{{ $totalCountSpk }} SPK Final
+                                    </span>
+                                @endif
                             </div>
                         </td>
 
-                        {{-- Lini Produksi & No Batch --}}
+                        {{-- 2. Produk, Lini & Batch --}}
                         <td>
-                            {{-- Nama Produk WIP Utama (Multi-Produk: Singkong, Opak, Rengginang, dll.) --}}
-                            @php
-                                $produkNames = $d['produk_names'] ?? [];
-                                $cleanLiniList = array_map(function($l) {
-                                    $u = strtoupper($l);
-                                    if (str_contains($u, 'IFM') || str_contains($u, 'IFL') || str_contains($u, 'INDOFOOD')) return 'Lini IFM';
-                                    return 'Lini Manual';
-                                }, $d['lini_list'] ?? []);
-                                $cleanLiniList = array_values(array_unique($cleanLiniList));
-                                $liniDisplay = !empty($cleanLiniList) ? implode(' & ', $cleanLiniList) : (str_contains(strtoupper($d['lini_produksi'] ?? ''), 'IFM') ? 'Lini IFM' : 'Lini Manual');
-                            @endphp
                             @if(!empty($produkNames))
                                 <div style="font-size: 0.8rem; font-weight: 700; color: #0f172a; line-height: 1.25;">
                                     {{ implode(', ', array_slice($produkNames, 0, 2)) }}@if(count($produkNames) > 2) <span style="color: #64748b; font-weight: 500;">+{{ count($produkNames) - 2 }}</span>@endif
                                 </div>
-                                <div style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 1px;">{{ $liniDisplay }}</div>
+                                <div style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 2px;">
+                                    {{ $liniDisplay }}@if($isMultiSpk) &bull; {{ $totalCountSpk }} Dokumen SPK @endif
+                                </div>
                             @else
                                 <div style="font-size: 0.775rem; font-weight: 700; color: #0f172a; line-height: 1.25;">
-                                    {{ $liniDisplay }}
+                                    {{ $liniDisplay }}@if($isMultiSpk) &bull; {{ $totalCountSpk }} Dokumen SPK @endif
                                 </div>
                             @endif
 
-                            {{-- Daftar Batch: Batch WIP Utama & Batch Berko (jika ada) --}}
+                            {{-- Batch & Nomor SPK (untuk single SPK; multi SPK tampil di child rows) --}}
                             <div style="display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin-top: 0.25rem;">
                                 @foreach($d['main_batches'] ?? [] as $mb)
                                     @if(!empty($mb) && $mb !== '-')
-                                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.68rem; font-weight: 700; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; line-height: 1.2;" title="Nomor Batch WIP Utama">
-                                            <span>{{ $mb }}</span>
+                                        <span style="display: inline-flex; align-items: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.67rem; font-weight: 700; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; white-space: nowrap;" title="Nomor Batch WIP Utama">
+                                            {{ $mb }}
                                         </span>
                                     @endif
                                 @endforeach
-
                                 @foreach($d['berko_batches'] ?? [] as $bb)
                                     @if(!empty($bb) && $bb !== '-')
-                                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.68rem; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; line-height: 1.2;" title="Nomor Batch Fisik Berko">
-                                            <span style="color: #64748b; font-size: 0.62rem; font-weight: 800; text-transform: uppercase;">BRK:</span>
-                                            <span>{{ $bb }}</span>
+                                        <span style="display: inline-flex; align-items: center; gap: 0.2rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.67rem; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; white-space: nowrap;" title="Nomor Batch Fisik Berko">
+                                            <span style="color: #64748b; font-size: 0.6rem; font-weight: 800;">BRK:</span>{{ $bb }}
                                         </span>
                                     @endif
                                 @endforeach
                             </div>
 
-                            {{-- Nomor Dokumen Transaksi Sistem & Badge Entitas --}}
-                            <div style="margin-top: 0.25rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                            <div style="margin-top: 0.22rem; display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;">
                                 @if(!empty($d['entity_summary']['has_mfi']))
-                                    <span style="font-size: 0.625rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
+                                    <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
                                 @endif
                                 @if(!empty($d['entity_summary']['has_bmb']))
-                                    <span style="font-size: 0.625rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
+                                    <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
                                 @endif
-                                @if(!empty($d['primary_produksi_no'] ?? $d['produksi_no']))
-                                    <a href="{{ route('produksi.hpp.show', $d['produksi_id']) }}" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.65rem; color: #64748b; text-decoration: none; display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap;" title="Lihat Lembar HPP {{ $d['primary_produksi_no'] ?? $d['produksi_no'] }}">
-                                        <span style="color: #94a3b8;">#</span>
-                                        <span style="font-weight: 600; color: #475569;">{{ $d['primary_produksi_no'] ?? $d['produksi_no'] }}</span>
+                                @if(!$isMultiSpk && !empty($d['primary_produksi_no'] ?? $d['produksi_no']))
+                                    <a href="{{ $isAllFinal ? route('produksi.hpp.show', $d['produksi_id']) : route('produksi.show', $d['produksi_id']) }}"
+                                       style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.65rem; color: #475569; font-weight: 600; text-decoration: none; white-space: nowrap;"
+                                       title="{{ $isAllFinal ? 'Lihat Lembar HPP' : 'Lihat SPK Fisik' }}">
+                                        #{{ $d['primary_produksi_no'] ?? $d['produksi_no'] }}
                                     </a>
                                 @endif
                             </div>
                         </td>
 
-                        {{-- Bahan Baku Utama (Kg & Nilai - Universal Multi-Produk) --}}
-                        @php
-                            $rowBahanQty = (float) ($d['bahan_utama_qty'] ?? $d['singkong_qty'] ?? 0);
-                            $rowBahanNilai = (float) ($d['bahan_utama_nilai'] ?? $d['singkong_nilai'] ?? 0);
-                        @endphp
+                        {{-- 3. Bahan Baku Utama (Kg & Nilai) --}}
                         <td style="text-align: right;">
-                            <div style="font-weight: 700; font-size: 0.875rem; color: #0f172a; font-variant-numeric: tabular-nums;">
-                                {{ number_format($rowBahanQty, 0, ',', '.') }} <span style="font-size: 0.7rem; color: #64748b; font-weight: 400;">kg</span>
-                            </div>
-                            <div style="color: #64748b; font-size: 0.675rem; font-variant-numeric: tabular-nums;">
-                                Rp {{ number_format($rowBahanNilai, 0, ',', '.') }}
-                            </div>
+                            @if($rowBahanQty > 0)
+                                <div style="font-weight: 700; font-size: 0.85rem; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                    {{ number_format($rowBahanQty, 0, ',', '.') }} <span style="font-size: 0.7rem; color: #64748b; font-weight: 400;">kg</span>
+                                </div>
+                                @if($isAllFinal || ($finalCountSpk > 0 && $rowBahanNilai > 0))
+                                    <div style="color: #64748b; font-size: 0.67rem; font-variant-numeric: tabular-nums;">
+                                        Rp {{ number_format($rowBahanNilai, 0, ',', '.') }}
+                                    </div>
+                                @else
+                                    <div style="color: #94a3b8; font-size: 0.65rem;">Menunggu HPP</div>
+                                @endif
+                            @else
+                                <span style="color: #94a3b8; font-size: 0.75rem;">—</span>
+                            @endif
                         </td>
 
-                        {{-- Hasil Jadi WIP (Kg) --}}
+                        {{-- 4. Total WIP (Kg) --}}
                         <td style="text-align: right;">
-                            <div style="font-weight: 700; font-size: 0.875rem; color: #0f172a; font-variant-numeric: tabular-nums;">
-                                {{ number_format($d['total_wip_qty'], 2, ',', '.') }} <span style="font-size: 0.7rem; color: #64748b; font-weight: 400;">kg</span>
-                            </div>
-                            @if(!empty($d['total_berko_qty']) && $d['total_berko_qty'] > 0)
-                                <div style="color: #b45309; font-size: 0.65rem; font-weight: 600;" title="Hasil Berko: {{ number_format($d['total_berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%) @if(!empty($d['berko_me_qty']) && $d['berko_me_qty'] > 0)&#10;Biasa: {{ number_format($d['berko_qty'], 1, ',', '.') }} kg ({{ number_format($d['berko_biasa_persen'] ?? 0, 1) }}%)&#10;Lengket: {{ number_format($d['berko_me_qty'], 1, ',', '.') }} kg ({{ number_format($d['berko_me_persen'] ?? 0, 1) }}%)@endif">
-                                    Berko: {{ number_format($d['total_berko_qty'], 1, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)
-                                    @if(!empty($d['berko_me_qty']) && $d['berko_me_qty'] > 0)
-                                        <div style="font-size: 0.62rem; color: #9a3412; font-weight: 500;">
-                                            (Lgt: {{ number_format($d['berko_me_qty'], 1, ',', '.') }} kg / {{ number_format($d['berko_me_persen'] ?? 0, 1) }}%)
-                                        </div>
+                            @if($rowWipQty > 0)
+                                <div style="font-weight: 700; font-size: 0.85rem; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                    {{ number_format($rowWipQty, 2, ',', '.') }} <span style="font-size: 0.7rem; color: #64748b; font-weight: 400;">kg</span>
+                                </div>
+                                @if(!empty($d['total_berko_qty']) && $d['total_berko_qty'] > 0)
+                                    <div style="color: #b45309; font-size: 0.64rem; font-weight: 600;" title="Hasil Berko: {{ number_format($d['total_berko_qty'], 2, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)">
+                                        Berko: {{ number_format($d['total_berko_qty'], 1, ',', '.') }} kg ({{ number_format($d['berko_persen'], 1) }}%)
+                                        @if(!empty($d['berko_me_qty']) && $d['berko_me_qty'] > 0)
+                                            <div style="font-size: 0.61rem; color: #9a3412; font-weight: 500;">
+                                                (Lgt: {{ number_format($d['berko_me_qty'], 1, ',', '.') }} kg / {{ number_format($d['berko_me_persen'] ?? 0, 1) }}%)
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                            @else
+                                <div style="font-weight: 600; font-size: 0.8rem; color: #94a3b8;">0,00 kg</div>
+                                <div style="font-size: 0.64rem; color: #94a3b8;">Belum ada output</div>
+                            @endif
+                        </td>
+
+                        {{-- 5. Rendemen (%) --}}
+                        <td style="text-align: center;">
+                            @if($displayRendemenBadge > 0)
+                                <span style="display: inline-block; font-weight: 700; font-size: 0.76rem; background: {{ $rBadgeBg }}; color: {{ $rBadgeColor }}; border: 1px solid {{ $rBorder }}; padding: 0.18rem 0.45rem; border-radius: 4px; font-variant-numeric: tabular-nums;" title="{{ $rendemenTooltip }}">
+                                    {{ number_format($displayRendemenBadge, 2, ',', '.') }}%
+                                </span>
+                            @else
+                                <span style="color: #94a3b8; font-weight: 600;">—</span>
+                            @endif
+                        </td>
+
+                        {{-- 6. Total Biaya Produksi (Rp) --}}
+                        <td style="text-align: right;">
+                            @if($isAllFinal)
+                                <div style="font-weight: 700; font-size: 0.85rem; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                    Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}
+                                </div>
+                            @elseif($isPartial)
+                                <div style="font-weight: 700; font-size: 0.82rem; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                    Rp {{ number_format($d['finalized_biaya_total'] ?? 0, 0, ',', '.') }}
+                                </div>
+                                <div style="font-size: 0.64rem; color: #a16207; font-weight: 600;">
+                                    Dari {{ $finalCountSpk }}/{{ $totalCountSpk }} SPK final
+                                </div>
+                            @else
+                                <span class="hpp-pending-pill">Belum Dihitung</span>
+                            @endif
+                        </td>
+
+                        {{-- 7. HPP / Kg --}}
+                        <td style="text-align: right;">
+                            @if($isAllFinal)
+                                <div style="font-weight: 800; font-size: 0.9rem; color: #0f172a; font-family: monospace; font-variant-numeric: tabular-nums;">
+                                    Rp {{ number_format($d['hpp_utama'] ?? $d['hpp_per_kg'], 0, ',', '.') }}
+                                </div>
+                                @if(!empty($d['has_berko']) && abs(($d['hpp_utama'] ?? 0) - ($d['hpp_berko'] ?? 0)) > 0.01)
+                                    <div style="font-size: 0.64rem; color: #dc2626; font-weight: 600;">
+                                        Berko: Rp {{ number_format($d['hpp_berko'], 0, ',', '.') }}
+                                    </div>
+                                @endif
+                            @elseif($isPartial)
+                                <div style="font-weight: 700; font-size: 0.85rem; color: #334155; font-family: monospace; font-variant-numeric: tabular-nums;">
+                                    Rp {{ number_format($d['finalized_hpp_per_kg'] ?? 0, 0, ',', '.') }}
+                                </div>
+                                <div style="font-size: 0.64rem; color: #a16207; font-weight: 600;">
+                                    Sementara
+                                </div>
+                            @else
+                                <span style="color: #94a3b8; font-weight: 600;">—</span>
+                            @endif
+                        </td>
+
+                        {{-- 8. Rincian Biaya / Hitung HPP Single SPK --}}
+                        <td style="text-align: center;">
+                            @if($isAllFinal)
+                                <button type="button" class="btn-accordion-toggle" onclick="toggleCostAccordion({{ $d['day'] }}, this)" title="Tampilkan rincian komponen biaya HPP">
+                                    <span>Rincian</span>
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                            @elseif(!$isMultiSpk)
+                                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $d['produksi_id']]) }}"
+                                   class="btn-loading-trigger"
+                                   style="font-size: 0.72rem; font-weight: 700; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.3rem 0.65rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
+                                    <span>Hitung HPP</span>
+                                </a>
+                            @else
+                                <span style="color: #94a3b8; font-weight: 600;">—</span>
+                            @endif
+                        </td>
+
+                        {{-- 9. Menu Aksi Seragam di Semua Baris --}}
+                        <td style="text-align: center; position: relative;">
+                            @if($isMultiSpk && !empty($d['produksi_id']))
+                                @php
+                                    $compactMenuId = 'dropdown-day-' . $d['day'] . '-' . $d['produksi_id'];
+                                @endphp
+                                <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $compactMenuId }}')">
+                                    <span>Aksi</span>
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div id="{{ $compactMenuId }}" class="action-dropdown-menu">
+                                    <a href="{{ route('produksi.hpp.terpadu', ['id' => $d['produksi_id'], 'scope' => 'harian']) }}" class="action-dropdown-item" style="color: #0f172a; font-weight: 700; background: #f8fafc;">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                        <span>Rincian HPP Terpadu (Hari Ini)</span>
+                                    </a>
+                                    @if($isAllFinal)
+                                        <a href="{{ route('produksi.hpp.show', $d['produksi_id']) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            <span>Lihat Lembar HPP Utama</span>
+                                        </a>
                                     @endif
                                 </div>
-                            @elseif(!empty($d['berko_persen']) && $d['berko_persen'] > 0)
-                                <div style="color: #94a3b8; font-size: 0.65rem;">
-                                    Berko: {{ number_format($d['berko_persen'], 1) }}%
-                                </div>
-                            @endif
-                        </td>
-
-                        {{-- Rendemen (%) --}}
-                        <td style="text-align: center;">
-                            @php
-                                $singkongTipeRow = strtoupper((string) ($d['singkong_tipe'] ?? 'KULIT'));
-                                $rKupasVal = isset($d['rendemen_kupas_persen']) && $d['rendemen_kupas_persen'] > 0
-                                    ? (float) $d['rendemen_kupas_persen']
-                                    : round($rendemen / 0.711, 2);
-                                $displayRendemenBadge = ($singkongTipeRow === 'KUPAS') ? $rKupasVal : $rendemen;
-                                $rendemenTooltip = $singkongTipeRow === 'KUPAS'
-                                    ? 'Rendemen Kupas: ' . number_format($rKupasVal, 2, ',', '.') . '% (Std 44-45%) | Setara Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%)'
-                                    : ($singkongTipeRow === 'CAMPUR'
-                                        ? 'Campur (Kulit + Kupas) | Setara Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%) | Setara Kupas: ' . number_format($rKupasVal, 2, ',', '.') . '% (Std 44-45%)'
-                                        : 'Rendemen Kulit: ' . number_format($rendemen, 2, ',', '.') . '% (Std >= 33%)');
-                            @endphp
-                            <span style="display: inline-block; font-weight: 700; font-size: 0.775rem; background: {{ $rBadgeBg }}; color: {{ $rBadgeColor }}; border: 1px solid {{ $rBorder }}; padding: 0.2rem 0.5rem; border-radius: 4px; font-variant-numeric: tabular-nums;" title="{{ $rendemenTooltip }}">
-                                {{ number_format($displayRendemenBadge, 2, ',', '.') }}%
-                            </span>
-                        </td>
-
-                        {{-- Total Biaya Produksi --}}
-                        <td style="text-align: right;">
-                            <div style="font-weight: 700; font-size: 0.875rem; color: #0f172a; font-variant-numeric: tabular-nums;">
-                                Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}
-                            </div>
-                        </td>
-
-                        {{-- HPP / Kg --}}
-                        <td style="text-align: right;">
-                            <div style="font-weight: 800; font-size: 0.925rem; color: #0f172a; font-family: monospace; font-variant-numeric: tabular-nums;">
-                                Rp {{ number_format($d['hpp_utama'] ?? $d['hpp_per_kg'], 0, ',', '.') }}
-                            </div>
-                            @if(!empty($d['has_berko']) && abs(($d['hpp_utama'] ?? 0) - ($d['hpp_berko'] ?? 0)) > 0.01)
-                                <div style="font-size: 0.65rem; color: #dc2626; font-weight: 600;">
-                                    Berko: Rp {{ number_format($d['hpp_berko'], 0, ',', '.') }}
-                                </div>
-                            @endif
-                        </td>
-
-                        {{-- Aksi Expand Akordion (Rincian Cepat Komponen Biaya) --}}
-                        <td style="text-align: center;">
-                            <button type="button" class="btn-accordion-toggle" onclick="toggleCostAccordion({{ $d['day'] }}, this)" title="Tampilkan rincian cepat komponen biaya HPP">
-                                <span>Rincian</span>
-                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-                        </td>
-
-                        {{-- Smart Action Dropdown (Sesuai Standar AGENTS.md & Bagian Lain) --}}
-                        <td style="text-align: center; position: relative;">
-                            @if(!empty($d['produksi_id']))
+                            @elseif(!empty($d['produksi_id']))
                                 @php
-                                    $compactMenuId = 'dropdown-compact-' . $d['produksi_id'];
+                                    $compactMenuId = 'dropdown-day-' . $d['day'] . '-' . $d['produksi_id'];
                                     $formattedDate = sprintf('%02d/%02d/%04d', $d['day'], $month, $year);
                                 @endphp
                                 <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $compactMenuId }}')">
@@ -308,25 +509,11 @@
                                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
                                 <div id="{{ $compactMenuId }}" class="action-dropdown-menu">
-                                    @if(empty($d['is_hpp_final']))
-                                        <a href="{{ route('produksi.hpp.create', ['produksi_id' => $d['produksi_id']]) }}" class="action-dropdown-item" style="color: #0284c7; font-weight: 700; background: #f0f9ff;">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                            <span>Tetapkan Lembar HPP</span>
+                                    @if(!$isAllFinal)
+                                        <a href="{{ route('produksi.show', $d['produksi_id']) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            <span>Lihat SPK Fisik</span>
                                         </a>
-                                    @endif
-                                    @if(!empty($d['entity_summary']['is_multi']))
-                                        @if(!empty($d['entity_summary']['mfi']['exists']))
-                                            <a href="{{ route('produksi.hpp.show', $d['entity_summary']['mfi']['produksi_id']) }}" class="action-dropdown-item">
-                                                <svg width="14" height="14" fill="none" stroke="#1d4ed8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                                <span>Lembar HPP MFI (#{{ $d['entity_summary']['mfi']['produksi_no'] }})</span>
-                                            </a>
-                                        @endif
-                                        @if(!empty($d['entity_summary']['bmb']['exists']))
-                                            <a href="{{ route('produksi.hpp.show', $d['entity_summary']['bmb']['produksi_id']) }}" class="action-dropdown-item">
-                                                <svg width="14" height="14" fill="none" stroke="#7e22ce" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                                <span>Lembar HPP BMB (#{{ $d['entity_summary']['bmb']['produksi_no'] }})</span>
-                                            </a>
-                                        @endif
                                     @else
                                         <a href="{{ route('produksi.hpp.show', $d['produksi_id']) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -355,7 +542,175 @@
                         </td>
                     </tr>
 
-                    {{-- 2. BARIS DETAIL AKORDION (EXPANDABLE COST AUDIT SHEET) --}}
+                    {{-- SUB-BARIS PER-SPK (HIERARKI BERTINGKAT SEJAJAR 9 KOLOM) UNTUK HARI DENGAN >1 SPK --}}
+                    @if($isMultiSpk)
+                        @foreach($dayShiftDocs as $spkIdx => $spk)
+                            @php
+                                $spkFinal = !empty($spk['is_hpp_final']);
+                                $spkProdukNames = $spk['produk_names'] ?? [];
+                                $spkBahanQty = (float) ($spk['bahan_utama_qty'] ?? $spk['singkong_qty'] ?? 0);
+                                $spkBahanNilai = (float) ($spk['bahan_utama_nilai'] ?? $spk['singkong_nilai'] ?? 0);
+                                $spkWipQty = (float) ($spk['total_wip'] ?? 0);
+                                $spkRend = (float) ($spk['rendemen_persen'] ?? 0);
+                                $spkMenuId = 'dropdown-spk-' . $spk['produksi_id'];
+                                $spkFormattedDate = sprintf('%02d/%02d/%04d', $d['day'], $month, $year);
+                                $isLastSpkChild = $loop->last;
+                            @endphp
+                            <tr class="spk-child-row spk-group-{{ $d['day'] }} {{ $zebraRowClass }} {{ $isLastSpkChild ? 'is-last-child' : '' }}"
+                                data-parent-day="{{ $d['day'] }}"
+                                data-hpp-state="{{ $rowHppState }}"
+                                style="{{ $defaultSpksExpanded ? '' : 'display: none;' }}">
+                                {{-- 1. Shift & Entitas (Indentasi Tree Bertingkat) --}}
+                                <td>
+                                    <div class="spk-tree-branch">
+                                        <span class="spk-tree-elbow">&#8627;</span>
+                                        <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.35rem; border-radius: 3px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;">{{ $spk['pabrik_cd'] ?? 'MFI' }}</span>
+                                        <span style="font-size: 0.66rem; font-weight: 700; color: #334155;">Shift {{ $spk['shift_cd'] }}</span>
+                                        <span style="font-size: 0.6rem; font-weight: 700; padding: 1px 4px; border-radius: 3px; {{ $spkFinal ? 'background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;' : 'background:#fffbeb; color:#92400e; border:1px solid #fde68a;' }}">
+                                            {{ $spkFinal ? 'Final' : 'Belum' }}
+                                        </span>
+                                    </div>
+                                </td>
+
+                                {{-- 2. Produk, Lini & Nomor SPK --}}
+                                <td>
+                                    <div style="font-size: 0.76rem; font-weight: 600; color: #0f172a; line-height: 1.25;">
+                                        @if(!empty($spkProdukNames))
+                                            {{ implode(', ', array_slice($spkProdukNames, 0, 2)) }}@if(count($spkProdukNames) > 2) <span style="color: #64748b;">+{{ count($spkProdukNames) - 2 }}</span>@endif
+                                        @else
+                                            {{ $spk['lini_produksi'] }}
+                                        @endif
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 2px; flex-wrap: wrap;">
+                                        <span style="font-size: 0.67rem; font-weight: 600; color: #64748b;">{{ $spk['lini_short'] ?? $spk['lini_produksi'] }}</span>
+                                        <span style="color: #cbd5e1;">&bull;</span>
+                                        <a href="{{ $spkFinal ? route('produksi.hpp.show', $spk['produksi_id']) : route('produksi.show', $spk['produksi_id']) }}"
+                                           style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.66rem; font-weight: 600; color: #475569; text-decoration: none;">
+                                            #{{ $spk['produksi_no'] }}
+                                        </a>
+                                    </div>
+                                </td>
+
+                                {{-- 3. Bahan Baku SPK --}}
+                                <td style="text-align: right;">
+                                    @if($spkBahanQty > 0)
+                                        <div style="font-weight: 600; font-size: 0.78rem; color: #334155; font-variant-numeric: tabular-nums;">
+                                            {{ number_format($spkBahanQty, 0, ',', '.') }} <span style="font-size: 0.66rem; color: #64748b; font-weight: 400;">kg</span>
+                                        </div>
+                                        @if($spkFinal && $spkBahanNilai > 0)
+                                            <div style="font-size: 0.64rem; color: #64748b;">Rp {{ number_format($spkBahanNilai, 0, ',', '.') }}</div>
+                                        @endif
+                                    @else
+                                        <span style="color: #94a3b8; font-size: 0.72rem;" title="Belum ada input bahan baku utama pada SPK ini">—</span>
+                                    @endif
+                                </td>
+
+                                {{-- 4. Output WIP SPK --}}
+                                <td style="text-align: right;">
+                                    <div style="font-weight: 600; font-size: 0.78rem; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                        {{ number_format($spkWipQty, 2, ',', '.') }} <span style="font-size: 0.66rem; color: #64748b; font-weight: 400;">kg</span>
+                                    </div>
+                                    @if(!empty($spk['total_berko_qty']) && $spk['total_berko_qty'] > 0)
+                                        <div style="font-size: 0.62rem; color: #b45309; font-weight: 600;">
+                                            Berko: {{ number_format($spk['total_berko_qty'], 1, ',', '.') }} kg
+                                        </div>
+                                    @endif
+                                </td>
+
+                                {{-- 5. Rendemen SPK --}}
+                                <td style="text-align: center;">
+                                    @if($spkRend > 0)
+                                        <span style="font-size: 0.72rem; font-weight: 700; color: #334155; font-variant-numeric: tabular-nums;">
+                                            {{ number_format($spkRend, 1, ',', '.') }}%
+                                        </span>
+                                    @else
+                                        <span style="color: #94a3b8; font-size: 0.72rem;">—</span>
+                                    @endif
+                                </td>
+
+                                {{-- 6. Total Biaya SPK --}}
+                                <td style="text-align: right;">
+                                    @if($spkFinal)
+                                        <div style="font-weight: 700; font-size: 0.78rem; color: #0f172a; font-variant-numeric: tabular-nums;">
+                                            Rp {{ number_format($spk['final_total_biaya'] ?? $spk['total_biaya'] ?? 0, 0, ',', '.') }}
+                                        </div>
+                                    @else
+                                        <span style="font-size: 0.67rem; font-weight: 600; color: #92400e;">Belum Dihitung</span>
+                                    @endif
+                                </td>
+
+                                {{-- 7. HPP / Kg SPK --}}
+                                <td style="text-align: right;">
+                                    @if($spkFinal)
+                                        <div style="font-weight: 700; font-size: 0.8rem; color: #0f172a; font-family: monospace; font-variant-numeric: tabular-nums;">
+                                            Rp {{ number_format($spk['hpp_utama'] ?? $spk['hpp_per_kg'] ?? 0, 0, ',', '.') }}
+                                        </div>
+                                        @if(!empty($spk['has_differentiated_hpp']))
+                                            <div style="font-size: 0.62rem; color: #dc2626; font-weight: 600;">
+                                                Brk: Rp {{ number_format($spk['hpp_berko'], 0, ',', '.') }}
+                                            </div>
+                                        @endif
+                                    @else
+                                        <span style="color: #94a3b8;">—</span>
+                                    @endif
+                                </td>
+
+                                {{-- 8. CTA Per-SPK --}}
+                                <td style="text-align: center;">
+                                    @if(!$spkFinal)
+                                        <a href="{{ route('produksi.hpp.create', ['produksi_id' => $spk['produksi_id']]) }}"
+                                           class="btn-loading-trigger"
+                                           style="font-size: 0.69rem; font-weight: 700; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.24rem 0.55rem; border-radius: 5px; text-decoration: none; display: inline-block; white-space: nowrap;">
+                                            Hitung HPP
+                                        </a>
+                                    @else
+                                        <a href="{{ route('produksi.hpp.show', $spk['produksi_id']) }}"
+                                           style="font-size: 0.69rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 0.22rem 0.52rem; border-radius: 5px; text-decoration: none; display: inline-block; white-space: nowrap;">
+                                            Detail HPP
+                                        </a>
+                                    @endif
+                                </td>
+
+                                {{-- 9. Dropdown Aksi Per-SPK --}}
+                                <td style="text-align: center; position: relative;">
+                                    <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $spkMenuId }}')" style="padding: 0.22rem 0.48rem; font-size: 0.72rem;">
+                                        <span>Aksi</span>
+                                        <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div id="{{ $spkMenuId }}" class="action-dropdown-menu">
+                                        @if($spkFinal)
+                                            <a href="{{ route('produksi.hpp.create', ['produksi_id' => $spk['produksi_id']]) }}" class="action-dropdown-item btn-loading-trigger">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                                <span>Hitung Ulang HPP</span>
+                                            </a>
+                                        @endif
+                                        <a href="{{ route('produksi.show', $spk['produksi_id']) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            <span>Lihat SPK Fisik</span>
+                                        </a>
+                                        <a href="{{ route('produksi.hpp.terpadu', $spk['produksi_id']) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                            <span>Rincian HPP Terpadu</span>
+                                        </a>
+                                        @if(Auth::user()->canCreateProduksi())
+                                            <a href="{{ route('produksi.adjust', $spk['produksi_id']) }}" class="action-dropdown-item">
+                                                <svg width="14" height="14" fill="none" stroke="#d97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                                <span>Adjustment HPP</span>
+                                            </a>
+                                        @endif
+                                        <div class="action-dropdown-divider"></div>
+                                        <button type="button" class="action-dropdown-item danger-item" onclick="openDeleteProduksiModal({{ $spk['produksi_id'] }}, '{{ $spk['produksi_no'] }}', '{{ $spkFormattedDate }}', '{{ $spk['shift_cd'] }}', '{{ $spk['batch_wip_no'] }}')">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            <span>Hapus Data SPK</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    @endif
+
+                    @if($isAllFinal)
+                    {{-- 2. BARIS DETAIL AKORDION (EXPANDABLE COST AUDIT SHEET KHUSUS HARI FINAL) --}}
                     <tr class="accordion-detail-row" id="detail-row-{{ $d['day'] }}">
                         <td colspan="9" class="accordion-detail-cell">
                             <div class="cost-breakdown-grid">
@@ -701,224 +1056,14 @@
                                 </div>
 
                             </div>
+                            <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
+                                <a href="{{ route('produksi.hpp.terpadu', $isMultiSpk ? ['id' => $d['produksi_id'], 'scope' => 'harian'] : $d['produksi_id']) }}"
+                                   style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem; font-weight: 700; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 0.32rem 0.75rem; border-radius: 6px; text-decoration: none;">
+                                    <span>Buka Rincian HPP Terpadu {{ $isMultiSpk ? 'Keseluruhan Hari Ini' : 'Lengkap' }} &rarr;</span>
+                                </a>
+                            </div>
                         </td>
                     </tr>
-                    @else
-                        @if(!empty($d['is_hpp_partial']))
-                            {{-- 2. BARIS OPERASIONAL PARSIAL: SEBAGIAN SHIFT/LINI SUDAH FINAL, SEBAGIAN BELUM --}}
-                            <tr class="main-data-row" data-hpp-state="pending" style="background: #f8fafc; border-bottom: 1px solid #cbd5e1;">
-                                {{-- Tanggal & Shift --}}
-                                <td>
-                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
-                                        {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
-                                    </div>
-                                    <div style="margin-top: 0.35rem;">
-                                        <span style="font-size: 0.685rem; font-weight: 700; color: #a16207; background: #fefce8; border: 1px solid #fde047; padding: 2px 7px; border-radius: 4px; display: inline-block; letter-spacing: 0.02em;">
-                                            Parsial ({{ $d['finalized_spk_count'] }}/{{ $d['total_spk_count'] }})
-                                        </span>
-                                    </div>
-                                </td>
-
-                                {{-- Colspan 7: Rincian Dokumen Parsial --}}
-                                <td colspan="7" style="padding: 0.65rem 0.85rem; vertical-align: middle;">
-                                    <div style="display: flex; flex-direction: column; gap: 0.45rem;">
-                                        <div style="font-size: 0.775rem; font-weight: 600; color: #475569;">
-                                            Dokumen Produksi Harian ({{ $d['finalized_spk_count'] }} dari {{ $d['total_spk_count'] }} telah difinalisasi)
-                                        </div>
-
-                                        {{-- Daftar Shift Final vs Pending --}}
-                                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.5rem;">
-                                            {{-- Shift yang sudah Final --}}
-                                            @foreach($d['finalized_spks'] as $fSpk)
-                                                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.45rem 0.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.65rem;">
-                                                    <div>
-                                                        <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                                            <span style="font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;">FINAL</span>
-                                                            <span style="font-size: 0.775rem; font-weight: 600; color: #0f172a;">Shift {{ $fSpk['shift_cd'] }} &bull; {{ $fSpk['lini_produksi'] }}</span>
-                                                        </div>
-                                                        <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
-                                                            {{ $fSpk['produksi_no'] }} &bull; {{ number_format($fSpk['total_wip'], 1, ',', '.') }} kg &bull; <strong>Rp {{ number_format($fSpk['hpp_per_kg'], 0, ',', '.') }}/kg</strong>
-                                                        </div>
-                                                    </div>
-                                                    <a href="{{ route('produksi.hpp.show', $fSpk['produksi_id']) }}" style="font-size: 0.725rem; color: #0f172a; font-weight: 600; text-decoration: none; padding: 0.25rem 0.6rem; border-radius: 5px; border: 1px solid #cbd5e1; background: #ffffff; white-space: nowrap;">
-                                                        Detail HPP
-                                                    </a>
-                                                </div>
-                                            @endforeach
-
-                                            {{-- Shift yang masih Pending --}}
-                                            @foreach($d['pending_spks'] as $pSpk)
-                                                <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.45rem 0.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.65rem;">
-                                                    <div>
-                                                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                                            <span style="font-size: 0.64rem; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">{{ $pSpk['pabrik_cd'] ?? 'MFI' }}</span>
-                                                            <span style="font-size: 0.64rem; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: #fffbeb; color: #92400e; border: 1px solid #fde68a;">BELUM FINAL</span>
-                                                            <span style="font-size: 0.775rem; font-weight: 600; color: #0f172a;">Shift {{ $pSpk['shift_cd'] }} &bull; {{ $pSpk['lini_short'] ?? $pSpk['lini_produksi'] }}</span>
-                                                        </div>
-                                                        <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
-                                                            {{ $pSpk['produksi_no'] }} &bull; {{ number_format($pSpk['total_wip'], 1, ',', '.') }} kg
-                                                        </div>
-                                                    </div>
-                                                    <a href="{{ route('produksi.hpp.create', ['produksi_id' => $pSpk['produksi_id']]) }}" 
-                                                       style="font-size: 0.725rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.28rem 0.7rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap;">
-                                                        <span>Kalkulasi HPP</span>
-                                                    </a>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                </td>
-
-                                {{-- Aksi Dropdown --}}
-                                <td style="text-align: center; position: relative; vertical-align: middle;">
-                                    @php
-                                        $partialMenuId = 'dropdown-partial-' . $d['day'];
-                                        $formattedDate = sprintf('%02d/%02d/%04d', $d['day'], $month, $year);
-                                    @endphp
-                                    <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $partialMenuId }}')">
-                                        <span>Aksi</span>
-                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
-                                    <div id="{{ $partialMenuId }}" class="action-dropdown-menu">
-                                        @foreach($d['pending_spks'] as $pSpk)
-                                            <a href="{{ route('produksi.hpp.create', ['produksi_id' => $pSpk['produksi_id']]) }}" class="action-dropdown-item" style="color: #0f172a; font-weight: 700; background: #f8fafc;">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                                <span>Tarik Shift {{ $pSpk['shift_cd'] }} ({{ $pSpk['lini_produksi'] }})</span>
-                                            </a>
-                                        @endforeach
-                                        @foreach($d['finalized_spks'] as $fSpk)
-                                            <a href="{{ route('produksi.hpp.show', $fSpk['produksi_id']) }}" class="action-dropdown-item">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                                <span>Lihat HPP Shift {{ $fSpk['shift_cd'] }}</span>
-                                            </a>
-                                            <a href="{{ route('produksi.hpp.terpadu', $fSpk['produksi_id']) }}" class="action-dropdown-item">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                                <span>HPP Terpadu Shift {{ $fSpk['shift_cd'] }}</span>
-                                            </a>
-                                        @endforeach
-                                    </div>
-                                </td>
-                            </tr>
-                        @else
-                            {{-- 3. BARIS OPERASIONAL FISIK TERCATAT, LEMBAR HPP BELUM DIFINALISASI FINANCE SAMA SEKALI --}}
-                            @php
-                                $pendingDayDocs = $d['shift_records'] ?? [];
-                                $isMultiPendingDay = count($pendingDayDocs) > 1;
-                                $firstDocPabrik = $pendingDayDocs[0]['pabrik_cd'] ?? 'MFI';
-                            @endphp
-                            <tr class="main-data-row" data-hpp-state="pending" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-                            {{-- Tanggal & Shift --}}
-                            <td>
-                                <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
-                                    {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
-                                </div>
-                                <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem; flex-wrap: wrap;">
-                                    @if(!empty($d['shift_cd']))
-                                        <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;" title="Shift {{ $d['shift_cd'] }}">
-                                            Shift {{ $d['shift_cd'] }}
-                                        </span>
-                                    @endif
-                                    <span style="font-size: 0.7rem; color: #64748b;">
-                                        Tgl {{ $d['day'] }}
-                                    </span>
-                                </div>
-                            </td>
-
-                            {{-- Pesan Status: Hasil produksi belum dilakukan finalisasi HPP (Colspan 7) --}}
-                            <td colspan="7" style="padding: 0.65rem 0.85rem; vertical-align: middle;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
-                                    <div>
-                                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                            @if(!$isMultiPendingDay)
-                                                <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.38rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">{{ $firstDocPabrik }}</span>
-                                                <span style="font-size: 0.8rem; font-weight: 600; color: #0f172a;">
-                                                    {{ $d['primary_produksi_no'] ?? $d['produksi_no'] }} &bull; {{ $d['lini_produksi'] }}
-                                                </span>
-                                            @else
-                                                <span style="font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 4px; background: #0f172a; color: #ffffff;">{{ count($pendingDayDocs) }} Dokumen</span>
-                                                <span style="font-size: 0.8rem; font-weight: 600; color: #0f172a;">
-                                                    0/{{ count($pendingDayDocs) }} Shift Final HPP
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
-                                            {{ $isMultiPendingDay ? 'Klik Rincian untuk memilih dokumen per pabrik, lini, dan shift.' : 'Produksi fisik tercatat, belum difinalisasi HPP.' }}
-                                        </div>
-                                    </div>
-                                    @if($isMultiPendingDay)
-                                        <button type="button"
-                                                onclick="togglePendingDayDocs({{ $d['day'] }}, this)"
-                                                class="hpp-btn-mono"
-                                                style="font-size: 0.725rem; padding: 0.3rem 0.7rem;">
-                                            <span>Rincian ({{ count($pendingDayDocs) }})</span>
-                                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                    @else
-                                        <a href="{{ route('produksi.hpp.create', ['produksi_id' => $d['produksi_id']]) }}" 
-                                           class="btn-tarik-finalisasi-hpp btn-loading-trigger"
-                                           style="font-size: 0.725rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.32rem 0.75rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
-                                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                            <span>Kalkulasi HPP</span>
-                                        </a>
-                                    @endif
-                                </div>
-                            </td>
-
-                            {{-- Aksi Dropdown --}}
-                            <td style="text-align: center; position: relative; vertical-align: middle;">
-                                @php
-                                    $pendingMenuId = 'dropdown-pending-' . $d['produksi_id'];
-                                    $formattedDate = sprintf('%02d/%02d/%04d', $d['day'], $month, $year);
-                                @endphp
-                                <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $pendingMenuId }}')">
-                                    <span>Aksi</span>
-                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-                                <div id="{{ $pendingMenuId }}" class="action-dropdown-menu">
-                                    <a href="{{ route('produksi.hpp.create', ['produksi_id' => $d['produksi_id']]) }}" class="action-dropdown-item btn-loading-trigger" style="color: #0f172a; font-weight: 700; background: #f8fafc;">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        <span>Tarik &amp; Finalisasi HPP</span>
-                                    </a>
-                                    <a href="{{ route('produksi.show', $d['produksi_id']) }}" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        <span>Lihat SPK Fisik</span>
-                                    </a>
-                                    <a href="{{ route('produksi.hpp.terpadu', $d['produksi_id']) }}" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>Rincian HPP Terpadu</span>
-                                    </a>
-                                    <div class="action-dropdown-divider"></div>
-                                    <button type="button" class="action-dropdown-item danger-item" onclick="openDeleteProduksiModal({{ $d['produksi_id'] }}, '{{ $d['produksi_no'] }}', '{{ $formattedDate }}', '{{ $d['shift_cd'] }}', '{{ $d['batch_wip_no'] }}')">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                        <span>Hapus Data Produksi</span>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                        @if($isMultiPendingDay)
-                            <tr id="pending-docs-row-{{ $d['day'] }}" class="pending-docs-subrow" data-parent-state="pending" style="display: none; background: #ffffff; border-bottom: 1px solid #e2e8f0;">
-                                <td colspan="9" style="padding: 0.65rem 1rem 0.85rem 1.75rem;">
-                                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                        @foreach($pendingDayDocs as $doc)
-                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; flex-wrap: wrap;">
-                                                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                                                    <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; background: #0f172a; color: #ffffff;">{{ $doc['pabrik_cd'] ?? 'MFI' }}</span>
-                                                    <span style="font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; background: #ffffff; color: #334155; border: 1px solid #cbd5e1;">{{ $doc['lini_short'] ?? $doc['lini_produksi'] }}</span>
-                                                    <span style="font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Shift {{ $doc['shift_cd'] }}</span>
-                                                    <span style="font-size: 0.8rem; font-weight: 700; color: #0f172a;">{{ $doc['produksi_no'] }}</span>
-                                                    <span style="font-size: 0.74rem; color: #64748b;">&bull; {{ number_format((float) ($doc['total_wip'] ?? 0), 1, ',', '.') }} kg</span>
-                                                </div>
-                                                <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                                    <a href="{{ route('produksi.show', $doc['produksi_id']) }}" class="hpp-btn-mono" style="font-size: 0.72rem; padding: 0.25rem 0.6rem;">SPK Fisik</a>
-                                                    <a href="{{ route('produksi.hpp.create', ['produksi_id' => $doc['produksi_id']]) }}" class="hpp-btn-primary-mono btn-loading-trigger" style="font-size: 0.72rem; padding: 0.25rem 0.65rem;">Kalkulasi HPP</a>
-                                                </div>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </td>
-                            </tr>
-                        @endif
-                        @endif
                     @endif
                 @else
                     {{-- 3. BARIS HARI LIBUR / TIDAK BEROPERASI --}}
@@ -985,15 +1130,16 @@
 </div>
 
 <script>
-    window.togglePendingDayDocs = function (day, btn) {
-        const row = document.getElementById('pending-docs-row-' + day);
-        if (!row) return;
-        const isOpen = row.style.display !== 'none';
-        row.style.display = isOpen ? 'none' : '';
-        if (btn) {
-            const svg = btn.querySelector('svg');
-            if (svg) svg.style.transform = isOpen ? '' : 'rotate(180deg)';
-        }
+    window.toggleSpkSubrows = function (day) {
+        const rows = document.querySelectorAll('.table-compact-hpp tbody tr.spk-group-' + day);
+        const toggleBtn = document.getElementById('btn-spk-toggle-' + day);
+        if (!toggleBtn || !rows.length) return;
+        const isCurrentlyOpen = toggleBtn.getAttribute('data-expanded') === 'true';
+        const nextOpen = !isCurrentlyOpen;
+        toggleBtn.setAttribute('data-expanded', nextOpen ? 'true' : 'false');
+        rows.forEach(r => {
+            r.style.display = nextOpen ? '' : 'none';
+        });
     };
 
     window.filterCompactHppStatus = function (status, btn) {
@@ -1029,7 +1175,7 @@
             });
         } catch (e) {}
 
-        document.querySelectorAll('.table-compact-hpp tbody tr[data-hpp-state]').forEach(tr => {
+        document.querySelectorAll('.table-compact-hpp tbody tr.main-data-row[data-hpp-state], .table-compact-hpp tbody tr.hpp-empty-day-row[data-hpp-state]').forEach(tr => {
             const st = tr.getAttribute('data-hpp-state');
             if (validStatus === 'all') {
                 tr.style.display = '';
@@ -1037,8 +1183,20 @@
                 tr.style.display = (st === validStatus) ? '' : 'none';
             }
         });
-        document.querySelectorAll('.table-compact-hpp tbody tr.pending-docs-subrow').forEach(tr => {
-            if (validStatus === 'final') tr.style.display = 'none';
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.spk-child-row[data-parent-day]').forEach(tr => {
+            const day = tr.getAttribute('data-parent-day');
+            const st = tr.getAttribute('data-hpp-state');
+            const toggleBtn = document.getElementById('btn-spk-toggle-' + day);
+            const isExpanded = toggleBtn ? (toggleBtn.getAttribute('data-expanded') === 'true') : true;
+            const statusMatches = (validStatus === 'all') || (st === validStatus);
+            tr.style.display = (statusMatches && isExpanded) ? '' : 'none';
+        });
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.accordion-detail-row').forEach(tr => {
+            if (validStatus === 'pending') {
+                tr.classList.remove('show');
+            }
         });
     };
 

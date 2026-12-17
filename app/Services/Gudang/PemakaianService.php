@@ -455,11 +455,14 @@ class PemakaianService
             $gudangId = (int) $data['gudang_id'];
             $gudangTujuanId = !empty($data['gudang_tujuan_id']) ? (int) $data['gudang_tujuan_id'] : null;
             $tujuanPemakaian = !empty($data['tujuan_pemakaian']) ? trim($data['tujuan_pemakaian']) : 'PRODUKSI';
-            $lokasiPabrik = $this->resolveLokasiPabrik($gudangTujuanId, $data['lokasi_pabrik'] ?? null);
+            $lokasiPabrik = $this->resolveLokasiPabrik($gudangTujuanId ?: $gudangId, $data['lokasi_pabrik'] ?? null);
 
             $pakaiTgl = $data['pakai_tgl'] ?? date('Y-m-d');
             $this->periodeService->assertPeriodOpen((string) $pakaiTgl, 'pencatatan pemakaian bahan');
-            $pakaiNo = !empty($data['pakai_no']) ? trim($data['pakai_no']) : $this->codeGenerator->generatePakaiNo($pakaiTgl, null, $lokasiPabrik);
+            $rawPakaiNo = !empty($data['pakai_no']) ? trim($data['pakai_no']) : null;
+            $pakaiNo = ($rawPakaiNo && $this->codeGenerator->matchesDocumentEntity($rawPakaiNo, 'BPPB', $lokasiPabrik))
+                ? $rawPakaiNo
+                : $this->codeGenerator->generatePakaiNo($pakaiTgl, null, $lokasiPabrik);
 
             // Lapisan Keamanan Ekstra Backend: Cek duplikasi nomor dokumen BPPB
             if (DatPakaiHdr::where('pakai_no', $pakaiNo)->exists()) {
@@ -472,7 +475,7 @@ class PemakaianService
             }
 
             $rawTargetBarangJadiId = !empty($data['target_barang_jadi_id']) ? (int) $data['target_barang_jadi_id'] : null;
-            $isPackTujuan = $this->resolveIsPackagingTujuan($tujuanPemakaian, $rawTargetBarangJadiId);
+            $isPackTujuan = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName($tujuanPemakaian);
             $targetBarangJadiId = $isPackTujuan ? $rawTargetBarangJadiId : null;
 
             $catatanTxt = trim((string) ($data['catatan_txt'] ?? ''));
@@ -595,7 +598,9 @@ class PemakaianService
                             $header->pakai_id,
                             null,
                             $brgBuf?->satuanDasar?->satuan_cd ?? 'PCS',
-                            "Masuk ruang kemas dari BPPB {$header->pakai_no}"
+                            "Masuk ruang kemas dari BPPB {$header->pakai_no}",
+                            null,
+                            $gudangTujuanId ?: $gudangId
                         );
                     }
                 }
@@ -630,6 +635,7 @@ class PemakaianService
             }
 
             $oldGudangId = (int) $header->gudang_id;
+            $oldGudangTujuanId = $header->gudang_tujuan_id ? (int) $header->gudang_tujuan_id : null;
             $wasPackTujuan = $header->isPackagingTujuan();
 
             $gudangId = (int) ($data['gudang_id'] ?? $header->gudang_id);
@@ -661,7 +667,7 @@ class PemakaianService
             $rawTargetBarangJadiId = array_key_exists('target_barang_jadi_id', $data)
                 ? (!empty($data['target_barang_jadi_id']) ? (int) $data['target_barang_jadi_id'] : null)
                 : ($header->target_barang_jadi_id ? (int) $header->target_barang_jadi_id : null);
-            $isPackTujuan = $this->resolveIsPackagingTujuan($tujuanPemakaian, $rawTargetBarangJadiId);
+            $isPackTujuan = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName($tujuanPemakaian);
             $targetBarangJadiId = $isPackTujuan ? $rawTargetBarangJadiId : null;
 
             $catatanTxt = trim((string) ($data['catatan_txt'] ?? $header->catatan_txt ?? ''));
@@ -721,7 +727,8 @@ class PemakaianService
                                 null,
                                 $brgBufOld?->satuanDasar?->satuan_cd ?? 'PCS',
                                 "Koreksi BPPB {$header->pakai_no} (Reversal)",
-                                $actor
+                                $actor,
+                                $oldGudangTujuanId ?: $oldGudangId
                             );
                         }
                     }
@@ -828,7 +835,8 @@ class PemakaianService
                             null,
                             $barang?->satuanDasar?->satuan_cd ?? 'PCS',
                             "Masuk ruang kemas dari BPPB {$header->pakai_no}",
-                            $actor
+                            $actor,
+                            $gudangTujuanId ?: $gudangId
                         );
                     }
                 }
@@ -1153,7 +1161,8 @@ class PemakaianService
                             null,
                             $brgBuf?->satuanDasar?->satuan_cd ?? 'PCS',
                             $bufferDesc,
-                            $actor
+                            $actor,
+                            $header->gudang_tujuan_id ?: $header->gudang_id
                         );
                     }
                 }
@@ -1166,21 +1175,15 @@ class PemakaianService
      */
     protected function resolveLokasiPabrik(?int $gudangTujuanId, ?string $fallbackLokasi = null): string
     {
+        if (!empty($fallbackLokasi)) {
+            return $this->codeGenerator->resolveDocumentEntityCode($fallbackLokasi);
+        }
+
         if (!empty($gudangTujuanId)) {
             $gdgTujuan = MstGudang::find($gudangTujuanId);
             if ($gdgTujuan) {
-                $cd = strtoupper((string) ($gdgTujuan->gudang_cd ?? ''));
-                $nm = strtoupper((string) ($gdgTujuan->gudang_nm ?? ''));
-                if (str_contains($cd, 'BMB') || str_contains($nm, 'BAHTERA') || str_contains($cd, 'TIMUR') || str_contains($nm, 'TIMUR')) {
-                    return 'BMB';
-                }
-                return 'MFI';
+                return $this->codeGenerator->resolveDocumentEntityCode($gdgTujuan);
             }
-        }
-
-        $norm = strtoupper(trim((string) $fallbackLokasi));
-        if (in_array($norm, ['BMB', 'TIMUR', 'CV-BMB', 'BAHTERA'], true)) {
-            return 'BMB';
         }
 
         return 'MFI';

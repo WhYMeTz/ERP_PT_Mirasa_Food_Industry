@@ -8,6 +8,8 @@ let currentProduksiData = null;
 let bppbOriginalItems = [];
 let bppbCurrentItems = [];
 let isBppbUnlocked = false;
+let activeAllocMode = 'auto_avg';
+let initialLoadedBiaya = null;
 
 const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
@@ -67,6 +69,44 @@ document.addEventListener('DOMContentLoaded', function () {
             calcAllHpp();
             fetchLiveJisdor(false);
         }
+    }
+
+    const formHpp = document.getElementById('formHppProduksi');
+    if (formHpp) {
+        formHpp.addEventListener('submit', function (e) {
+            const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
+            const totalBiaya = getParsedTotalBiaya();
+            if (rows.length === 0 || totalBiaya <= 0) return;
+
+            let totalAlokasi = 0;
+            let hasUtamaRow = false;
+            rows.forEach(tr => {
+                const qty = parseFloat(tr.getAttribute('data-qty-kg')) || 0;
+                const outId = tr.getAttribute('data-output-id');
+                const hpp = parseFloat(document.getElementById(`input_hpp_${outId}`)?.value) || 0;
+                totalAlokasi += (qty * hpp);
+                if (tr.getAttribute('data-is-kw2') !== '1') {
+                    hasUtamaRow = true;
+                }
+            });
+
+            const selisih = Math.round(totalAlokasi - totalBiaya);
+            if (Math.abs(selisih) > 150) {
+                const ok = window.confirm(
+                    `Total alokasi HPP produk WIP (Rp ${formatRp(Math.round(totalAlokasi))}) belum seimbang dengan Total Biaya Produksi (Rp ${formatRp(Math.round(totalBiaya))}, selisih Rp ${formatRp(Math.abs(selisih))}).\n\n` +
+                    `Klik OK untuk menyeimbangkan sisa biaya secara otomatis sebelum menyimpan, atau Cancel untuk memeriksa kembali.`
+                );
+                if (!ok) {
+                    e.preventDefault();
+                    return;
+                }
+                if (hasUtamaRow) {
+                    applyMetodePakaiSisa(true);
+                } else {
+                    resetModeBagiRata(true);
+                }
+            }
+        });
     }
 });
 
@@ -1105,15 +1145,25 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
         return;
     }
 
-    // Jika belum difinalisasi oleh Finance, hitung rata-rata segar dari total bahan terbaru agar selalu 100% balance
-    const isAlreadyFinalized = currentProduksiData && (
-        parseFloat(currentProduksiData.cng_nilai || 0) > 0 || 
+    // Jika belum difinalisasi oleh Finance, hitung rata-rata segar dari total biaya terbaru agar selalu 100% balance
+    const isAlreadyFinalized = Boolean(currentProduksiData && (
+        currentProduksiData.hpp_finalized_at ||
+        parseFloat(currentProduksiData.cng_nilai || 0) > 0 ||
         parseFloat(currentProduksiData.tk_total_nilai || 0) > 0
-    );
+    ));
 
+    const currentTotalBiaya = getParsedTotalBiaya() || parseFloat(currentProduksiData?.total_bahan_nilai || currentProduksiData?.total_biaya_produksi || 0);
     const freshAvgHpp = (currentProduksiData && parseFloat(currentProduksiData.total_wip_qty || 0) > 0)
-        ? Math.round(((parseFloat(currentProduksiData.total_bahan_nilai || currentProduksiData.total_biaya_produksi || 0)) / parseFloat(currentProduksiData.total_wip_qty)) * 100) / 100
+        ? Math.round((currentTotalBiaya / parseFloat(currentProduksiData.total_wip_qty)) * 100) / 100
         : defaultHppPerKg;
+
+    let sumSavedAlloc = 0;
+    outputs.forEach(it => {
+        sumSavedAlloc += (parseFloat(it.qty_kg || 0) * parseFloat(it.hpp_satuan || 0));
+    });
+    const isSavedBalanced = isAlreadyFinalized && currentTotalBiaya > 0 && Math.abs(sumSavedAlloc - currentTotalBiaya) <= 150;
+    activeAllocMode = isSavedBalanced ? 'preserve' : 'auto_avg';
+    initialLoadedBiaya = currentTotalBiaya;
 
     // Urutkan selalu Produk Utama paling atas (Tier 1), disusul Berko (Tier 2), Lengket (Tier 3), Afval/Remahan (Tier 4)
     outputs.sort((a, b) => {
@@ -1153,8 +1203,8 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
                       bCdUpper.includes('BRK') || bCdUpper.includes('LGT') || bCdUpper.includes('RMH') ||
                       kUpper.includes('BERKO') || kUpper.includes('LENGKET') || kUpper.includes('REMAHAN');
 
-        let itemHpp = isAlreadyFinalized && item.hpp_satuan > 0 ? item.hpp_satuan : freshAvgHpp;
-        if (!isAlreadyFinalized && isAfkir) {
+        let itemHpp = isSavedBalanced && item.hpp_satuan > 0 ? item.hpp_satuan : freshAvgHpp;
+        if (!isSavedBalanced && isAfkir) {
             itemHpp = 0; // Barang langsung afkir otomatis HPP Rp 0
         }
         const itemNilai = Math.round(item.qty_kg * itemHpp);
@@ -1178,6 +1228,7 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
         tr.setAttribute('data-qty-kg', item.qty_kg);
         tr.setAttribute('data-grade', isHold ? 'HOLD' : (isKw2 ? 'KW2' : 'KW1'));
         tr.setAttribute('data-is-kw2', isKw2 ? '1' : '0');
+        tr.setAttribute('data-is-pure-afkir', isAfkir ? '1' : '0');
 
         tr.innerHTML = `
             <td>${idx + 1}</td>
@@ -1588,7 +1639,34 @@ function calcAllHpp() {
     document.getElementById('statRendemenMeta').textContent = `Rendemen: ${formatNum(rendemenPersen)}%`;
     document.getElementById('statHppRataRata').textContent = `Rp ${formatRp(Math.round(hppRataRata))}/kg`;
 
-    // 6. Recalculate Table Alokasi
+    // 6. Sinkronkan ulang alokasi baris secara otomatis saat komponen biaya berubah
+    const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
+    if (rows.length > 0 && totalBiayaProduksi > 0) {
+        if (activeAllocMode === 'preserve' && initialLoadedBiaya !== null && Math.abs(totalBiayaProduksi - initialLoadedBiaya) > 1) {
+            const firstHpp = parseFloat(document.getElementById(`input_hpp_${rows[0].getAttribute('data-output-id')}`)?.value) || 0;
+            const hasDiff = rows.some(r => {
+                const h = parseFloat(document.getElementById(`input_hpp_${r.getAttribute('data-output-id')}`)?.value) || 0;
+                return Math.abs(h - firstHpp) > 1;
+            });
+            const hasUtama = rows.some(r => r.getAttribute('data-is-kw2') !== '1');
+            activeAllocMode = (hasDiff && hasUtama) ? 'sisa' : 'auto_avg';
+        }
+
+        if (activeAllocMode === 'auto_avg') {
+            resetModeBagiRata(true);
+            updateMultiplierPreview();
+            return;
+        } else if (activeAllocMode === 'rasio') {
+            applyRasioProdukUtama(true);
+            updateMultiplierPreview();
+            return;
+        } else if (activeAllocMode === 'sisa') {
+            applyMetodePakaiSisa(true);
+            updateMultiplierPreview();
+            return;
+        }
+    }
+
     recalcAllocationTotals(totalBiayaProduksi);
     updateMultiplierPreview();
 }
@@ -1597,6 +1675,7 @@ function calcAllHpp() {
  * Event Listener saat input HPP pada salah satu baris produk berubah
  */
 function onOutputHppChange(outputId) {
+    activeAllocMode = 'manual';
     const input = document.getElementById(`input_hpp_${outputId}`);
     const tr = input?.closest('tr');
     if (!tr) return;
@@ -1677,23 +1756,36 @@ function recalcAllocationTotals(targetTotalBiaya) {
 /**
  * Mode 1: Bagi Rata Sesuai Berat (Weighted Average)
  */
-function resetModeBagiRata() {
+function resetModeBagiRata(isAutoSync = false) {
+    if (!isAutoSync) activeAllocMode = 'auto_avg';
     const totalBiaya = getParsedTotalBiaya();
-    const totalWipKg = currentProduksiData ? parseFloat(currentProduksiData.total_wip_qty || 0) : 0;
-    if (totalWipKg <= 0) return;
+    const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
+    if (rows.length === 0) return;
 
-    const avgHpp = Math.round((totalBiaya / totalWipKg) * 100) / 100;
-    const rows = document.querySelectorAll('#allocationTableBody tr[data-output-id]');
+    let eligibleWipKg = 0;
+    rows.forEach(tr => {
+        if (tr.getAttribute('data-is-pure-afkir') !== '1') {
+            eligibleWipKg += (parseFloat(tr.getAttribute('data-qty-kg')) || 0);
+        }
+    });
+    if (eligibleWipKg <= 0) {
+        eligibleWipKg = currentProduksiData ? parseFloat(currentProduksiData.total_wip_qty || 0) : 0;
+    }
+    if (eligibleWipKg <= 0) return;
+
+    const avgHpp = Math.round((totalBiaya / eligibleWipKg) * 100) / 100;
 
     rows.forEach(tr => {
         const outId = tr.getAttribute('data-output-id');
         const input = document.getElementById(`input_hpp_${outId}`);
         const qty = parseFloat(tr.getAttribute('data-qty-kg')) || 0;
+        const isPureAfkir = tr.getAttribute('data-is-pure-afkir') === '1';
+        const rowHpp = isPureAfkir ? 0 : avgHpp;
 
         if (input) {
-            input.value = avgHpp;
+            input.value = rowHpp;
             const lbl = document.getElementById(`lbl_nilai_${outId}`);
-            if (lbl) lbl.textContent = `Rp ${formatRp(Math.round(qty * avgHpp))}`;
+            if (lbl) lbl.textContent = `Rp ${formatRp(Math.round(qty * rowHpp))}`;
         }
     });
 
@@ -1775,11 +1867,14 @@ function applyMetodeKaliDuaSetengah() {
  * Metode 3: Alokasi Pakai Sisa ke Produk Utama (Residual Costing)
  * Produk utama diambilkan dari sisa total biaya shift setelah penentuan HPP produk KW 2
  */
-function applyMetodePakaiSisa() {
+function applyMetodePakaiSisa(isAutoSync = false) {
+    if (!isAutoSync) activeAllocMode = 'sisa';
     const totalBiaya = getParsedTotalBiaya();
     const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
     if (rows.length === 0 || totalBiaya <= 0) {
-        alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        if (!isAutoSync) {
+            alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        }
         return;
     }
 
@@ -1872,11 +1967,14 @@ function applyMultiplierToSingleRow(outputId, factor = 2.5) {
  * Terapkan Rasio Mutu: HPP Produk Utama = (factor) × HPP Produk Sampingan (KW 2 / Berko / Lengket / Remahan)
  * Menghitung secara proporsional berbobot sehingga total alokasi 100% klop (Balance) dengan Total Biaya Shift
  */
-function applyRasioProdukUtama() {
+function applyRasioProdukUtama(isAutoSync = false) {
+    if (!isAutoSync) activeAllocMode = 'rasio';
     const totalBiaya = getParsedTotalBiaya();
     const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
     if (rows.length === 0 || totalBiaya <= 0) {
-        alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        if (!isAutoSync) {
+            alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        }
         return;
     }
 
@@ -1892,11 +1990,11 @@ function applyRasioProdukUtama() {
         const outId = tr.getAttribute('data-output-id');
         const input = document.getElementById(`input_hpp_${outId}`);
 
-        const isAfkir = grade.includes('AFKIR') || text.includes('AFKIR');
+        const isAfkir = tr.getAttribute('data-is-pure-afkir') === '1';
         const isBerkoLengket = grade.includes('LENGKET') || text.includes('LENGKET') || grade.includes('LGT');
         const isRemahan = grade.includes('REMAHAN') || text.includes('REMAHAN') || grade.includes('RMH');
         const isBerkoBiasa = (grade.includes('BERKO') || text.includes('BERKO') || grade.includes('BRK')) && !isBerkoLengket;
-        const isKw2 = isAfkir || isBerkoLengket || isRemahan || isBerkoBiasa || grade.includes('KW2') || grade.includes('BS');
+        const isKw2 = isAfkir || tr.getAttribute('data-is-kw2') === '1' || isBerkoLengket || isRemahan || isBerkoBiasa || grade.includes('KW2') || grade.includes('BS');
 
         classifiedItems.push({
             tr,
@@ -1915,12 +2013,17 @@ function applyRasioProdukUtama() {
     const kw2Items = classifiedItems.filter(it => it.isKw2);
 
     if (utamaItems.length === 0) {
-        alert('Tidak ditemukan baris Produk Utama pada tabel alokasi.');
+        if (!isAutoSync) {
+            alert('Tidak ditemukan baris Produk Utama pada tabel alokasi.');
+        } else {
+            resetModeBagiRata(true);
+        }
         return;
     }
 
     const isTargetedKw2 = (it) => {
         if (it.isAfkir) return false;
+        if (targetSelect.startsWith('out_')) return `out_${it.outId}` === targetSelect;
         if (targetSelect === 'berko_only') return it.isBerkoBiasa;
         if (targetSelect === 'lengket_only') return it.isBerkoLengket;
         if (targetSelect === 'remahan_only') return it.isRemahan;
@@ -2231,6 +2334,7 @@ function applyModalDiferensiasiToTable() {
     }
 
     recalcAllocationTotals(totalBiaya);
+    activeAllocMode = 'sisa';
     closeModalMetodeAlokasi();
 }
 

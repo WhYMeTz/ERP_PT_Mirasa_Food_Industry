@@ -43,17 +43,24 @@
         </div>
 
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            {{-- Filter Periode Kalender Terpadu --}}
-            <form action="{{ route('produksi.adjust-cng-harian') }}" method="GET" style="display: flex; gap: 0.35rem; align-items: center; background: #ffffff; padding: 0.2rem 0.5rem; border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-                <input type="hidden" name="pabrik" value="{{ $pabrikFilter }}">
-                <select name="bulan" class="form-control" style="font-size: 0.8rem; padding: 0.25rem 0.5rem; height: 30px; border: none; font-weight: 700; color: #1e293b;" onchange="this.form.submit()">
+            {{-- Filter Entitas & Periode Kalender Terpadu --}}
+            <form action="{{ route('produksi.adjust-cng-harian') }}" method="GET" style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap; margin: 0;">
+                <select name="pabrik" class="hpp-select-control" style="height: 34px; font-size: 0.8125rem; font-weight: 700;" onchange="this.form.submit()" title="Pilih Lokasi / Entitas Pabrik">
+                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi Pabrik</option>
+                    @foreach(($entitasOptions ?? []) as $ent)
+                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                            {{ $ent['label'] }}
+                        </option>
+                    @endforeach
+                </select>
+                <select name="bulan" class="hpp-select-control" style="height: 34px; font-size: 0.8125rem; font-weight: 700;" onchange="this.form.submit()">
                     @foreach ($monthsList as $num => $nm)
                         <option value="{{ $num }}" {{ $num == $month ? 'selected' : '' }}>{{ $nm }}</option>
                     @endforeach
                 </select>
-                <select name="tahun" class="form-control" style="font-size: 0.8rem; padding: 0.25rem 0.5rem; height: 30px; border: none; font-weight: 700; color: #1e293b;" onchange="this.form.submit()">
+                <select name="tahun" class="hpp-select-control" style="height: 34px; font-size: 0.8125rem; font-weight: 700;" onchange="this.form.submit()">
                     @for ($y = date('Y'); $y >= 2024; $y--)
-                        <option value="{{ $y }}" {{ $y == $year ? 'selected' : '' }}>{{ $y }}</option>
+                        <option value="{{ $y }}" {{ $y == $year ? 'selected' : '' }}>Tahun {{ $y }}</option>
                     @endfor
                 </select>
             </form>
@@ -103,43 +110,6 @@
         </p>
     </div>
 @else
-
-    {{-- ═════════════════════════════════════════════════════════════
-         NAVIGASI 3 TAB ENTITAS PABRIK: 1. SEMUA LOKASI | 2. PT MIRASA FOOD INDUSTRY | 3. CV BAHTERA MANDIRI BERSAMA
-         ═════════════════════════════════════════════════════════════ --}}
-    <div style="margin-bottom: 1.25rem;">
-        <div style="display: flex; gap: 0.5rem; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #cbd5e1; width: fit-content; flex-wrap: wrap;">
-            <a href="{{ route('produksi.adjust-cng-harian', ['tahun' => $year, 'bulan' => $month, 'pabrik' => 'ALL']) }}" 
-               class="pabrik-tab-btn {{ $pabrikFilter === 'ALL' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-               style="padding: 0.5rem 1.15rem; font-weight: 800; font-size: 0.825rem; border-radius: 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                <span>1. Semua Lokasi Produksi</span>
-                <span style="font-size: 0.725rem; background: {{ $pabrikFilter === 'ALL' ? 'rgba(255,255,255,0.25)' : '#e2e8f0' }}; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">
-                    {{ $report['count_total_hari'] ?? 0 }} Hari
-                </span>
-            </a>
-
-            <a href="{{ route('produksi.adjust-cng-harian', ['tahun' => $year, 'bulan' => $month, 'pabrik' => 'MFI']) }}" 
-               class="pabrik-tab-btn {{ $pabrikFilter === 'MFI' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-               style="padding: 0.5rem 1.15rem; font-weight: 800; font-size: 0.825rem; border-radius: 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                <span>2. PT Mirasa Food Industry</span>
-                <span style="font-size: 0.725rem; background: {{ $pabrikFilter === 'MFI' ? 'rgba(255,255,255,0.25)' : '#e2e8f0' }}; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">
-                    {{ $report['count_barat_hari'] ?? 0 }} Hari
-                </span>
-            </a>
-
-            <a href="{{ route('produksi.adjust-cng-harian', ['tahun' => $year, 'bulan' => $month, 'pabrik' => 'BMB']) }}" 
-               class="pabrik-tab-btn {{ $pabrikFilter === 'BMB' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-               style="padding: 0.5rem 1.15rem; font-weight: 800; font-size: 0.825rem; border-radius: 7px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s ease;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                <span>3. CV Bahtera Mandiri Bersama</span>
-                <span style="font-size: 0.725rem; background: {{ $pabrikFilter === 'BMB' ? 'rgba(255,255,255,0.25)' : '#e2e8f0' }}; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700;">
-                    {{ $report['count_timur_hari'] ?? 0 }} Hari
-                </span>
-            </a>
-        </div>
-    </div>
 
     {{-- TOOLBAR CEPAT (BULK OFFSET HELPER) --}}
     <div class="quick-bulk-toolbar">

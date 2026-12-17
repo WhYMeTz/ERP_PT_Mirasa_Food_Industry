@@ -82,7 +82,7 @@
         </div>
 
         <div class="ledger-header-actions">
-            <a href="{{ route('produksi.packaging.index', ['tab' => 'floor_stock']) }}" class="btn-pill-outline">
+            <a href="{{ route('produksi.packaging.index', array_filter(['tab' => 'floor_stock', 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null])) }}" class="btn-pill-outline">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                 </svg>
@@ -178,6 +178,18 @@
                 </div>
 
                 <div class="ledger-filter-field">
+                    <label for="fsPabrikSelect" class="ledger-filter-label">Lokasi Pabrik</label>
+                    <select id="fsPabrikSelect" name="pabrik" class="ledger-filter-control" onchange="this.form.submit()">
+                        <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi</option>
+                        @foreach(($entitasOptions ?? []) as $ent)
+                            <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                                {{ $ent['label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="ledger-filter-field">
                     <label for="fsArahSelect" class="ledger-filter-label">Tipe Mutasi</label>
                     <select id="fsArahSelect" name="arah" class="ledger-filter-control" onchange="this.form.submit()">
                         <option value="">Semua Mutasi (Masuk &amp; Keluar)</option>
@@ -199,7 +211,7 @@
                 <div class="ledger-filter-actions">
                     <button type="submit" class="btn-pill-dark btn-pill-sm">Terapkan</button>
                     @if($hasActiveFilter)
-                        <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => $jenis, 'barang_id' => $barangId]) }}" class="btn-pill-outline btn-pill-sm">Reset</a>
+                        <a href="{{ route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null])) }}" class="btn-pill-outline btn-pill-sm">Reset</a>
                     @endif
                 </div>
             </form>
@@ -211,6 +223,7 @@
                 <form action="{{ route('produksi.packaging.floor-stock-ledger') }}" method="GET" class="fs-inline-search-form">
                     <input type="hidden" name="jenis" value="{{ $jenis }}">
                     <input type="hidden" name="barang_id" value="{{ $barangId }}">
+                    <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'ALL' }}">
                     <input type="hidden" name="arah" value="{{ $filters['arah'] ?? '' }}">
                     <input type="hidden" name="tgl_dari" value="{{ $filters['tgl_dari'] ?? '' }}">
                     <input type="hidden" name="tgl_sampai" value="{{ $filters['tgl_sampai'] ?? '' }}">
@@ -254,13 +267,24 @@
                                     <span class="ledger-time-sub">{{ $row['created_at'] }}</span>
                                 </td>
                                 <td>
-                                    @if ($row['ref_url'])
-                                        <a href="{{ $row['ref_url'] }}" class="ledger-doc-link">
-                                            {{ $row['ref_no'] }}
-                                        </a>
-                                    @else
-                                        <span class="ledger-doc-text">{{ $row['ref_no'] }}</span>
-                                    @endif
+                                    @php
+                                        $rowEntCd = $row['entity_cd'] ?? 'MFI';
+                                        $rowEntStyle = $rowEntCd === 'BMB'
+                                            ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
+                                            : ($rowEntCd === 'MFI'
+                                                ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
+                                                : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
+                                    @endphp
+                                    <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                                        @if ($row['ref_url'])
+                                            <a href="{{ $row['ref_url'] }}" class="ledger-doc-link">
+                                                {{ $row['ref_no'] }}
+                                            </a>
+                                        @else
+                                            <span class="ledger-doc-text">{{ $row['ref_no'] }}</span>
+                                        @endif
+                                        <span style="font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; font-weight: 800; {{ $rowEntStyle }}">{{ $rowEntCd }}</span>
+                                    </div>
                                 </td>
                                 <td>
                                     @if ($row['is_in'])

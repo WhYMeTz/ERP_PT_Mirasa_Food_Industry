@@ -687,7 +687,8 @@ class QcInboundService
     {
         return DB::transaction(function () use ($data, $user) {
             $tglPeriksa = !empty($data['tgl_periksa']) ? $data['tgl_periksa'] : now();
-            $qcNo = $this->codeGenerator->generateQcNo(date('Y-m-d', strtotime($tglPeriksa)));
+            $qcGudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : null;
+            $qcNo = $this->codeGenerator->generateQcNo(date('Y-m-d', strtotime($tglPeriksa)), null, $qcGudangId);
 
             $petugasQc = !empty($data['petugas_qc_nama']) 
                 ? trim($data['petugas_qc_nama']) 
@@ -957,7 +958,6 @@ class QcInboundService
     {
         return DB::transaction(function () use ($data, $user) {
             $tglPeriksa = !empty($data['tgl_periksa']) ? $data['tgl_periksa'] : now();
-            $qcNo = $this->codeGenerator->generateQcNo(date('Y-m-d', strtotime($tglPeriksa)));
 
             $petugasQc = !empty($data['petugas_qc_nama']) 
                 ? trim($data['petugas_qc_nama']) 
@@ -965,6 +965,8 @@ class QcInboundService
 
             $parentQcId = !empty($data['parent_qc_id']) ? (int) $data['parent_qc_id'] : null;
             $parentQc   = $parentQcId ? DatQcInboundHdr::with(['supplier', 'gudang', 'po', 'details'])->find($parentQcId) : null;
+            $qcGudangRef = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : ($parentQc?->gudang ?? $parentQc?->gudang_id);
+            $qcNo = $this->codeGenerator->generateQcNo(date('Y-m-d', strtotime($tglPeriksa)), null, $qcGudangRef);
 
             $supplierId = !empty($data['supplier_id']) ? (int) $data['supplier_id'] : ($parentQc?->supplier_id);
             $gudangId   = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : ($parentQc?->gudang_id);

@@ -146,7 +146,7 @@
                             <div class="switch-card-meta">
                                 <span class="switch-card-spk">Gabungan Harian</span>
                                 <span class="meta-sep">&bull;</span>
-                                <span>{{ number_format($daily_wip_total ?? $total_wip_kg_produced, 0, ',', '.') }} kg WIP</span>
+                                <span style="white-space: nowrap;">{{ number_format($daily_wip_total ?? $total_wip_kg_produced, 0, ',', '.') }} kg WIP</span>
                                 <span class="meta-sep">&bull;</span>
                                 <span class="switch-card-hpp">
                                     @if(($daily_avg_hpp_per_kg ?? 0) > 0)
@@ -164,12 +164,12 @@
                                     <span class="switch-card-badge {{ $isBmb ? 'badge-bmb' : 'badge-mfi' }}">{{ $dailyEntityBadge }}</span>
                                     <strong>Semua Lini &amp; Shift ({{ count($sibling_spks) }} SPK)</strong>
                                 </div>
-                                <span class="switch-card-hint">Lihat Gabungan &rarr;</span>
+                                <span class="switch-card-hint">Lihat &rarr;</span>
                             </div>
                             <div class="switch-card-meta">
                                 <span class="switch-card-spk">Gabungan Harian</span>
                                 <span class="meta-sep">&bull;</span>
-                                <span>{{ number_format($daily_wip_total ?? 0, 0, ',', '.') }} kg WIP</span>
+                                <span style="white-space: nowrap;">{{ number_format($daily_wip_total ?? 0, 0, ',', '.') }} kg WIP</span>
                                 <span class="meta-sep">&bull;</span>
                                 <span class="switch-card-hpp">
                                     @if(($daily_avg_hpp_per_kg ?? 0) > 0)
@@ -198,7 +198,7 @@
                                 <div class="switch-card-meta">
                                     <span class="switch-card-spk">#{{ $sib['produksi_no'] }}</span>
                                     <span class="meta-sep">&bull;</span>
-                                    <span>{{ number_format($sib['total_wip_qty'] ?? 0, 0, ',', '.') }} kg WIP</span>
+                                    <span style="white-space: nowrap;">{{ number_format($sib['total_wip_qty'] ?? 0, 0, ',', '.') }} kg WIP</span>
                                     <span class="meta-sep">&bull;</span>
                                     <span class="switch-card-hpp">
                                         @if($sib['is_hpp_final'] ?? false)
@@ -216,12 +216,12 @@
                                         <span class="switch-card-badge {{ $isSibBmb ? 'badge-bmb' : 'badge-mfi' }}">{{ $sib['lokasi_pabrik'] }}</span>
                                         <strong>{{ $sib['line_title'] ?? ($sib['lini_produksi'] . ' (Shift ' . $sib['shift_cd'] . ')') }}</strong>
                                     </div>
-                                    <span class="switch-card-hint">Beralih ke Dokumen Ini &rarr;</span>
+                                    <span class="switch-card-hint">Lihat &rarr;</span>
                                 </div>
                                 <div class="switch-card-meta">
                                     <span class="switch-card-spk">#{{ $sib['produksi_no'] }}</span>
                                     <span class="meta-sep">&bull;</span>
-                                    <span>{{ number_format($sib['total_wip_qty'] ?? 0, 0, ',', '.') }} kg WIP</span>
+                                    <span style="white-space: nowrap;">{{ number_format($sib['total_wip_qty'] ?? 0, 0, ',', '.') }} kg WIP</span>
                                     <span class="meta-sep">&bull;</span>
                                     <span class="switch-card-hpp">
                                         @if($sib['is_hpp_final'] ?? false)

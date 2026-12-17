@@ -3,6 +3,7 @@
 namespace App\Models\Produksi;
 
 use App\Models\MasterData\MstBarang;
+use App\Models\MasterData\MstGudang;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,7 @@ class DatPackagingBufferLog extends Model
 
     protected $fillable = [
         'barang_jadi_id',
+        'gudang_id',
         'pack_id',
         'laporan_id',
         'transaksi_tgl',
@@ -44,6 +46,11 @@ class DatPackagingBufferLog extends Model
     public function barangJadi(): BelongsTo
     {
         return $this->belongsTo(MstBarang::class, 'barang_jadi_id', 'barang_id');
+    }
+
+    public function gudang(): BelongsTo
+    {
+        return $this->belongsTo(MstGudang::class, 'gudang_id', 'gudang_id');
     }
 
     public function packaging(): BelongsTo

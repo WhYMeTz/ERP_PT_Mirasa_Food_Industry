@@ -351,16 +351,22 @@
                             </div>
 
                             <div style="margin-top: 0.22rem; display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;">
-                                @if(!empty($d['entity_summary']['has_mfi']))
-                                    <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
-                                @endif
-                                @if(!empty($d['entity_summary']['has_bmb']))
-                                    <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
+                                @if(!empty($d['entity_summary']['entities']))
+                                    @foreach($d['entity_summary']['entities'] as $entBadge)
+                                        <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="{{ $entBadge['name'] }}">{{ $entBadge['code'] }}</span>
+                                    @endforeach
+                                @else
+                                    @if(!empty($d['entity_summary']['has_mfi']))
+                                        <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
+                                    @endif
+                                    @if(!empty($d['entity_summary']['has_bmb']))
+                                        <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
+                                    @endif
                                 @endif
                                 @if(!$isMultiSpk && !empty($d['primary_produksi_no'] ?? $d['produksi_no']))
-                                    <a href="{{ $isAllFinal ? route('produksi.hpp.show', $d['produksi_id']) : route('produksi.show', $d['produksi_id']) }}"
+                                    <a href="{{ $isAllFinal ? route('produksi.hpp.show', $d['produksi_id']) : route('produksi.show', ['id' => $d['produksi_id'], 'from' => 'rekap', 'tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'MFI']) }}"
                                        style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.65rem; color: #475569; font-weight: 600; text-decoration: none; white-space: nowrap;"
-                                       title="{{ $isAllFinal ? 'Lihat Lembar HPP' : 'Lihat SPK Fisik' }}">
+                                       title="{{ $isAllFinal ? 'Lihat Lembar HPP' : 'Detail Hasil Produksi' }}">
                                         #{{ $d['primary_produksi_no'] ?? $d['produksi_no'] }}
                                     </a>
                                 @endif
@@ -510,9 +516,9 @@
                                 </button>
                                 <div id="{{ $compactMenuId }}" class="action-dropdown-menu">
                                     @if(!$isAllFinal)
-                                        <a href="{{ route('produksi.show', $d['produksi_id']) }}" class="action-dropdown-item">
+                                        <a href="{{ route('produksi.show', ['id' => $d['produksi_id'], 'from' => 'rekap', 'tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'MFI']) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            <span>Lihat SPK Fisik</span>
+                                            <span>Detail Hasil Produksi</span>
                                         </a>
                                     @else
                                         <a href="{{ route('produksi.hpp.show', $d['produksi_id']) }}" class="action-dropdown-item">
@@ -584,7 +590,7 @@
                                     <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 2px; flex-wrap: wrap;">
                                         <span style="font-size: 0.67rem; font-weight: 600; color: #64748b;">{{ $spk['lini_short'] ?? $spk['lini_produksi'] }}</span>
                                         <span style="color: #cbd5e1;">&bull;</span>
-                                        <a href="{{ $spkFinal ? route('produksi.hpp.show', $spk['produksi_id']) : route('produksi.show', $spk['produksi_id']) }}"
+                                        <a href="{{ $spkFinal ? route('produksi.hpp.show', $spk['produksi_id']) : route('produksi.show', ['id' => $spk['produksi_id'], 'from' => 'rekap', 'tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'MFI']) }}"
                                            style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.66rem; font-weight: 600; color: #475569; text-decoration: none;">
                                             #{{ $spk['produksi_no'] }}
                                         </a>
@@ -678,15 +684,9 @@
                                         <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                     </button>
                                     <div id="{{ $spkMenuId }}" class="action-dropdown-menu">
-                                        @if($spkFinal)
-                                            <a href="{{ route('produksi.hpp.create', ['produksi_id' => $spk['produksi_id']]) }}" class="action-dropdown-item btn-loading-trigger">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                                <span>Hitung Ulang HPP</span>
-                                            </a>
-                                        @endif
-                                        <a href="{{ route('produksi.show', $spk['produksi_id']) }}" class="action-dropdown-item">
+                                        <a href="{{ route('produksi.show', ['id' => $spk['produksi_id'], 'from' => 'rekap', 'tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'MFI']) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            <span>Lihat SPK Fisik</span>
+                                            <span>Detail Hasil Produksi</span>
                                         </a>
                                         <a href="{{ route('produksi.hpp.terpadu', $spk['produksi_id']) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -1153,6 +1153,7 @@
 
         const hiddenInput = document.getElementById('hppStatusInput');
         if (hiddenInput) hiddenInput.value = validStatus;
+        document.querySelectorAll('.js-hpp-status-sync').forEach(inp => { inp.value = validStatus; });
 
         // Sinkronkan URL & link pemilih pabrik agar status tidak reset saat pindah bulan/pabrik
         try {
@@ -1163,16 +1164,6 @@
                 url.searchParams.set('status_hpp', validStatus);
             }
             window.history.replaceState({}, '', url.toString());
-
-            document.querySelectorAll('.hpp-entity-switcher a.hpp-entity-btn').forEach(a => {
-                const aUrl = new URL(a.href, window.location.origin);
-                if (validStatus === 'all') {
-                    aUrl.searchParams.delete('status_hpp');
-                } else {
-                    aUrl.searchParams.set('status_hpp', validStatus);
-                }
-                a.href = aUrl.toString();
-            });
         } catch (e) {}
 
         document.querySelectorAll('.table-compact-hpp tbody tr.main-data-row[data-hpp-state], .table-compact-hpp tbody tr.hpp-empty-day-row[data-hpp-state]').forEach(tr => {

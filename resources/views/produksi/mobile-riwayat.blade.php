@@ -100,9 +100,7 @@
                                         @endif
                                     </strong>
                                 </div>
-                                @if($vSts === 'REVISI')
-                                    <div style="font-size: 0.68rem; color: #b91c1c;">Perlu Cek Ulang{{ $out->verif_catatan ? ': "' . $out->verif_catatan . '"' : '' }}</div>
-                                @elseif($vSts === 'VERIFIED' && (abs((float) ($out->selisih_qty ?? 0)) > 0.0001 || !empty($out->verif_catatan)))
+                                @if($vSts === 'VERIFIED' && (abs((float) ($out->selisih_qty ?? 0)) > 0.0001 || !empty($out->verif_catatan)))
                                     <div style="font-size: 0.68rem; color: #475569;">
                                         @if(abs((float) ($out->selisih_qty ?? 0)) > 0.0001)
                                             Terima gudang: <strong>{{ number_format((float) $out->qty_terima_gudang, 2, ',', '.') }}</strong>

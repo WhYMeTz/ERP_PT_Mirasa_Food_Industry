@@ -315,6 +315,15 @@
             </a>
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                 <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $header->pack_no }}</h1>
+                @php
+                    $showEntCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($header);
+                    $showEntStyle = $showEntCd === 'BMB'
+                        ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
+                        : ($showEntCd === 'MFI'
+                            ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
+                            : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
+                @endphp
+                <span class="badge" style="font-weight: 800; {{ $showEntStyle }}" title="{{ $header->gudang?->gudang_nm ?? $showEntCd }}">{{ $showEntCd }}</span>
                 @if ($header->status_cd === 'VOID')
                     <span class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 700;">VOID (Dibatalkan)</span>
                 @elseif (($header->verif_status ?? '') === 'REVISI')

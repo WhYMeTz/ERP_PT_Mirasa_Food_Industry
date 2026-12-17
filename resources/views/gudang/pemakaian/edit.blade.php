@@ -207,8 +207,8 @@
                         @if($wipLini->isNotEmpty())
                             <optgroup label="Lini Produksi WIP (Setengah Jadi)" data-mode="WIP">
                                 @foreach($wipLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" {{ old('tujuan_pemakaian', $pakai->tujuan_pemakaian) === $lini->lini_nm ? 'selected' : '' }}>
-                                        {{ $lini->lini_nm }}
+                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" data-is-packaging="0" {{ old('tujuan_pemakaian', $pakai->tujuan_pemakaian) === $lini->lini_nm ? 'selected' : '' }}>
+                                        {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
                                     </option>
                                 @endforeach
                             </optgroup>
@@ -216,18 +216,25 @@
                         @if($fgLini->isNotEmpty())
                             <optgroup label="Lini Pengemasan / FG" data-mode="FG">
                                 @foreach($fgLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" {{ old('tujuan_pemakaian', $pakai->tujuan_pemakaian) === $lini->lini_nm ? 'selected' : '' }}>
-                                        {{ $lini->lini_nm }}
+                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" data-is-packaging="1" {{ old('tujuan_pemakaian', $pakai->tujuan_pemakaian) === $lini->lini_nm ? 'selected' : '' }}>
+                                        {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
                                     </option>
                                 @endforeach
                             </optgroup>
                         @endif
                         @if(!empty($pakai->tujuan_pemakaian) && !$liniList->contains('lini_nm', $pakai->tujuan_pemakaian))
-                            <option value="{{ $pakai->tujuan_pemakaian }}" data-mode="{{ $initIsPack ? 'FG' : 'WIP' }}" selected>{{ $pakai->tujuan_pemakaian }} (Historis)</option>
+                            @php
+                                $histIsPack = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName($pakai->tujuan_pemakaian, $pakai->lini_id ? (int) $pakai->lini_id : null);
+                            @endphp
+                            <option value="{{ $pakai->tujuan_pemakaian }}" data-mode="{{ $histIsPack ? 'FG' : 'WIP' }}" data-is-packaging="{{ $histIsPack ? '1' : '0' }}" selected>{{ $pakai->tujuan_pemakaian }} (Historis)</option>
                         @endif
                     </select>
                 </div>
 
+                @php
+                    $initTujuanVal = (string) old('tujuan_pemakaian', $pakai->tujuan_pemakaian ?? '');
+                    $initIsPack = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName($initTujuanVal, old('tujuan_pemakaian') ? null : ($pakai->lini_id ? (int) $pakai->lini_id : null));
+                @endphp
                 <div id="targetFgWrapper" class="toolbar-field-col" style="display: {{ $initIsPack ? 'flex' : 'none' }};">
                     <label for="target_barang_jadi_id" class="toolbar-label">
                         <span>Target Produk FG</span> <span style="color:#dc2626;">*</span>

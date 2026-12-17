@@ -78,10 +78,16 @@ class StokService
                 'status_batch' => $normalizedStatus,
             ]);
         } else {
+            $oldSisa = max(0.0, (float) $stok->sisa_qty);
+            $oldHarga = (float) $stok->harga_satuan;
             $stok->qty_awal = (float) $stok->qty_awal + $qty;
             $stok->sisa_qty = (float) $stok->sisa_qty + $qty;
             if ($hargaSatuan > 0) {
-                $stok->harga_satuan = $hargaSatuan;
+                if ($oldSisa > 0 && $oldHarga > 0 && abs($oldHarga - $hargaSatuan) > 0.01) {
+                    $stok->harga_satuan = round((($oldSisa * $oldHarga) + ($qty * $hargaSatuan)) / ($oldSisa + $qty), 4);
+                } else {
+                    $stok->harga_satuan = $hargaSatuan;
+                }
             }
             if (!empty($expiredTgl)) {
                 $stok->expired_tgl = $expiredTgl;

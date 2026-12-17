@@ -98,19 +98,6 @@
      ═════════════════════════════════════════════════════════════ --}}
 <div class="hpp-sub-toolbar">
     <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-        <div class="hpp-entity-switcher" title="Pilih Entitas Pabrik">
-            <a href="{{ route('produksi.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'pabrik' => 'MFI', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}"
-               class="hpp-entity-btn {{ ($pabrikFilter ?? 'MFI') === 'MFI' ? 'active' : '' }}">
-                PT Mirasa (MFI)
-            </a>
-            <a href="{{ route('produksi.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'pabrik' => 'BMB', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}"
-               class="hpp-entity-btn {{ ($pabrikFilter ?? 'MFI') === 'BMB' ? 'active' : '' }}">
-                CV Bahtera (BMB)
-            </a>
-        </div>
-
-        <span class="hpp-toolbar-divider"></span>
-
         <div class="hpp-view-segmented">
             <a href="{{ route('produksi.rekap', ['mode' => 'harian', 'tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'MFI', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
                class="hpp-view-btn {{ $mode === 'harian' ? 'active' : '' }}">
@@ -150,8 +137,20 @@
     <div>
         <form action="{{ route('produksi.rekap') }}" method="GET" class="hpp-filter-form">
             <input type="hidden" name="mode" value="{{ $mode }}">
-            <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'MFI' }}">
             <input type="hidden" name="status_hpp" id="hppStatusInput" value="{{ in_array(request('status_hpp'), ['pending', 'final'], true) ? request('status_hpp') : 'all' }}">
+            @if(($liniFilter ?? 'ALL') !== 'ALL')
+                <input type="hidden" name="lini" value="{{ $liniFilter }}">
+            @endif
+            @if(($shiftFilter ?? 'ALL') !== 'ALL')
+                <input type="hidden" name="shift" value="{{ $shiftFilter }}">
+            @endif
+            <select name="pabrik" class="hpp-select-control" onchange="this.form.submit()" title="Pilih Entitas Perusahaan">
+                @foreach(($entitasOptions ?? []) as $ent)
+                    <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'MFI') === $ent['code'] ? 'selected' : '' }}>
+                        {{ $ent['label'] }}
+                    </option>
+                @endforeach
+            </select>
             @if($mode === 'harian')
                 <select name="bulan" class="hpp-select-control" onchange="this.form.submit()">
                     @foreach ($monthsList as $num => $nm)

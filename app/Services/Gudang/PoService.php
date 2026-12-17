@@ -201,11 +201,13 @@ class PoService
             foreach ($itemsBySupplier as $supplierId => $supplierItems) {
                 // Jika single supplier dan user mengetikkan po_no manual, gunakan itu.
                 // Jika multi-supplier, generate nomor PO unik otomatis per supplier.
-                if (!$isMultiSupplier && !empty($data['po_no'])) {
-                    $poNo = trim($data['po_no']);
+                $poGudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : null;
+                $poTgl = !empty($data['po_tgl']) ? (string) $data['po_tgl'] : null;
+                $rawPoNo = (!$isMultiSupplier && !empty($data['po_no'])) ? trim($data['po_no']) : null;
+                if ($rawPoNo && $this->codeGenerator->matchesDocumentEntity($rawPoNo, 'PO', $poGudangId)) {
+                    $poNo = $rawPoNo;
                 } else {
-                    $poTgl = !empty($data['po_tgl']) ? (string) $data['po_tgl'] : null;
-                    $poNo = $this->codeGenerator->generatePoNo($poTgl);
+                    $poNo = $this->codeGenerator->generatePoNo($poTgl, null, $poGudangId);
                 }
 
                 // Hitung total gross setelah diskon untuk prorata potongan nominal jika ada

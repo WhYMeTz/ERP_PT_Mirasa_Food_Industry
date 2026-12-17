@@ -23,10 +23,7 @@ class StorePemakaianRequest extends FormRequest
             'lokasi_pabrik'    => ['nullable', 'string', 'max:20'],
             'produksi_id'            => ['nullable', 'exists:dat_produksi_hdr,produksi_id'],
             'target_barang_jadi_id'  => [
-                Rule::requiredIf(function () {
-                    $t = strtoupper((string) $this->input('tujuan_pemakaian', ''));
-                    return str_contains($t, 'PACKAGING') || str_contains($t, 'PENGEMASAN') || str_contains($t, 'PACKING');
-                }),
+                Rule::requiredIf(fn () => \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName((string) $this->input('tujuan_pemakaian', ''))),
                 'nullable',
                 'exists:mst_barang,barang_id',
             ],

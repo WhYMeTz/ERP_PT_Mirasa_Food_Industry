@@ -63,7 +63,7 @@
         <span class="hpp-master-tab-tag">WIP Curah (Rp/Kg)</span>
     </a>
 
-    <a href="{{ route('produksi.packaging.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null]) }}" class="hpp-master-tab active">
+    <a href="{{ route('produksi.packaging.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'MFI']) }}" class="hpp-master-tab active">
         <div class="hpp-master-tab-icon">
             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
         </div>
@@ -80,19 +80,6 @@
      ═════════════════════════════════════════════════════════════ --}}
 <div class="hpp-sub-toolbar">
     <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-        <div class="hpp-entity-switcher" title="Pilih Entitas Pabrik">
-            <a href="{{ route('produksi.packaging.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => 'MFI', 'shift' => $shiftFilter ?? 'ALL']) }}"
-               class="hpp-entity-btn {{ ($pabrikFilter ?? 'MFI') === 'MFI' ? 'active' : '' }}">
-                PT Mirasa (MFI)
-            </a>
-            <a href="{{ route('produksi.packaging.rekap', ['mode' => $mode, 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => 'BMB', 'shift' => $shiftFilter ?? 'ALL']) }}"
-               class="hpp-entity-btn {{ ($pabrikFilter ?? 'MFI') === 'BMB' ? 'active' : '' }}">
-                CV Bahtera (BMB)
-            </a>
-        </div>
-
-        <span class="hpp-toolbar-divider"></span>
-
         <div class="hpp-view-segmented">
             <a href="{{ route('produksi.packaging.rekap', ['mode' => 'harian', 'tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'MFI', 'shift' => $shiftFilter ?? 'ALL']) }}" 
                class="hpp-view-btn {{ $mode === 'harian' ? 'active' : '' }}">
@@ -110,8 +97,17 @@
     <div>
         <form action="{{ route('produksi.packaging.rekap') }}" method="GET" class="hpp-filter-form">
             <input type="hidden" name="mode" value="{{ $mode }}">
-            <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'MFI' }}">
-            
+            @if(($shiftFilter ?? 'ALL') !== 'ALL')
+                <input type="hidden" name="shift" value="{{ $shiftFilter }}">
+            @endif
+            <select name="pabrik" class="hpp-select-control" onchange="this.form.submit()" title="Pilih Entitas Perusahaan">
+                @foreach(($entitasOptions ?? []) as $ent)
+                    <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'MFI') === $ent['code'] ? 'selected' : '' }}>
+                        {{ $ent['label'] }}
+                    </option>
+                @endforeach
+            </select>
+
             <select name="barang_jadi_id" class="hpp-select-control" style="max-width: 195px;" onchange="this.form.submit()">
                 <option value="">Semua Produk FG</option>
                 @foreach ($barangJadiList as $b)

@@ -136,19 +136,17 @@
                     {{-- 5. Gudang Asal Pengambilan Bahan Kemasan --}}
                     <div class="form-group" style="margin-bottom: 0;">
                         <label class="form-label" for="gudang_asal_id">Gudang Asal Bahan Kemasan <span class="req">*</span></label>
-                        <select id="gudang_asal_id" name="gudang_asal_id" required class="form-control" onchange="onGudangAsalChange()">
+                        <select id="gudang_asal_id" name="gudang_asal_id" required class="form-control" onchange="window.__gudangAsalManual=true; onGudangAsalChange()">
                             <option value="">-- Pilih Gudang Asal Kemasan --</option>
                             @foreach($gudangList as $g)
                                 @php
-                                    $isDefaultAsal = (
-                                        str_contains(strtoupper($g->gudang_nm), 'KEMASAN') ||
-                                        str_contains(strtoupper($g->gudang_cd), 'BB') ||
-                                        $g->tipe_gudang_cd === 'BB'
-                                    );
-                                    $isSelectedAsal = old('gudang_asal_id') ? (old('gudang_asal_id') == $g->gudang_id) : $isDefaultAsal;
+                                    $gEntCd = \App\Models\MasterData\MstGudang::resolveEntityFilterCode($g);
+                                    $isSelectedAsal = old('gudang_asal_id')
+                                        ? ((string) old('gudang_asal_id') === (string) $g->gudang_id)
+                                        : ((string) ($defaultGudangId ?? '') === (string) $g->gudang_id);
                                 @endphp
-                                <option value="{{ $g->gudang_id }}" {{ $isSelectedAsal ? 'selected' : '' }}>
-                                    {{ $g->gudang_nm }} ({{ $g->tipe_gudang_cd ?? 'Gudang' }})
+                                <option value="{{ $g->gudang_id }}" data-entity-cd="{{ $gEntCd }}" {{ $isSelectedAsal ? 'selected' : '' }}>
+                                    {{ $g->gudang_nm }} ({{ $gEntCd }})
                                 </option>
                             @endforeach
                         </select>
@@ -158,15 +156,17 @@
                     {{-- 6. Gudang Tujuan Simpan FG --}}
                     <div class="form-group" style="margin-bottom: 0;">
                         <label class="form-label" for="gudang_id">Gudang Tujuan Simpan FG <span class="req">*</span></label>
-                        <select id="gudang_id" name="gudang_id" required class="form-control">
+                        <select id="gudang_id" name="gudang_id" required class="form-control" onchange="onGudangTujuanChange()">
                             <option value="">-- Pilih Lokasi Gudang FG --</option>
                             @foreach($gudangList as $g)
                                 @php
-                                    $isDefaultFg = ($g->gudang_cd === 'GDG-FG' || $g->tipe_gudang_cd === 'FG');
-                                    $isSelected = old('gudang_id') ? (old('gudang_id') == $g->gudang_id) : $isDefaultFg;
+                                    $gEntCd = \App\Models\MasterData\MstGudang::resolveEntityFilterCode($g);
+                                    $isSelected = old('gudang_id')
+                                        ? ((string) old('gudang_id') === (string) $g->gudang_id)
+                                        : ((string) ($defaultGudangId ?? '') === (string) $g->gudang_id);
                                 @endphp
-                                <option value="{{ $g->gudang_id }}" {{ $isSelected ? 'selected' : '' }}>
-                                    {{ $g->gudang_nm }} ({{ $g->tipe_gudang_cd ?? 'Gudang' }})
+                                <option value="{{ $g->gudang_id }}" data-entity-cd="{{ $gEntCd }}" {{ $isSelected ? 'selected' : '' }}>
+                                    {{ $g->gudang_nm }} ({{ $gEntCd }})
                                 </option>
                             @endforeach
                         </select>
@@ -976,6 +976,8 @@
                     batch: @json($batchStr),
                     barang_nm: @json($barangNm),
                     prod_no: @json($prodNo),
+                    entity_cd: @json($wip->entity_cd ?? 'MFI'),
+                    gudang_id: {{ $wip->target_gudang_id ?? 'null' }},
                     qty: {{ $qtyKg }},
                     hpp: {{ $hppKg }},
                     is_berbumbu: {{ $isBerbumbu ? 1 : 0 }},
@@ -1227,6 +1229,52 @@
         }
         window.onGudangAsalChange = onGudangAsalChange;
         window.syncGudangAsalDisplay = onGudangAsalChange;
+
+        function onGudangTujuanChange() {
+            const gdgSel = document.getElementById('gudang_id');
+            const asalSel = document.getElementById('gudang_asal_id');
+            if (gdgSel && asalSel && !window.__gudangAsalManual && gdgSel.value) {
+                if (Array.from(asalSel.options).some(o => String(o.value) === String(gdgSel.value))) {
+                    asalSel.value = gdgSel.value;
+                    onGudangAsalChange();
+                }
+            }
+            if (typeof matchPackagingBppb === 'function') {
+                matchPackagingBppb();
+            }
+            const fgEl = document.getElementById('barang_jadi_id');
+            if (fgEl && fgEl.value && typeof window.checkBufferStatus === 'function') {
+                window.checkBufferStatus(fgEl.value);
+            }
+        }
+        window.onGudangTujuanChange = onGudangTujuanChange;
+
+        function syncGudangFromSpk(targetGudangId, entityCd) {
+            if (!targetGudangId) return;
+            const gdgSel = document.getElementById('gudang_id');
+            const asalSel = document.getElementById('gudang_asal_id');
+            const targetStr = String(targetGudangId);
+
+            if (gdgSel && Array.from(gdgSel.options).some(o => String(o.value) === targetStr) && String(gdgSel.value) !== targetStr) {
+                gdgSel.value = targetStr;
+                gdgSel.style.transition = 'border-color 0.25s, box-shadow 0.25s';
+                gdgSel.style.borderColor = '#0284c7';
+                gdgSel.style.boxShadow = '0 0 0 3px rgba(2, 132, 199, 0.2)';
+                setTimeout(() => { gdgSel.style.borderColor = ''; gdgSel.style.boxShadow = ''; }, 1400);
+            }
+            if (asalSel && !window.__gudangAsalManual && Array.from(asalSel.options).some(o => String(o.value) === targetStr) && String(asalSel.value) !== targetStr) {
+                asalSel.value = targetStr;
+                onGudangAsalChange();
+            }
+            if (typeof matchPackagingBppb === 'function') {
+                matchPackagingBppb();
+            }
+            const fgEl = document.getElementById('barang_jadi_id');
+            if (fgEl && fgEl.value && typeof window.checkBufferStatus === 'function') {
+                window.checkBufferStatus(fgEl.value);
+            }
+        }
+        window.syncGudangFromSpk = syncGudangFromSpk;
 
         // Shortcut Halus dari Card 3 untuk Mengarahkan Fokus ke Pilihan Gudang Asal di Card 1
         function focusGudangAsal() {
@@ -1582,9 +1630,12 @@
                     ? (parseInt(defaultOutputId) === parseInt(w.output_id) ? 'selected' : '')
                     : (idx === 0 ? 'selected' : '');
                 const fifoPrefix = w.is_fifo ? '⭐ [FIFO Prioritas] ' : '';
+                const entPrefix = w.entity_cd ? `[${w.entity_cd}] ` : '';
                 html += `<option value="${w.output_id}" 
                             data-produksi-id="${w.produksi_id}" 
                             data-barang-id="${w.barang_id}" 
+                            data-entity-cd="${w.entity_cd || ''}" 
+                            data-gudang-id="${w.gudang_id || ''}" 
                             data-batch="${w.batch}" 
                             data-barang-nama="${w.barang_nm}" 
                             data-qty="${w.qty}" 
@@ -1595,7 +1646,7 @@
                             data-oldest-batch="${w.oldest_batch}" 
                             data-oldest-qty="${w.oldest_qty}" 
                             ${isSelected}>
-                            ${fifoPrefix}Batch: ${w.batch} • [${w.prod_no}] (Sisa: ${w.qty.toLocaleString('id-ID')} Kg)
+                            ${fifoPrefix}${entPrefix}Batch: ${w.batch} • [${w.prod_no}] (Sisa: ${w.qty.toLocaleString('id-ID')} Kg)
                         </option>`;
             });
             batchSel.innerHTML = html;
@@ -1646,7 +1697,7 @@
                 if (prodIdInp) prodIdInp.value = prodId;
                 if (batchNoInp) batchNoInp.value = batch;
 
-                // Jika row 0, sinkronkan juga hidden utama untuk backwards compatibility
+                // Jika row 0, sinkronkan juga hidden utama & lokasi gudang dari SPK produksi asal
                 if (rowId === 'wip_row_0') {
                     const hProd = document.getElementById('hidden_produksi_id');
                     const hWip = document.getElementById('hidden_wip_barang_id');
@@ -1654,6 +1705,10 @@
                     if (hProd) hProd.value = prodId;
                     if (hWip) hWip.value = barangId;
                     if (hBatch) hBatch.value = batch;
+
+                    if (opt.dataset.gudangId && typeof window.syncGudangFromSpk === 'function') {
+                        window.syncGudangFromSpk(opt.dataset.gudangId, opt.dataset.entityCd || '');
+                    }
                 }
 
                 // Tampilkan sisa di gudang
@@ -1982,7 +2037,8 @@
             }
 
             try {
-                const url = `{{ route('produksi.packaging.ajax-match-bppb') }}?tanggal=${encodeURIComponent(tgl)}&shift=${encodeURIComponent(shift)}&barang_jadi_id=${encodeURIComponent(fgId)}`;
+                const gudangId = document.getElementById('gudang_id')?.value || '';
+                const url = `{{ route('produksi.packaging.ajax-match-bppb') }}?tanggal=${encodeURIComponent(tgl)}&shift=${encodeURIComponent(shift)}&barang_jadi_id=${encodeURIComponent(fgId)}&gudang_id=${encodeURIComponent(gudangId)}`;
                 const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 const json = await res.json();
                 const list = Array.isArray(json.matched) ? json.matched : [];

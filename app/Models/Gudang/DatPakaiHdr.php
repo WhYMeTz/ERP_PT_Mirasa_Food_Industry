@@ -100,10 +100,7 @@ class DatPakaiHdr extends Model
     {
         if (self::$nonWipLiniNamesCache === null) {
             self::$nonWipLiniNamesCache = MstLiniProduksi::where('deleted_st', false)
-                ->where(function ($q) {
-                    $q->whereNull('kategori_lini')
-                      ->orWhere('kategori_lini', 'NOT ILIKE', '%WIP%');
-                })
+                ->onlyFg()
                 ->pluck('lini_nm')
                 ->map(fn ($nm) => strtoupper(trim((string) $nm)))
                 ->filter()
@@ -117,35 +114,26 @@ class DatPakaiHdr extends Model
     /**
      * Deteksi apakah kombinasi tujuan pemakaian / target barang jadi termasuk tujuan Packaging / FG.
      */
-    public static function isPackagingTujuanValue(string $tujuanPemakaian, ?int $targetBarangJadiId = null): bool
+    public static function isPackagingTujuanValue(string $tujuanPemakaian, ?int $targetBarangJadiId = null, ?int $liniId = null): bool
     {
         if (!empty($targetBarangJadiId)) {
             return true;
         }
 
-        $tujuan = strtoupper(trim($tujuanPemakaian));
-        if ($tujuan === '') {
-            return false;
-        }
-
-        if (str_contains($tujuan, 'PACKAGING')
-            || str_contains($tujuan, 'PENGEMASAN')
-            || str_contains($tujuan, 'PACKING')) {
-            return true;
-        }
-
-        return in_array($tujuan, self::getNonWipLiniNames(), true);
+        return MstLiniProduksi::isPackagingTujuanName($tujuanPemakaian, $liniId);
     }
 
     /**
-     * Cek apakah dokumen BPPB ditujukan untuk Lini Packaging / Pengemasan / FG
+     * Cek apakah dokumen BPPB ditujukan untuk Lini Packaging / Pengemasan (FG)
+     * berdasarkan kategori_lini di Master Lini Produksi.
      */
     public function isPackagingTujuan(): bool
     {
-        return self::isPackagingTujuanValue(
-            (string) ($this->tujuan_pemakaian ?? ''),
-            !empty($this->target_barang_jadi_id) ? (int) $this->target_barang_jadi_id : null
-        );
+        if (!empty($this->target_barang_jadi_id)) {
+            return true;
+        }
+        $loaded = $this->relationLoaded('lini') ? $this->lini : null;
+        return MstLiniProduksi::isPackagingTujuanName($this->tujuan_pemakaian, $this->lini_id ? (int) $this->lini_id : null, $loaded);
     }
 
     /**
@@ -404,13 +392,14 @@ class DatPakaiHdr extends Model
     protected static function booted(): void
     {
         static::saving(function (self $model) {
-            if (empty($model->lini_id) && !empty($model->tujuan_pemakaian)) {
+            if ((empty($model->lini_id) || $model->isDirty('tujuan_pemakaian')) && !empty($model->tujuan_pemakaian)) {
                 $key = strtoupper(trim((string) $model->tujuan_pemakaian));
                 $model->lini_id = MstLiniProduksi::where('deleted_st', false)
                     ->where(function ($q) use ($key) {
                         $q->whereRaw('UPPER(TRIM(lini_nm)) = ?', [$key])
                           ->orWhereRaw('UPPER(TRIM(lini_cd)) = ?', [$key]);
                     })
+                    ->orderByDesc('active_st')
                     ->value('lini_id');
             }
         });

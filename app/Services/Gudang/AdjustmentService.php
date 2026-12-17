@@ -455,9 +455,9 @@ class AdjustmentService
             $gudang = MstGudang::findOrFail($gudangId);
             $this->validateGudangItems($gudang, $items);
 
-            // Generate Nomor Dokumen Resmi: {seq:3}/ADJ/MFI/{mm}/{yy}
+            // Generate Nomor Dokumen Resmi: {seq:3}/ADJ/{ENT}/{mm}/{yy}
             do {
-                $adjNo = $this->codeGenerator->generateAdjustmentNo($adjTgl);
+                $adjNo = $this->codeGenerator->generateAdjustmentNo($adjTgl, null, $gudang);
                 $exists = DatAdjustmentHdr::where('adj_no', $adjNo)->lockForUpdate()->exists();
             } while ($exists);
 

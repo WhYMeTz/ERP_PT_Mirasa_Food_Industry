@@ -643,14 +643,16 @@ class ReturPembelianService
             $returTgl = !empty($data['retur_tgl']) ? (string) $data['retur_tgl'] : date('Y-m-d');
             $this->periodeAkuntansiService->assertPeriodOpen($returTgl, 'penyimpanan retur pembelian');
             $candidateNo = !empty($data['retur_no']) ? trim((string) $data['retur_no']) : null;
-            $isValidCandidateFormat = $candidateNo && preg_match('/^\d{3,}\/RET\/MFI\/\d{2}\/\d{2}$/i', $candidateNo);
+            $isValidCandidateFormat = $candidateNo
+                && preg_match('/^\d{3,}\/RET\/[A-Z0-9\-]+\/\d{2}\/\d{2}$/i', $candidateNo)
+                && $this->codeGenerator->matchesDocumentEntity($candidateNo, 'RET', $gudangId);
 
             if ($isValidCandidateFormat && !DatReturHdr::where('retur_no', $candidateNo)->lockForUpdate()->exists()) {
                 $returNo = $candidateNo;
             } else {
-                $returNo = $this->codeGenerator->generateReturNo($returTgl);
+                $returNo = $this->codeGenerator->generateReturNo($returTgl, null, $gudangId);
                 while (DatReturHdr::where('retur_no', $returNo)->lockForUpdate()->exists()) {
-                    $returNo = $this->codeGenerator->generateReturNo($returTgl);
+                    $returNo = $this->codeGenerator->generateReturNo($returTgl, null, $gudangId);
                 }
             }
 

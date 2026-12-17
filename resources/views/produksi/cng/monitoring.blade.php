@@ -49,44 +49,17 @@
 {{-- ═════════════════════════════════════════════════════════════
      TOOLBAR KONTROL: TAB ENTITAS PABRIK & FILTER PERIODE BULANAN PROPOSIONAL
      ═════════════════════════════════════════════════════════════ --}}
-<div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-    {{-- NAVIGASI 3 TAB ENTITAS PABRIK --}}
-    <div style="display: inline-flex; gap: 0.25rem; background: #f1f5f9; padding: 0.25rem; border-radius: 8px; border: 1px solid #e2e8f0; flex-wrap: wrap;">
-        <a href="{{ route('produksi.cng-monitoring', ['tahun' => $year, 'bulan' => $month, 'tab' => 'rangkuman', 'pabrik' => 'ALL']) }}" 
-           class="pabrik-tab-btn {{ $pabrikFilter === 'ALL' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-           style="padding: 0.45rem 1.05rem; font-size: 0.825rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-            <span>1. Semua Lokasi Produksi</span>
-            <span style="font-size: 0.7rem; background: {{ $pabrikFilter === 'ALL' ? '#0f172a' : '#e2e8f0' }}; color: {{ $pabrikFilter === 'ALL' ? '#ffffff' : '#475569' }}; padding: 0.15rem 0.55rem; border-radius: 9999px; font-weight: 700;">
-                {{ $countTotalHari }} Hari
-            </span>
-        </a>
-
-        <a href="{{ route('produksi.cng-monitoring', ['tahun' => $year, 'bulan' => $month, 'tab' => $activeTab, 'pabrik' => 'MFI']) }}" 
-           class="pabrik-tab-btn {{ $pabrikFilter === 'MFI' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-           style="padding: 0.45rem 1.05rem; font-size: 0.825rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-            <span>2. PT Mirasa Food Industry</span>
-            <span style="font-size: 0.7rem; background: {{ $pabrikFilter === 'MFI' ? '#0f172a' : '#e2e8f0' }}; color: {{ $pabrikFilter === 'MFI' ? '#ffffff' : '#475569' }}; padding: 0.15rem 0.55rem; border-radius: 9999px; font-weight: 700;">
-                {{ $countBaratHari }} Hari
-            </span>
-        </a>
-
-        <a href="{{ route('produksi.cng-monitoring', ['tahun' => $year, 'bulan' => $month, 'tab' => $activeTab, 'pabrik' => 'BMB']) }}" 
-           class="pabrik-tab-btn {{ $pabrikFilter === 'BMB' ? 'pabrik-tab-active' : 'pabrik-tab-inactive' }}"
-           style="padding: 0.45rem 1.05rem; font-size: 0.825rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-            <span>3. CV Bahtera Mandiri Bersama</span>
-            <span style="font-size: 0.7rem; background: {{ $pabrikFilter === 'BMB' ? '#0f172a' : '#e2e8f0' }}; color: {{ $pabrikFilter === 'BMB' ? '#ffffff' : '#475569' }}; padding: 0.15rem 0.55rem; border-radius: 9999px; font-weight: 700;">
-                {{ $countTimurHari }} Hari
-            </span>
-        </a>
-    </div>
-
-    {{-- FILTER PERIODE BULAN & TAHUN PROPOSIONAL (STANDAR HPP ENTERPRISE - TIDAK KEPOTONG) --}}
-    <form action="{{ route('produksi.cng-monitoring') }}" method="GET" class="hpp-filter-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0;">
+<div style="margin-bottom: 1.25rem; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <form action="{{ route('produksi.cng-monitoring') }}" method="GET" class="hpp-filter-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0; flex-wrap: wrap;">
         <input type="hidden" name="tab" value="{{ $activeTab }}">
-        <input type="hidden" name="pabrik" value="{{ $pabrikFilter }}">
+        <select name="pabrik" class="hpp-select-control" style="height: 38px; font-size: 0.825rem; font-weight: 700; padding: 0.35rem 0.85rem;" onchange="this.form.submit()" title="Pilih Lokasi / Entitas Pabrik">
+            <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi Pabrik</option>
+            @foreach(($entitasOptions ?? []) as $ent)
+                <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                    {{ $ent['label'] }}
+                </option>
+            @endforeach
+        </select>
         <select name="bulan" class="hpp-select-control" style="min-width: 140px; height: 38px; font-size: 0.825rem; font-weight: 700; padding: 0.35rem 0.85rem;" onchange="this.form.submit()">
             @foreach ($monthsList as $num => $nm)
                 <option value="{{ $num }}" {{ $num == $month ? 'selected' : '' }}>{{ $nm }}</option>
@@ -102,11 +75,10 @@
 
 {{-- KARTU RINGKASAN EKSEKUTIF (EXECUTIVE METRIC CARDS) --}}
 @php
-    $pabrikLabel = match($pabrikFilter ?? 'ALL') {
-        'MFI'   => 'PT Mirasa Food Industry',
-        'BMB'   => 'CV Bahtera Mandiri Bersama',
-        default => 'Semua Lokasi Pabrik',
-    };
+    $matchedEntOption = collect($entitasOptions ?? [])->firstWhere('code', $pabrikFilter ?? 'ALL');
+    $pabrikLabel = ($pabrikFilter ?? 'ALL') === 'ALL'
+        ? 'Semua Lokasi Pabrik'
+        : ($matchedEntOption['name'] ?? (($pabrikFilter ?? '') === 'BMB' ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry'));
 @endphp
 <div class="executive-stat-grid">
     {{-- METRIK 1: TOTAL KONSUMSI GAS --}}

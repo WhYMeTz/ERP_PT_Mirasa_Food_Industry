@@ -123,14 +123,17 @@
     </div>
 
     {{-- TAB SWITCHER UTAMA (DIPISAH TEGAS DARI FILTER STATUS DOKUMEN) --}}
-    <div class="pck-switcher-bar">
+    @php
+        $tabPabrikParam = (($pabrikFilter ?? 'ALL') !== 'ALL') ? ['pabrik' => $pabrikFilter] : [];
+    @endphp
+    <div class="pck-switcher-bar" id="packagingSwitcherBar">
         <div class="pck-switcher-pills" role="tablist">
-            <a href="{{ route('produksi.packaging.index') }}"
+            <a href="{{ route('produksi.packaging.index', $tabPabrikParam) }}"
                class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'riwayat' ? 'active' : '' }}">
                 <span>Riwayat Pengemasan</span>
                 <span class="pck-switcher-badge">{{ number_format((int) ($statusCounts['ALL'] ?? 0), 0, ',', '.') }}</span>
             </a>
-            <a href="{{ route('produksi.packaging.index', ['tab' => 'floor_stock']) }}"
+            <a href="{{ route('produksi.packaging.index', array_merge(['tab' => 'floor_stock'], $tabPabrikParam)) }}"
                class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'floor_stock' ? 'active' : '' }}">
                 <span>Floor Stock Ruang Kemas</span>
                 <span class="pck-switcher-badge {{ ($floorStockBadgeCount ?? 0) > 0 ? 'has-items' : '' }}">{{ number_format((int) ($floorStockBadgeCount ?? 0), 0, ',', '.') }}</span>
@@ -227,6 +230,15 @@
                            class="po-search-input">
                 </div>
 
+                <select name="pabrik" class="po-select-control" onchange="this.form.submit()" aria-label="Filter lokasi pabrik" title="Lokasi / Entitas Pabrik">
+                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi</option>
+                    @foreach(($entitasOptions ?? []) as $ent)
+                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                            {{ $ent['label'] }}
+                        </option>
+                    @endforeach
+                </select>
+
                 <select name="saldo_status" class="po-select-control" onchange="this.form.submit()" aria-label="Filter status saldo">
                     <option value="">Semua Saldo</option>
                     <option value="ADA" {{ ($saldoStatus ?? '') === 'ADA' ? 'selected' : '' }}>Masih Ada Sisa (&gt; 0)</option>
@@ -271,7 +283,18 @@
                         <tr style="background: {{ $mIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}; border-bottom: 1px solid #e2e8f0;">
                             <td style="padding: 0.7rem 0.75rem; text-align: center; color: #64748b;">{{ $mIdx + 1 }}</td>
                             <td style="padding: 0.7rem 1rem;">
-                                <div style="font-weight: 700; color: #0f172a;">{{ $mat['barang_nm'] }}</div>
+                                @php
+                                    $matEntCd = $mat['entity_cd'] ?? 'MFI';
+                                    $matEntStyle = $matEntCd === 'BMB'
+                                        ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
+                                        : ($matEntCd === 'MFI'
+                                            ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
+                                            : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
+                                @endphp
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span style="font-weight: 700; color: #0f172a;">{{ $mat['barang_nm'] }}</span>
+                                    <span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; font-weight: 800; {{ $matEntStyle }}" title="{{ $mat['gudang_nm'] ?? $matEntCd }}">{{ $matEntCd }}</span>
+                                </div>
                                 <div style="font-size: 0.73rem; color: #64748b; font-family: monospace;">{{ $mat['barang_cd'] }}</div>
                             </td>
                             <td style="padding: 0.7rem 1rem; color: #475569;">{{ $mat['kategori_nm'] }}</td>
@@ -295,7 +318,7 @@
                                 </span>
                             </td>
                             <td style="padding: 0.7rem 1rem; text-align: center;">
-                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'material', 'barang_id' => $mat['barang_id']]) }}"
+                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'material', 'barang_id' => $mat['barang_id'], 'pabrik' => $mat['entity_cd'] ?? 'MFI']) }}"
                                    class="btn-action-trigger"
                                    style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
                                     <span>Kartu Stok</span>
@@ -345,7 +368,18 @@
                         <tr style="background: {{ $pIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}; border-bottom: 1px solid #e2e8f0;">
                             <td style="padding: 0.7rem 0.75rem; text-align: center; color: #64748b;">{{ $pIdx + 1 }}</td>
                             <td style="padding: 0.7rem 1rem;">
-                                <div style="font-weight: 700; color: #0f172a;">{{ $pk['barang_nm'] }}</div>
+                                @php
+                                    $pkEntCd = $pk['entity_cd'] ?? 'MFI';
+                                    $pkEntStyle = $pkEntCd === 'BMB'
+                                        ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
+                                        : ($pkEntCd === 'MFI'
+                                            ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
+                                            : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
+                                @endphp
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span style="font-weight: 700; color: #0f172a;">{{ $pk['barang_nm'] }}</span>
+                                    <span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; font-weight: 800; {{ $pkEntStyle }}" title="{{ $pk['gudang_nm'] ?? $pkEntCd }}">{{ $pkEntCd }}</span>
+                                </div>
                                 <div style="font-size: 0.73rem; color: #64748b; font-family: monospace;">{{ $pk['barang_cd'] }}</div>
                             </td>
                             <td style="padding: 0.7rem 1rem; text-align: center; color: #475569;">
@@ -370,7 +404,7 @@
                                 </span>
                             </td>
                             <td style="padding: 0.7rem 1rem; text-align: center;">
-                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'pack', 'barang_id' => $pk['barang_jadi_id']]) }}"
+                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'pack', 'barang_id' => $pk['barang_jadi_id'], 'pabrik' => $pk['entity_cd'] ?? 'MFI']) }}"
                                    class="btn-action-trigger"
                                    style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
                                     <span>Kartu Stok</span>
@@ -392,7 +426,7 @@
 </div>
 @else
     {{-- 4 KARTU METRIK EKSEKUTIF (SERAGAM 100% DENGAN REKAP PRODUKSI & MODUL LAIN) --}}
-    <div class="executive-stat-grid">
+    <div class="executive-stat-grid" id="packagingMetricGrid">
         {{-- METRIK 1: TOTAL DOKUMEN --}}
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
@@ -496,6 +530,7 @@
         }
         $baseStatusQuery = array_filter([
             'search'     => $filters['search'] ?? null,
+            'pabrik'     => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null,
             'tgl_dari'   => $fDari ?: null,
             'tgl_sampai' => $fSampai ?: null,
         ]);
@@ -543,6 +578,15 @@
                            class="po-search-input">
                     <div id="pckSmartSearchList" style="display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 12px 24px rgba(15, 23, 42, 0.14); max-height: 240px; overflow-y: auto; z-index: 60;"></div>
                 </div>
+
+                <select name="pabrik" id="pckFilterPabrik" class="po-select-control" title="Lokasi / Entitas Pabrik">
+                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi</option>
+                    @foreach(($entitasOptions ?? []) as $ent)
+                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                            {{ $ent['label'] }}
+                        </option>
+                    @endforeach
+                </select>
 
                 <select class="po-select-control" id="pckQuickPeriode" onchange="applyPackagingQuickPeriode(this.value)" title="Periode Cepat">
                     <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>
@@ -600,6 +644,17 @@
                                     <a href="{{ route('produksi.packaging.show', $row->pack_id) }}" style="font-weight: 700; color: {{ $row->status_cd === 'VOID' ? '#94a3b8; text-decoration: line-through;' : '#0f172a; text-decoration: none;' }} font-size: 0.86rem;">
                                         {{ $row->pack_no }}
                                     </a>
+                                    @php
+                                        $rowEntityCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($row);
+                                        $rowEntityNm = collect($entitasOptions ?? [])->firstWhere('code', $rowEntityCd)['name'] ?? ($row->gudang?->gudang_nm ?? $rowEntityCd);
+                                    @endphp
+                                    @if($rowEntityCd === 'BMB')
+                                        <span style="font-size: 0.68rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">BMB</span>
+                                    @elseif($rowEntityCd === 'MFI')
+                                        <span style="font-size: 0.68rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">MFI</span>
+                                    @else
+                                        <span style="font-size: 0.68rem; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">{{ $rowEntityCd }}</span>
+                                    @endif
                                     @if($row->status_cd === 'VOID')
                                         <span style="font-size: 0.68rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
                                             VOID
@@ -898,11 +953,14 @@
 
             const inputEl = document.getElementById('pckSmartSearchInput');
             const listEl = document.getElementById('pckSmartSearchList');
+            const pabrikEl = document.getElementById('pckFilterPabrik');
             const tglDariEl = document.getElementById('pckFilterTglDari');
             const tglSampaiEl = document.getElementById('pckFilterTglSampai');
             const statusEl = document.getElementById('pckFilterStatus');
             const formEl = document.getElementById('packagingFilterForm');
             const tableWrap = document.getElementById('packagingTableWrapper');
+            const metricGrid = document.getElementById('packagingMetricGrid');
+            const switcherBar = document.getElementById('packagingSwitcherBar');
             const pillsWrap = document.getElementById('packagingStatusPills');
             const exportBtn = document.getElementById('btnExportPackagingExcel');
             const baseIndexUrl = @json(route('produksi.packaging.index'));
@@ -916,6 +974,7 @@
             async function runLiveFilter() {
                 const params = new URLSearchParams();
                 if (inputEl.value.trim() !== '') params.set('search', inputEl.value.trim());
+                if (pabrikEl && pabrikEl.value && pabrikEl.value !== 'ALL') params.set('pabrik', pabrikEl.value);
                 if (tglDariEl && tglDariEl.value) params.set('tgl_dari', tglDariEl.value);
                 if (tglSampaiEl && tglSampaiEl.value) params.set('tgl_sampai', tglSampaiEl.value);
                 if (statusEl && statusEl.value) params.set('status_cd', statusEl.value);
@@ -939,8 +998,12 @@
                     const html = await res.text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
                     const nextWrap = doc.getElementById('packagingTableWrapper');
+                    const nextMetrics = doc.getElementById('packagingMetricGrid');
+                    const nextSwitcher = doc.getElementById('packagingSwitcherBar');
                     const nextPills = doc.getElementById('packagingStatusPills');
                     if (nextWrap) tableWrap.innerHTML = nextWrap.innerHTML;
+                    if (metricGrid && nextMetrics) metricGrid.innerHTML = nextMetrics.innerHTML;
+                    if (switcherBar && nextSwitcher) switcherBar.innerHTML = nextSwitcher.innerHTML;
                     if (pillsWrap && nextPills) pillsWrap.innerHTML = nextPills.innerHTML;
                 } catch (err) {
                     if (err.name !== 'AbortError') {
@@ -997,6 +1060,7 @@
                 renderSuggestions(inputEl.value);
                 scheduleLiveFilter();
             });
+            if (pabrikEl) pabrikEl.addEventListener('change', runLiveFilter);
             if (tglDariEl) tglDariEl.addEventListener('change', runLiveFilter);
             if (tglSampaiEl) tglSampaiEl.addEventListener('change', runLiveFilter);
             if (formEl) {

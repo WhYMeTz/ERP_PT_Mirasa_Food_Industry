@@ -201,8 +201,8 @@
                         @if($wipLini->isNotEmpty())
                             <optgroup label="Lini Produksi WIP (Setengah Jadi)" data-mode="WIP">
                                 @foreach($wipLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" {{ old('tujuan_pemakaian', 'PRODUKSI BERKO') === $lini->lini_nm ? 'selected' : '' }}>
-                                        {{ $lini->lini_nm }}
+                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" data-is-packaging="0" {{ old('tujuan_pemakaian', 'PRODUKSI BERKO') === $lini->lini_nm ? 'selected' : '' }}>
+                                        {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
                                     </option>
                                 @endforeach
                             </optgroup>
@@ -210,8 +210,8 @@
                         @if($fgLini->isNotEmpty())
                             <optgroup label="Lini Pengemasan / FG" data-mode="FG">
                                 @foreach($fgLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" {{ old('tujuan_pemakaian') === $lini->lini_nm ? 'selected' : '' }}>
-                                        {{ $lini->lini_nm }}
+                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" data-is-packaging="1" {{ old('tujuan_pemakaian') === $lini->lini_nm ? 'selected' : '' }}>
+                                        {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
                                     </option>
                                 @endforeach
                             </optgroup>
@@ -219,6 +219,9 @@
                     </select>
                 </div>
 
+                @php
+                    $initIsPack = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName((string) old('tujuan_pemakaian', 'PRODUKSI BERKO'));
+                @endphp
                 <div id="targetFgWrapper" class="toolbar-field-col" style="display: {{ $initIsPack ? 'flex' : 'none' }};">
                     <label for="target_barang_jadi_id" class="toolbar-label">
                         <span>Target Produk FG</span> <span style="color:#dc2626;">*</span>

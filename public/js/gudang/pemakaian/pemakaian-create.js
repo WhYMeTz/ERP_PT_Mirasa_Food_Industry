@@ -251,8 +251,11 @@
     function isPackagingMode() {
         const tujuanInput = document.getElementById('tujuan_pemakaian');
         if (!tujuanInput) return false;
-        if (tujuanInput.tagName === 'SELECT') {
+        if (tujuanInput.tagName === 'SELECT' && tujuanInput.selectedIndex >= 0) {
             const opt = tujuanInput.options[tujuanInput.selectedIndex];
+            if (opt && typeof opt.dataset.isPackaging !== 'undefined') {
+                return opt.dataset.isPackaging === '1';
+            }
             if (opt && opt.value) return isPackagingOption(opt);
         }
         const tujuanUpper = (tujuanInput.value || '').toUpperCase();

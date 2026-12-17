@@ -3,6 +3,7 @@
 namespace App\Services\Produksi;
 
 use App\Models\MasterData\MstBarang;
+use App\Models\MasterData\MstGudang;
 use App\Models\Produksi\DatLaporanKemasOperator;
 use App\Models\Produksi\DatProduksiDtl;
 use App\Models\User;
@@ -44,7 +45,7 @@ class LaporanKemasOperatorService
         $query = DatLaporanKemasOperator::with([
             'barangJadi.satuanDasar',
             'wipBarang.satuanDasar',
-            'produksi',
+            'produksi.gudang',
             'karyawan',
             'bumbuBarang',
             'plastikBarang',
@@ -54,8 +55,19 @@ class LaporanKemasOperatorService
             'kartonRejectBarang',
             'lakbanBarang',
             'kemasanLainBarang',
-            'packagingHdr',
+            'packagingHdr.gudang',
         ])->where('deleted_st', false);
+
+        if (!empty($filters['pabrik']) && strtoupper((string) $filters['pabrik']) !== 'ALL') {
+            $pabrikCd = MstGudang::normalizeFilterCode((string) $filters['pabrik']);
+            $query->where(function ($q) use ($pabrikCd) {
+                $q->whereHas('packagingHdr', fn ($pq) => MstGudang::applyPackagingEntityScope($pq, $pabrikCd))
+                  ->orWhereHas('produksi', fn ($prq) => MstGudang::applyProduksiEntityScope($prq, $pabrikCd));
+                if ($pabrikCd === 'MFI') {
+                    $q->orWhere(fn ($sq) => $sq->whereNull('pack_id')->whereNull('produksi_id'));
+                }
+            });
+        }
 
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
@@ -99,6 +111,17 @@ class LaporanKemasOperatorService
     {
         $query = DatLaporanKemasOperator::where('deleted_st', false);
 
+        if (!empty($filters['pabrik']) && strtoupper((string) $filters['pabrik']) !== 'ALL') {
+            $pabrikCd = MstGudang::normalizeFilterCode((string) $filters['pabrik']);
+            $query->where(function ($q) use ($pabrikCd) {
+                $q->whereHas('packagingHdr', fn ($pq) => MstGudang::applyPackagingEntityScope($pq, $pabrikCd))
+                  ->orWhereHas('produksi', fn ($prq) => MstGudang::applyProduksiEntityScope($prq, $pabrikCd));
+                if ($pabrikCd === 'MFI') {
+                    $q->orWhere(fn ($sq) => $sq->whereNull('pack_id')->whereNull('produksi_id'));
+                }
+            });
+        }
+
         if (!empty($filters['tgl_kemas'])) {
             $query->whereDate('tgl_kemas', $filters['tgl_kemas']);
         }
@@ -129,6 +152,7 @@ class LaporanKemasOperatorService
         return DatLaporanKemasOperator::with([
             'barangJadi.satuanDasar',
             'wipBarang.satuanDasar',
+            'produksi.gudang',
             'produksi.details.barang.satuanDasar',
             'karyawan',
             'bumbuBarang.satuanDasar',
@@ -156,6 +180,7 @@ class LaporanKemasOperatorService
         return DatLaporanKemasOperator::with([
             'barangJadi.satuanDasar',
             'wipBarang.satuanDasar',
+            'produksi.gudang',
             'produksi.details.barang.satuanDasar',
             'karyawan',
             'bumbuBarang.satuanDasar',

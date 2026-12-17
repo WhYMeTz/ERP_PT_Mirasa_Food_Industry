@@ -195,7 +195,7 @@
                         <tr>
                             <td colspan="13" style="text-align: center; padding: 2.5rem; color: #64748b;">
                                 <svg width="36" height="36" fill="none" stroke="#cbd5e1" viewBox="0 0 24 24" style="margin: 0 auto 0.5rem auto; display: block;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                <span>Belum ada lembar catatan produksi untuk <strong>{{ $pabrikFilter === 'ALL' ? 'Semua Lokasi Pabrik' : ($pabrikFilter === 'BMB' ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry') }}</strong> pada periode <strong>{{ $monthsList[$month] }} {{ $year }}</strong>.</span>
+                                <span>Belum ada lembar catatan produksi untuk <strong>{{ $pabrikLabel ?? ($pabrikFilter === 'ALL' ? 'Semua Lokasi Pabrik' : ($pabrikFilter === 'BMB' ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry')) }}</strong> pada periode <strong>{{ $monthsList[$month] }} {{ $year }}</strong>.</span>
                             </td>
                         </tr>
                     @endforelse

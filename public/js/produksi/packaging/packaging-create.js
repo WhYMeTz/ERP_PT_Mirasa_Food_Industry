@@ -186,7 +186,8 @@ function fetchBomPreview() {
         `;
     }
 
-    const url = `/produksi/packaging/ajax-bom-preview?barang_jadi_id=${barangId}&target_karton_qty=${hasilQty}&produksi_id=${produksiId}`;
+    const gudangId = document.getElementById('gudang_id')?.value || '';
+    const url = `/produksi/packaging/ajax-bom-preview?barang_jadi_id=${barangId}&target_karton_qty=${hasilQty}&produksi_id=${produksiId}&gudang_id=${encodeURIComponent(gudangId)}`;
 
     fetch(url, { credentials: 'same-origin' })
         .then(res => res.json())
@@ -386,6 +387,9 @@ function onProduksiSelect(selectEl, skipAddRow = false) {
             .then(res => {
                 if (res.success && res.data) {
                     const d = res.data;
+                    if (d.gudang_id && typeof window.syncGudangFromSpk === 'function') {
+                        window.syncGudangFromSpk(d.gudang_id, d.entity_cd || '');
+                    }
                     const b = d.berko_barang || {
                         barang_id: 45,
                         barang_cd: 'WIP-BRK',
@@ -2174,7 +2178,8 @@ function checkBufferStatus(barangJadiId) {
         return;
     }
 
-    fetch(`/produksi/packaging/ajax-buffer-status?barang_jadi_id=${barangJadiId}`)
+    const gudangId = document.getElementById('gudang_id')?.value || '';
+    fetch(`/produksi/packaging/ajax-buffer-status?barang_jadi_id=${barangJadiId}&gudang_id=${encodeURIComponent(gudangId)}`)
         .then(res => res.json())
         .then(data => {
             if (data.success && data.saldo_pack > 0) {

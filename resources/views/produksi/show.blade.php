@@ -379,9 +379,19 @@
         {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
         <div class="show-header">
         <div>
-            <a href="{{ route('produksi.index') }}" class="btn-back-link">
+            @php
+                $isFromRekap = request()->query('from') === 'rekap';
+                $rekapBackUrl = $isFromRekap
+                    ? route('produksi.rekap', [
+                        'tahun'  => request()->query('tahun', \Carbon\Carbon::parse($produksi->produksi_tgl)->year),
+                        'bulan'  => request()->query('bulan', \Carbon\Carbon::parse($produksi->produksi_tgl)->month),
+                        'pabrik' => request()->query('pabrik', $isBmbDoc ? 'BMB' : 'MFI'),
+                    ])
+                    : route('produksi.index');
+            @endphp
+            <a href="{{ $rekapBackUrl }}" class="btn-back-link">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Hasil Barang Produksi</span>
+                <span>{{ $isFromRekap ? 'Kembali ke Rekapitulasi HPP' : 'Kembali ke Hasil Barang Produksi' }}</span>
             </a>
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                 <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $produksi->produksi_no }}</h1>
@@ -873,9 +883,9 @@
                             <td class="cell-nama">
                                 <strong style="color: #0f172a; font-family: monospace;">{{ $out->barang?->barang_cd ?? '-' }}</strong> &ndash; 
                                 <span style="font-weight: 600; color: #1e293b;">{{ $out->barang?->barang_nm ?? '-' }}</span>
-                                <div class="cell-catatan-inline no-print" style="margin-top: 0.3rem; font-size: 0.81rem; color: {{ ($out->verif_status ?? '') === 'REVISI' ? '#b91c1c' : '#475569' }}; line-height: 1.45; {{ empty($out->verif_catatan) ? 'display: none;' : '' }}">
+                                <div class="cell-catatan-inline no-print" style="margin-top: 0.3rem; font-size: 0.81rem; color: #475569; line-height: 1.45; {{ empty($out->verif_catatan) ? 'display: none;' : '' }}">
                                     @if(!empty($out->verif_catatan))
-                                        <strong style="color: {{ ($out->verif_status ?? '') === 'REVISI' ? '#991b1b' : '#334155' }};">Catatan Gudang:</strong> {{ $out->verif_catatan }}
+                                        <strong style="color: #334155;">Catatan Gudang:</strong> {{ $out->verif_catatan }}
                                     @endif
                                 </div>
                             </td>
@@ -948,15 +958,9 @@
                                         <div style="font-size: 0.73rem; color: #64748b; margin-top: 0.15rem;">{{ $out->verif_by }}</div>
                                     @endif
                                 @else
-                                    @if($vStatus === 'REVISI')
-                                        <span style="display: inline-block; padding: 0.18rem 0.55rem; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">
-                                            Perlu Cek Ulang
-                                        </span>
-                                    @else
-                                        <span style="display: inline-block; padding: 0.18rem 0.55rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">
-                                            Menunggu Gudang
-                                        </span>
-                                    @endif
+                                    <span style="display: inline-block; padding: 0.18rem 0.55rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">
+                                        Menunggu Gudang
+                                    </span>
                                     @if(Auth::user()?->canVerifyProduksi())
                                         <div style="margin-top: 0.35rem;">
                                             <button type="button"
@@ -1108,16 +1112,11 @@
                     </div>
                 </div>
             </div>
-            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
-                <button type="submit" id="btnVerifLeftAction" onclick="document.getElementById('verifItemAksi').value=this.dataset.aksi;" data-aksi="REVISI" class="btn btn-secondary" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.8rem; font-weight: 700;">
-                    Minta Cek Ulang
+            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" onclick="closeModalVerifWipItem()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
+                <button type="submit" onclick="document.getElementById('verifItemAksi').value='VERIFIED';" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">
+                    ✓ Terima ke Stok
                 </button>
-                <div style="display: flex; gap: 0.5rem;">
-                    <button type="button" onclick="closeModalVerifWipItem()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
-                    <button type="submit" onclick="document.getElementById('verifItemAksi').value='VERIFIED';" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">
-                        ✓ Terima ke Stok
-                    </button>
-                </div>
             </div>
             </div>
             <div id="verifItemConfirmStep" style="display: none;">
@@ -1166,109 +1165,103 @@
 <div id="modalVerifSemuaWip" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
     <div style="background: #fff; border-radius: 10px; width: 100%; max-width: 560px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden;">
         <div style="padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a;">Konfirmasi Verifikasi Semua Item</h3>
+            <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a;">Verifikasi Penerimaan Gudang (Semua Item)</h3>
             <button type="button" onclick="closeModalVerifSemuaWip()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: #64748b;">&times;</button>
         </div>
         <form id="formVerifSemuaWip" action="{{ route('produksi.verifikasi-semua', $produksi->produksi_id) }}" method="POST">
             @csrf
-            <div style="padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
-                <div style="font-size: 0.83rem; color: #334155; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.55rem 0.75rem;">
-                    <span>Gudang Tujuan: <strong style="color: #0f172a;">{{ $produksi->gudang->gudang_nm ?? '-' }}</strong></span>
-                    <span>Jumlah: <strong style="color: #0f172a;">{{ $pendingVerifList->count() }} Item</strong></span>
+            <div style="padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 0.75rem; flex-wrap: wrap;">
+                    <div>
+                        <div style="font-size: 0.75rem; color: #64748b;">Gudang Tujuan</div>
+                        <div style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">{{ $produksi->gudang->gudang_nm ?? '-' }}</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.75rem; color: #64748b;">Jumlah Item</div>
+                        <div style="font-weight: 700; color: #0f172a; font-size: 0.9rem;">{{ $pendingVerifList->count() }} Item</div>
+                    </div>
                 </div>
 
-                <div style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; max-height: 220px; overflow-y: auto;">
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; max-height: 230px; overflow-y: auto;">
                     <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
                         <thead>
                             <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; text-align: left;">
-                                <th style="padding: 0.5rem 0.7rem; font-weight: 700;">Barang WIP</th>
-                                <th style="padding: 0.5rem 0.7rem; font-weight: 700; text-align: center;">No. Batch</th>
-                                <th style="padding: 0.5rem 0.7rem; font-weight: 700; text-align: right;">Qty Setor</th>
-                                <th style="padding: 0.5rem 0.7rem; font-weight: 700; text-align: right;">Berat (Kg)</th>
+                                <th style="padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.75rem;">Barang WIP</th>
+                                <th style="padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.75rem; text-align: right; width: 26%;">Qty Setor Produksi</th>
+                                <th style="padding: 0.55rem 0.75rem; font-weight: 700; font-size: 0.75rem; color: #0f172a; text-align: right; width: 32%;">Qty Terima Aktual Gudang</th>
                             </tr>
                         </thead>
-                        <tbody id="wipOutputTbody">
-                            @php
-                                $defaultBatchPreview = \Carbon\Carbon::parse($produksi->produksi_tgl)->format('d m Y');
-                            @endphp
+                        <tbody id="verifSemuaTbody">
                             @foreach($pendingVerifList as $pv)
                                 @php
                                     $pvQty = $pv->qty_hasil > 0 ? (float) $pv->qty_hasil : (float) $pv->qty_kg;
                                     $pvSat = strtoupper(trim($pv->satuan_cd ?: 'KG'));
-                                    $pvKg = (float) ($pv->qty_kg ?: $pvQty);
-                                    $pvCurBatch = trim((string) ($pv->batch_no ?? ''));
-                                    $pvCd = strtoupper($pv->barang?->barang_cd ?? '');
-                                    $pvNm = strtoupper($pv->barang?->barang_nm ?? '');
-                                    $pvIsKarton = in_array($pvSat, ['BOX', 'KARTON', 'CTN', 'DOS', 'DUS']);
-                                    $pvIsIfmKarton = (str_contains($pvCd, 'FCC') || str_contains($pvCd, 'IFM') || str_contains($pvNm, 'IFM')) && $pvIsKarton && $pvQty > 0;
-                                    if ($pvCurBatch !== '' && !in_array(strtoupper($pvCurBatch), ['BELUM TERBIT', 'PENDING', '-'])) {
-                                        $pvBatchDisplay = $pvCurBatch;
-                                    } elseif ($pvIsIfmKarton) {
-                                        $pvBatchDisplay = 'Karton (Otomatis)';
-                                    } else {
-                                        $pvBatchDisplay = $defaultBatchPreview;
-                                    }
                                 @endphp
                                 <tr style="border-bottom: 1px solid #f1f5f9;">
-                                    <td style="padding: 0.45rem 0.7rem; color: #0f172a; font-weight: 600;">
+                                    <td style="padding: 0.5rem 0.75rem; color: #0f172a; font-weight: 600;">
                                         {{ $pv->barang?->barang_nm ?? '-' }}
-                                        @if(($pv->verif_status ?? '') === 'REVISI')
-                                            <span style="font-size: 0.68rem; color: #b91c1c; font-weight: 700;">(Cek Ulang)</span>
-                                        @endif
                                     </td>
-                                    <td style="padding: 0.45rem 0.7rem; text-align: center;">
-                                        <span class="verif-semua-batch-badge" data-batch-preview="{{ $pvBatchDisplay }}" style="font-family: monospace; font-size: 0.74rem; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.1rem 0.4rem; border-radius: 4px; white-space: nowrap;">
-                                            {{ $pvBatchDisplay }}
-                                        </span>
+                                    <td style="padding: 0.5rem 0.75rem; text-align: right;">
+                                        <input type="text" class="form-control" readonly value="{{ number_format($pvQty, fmod($pvQty, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $pvSat }}" style="background: #f8fafc; font-weight: 700; font-size: 0.8rem; text-align: right; padding: 0.3rem 0.5rem;">
                                     </td>
-                                    <td style="padding: 0.45rem 0.7rem; text-align: right; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">
-                                        {{ number_format($pvQty, fmod($pvQty, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $pvSat }}
-                                    </td>
-                                    <td style="padding: 0.45rem 0.7rem; text-align: right; color: #0f172a; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;">
-                                        {{ number_format($pvKg, 2, ',', '.') }} kg
+                                    <td style="padding: 0.5rem 0.75rem;">
+                                        <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                            <input type="number" step="0.01" min="0" name="items[{{ $pv->output_id }}][qty_terima]" value="{{ $pvQty }}" data-satuan="{{ $pvSat }}" oninput="recalcVerifSemuaTotal()" class="form-control verif-semua-qty-terima" required style="font-weight: 700; font-size: 0.82rem; text-align: right; padding: 0.3rem 0.5rem;">
+                                            <span style="font-size: 0.72rem; font-weight: 600; color: #64748b; min-width: 24px;">{{ $pvSat }}</span>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                         <tfoot>
                             <tr style="background: #f8fafc; border-top: 1px solid #cbd5e1;">
-                                <td colspan="3" style="padding: 0.5rem 0.7rem; text-align: right; font-weight: 700; color: #475569;">Total Masuk Stok:</td>
-                                <td style="padding: 0.5rem 0.7rem; text-align: right; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;">{{ number_format($pendingTotalKg, 2, ',', '.') }} kg</td>
+                                <td style="padding: 0.5rem 0.75rem; font-weight: 700; color: #475569; font-size: 0.76rem;">Total Masuk Stok</td>
+                                <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #64748b; font-variant-numeric: tabular-nums; font-size: 0.78rem;">{{ number_format($pendingTotalKg, 2, ',', '.') }} kg</td>
+                                <td id="verifSemuaTotalTerima" style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; font-size: 0.82rem;">{{ number_format($pendingTotalKg, 2, ',', '.') }} kg</td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
 
                 <div>
-                    <label for="verifSemuaCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Verifikasi (Opsional)</label>
+                    <label for="verifSemuaCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Timbangan (Opsional)</label>
                     <textarea name="catatan" id="verifSemuaCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan fisik sesuai semua"></textarea>
                 </div>
 
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 0.8rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;">
                     <input type="hidden" name="terbitkan_batch" value="0">
                     <label style="display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
                         <input type="checkbox" name="terbitkan_batch" id="verifSemuaTerbitkanBatch" value="1" checked onchange="toggleVerifSemuaBatchPreview(this.checked)" style="width: 16px; height: 16px; accent-color: #0f172a; cursor: pointer;">
                         <span>Sekaligus terbitkan Nomor Batch otomatis</span>
                     </label>
-                    <div id="verifSemuaBatchFields" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; padding-top: 0.35rem; border-top: 1px dashed #cbd5e1;">
-                        <div>
-                            <label for="verifSemuaBatchTgl" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Rilis / Produksi</label>
-                            <input type="date" name="batch_tgl" id="verifSemuaBatchTgl" value="{{ $verifDefaultTgl }}" onchange="onVerifBatchTglChange('Semua')" class="form-control" style="font-size: 0.8rem; font-weight: 600;">
+                    <div id="verifSemuaBatchFields" style="display: flex; flex-direction: column; gap: 0.55rem; padding-top: 0.35rem; border-top: 1px dashed #cbd5e1;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                            <div>
+                                <label for="verifSemuaBatchTgl" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Rilis / Produksi</label>
+                                <input type="date" name="batch_tgl" id="verifSemuaBatchTgl" value="{{ $verifDefaultTgl }}" onchange="onVerifBatchTglChange('Semua')" class="form-control" style="font-size: 0.82rem; font-weight: 600;">
+                            </div>
+                            <div>
+                                <label for="verifSemuaExpDate" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Kedaluwarsa (Exp)</label>
+                                <input type="date" name="exp_date" id="verifSemuaExpDate" value="{{ $verifDefaultExp }}" class="form-control" style="font-size: 0.82rem; font-weight: 600;">
+                            </div>
                         </div>
-                        <div>
-                            <label for="verifSemuaExpDate" style="display: block; font-size: 0.72rem; font-weight: 600; color: #475569; margin-bottom: 0.2rem;">Tanggal Kedaluwarsa (Exp)</label>
-                            <input type="date" name="exp_date" id="verifSemuaExpDate" value="{{ $verifDefaultExp }}" class="form-control" style="font-size: 0.8rem; font-weight: 600;">
+                        <div id="verifSemuaBatchPreviewBox" style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 0.5rem 0.7rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div>
+                                <div style="font-size: 0.68rem; font-weight: 700; color: #047857; text-transform: uppercase;">Hasil Kode Batch Resmi:</div>
+                                <div id="verifSemuaBatchCodeText" style="font-family: monospace; font-size: 0.95rem; font-weight: 800; color: #065f46;">{{ \Carbon\Carbon::parse($produksi->produksi_tgl)->format('d m Y') }}</div>
+                            </div>
+                            <span style="font-size: 0.68rem; font-weight: 600; color: #047857; background: #ffffff; border: 1px solid #a7f3d0; padding: 0.15rem 0.45rem; border-radius: 4px;">Format Tanggal PT Mirasa</span>
                         </div>
                     </div>
                     <div id="verifSemuaBatchDisabledHint" style="display: none; font-size: 0.74rem; color: #64748b; padding-left: 1.5rem;">
-                        Jika tidak dicentang, stok tetap masuk gudang dengan status batch <strong>BELUM TERBIT</strong> (dapat diterbitkan menyusul).
+                        Status batch dibiarkan <strong>BELUM TERBIT</strong> (dapat diterbitkan menyusul).
                     </div>
                 </div>
             </div>
             <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
                 <button type="button" onclick="closeModalVerifSemuaWip()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
                 <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">
-                    ✓ Ya, Verifikasi &amp; Masuk Stok
+                    ✓ Terima Semua ke Stok
                 </button>
             </div>
         </form>
@@ -1324,24 +1317,29 @@
         function toggleVerifSemuaBatchPreview(checked) {
             const fields = document.getElementById('verifSemuaBatchFields');
             const disHint = document.getElementById('verifSemuaBatchDisabledHint');
+            const codeEl = document.getElementById('verifSemuaBatchCodeText');
             const tglEl = document.getElementById('verifSemuaBatchTgl');
-            if (fields) fields.style.display = checked ? 'grid' : 'none';
+            if (fields) fields.style.display = checked ? 'flex' : 'none';
             if (disHint) disHint.style.display = checked ? 'none' : 'block';
-            const batchStr = formatBatchDateStr(tglEl ? tglEl.value : '');
-            document.querySelectorAll('.verif-semua-batch-badge').forEach(el => {
-                const orig = el.dataset.batchPreview || defaultStdBatch;
-                if (!checked) {
-                    el.textContent = 'BELUM TERBIT';
-                } else {
-                    el.textContent = orig === 'Karton (Otomatis)' ? orig : batchStr;
-                }
+            if (codeEl) {
+                codeEl.textContent = formatBatchDateStr(tglEl ? tglEl.value : '');
+            }
+        }
+
+        function recalcVerifSemuaTotal() {
+            const inputs = document.querySelectorAll('#verifSemuaTbody .verif-semua-qty-terima');
+            let total = 0;
+            inputs.forEach(inp => {
+                const v = parseFloat(inp.value);
+                if (!isNaN(v)) total += v;
             });
+            const el = document.getElementById('verifSemuaTotalTerima');
+            if (el) el.textContent = fmtIdNum(total, 2) + ' kg';
         }
 
         function openModalVerifWipItem(outputId, nama, qtySetor, satuan, status) {
             const modal = document.getElementById('modalVerifWipItem');
             const form = document.getElementById('formVerifWipItem');
-            const leftBtn = document.getElementById('btnVerifLeftAction');
             const batchCb = document.getElementById('verifItemTerbitkanBatch');
             form.action = "{{ url('produksi/' . $produksi->produksi_id . '/verifikasi-item') }}/" + outputId;
             document.getElementById('verifItemNama').textContent = nama;
@@ -1358,22 +1356,6 @@
                 const isIfmKarton = (nmUpper.includes('IFM') || nmUpper.includes('TANPA BUMBU')) && isKarton;
                 batchCb.dataset.isIfmKarton = isIfmKarton ? '1' : '0';
                 updateVerifItemBatchHint();
-            }
-
-            if (leftBtn) {
-                if (status === 'REVISI') {
-                    leftBtn.dataset.aksi = 'PENDING';
-                    leftBtn.textContent = 'Batalkan Cek Ulang';
-                    leftBtn.style.background = '#fff';
-                    leftBtn.style.color = '#334155';
-                    leftBtn.style.borderColor = '#cbd5e1';
-                } else {
-                    leftBtn.dataset.aksi = 'REVISI';
-                    leftBtn.textContent = 'Minta Cek Ulang';
-                    leftBtn.style.background = '#fef2f2';
-                    leftBtn.style.color = '#b91c1c';
-                    leftBtn.style.borderColor = '#fecaca';
-                }
             }
 
             closeConfirmVerifItem();
@@ -1477,10 +1459,9 @@
                 if (catDiv) {
                     const cat = (out.verif_catatan || '').trim();
                     if (cat) {
-                        const isRev = vStatus === 'REVISI';
                         catDiv.style.display = 'block';
-                        catDiv.style.color = isRev ? '#b91c1c' : '#475569';
-                        catDiv.innerHTML = `<strong style="color: ${isRev ? '#991b1b' : '#334155'};">Catatan Gudang:</strong> ${escHtml(cat)}`;
+                        catDiv.style.color = '#475569';
+                        catDiv.innerHTML = `<strong style="color: #334155;">Catatan Gudang:</strong> ${escHtml(cat)}`;
                     } else {
                         catDiv.style.display = 'none';
                         catDiv.innerHTML = '';
@@ -1496,9 +1477,7 @@
                             ${out.verif_by ? `<div style="font-size: 0.73rem; color: #64748b; margin-top: 0.15rem;">${escHtml(out.verif_by)}</div>` : ''}
                         `;
                     } else {
-                        const badgeHtml = vStatus === 'REVISI'
-                            ? `<span style="display: inline-block; padding: 0.18rem 0.55rem; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">Perlu Cek Ulang</span>`
-                            : `<span style="display: inline-block; padding: 0.18rem 0.55rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">Menunggu Gudang</span>`;
+                        const badgeHtml = `<span style="display: inline-block; padding: 0.18rem 0.55rem; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; border-radius: 4px; font-size: 0.75rem; font-weight: 700;">Menunggu Gudang</span>`;
                         const itemNm = out.barang ? out.barang.barang_nm : '-';
                         verifCell.innerHTML = `
                             ${badgeHtml}

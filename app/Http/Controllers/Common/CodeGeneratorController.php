@@ -17,6 +17,7 @@ class CodeGeneratorController extends Controller
     {
         $type = $request->query('type');
         $name = $request->query('name');
+        $entityParam = $request->query('pabrik') ?: ($request->query('gudang_id') ?: $request->query('entity'));
         $code = '';
 
         switch ($type) {
@@ -30,56 +31,58 @@ class CodeGeneratorController extends Controller
             case 'po':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludePoId = $request->query('exclude_id');
-                $code = $this->codeGeneratorService->generatePoNo($date, $excludePoId ? (int) $excludePoId : null);
+                $code = $this->codeGeneratorService->generatePoNo($date, $excludePoId ? (int) $excludePoId : null, $entityParam);
                 break;
             case 'terima':
             case 'grn':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludeTerimaId = $request->query('exclude_id');
-                $code = $this->codeGeneratorService->generateTerimaNo($date, $excludeTerimaId ? (int) $excludeTerimaId : null);
+                $code = $this->codeGeneratorService->generateTerimaNo($date, $excludeTerimaId ? (int) $excludeTerimaId : null, $entityParam);
                 break;
             case 'pemakaian':
             case 'bppb':
             case 'pakai':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludePakaiId = $request->query('exclude_id');
-                $pabrik = $request->query('pabrik');
-                $code = $this->codeGeneratorService->generatePakaiNo($date, $excludePakaiId ? (int) $excludePakaiId : null, $pabrik);
+                $code = $this->codeGeneratorService->generatePakaiNo($date, $excludePakaiId ? (int) $excludePakaiId : null, $entityParam);
                 break;
             case 'produksi':
             case 'prd':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludeProduksiId = $request->query('exclude_id');
-                $lokasiPabrik = $request->query('pabrik', 'BARAT');
                 $code = $this->codeGeneratorService->generateProduksiNo(
                     $date,
                     $excludeProduksiId ? (int) $excludeProduksiId : null,
-                    $lokasiPabrik
+                    $entityParam ?: 'MFI'
                 );
                 break;
             case 'qc':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludeQcId = $request->query('exclude_id');
-                $code = $this->codeGeneratorService->generateQcNo($date, $excludeQcId ? (int) $excludeQcId : null);
+                $code = $this->codeGeneratorService->generateQcNo($date, $excludeQcId ? (int) $excludeQcId : null, $entityParam);
                 break;
             case 'packaging':
             case 'pck':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludePackId = $request->query('exclude_id');
-                $code = $this->codeGeneratorService->generatePackagingNo($date, $excludePackId ? (int) $excludePackId : null);
+                $code = $this->codeGeneratorService->generatePackagingNo($date, $excludePackId ? (int) $excludePackId : null, $entityParam);
                 break;
             case 'so':
+                $date = $request->query('date', date('Y-m-d'));
+                $excludeSoId = $request->query('exclude_id');
+                $code = $this->codeGeneratorService->generateSoNo($date, $excludeSoId ? (int) $excludeSoId : null, $entityParam);
+                break;
             case 'direct_sale':
             case 'direct':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludeSoId = $request->query('exclude_id');
-                $code = $this->codeGeneratorService->generateDirectSaleNo($date, $excludeSoId ? (int) $excludeSoId : null);
+                $code = $this->codeGeneratorService->generateDirectSaleNo($date, $excludeSoId ? (int) $excludeSoId : null, $entityParam);
                 break;
             case 'sj':
             case 'surat_jalan':
                 $date = $request->query('date', date('Y-m-d'));
                 $excludeSjId = $request->query('exclude_id');
-                $code = $this->codeGeneratorService->generateSuratJalanNo($date, $excludeSjId ? (int) $excludeSjId : null);
+                $code = $this->codeGeneratorService->generateSuratJalanNo($date, $excludeSjId ? (int) $excludeSjId : null, $entityParam);
                 break;
             case 'gudang':
                 $tipe = $request->query('tipe');

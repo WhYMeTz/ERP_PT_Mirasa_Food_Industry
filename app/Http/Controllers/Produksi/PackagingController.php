@@ -38,8 +38,12 @@ class PackagingController extends Controller
             $activeTab = 'riwayat';
         }
 
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik', 'ALL'), $entitasOptions, true);
+
         $filters = [
             'search'         => $request->input('search'),
+            'pabrik'         => $pabrikFilter,
             'pack_tgl'       => $request->input('pack_tgl'),
             'tgl_dari'       => $request->input('tgl_dari'),
             'tgl_sampai'     => $request->input('tgl_sampai'),
@@ -54,11 +58,11 @@ class PackagingController extends Controller
         $dataList = $this->packagingService->getAllPaginated($perPage, $filters);
         $metrics = $this->packagingService->getMetrics($filters);
         $statusCounts = $this->packagingService->getStatusCounts($filters);
-        $floorStockBadgeCount = $this->packagingService->getFloorStockBadgeCount();
+        $floorStockBadgeCount = $this->packagingService->getFloorStockBadgeCount($pabrikFilter);
 
         $saldoStatus = (string) $request->input('saldo_status', '');
         $floorStockData = $activeTab === 'floor_stock'
-            ? $this->packagingService->getFloorStockSummary($filters['search'] ?? null, $saldoStatus)
+            ? $this->packagingService->getFloorStockSummary($filters['search'] ?? null, $saldoStatus, $pabrikFilter)
             : null;
 
         // Ambil daftar barang jadi aktif untuk filter (Khusus FG)
@@ -76,6 +80,8 @@ class PackagingController extends Controller
             'floorStockData',
             'saldoStatus',
             'filters',
+            'entitasOptions',
+            'pabrikFilter',
             'barangJadiList',
             'perPage'
         ));
@@ -87,6 +93,9 @@ class PackagingController extends Controller
      */
     public function floorStockLedger(Request $request): View
     {
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik', 'ALL'), $entitasOptions, true);
+
         $perPage = (int) $request->input('per_page', 25);
         if (!in_array($perPage, [15, 25, 50, 100], true)) {
             $perPage = 25;
@@ -95,6 +104,7 @@ class PackagingController extends Controller
         $ledgerData = $this->packagingService->getFloorStockLedger([
             'jenis'      => $request->input('jenis', 'material'),
             'barang_id'  => $request->input('barang_id'),
+            'pabrik'     => $pabrikFilter,
             'tgl_dari'   => $request->input('tgl_dari'),
             'tgl_sampai' => $request->input('tgl_sampai'),
             'arah'       => $request->input('arah'),
@@ -103,7 +113,9 @@ class PackagingController extends Controller
         ], $perPage);
 
         return view('produksi.packaging.floor_stock_ledger', array_merge($ledgerData, [
-            'perPage' => $perPage,
+            'perPage'        => $perPage,
+            'entitasOptions' => $entitasOptions,
+            'pabrikFilter'   => $pabrikFilter,
         ]));
     }
 
@@ -112,8 +124,12 @@ class PackagingController extends Controller
      */
     public function catatanOperator(Request $request): View
     {
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik', 'ALL'), $entitasOptions, true);
+
         $filters = [
             'search'         => $request->input('search'),
+            'pabrik'         => $pabrikFilter,
             'tgl_kemas'      => $request->input('tgl_kemas'),
             'shift'          => $request->input('shift'),
             'status_cd'      => $request->input('status_cd'),
@@ -129,7 +145,15 @@ class PackagingController extends Controller
             ->orderBy('barang_nm')
             ->get(['barang_id', 'barang_cd', 'barang_nm']);
 
-        return view('produksi.packaging.catatan_operator.index', compact('dataList', 'metrics', 'filters', 'barangJadiList', 'unprocessedCount'));
+        return view('produksi.packaging.catatan_operator.index', compact(
+            'dataList',
+            'metrics',
+            'filters',
+            'entitasOptions',
+            'pabrikFilter',
+            'barangJadiList',
+            'unprocessedCount'
+        ));
     }
 
     /**
@@ -289,7 +313,7 @@ class PackagingController extends Controller
 
         // 1. Varian Output WIP Hasil Masak Dapur (Hanya yang masih memiliki sisa stok / belum habis terkemas)
         // Diurutkan secara FIFO (First-In First-Out: tanggal masak terlama & output_id ASC)
-        $wipList = \App\Models\Produksi\DatProduksiDtl::with(['produksi', 'barang.satuanDasar'])
+        $wipList = \App\Models\Produksi\DatProduksiDtl::with(['produksi.gudang', 'barang.satuanDasar'])
             ->where('deleted_st', false)
             ->whereHas('produksi', function ($q) {
                 $q->where('deleted_st', false)
@@ -315,16 +339,20 @@ class PackagingController extends Controller
             })
             ->values();
 
-        // Tandai batch tertua (FIFO Prioritas) per varian barang curah
-        $firstWipByBarang = [];
+        // Tandai batch tertua (FIFO Prioritas) per (entitas, varian barang curah) agar tidak bentrok antar perusahaan
+        $firstWipByEntityBarang = [];
         foreach ($wipList as $wip) {
-            if (!isset($firstWipByBarang[$wip->barang_id])) {
-                $firstWipByBarang[$wip->barang_id] = $wip;
+            $wipEntityCd = MstGudang::resolveRecordFilterCode($wip->produksi?->lokasi_pabrik, $wip->produksi?->gudang);
+            $wip->entity_cd = $wipEntityCd;
+            $wip->target_gudang_id = MstGudang::resolveEntityPrimaryGudangId($wipEntityCd, $gudangList);
+            $fifoKey = $wipEntityCd . ':' . $wip->barang_id;
+            if (!isset($firstWipByEntityBarang[$fifoKey])) {
+                $firstWipByEntityBarang[$fifoKey] = $wip;
                 $wip->is_fifo_oldest = true;
             } else {
                 $wip->is_fifo_oldest = false;
             }
-            $oldest = $firstWipByBarang[$wip->barang_id];
+            $oldest = $firstWipByEntityBarang[$fifoKey];
             $wip->oldest_output_id = $oldest->output_id;
             $wip->oldest_batch_str = $oldest->batch_no ?: ($oldest->produksi?->batch_wip_no ?: ($oldest->produksi?->produksi_tgl ? $oldest->produksi->produksi_tgl->format('d m Y') : '-'));
             $wip->oldest_sisa_qty = (float) ($oldest->sisa_qty_kg ?? $oldest->qty_kg);
@@ -486,11 +514,21 @@ class PackagingController extends Controller
             ];
         }
 
+        $defaultGudangId = null;
+        if ($selectedLaporan && $selectedLaporan->produksi) {
+            $lapEntity = MstGudang::resolveRecordFilterCode($selectedLaporan->produksi->lokasi_pabrik, $selectedLaporan->produksi->gudang);
+            $defaultGudangId = MstGudang::resolveEntityPrimaryGudangId($lapEntity, $gudangList);
+        }
+        if (!$defaultGudangId) {
+            $defaultGudangId = MstGudang::resolveEntityPrimaryGudangId('MFI', $gudangList);
+        }
+
         $initialPackTgl = old('pack_tgl', $selectedLaporan?->laporan_tgl?->format('Y-m-d') ?? date('Y-m-d'));
         $initialLabor = app(\App\Services\Produksi\ProduksiService::class)->getLaborDataFromKaryawan($initialPackTgl, 'Langsung Packing');
 
         return view('produksi.packaging.create', compact(
-            'gudangList', 
+            'gudangList',
+            'defaultGudangId', 
             'barangJadiList', 
             'kemasanBarangList', 
             'produksiList', 
@@ -589,12 +627,17 @@ class PackagingController extends Controller
             ? $produksi->exp_date->format('Y-m-d') 
             : ($produksi->produksi_tgl ? $produksi->produksi_tgl->copy()->addMonths(6)->format('Y-m-d') : date('Y-m-d', strtotime('+6 months')));
 
+        $prodEntityCd = MstGudang::resolveRecordFilterCode($produksi->lokasi_pabrik, $produksi->gudang);
+        $prodPrimaryGudangId = MstGudang::resolveEntityPrimaryGudangId($prodEntityCd);
+
         return response()->json([
             'success' => true,
             'data'    => [
                 'produksi_id'      => $produksi->produksi_id,
                 'produksi_no'      => $produksi->produksi_no,
                 'produksi_tgl'     => $produksi->produksi_tgl?->format('Y-m-d'),
+                'entity_cd'        => $prodEntityCd,
+                'gudang_id'        => $prodPrimaryGudangId,
                 'batch_wip_no'     => $batchTgl,
                 'exp_date'         => $expDateStr,
                 'total_berko_qty'  => $wipQty,
@@ -686,6 +729,7 @@ class PackagingController extends Controller
         $barangJadiId = (int) $request->input('barang_jadi_id');
         $targetKartonQty = (float) $request->input('target_karton_qty', 100);
         $produksiId = (int) $request->input('produksi_id', 0);
+        $gudangId = $request->filled('gudang_id') ? (int) $request->input('gudang_id') : null;
 
         if (!$barangJadiId) {
             return response()->json(['success' => false, 'message' => 'Barang jadi target wajib dipilih.'], 400);
@@ -696,7 +740,7 @@ class PackagingController extends Controller
         }
 
         try {
-            $preview = $this->packagingService->getBomPreview($barangJadiId, $targetKartonQty, $produksiId);
+            $preview = $this->packagingService->getBomPreview($barangJadiId, $targetKartonQty, $produksiId, $gudangId);
             return response()->json(['success' => true, 'data' => $preview]);
         } catch (Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
@@ -709,11 +753,12 @@ class PackagingController extends Controller
     public function ajaxBufferStatus(Request $request): JsonResponse
     {
         $barangJadiId = (int) $request->input('barang_jadi_id', 0);
+        $gudangId = $request->filled('gudang_id') ? (int) $request->input('gudang_id') : null;
         if ($barangJadiId <= 0) {
             return response()->json(['success' => false, 'saldo_pack' => 0]);
         }
 
-        $buffer = $this->packagingService->getAvailablePackBuffer($barangJadiId);
+        $buffer = $this->packagingService->getAvailablePackBuffer($barangJadiId, $gudangId);
 
         return response()->json([
             'success'        => true,
@@ -734,12 +779,34 @@ class PackagingController extends Controller
         $packTgl = $request->input('pack_tgl') ?: $request->input('tgl_kemas', date('Y-m-d'));
         $request->merge(['pack_tgl' => $packTgl]);
 
-        // 2. Normalisasi Gudang FG default jika kosong
+        // 2. Normalisasi Gudang FG default jika kosong — ikuti entitas SPK produksi jika ada
         if (!$request->filled('gudang_id')) {
-            $defaultGudang = \App\Models\MasterData\MstGudang::where('tipe_gudang_cd', 'FG')->active()->first()
-                ?: \App\Models\MasterData\MstGudang::active()->first();
-            if ($defaultGudang) {
-                $request->merge(['gudang_id' => $defaultGudang->gudang_id]);
+            $resolvedGdgId = null;
+            $reqProdId = (int) $request->input('produksi_id', 0);
+            if ($reqProdId <= 0 && is_array($request->input('wip_items'))) {
+                foreach ($request->input('wip_items') as $wr) {
+                    if (!empty($wr['produksi_id'])) {
+                        $reqProdId = (int) $wr['produksi_id'];
+                        break;
+                    }
+                    if (!empty($wr['output_id'])) {
+                        $reqProdId = (int) (\App\Models\Produksi\DatProduksiDtl::where('output_id', (int) $wr['output_id'])->value('produksi_id') ?? 0);
+                        if ($reqProdId > 0) break;
+                    }
+                }
+            }
+            if ($reqProdId > 0) {
+                $pHdr = DatProduksiHdr::with('gudang')->find($reqProdId);
+                if ($pHdr) {
+                    $pEnt = MstGudang::resolveRecordFilterCode($pHdr->lokasi_pabrik, $pHdr->gudang);
+                    $resolvedGdgId = MstGudang::resolveEntityPrimaryGudangId($pEnt);
+                }
+            }
+            if (!$resolvedGdgId) {
+                $resolvedGdgId = MstGudang::resolveEntityPrimaryGudangId('MFI');
+            }
+            if ($resolvedGdgId) {
+                $request->merge(['gudang_id' => $resolvedGdgId]);
             }
         }
 
@@ -786,7 +853,11 @@ class PackagingController extends Controller
                         }
 
                         if ($wipHpp <= 0 && $wipId && $batchNo) {
+                            $scopeGdgIds = $request->filled('gudang_id')
+                                ? MstGudang::getEntityGudangIds(MstGudang::resolveEntityFilterCode(MstGudang::find((int) $request->input('gudang_id')) ?? new MstGudang()))
+                                : [];
                             $stkBatch = \App\Models\Gudang\DatStokBatch::where('barang_id', $wipId)
+                                ->when(!empty($scopeGdgIds), fn ($q) => $q->whereIn('gudang_id', $scopeGdgIds))
                                 ->where('batch_no', $batchNo)
                                 ->where('harga_satuan', '>', 0)
                                 ->first();
@@ -837,9 +908,13 @@ class PackagingController extends Controller
                         $wipHpp = (float) ($prodHdr?->hpp_per_kg ?? 0);
                     }
                     
-                    // Fallback: cek kartu stok batch gudang (DatStokBatch) berdasarkan batch_no
+                    // Fallback: cek kartu stok batch gudang (DatStokBatch) berdasarkan batch_no di entitas yang sama
                     if ($wipHpp <= 0 && $wipId && $batchNo) {
+                        $scopeGdgIds = $request->filled('gudang_id')
+                            ? MstGudang::getEntityGudangIds(MstGudang::resolveEntityFilterCode(MstGudang::find((int) $request->input('gudang_id')) ?? new MstGudang()))
+                            : [];
                         $stkBatch = \App\Models\Gudang\DatStokBatch::where('barang_id', $wipId)
+                            ->when(!empty($scopeGdgIds), fn ($q) => $q->whereIn('gudang_id', $scopeGdgIds))
                             ->where('batch_no', $batchNo)
                             ->where('harga_satuan', '>', 0)
                             ->first();
@@ -1140,13 +1215,16 @@ class PackagingController extends Controller
             'jurnal',
         ])->findOrFail($id);
 
-        // Ambil seluruh dokumen pengemasan pada tanggal yang sama untuk Tab Switcher Split View
-        $sameDatePackaging = DatPackagingHdr::with(['barangJadi'])
+        // Ambil seluruh dokumen pengemasan pada tanggal & entitas pabrik yang sama untuk Tab Switcher Split View
+        $currentEntity = MstGudang::resolvePackagingEntityCode($header);
+        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang', 'produksi'])
             ->whereDate('pack_tgl', $header->pack_tgl)
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'VOID')
             ->orderBy('pack_id', 'asc')
-            ->get();
+            ->get()
+            ->filter(fn ($item) => MstGudang::resolvePackagingEntityCode($item) === $currentEntity)
+            ->values();
 
         // Ambil daftar gudang aktif dari Master Gudang untuk pilihan penyimpanan saat verifikasi
         $activeGudangList = \App\Models\MasterData\MstGudang::where('active_st', true)
@@ -1178,22 +1256,15 @@ class PackagingController extends Controller
         ])->findOrFail($id);
 
         // Ambil seluruh dokumen pengemasan pada tanggal & entitas pabrik yang sama untuk Tab Switcher
-        $currGdCd = strtoupper((string) ($header->gudang?->gudang_cd ?? ''));
-        $currGdNm = strtoupper((string) ($header->gudang?->gudang_nm ?? ''));
-        $currentIsBmb = str_contains($currGdCd, 'BMB') || str_contains($currGdNm, 'BAHTERA');
+        $currentEntity = MstGudang::resolvePackagingEntityCode($header);
 
-        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang'])
+        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang', 'produksi'])
             ->whereDate('pack_tgl', $header->pack_tgl)
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'VOID')
             ->orderBy('pack_id', 'asc')
             ->get()
-            ->filter(function ($item) use ($currentIsBmb) {
-                $gCd = strtoupper((string) ($item->gudang?->gudang_cd ?? ''));
-                $gNm = strtoupper((string) ($item->gudang?->gudang_nm ?? ''));
-                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
-                return $isBmb === $currentIsBmb;
-            })
+            ->filter(fn ($item) => MstGudang::resolvePackagingEntityCode($item) === $currentEntity)
             ->values();
 
         return view('produksi.packaging.show-hpp', compact('header', 'sameDatePackaging'));
@@ -1232,22 +1303,15 @@ class PackagingController extends Controller
         }
 
         // Ambil seluruh dokumen pengemasan pada tanggal & entitas pabrik yang sama untuk Tab Switcher
-        $currGdCd = strtoupper((string) ($header->gudang?->gudang_cd ?? ''));
-        $currGdNm = strtoupper((string) ($header->gudang?->gudang_nm ?? ''));
-        $currentIsBmb = str_contains($currGdCd, 'BMB') || str_contains($currGdNm, 'BAHTERA');
+        $currentEntity = MstGudang::resolvePackagingEntityCode($header);
 
-        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang'])
+        $sameDatePackaging = DatPackagingHdr::with(['barangJadi', 'gudang', 'produksi'])
             ->whereDate('pack_tgl', $header->pack_tgl)
             ->where('deleted_st', false)
             ->where('status_cd', '!=', 'VOID')
             ->orderBy('pack_id', 'asc')
             ->get()
-            ->filter(function ($item) use ($currentIsBmb) {
-                $gCd = strtoupper((string) ($item->gudang?->gudang_cd ?? ''));
-                $gNm = strtoupper((string) ($item->gudang?->gudang_nm ?? ''));
-                $isBmb = str_contains($gCd, 'BMB') || str_contains($gNm, 'BAHTERA');
-                return $isBmb === $currentIsBmb;
-            })
+            ->filter(fn ($item) => MstGudang::resolvePackagingEntityCode($item) === $currentEntity)
             ->values();
 
         return view('produksi.packaging.adjust', compact('header', 'sameDatePackaging'));
@@ -1316,31 +1380,30 @@ class PackagingController extends Controller
         $tanggal = $request->query('tanggal');
         $shift = strtoupper(trim((string) $request->query('shift', '')));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->query('barang_jadi_id') : null;
+        $gudangId = $request->filled('gudang_id') ? (int) $request->query('gudang_id') : null;
+        $pabrikParam = strtoupper(trim((string) $request->query('pabrik', '')));
+
+        $targetEntity = null;
+        if ($gudangId && $gudangId > 0) {
+            $gObj = MstGudang::find($gudangId);
+            if ($gObj) {
+                $targetEntity = MstGudang::resolveEntityFilterCode($gObj);
+            }
+        } elseif ($pabrikParam !== '' && $pabrikParam !== 'ALL') {
+            $targetEntity = MstGudang::normalizeFilterCode($pabrikParam);
+        }
 
         if (empty($tanggal)) {
             return response()->json(['count' => 0, 'matched' => []]);
         }
 
         $hasTargetCol = \Illuminate\Support\Facades\Schema::hasColumn('dat_pakai_hdr', 'target_barang_jadi_id');
-        $fgLiniNames = \App\Models\Gudang\DatPakaiHdr::getNonWipLiniNames();
 
-        $query = \App\Models\Gudang\DatPakaiHdr::with(['gudang', 'gudangTujuan', 'targetBarangJadi', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
+        $query = \App\Models\Gudang\DatPakaiHdr::with(['gudang', 'gudangTujuan', 'lini', 'targetBarangJadi', 'details.barang.satuanDasar', 'details.barang.jenisBarang'])
             ->where('deleted_st', false)
             ->whereIn('status_st', ['DRAFT', 'POSTED'])
             ->whereDate('pakai_tgl', $tanggal)
-            ->where(function ($q) use ($hasTargetCol, $fgLiniNames) {
-                $q->where('tujuan_pemakaian', 'ILIKE', '%PACKAGING%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%PENGEMASAN%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%PACKING%');
-
-                if ($hasTargetCol) {
-                    $q->orWhereNotNull('target_barang_jadi_id');
-                }
-
-                if (!empty($fgLiniNames)) {
-                    $q->orWhereIn(\Illuminate\Support\Facades\DB::raw('UPPER(TRIM(tujuan_pemakaian))'), $fgLiniNames);
-                }
-            })
+            ->where(fn ($q) => \App\Models\MasterData\MstLiniProduksi::applyBppbCategoryScope($q, 'FG'))
             ->where(function ($q) {
                 $q->whereNull('catatan_txt')
                   ->orWhere('catatan_txt', 'NOT ILIKE', 'Otomatis terbentuk dari Pengemasan%');
@@ -1360,13 +1423,39 @@ class PackagingController extends Controller
             $query->orderByRaw('CASE WHEN target_barang_jadi_id = ? THEN 0 ELSE 1 END', [$barangJadiId]);
         }
 
+        if ($targetEntity !== null) {
+            $entityGudangIds = MstGudang::getEntityGudangIds($targetEntity);
+            $hasLokasiCol = \Illuminate\Support\Facades\Schema::hasColumn('dat_pakai_hdr', 'lokasi_pabrik');
+            $query->where(function ($q) use ($entityGudangIds, $targetEntity, $hasLokasiCol) {
+                if (!empty($entityGudangIds)) {
+                    $q->whereIn('gudang_tujuan_id', $entityGudangIds)
+                      ->orWhere(function ($sq) use ($entityGudangIds) {
+                          $sq->whereNull('gudang_tujuan_id')->whereIn('gudang_id', $entityGudangIds);
+                      });
+                } else {
+                    $q->whereRaw('1 = 0');
+                }
+                if ($hasLokasiCol) {
+                    $aliases = [$targetEntity];
+                    if ($targetEntity === 'MFI') {
+                        $aliases[] = 'BARAT';
+                    } elseif ($targetEntity === 'BMB') {
+                        $aliases = array_merge($aliases, ['TIMUR', 'CV-BMB', 'BAHTERA']);
+                    }
+                    $q->orWhereIn(\Illuminate\Support\Facades\DB::raw("UPPER(TRIM(COALESCE(lokasi_pabrik, '')))"), $aliases);
+                }
+            });
+        }
+
         $candidates = $query->orderByDesc('pakai_id')->limit(10)->get();
 
         $matched = $candidates->map(function ($pk) use ($barangJadiId) {
             $isExact = $barangJadiId && !empty($pk->target_barang_jadi_id) && (int) $pk->target_barang_jadi_id === $barangJadiId;
+            $pkEntityCd = MstGudang::resolveRecordFilterCode($pk->lokasi_pabrik ?? null, $pk->gudangTujuan ?? $pk->gudang);
             return [
                 'pakai_id'         => $pk->pakai_id,
                 'pakai_no'         => $pk->pakai_no,
+                'entity_cd'        => $pkEntityCd,
                 'pakai_tgl'        => $pk->pakai_tgl ? $pk->pakai_tgl->format('d/m/Y') : '-',
                 'shift_cd'         => $pk->shift_cd ?: '-',
                 'tujuan_pemakaian' => $pk->tujuan_pemakaian,
@@ -1424,12 +1513,14 @@ class PackagingController extends Controller
     {
         $barangId = (int) $request->query('barang_id', 0);
         $pakaiId = (int) $request->query('pakai_id', 0);
+        $gudangId = $request->filled('gudang_id') ? (int) $request->query('gudang_id') : null;
         if ($barangId <= 0) {
             return response()->json(['status' => 'success', 'saldo' => 0, 'satuan' => '']);
         }
 
         $barang = MstBarang::with('satuanDasar')->find($barangId);
-        $saldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::currentSaldo($barangId);
+        $resolvedGudangId = $gudangId ?: ($pakaiId > 0 ? \App\Models\Produksi\DatPackagingMaterialBufferLog::resolveTargetGudangId(null, null, $pakaiId) : null);
+        $saldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::currentSaldo($barangId, $resolvedGudangId);
 
         // Fallback untuk BPPB yang dibuat sebelum tabel buffer di-migrate (belum punya log IN_BPPB)
         if ($pakaiId > 0 && \Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
@@ -1530,8 +1621,8 @@ class PackagingController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->input('barang_jadi_id') : null;
-        $pabrikFilter = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrikFilter = in_array($pabrikFilter, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions);
         $shiftFilter = strtoupper(trim((string) $request->input('shift', 'ALL')));
         if (!in_array($shiftFilter, ['A', 'B'], true)) {
             $shiftFilter = 'ALL';
@@ -1575,6 +1666,7 @@ class PackagingController extends Controller
             'yearlyReport',
             'barangJadiList',
             'barangJadiId',
+            'entitasOptions',
             'pabrikFilter',
             'shiftFilter',
             'tarifs'
@@ -1589,8 +1681,8 @@ class PackagingController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->input('barang_jadi_id') : null;
-        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrik = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions, true);
         $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $monthsList = [
@@ -1622,8 +1714,8 @@ class PackagingController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
         $barangJadiId = $request->filled('barang_jadi_id') ? (int) $request->input('barang_jadi_id') : null;
-        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrik = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions, true);
         $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $monthsList = [
@@ -1711,8 +1803,16 @@ class PackagingController extends Controller
      */
     public function exportExcel(Request $request): StreamedResponse
     {
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik', 'ALL'), $entitasOptions, true);
+        $entitasLabel = $pabrikFilter === 'ALL'
+            ? 'Semua Lokasi'
+            : (collect($entitasOptions)->firstWhere('code', $pabrikFilter)['label'] ?? $pabrikFilter);
+
         $filters = [
             'search'         => $request->input('search'),
+            'pabrik'         => $pabrikFilter,
+            'entitas_label'  => $entitasLabel,
             'pack_tgl'       => $request->input('pack_tgl'),
             'tgl_dari'       => $request->input('tgl_dari'),
             'tgl_sampai'     => $request->input('tgl_sampai'),
@@ -1720,8 +1820,12 @@ class PackagingController extends Controller
             'status_cd'      => $request->input('status_cd'),
         ];
 
-        $query = \App\Models\Produksi\DatPackagingHdr::with(['barangJadi', 'gudang', 'details.barang'])
+        $query = \App\Models\Produksi\DatPackagingHdr::with(['barangJadi', 'gudang', 'produksi', 'details.barang'])
             ->where('deleted_st', false);
+
+        if ($pabrikFilter !== 'ALL') {
+            MstGudang::applyPackagingEntityScope($query, $pabrikFilter);
+        }
 
         if (!empty($filters['search'])) {
             $s = $filters['search'];

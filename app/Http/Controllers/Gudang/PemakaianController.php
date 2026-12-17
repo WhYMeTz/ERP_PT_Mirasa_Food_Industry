@@ -342,10 +342,7 @@ class PemakaianController extends Controller
             'lokasi_pabrik'    => ['nullable', 'string', 'max:20'],
             'produksi_id'      => ['nullable', 'exists:dat_produksi_hdr,produksi_id'],
             'target_barang_jadi_id' => [
-                \Illuminate\Validation\Rule::requiredIf(function () use ($request) {
-                    $t = strtoupper((string) $request->input('tujuan_pemakaian', ''));
-                    return str_contains($t, 'PACKAGING') || str_contains($t, 'PENGEMASAN') || str_contains($t, 'PACKING');
-                }),
+                \Illuminate\Validation\Rule::requiredIf(fn () => MstLiniProduksi::isPackagingTujuanName((string) $request->input('tujuan_pemakaian', ''))),
                 'nullable',
                 'exists:mst_barang,barang_id',
             ],

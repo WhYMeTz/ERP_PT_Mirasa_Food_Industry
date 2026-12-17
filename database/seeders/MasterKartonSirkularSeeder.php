@@ -85,6 +85,29 @@ class MasterKartonSirkularSeeder extends Seeder
                     'created_by'         => '1',
                 ]
             );
+
+            // D. Konsolidasi otomatis & idempoten: jika KIF00G-BMG masih aktif, pindahkan ke KIF00G-PUT
+            $kartonBekas = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
+            $kartonBmg = MstBarang::where('barang_cd', 'KIF00G-BMG')
+                ->where('deleted_st', false)
+                ->first();
+
+            if ($kartonBekas && $kartonBmg && (int) $kartonBmg->barang_id !== (int) $kartonBekas->barang_id) {
+                $oldId = (int) $kartonBmg->barang_id;
+                $newId = (int) $kartonBekas->barang_id;
+
+                foreach (['dat_stok_batch', 'dat_stok_ledger', 'dat_pakai_dtl', 'dat_terima_dtl', 'dat_packaging_dtl', 'dat_so_dtl'] as $tbl) {
+                    if (\Illuminate\Support\Facades\Schema::hasTable($tbl) && \Illuminate\Support\Facades\Schema::hasColumn($tbl, 'barang_id')) {
+                        DB::table($tbl)->where('barang_id', $oldId)->update(['barang_id' => $newId]);
+                    }
+                }
+
+                $kartonBmg->update([
+                    'active_st'  => false,
+                    'deleted_st' => true,
+                    'updated_by' => '1',
+                ]);
+            }
         });
     }
 }

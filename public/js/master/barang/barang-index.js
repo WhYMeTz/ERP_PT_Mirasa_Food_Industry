@@ -48,10 +48,8 @@ function positionActionDropdown(button, menu) {
     const spaceAbove = rect.top;
 
     if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
-        // Tampilkan di atas tombol (Dropup)
         menu.style.top = `${rect.top - menuHeight - 4}px`;
     } else {
-        // Tampilkan di bawah tombol (Dropdown)
         menu.style.top = `${rect.bottom + 4}px`;
     }
 
@@ -73,22 +71,174 @@ function closeAllActionDropdowns() {
     activeTriggerButton = null;
 }
 
-// Tutup dropdown jika user klik di luar area menu
 window.addEventListener('click', function(e) {
     if (!e.target.closest('.action-dropdown-menu') && !e.target.closest('.btn-action-trigger')) {
         closeAllActionDropdowns();
     }
 });
 
-// Sesuaikan posisi jika window discroll
 window.addEventListener('scroll', function() {
     if (activeDropdownMenu && activeTriggerButton) {
         positionActionDropdown(activeTriggerButton, activeDropdownMenu);
     }
 }, true);
 
-// Tutup dropdown jika ukuran jendela diubah
 window.addEventListener('resize', closeAllActionDropdowns);
+
+/**
+ * =========================================================================
+ * Inline Validation & Toast Helpers
+ * =========================================================================
+ */
+function clearFormValidation(form) {
+    if (!form) return;
+    form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+    form.querySelectorAll('.field-error-text').forEach(el => {
+        el.textContent = '';
+        el.classList.remove('is-visible');
+    });
+}
+
+function setFieldError(inputEl, message) {
+    if (!inputEl) return;
+    inputEl.classList.add('is-invalid');
+    const form = inputEl.closest('form');
+    const errEl = form ? form.querySelector(`.field-error-text[data-error-for="${inputEl.id}"]`) : null;
+    if (errEl) {
+        errEl.textContent = message;
+        errEl.classList.add('is-visible');
+    }
+}
+
+function clearFieldError(inputEl) {
+    if (!inputEl) return;
+    inputEl.classList.remove('is-invalid');
+    const form = inputEl.closest('form');
+    const errEl = form ? form.querySelector(`.field-error-text[data-error-for="${inputEl.id}"]`) : null;
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.remove('is-visible');
+    }
+}
+
+function notifyValidationErrors(errors) {
+    if (typeof window.showErpToast === 'function') {
+        window.showErpToast({
+            type: 'error',
+            title: 'Validasi Formulir Gagal',
+            items: errors,
+            duration: 5000
+        });
+    }
+}
+
+function validateBarangForm(prefix) {
+    const form = document.getElementById(prefix === 'create' ? 'formTambahBarang' : 'formEditBarang');
+    clearFormValidation(form);
+
+    const errors = [];
+    let firstInvalid = null;
+
+    const markError = (id, msg) => {
+        const el = document.getElementById(id);
+        setFieldError(el, msg);
+        errors.push(msg);
+        if (!firstInvalid && el) firstInvalid = el;
+    };
+
+    const kode = document.getElementById(`${prefix}_barang_cd`);
+    if (!kode || !kode.value.trim()) {
+        markError(`${prefix}_barang_cd`, 'Kode Barang wajib diisi.');
+    }
+
+    const nama = document.getElementById(`${prefix}_barang_nm`);
+    if (!nama || !nama.value.trim()) {
+        markError(`${prefix}_barang_nm`, 'Nama Barang wajib diisi.');
+    }
+
+    const jenis = document.getElementById(`${prefix}_jenis_barang_id`);
+    if (!jenis || !jenis.value) {
+        markError(`${prefix}_jenis_barang_id`, 'Jenis Barang wajib dipilih.');
+    }
+
+    const satuanDasar = document.getElementById(`${prefix}_satuan_dasar_id`);
+    if (!satuanDasar || !satuanDasar.value) {
+        markError(`${prefix}_satuan_dasar_id`, 'Satuan Dasar wajib dipilih.');
+    }
+
+    const konversi = document.getElementById(`${prefix}_konversi_qty`);
+    const konversiVal = parseFloat(konversi ? konversi.value : '');
+    if (isNaN(konversiVal) || konversiVal < 1) {
+        markError(`${prefix}_konversi_qty`, 'Nilai Konversi Qty minimal 1.');
+    }
+
+    const batasMin = document.getElementById(`${prefix}_batas_minimum_qty`);
+    if (batasMin && batasMin.value !== '' && parseFloat(batasMin.value) < 0) {
+        markError(`${prefix}_batas_minimum_qty`, 'Batas Minimum tidak boleh bernilai negatif.');
+    }
+
+    const hargaStandar = document.getElementById(`${prefix}_harga_beli_standar`);
+    if (hargaStandar && hargaStandar.value !== '' && parseFloat(hargaStandar.value) < 0) {
+        markError(`${prefix}_harga_beli_standar`, 'Harga Beli Standar tidak boleh bernilai negatif.');
+    }
+
+    if (errors.length > 0) {
+        if (firstInvalid) firstInvalid.focus();
+        notifyValidationErrors(errors);
+        return false;
+    }
+
+    return true;
+}
+
+function validateImportForm() {
+    const form = document.getElementById('formImportBarang');
+    clearFormValidation(form);
+
+    const fileInput = document.getElementById('excel_file');
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        setFieldError(fileInput, 'Silakan pilih file Excel atau CSV terlebih dahulu.');
+        if (fileInput) fileInput.focus();
+        notifyValidationErrors(['Silakan pilih file Excel (.xlsx / .xls) atau CSV terlebih dahulu.']);
+        return false;
+    }
+
+    const file = fileInput.files[0];
+    const allowedExt = ['xlsx', 'xls', 'csv'];
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!allowedExt.includes(ext)) {
+        setFieldError(fileInput, 'Format file harus .xlsx, .xls, atau .csv.');
+        fileInput.focus();
+        notifyValidationErrors(['Format file harus berupa Excel (.xlsx / .xls) atau CSV.']);
+        return false;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        setFieldError(fileInput, 'Ukuran file melebihi batas maksimal 10MB.');
+        fileInput.focus();
+        notifyValidationErrors(['Ukuran file tidak boleh melebihi 10MB.']);
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * =========================================================================
+ * Modal Triggers & Handlers
+ * =========================================================================
+ */
+function openCreateBarangModal() {
+    const form = document.getElementById('formTambahBarang');
+    clearFormValidation(form);
+    openModal('modalTambahBarang');
+}
+
+function openImportBarangModal() {
+    const form = document.getElementById('formImportBarang');
+    clearFormValidation(form);
+    openModal('modalImportBarang');
+}
 
 /**
  * Buka modal konfirmasi hapus / nonaktifkan barang
@@ -97,13 +247,13 @@ function openDeleteBarangModal(id, code, name) {
     const cdElem = document.getElementById('deleteBarangCd');
     const nmElem = document.getElementById('deleteBarangNm');
     const formElem = document.getElementById('formDeleteBarang');
-    
+
     if (cdElem) cdElem.innerText = code;
     if (nmElem) nmElem.innerText = name;
-    
+
     const baseUrl = window.masterBarangBaseUrl || '/master-barang';
     if (formElem) formElem.action = baseUrl.replace(/\/$/, '') + '/' + id;
-    
+
     openModal('modalDeleteBarang');
 }
 
@@ -111,6 +261,9 @@ function openDeleteBarangModal(id, code, name) {
  * Buka modal edit barang dan isi nilainya
  */
 function editBarang(id, kode, nama, jenisId, satuanDasarId, satuanBesarId, konversi, batasMin, hargaStandar, hargaJual, hargaIdmAlfa, hargaMidi, hargaSmg, hargaCkl, kategoriOutput) {
+    const formEdit = document.getElementById('formEditBarang');
+    clearFormValidation(formEdit);
+
     const elKode = document.getElementById('edit_barang_cd');
     const elNama = document.getElementById('edit_barang_nm');
     const elJenis = document.getElementById('edit_jenis_barang_id');
@@ -126,7 +279,6 @@ function editBarang(id, kode, nama, jenisId, satuanDasarId, satuanBesarId, konve
     const elHargaCkl = document.getElementById('edit_harga_jual_ifm_ckl');
     const elKatOutput = document.getElementById('edit_kategori_output_cd');
     const elId = document.getElementById('edit_barang_id');
-    const formEdit = document.getElementById('formEditBarang');
 
     if (elKode) elKode.value = kode;
     if (elNama) elNama.value = nama;
@@ -144,7 +296,6 @@ function editBarang(id, kode, nama, jenisId, satuanDasarId, satuanBesarId, konve
     if (elKatOutput) elKatOutput.value = kategoriOutput || '';
     if (elId) elId.value = id;
 
-    // Toggle visibilitas Kategori Output hanya tampil saat jenis barang adalah WIP atau FG
     toggleKategoriOutputVisibility(elJenis, 'grp_edit_kategori_output', 'edit_kategori_output_cd');
     if (elKatOutput && kategoriOutput) {
         elKatOutput.value = kategoriOutput;
@@ -174,9 +325,77 @@ function toggleKategoriOutputVisibility(selectElem, targetBoxId = 'grp_kategori_
     }
 }
 
+/**
+ * =========================================================================
+ * Quick Jump & Per Page Selector Helpers (Aligned with PO Pembelian)
+ * =========================================================================
+ */
+function jumpToBarangPage(maxPage) {
+    const input = document.getElementById('brgJumpPageInput');
+    if (!input) return;
+    let page = parseInt(input.value, 10);
+    if (isNaN(page) || page < 1) page = 1;
+    if (maxPage && page > maxPage) page = maxPage;
+
+    const url = new URL(window.location.href);
+    const curPage = parseInt(url.searchParams.get('page') || '1', 10);
+    if (page === curPage) return;
+
+    url.searchParams.set('page', page);
+    window.location.href = url.toString();
+}
+
+function changeBarangPerPage(size) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('per_page', size);
+    url.searchParams.set('page', 1);
+    window.location.href = url.toString();
+}
+
+/**
+ * Bind form submit validation & live field error clearing
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    const formCreate = document.getElementById('formTambahBarang');
+    if (formCreate) {
+        formCreate.addEventListener('submit', function(e) {
+            if (!validateBarangForm('create')) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    const formEdit = document.getElementById('formEditBarang');
+    if (formEdit) {
+        formEdit.addEventListener('submit', function(e) {
+            if (!validateBarangForm('edit')) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    const formImport = document.getElementById('formImportBarang');
+    if (formImport) {
+        formImport.addEventListener('submit', function(e) {
+            if (!validateImportForm()) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    document.querySelectorAll('#formTambahBarang .brg-form-control, #formEditBarang .brg-form-control, #formImportBarang .brg-form-control').forEach(el => {
+        el.addEventListener('input', () => clearFieldError(el));
+        el.addEventListener('change', () => clearFieldError(el));
+    });
+});
+
 // Expose fungsi ke scope global window
 window.toggleSmartActionDropdown = toggleSmartActionDropdown;
 window.closeAllActionDropdowns = closeAllActionDropdowns;
+window.openCreateBarangModal = openCreateBarangModal;
+window.openImportBarangModal = openImportBarangModal;
 window.openDeleteBarangModal = openDeleteBarangModal;
 window.editBarang = editBarang;
 window.toggleKategoriOutputVisibility = toggleKategoriOutputVisibility;
+window.jumpToBarangPage = jumpToBarangPage;
+window.changeBarangPerPage = changeBarangPerPage;

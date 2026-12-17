@@ -853,6 +853,7 @@ class ReturPembelianController extends Controller
                     'barang_nm'         => $b->barang?->barang_nm,
                     'barang_cd'         => $b->barang?->barang_cd,
                     'satuan'            => $b->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
+                    'tgl_batas_retur'   => $b->getAttribute('tgl_batas_retur'),
                     'batch_no'          => $b->batch_no,
                     'sisa_qty'          => (float) $b->sisa_qty,
                     'harga_satuan'      => (float) $b->harga_satuan,
@@ -862,6 +863,7 @@ class ReturPembelianController extends Controller
                     'terima_id'         => $b->getAttribute('terima_id'),
                     'terima_no'         => $b->getAttribute('terima_no'),
                     'terima_tgl'        => $b->getAttribute('terima_tgl'),
+                    'terima_tgl_iso'    => $b->getAttribute('terima_tgl_iso'),
                     'suratjalan_no'     => $b->getAttribute('suratjalan_no'),
                     'po_id'             => $b->getAttribute('po_id'),
                     'is_non_po'         => (bool) $b->getAttribute('is_non_po'),
@@ -982,11 +984,13 @@ class ReturPembelianController extends Controller
                 $grnBilling = $this->returService->resolveBillingStatus((int) $terima->terima_id, $po->po_no);
 
                 $grns[] = [
-                    'terima_id'     => $terima->terima_id,
-                    'terima_no'     => $terima->terima_no,
-                    'suratjalan_no' => $terima->suratjalan_no,
-                    'terima_tgl'    => $terima->terima_tgl ? $terima->terima_tgl->format('d/m/Y') : null,
-                    'billing_badge' => $grnBilling['billing_badge'],
+                    'terima_id'      => $terima->terima_id,
+                    'terima_no'      => $terima->terima_no,
+                    'suratjalan_no'  => $terima->suratjalan_no,
+                    'terima_tgl'      => $terima->terima_tgl ? $terima->terima_tgl->format('d/m/Y') : null,
+                    'terima_tgl_iso'  => $terima->terima_tgl ? $terima->terima_tgl->format('Y-m-d') : null,
+                    'tgl_batas_retur' => $terima->tgl_batas_retur ? $terima->tgl_batas_retur->format('Y-m-d') : null,
+                    'billing_badge'  => $grnBilling['billing_badge'],
                 ];
             }
         }
@@ -1004,11 +1008,26 @@ class ReturPembelianController extends Controller
             if ($effectiveTerimaQty > 0) {
                 // Kumpulkan batch yang pernah diterima khusus untuk item barang ini
                 $receivedBatches = [];
+                $latestTerimaTglIso = null;
+                $latestBatasReturIso = null;
                 if ($po->penerimaan) {
-                    foreach ($po->penerimaan as $terima) {
+                    foreach ($po->penerimaan->where('deleted_st', false) as $terima) {
                         foreach ($terima->details as $tdtl) {
                             if ($tdtl->podtl_id == $dtl->podtl_id || $tdtl->barang_id == $dtl->barang_id) {
                                 $receivedBatches[] = $tdtl->batch_no;
+                                if ($terima->terima_tgl) {
+                                    $tglIso = $terima->terima_tgl instanceof \Carbon\CarbonInterface
+                                        ? $terima->terima_tgl->format('Y-m-d')
+                                        : date('Y-m-d', strtotime((string) $terima->terima_tgl));
+                                    if ($latestTerimaTglIso === null || $tglIso > $latestTerimaTglIso) {
+                                        $latestTerimaTglIso = $tglIso;
+                                        $latestBatasReturIso = $terima->tgl_batas_retur
+                                            ? ($terima->tgl_batas_retur instanceof \Carbon\CarbonInterface
+                                                ? $terima->tgl_batas_retur->format('Y-m-d')
+                                                : date('Y-m-d', strtotime((string) $terima->tgl_batas_retur)))
+                                            : null;
+                                    }
+                                }
                             }
                         }
                     }
@@ -1024,12 +1043,14 @@ class ReturPembelianController extends Controller
                 $sisaReturQty = round(max(0.0, $terimaQty - $prevNonReplace), 4);
 
                 $items[] = [
-                    'podtl_id'       => $dtl->podtl_id,
-                    'barang_id'      => $dtl->barang_id,
-                    'barang_nm'      => $dtl->barang?->barang_nm,
-                    'barang_cd'      => $dtl->barang?->barang_cd,
-                    'satuan'         => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
-                    'terima_qty'     => $terimaQty,
+                    'podtl_id'         => $dtl->podtl_id,
+                    'barang_id'        => $dtl->barang_id,
+                    'barang_nm'        => $dtl->barang?->barang_nm,
+                    'barang_cd'        => $dtl->barang?->barang_cd,
+                    'satuan'           => $dtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
+                    'terima_tgl'       => $latestTerimaTglIso,
+                    'tgl_batas_retur'  => $latestBatasReturIso,
+                    'terima_qty'       => $terimaQty,
                     'sisa_retur_qty' => $sisaReturQty,
                     'harga_nominal'  => (float) $dtl->harga_nominal,
                     'ppn_persen'     => $itemTax['ppn_persen'],

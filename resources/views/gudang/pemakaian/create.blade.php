@@ -359,6 +359,26 @@
                     </tfoot>
                 </table>
             </div>
+
+            <div class="pk-table-footer-actions">
+                <button type="button" class="btn-add-row-dashed" onclick="addRow('')">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Tambah Baris Baru</span>
+                </button>
+
+                <button type="button"
+                        class="btn-clear-rows"
+                        onclick="openConfirmClearRowsModal()"
+                        id="btnOpenClearRowsPemakaian"
+                        title="Kosongkan seluruh baris bahan pada tabel">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    <span>Hapus Semua Baris</span>
+                </button>
+            </div>
         </div>
 
         {{-- STICKY BOTTOM ACTION BAR --}}
@@ -399,6 +419,7 @@
     @include('gudang.pemakaian.partials.modal-warning-grade-shortage')
     @include('gudang.pemakaian.partials.modal-confirm-previous-month')
     @include('gudang.pemakaian.partials.modal-warning-duplicate')
+    @include('gudang.pemakaian.partials.modal-confirm-clear-rows')
 </div>
 @endsection
 

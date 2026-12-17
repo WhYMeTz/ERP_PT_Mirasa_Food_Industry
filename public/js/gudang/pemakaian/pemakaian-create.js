@@ -1123,13 +1123,84 @@
                 cleanupTableComboboxes(tbody);
                 tbody.innerHTML = '';
                 rowIndex = 0;
-                addRow();
+                addRow('');
                 calculateGrandTotal();
                 const feedback = document.getElementById('resepFeedback');
                 if (feedback) feedback.style.display = 'none';
             },
             'Ya, Kosongkan'
         );
+    }
+
+    function hasFilledItemRows() {
+        const tbody = document.getElementById('itemsBody');
+        if (!tbody) return false;
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        if (rows.length === 0) return false;
+        if (rows.length > 1) return true;
+
+        const row = rows[0];
+        const barangVal = row.querySelector('.barang-select')?.value || '';
+        const batchVal = row.querySelector('.batch-select')?.value || '';
+        const qtyVal = (row.querySelector('.qty-input')?.value || '').trim();
+        return barangVal !== '' || batchVal !== '' || (qtyVal !== '' && parseFloat(qtyVal) > 0);
+    }
+
+    function openConfirmClearRowsModal() {
+        const tbody = document.getElementById('itemsBody');
+        if (!tbody) return;
+
+        if (!hasFilledItemRows()) {
+            clearPemakaianNotice();
+            if (tbody.children.length === 0) {
+                rowIndex = 0;
+                addRow('');
+                calculateGrandTotal();
+            }
+            const firstFocus = tbody.querySelector('.pk-combobox-input') || tbody.querySelector('.barang-select');
+            if (firstFocus) firstFocus.focus();
+            if (typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: 'info',
+                    title: 'Tabel Sudah Kosong',
+                    message: 'Saat ini hanya terdapat 1 baris kosong pada tabel pemakaian.',
+                    duration: 3000
+                });
+            }
+            return;
+        }
+
+        const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+        if (modal) {
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function closeConfirmClearRowsModal() {
+        const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+        if (modal) {
+            modal.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+    }
+
+    function executeClearAllRows() {
+        clearFormDraft();
+        clearPemakaianNotice();
+        const tbody = document.getElementById('itemsBody');
+        if (tbody) {
+            cleanupTableComboboxes(tbody);
+            tbody.innerHTML = '';
+            rowIndex = 0;
+            addRow('');
+            calculateGrandTotal();
+        }
+        const feedback = document.getElementById('resepFeedback');
+        if (feedback) feedback.style.display = 'none';
+        closeConfirmClearRowsModal();
+        const firstFocus = tbody?.querySelector('.pk-combobox-input') || tbody?.querySelector('.barang-select');
+        if (firstFocus) firstFocus.focus();
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -3258,6 +3329,15 @@
     }
 
     function syncFifoOverrideHiddenInput(reason) {
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
+            }
+        });
+
         const form = document.getElementById('pemakaianForm');
         if (!form) return;
         let hidden = document.getElementById('fifo_override_reason');
@@ -3304,7 +3384,16 @@
 
         // Jika memerlukan konfirmasi periode bulan sebelumnya, serahkan ke validasi form submit
         if (!previousMonthConfirmed) {
-            const form = document.getElementById('pemakaianForm');
+            document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
+            }
+        });
+
+        const form = document.getElementById('pemakaianForm');
             if (form) {
                 if (typeof form.requestSubmit === 'function') {
                     form.requestSubmit();
@@ -4129,7 +4218,16 @@
                 closePreviousMonthModal();
                 clearFormDraft();
                 setSubmittingState(true, 'Menyimpan BPPB...');
-                const form = document.getElementById('pemakaianForm');
+                document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
+            }
+        });
+
+        const form = document.getElementById('pemakaianForm');
                 if (form) {
                     form.submit();
                 }
@@ -4174,6 +4272,15 @@
         window.addEventListener('beforeunload', () => {
             if (!isDraftPurged) {
                 saveFormDraft();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
             }
         });
 
@@ -4279,6 +4386,9 @@
         clearFormDraft,
         closePreviousMonthModal,
         closeDuplicateWarningModal,
+        openConfirmClearRowsModal,
+        closeConfirmClearRowsModal,
+        executeClearAllRows,
         fillMaxQtyForRow,
         updateSisaStokCell,
         autoSplitFifoStrict,
@@ -4310,5 +4420,8 @@
     window.switchBomGradeToCampurAndReload = switchBomGradeToCampurAndReload;
     window.clearAndResetDraft = clearAndResetDraft;
     window.closePreviousMonthModal = closePreviousMonthModal;
+    window.openConfirmClearRowsModal = openConfirmClearRowsModal;
+    window.closeConfirmClearRowsModal = closeConfirmClearRowsModal;
+    window.executeClearAllRows = executeClearAllRows;
 
 })();

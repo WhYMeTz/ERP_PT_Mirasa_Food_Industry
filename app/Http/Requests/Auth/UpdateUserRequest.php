@@ -68,6 +68,15 @@ class UpdateUserRequest extends FormRequest
                 'integer',
                 'exists:mst_gudang,gudang_id',
             ],
+            'lini_ids' => [
+                'nullable',
+                'array',
+            ],
+            'lini_ids.*' => [
+                'nullable',
+                'integer',
+                'exists:mst_lini_produksi,lini_id',
+            ],
             'active_st' => [
                 'nullable',
                 'boolean',

@@ -36,7 +36,7 @@ class ProduksiService
     /**
      * Mengambil laporan bulanan HPP Harian & Rendemen (Format Excel Asli PT Mirasa).
      */
-    public function getMonthlyReport(int $year, int $month, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null): array
+    public function getMonthlyReport(int $year, int $month, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null, ?array $allowedLiniIds = null): array
     {
         $allRecords = DatProduksiHdr::with(['pemakaianBahan.details.barang', 'gudang', 'outputs.barang'])
             ->whereYear('produksi_tgl', $year)
@@ -75,12 +75,29 @@ class ProduksiService
             $records = $records->filter(fn($r) => $resolveEntityFn($r) === $targetEntity);
         }
 
-        // Filter Lini (IFM / MANUAL)
+        // Filter Lini Dinamis dari Master Lini Produksi
+        $wipLiniOpts = \App\Models\MasterData\MstLiniProduksi::getWipFilterOptions();
+        if (is_array($allowedLiniIds)) {
+            if (empty($allowedLiniIds)) {
+                $records = collect();
+            } else {
+                $records = $records->filter(function ($r) use ($allowedLiniIds, $wipLiniOpts) {
+                    if (!empty($r->lini_id)) {
+                        return in_array((int) $r->lini_id, $allowedLiniIds, true);
+                    }
+                    foreach ($wipLiniOpts as $opt) {
+                        if (in_array((int) $opt['lini_id'], $allowedLiniIds, true)
+                            && \App\Models\MasterData\MstLiniProduksi::matchesLiniFilter($r, $opt['code'], $wipLiniOpts)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+            }
+        }
         $liniNorm = strtoupper(trim((string) ($liniFilter ?? '')));
-        if (in_array($liniNorm, ['IFM', 'MANUAL'], true)) {
-            $records = $records->filter(function ($r) use ($isIfmFn, $liniNorm) {
-                return $liniNorm === 'IFM' ? $isIfmFn($r) : !$isIfmFn($r);
-            });
+        if ($liniNorm !== '' && $liniNorm !== 'ALL') {
+            $records = $records->filter(fn($r) => \App\Models\MasterData\MstLiniProduksi::matchesLiniFilter($r, $liniNorm, $wipLiniOpts));
         }
 
         // Filter Shift (A / B)
@@ -1114,7 +1131,7 @@ class ProduksiService
     /**
      * Mengambil laporan tahunan konsolidasi HPP per Bulan (Januari s/d Desember).
      */
-    public function getYearlyReport(int $year, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null): array
+    public function getYearlyReport(int $year, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null, ?array $allowedLiniIds = null): array
     {
         $allRecords = DatProduksiHdr::with('gudang')
             ->whereYear('produksi_tgl', $year)
@@ -1134,9 +1151,28 @@ class ProduksiService
             $allRecords = $allRecords->filter(fn($r) => $resolveEntityFn($r) === $targetEntity);
         }
 
+        $wipLiniOpts = \App\Models\MasterData\MstLiniProduksi::getWipFilterOptions();
+        if (is_array($allowedLiniIds)) {
+            if (empty($allowedLiniIds)) {
+                $allRecords = collect();
+            } else {
+                $allRecords = $allRecords->filter(function ($r) use ($allowedLiniIds, $wipLiniOpts) {
+                    if (!empty($r->lini_id)) {
+                        return in_array((int) $r->lini_id, $allowedLiniIds, true);
+                    }
+                    foreach ($wipLiniOpts as $opt) {
+                        if (in_array((int) $opt['lini_id'], $allowedLiniIds, true)
+                            && \App\Models\MasterData\MstLiniProduksi::matchesLiniFilter($r, $opt['code'], $wipLiniOpts)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+            }
+        }
         $liniNorm = strtoupper(trim((string) ($liniFilter ?? '')));
-        if (in_array($liniNorm, ['IFM', 'MANUAL'], true)) {
-            $allRecords = $allRecords->filter(fn($r) => $liniNorm === 'IFM' ? $isIfmFn($r) : !$isIfmFn($r));
+        if ($liniNorm !== '' && $liniNorm !== 'ALL') {
+            $allRecords = $allRecords->filter(fn($r) => \App\Models\MasterData\MstLiniProduksi::matchesLiniFilter($r, $liniNorm, $wipLiniOpts));
         }
 
         $shiftNorm = strtoupper(trim((string) ($shiftFilter ?? '')));
@@ -1306,30 +1342,48 @@ class ProduksiService
         $parsedDate = Carbon::parse($tgl);
         $tglFormatted = $parsedDate->format('d/m/Y');
 
-        // Petakan lini produksi ke kelompok kerja di PayrollHarianService
-        $targetKelompok = null;
-        $kelompokLabel = 'Semua Lini Langsung';
+        $liniRaw = trim((string) ($lini ?? ''));
+        $liniUp = strtoupper($liniRaw);
 
-        if (!empty($lini)) {
-            $liniUpper = strtoupper(trim($lini));
-            if (str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'IFL') || str_contains($liniUpper, 'INDOFOOD')) {
-                $targetKelompok = 'Langsung IFM';
-                $kelompokLabel = 'Langsung IFM';
-            } elseif (str_contains($liniUpper, 'PACKING') || str_contains($liniUpper, 'KEMAS') || str_contains($liniUpper, 'PACK')) {
-                $targetKelompok = 'Langsung Packing';
-                $kelompokLabel = 'Langsung Packing';
-            } else {
-                $targetKelompok = 'Langsung Manual';
-                $kelompokLabel = 'Langsung Manual';
-            }
-        } else {
-            $targetKelompok = 'langsung';
+        // Resolve dari Master Lini Produksi agar lini baru (misal Rengginang) otomatis dikenali
+        $liniModel = null;
+        if ($liniUp !== '') {
+            $liniModel = \App\Models\MasterData\MstLiniProduksi::where('deleted_st', false)
+                ->where(function ($q) use ($liniUp) {
+                    $q->whereRaw('UPPER(TRIM(lini_cd)) = ?', [$liniUp])
+                      ->orWhereRaw('UPPER(TRIM(lini_nm)) = ?', [$liniUp]);
+                })
+                ->first();
         }
 
-        $liniUp    = strtoupper((string) $lini);
-        $isIfm     = str_contains($liniUp, 'IFM') || str_contains($liniUp, 'IFL');
-        $isPacking = str_contains($liniUp, 'PACK') || str_contains($liniUp, 'KEMAS');
-        $prodLabel = $isPacking ? 'Karyawan Langsung Packing' : ($isIfm ? 'Karyawan Langsung IFM' : 'Karyawan Langsung Manual');
+        $isPacking = ($liniModel && $liniModel->isFg())
+            || str_contains($liniUp, 'PACK')
+            || str_contains($liniUp, 'KEMAS');
+        $isIfm = ($liniModel && strtoupper((string) $liniModel->tipe_batch) === 'IFM')
+            || str_contains($liniUp, 'IFM')
+            || str_contains($liniUp, 'IFL')
+            || str_contains($liniUp, 'INDOFOOD');
+
+        // Token pencocokan dinamis untuk kolom kelompok_kerja di absensi/payroll
+        $matchTokens = [];
+        if ($isPacking) {
+            $matchTokens = ['PACK', 'KEMAS'];
+            $kelompokLabel = 'Langsung Packing';
+            $prodLabel = 'Karyawan Langsung Packing';
+        } elseif ($isIfm) {
+            $matchTokens = ['IFM', 'IFL', 'INDOFOOD'];
+            $kelompokLabel = $liniModel?->lini_nm ?: 'Langsung IFM';
+            $prodLabel = 'Karyawan Langsung ' . ($liniModel?->lini_cd ?: 'IFM');
+        } elseif ($liniUp !== '') {
+            $stopWords = ['PRODUKSI', 'LINI', 'WORK', 'IN', 'PROGRESS', 'WIP', 'FINISH', 'GOOD', 'FG'];
+            $parts = preg_split('/[\s\-_\/]+/', trim($liniUp . ' ' . strtoupper((string) ($liniModel?->lini_cd ?? '')) . ' ' . strtoupper((string) ($liniModel?->lini_nm ?? ''))));
+            $matchTokens = array_values(array_unique(array_filter($parts, fn ($w) => strlen($w) >= 2 && !in_array($w, $stopWords, true))));
+            $kelompokLabel = $liniModel?->lini_nm ?: $liniRaw;
+            $prodLabel = 'Karyawan Langsung ' . ($liniModel?->lini_nm ?: $liniRaw);
+        } else {
+            $kelompokLabel = 'Semua Lini Langsung';
+            $prodLabel = 'Karyawan Langsung Produksi';
+        }
 
         try {
             $payrollHarian = app(PayrollHarianService::class);
@@ -1337,12 +1391,8 @@ class ProduksiService
             $rincian = $payrollHarian->rincian($tgl);
             $rows = collect($rincian['rows'] ?? []);
 
-            $isIfm = !empty($lini) && (str_contains(strtoupper($lini), 'IFM') || str_contains(strtoupper($lini), 'IFL'));
-            $isManualOnly = !$isPacking && $targetKelompok !== 'Langsung IFM';
-            $isPacking = !empty($lini) && (str_contains(strtoupper($lini), 'PACK') || str_contains(strtoupper($lini), 'KEMAS'));
-
-            // 1. Karyawan Langsung Produksi / Pengemasan
-            $prodRows = $rows->filter(function ($row) use ($isIfm, $isManualOnly, $isPacking) {
+            // 1. Karyawan Langsung Produksi / Pengemasan (cocokkan token lini dari Master Lini Produksi)
+            $prodRows = $rows->filter(function ($row) use ($isPacking, $matchTokens) {
                 if (empty($row['masuk'])) {
                     return false;
                 }
@@ -1356,21 +1406,24 @@ class ProduksiService
                     return str_contains($kAsli, 'PACK') || str_contains($kAsli, 'KEMAS');
                 }
 
-                // Untuk Dapur / Masak: pastikan bukan packaging
+                // Untuk Dapur / Masak WIP: pastikan bukan packaging
                 if (str_contains($kAsli, 'PACK') || str_contains($kAsli, 'KEMAS')) {
                     return false;
                 }
 
-                if ($isIfm) {
-                    return str_contains($kAsli, 'IFM') || str_contains($kAsli, 'IFL');
+                if (!empty($matchTokens)) {
+                    foreach ($matchTokens as $tok) {
+                        if (str_contains($kAsli, $tok)) {
+                            return true;
+                        }
+                    }
+                    return false;
                 }
-                if ($isManualOnly) {
-                    return str_contains($kAsli, 'MANUAL');
-                }
-                return str_contains($kAsli, 'MANUAL') || str_contains($kAsli, 'IFM') || str_contains($kAsli, 'IFL') || str_contains($kAsli, 'LANGSUNG');
+
+                return true;
             });
 
-            // Jika filter spesifik kosong tapi ada pekerja produksi langsung lain (selain packing & non-langsung)
+            // Fallback: jika kelompok spesifik lini belum dipisah di Absensi/Payroll, ambil pekerja langsung non-packing
             if ($prodRows->count() === 0 && !$isPacking) {
                 $prodRows = $rows->filter(function ($row) {
                     if (empty($row['masuk'])) {
@@ -3069,6 +3122,47 @@ class ProduksiService
             \App\Models\MasterData\MstGudang::applyProduksiEntityScope($query, (string) $filters['pabrik']);
         }
 
+        if (isset($filters['allowed_lini_ids']) && is_array($filters['allowed_lini_ids'])) {
+            $allowedIds = $filters['allowed_lini_ids'];
+            if (empty($allowedIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $allowedLinis = \App\Models\MasterData\MstLiniProduksi::whereIn('lini_id', $allowedIds)->get(['lini_id', 'lini_cd', 'lini_nm']);
+                $allowedNames = [];
+                foreach ($allowedLinis as $al) {
+                    $cd = strtoupper(trim((string) $al->lini_cd));
+                    $nm = strtoupper(trim((string) $al->lini_nm));
+                    if ($cd !== '') $allowedNames[] = $cd;
+                    if ($nm !== '') $allowedNames[] = $nm;
+                }
+                $allowedNames = array_values(array_unique($allowedNames));
+                $query->where(function ($q) use ($allowedIds, $allowedNames) {
+                    $q->whereIn('lini_id', $allowedIds);
+                    if (!empty($allowedNames)) {
+                        $q->orWhereIn(\Illuminate\Support\Facades\DB::raw("UPPER(TRIM(COALESCE(lini_produksi, '')))"), $allowedNames);
+                    }
+                });
+            }
+        }
+
+        if (!empty($filters['lini']) && strtoupper((string) $filters['lini']) !== 'ALL') {
+            $liniCode = strtoupper(trim((string) $filters['lini']));
+            $matchedOpt = collect(\App\Models\MasterData\MstLiniProduksi::getWipFilterOptions())->firstWhere('code', $liniCode);
+            $query->where(function ($q) use ($liniCode, $matchedOpt) {
+                if ($matchedOpt) {
+                    $q->where('lini_id', $matchedOpt['lini_id'])
+                      ->orWhere('lini_produksi', 'ilike', '%' . $matchedOpt['code'] . '%')
+                      ->orWhere('lini_produksi', 'ilike', '%' . $matchedOpt['name'] . '%');
+                    if ($matchedOpt['tipe_batch'] === 'IFM') {
+                        $q->orWhere('lini_produksi', 'ilike', '%IFL%')
+                          ->orWhere('lini_produksi', 'ilike', '%INDOFOOD%');
+                    }
+                } else {
+                    $q->where('lini_produksi', 'ilike', '%' . $liniCode . '%');
+                }
+            });
+        }
+
         // Urutkan transaksi produksi dari yang terbaru
         $paginator = $query->orderByDesc('produksi_tgl')
             ->orderByDesc('produksi_id')
@@ -3233,6 +3327,47 @@ class ProduksiService
 
         if (!empty($filters['pabrik']) && strtoupper((string) $filters['pabrik']) !== 'ALL') {
             \App\Models\MasterData\MstGudang::applyProduksiEntityScope($query, (string) $filters['pabrik']);
+        }
+
+        if (isset($filters['allowed_lini_ids']) && is_array($filters['allowed_lini_ids'])) {
+            $allowedIds = $filters['allowed_lini_ids'];
+            if (empty($allowedIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $allowedLinis = \App\Models\MasterData\MstLiniProduksi::whereIn('lini_id', $allowedIds)->get(['lini_id', 'lini_cd', 'lini_nm']);
+                $allowedNames = [];
+                foreach ($allowedLinis as $al) {
+                    $cd = strtoupper(trim((string) $al->lini_cd));
+                    $nm = strtoupper(trim((string) $al->lini_nm));
+                    if ($cd !== '') $allowedNames[] = $cd;
+                    if ($nm !== '') $allowedNames[] = $nm;
+                }
+                $allowedNames = array_values(array_unique($allowedNames));
+                $query->where(function ($q) use ($allowedIds, $allowedNames) {
+                    $q->whereIn('lini_id', $allowedIds);
+                    if (!empty($allowedNames)) {
+                        $q->orWhereIn(\Illuminate\Support\Facades\DB::raw("UPPER(TRIM(COALESCE(lini_produksi, '')))"), $allowedNames);
+                    }
+                });
+            }
+        }
+
+        if (!empty($filters['lini']) && strtoupper((string) $filters['lini']) !== 'ALL') {
+            $liniCode = strtoupper(trim((string) $filters['lini']));
+            $matchedOpt = collect(\App\Models\MasterData\MstLiniProduksi::getWipFilterOptions())->firstWhere('code', $liniCode);
+            $query->where(function ($q) use ($liniCode, $matchedOpt) {
+                if ($matchedOpt) {
+                    $q->where('lini_id', $matchedOpt['lini_id'])
+                      ->orWhere('lini_produksi', 'ilike', '%' . $matchedOpt['code'] . '%')
+                      ->orWhere('lini_produksi', 'ilike', '%' . $matchedOpt['name'] . '%');
+                    if ($matchedOpt['tipe_batch'] === 'IFM') {
+                        $q->orWhere('lini_produksi', 'ilike', '%IFL%')
+                          ->orWhere('lini_produksi', 'ilike', '%INDOFOOD%');
+                    }
+                } else {
+                    $q->where('lini_produksi', 'ilike', '%' . $liniCode . '%');
+                }
+            });
         }
 
         if (!empty($filters['batch_no'])) {

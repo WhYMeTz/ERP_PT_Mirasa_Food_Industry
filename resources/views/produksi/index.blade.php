@@ -194,6 +194,15 @@
                     @endforeach
                 </select>
 
+                <select name="lini" id="filterLiniSelect" class="po-select-control" title="Lini Produksi (Master Lini)">
+                    <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
+                    @foreach(($liniOptions ?? []) as $liniOpt)
+                        <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
+                            {{ $liniOpt['name'] }}
+                        </option>
+                    @endforeach
+                </select>
+
                 <select class="po-select-control" onchange="applyQuickPeriode(this.value)" title="Periode Cepat">
                     <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>
                     <option value="today" {{ $curPeriode === 'today' ? 'selected' : '' }}>Hari Ini</option>
@@ -244,6 +253,7 @@
             const searchInput = document.getElementById('produksiSearchInput');
             const filterForm = document.getElementById('produksiFilterForm');
             const pabrikSelect = document.getElementById('filterPabrikSelect');
+            const liniSelect = document.getElementById('filterLiniSelect');
             const tglDari = document.getElementById('filterTglDari');
             const tglSampai = document.getElementById('filterTglSampai');
             const exportBtn = document.getElementById('btnExportHasilExcel');
@@ -305,6 +315,7 @@
                 debounceTimer = setTimeout(runLiveSearch, 250);
             });
             if (pabrikSelect) pabrikSelect.addEventListener('change', runLiveSearch);
+            if (liniSelect) liniSelect.addEventListener('change', runLiveSearch);
             if (tglDari) tglDari.addEventListener('change', runLiveSearch);
             if (tglSampai) tglSampai.addEventListener('change', runLiveSearch);
             filterForm.addEventListener('submit', function (e) {

@@ -110,7 +110,7 @@
 
                     @if(!empty($d['is_hpp_final']))
                     {{-- 1. BARIS DATA UTAMA RESMI (SUDAH DIFINALISASI FINANCE) --}}
-                    <tr class="main-data-row" id="main-row-{{ $d['day'] }}">
+                    <tr class="main-data-row" id="main-row-{{ $d['day'] }}" data-hpp-state="final">
                         {{-- Tanggal & Hari --}}
                         <td>
                             <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
@@ -541,7 +541,7 @@
                     @php
                         $isToday = $d['date'] === date('Y-m-d');
                     @endphp
-                    <tr style="background: {{ $isToday ? '#f8fafc' : '#fbfcfd' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }};">
+                    <tr class="hpp-empty-day-row" data-hpp-state="empty" style="background: {{ $isToday ? '#f8fafc' : '#fbfcfd' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }};">
                         <td>
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                                 <span style="font-weight: {{ $isToday ? '700' : '600' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }}; font-size: 0.8rem; white-space: nowrap;">
@@ -611,3 +611,46 @@
         @endif
     </table>
 </div>
+
+<script>
+    window.filterCompactHppStatus = function (status, btn) {
+        const validStatus = (status === 'pending' || status === 'final') ? status : 'all';
+        const group = document.getElementById('hppStatusFilterGroup');
+        if (group) {
+            group.querySelectorAll('.hpp-pill-tab').forEach(b => b.classList.remove('active'));
+            const activeBtn = btn || group.querySelector(`.hpp-pill-tab[data-hpp-status="${validStatus}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
+        }
+
+        const hiddenInput = document.getElementById('hppStatusInput');
+        if (hiddenInput) hiddenInput.value = validStatus;
+
+        try {
+            const url = new URL(window.location.href);
+            if (validStatus === 'all') {
+                url.searchParams.delete('status_hpp');
+            } else {
+                url.searchParams.set('status_hpp', validStatus);
+            }
+            window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.main-data-row[data-hpp-state], .table-compact-hpp tbody tr.hpp-empty-day-row[data-hpp-state]').forEach(tr => {
+            const st = tr.getAttribute('data-hpp-state');
+            tr.style.display = (validStatus === 'all' || st === validStatus) ? '' : 'none';
+        });
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.accordion-detail-row').forEach(tr => {
+            if (validStatus === 'pending') {
+                tr.classList.remove('show');
+            }
+        });
+    };
+
+    (function () {
+        const initStatus = new URLSearchParams(window.location.search).get('status_hpp');
+        if (initStatus === 'pending' || initStatus === 'final') {
+            window.filterCompactHppStatus(initStatus);
+        }
+    })();
+</script>

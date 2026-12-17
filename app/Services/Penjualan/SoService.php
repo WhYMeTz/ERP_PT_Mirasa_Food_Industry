@@ -744,12 +744,9 @@ class SoService
      */
     public function getStockAvailabilityMap(array $barangIds): array
     {
-        $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
+        $fgGudangIds = \App\Models\MasterData\MstGudang::getSellableGudangIds(auth()->user());
         if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
+            return [];
         }
 
         return \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
@@ -766,12 +763,14 @@ class SoService
      */
     public function checkStockItem(int $barangId): array
     {
-        $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
+        $fgGudangIds = \App\Models\MasterData\MstGudang::getSellableGudangIds(auth()->user());
         if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
+            return [
+                'barang_id'   => $barangId,
+                'total_stok'  => 0,
+                'batch_count' => 0,
+                'batches'     => collect(),
+            ];
         }
 
         $batches = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
@@ -816,14 +815,8 @@ class SoService
                 throw new Exception("Dokumen PO Penjualan {$header->so_no} belum disetujui Atasan (status: {$header->status_cd}) sehingga belum dapat dikirim.");
             }
 
-            $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-                ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-                ->pluck('gudang_id')
-                ->toArray();
-            if (empty($fgGudangIds)) {
-                $fgGudangIds = [6, 1];
-            }
-            $gudangFgId = $fgGudangIds[0] ?? 6;
+            $fgGudangIds = \App\Models\MasterData\MstGudang::getSellableGudangIds(auth()->user());
+            $gudangFgId = $header->gudang_id ?: ($fgGudangIds[0] ?? \App\Models\MasterData\MstGudang::resolveDefaultGudangId(auth()->user()));
             $tglKirim = $data['tgl_kirim_aktual'] ?? now()->toDateString();
             $suratJalanNo = $header->surat_jalan_no ?: $this->codeGenerator->generateSuratJalanNo($tglKirim, null, $gudangFgId);
             $totalPesanQty = 0;

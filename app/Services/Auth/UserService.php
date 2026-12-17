@@ -26,7 +26,7 @@ class UserService
      */
     public function getAllPaginated(int $perPage = 15, ?string $search = null, ?string $role = null): LengthAwarePaginator
     {
-        $query = User::with(['karyawan', 'gudang', 'assignedGudangs'])->active();
+        $query = User::with(['karyawan', 'gudang', 'assignedGudangs', 'assignedLinis'])->active();
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -52,7 +52,7 @@ class UserService
      */
     public function getById(int $id): User
     {
-        return User::with(['karyawan', 'gudang', 'assignedGudangs'])->where('id', $id)->firstOrFail();
+        return User::with(['karyawan', 'gudang', 'assignedGudangs', 'assignedLinis'])->where('id', $id)->firstOrFail();
     }
 
     /**
@@ -62,7 +62,8 @@ class UserService
     {
         return DB::transaction(function () use ($data) {
             $gudangIds = $data['gudang_ids'] ?? null;
-            unset($data['gudang_ids']);
+            $liniIds = $data['lini_ids'] ?? null;
+            unset($data['gudang_ids'], $data['lini_ids']);
 
             if (request()->hasFile('signature_file') && request()->file('signature_file')->isValid()) {
                 $file = request()->file('signature_file');
@@ -88,7 +89,11 @@ class UserService
                 $this->syncUserGudangs($user, ['gudang_id' => $user->gudang_id]);
             }
 
-            return $user->fresh(['karyawan', 'gudang', 'assignedGudangs']);
+            if ($liniIds !== null) {
+                $this->syncUserLinis($user, $liniIds);
+            }
+
+            return $user->fresh(['karyawan', 'gudang', 'assignedGudangs', 'assignedLinis']);
         });
     }
 
@@ -101,7 +106,8 @@ class UserService
             $user = User::findOrFail($id);
 
             $gudangIds = $data['gudang_ids'] ?? null;
-            unset($data['gudang_ids']);
+            $liniIds = array_key_exists('lini_ids', $data) ? ($data['lini_ids'] ?? []) : null;
+            unset($data['gudang_ids'], $data['lini_ids']);
 
             if (request()->hasFile('signature_file') && request()->file('signature_file')->isValid()) {
                 $file = request()->file('signature_file');
@@ -133,7 +139,11 @@ class UserService
                 $this->syncUserGudangs($user, ['gudang_id' => $data['gudang_id']]);
             }
 
-            return $user->fresh(['karyawan', 'gudang', 'assignedGudangs']);
+            if ($liniIds !== null) {
+                $this->syncUserLinis($user, $liniIds);
+            }
+
+            return $user->fresh(['karyawan', 'gudang', 'assignedGudangs', 'assignedLinis']);
         });
     }
 
@@ -180,6 +190,27 @@ class UserService
                 $user->assignedGudangs()->detach();
             }
         }
+    }
+
+    /**
+     * Sinkronisasi relasi penugasan lini produksi (sys_user_lini)
+     */
+    protected function syncUserLinis(User $user, array $liniIds): void
+    {
+        $cleanIds = array_values(array_filter(array_map('intval', $liniIds)));
+        if (empty($cleanIds)) {
+            $user->assignedLinis()->detach();
+            return;
+        }
+
+        $syncData = [];
+        foreach ($cleanIds as $lid) {
+            $syncData[$lid] = [
+                'active_st'  => true,
+                'deleted_st' => false,
+            ];
+        }
+        $user->assignedLinis()->sync($syncData);
     }
 
     /**

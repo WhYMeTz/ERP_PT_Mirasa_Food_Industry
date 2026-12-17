@@ -131,6 +131,87 @@ class User extends Authenticatable
     }
 
     /**
+     * Relasi ke daftar Lini Produksi yang ditugaskan ke pengguna (Isolasi per Lini, opsional)
+     */
+    public function assignedLinis(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            \App\Models\MasterData\MstLiniProduksi::class,
+            'sys_user_lini',
+            'user_id',
+            'lini_id'
+        )->withPivot(['active_st', 'deleted_st'])->withTimestamps();
+    }
+
+    /**
+     * Cek apakah user memiliki pembatasan akses per lini (jika kosong -> boleh akses semua lini).
+     */
+    public function hasRestrictedLiniAccess(): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return false;
+        }
+
+        return $this->assignedLinis()
+            ->where('mst_lini_produksi.active_st', true)
+            ->where('mst_lini_produksi.deleted_st', false)
+            ->wherePivot('active_st', true)
+            ->wherePivot('deleted_st', false)
+            ->exists();
+    }
+
+    /**
+     * Daftar ID Lini Produksi yang diizinkan untuk user ini.
+     */
+    public function getAllowedLiniIds(): array
+    {
+        if (!$this->hasRestrictedLiniAccess()) {
+            return \App\Models\MasterData\MstLiniProduksi::where('deleted_st', false)
+                ->where('active_st', true)
+                ->pluck('lini_id')
+                ->map(fn ($v) => (int) $v)
+                ->toArray();
+        }
+
+        return $this->assignedLinis()
+            ->where('mst_lini_produksi.active_st', true)
+            ->where('mst_lini_produksi.deleted_st', false)
+            ->wherePivot('active_st', true)
+            ->wherePivot('deleted_st', false)
+            ->pluck('mst_lini_produksi.lini_id')
+            ->map(fn ($v) => (int) $v)
+            ->toArray();
+    }
+
+    /**
+     * Cek apakah pengguna diizinkan mengakses/mengkalkulasi lini produksi tertentu.
+     */
+    public function canAccessLini(?int $liniId = null, ?string $liniName = null): bool
+    {
+        if (!$this->hasRestrictedLiniAccess()) {
+            return true;
+        }
+
+        $allowedIds = $this->getAllowedLiniIds();
+        if ($liniId && in_array((int) $liniId, $allowedIds, true)) {
+            return true;
+        }
+
+        if (!empty($liniName)) {
+            $norm = strtoupper(trim($liniName));
+            $matched = \App\Models\MasterData\MstLiniProduksi::where('deleted_st', false)
+                ->whereIn('lini_id', $allowedIds)
+                ->get(['lini_id', 'lini_cd', 'lini_nm'])
+                ->first(fn ($l) => strtoupper(trim((string) $l->lini_cd)) === $norm
+                    || strtoupper(trim((string) $l->lini_nm)) === $norm
+                    || str_contains($norm, strtoupper(trim((string) $l->lini_cd))));
+            return $matched !== null;
+        }
+
+        return false;
+    }
+
+    /**
      * Dapatkan daftar ID Gudang yang diizinkan untuk pengguna ini.
      * Jika Superadmin -> seluruh gudang aktif diizinkan.
      * Jika Admin Gudang -> HANYA gudang yang di-assign padanya.

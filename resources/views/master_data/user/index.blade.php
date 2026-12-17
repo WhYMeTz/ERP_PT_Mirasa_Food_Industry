@@ -196,7 +196,7 @@
                                 {{-- Aksi 3: Edit Data Akun --}}
                                 <button type="button" 
                                     class="action-dropdown-item" 
-                                    onclick='closeAllActionDropdowns(); editUser({{ $item->id }}, "{{ addslashes($item->name) }}", "{{ addslashes($item->email) }}", "{{ $item->karyawan_id ?? "" }}", "{{ $item->role_cd }}", "{{ $item->gudang_id ?? "" }}", @json($item->assignedGudangs->pluck("gudang_id")->toArray()), "{{ $item->signature_path ?? "" }}")'>
+                                    onclick='closeAllActionDropdowns(); editUser({{ $item->id }}, "{{ addslashes($item->name) }}", "{{ addslashes($item->email) }}", "{{ $item->karyawan_id ?? "" }}", "{{ $item->role_cd }}", "{{ $item->gudang_id ?? "" }}", @json($item->assignedGudangs->pluck("gudang_id")->toArray()), "{{ $item->signature_path ?? "" }}", @json($item->assignedLinis->pluck("lini_id")->toArray()))'>
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     <span>Edit Akun Pengguna</span>
                                 </button>
@@ -300,6 +300,24 @@
                     </small>
                 </div>
 
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                        <span style="font-weight: 700; color: #0f172a;">🏭 Penugasan Lini Produksi (Opsional - Isolasi per Lini)</span>
+                        <span style="font-size: 0.75rem; color: #64748b; font-weight: normal;">* Kosongkan = akses semua lini</span>
+                    </label>
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; max-height: 160px; overflow-y: auto;">
+                        @foreach (($liniList ?? []) as $ln)
+                            <label style="display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; cursor: pointer; font-size: 0.8125rem; color: #1e293b; background: #ffffff; padding: 0.45rem 0.6rem; border-radius: 4px; border: 1px solid #e2e8f0;">
+                                <input type="checkbox" name="lini_ids[]" value="{{ $ln->lini_id }}" class="create-lini-checkbox" style="margin-top: 0.15rem;">
+                                <div>
+                                    <strong style="font-size: 0.8125rem; display: block; color: #0f172a;">{{ $ln->lini_nm }}</strong>
+                                    <span style="color: #64748b; font-size: 0.7rem;">Kode: {{ $ln->lini_cd }}</span>
+                                </div>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
                 {{-- Tanda Tangan & Cap Spesimen --}}
                 @include('master_data.user.partials.signature-picker', ['prefix' => 'create'])
             </div>
@@ -379,6 +397,25 @@
                     <small style="color: #64748b; font-size: 0.75rem; margin-top: 0.25rem; display: block;">
                         💡 <strong>Isolasi Data:</strong> Pengguna ini hanya akan melihat stok, dokumen penerimaan, dan pengeluaran pada perusahaan/cabang yang dicentang. Data entitas lain tidak akan tercampur dan tidak terlihat.
                     </small>
+                </div>
+
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                        <span style="font-weight: 700; color: #0f172a;">🏭 Penugasan Lini Produksi (Opsional - Isolasi per Lini)</span>
+                        <span style="font-size: 0.75rem; color: #64748b; font-weight: normal;">* Kosongkan = akses semua lini</span>
+                    </label>
+                    <input type="hidden" name="lini_ids[]" value="">
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; max-height: 160px; overflow-y: auto;">
+                        @foreach (($liniList ?? []) as $ln)
+                            <label style="display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; cursor: pointer; font-size: 0.8125rem; color: #1e293b; background: #ffffff; padding: 0.45rem 0.6rem; border-radius: 4px; border: 1px solid #e2e8f0;">
+                                <input type="checkbox" name="lini_ids[]" value="{{ $ln->lini_id }}" class="edit-lini-checkbox" id="edit_lini_{{ $ln->lini_id }}" style="margin-top: 0.15rem;">
+                                <div>
+                                    <strong style="font-size: 0.8125rem; display: block; color: #0f172a;">{{ $ln->lini_nm }}</strong>
+                                    <span style="color: #64748b; font-size: 0.7rem;">Kode: {{ $ln->lini_cd }}</span>
+                                </div>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
 
                 {{-- Tanda Tangan & Cap Spesimen --}}
@@ -738,7 +775,7 @@
         }
     }
 
-    function editUser(id, name, email, karyawanId, role, gudangId, assignedGudangIds, signaturePath) {
+    function editUser(id, name, email, karyawanId, role, gudangId, assignedGudangIds, signaturePath, assignedLiniIds) {
         document.getElementById('formEditUser').action = '{{ url("pengguna-sistem") }}/' + id;
         document.getElementById('edit_user_id').value = id;
         document.getElementById('edit_name').value = name;
@@ -767,6 +804,18 @@
 
         ids.forEach(function(gid) {
             var chk = document.getElementById('edit_gudang_' + gid);
+            if (chk) {
+                chk.checked = true;
+            }
+        });
+
+        // Reset dan centang checkbox lini produksi
+        document.querySelectorAll('.edit-lini-checkbox').forEach(function(chk) {
+            chk.checked = false;
+        });
+        var lIds = Array.isArray(assignedLiniIds) ? assignedLiniIds : [];
+        lIds.forEach(function(lid) {
+            var chk = document.getElementById('edit_lini_' + lid);
             if (chk) {
                 chk.checked = true;
             }

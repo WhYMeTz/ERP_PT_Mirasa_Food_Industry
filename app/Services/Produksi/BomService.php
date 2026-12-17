@@ -5,7 +5,6 @@ namespace App\Services\Produksi;
 use App\Models\Produksi\MstBomDtl;
 use App\Models\Produksi\MstBomHdr;
 use App\Services\Common\CodeGeneratorService;
-use App\Models\Gudang\DatPakaiDtl;
 use App\Models\Gudang\DatStokBatch;
 use Carbon\Carbon;
 use Exception;
@@ -46,7 +45,7 @@ class BomService
      */
     public function getAllActive(): Collection
     {
-        return MstBomHdr::with('barangJadi')->active()->orderBy('bom_nm')->get();
+        return MstBomHdr::with('barangJadi.jenisBarang')->active()->orderBy('bom_nm')->get();
     }
 
     /**
@@ -54,7 +53,7 @@ class BomService
      */
     public function getById(int $id): MstBomHdr
     {
-        return MstBomHdr::with(['barangJadi.satuanDasar', 'details.barangMentah.satuanDasar'])->where('bom_id', $id)->firstOrFail();
+        return MstBomHdr::with(['barangJadi.satuanDasar', 'barangJadi.jenisBarang', 'details.barangMentah.satuanDasar'])->where('bom_id', $id)->firstOrFail();
     }
 
     /**
@@ -218,6 +217,7 @@ class BomService
         }
 
         $rasio = $targetQty / (float) $bom->batch_ukuran_qty;
+        $today = Carbon::today()->toDateString();
         $allocatedItems = [];
         $peringatanList = [];
 
@@ -231,42 +231,27 @@ class BomService
             $kebutuhanTotal = (float) $dtl->kebutuhan_qty * $rasio;
             $satuanNm = $barang->satuanDasar?->satuan_nm ?? 'Unit';
 
-            // Ambil seluruh batch aktif yang tersedia di gudang tujuan, diurutkan FIFO (paling lama masuk)
+            // Ambil seluruh batch aktif RELEASED & belum kedaluwarsa di gudang tujuan, diurutkan FEFO/FIFO
             $availableBatches = DatStokBatch::where('gudang_id', $gudangId)
                 ->where('barang_id', $barangId)
                 ->where('sisa_qty', '>', 0)
                 ->where('deleted_st', false)
+                ->whereRaw("UPPER(COALESCE(status_batch, 'RELEASED')) = 'RELEASED'")
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('expired_tgl')
+                      ->orWhere('expired_tgl', '>=', $today);
+                })
+                ->orderByRaw('expired_tgl ASC NULLS LAST')
                 ->orderBy('created_at', 'asc')
                 ->orderBy('stok_id', 'asc')
                 ->get();
 
-            // Ambil alokasi draft dokumen pemakaian lain yang belum diposting (anti-tabrakan draft)
-            $draftAllocations = DatPakaiDtl::where('barang_id', $barangId)
-                ->whereHas('header', function ($q) use ($gudangId, $excludePakaiId) {
-                    $q->where('gudang_id', $gudangId)
-                      ->where('status_st', 'DRAFT')
-                      ->where('deleted_st', false);
-                    if ($excludePakaiId > 0) {
-                        $q->where('pakai_id', '!=', $excludePakaiId);
-                    }
-                })
-                ->with('header:pakai_id,pakai_no')
-                ->get()
-                ->groupBy(function ($d) {
-                    return trim($d->batch_no) . '_' . strtoupper(trim($d->grade_cd ?: 'A'));
-                });
-
-            // Format semua opsi batch untuk dimasukkan ke dropdown baris (agar user tetap bisa ganti manual jika mau)
+            // Format semua opsi batch untuk dimasukkan ke dropdown baris (PemakaianService::store sudah memotong sisa_qty saat DRAFT)
             $firstAvailableFound = false;
-            $allBatchOptions = $availableBatches->values()->map(function ($b) use ($draftAllocations, &$firstAvailableFound) {
+            $allBatchOptions = $availableBatches->values()->map(function ($b) use (&$firstAvailableFound) {
                 $gradeCd = strtoupper(trim($b->grade_cd ?: 'A'));
-                $lookupKey = trim($b->batch_no) . '_' . $gradeCd;
-                $group = $draftAllocations->get($lookupKey);
-
                 $sisaFisik = (float) $b->sisa_qty;
-                $draftQty = $group ? (float) $group->sum('qty_keluar') : 0.0;
-                $draftDocNos = $group ? $group->pluck('header.pakai_no')->unique()->filter()->values()->toArray() : [];
-                $sisaBebas = max(0.0, round($sisaFisik - $draftQty, 4));
+                $sisaBebas = max(0.0, round($sisaFisik, 4));
                 $isFullyBooked = $sisaBebas <= 0.0001;
 
                 $isFifoTop = false;
@@ -276,18 +261,18 @@ class BomService
                 }
 
                 $b->sisa_bebas = $sisaBebas;
-                $b->draft_qty = $draftQty;
-                $b->draft_doc_nos = $draftDocNos;
+                $b->draft_qty = 0.0;
+                $b->draft_doc_nos = [];
 
                 return [
                     'stok_id'        => $b->stok_id,
                     'batch_no'       => $b->batch_no,
                     'grade_cd'       => $gradeCd,
                     'sisa_qty'       => $sisaFisik,
-                    'draft_qty'      => $draftQty,
-                    'draft_doc_nos'  => $draftDocNos,
+                    'draft_qty'      => 0.0,
+                    'draft_doc_nos'  => [],
                     'sisa_bebas'     => $sisaBebas,
-                    'is_committed'   => $draftQty > 0,
+                    'is_committed'   => false,
                     'is_fully_booked'=> $isFullyBooked,
                     'harga_satuan'   => (float) $b->harga_satuan,
                     'expired_tgl'    => $b->expired_tgl ? Carbon::parse($b->expired_tgl)->format('d/m/Y') : null,
@@ -446,6 +431,11 @@ class BomService
                     ->where('barang_id', $bId)
                     ->where('sisa_qty', '>', 0)
                     ->where('deleted_st', false)
+                    ->whereRaw("UPPER(COALESCE(status_batch, 'RELEASED')) = 'RELEASED'")
+                    ->where(function ($q) use ($today) {
+                        $q->whereNull('expired_tgl')
+                          ->orWhere('expired_tgl', '>=', $today);
+                    })
                     ->where(function($q) use ($gradeFilter) {
                         $q->whereNull('grade_cd')
                           ->orWhere('grade_cd', '!=', $gradeFilter);

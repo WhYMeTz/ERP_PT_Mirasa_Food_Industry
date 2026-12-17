@@ -9,6 +9,7 @@ use App\Models\MasterData\MstBarang;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Produksi\BomService;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -47,10 +48,11 @@ class BomController extends Controller
         // Barang output/target jadi (FG & WIP)
         $barangJadiList = MstBarang::active()
             ->with(['satuanDasar', 'jenisBarang'])
-            ->whereHas('jenisBarang', function ($q) {
-                $q->whereIn('jenis_barang_cd', ['FG', 'WIP', 'JUAL']);
+            ->where(function ($q) {
+                $q->whereHas('jenisBarang', function ($jq) {
+                    $jq->whereIn('jenis_barang_cd', ['FG', 'WIP', 'JUAL']);
+                })->orWhereDoesntHave('jenisBarang');
             })
-            ->orWhereDoesntHave('jenisBarang')
             ->orderBy('barang_nm')
             ->get();
 
@@ -58,13 +60,22 @@ class BomController extends Controller
             $barangJadiList = MstBarang::active()->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->get();
         }
 
-        // Seluruh bahan baku / penolong (Mentah, Bumbu, Kemasan, dll)
+        // Seluruh bahan baku / penolong (Mentah, Bumbu, Kemasan, WIP, dll) - kecualikan FG
         $bahanBakuList = MstBarang::active()
             ->with(['satuanDasar', 'jenisBarang'])
+            ->where(function ($q) {
+                $q->whereDoesntHave('jenisBarang')
+                  ->orWhereHas('jenisBarang', function ($jq) {
+                      $jq->where('jenis_barang_cd', '!=', 'FG');
+                  });
+            })
             ->orderBy('barang_nm')
             ->get();
 
-        return view('master_data.resep.create', compact('autoNo', 'barangJadiList', 'bahanBakuList'));
+        $categoryCounts = $this->enrichBahanBakuCategories($bahanBakuList);
+        $targetTypeCounts = $this->enrichBarangJadiTypes($barangJadiList);
+
+        return view('master_data.resep.create', compact('autoNo', 'barangJadiList', 'bahanBakuList', 'categoryCounts', 'targetTypeCounts'));
     }
 
     /**
@@ -87,11 +98,47 @@ class BomController extends Controller
     /**
      * Tampilan detail satu formula resep BOM.
      */
-    public function show(int $id): View
+    public function show(int $id): View|JsonResponse
     {
         abort_if(!auth()->user()?->canAccessResep(), 403, 'Anda tidak memiliki hak akses untuk melihat formula resep.');
 
         $bom = $this->bomService->getById($id);
+
+        if (request()->wantsJson() || request()->ajax()) {
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    'bom_id'           => $bom->bom_id,
+                    'bom_no'           => $bom->bom_no,
+                    'bom_nm'           => $bom->bom_nm,
+                    'batch_ukuran_qty' => (float) $bom->batch_ukuran_qty,
+                    'catatan_txt'      => $bom->catatan_txt,
+                    'created_at_fmt'   => $bom->created_at ? $bom->created_at->format('d/m/Y H:i') : '-',
+                    'updated_at_fmt'   => $bom->updated_at ? $bom->updated_at->format('d/m/Y H:i') : '-',
+                    'show_url'         => route('master.resep.show', $bom->bom_id),
+                    'edit_url'         => route('master.resep.edit', $bom->bom_id),
+                    'barang_jadi'      => [
+                        'barang_id'       => $bom->barangJadi?->barang_id,
+                        'barang_cd'       => $bom->barangJadi?->barang_cd ?? '-',
+                        'barang_nm'       => $bom->barangJadi?->barang_nm ?? 'Produk Tidak Ditemukan',
+                        'satuan_nm'       => $bom->barangJadi?->satuanDasar?->satuan_nm ?? 'Unit',
+                        'jenis_barang_cd' => $bom->barangJadi?->jenisBarang?->jenis_barang_cd ?? '-',
+                        'jenis_barang_nm' => $bom->barangJadi?->jenisBarang?->jenis_barang_nm ?? '-',
+                    ],
+                    'details' => $bom->details->values()->map(function ($dtl, $idx) {
+                        return [
+                            'no'               => $idx + 1,
+                            'barang_mentah_id' => $dtl->barang_mentah_id,
+                            'barang_cd'        => $dtl->barangMentah?->barang_cd ?? '-',
+                            'barang_nm'        => $dtl->barangMentah?->barang_nm ?? 'Bahan Tidak Ditemukan',
+                            'satuan_nm'        => $dtl->barangMentah?->satuanDasar?->satuan_nm ?? 'Unit',
+                            'kebutuhan_qty'    => (float) $dtl->kebutuhan_qty,
+                            'catatan_txt'      => $dtl->catatan_txt ?? '-',
+                        ];
+                    }),
+                ],
+            ]);
+        }
 
         return view('master_data.resep.show', compact('bom'));
     }
@@ -104,18 +151,45 @@ class BomController extends Controller
         abort_if(!auth()->user()?->canEditMasterResep(), 403, 'Anda tidak memiliki hak akses untuk mengedit formula resep.');
 
         $bom = $this->bomService->getById($id);
+        $existingTargetId = $bom->barang_jadi_id;
 
         $barangJadiList = MstBarang::active()
             ->with(['satuanDasar', 'jenisBarang'])
+            ->where(function ($q) use ($existingTargetId) {
+                $q->whereHas('jenisBarang', function ($jq) {
+                    $jq->whereIn('jenis_barang_cd', ['FG', 'WIP', 'JUAL']);
+                })->orWhereDoesntHave('jenisBarang');
+                if ($existingTargetId) {
+                    $q->orWhere('barang_id', $existingTargetId);
+                }
+            })
             ->orderBy('barang_nm')
             ->get();
+
+        if ($barangJadiList->isEmpty()) {
+            $barangJadiList = MstBarang::active()->with(['satuanDasar', 'jenisBarang'])->orderBy('barang_nm')->get();
+        }
+
+        $existingComponentIds = $bom->details->pluck('barang_mentah_id')->filter()->unique()->values()->all();
 
         $bahanBakuList = MstBarang::active()
             ->with(['satuanDasar', 'jenisBarang'])
+            ->where(function ($q) use ($existingComponentIds) {
+                $q->whereDoesntHave('jenisBarang')
+                  ->orWhereHas('jenisBarang', function ($jq) {
+                      $jq->where('jenis_barang_cd', '!=', 'FG');
+                  });
+                if (!empty($existingComponentIds)) {
+                    $q->orWhereIn('barang_id', $existingComponentIds);
+                }
+            })
             ->orderBy('barang_nm')
             ->get();
 
-        return view('master_data.resep.edit', compact('bom', 'barangJadiList', 'bahanBakuList'));
+        $categoryCounts = $this->enrichBahanBakuCategories($bahanBakuList);
+        $targetTypeCounts = $this->enrichBarangJadiTypes($barangJadiList);
+
+        return view('master_data.resep.edit', compact('bom', 'barangJadiList', 'bahanBakuList', 'categoryCounts', 'targetTypeCounts'));
     }
 
     /**
@@ -150,5 +224,96 @@ class BomController extends Controller
         } catch (Exception $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Klasifikasikan bahan komposisi BOM ke kategori filter standar.
+     */
+    protected function classifyMaterialCategory(MstBarang $barang): string
+    {
+        $catCd = strtoupper(trim((string) ($barang->jenisBarang?->jenis_barang_cd ?? '')));
+        $name = (string) ($barang->barang_nm ?? '');
+
+        if ($catCd === 'WIP') {
+            return 'WIP';
+        }
+
+        if (in_array($catCd, ['RAW', 'BB'], true)) {
+            return 'BAHAN_BAKU';
+        }
+
+        $isPack = $catCd === 'PACK'
+            || ($catCd === 'BP' && preg_match('/(PLASTIK|KARTON|ROLL|LAKBAN|SARUNG|RAFIA|KEMAS|BOX|KARUNG)/i', $name));
+
+        if ($isPack) {
+            return 'KEMASAN';
+        }
+
+        if (in_array($catCd, ['SUPP', 'BUMBU', 'BP'], true)) {
+            return 'BAHAN_PENOLONG';
+        }
+
+        return 'LAINNYA';
+    }
+
+    /**
+     * Tambahkan atribut jenis_barang_cd dan kategori_filter ke koleksi bahan baku
+     * serta hitung jumlah item per kategori untuk filter pill.
+     */
+    protected function enrichBahanBakuCategories($bahanBakuList): array
+    {
+        $counts = [
+            'ALL'            => 0,
+            'BAHAN_BAKU'     => 0,
+            'BAHAN_PENOLONG' => 0,
+            'KEMASAN'        => 0,
+            'WIP'            => 0,
+        ];
+
+        foreach ($bahanBakuList as $barang) {
+            $jenisCd = strtoupper(trim((string) ($barang->jenisBarang?->jenis_barang_cd ?? '')));
+            $kategori = $this->classifyMaterialCategory($barang);
+
+            $barang->setAttribute('jenis_barang_cd', $jenisCd);
+            $barang->setAttribute('kategori_filter', $kategori);
+
+            $counts['ALL']++;
+            if (isset($counts[$kategori])) {
+                $counts[$kategori]++;
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Klasifikasikan tipe target produk jadi (FG / WIP / LAINNYA) dan hitung jumlahnya.
+     */
+    protected function enrichBarangJadiTypes($barangJadiList): array
+    {
+        $counts = [
+            'ALL' => 0,
+            'FG'  => 0,
+            'WIP' => 0,
+        ];
+
+        foreach ($barangJadiList as $barang) {
+            $jenisCd = strtoupper(trim((string) ($barang->jenisBarang?->jenis_barang_cd ?? '')));
+            $targetType = match ($jenisCd) {
+                'FG'    => 'FG',
+                'WIP'   => 'WIP',
+                default => 'LAINNYA',
+            };
+
+            $barang->setAttribute('jenis_barang_cd', $jenisCd);
+            $barang->setAttribute('target_type', $targetType);
+
+            $counts['ALL']++;
+            if (isset($counts[$targetType])) {
+                $counts[$targetType]++;
+            }
+        }
+
+        return $counts;
     }
 }

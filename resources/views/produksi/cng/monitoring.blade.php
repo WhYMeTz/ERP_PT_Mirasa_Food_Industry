@@ -158,57 +158,12 @@
     </div>
 </div>
 
-@if(($pabrikFilter ?? 'ALL') !== 'ALL')
-    {{-- SUB-TAB NAVIGASI MODUL GAS (STANDAR ENTERPRISE UNDERLINE TABS) --}}
-    <div class="cng-tab-switcher-wrap no-print">
-        <button type="button" 
-                class="cng-tab-btn {{ $activeTab === 'rangkuman' ? 'active' : '' }}" 
-                data-tab="rangkuman" 
-                onclick="switchCngTab('rangkuman')">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Rangkuman Pemakaian Harian</span>
-        </button>
-
-        <button type="button" 
-                class="cng-tab-btn {{ $activeTab === 'harian' ? 'active' : '' }}" 
-                data-tab="harian" 
-                onclick="switchCngTab('harian')">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-            <span>Penyesuaian Gas Harian &amp; Balancing</span>
-        </button>
-
-        <button type="button" 
-                class="cng-tab-btn {{ $activeTab === 'bulanan' ? 'active' : '' }}" 
-                data-tab="bulanan" 
-                onclick="switchCngTab('bulanan')">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Rekonsiliasi Faktur Bulanan</span>
-        </button>
-    </div>
-
-    {{-- TAB PANE 1: RANGKUMAN HARIAN (READ-ONLY CLEAN TABLE) --}}
-    <div class="cng-tab-pane {{ $activeTab === 'rangkuman' ? 'active' : '' }}" id="pane_rangkuman">
-        @include('produksi.cng.partials.tab-rangkuman')
-    </div>
-
-    {{-- TAB PANE 2: PENYESUAIAN HARIAN & BALANCING --}}
-    <div class="cng-tab-pane {{ $activeTab === 'harian' ? 'active' : '' }}" id="pane_harian">
-        @include('produksi.cng.partials.tab-adjust-harian')
-    </div>
-
-    {{-- TAB PANE 3: REKONSILIASI BULANAN FAKTUR TOTAL --}}
-    <div class="cng-tab-pane {{ $activeTab === 'bulanan' ? 'active' : '' }}" id="pane_bulanan">
-        @include('produksi.cng.partials.tab-adjust-bulanan')
-    </div>
-@else
-    {{-- JIKA SEMUA LOKASI: LANGSUNG TAMPILKAN TABEL RANGKUMAN BULANAN (READ-ONLY) TANPA TAB BERLAPIS --}}
-    <div class="cng-tab-pane active" id="pane_rangkuman" style="display: block;">
-        @include('produksi.cng.partials.tab-rangkuman')
-    </div>
-@endif
+{{-- LANGSUNG TAMPILKAN TABEL RANGKUMAN PEMAKAIAN HARIAN --}}
+<div class="cng-tab-pane active" id="pane_rangkuman" style="display: block;">
+    @include('produksi.cng.partials.tab-rangkuman')
+</div>
 @endsection
 
 @push('scripts')
     <script src="{{ asset('js/produksi/cng/cng-monitoring.js') }}?v={{ filemtime(public_path('js/produksi/cng/cng-monitoring.js')) }}"></script>
-    <script src="{{ asset('js/produksi/produksi-adjust-cng-harian.js') }}?v={{ filemtime(public_path('js/produksi/produksi-adjust-cng-harian.js')) }}"></script>
 @endpush

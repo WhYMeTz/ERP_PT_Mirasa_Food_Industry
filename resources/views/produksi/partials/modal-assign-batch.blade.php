@@ -8,7 +8,7 @@
         {{-- Header Modal --}}
         <div style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center; gap: 0.6rem;">
-                <div style="width: 34px; height: 34px; border-radius: 6px; background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; display: flex; align-items: center; justify-content: center;">
+                <div style="width: 34px; height: 34px; border-radius: 6px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
                 <div>
@@ -34,7 +34,7 @@
                         <span id="assignProductCd" style="font-size: 0.75rem; color: #64748b; font-family: monospace;">-</span>
                     </div>
                     <div style="text-align: right;">
-                        <span id="assignProductBadge" style="display: inline-block; font-weight: 700; color: #0284c7; font-size: 0.825rem; background: #e0f2fe; border: 1px solid #bae6fd; padding: 0.25rem 0.6rem; border-radius: 5px;">-</span>
+                        <span id="assignProductBadge" style="display: inline-block; font-weight: 700; color: #0f172a; font-size: 0.825rem; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.25rem 0.6rem; border-radius: 5px;">-</span>
                     </div>
                 </div>
 
@@ -88,7 +88,7 @@
                             <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
                                 Jumlah Karton Box
                             </label>
-                            <input type="text" id="assign_qty_karton_display" class="form-control" readonly style="background: #f8fafc; font-weight: 800; color: #0284c7;">
+                            <input type="text" id="assign_qty_karton_display" class="form-control" readonly style="background: #f8fafc; font-weight: 800; color: #0f172a;">
                             <input type="hidden" name="qty_karton" id="assign_qty_karton" value="0">
                         </div>
 
@@ -123,7 +123,7 @@
                 <button type="button" onclick="closeModalAssignBatch()" class="btn btn-secondary" style="font-weight: 600; font-size: 0.825rem; padding: 0.45rem 1rem;">
                     Batal
                 </button>
-                <button type="submit" id="btnSubmitAssignBatch" class="btn btn-primary" style="background: #0284c7; border-color: #0284c7; font-weight: 700; font-size: 0.825rem; padding: 0.45rem 1.15rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                <button type="submit" id="btnSubmitAssignBatch" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; font-size: 0.825rem; padding: 0.45rem 1.15rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     <span>Simpan Nomor Batch</span>
                 </button>

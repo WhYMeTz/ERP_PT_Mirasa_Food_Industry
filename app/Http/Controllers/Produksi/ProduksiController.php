@@ -261,6 +261,20 @@ class ProduksiController extends Controller
             $lini = $request->input('lini');
             $data = $this->produksiService->getLaborDataFromKaryawan($tgl, $lini);
 
+            if ($request->filled('pack_id') && str_contains(strtoupper((string) $lini), 'PACK')) {
+                $packHeader = \App\Models\Produksi\DatPackagingHdr::with('gudang')
+                    ->find((int) $request->input('pack_id'));
+                if ($packHeader) {
+                    $alloc = app(\App\Services\Produksi\PackagingService::class)
+                        ->calculateDailyPackingLaborAllocation($packHeader, $data);
+                    $data['labor_allocation'] = $alloc;
+                    if ($alloc['is_synced']) {
+                        $data['tk_langsung_nilai'] = $alloc['allocated_wage'];
+                        $data['tk_total_nilai'] = $alloc['allocated_wage'];
+                    }
+                }
+            }
+
             return response()->json([
                 'status' => 'success',
                 'data'   => $data,
@@ -1764,6 +1778,7 @@ class ProduksiController extends Controller
         $validated = $request->validate([
             'aksi'            => 'nullable|in:VERIFIED,PENDING',
             'qty_terima'      => 'nullable|numeric|min:0',
+            'grade_cd'        => 'nullable|in:RILIS,KW2,AFKIR',
             'catatan'         => 'nullable|string|max:500',
             'terbitkan_batch' => 'nullable|boolean',
             'batch_tgl'       => 'nullable|date',
@@ -1808,6 +1823,7 @@ class ProduksiController extends Controller
             'exp_date'           => 'nullable|date',
             'items'              => 'nullable|array',
             'items.*.qty_terima' => 'nullable|numeric|min:0',
+            'items.*.grade_cd'   => 'nullable|in:RILIS,KW2,AFKIR',
         ]);
 
         try {

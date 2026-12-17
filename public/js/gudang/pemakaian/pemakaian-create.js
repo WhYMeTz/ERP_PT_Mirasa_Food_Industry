@@ -875,7 +875,9 @@
         if (elPabrik) {
             elPabrik.value = pabrik;
         }
-        if (opt && opt.value && pabrik !== prevPabrik && typeof window.onLokasiPabrikChanged === 'function') {
+        const curPakaiNo = (document.getElementById('pakai_no')?.value || '').toUpperCase();
+        const needsCodeSync = opt && opt.value && (pabrik !== prevPabrik || !curPakaiNo.includes('/BPPB/' + pabrik.toUpperCase() + '/'));
+        if (needsCodeSync && typeof window.onLokasiPabrikChanged === 'function') {
             window.onLokasiPabrikChanged(pabrik);
         }
         updateSidebarInfo();
@@ -3738,13 +3740,14 @@
 
     function parsePakaiNoParts(val) {
         if (!val) return null;
-        const match = val.trim().match(/^(\d+)\/BPPB\/MFI\/(\d{1,2})\/(\d{2,4})$/i);
+        const match = val.trim().match(/^(\d+)\/BPPB\/([A-Z0-9_-]+)\/(\d{1,2})\/(\d{2,4})$/i);
         if (match) {
-            const rawYear = match[3];
+            const rawYear = match[4];
             const year2 = rawYear.length === 4 ? rawYear.slice(-2) : rawYear.padStart(2, '0');
             return {
                 seq: match[1],
-                month: match[2].padStart(2, '0'),
+                entity: match[2].toUpperCase(),
+                month: match[3].padStart(2, '0'),
                 year: year2,
             };
         }

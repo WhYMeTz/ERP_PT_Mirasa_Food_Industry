@@ -55,6 +55,12 @@ class UpdateBarangRequest extends FormRequest
                 'max:30',
                 'in:FCC_NON_BUMBU,EKSPOR,WIP_BERBUMBU,WIP_TAWAR,WIP_HOLD,WIP_AFKIR',
             ],
+            'sirkular_role' => [
+                'nullable',
+                'string',
+                'max:30',
+                'in:KARTON_BARU,KARTON_BEKAS,KARTON_RUSAK',
+            ],
             'satuan_dasar_id' => [
                 'required',
                 'integer',

@@ -131,11 +131,11 @@ class KemasanSirkularService
                 throw new Exception("Rincian kemasan yang diterima tidak boleh kosong.");
             }
 
-            // SKU Default Kemasan Sirkular IFM
-            $defaultBarangAsal = MstBarang::where('barang_cd', 'KIF00G-BP1')->first();
-            $defaultBarangMulus = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
-            $defaultBarangBmg = MstBarang::where('barang_cd', 'KIF00G-BMG')->first();
-            $defaultBarangRusak = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->first();
+            // SKU Kemasan Sirkular IFM dari Master Barang (berdasarkan peran sirkular)
+            $defaultBarangAsal = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
+            $defaultBarangMulus = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+            $defaultBarangBmg = MstBarang::active()->where('barang_cd', 'KIF00G-BMG')->first() ?? $defaultBarangMulus;
+            $defaultBarangRusak = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
 
             $header = DatKemasanSirkularHdr::create([
                 'sirkular_no'              => $sirkularNo,

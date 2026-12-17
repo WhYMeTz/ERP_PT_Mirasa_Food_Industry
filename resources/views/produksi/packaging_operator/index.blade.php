@@ -31,8 +31,6 @@
             if ($ph) {
                 if ($ph->status_cd === 'VOID') {
                     $badge = ['bg' => '#fef2f2', 'color' => '#dc2626', 'border' => '#fecaca', 'icon' => '✕', 'label' => 'VOID'];
-                } elseif ($ph->isRevisi()) {
-                    $badge = ['bg' => '#fef3c7', 'color' => '#b45309', 'border' => '#fde68a', 'icon' => '!', 'label' => 'Perlu Cek Ulang'];
                 } elseif ($ph->isPendingVerif()) {
                     $badge = ['bg' => '#eff6ff', 'color' => '#1d4ed8', 'border' => '#bfdbfe', 'icon' => '', 'label' => 'Menunggu Verif Gudang'];
                 } else {

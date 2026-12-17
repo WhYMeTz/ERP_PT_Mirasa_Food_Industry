@@ -802,7 +802,8 @@
                         <th style="width: 45px; text-align: center; white-space: nowrap;">No</th>
                         <th style="width: 135px; white-space: nowrap;">Kategori Output</th>
                         <th style="white-space: nowrap;">Kode &amp; Nama Barang WIP / Olahan</th>
-                        <th style="width: 125px; text-align: center; white-space: nowrap;">Batch Varian</th>
+                        <th style="width: 85px; text-align: center; white-space: nowrap;">Grade</th>
+                        <th style="min-width: 170px; text-align: center; white-space: nowrap;">Batch Varian</th>
                         <th style="width: 115px; text-align: right; white-space: nowrap;">Qty Kemasan</th>
                         <th style="width: 135px; text-align: right; white-space: nowrap;">Berat Bersih (Kg)</th>
                         <th class="no-print" style="width: 125px; text-align: right; white-space: nowrap;">Terima Gudang</th>
@@ -889,14 +890,30 @@
                                     @endif
                                 </div>
                             </td>
+                            <td style="text-align: center;">
+                                @php
+                                    $outGradeBadge = strtoupper(trim((string) ($out->grade_cd ?: 'RILIS')));
+                                    if ($outGradeBadge === 'KW1') $outGradeBadge = 'RILIS';
+                                    $outGradeCss = $outGradeBadge === 'AFKIR'
+                                        ? 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;'
+                                        : ($outGradeBadge === 'KW2'
+                                            ? 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;'
+                                            : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;');
+                                    $outGradeTxt = $outGradeBadge === 'KW2' ? 'KW 2' : $outGradeBadge;
+                                @endphp
+                                <span style="display: inline-block; font-size: 0.7rem; padding: 0.12rem 0.48rem; border-radius: 4px; font-weight: 700; white-space: nowrap; {{ $outGradeCss }}">{{ $outGradeTxt }}</span>
+                            </td>
                             <td class="cell-batch" style="font-family: monospace; font-weight: 600; text-align: center;">
+                                @php
+                                    $isKartonBox = in_array(strtoupper($satuanTampil), ['BOX', 'KARTON', 'CTN', 'DOS', 'DUS']);
+                                    $isIfmOut = str_contains($bCd, 'FCC') || str_contains($bCd, 'IFM') || str_contains($bNm, 'IFM');
+                                    $konvIfm = (float) ($out->barang?->konversi_qty ?? 0);
+                                    $qtyTampilNum = $isKartonBox
+                                        ? (float) $out->qty_hasil
+                                        : (($isIfmOut && $konvIfm > 1) ? round((float) $out->qty_kg / $konvIfm) : (float) $out->qty_kg);
+                                    $bentukItem = ($isKartonBox || $isIfmOut) ? 'karton' : 'curah';
+                                @endphp
                                 @if(in_array($out->batch_no, ['BELUM TERBIT', 'PENDING']))
-                                    @php
-                                        $isKartonBox = in_array(strtoupper($satuanTampil), ['BOX', 'KARTON', 'CTN', 'DOS', 'DUS']);
-                                        $isIfmOut = (str_contains($bCd, 'FCC') || str_contains($bCd, 'IFM') || str_contains($bNm, 'IFM')) && $isKartonBox;
-                                        $qtyTampilNum = $isKartonBox ? (float)$out->qty_hasil : (float)$out->qty_kg;
-                                        $bentukItem = $isKartonBox ? 'karton' : 'curah';
-                                    @endphp
                                     @if(Auth::user()?->canCreateProduksi())
                                         <button type="button" 
                                             onclick="openModalAssignBatchItem({{ $out->output_id }}, '{{ addslashes($out->barang?->barang_nm ?? '') }}', '{{ $out->barang?->barang_cd ?? '' }}', '{{ $satuanTampil }}', {{ $qtyTampilNum }}, {{ $isIfmOut ? 'true' : 'false' }}, '{{ $bentukItem }}')" 
@@ -913,7 +930,18 @@
                                         <span style="display: inline-block; padding: 0.18rem 0.5rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 4px; font-size: 0.725rem; font-weight: 700;">BELUM TERBIT</span>
                                     @endif
                                 @else
-                                    <span style="color: #475569;">{{ $out->batch_no ?: '-' }}</span>
+                                    <div style="display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; white-space: nowrap;">
+                                        <span style="color: #475569;">{{ $out->batch_no ?: '-' }}</span>
+                                        @if(Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi())
+                                            <button type="button"
+                                                onclick="openModalAssignBatchItem({{ $out->output_id }}, '{{ addslashes($out->barang?->barang_nm ?? '') }}', '{{ $out->barang?->barang_cd ?? '' }}', '{{ $satuanTampil }}', {{ $qtyTampilNum }}, {{ $isIfmOut ? 'true' : 'false' }}, '{{ $bentukItem }}')"
+                                                class="no-print"
+                                                style="display: inline-flex; align-items: center; justify-content: center; padding: 0.14rem 0.3rem; background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; flex-shrink: 0;"
+                                                title="Edit nomor batch">
+                                                <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                            </button>
+                                        @endif
+                                    </div>
                                 @endif
                             </td>
                             <td style="text-align: right; font-weight: 600; color: #334155;">
@@ -964,7 +992,7 @@
                                     @if(Auth::user()?->canVerifyProduksi())
                                         <div style="margin-top: 0.35rem;">
                                             <button type="button"
-                                                onclick="openModalVerifWipItem({{ $out->output_id }}, {{ json_encode($out->barang?->barang_nm ?? '-') }}, {{ $qtySetorItem }}, '{{ $satuanTampil }}', '{{ $vStatus }}')"
+                                                onclick="openModalVerifWipItem({{ $out->output_id }}, {{ json_encode($out->barang?->barang_nm ?? '-') }}, {{ $qtySetorItem }}, '{{ $satuanTampil }}', '{{ $vStatus }}', '{{ $outGradeBadge }}')"
                                                 style="padding: 0.28rem 0.65rem; font-size: 0.76rem; font-weight: 700; background: #0f172a; color: #fff; border: none; border-radius: 4px; cursor: pointer;">
                                                 Verifikasi / Koreksi
                                             </button>
@@ -975,7 +1003,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" style="text-align: center; padding: 2rem; color: #94a3b8;">
+                            <td colspan="11" style="text-align: center; padding: 2rem; color: #94a3b8;">
                                 Belum ada rincian output timbangan tersimpan.
                             </td>
                         </tr>
@@ -989,7 +1017,7 @@
                 @endphp
                 <tfoot style="background: #f8fafc; font-weight: 700; border-top: 2px solid #cbd5e1;">
                     <tr>
-                        <td colspan="5" style="padding: 0.75rem 1rem; text-align: right; font-size: 0.78rem; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">
+                        <td colspan="6" style="padding: 0.75rem 1rem; text-align: right; font-size: 0.78rem; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">
                             TOTAL AKUMULASI OUTPUT:
                         </td>
                         <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.95rem; font-variant-numeric: tabular-nums; white-space: nowrap;">
@@ -1073,8 +1101,18 @@
                     </div>
                 </div>
                 <div>
-                    <label for="verifItemCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Timbangan (Opsional)</label>
-                    <textarea name="catatan" id="verifItemCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan aktual berko kurang 2 kg"></textarea>
+                    <label for="verifItemGrade" style="display: block; font-size: 0.75rem; font-weight: 600; color: #0f172a; margin-bottom: 0.25rem;">Grade Penerimaan Gudang</label>
+                    <select name="grade_cd" id="verifItemGrade" class="form-control" style="font-weight: 700; font-size: 0.82rem;" onchange="onVerifItemGradeChange()">
+                        <option value="RILIS">RILIS (KW 1 / Normal)</option>
+                        <option value="KW2">KW 2 (Turun Mutu)</option>
+                        <option value="AFKIR">AFKIR (Reject)</option>
+                    </select>
+                    <div id="verifItemGradeNotice" style="display: none; margin-top: 0.25rem; font-size: 0.72rem; color: #b45309; font-weight: 600;"></div>
+                </div>
+                <div>
+                    <label for="verifItemCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Koreksi Grade <span id="verifItemCatatanReqLabel" style="color: #64748b;">(Opsional)</span></label>
+                    <textarea name="catatan" id="verifItemCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan aktual kurang 2 kg / Grade diturunkan ke KW 2 karena..."></textarea>
+                    <div id="verifItemCatatanErr" style="display: none; margin-top: 0.25rem; font-size: 0.74rem; color: #dc2626; font-weight: 600;"></div>
                 </div>
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;">
                     <input type="hidden" name="terbitkan_batch" value="0">
@@ -1187,8 +1225,9 @@
                         <thead>
                             <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; text-align: left;">
                                 <th style="padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.75rem;">Barang WIP</th>
-                                <th style="padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.75rem; text-align: right; width: 26%;">Qty Setor Produksi</th>
-                                <th style="padding: 0.55rem 0.75rem; font-weight: 700; font-size: 0.75rem; color: #0f172a; text-align: right; width: 32%;">Qty Terima Aktual Gudang</th>
+                                <th style="padding: 0.55rem 0.5rem; font-weight: 600; font-size: 0.75rem; width: 22%;">Grade</th>
+                                <th style="padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.75rem; text-align: right; width: 22%;">Qty Setor</th>
+                                <th style="padding: 0.55rem 0.75rem; font-weight: 700; font-size: 0.75rem; color: #0f172a; text-align: right; width: 28%;">Qty Terima Aktual</th>
                             </tr>
                         </thead>
                         <tbody id="verifSemuaTbody">
@@ -1196,10 +1235,19 @@
                                 @php
                                     $pvQty = $pv->qty_hasil > 0 ? (float) $pv->qty_hasil : (float) $pv->qty_kg;
                                     $pvSat = strtoupper(trim($pv->satuan_cd ?: 'KG'));
+                                    $pvGrade = strtoupper(trim((string) ($pv->grade_cd ?: 'RILIS')));
+                                    if ($pvGrade === 'KW1') $pvGrade = 'RILIS';
                                 @endphp
                                 <tr style="border-bottom: 1px solid #f1f5f9;">
                                     <td style="padding: 0.5rem 0.75rem; color: #0f172a; font-weight: 600;">
                                         {{ $pv->barang?->barang_nm ?? '-' }}
+                                    </td>
+                                    <td style="padding: 0.5rem 0.5rem;">
+                                        <select name="items[{{ $pv->output_id }}][grade_cd]" data-orig-grade="{{ $pvGrade }}" onchange="onVerifSemuaGradeChange()" class="form-control verif-semua-grade-select" style="font-size: 0.74rem; font-weight: 700; padding: 0.28rem 0.35rem;">
+                                            <option value="RILIS" {{ $pvGrade === 'RILIS' ? 'selected' : '' }}>RILIS</option>
+                                            <option value="KW2" {{ $pvGrade === 'KW2' ? 'selected' : '' }}>KW 2</option>
+                                            <option value="AFKIR" {{ $pvGrade === 'AFKIR' ? 'selected' : '' }}>AFKIR</option>
+                                        </select>
                                     </td>
                                     <td style="padding: 0.5rem 0.75rem; text-align: right;">
                                         <input type="text" class="form-control" readonly value="{{ number_format($pvQty, fmod($pvQty, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $pvSat }}" style="background: #f8fafc; font-weight: 700; font-size: 0.8rem; text-align: right; padding: 0.3rem 0.5rem;">
@@ -1215,7 +1263,7 @@
                         </tbody>
                         <tfoot>
                             <tr style="background: #f8fafc; border-top: 1px solid #cbd5e1;">
-                                <td style="padding: 0.5rem 0.75rem; font-weight: 700; color: #475569; font-size: 0.76rem;">Total Masuk Stok</td>
+                                <td colspan="2" style="padding: 0.5rem 0.75rem; font-weight: 700; color: #475569; font-size: 0.76rem;">Total Masuk Stok</td>
                                 <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #64748b; font-variant-numeric: tabular-nums; font-size: 0.78rem;">{{ number_format($pendingTotalKg, 2, ',', '.') }} kg</td>
                                 <td id="verifSemuaTotalTerima" style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; font-size: 0.82rem;">{{ number_format($pendingTotalKg, 2, ',', '.') }} kg</td>
                             </tr>
@@ -1224,8 +1272,9 @@
                 </div>
 
                 <div>
-                    <label for="verifSemuaCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Timbangan (Opsional)</label>
-                    <textarea name="catatan" id="verifSemuaCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan fisik sesuai semua"></textarea>
+                    <label for="verifSemuaCatatan" style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Catatan Selisih / Koreksi Grade <span id="verifSemuaCatatanReqLabel" style="color: #64748b;">(Opsional)</span></label>
+                    <textarea name="catatan" id="verifSemuaCatatan" rows="2" class="form-control" placeholder="Contoh: Timbangan fisik sesuai semua / penyesuaian grade item..."></textarea>
+                    <div id="verifSemuaCatatanErr" style="display: none; margin-top: 0.25rem; font-size: 0.74rem; color: #dc2626; font-weight: 600;"></div>
                 </div>
 
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;">
@@ -1337,16 +1386,64 @@
             if (el) el.textContent = fmtIdNum(total, 2) + ' kg';
         }
 
-        function openModalVerifWipItem(outputId, nama, qtySetor, satuan, status) {
+        function onVerifItemGradeChange() {
+            const gradeSel = document.getElementById('verifItemGrade');
+            const notice = document.getElementById('verifItemGradeNotice');
+            const reqLbl = document.getElementById('verifItemCatatanReqLabel');
+            const errEl = document.getElementById('verifItemCatatanErr');
+            if (!gradeSel) return;
+            const orig = (gradeSel.dataset.origGrade || 'RILIS').toUpperCase();
+            const cur = (gradeSel.value || 'RILIS').toUpperCase();
+            if (errEl) errEl.style.display = 'none';
+            if (cur !== orig) {
+                if (notice) {
+                    notice.textContent = `Penyesuaian Grade (${orig} → ${cur}): wajib sertakan catatan untuk traceability.`;
+                    notice.style.display = 'block';
+                }
+                if (reqLbl) {
+                    reqLbl.textContent = '* (Wajib)';
+                    reqLbl.style.color = '#dc2626';
+                }
+            } else {
+                if (notice) notice.style.display = 'none';
+                if (reqLbl) {
+                    reqLbl.textContent = '(Opsional)';
+                    reqLbl.style.color = '#64748b';
+                }
+            }
+        }
+
+        function onVerifSemuaGradeChange() {
+            const selects = document.querySelectorAll('#verifSemuaTbody .verif-semua-grade-select');
+            const hasGradeChange = Array.from(selects).some(s => (s.value || 'RILIS').toUpperCase() !== (s.dataset.origGrade || 'RILIS').toUpperCase());
+            const reqLbl = document.getElementById('verifSemuaCatatanReqLabel');
+            const errEl = document.getElementById('verifSemuaCatatanErr');
+            if (errEl) errEl.style.display = 'none';
+            if (reqLbl) {
+                reqLbl.textContent = hasGradeChange ? '* (Wajib karena ada koreksi Grade)' : '(Opsional)';
+                reqLbl.style.color = hasGradeChange ? '#dc2626' : '#64748b';
+            }
+        }
+
+        function openModalVerifWipItem(outputId, nama, qtySetor, satuan, status, gradeCd) {
             const modal = document.getElementById('modalVerifWipItem');
             const form = document.getElementById('formVerifWipItem');
             const batchCb = document.getElementById('verifItemTerbitkanBatch');
+            const gradeSel = document.getElementById('verifItemGrade');
             form.action = "{{ url('produksi/' . $produksi->produksi_id . '/verifikasi-item') }}/" + outputId;
             document.getElementById('verifItemNama').textContent = nama;
             document.getElementById('verifItemSetor').value = qtySetor + ' ' + satuan;
             document.getElementById('verifItemTerima').value = qtySetor;
             document.getElementById('verifItemCatatan').value = '';
             document.getElementById('verifItemAksi').value = 'VERIFIED';
+
+            if (gradeSel) {
+                let g = String(gradeCd || 'RILIS').toUpperCase();
+                if (g === 'KW1') g = 'RILIS';
+                gradeSel.dataset.origGrade = g;
+                gradeSel.value = ['RILIS', 'KW2', 'AFKIR'].includes(g) ? g : 'RILIS';
+                onVerifItemGradeChange();
+            }
 
             if (batchCb) {
                 batchCb.checked = true;
@@ -1597,6 +1694,22 @@
         }
 
         function openConfirmVerifItem() {
+            const gradeSel = document.getElementById('verifItemGrade');
+            const catInput = document.getElementById('verifItemCatatan');
+            const errEl = document.getElementById('verifItemCatatanErr');
+            if (gradeSel) {
+                const origG = (gradeSel.dataset.origGrade || 'RILIS').toUpperCase();
+                const curG = (gradeSel.value || 'RILIS').toUpperCase();
+                if (curG !== origG && !(catInput?.value || '').trim()) {
+                    if (errEl) {
+                        errEl.textContent = `Catatan wajib diisi karena ada penyesuaian Grade (${origG} → ${curG}).`;
+                        errEl.style.display = 'block';
+                    }
+                    catInput?.focus();
+                    return;
+                }
+            }
+            if (errEl) errEl.style.display = 'none';
             const formStep = document.getElementById('verifItemFormStep');
             const confStep = document.getElementById('verifItemConfirmStep');
             const nama = document.getElementById('verifItemNama')?.textContent || '-';
@@ -1659,6 +1772,19 @@
             if (formSemua) {
                 formSemua.addEventListener('submit', function(e) {
                     e.preventDefault();
+                    const selects = document.querySelectorAll('#verifSemuaTbody .verif-semua-grade-select');
+                    const hasGradeChange = Array.from(selects).some(s => (s.value || 'RILIS').toUpperCase() !== (s.dataset.origGrade || 'RILIS').toUpperCase());
+                    const catEl = document.getElementById('verifSemuaCatatan');
+                    const errEl = document.getElementById('verifSemuaCatatanErr');
+                    if (hasGradeChange && !(catEl?.value || '').trim()) {
+                        if (errEl) {
+                            errEl.textContent = 'Catatan wajib diisi karena terdapat penyesuaian Grade pada item.';
+                            errEl.style.display = 'block';
+                        }
+                        catEl?.focus();
+                        return;
+                    }
+                    if (errEl) errEl.style.display = 'none';
                     submitVerifAjax(this, 'Memverifikasi Semua Item', closeModalVerifSemuaWip);
                 });
             }

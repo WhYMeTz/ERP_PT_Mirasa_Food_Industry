@@ -830,6 +830,7 @@
                             @php
                                 $produksiBadge = (Auth::user()->canAccessPemakaian() ? $sbCounts['spk_draft'] : 0)
                                     + (Auth::user()->canAccessProduksi() ? $sbCounts['wip_pending'] : 0)
+                                    + (Auth::user()->canAccessProduksi() ? ($sbCounts['kemas_operator_submitted'] ?? 0) : 0)
                                     + (Auth::user()->canAccessProduksi() && Auth::user()->canCreateProduksi() ? ($sbCounts['rework_pending'] ?? 0) : 0);
                                 $isProduksiActive = request()->routeIs(
                                     'gudang.pemakaian.*',
@@ -898,6 +899,9 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                                                         </svg>
                                                         <span class="sb-tree-label">Pengemasan Barang Jadi</span>
+                                                        @if (($sbCounts['kemas_operator_submitted'] ?? 0) > 0)
+                                                            <span class="sb-badge sb-badge-dark">{{ $sbCounts['kemas_operator_submitted'] }}</span>
+                                                        @endif
                                                     </a>
                                                 </li>
                                                 @if (Auth::user()->canCreateProduksi())

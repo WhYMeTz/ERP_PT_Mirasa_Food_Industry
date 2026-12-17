@@ -42,6 +42,7 @@ class ProduksiService
             ->whereYear('produksi_tgl', $year)
             ->whereMonth('produksi_tgl', $month)
             ->where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
             ->orderBy('produksi_tgl', 'asc')
             ->orderBy('shift_cd', 'asc')
             ->orderBy('created_at', 'asc')
@@ -705,7 +706,7 @@ class ProduksiService
                         'pabrik_nm'              => $spkEntityNm,
                         'shift_cd'               => $r->shift_cd ?? 'A',
                         'lini_produksi'          => $r->lini_produksi ?? 'Produksi Reguler',
-                        'lini_short'             => $isIfmFn($r) ? 'Lini IFM' : 'Lini Manual',
+                        'lini_short'             => trim((string) ($r->lini_produksi ?? '')) ?: 'Produksi Reguler',
                         'batch_wip_no'           => $r->batch_wip_no ?? '-',
                         'main_batches'           => $spkMainBatches,
                         'berko_batches'          => $spkBerkoBatches,
@@ -2282,12 +2283,10 @@ class ProduksiService
                     $pNmUpper = strtoupper($pBarang->barang_nm);
                     $pIsAfkir = str_contains($pCdUpper, 'AFK')
                         || str_contains($pNmUpper, 'AFKIR')
-                        || $pRawGrade === 'AFKIR'
-                        || $pMasterGrade === 'AFKIR'
-                        || str_contains($pNmUpper, 'BERKO')
+                        || str_contains($pCdUpper, 'RMH')
                         || str_contains($pNmUpper, 'REMAHAN')
-                        || str_contains($pNmUpper, 'LENGKET')
-                        || str_starts_with($pCdUpper, 'WIP-BRK');
+                        || $pRawGrade === 'AFKIR'
+                        || ($pRawGrade === '' && $pMasterGrade === 'AFKIR');
                     if (!$pIsAfkir) {
                         $nonAfkirTotalKg += $pFinalKg;
                     }
@@ -2360,19 +2359,19 @@ class ProduksiService
 
                     $isAfkir = str_contains(strtoupper($barang->barang_cd), 'AFK')
                         || str_contains(strtoupper($barang->barang_nm), 'AFKIR')
-                        || $rawGrade === 'AFKIR'
-                        || $masterGrade === 'AFKIR'
-                        || str_contains(strtoupper($barang->barang_nm), 'BERKO')
+                        || str_contains(strtoupper($barang->barang_cd), 'RMH')
                         || str_contains(strtoupper($barang->barang_nm), 'REMAHAN')
-                        || str_contains(strtoupper($barang->barang_nm), 'LENGKET')
-                        || str_starts_with(strtoupper($barang->barang_cd), 'WIP-BRK');
+                        || $rawGrade === 'AFKIR'
+                        || ($rawGrade === '' && $masterGrade === 'AFKIR');
 
                     $isKw2 = !$isHold && !$isAfkir && (
                         $rawGrade === 'KW2'
-                        || $masterGrade === 'KW2'
-                        || str_starts_with(strtoupper($barang->barang_cd), 'WIP-KW')
-                        || str_contains(strtoupper($barang->barang_nm), 'KW 2')
-                        || str_contains(strtoupper($barang->barang_nm), 'KW2')
+                        || ($rawGrade === '' && $masterGrade === 'KW2')
+                        || ($rawGrade === '' && (
+                            str_starts_with(strtoupper($barang->barang_cd), 'WIP-KW')
+                            || str_contains(strtoupper($barang->barang_nm), 'KW 2')
+                            || str_contains(strtoupper($barang->barang_nm), 'KW2')
+                        ))
                     );
 
                     $itemGradeCd = $isHold ? 'HOLD' : ($isAfkir ? 'AFKIR' : ($isKw2 ? 'KW2' : 'RILIS'));
@@ -2728,6 +2727,22 @@ class ProduksiService
                 $batchTglInput = !empty($payload['batch_tgl']) ? (string) $payload['batch_tgl'] : null;
                 $expDateInput = !empty($payload['exp_date']) ? (string) $payload['exp_date'] : null;
 
+                $origGrade = strtoupper(trim((string) ($detail->grade_cd ?: 'RILIS')));
+                if ($origGrade === 'KW1') $origGrade = 'RILIS';
+                $rawGrade = strtoupper(trim((string) ($payload['grade_cd'] ?? $origGrade)));
+                if ($rawGrade === 'KW1') $rawGrade = 'RILIS';
+                $newGrade = in_array($rawGrade, ['RILIS', 'KW2', 'AFKIR'], true) ? $rawGrade : $origGrade;
+                if ($newGrade !== $origGrade) {
+                    if (empty($catatan)) {
+                        throw new Exception("Catatan wajib diisi karena terdapat penyesuaian Grade ({$origGrade} -> {$newGrade}).");
+                    }
+                    $prefix = "[Koreksi Grade: {$origGrade} -> {$newGrade}]";
+                    if (!str_contains($catatan, $prefix)) {
+                        $catatan = "{$prefix} {$catatan}";
+                    }
+                    $detail->grade_cd = $newGrade;
+                }
+
                 $detail->verif_status = 'VERIFIED';
                 $detail->qty_terima_gudang = $qtyTerima;
                 $detail->selisih_qty = $selisih;
@@ -2813,12 +2828,27 @@ class ProduksiService
                 $qtyTerima = ($rawTerima !== null && $rawTerima !== '') ? (float) $rawTerima : $qtySetor;
                 $selisih = $qtyTerima - $qtySetor;
 
+                $origGrade = strtoupper(trim((string) ($detail->grade_cd ?: 'RILIS')));
+                if ($origGrade === 'KW1') $origGrade = 'RILIS';
+                $rawGrade = strtoupper(trim((string) ($items[$detail->output_id]['grade_cd'] ?? $origGrade)));
+                if ($rawGrade === 'KW1') $rawGrade = 'RILIS';
+                $newGrade = in_array($rawGrade, ['RILIS', 'KW2', 'AFKIR'], true) ? $rawGrade : $origGrade;
+                $itemCatatan = $catatan;
+                if ($newGrade !== $origGrade) {
+                    if (empty($catatan)) {
+                        throw new Exception("Catatan verifikasi wajib diisi karena terdapat penyesuaian Grade ({$origGrade} -> {$newGrade}).");
+                    }
+                    $prefix = "[Koreksi Grade: {$origGrade} -> {$newGrade}]";
+                    $itemCatatan = str_contains($catatan, $prefix) ? $catatan : "{$prefix} {$catatan}";
+                    $detail->grade_cd = $newGrade;
+                }
+
                 $detail->verif_status = 'VERIFIED';
                 $detail->qty_terima_gudang = $qtyTerima;
                 $detail->selisih_qty = $selisih;
                 $detail->verif_by = $verifierName;
                 $detail->verif_at = now();
-                $detail->verif_catatan = $catatan;
+                $detail->verif_catatan = $itemCatatan;
                 $detail->batch_no = $terbitkanBatch
                     ? $this->resolveBatchOnVerification($produksi, $detail, $qtyTerima, $batchTgl)
                     : (!empty($detail->batch_no) ? $detail->batch_no : 'BELUM TERBIT');
@@ -4540,9 +4570,9 @@ class ProduksiService
                 }
             }
 
-            // 9. Kemasan Sirkular: Dus Puteran IFM (KIF00G-PUT) & Afkir Dus Rusak (RSK-KTN01)
+            // 9. Kemasan Sirkular: Dus Bekas / Puteran IFM & Afkir Dus Rusak (berdasarkan peran di Master Barang)
             if ($dusPuteran > 0) {
-                $barangPuteran = MstBarang::where('barang_cd', 'KIF00G-PUT')->first() ?? MstBarang::find(82);
+                $barangPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
                 if ($barangPuteran) {
                     $this->stokService->addStock(
                         gudangId: $gudangId,
@@ -5952,12 +5982,11 @@ class ProduksiService
 
         $siblingSpks = $allSiblings->map(function ($s) use ($produksiId, $allSiblings, $isDailyScope) {
             $isFinal = ($s->hpp_finalized_at !== null) || ($s->jurnal_id !== null);
-            $pabrikCd = strtoupper(trim((string) $s->lokasi_pabrik));
-            $isBmb = in_array($pabrikCd, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-
+            $pabrikCd = \App\Models\MasterData\MstGudang::resolveRecordFilterCode($s->lokasi_pabrik, $s->gudang);
+            $isBmb = $pabrikCd === 'BMB';
             $rawLini = strtoupper($s->lini_produksi ?? '');
             $isIfm = str_contains($rawLini, 'IFM') || str_contains($rawLini, 'IFL') || str_contains($rawLini, 'INDOFOOD');
-            $lineBase = $isIfm ? 'Lini IFM' : 'Lini Manual';
+            $lineBase = trim((string) ($s->lini_produksi ?? '')) ?: 'Produksi Reguler';
 
             $sameLineShift = $allSiblings->filter(function ($x) use ($s) {
                 return strtoupper($x->lini_produksi ?? '') === strtoupper($s->lini_produksi ?? '')
@@ -5977,8 +6006,8 @@ class ProduksiService
                 'lini_produksi'        => $s->lini_produksi ?: 'PRODUKSI MANUAL',
                 'line_title'           => $lineTitle,
                 'is_ifm'               => $isIfm,
-                'lokasi_pabrik'        => $isBmb ? 'BMB' : 'MFI',
-                'pabrik_nm'            => $isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry',
+                'lokasi_pabrik'        => $pabrikCd,
+                'pabrik_nm'            => trim((string) ($s->gudang?->gudang_nm ?? '')) ?: ($isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry'),
                 'total_wip_qty'        => (float) $s->total_wip_qty,
                 'batch_wip_no'         => $s->batch_wip_no,
                 'total_biaya_produksi' => (float) $s->total_biaya_produksi,
@@ -6025,10 +6054,7 @@ class ProduksiService
 
             $shiftCodes = $targetDocs->pluck('shift_cd')->map(fn($x) => strtoupper(trim((string) $x)))->filter()->unique()->values()->all();
             $dailyShiftLabel = !empty($shiftCodes) ? implode(' + ', $shiftCodes) : 'A';
-            $liniClean = $targetDocs->map(function ($td) {
-                $u = strtoupper((string) ($td->lini_produksi ?? ''));
-                return (str_contains($u, 'IFM') || str_contains($u, 'IFL') || str_contains($u, 'INDOFOOD')) ? 'Lini IFM' : 'Lini Manual';
-            })->unique()->values()->all();
+            $liniClean = $targetDocs->map(fn($td) => trim((string) ($td->lini_produksi ?? '')) ?: 'Produksi Reguler')->unique()->values()->all();
             $dailyLiniLabel = !empty($liniClean) ? implode(' & ', $liniClean) : 'Produksi Reguler';
         }
 

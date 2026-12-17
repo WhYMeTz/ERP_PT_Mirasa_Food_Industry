@@ -285,13 +285,13 @@ class LaporanKemasOperatorService
             $kartonRejectBarangId = !empty($payload['karton_reject_barang_id']) ? (int) $payload['karton_reject_barang_id'] : null;
 
             if ($kartonPuteranQty > 0 && empty($kartonPuteranBarangId)) {
-                $kartonPuteranBarangId = MstBarang::where('barang_cd', 'KIF00G-PUT')->value('barang_id');
+                $kartonPuteranBarangId = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT')?->barang_id;
             }
             if ($kartonBaruQty > 0 && empty($kartonBaruBarangId)) {
-                $kartonBaruBarangId = MstBarang::where('barang_cd', 'KIF00G-BP1')->value('barang_id');
+                $kartonBaruBarangId = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1')?->barang_id;
             }
             if ($kartonRejectQty > 0 && empty($kartonRejectBarangId)) {
-                $kartonRejectBarangId = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->value('barang_id');
+                $kartonRejectBarangId = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ')?->barang_id;
             }
 
             $kartonTotalQty = (float) ($payload['karton_qty'] ?? 0);

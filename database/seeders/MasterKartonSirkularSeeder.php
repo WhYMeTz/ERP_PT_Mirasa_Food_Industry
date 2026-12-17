@@ -31,6 +31,7 @@ class MasterKartonSirkularSeeder extends Seeder
             if ($kartonBaru) {
                 $kartonBaru->update([
                     'barang_nm'          => 'KARTON POLOS IFM (BARU)',
+                    'sirkular_role'      => 'KARTON_BARU',
                     'harga_beli_standar' => 8741.00,
                     'active_st'          => true,
                     'deleted_st'         => false,
@@ -41,6 +42,7 @@ class MasterKartonSirkularSeeder extends Seeder
                     'barang_nm'          => 'KARTON POLOS IFM (BARU)',
                     'jenis_barang_id'    => $jenisId,
                     'satuan_dasar_id'    => $satuanId,
+                    'sirkular_role'      => 'KARTON_BARU',
                     'harga_beli_standar' => 8741.00,
                     'batas_minimum_qty'  => 100,
                     'konversi_qty'       => 1.0,
@@ -50,14 +52,15 @@ class MasterKartonSirkularSeeder extends Seeder
                 ]);
             }
 
-            // B. Daftarkan Karton Puteran IFM (Harga Beli / 5 = Rp 1.748,20)
+            // B. Daftarkan Karton Bekas IFM (gabungan puteran & retur layak pakai - Rp 0)
             MstBarang::updateOrCreate(
                 ['barang_cd' => 'KIF00G-PUT'],
                 [
-                    'barang_nm'          => 'KARTON POLOS IFM (PUTERAN)',
+                    'barang_nm'          => 'KARTON POLOS IFM (BEKAS)',
                     'jenis_barang_id'    => $jenisId,
                     'satuan_dasar_id'    => $satuanId,
-                    'harga_beli_standar' => 0.00, // Beban lunas saat karton baru, puteran Rp 0
+                    'sirkular_role'      => 'KARTON_BEKAS',
+                    'harga_beli_standar' => 0.00, // Beban lunas saat karton baru, bekas/puteran Rp 0
                     'batas_minimum_qty'  => 50,
                     'konversi_qty'       => 1.0,
                     'active_st'          => true,
@@ -66,29 +69,14 @@ class MasterKartonSirkularSeeder extends Seeder
                 ]
             );
 
-            // C. Daftarkan Karton BMG (Retur Pengiriman dari Ekspedisi - Pending Sortir)
-            MstBarang::updateOrCreate(
-                ['barang_cd' => 'KIF00G-BMG'],
-                [
-                    'barang_nm'          => 'KARTON POLOS IFM (BMG RETUR)',
-                    'jenis_barang_id'    => $jenisId,
-                    'satuan_dasar_id'    => $satuanId,
-                    'harga_beli_standar' => 0.00,
-                    'batas_minimum_qty'  => 0,
-                    'konversi_qty'       => 1.0,
-                    'active_st'          => true,
-                    'deleted_st'         => false,
-                    'created_by'         => '1',
-                ]
-            );
-
-            // D. Daftarkan Karton Reject / Rusak (Khusus Alokasi Produksi Manual)
+            // C. Daftarkan Karton Reject / Rusak (Khusus Alokasi Produksi Manual)
             MstBarang::updateOrCreate(
                 ['barang_cd' => 'KMS-KTN-REJ'],
                 [
                     'barang_nm'          => 'KARTON REJECT / RUSAK (MANUAL)',
                     'jenis_barang_id'    => $jenisId,
                     'satuan_dasar_id'    => $satuanId,
+                    'sirkular_role'      => 'KARTON_RUSAK',
                     'harga_beli_standar' => 0.00, // Rp 0 (Tidak masuk hitungan HPP Manual)
                     'batas_minimum_qty'  => 0,
                     'konversi_qty'       => 1.0,

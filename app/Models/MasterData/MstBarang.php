@@ -20,6 +20,7 @@ class MstBarang extends Model
         'jenis_barang_id',
         'grade_cd',
         'kategori_output_cd',
+        'sirkular_role',
         'satuan_dasar_id',
         'satuan_besar_id',
         'konversi_qty',
@@ -45,6 +46,61 @@ class MstBarang extends Model
         'WIP_HOLD'      => 'Tidak Jadi Rilis (Hold QC)',
         'WIP_AFKIR'     => 'Hasil Langsung Afkir / Limbah Dapur (Berko, Remahan, Lengket)',
     ];
+
+    public const SIRKULAR_ROLE_LIST = [
+        'KARTON_BARU'  => 'Karton Baru IFM (Tarif 1/5 Siklus)',
+        'KARTON_BEKAS' => 'Karton Bekas / Puteran / Retur Layak (Rp 0)',
+        'KARTON_RUSAK' => 'Karton Rusak / Afkir Dus',
+    ];
+
+    /**
+     * Resolusi dinamis barang berdasarkan peran sirkular di Master Barang (dengan fallback kode lama jika belum diset).
+     */
+    public static function findBySirkularRole(string $role, ?string $fallbackCd = null): ?self
+    {
+        $found = static::active()
+            ->where('sirkular_role', strtoupper(trim($role)))
+            ->orderBy('barang_id')
+            ->first();
+
+        if ($found || empty($fallbackCd)) {
+            return $found;
+        }
+
+        return static::active()->where('barang_cd', $fallbackCd)->first();
+    }
+
+    public function isKartonBaru(): bool
+    {
+        if (!empty($this->sirkular_role)) {
+            return $this->sirkular_role === 'KARTON_BARU';
+        }
+        return strtoupper((string) $this->barang_cd) === 'KIF00G-BP1';
+    }
+
+    public function isKartonBekas(): bool
+    {
+        if (!empty($this->sirkular_role)) {
+            return $this->sirkular_role === 'KARTON_BEKAS';
+        }
+        $cd = strtoupper((string) $this->barang_cd);
+        $nm = strtoupper((string) $this->barang_nm);
+        return in_array($cd, ['KIF00G-PUT', 'KIF00G-BMG'], true)
+            || str_contains($nm, 'PUTERAN')
+            || str_contains($nm, 'BEKAS');
+    }
+
+    public function isKartonRusak(): bool
+    {
+        if (!empty($this->sirkular_role)) {
+            return $this->sirkular_role === 'KARTON_RUSAK';
+        }
+        $cd = strtoupper((string) $this->barang_cd);
+        $nm = strtoupper((string) $this->barang_nm);
+        return in_array($cd, ['KMS-KTN-REJ', 'RSK-KTN01'], true)
+            || str_contains($nm, 'REJECT')
+            || str_contains($nm, 'AFKIR DUS');
+    }
 
     protected $casts = [
         'konversi_qty'        => 'decimal:4',

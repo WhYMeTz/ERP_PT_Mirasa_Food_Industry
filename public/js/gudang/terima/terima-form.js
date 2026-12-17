@@ -291,21 +291,6 @@ function selectSupplier(supplierId) {
         if (packChip) filterBarangCategory('PACK', packChip);
     }
 
-    // Auto-set tanggal jatuh tempo berdasarkan TOP Master Supplier
-    const tempoInput = document.getElementById('tgl_jatuh_tempo');
-    const terimaTglInput = document.getElementById('terima_tgl');
-    if (tempoInput && (!isEditMode || !tempoInput.value)) {
-        const rawDate = (terimaTglInput && terimaTglInput.value) ? terimaTglInput.value : new Date().toISOString().split('T')[0];
-        const parts = rawDate.split('-');
-        const baseDate = new Date(parts[0], parts[1] - 1, parts[2]);
-        const topDays = parseInt(sup.top_hari, 10) >= 0 ? parseInt(sup.top_hari, 10) : 14;
-        baseDate.setDate(baseDate.getDate() + topDays);
-        const yyyy = baseDate.getFullYear();
-        const mm = String(baseDate.getMonth() + 1).padStart(2, '0');
-        const dd = String(baseDate.getDate()).padStart(2, '0');
-        tempoInput.value = `${yyyy}-${mm}-${dd}`;
-    }
-
     if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
         saveTerimaCreateDraft();
     }
@@ -1420,7 +1405,7 @@ function captureTerimaEditFormSnapshot() {
         supplier_nm: supName,
         gudang_id: document.getElementById('gudang_id')?.value?.trim() || '',
         suratjalan_no: document.getElementById('suratjalan_no')?.value?.trim() || '',
-        tgl_jatuh_tempo: document.getElementById('tgl_jatuh_tempo')?.value?.trim() || '',
+        tgl_batas_retur: document.getElementById('tgl_batas_retur')?.value?.trim() || '',
         catatan_txt: document.getElementById('catatan_txt')?.value?.trim() || '',
     };
 
@@ -1460,7 +1445,7 @@ function isTerimaEditFormDirty() {
     if (current.header.terima_no !== init.header.terima_no) return true;
     if (current.header.gudang_id !== init.header.gudang_id) return true;
     if (current.header.suratjalan_no !== init.header.suratjalan_no) return true;
-    if (current.header.tgl_jatuh_tempo !== init.header.tgl_jatuh_tempo) return true;
+    if (current.header.tgl_batas_retur !== init.header.tgl_batas_retur) return true;
     if (current.header.catatan_txt !== init.header.catatan_txt) return true;
     if (current.header.supplier_id !== init.header.supplier_id) {
         if (!current.header.supplier_nm || !init.header.supplier_nm || current.header.supplier_nm !== init.header.supplier_nm) {
@@ -2672,7 +2657,7 @@ function saveTerimaCreateDraft() {
             const poId = document.getElementById('po_id')?.value || '';
             const qcId = document.getElementById('input_qc_id')?.value || '';
             const suratjalanNo = document.getElementById('suratjalan_no')?.value || '';
-            const tglJatuhTempo = document.getElementById('tgl_jatuh_tempo')?.value || '';
+            const tglBatasRetur = document.getElementById('tgl_batas_retur')?.value || '';
             const catatanTxt = document.getElementById('catatan_txt')?.value || '';
             const catatanLengkap = document.getElementById('catatan_lengkap')?.value || '';
 
@@ -2722,7 +2707,7 @@ function saveTerimaCreateDraft() {
                 header: {
                     terima_tgl: terimaTgl, terima_no: terimaNo, supplier_id: supplierId,
                     gudang_id: gudangId, po_id: poId, qc_id: qcId,
-                    suratjalan_no: suratjalanNo, tgl_jatuh_tempo: tglJatuhTempo,
+                    suratjalan_no: suratjalanNo, tgl_batas_retur: tglBatasRetur,
                     catatan_txt: catatanTxt, catatan_lengkap: catatanLengkap,
                     qc_meta: currentLoadedQcTicket ? {
                         qc_id: currentLoadedQcTicket.qc_id,
@@ -2796,9 +2781,9 @@ function restoreTerimaCreateDraft() {
             const el = document.getElementById('suratjalan_no');
             if (el) el.value = h.suratjalan_no;
         }
-        if (h.tgl_jatuh_tempo) {
-            const el = document.getElementById('tgl_jatuh_tempo');
-            if (el) el.value = h.tgl_jatuh_tempo;
+        if (h.tgl_batas_retur) {
+            const el = document.getElementById('tgl_batas_retur');
+            if (el) el.value = h.tgl_batas_retur;
         }
         if (h.catatan_txt) {
             const el = document.getElementById('catatan_txt');

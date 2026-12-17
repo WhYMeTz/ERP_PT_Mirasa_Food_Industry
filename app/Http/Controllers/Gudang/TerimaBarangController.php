@@ -360,6 +360,7 @@ class TerimaBarangController extends Controller
             'gudang_id'        => 'required|integer|exists:mst_gudang,gudang_id',
             'suratjalan_no'    => 'nullable|string|max:100',
             'tgl_jatuh_tempo'  => 'nullable|date',
+            'tgl_batas_retur'  => ['nullable', 'date'],
             'catatan_txt'      => 'nullable|string',
             'alasan_edit'      => 'nullable|string|max:500',
             'potongan_nominal' => 'nullable|numeric|min:0',

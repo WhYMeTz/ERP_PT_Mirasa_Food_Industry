@@ -23,6 +23,7 @@ class StoreTerimaBarangRequest extends FormRequest
             'gudang_id'        => 'required|integer|exists:mst_gudang,gudang_id',
             'suratjalan_no'    => 'nullable|string|max:100',
             'tgl_jatuh_tempo'  => 'nullable|date',
+            'tgl_batas_retur'  => ['nullable', 'date'],
             'catatan_txt'      => 'nullable|string',
             'potongan_nominal' => 'nullable|numeric|min:0',
             'ppn_tipe'         => 'nullable|string',

@@ -149,9 +149,9 @@
                 $defaultGudangId = $isEdit ? $terima->gudang_id : $selectedPo?->gudang_id;
                 $defaultPoId = $isEdit ? $terima->po_id : $selectedPo?->po_id;
                 $defaultSuratJalan = $isEdit ? $terima->suratjalan_no : '';
-                $defaultJatuhTempo = $isEdit
-                    ? ($terima->tgl_jatuh_tempo ? \Carbon\Carbon::parse($terima->tgl_jatuh_tempo)->format('Y-m-d') : '')
-                    : ($selectedPo ? ($selectedPo->tgl_estimasi_datang?->format('Y-m-d') ?? now()->addDays($selectedPo->supplier?->top_hari ?? 14)->format('Y-m-d')) : '');
+                $defaultBatasRetur = $isEdit
+                    ? ($terima->tgl_batas_retur ? \Carbon\Carbon::parse($terima->tgl_batas_retur)->format('Y-m-d') : '')
+                    : '';
                 $defaultCatatan = $isEdit ? $terima->catatan_txt : $selectedPo?->catatan_txt;
             @endphp
 
@@ -290,14 +290,15 @@
                         class="po-field-input" placeholder="Contoh: SJ-2026/09/88">
                 </div>
 
-                {{-- [R2-C3] Jatuh Tempo Surat Jalan --}}
+                {{-- [R2-C3] Jatuh Tempo Retur --}}
                 <div>
-                    <label for="tgl_jatuh_tempo" class="po-field-label">
-                        Jatuh Tempo SJ (TOP)
+                    <label for="tgl_batas_retur" class="po-field-label">
+                        Jatuh Tempo Retur
                     </label>
-                    <input type="date" id="tgl_jatuh_tempo" name="tgl_jatuh_tempo"
-                        value="{{ old('tgl_jatuh_tempo', $defaultJatuhTempo) }}"
-                        class="po-field-input">
+                    <input type="date" id="tgl_batas_retur" name="tgl_batas_retur"
+                        value="{{ old('tgl_batas_retur', $defaultBatasRetur) }}"
+                        class="po-field-input" title="Opsional — kosongkan jika tanpa batas retur">
+                    <div style="font-size: 0.7rem; color: #64748b; margin-top: 0.2rem;">Opsional — kosongkan jika tanpa batas retur</div>
                 </div>
 
                 {{-- [R2-C4] Catatan Singkat Armada / Lapangan --}}

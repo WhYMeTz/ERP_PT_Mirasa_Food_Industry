@@ -536,6 +536,7 @@ class TerimaBarangService
                 'terima_no'        => $terimaNo,
                 'terima_tgl'       => $data['terima_tgl'] ?? date('Y-m-d'),
                 'tgl_jatuh_tempo'  => $tglJatuhTempoCalc,
+                'tgl_batas_retur'  => !empty($data['tgl_batas_retur']) ? $data['tgl_batas_retur'] : null,
                 'po_id'            => $poId,
                 'qc_id'            => !empty($data['qc_id']) ? (int)$data['qc_id'] : null,
                 'supplier_id'      => $supplierId,
@@ -846,6 +847,14 @@ class TerimaBarangService
             }
         }
 
+        if (array_key_exists('tgl_batas_retur', $data)) {
+            $existingBatasRetur = $terima->tgl_batas_retur ? $terima->tgl_batas_retur->format('Y-m-d') : null;
+            $newBatasRetur = !empty($data['tgl_batas_retur']) ? date('Y-m-d', strtotime($data['tgl_batas_retur'])) : null;
+            if ($existingBatasRetur !== $newBatasRetur) {
+                return true;
+            }
+        }
+
         if (!empty($data['supplier_id']) && (int) $data['supplier_id'] !== (int) $terima->supplier_id) {
             $oldSupNm = $terima->supplier?->supplier_nm;
             $newSupNm = \App\Models\Master\MstSupplier::find($data['supplier_id'])?->supplier_nm;
@@ -921,6 +930,7 @@ class TerimaBarangService
             'terima_tgl'       => $terima->terima_tgl ? $terima->terima_tgl->format('Y-m-d') : null,
             'suratjalan_no'    => $terima->suratjalan_no,
             'tgl_jatuh_tempo'  => $terima->tgl_jatuh_tempo ? $terima->tgl_jatuh_tempo->format('Y-m-d') : null,
+            'tgl_batas_retur'  => $terima->tgl_batas_retur ? $terima->tgl_batas_retur->format('Y-m-d') : null,
             'supplier_id'      => $terima->supplier_id,
             'supplier_nm'      => $terima->supplier?->supplier_nm,
             'gudang_id'        => $terima->gudang_id,
@@ -959,6 +969,7 @@ class TerimaBarangService
             'terima_tgl'      => 'Tanggal Masuk Fisik',
             'suratjalan_no'   => 'Nomor Surat Jalan (SJ)',
             'tgl_jatuh_tempo' => 'Jatuh Tempo Tagihan',
+            'tgl_batas_retur' => 'Jatuh Tempo Retur',
             'supplier_id'     => 'Supplier Pengirim',
             'gudang_id'       => 'Gudang Masuk',
             'catatan_txt'     => 'Keterangan Armada / Catatan',
@@ -1311,6 +1322,7 @@ class TerimaBarangService
                 'gudang_id'        => $gudangId,
                 'suratjalan_no'    => $data['suratjalan_no'] ?? null,
                 'tgl_jatuh_tempo'  => !empty($data['tgl_jatuh_tempo']) ? $data['tgl_jatuh_tempo'] : $terima->tgl_jatuh_tempo,
+                'tgl_batas_retur'  => array_key_exists('tgl_batas_retur', $data) ? (!empty($data['tgl_batas_retur']) ? $data['tgl_batas_retur'] : null) : $terima->tgl_batas_retur,
                 'catatan_txt'      => $data['catatan_txt'] ?? null,
                 'subtotal_nominal' => $totalSubtotalBruto,
                 'potongan_nominal' => 0,

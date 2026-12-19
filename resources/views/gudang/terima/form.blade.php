@@ -157,25 +157,25 @@
 
             {{-- GRID UNIFIED 4 KOLOM X 2 BARIS --}}
             <div class="po-toolbar-grid">
-                {{-- [R1-C1] Tanggal Masuk Fisik --}}
+                {{-- [R1-C1] Nomor Penerimaan (GRN) --}}
+                <div>
+                    <label for="terima_no" class="po-field-label">
+                        Nomor GRN <span style="color:#ef4444;">*</span>
+                    </label>
+                    <input type="text" id="terima_no" name="terima_no" value="{{ old('terima_no', $defaultTerimaNo) }}"
+                        class="po-field-input" style="font-family: monospace; font-weight: 700; text-align: left;" required>
+                    @if (!$isEdit)
+                        <small id="terima_no_help" class="po-no-help-text" style="display: none;"></small>
+                    @endif
+                </div>
+
+                {{-- [R1-C2] Tanggal Masuk Fisik --}}
                 <div>
                     <label for="terima_tgl" class="po-field-label">
                         Tanggal Masuk <span style="color:#ef4444;">*</span>
                     </label>
                     <input type="date" id="terima_tgl" name="terima_tgl" value="{{ old('terima_tgl', $defaultTerimaTgl) }}"
                         class="po-field-input" required>
-                </div>
-
-                {{-- [R1-C2] Nomor Penerimaan (GRN) --}}
-                <div>
-                    <label for="terima_no" class="po-field-label">
-                        Nomor GRN <span style="color:#ef4444;">*</span>
-                    </label>
-                    <input type="text" id="terima_no" name="terima_no" value="{{ old('terima_no', $defaultTerimaNo) }}"
-                        class="po-field-input" style="font-family: monospace; font-weight: 700;" required>
-                    @if (!$isEdit)
-                        <small id="terima_no_help" style="display: none; color: #64748b; font-size: 0.725rem; margin-top: 2px;">Nomor urut otomatis Goods Receipt Note (GRN).</small>
-                    @endif
                 </div>
 
                 {{-- [R1-C3] Supplier Pengirim (Smart Autocomplete / Picker) --}}

@@ -1575,15 +1575,56 @@ function formatTanggalIndo(dateStr) {
     return dateStr;
 }
 
+function normalizeDocNoSequence(rawVal, baselineDocNo) {
+    const trimmed = String(rawVal ?? '').trim();
+    if (!trimmed) return trimmed;
+
+    const slashMatch = trimmed.match(/^(\d+)\/(.+)$/);
+    if (slashMatch) {
+        const digits = slashMatch[1];
+        const rest = slashMatch[2];
+        if (digits === '') return trimmed;
+        const num = parseInt(digits, 10);
+        if (isNaN(num) || num < 0) return trimmed;
+        const paddedSeq = String(num).padStart(3, '0');
+        return `${paddedSeq}/${rest}`;
+    }
+
+    if (/^\d+$/.test(trimmed)) {
+        const baselineTrimmed = String(baselineDocNo ?? '').trim();
+        const baselineMatch = baselineTrimmed.match(/^\d+\/(.+)$/);
+        if (baselineMatch && baselineMatch[1]) {
+            const num = parseInt(trimmed, 10);
+            if (!isNaN(num) && num >= 0) {
+                const paddedSeq = String(num).padStart(3, '0');
+                return `${paddedSeq}/${baselineMatch[1]}`;
+            }
+        }
+    }
+
+    return trimmed;
+}
+
+function normalizeTerimaNoInputValue() {
+    const terimaNoInput = document.getElementById('terima_no');
+    if (!terimaNoInput || terimaNoInput.readOnly || terimaNoInput.disabled) return;
+    const baselineNo = lastSystemSuggestedTerimaNo || formConfig.originalTerimaNo || '';
+    const normalized = normalizeDocNoSequence(terimaNoInput.value, baselineNo);
+    if (normalized !== terimaNoInput.value) {
+        terimaNoInput.value = normalized;
+    }
+}
+
 function parseTerimaNoParts(val) {
     if (!val) return null;
-    const match = val.trim().match(/^(\d+)\/GRN\/MFI\/(\d{1,2})\/(\d{2,4})$/i);
+    const match = val.trim().match(/^(\d+)\/GRN\/([A-Z0-9-]+)\/(\d{1,2})\/(\d{2,4})$/i);
     if (match) {
-        const rawYear = match[3];
+        const rawYear = match[4];
         const year2 = rawYear.length === 4 ? rawYear.slice(-2) : rawYear.padStart(2, '0');
         return {
             seq: match[1],
-            month: match[2].padStart(2, '0'),
+            entity: match[2].toUpperCase(),
+            month: match[3].padStart(2, '0'),
             year: year2,
         };
     }
@@ -1592,6 +1633,79 @@ function parseTerimaNoParts(val) {
 
 let lastSystemSuggestedTerimaNo = '';
 let currentModalHasDateWarning = false;
+
+function updateTerimaNoHelperUI() {
+    if (isEditMode) return;
+    const terimaNoInput = document.getElementById('terima_no');
+    const terimaNoHelp = document.getElementById('terima_no_help');
+    if (!terimaNoInput || !terimaNoHelp) return;
+
+    const currentVal = terimaNoInput.value.trim();
+    const baselineNo = lastSystemSuggestedTerimaNo || '';
+
+    const infoIconSvg = `<svg class="po-no-help-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+    const checkIconSvg = `<svg class="po-no-help-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+    const refreshIconSvg = `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`;
+
+    if (!currentVal) {
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `<div class="po-no-help-row po-no-help-row--error">${infoIconSvg}<span class="po-no-help-label">Nomor GRN wajib diisi.</span></div>`;
+        return;
+    }
+
+    const currentParts = parseTerimaNoParts(currentVal);
+    const suggestedParts = parseTerimaNoParts(baselineNo);
+
+    if (currentParts && suggestedParts && currentParts.seq !== suggestedParts.seq) {
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `
+            <div class="po-no-help-row" title="Nomor urut diubah manual menjadi ${escapeHtml(currentParts.seq)} (Rekomendasi sistem: ${escapeHtml(suggestedParts.seq)}). Konfirmasi akan diminta saat menyimpan.">
+                ${infoIconSvg}
+                <span class="po-no-help-label">Manual: <span class="po-no-help-code">${escapeHtml(currentParts.seq)}</span> <span class="po-no-help-muted">(Saran: <span class="po-no-help-code">${escapeHtml(suggestedParts.seq)}</span>)</span></span>
+                <button type="button" class="po-no-help-btn" onclick="window.resetTerimaNoToSuggested()" title="Kembalikan ke rekomendasi sistem (${escapeHtml(baselineNo)})">${refreshIconSvg}<span>Pakai ${escapeHtml(suggestedParts.seq)}</span></button>
+            </div>
+        `;
+        terimaNoInput.style.borderColor = '#94a3b8';
+        return;
+    }
+
+    if (baselineNo && currentVal !== baselineNo) {
+        const resetLabel = suggestedParts ? suggestedParts.seq : baselineNo;
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `
+            <div class="po-no-help-row" title="Nomor GRN diubah manual dari rekomendasi sistem (${escapeHtml(baselineNo)}).">
+                ${infoIconSvg}
+                <span class="po-no-help-label">Manual: <span class="po-no-help-code">${escapeHtml(currentVal)}</span> <span class="po-no-help-muted">(Saran: <span class="po-no-help-code">${escapeHtml(baselineNo)}</span>)</span></span>
+                <button type="button" class="po-no-help-btn" onclick="window.resetTerimaNoToSuggested()" title="Kembalikan ke rekomendasi sistem (${escapeHtml(baselineNo)})">${refreshIconSvg}<span>Pakai ${escapeHtml(resetLabel)}</span></button>
+            </div>
+        `;
+        terimaNoInput.style.borderColor = '#94a3b8';
+        return;
+    }
+
+    terimaNoInput.style.borderColor = '';
+    if (baselineNo) {
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `
+            <div class="po-no-help-row" title="Nomor GRN sesuai rekomendasi sistem: ${escapeHtml(baselineNo)}">
+                ${checkIconSvg}
+                <span class="po-no-help-label">Otomatis sistem</span>
+            </div>
+        `;
+    } else {
+        terimaNoHelp.style.display = 'none';
+    }
+}
+
+function resetTerimaNoToSuggested() {
+    const terimaNoInput = document.getElementById('terima_no');
+    const targetNo = lastSystemSuggestedTerimaNo || '';
+    if (!terimaNoInput || !targetNo) return;
+    terimaNoInput.value = targetNo;
+    clearTerimaFieldError(terimaNoInput);
+    updateTerimaNoHelperUI();
+}
+window.resetTerimaNoToSuggested = resetTerimaNoToSuggested;
 
 function openPreviousMonthModal(options) {
     const modal = document.getElementById('modalConfirmPreviousMonth');
@@ -1728,6 +1842,7 @@ function checkAndHandlePreviousMonthOrManualSeq() {
 
             terimaNoInput.value = targetTerimaNo;
             clearTerimaFieldError(terimaNoInput);
+            updateTerimaNoHelperUI();
             closePreviousMonthModal();
 
             if (!currentModalHasDateWarning) {
@@ -1796,6 +1911,9 @@ function handleTerimaFormSubmit(e) {
         if (e) e.preventDefault();
         return false;
     }
+
+    normalizeTerimaNoInputValue();
+    updateTerimaNoHelperUI();
 
     if (!validateTerimaForm()) {
         if (e) e.preventDefault();
@@ -1881,10 +1999,7 @@ function initCreateTerimaDateNumberSync() {
                     }
                     terimaNoInput.style.background = '#f0fdf4';
                     setTimeout(() => { terimaNoInput.style.background = '#ffffff'; }, 1200);
-                    if (terimaNoHelp) {
-                        terimaNoHelp.style.display = 'block';
-                        terimaNoHelp.innerHTML = `<span style="color:#15803d; font-weight:600;">Nomor GRN disesuaikan otomatis (${reasonText}): <strong>${escapeHtml(data.code)}</strong></span>`;
-                    }
+                    updateTerimaNoHelperUI();
                 }
             })
             .catch(() => {
@@ -1933,16 +2048,21 @@ function initCreateTerimaDateNumberSync() {
     }
 
     terimaNoInput.addEventListener('input', function () {
+        updateTerimaNoHelperUI();
         clearTimeout(terimaNoDebounceTimer);
         terimaNoDebounceTimer = setTimeout(handleTerimaNoInputSync, 300);
     });
 
     ['change', 'blur'].forEach(evtName => {
         terimaNoInput.addEventListener(evtName, function () {
+            normalizeTerimaNoInputValue();
+            updateTerimaNoHelperUI();
             clearTimeout(terimaNoDebounceTimer);
             handleTerimaNoInputSync();
         });
     });
+
+    updateTerimaNoHelperUI();
 }
 
 function attachExcelKeyboardEventsTerima(rowElement) {
@@ -2976,6 +3096,14 @@ function initAllTerimaWorkstationFeatures() {
     }
 
     if (isEditMode) {
+        const terimaNoInputEdit = document.getElementById('terima_no');
+        if (terimaNoInputEdit) {
+            ['change', 'blur'].forEach(evtName => {
+                terimaNoInputEdit.addEventListener(evtName, function () {
+                    normalizeTerimaNoInputValue();
+                });
+            });
+        }
         calculateTotalTerima();
         initialTerimaSerialized = getTerimaFormSerialized();
         initialTerimaEditSnapshot = captureTerimaEditFormSnapshot();

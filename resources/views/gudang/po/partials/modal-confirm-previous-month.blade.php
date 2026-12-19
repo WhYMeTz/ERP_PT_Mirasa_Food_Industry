@@ -29,7 +29,7 @@
                     <strong id="mcpmPoNo" class="mcpm-badge-po">-</strong>
                 </div>
                 <div class="mcpm-summary-row">
-                    <span class="mcpm-summary-label">Tanggal Dokumen PO</span>
+                    <span class="mcpm-summary-label">Tanggal PO</span>
                     <strong id="mcpmPoTgl" class="mcpm-summary-value">-</strong>
                 </div>
                 <div class="mcpm-summary-row">
@@ -43,7 +43,7 @@
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <span>Perhatian Operasional</span>
+                    <span>Perhatian Operasional Gudang</span>
                 </div>
                 <div id="mcpmAlertContent"></div>
             </div>

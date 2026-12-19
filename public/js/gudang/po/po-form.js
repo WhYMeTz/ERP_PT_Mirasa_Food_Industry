@@ -1393,19 +1393,141 @@
     /* =========================================================================
      * PO NUMBER <-> DATE SYNC & DUPLICATE CHECK
      * ========================================================================= */
+    function normalizeDocNoSequence(rawVal, baselineDocNo) {
+        const trimmed = String(rawVal ?? '').trim();
+        if (!trimmed) return trimmed;
+
+        const slashMatch = trimmed.match(/^(\d+)\/(.+)$/);
+        if (slashMatch) {
+            const digits = slashMatch[1];
+            const rest = slashMatch[2];
+            if (digits === '') return trimmed;
+            const num = parseInt(digits, 10);
+            if (isNaN(num) || num < 0) return trimmed;
+            const paddedSeq = String(num).padStart(3, '0');
+            return `${paddedSeq}/${rest}`;
+        }
+
+        if (/^\d+$/.test(trimmed)) {
+            const baselineTrimmed = String(baselineDocNo ?? '').trim();
+            const baselineMatch = baselineTrimmed.match(/^\d+\/(.+)$/);
+            if (baselineMatch && baselineMatch[1]) {
+                const num = parseInt(trimmed, 10);
+                if (!isNaN(num) && num >= 0) {
+                    const paddedSeq = String(num).padStart(3, '0');
+                    return `${paddedSeq}/${baselineMatch[1]}`;
+                }
+            }
+        }
+
+        return trimmed;
+    }
+
+    function normalizePoNoInputValue() {
+        const poNoInput = document.getElementById('po_no');
+        if (!poNoInput || poNoInput.readOnly || poNoInput.disabled) return;
+        if (!isEditMode() && currentPoMode === 'multi') return;
+
+        const baselineNo = lastSystemSuggestedPoNo || getConfig().originalPoNo || '';
+        const normalized = normalizeDocNoSequence(poNoInput.value, baselineNo);
+        if (normalized !== poNoInput.value) {
+            poNoInput.value = normalized;
+        }
+    }
+
     function parsePoNoParts(val) {
         if (!val) return null;
-        const match = val.trim().match(/^(\d+)\/PO\/MFI\/(\d{1,2})\/(\d{2,4})$/i);
+        const match = val.trim().match(/^(\d+)\/PO\/([A-Z0-9-]+)\/(\d{1,2})\/(\d{2,4})$/i);
         if (match) {
-            const rawYear = match[3];
+            const rawYear = match[4];
             const year2 = rawYear.length === 4 ? rawYear.slice(-2) : rawYear.padStart(2, '0');
             return {
                 seq: match[1],
-                month: match[2].padStart(2, '0'),
+                entity: match[2].toUpperCase(),
+                month: match[3].padStart(2, '0'),
                 year: year2,
             };
         }
         return null;
+    }
+
+    function updatePoNoHelperUI() {
+        const poNoInput = document.getElementById('po_no');
+        const poNoHelp = document.getElementById('po_no_help');
+        if (!poNoInput || !poNoHelp) return;
+
+        if (!isEditMode() && currentPoMode === 'multi') {
+            poNoHelp.style.display = 'block';
+            poNoHelp.innerHTML = `<span class="po-no-help-label">Prefix / nomor urut dasar untuk pemecahan PO otomatis per-supplier.</span>`;
+            return;
+        }
+
+        const currentVal = poNoInput.value.trim();
+        const baselineNo = lastSystemSuggestedPoNo || getConfig().originalPoNo || '';
+
+        const infoIconSvg = `<svg class="po-no-help-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+        const checkIconSvg = `<svg class="po-no-help-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+        const refreshIconSvg = `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`;
+
+        if (!currentVal) {
+            poNoHelp.style.display = 'block';
+            poNoHelp.innerHTML = `<div class="po-no-help-row po-no-help-row--error">${infoIconSvg}<span class="po-no-help-label">Nomor PO wajib diisi.</span></div>`;
+            return;
+        }
+
+        const currentParts = parsePoNoParts(currentVal);
+        const suggestedParts = parsePoNoParts(baselineNo);
+
+        if (currentParts && suggestedParts && currentParts.seq !== suggestedParts.seq) {
+            poNoHelp.style.display = 'block';
+            poNoHelp.innerHTML = `
+                <div class="po-no-help-row" title="Nomor urut diubah manual menjadi ${escapeHtml(currentParts.seq)} (Rekomendasi sistem: ${escapeHtml(suggestedParts.seq)}). Konfirmasi akan diminta saat menyimpan.">
+                    ${infoIconSvg}
+                    <span class="po-no-help-label">Manual: <span class="po-no-help-code">${escapeHtml(currentParts.seq)}</span> <span class="po-no-help-muted">(Saran: <span class="po-no-help-code">${escapeHtml(suggestedParts.seq)}</span>)</span></span>
+                    <button type="button" class="po-no-help-btn" onclick="window.resetPoNoToSuggested()" title="Kembalikan ke rekomendasi sistem (${escapeHtml(baselineNo)})">${refreshIconSvg}<span>Pakai ${escapeHtml(suggestedParts.seq)}</span></button>
+                </div>
+            `;
+            poNoInput.style.borderColor = '#94a3b8';
+            return;
+        }
+
+        if (baselineNo && currentVal !== baselineNo) {
+            const resetLabel = suggestedParts ? suggestedParts.seq : baselineNo;
+            poNoHelp.style.display = 'block';
+            poNoHelp.innerHTML = `
+                <div class="po-no-help-row" title="Nomor PO diubah manual dari rekomendasi sistem (${escapeHtml(baselineNo)}).">
+                    ${infoIconSvg}
+                    <span class="po-no-help-label">Manual: <span class="po-no-help-code">${escapeHtml(currentVal)}</span> <span class="po-no-help-muted">(Saran: <span class="po-no-help-code">${escapeHtml(baselineNo)}</span>)</span></span>
+                    <button type="button" class="po-no-help-btn" onclick="window.resetPoNoToSuggested()" title="Kembalikan ke rekomendasi sistem (${escapeHtml(baselineNo)})">${refreshIconSvg}<span>Pakai ${escapeHtml(resetLabel)}</span></button>
+                </div>
+            `;
+            poNoInput.style.borderColor = '#94a3b8';
+            return;
+        }
+
+        poNoInput.style.borderColor = '';
+        if (baselineNo) {
+            poNoHelp.style.display = 'block';
+            poNoHelp.innerHTML = `
+                <div class="po-no-help-row" title="Nomor PO sesuai rekomendasi sistem: ${escapeHtml(baselineNo)}">
+                    ${checkIconSvg}
+                    <span class="po-no-help-label">Otomatis sistem</span>
+                </div>
+            `;
+        } else {
+            poNoHelp.style.display = 'none';
+        }
+    }
+
+    function resetPoNoToSuggested() {
+        const poNoInput = document.getElementById('po_no');
+        const targetNo = lastSystemSuggestedPoNo || getConfig().originalPoNo || '';
+        if (!poNoInput || !targetNo) return;
+        poNoInput.value = targetNo;
+        isPoNoDuplicate = false;
+        duplicatePoNoValue = '';
+        clearFieldError(poNoInput);
+        updatePoNoHelperUI();
     }
 
     function initPoDateNumberSync() {
@@ -1434,29 +1556,37 @@
                 .then(res => res.json())
                 .then(data => {
                     if (data.status === 'success' && data.code) {
-                        poNoInput.value = data.code;
+                        const prevSuggested = lastSystemSuggestedPoNo;
+                        const prevParts = parsePoNoParts(prevSuggested);
+                        const curParts = parsePoNoParts(poNoInput.value);
+                        const userCustomizedSeq = Boolean(
+                            curParts && prevParts && curParts.seq !== prevParts.seq
+                        );
+
                         lastSystemSuggestedPoNo = data.code;
-                        isPoNoDuplicate = false;
-                        duplicatePoNoValue = '';
-                        clearFieldError(poNoInput);
+
+                        if (!userCustomizedSeq) {
+                            poNoInput.value = data.code;
+                            isPoNoDuplicate = false;
+                            duplicatePoNoValue = '';
+                            clearFieldError(poNoInput);
+                            poNoInput.style.background = '#f0fdf4';
+                            setTimeout(() => {
+                                poNoInput.style.background = '#ffffff';
+                            }, 1200);
+                        }
 
                         const newParts = parsePoNoParts(data.code);
                         if (newParts) {
                             activeMonthYear = `${newParts.year}-${newParts.month}`;
                         }
 
-                        poNoInput.style.background = '#f0fdf4';
-                        setTimeout(() => {
-                            poNoInput.style.background = '#ffffff';
-                        }, 1200);
-
-                        if (poNoHelp) {
-                            poNoHelp.innerHTML = `<span style="color:#15803d; font-weight:600;">Nomor PO disesuaikan otomatis (${escapeHtml(reasonText)}): <strong>${escapeHtml(data.code)}</strong></span>`;
-                        }
+                        updatePoNoHelperUI();
                     }
                 })
                 .catch(() => {
                     if (poNoHelp) {
+                        poNoHelp.style.display = 'block';
                         poNoHelp.innerHTML = '<span style="color:#dc2626;">Gagal menyinkronkan nomor urut otomatis. Anda dapat mengetiknya secara manual.</span>';
                     }
                 })
@@ -1504,6 +1634,7 @@
         }
 
         poNoInput.addEventListener('input', function () {
+            updatePoNoHelperUI();
             clearTimeout(poNoDebounceTimer);
             poNoDebounceTimer = setTimeout(handlePoNoInputSync, 300);
 
@@ -1516,6 +1647,8 @@
 
         ['change', 'blur'].forEach(evtName => {
             poNoInput.addEventListener(evtName, function () {
+                normalizePoNoInputValue();
+                updatePoNoHelperUI();
                 clearTimeout(poNoDebounceTimer);
                 handlePoNoInputSync();
 
@@ -1523,6 +1656,8 @@
                 checkPoNoDuplicate(this.value.trim());
             });
         });
+
+        updatePoNoHelperUI();
     }
 
     function checkPoNoDuplicate(poNoVal) {
@@ -1573,15 +1708,13 @@
                 if (data && data.exists === true) {
                     isPoNoDuplicate = true;
                     duplicatePoNoValue = trimmed;
-                    applyPoFieldError(
-                        poNoInput,
-                        data.message || ('Nomor PO "' + trimmed + '" sudah digunakan oleh dokumen lain.'),
-                        true
-                    );
+                    clearFieldError(poNoInput);
+                    updatePoNoHelperUI();
                 } else {
                     isPoNoDuplicate = false;
                     duplicatePoNoValue = '';
                     clearFieldError(poNoInput);
+                    updatePoNoHelperUI();
                 }
             })
             .catch(err => {
@@ -1738,17 +1871,6 @@
         const poNoTrimmed = noInput ? noInput.value.trim() : '';
         if (!noInput || !poNoTrimmed) {
             markError(noInput, 'Nomor PO Resmi wajib diisi.');
-        } else if ((isEditMode() || currentPoMode !== 'multi') && isPoNoDuplicate && poNoTrimmed === duplicatePoNoValue) {
-            markError(noInput, 'Nomor PO "' + poNoTrimmed + '" sudah digunakan oleh dokumen lain.');
-        } else if ((isEditMode() || currentPoMode !== 'multi' || noInput.offsetParent !== null) && tglInput && tglInput.value) {
-            const currentParts = parsePoNoParts(poNoTrimmed);
-            if (currentParts) {
-                const tglMonth = tglInput.value.slice(5, 7);
-                const tglYear2 = tglInput.value.slice(2, 4);
-                if (currentParts.month !== tglMonth || currentParts.year !== tglYear2) {
-                    markError(noInput, `Bulan/tahun pada Nomor PO (${currentParts.month}/${currentParts.year}) tidak sesuai dengan Tanggal PO.`);
-                }
-            }
         }
 
         // 4. Validasi Approver
@@ -1996,6 +2118,9 @@
                 return false;
             }
 
+            normalizePoNoInputValue();
+            updatePoNoHelperUI();
+
             const validation = validatePoForm();
             if (!validation.isValid) {
                 e.preventDefault();
@@ -2116,6 +2241,7 @@
                 isPoNoDuplicate = false;
                 duplicatePoNoValue = '';
                 clearFieldError(poNoInput);
+                updatePoNoHelperUI();
                 closePreviousMonthModal();
 
                 if (!currentModalHasDateWarning) {
@@ -2762,6 +2888,7 @@
     window.syncHeaderTaxLabel = syncHeaderTaxLabel;
     window.onHeaderPajakChange = onHeaderPajakChange;
     window.closePreviousMonthModal = closePreviousMonthModal;
+    window.resetPoNoToSuggested = resetPoNoToSuggested;
     window.openSafetyStockModal = openSafetyStockModal;
     window.closeSafetyStockModal = closeSafetyStockModal;
     window.toggleSafetyModalMaximize = toggleSafetyModalMaximize;

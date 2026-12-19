@@ -897,6 +897,7 @@ class PemakaianController extends Controller
 
         $query = DatPakaiHdr::query()
             ->with([
+                'creator:id,name',
                 'targetBarangJadi:barang_id,barang_nm,barang_cd',
                 'details.barang.satuanDasar',
             ])
@@ -929,20 +930,25 @@ class PemakaianController extends Controller
             'exists'  => $matches->isNotEmpty(),
             'count'   => $matches->count(),
             'matches' => $matches->map(function (DatPakaiHdr $hdr) {
+                $targetFgLabel = $hdr->targetBarangJadi?->barang_nm;
+
                 return [
-                    'pakai_id'         => $hdr->pakai_id,
-                    'pakai_no'         => $hdr->pakai_no,
-                    'pakai_tgl'        => $hdr->pakai_tgl ? $hdr->pakai_tgl->format('d/m/Y') : '-',
-                    'shift_cd'         => $hdr->shift_cd ?: '-',
-                    'lokasi_pabrik'    => $hdr->lokasi_pabrik ?: '-',
-                    'tujuan_pemakaian' => $hdr->tujuan_pemakaian ?: '-',
-                    'target_barang_nm' => $hdr->targetBarangJadi?->barang_nm,
-                    'status_label'     => $hdr->status_label,
-                    'created_by'       => $hdr->created_by ?: '-',
-                    'created_at'       => $hdr->created_at ? $hdr->created_at->format('H:i') : '-',
-                    'show_url'         => route('gudang.pemakaian.show', $hdr->pakai_id),
-                    'total_items'      => $hdr->details->count(),
-                    'items'            => $hdr->details->take(4)->map(function ($d) {
+                    'pakai_id'              => $hdr->pakai_id,
+                    'pakai_no'              => $hdr->pakai_no,
+                    'pakai_tgl'             => $hdr->pakai_tgl ? $hdr->pakai_tgl->format('d/m/Y') : '-',
+                    'shift_cd'              => $hdr->shift_cd ?: '-',
+                    'lokasi_pabrik'         => $hdr->lokasi_pabrik ?: '-',
+                    'tujuan_pemakaian'      => $hdr->tujuan_pemakaian ?: '-',
+                    'target_barang_jadi_id' => $hdr->target_barang_jadi_id,
+                    'target_barang_nm'      => $targetFgLabel,
+                    'target_fg_label'       => $targetFgLabel,
+                    'status_label'          => $hdr->status_label,
+                    'created_by'            => $hdr->created_by ?: '-',
+                    'creator_name'          => $hdr->creator?->name ?? 'Sistem',
+                    'created_at'            => $hdr->created_at ? $hdr->created_at->format('H:i') : '-',
+                    'show_url'              => route('gudang.pemakaian.show', $hdr->pakai_id),
+                    'total_items'           => $hdr->details->count(),
+                    'items'                 => $hdr->details->take(4)->map(function ($d) {
                         return [
                             'barang_nm' => $d->barang?->barang_nm ?? '-',
                             'qty'       => (float) $d->qty_keluar,

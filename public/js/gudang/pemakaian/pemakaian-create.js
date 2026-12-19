@@ -3489,6 +3489,10 @@
 
     // Validasi Terpadu Sebelum Submit Form (Header + Baris Item + Stok/FIFO/Periode)
     function validateFormBeforeSubmit() {
+        normalizePakaiNoInputValue();
+        if (typeof refreshPakaiNoWarningUI === 'function') {
+            refreshPakaiNoWarningUI();
+        }
         clearAllPemakaianValidationErrors();
 
         const errors = [];
@@ -3736,6 +3740,46 @@
         if (modal) modal.style.display = 'none';
     }
 
+    function normalizeDocNoSequence(rawVal, baselineDocNo) {
+        const trimmed = String(rawVal ?? '').trim();
+        if (!trimmed) return trimmed;
+
+        const slashMatch = trimmed.match(/^(\d+)\/(.+)$/);
+        if (slashMatch) {
+            const digits = slashMatch[1];
+            const rest = slashMatch[2];
+            if (digits === '') return trimmed;
+            const num = parseInt(digits, 10);
+            if (isNaN(num) || num < 0) return trimmed;
+            const paddedSeq = String(num).padStart(3, '0');
+            return `${paddedSeq}/${rest}`;
+        }
+
+        if (/^\d+$/.test(trimmed)) {
+            const baselineTrimmed = String(baselineDocNo ?? '').trim();
+            const baselineMatch = baselineTrimmed.match(/^\d+\/(.+)$/);
+            if (baselineMatch && baselineMatch[1]) {
+                const num = parseInt(trimmed, 10);
+                if (!isNaN(num) && num >= 0) {
+                    const paddedSeq = String(num).padStart(3, '0');
+                    return `${paddedSeq}/${baselineMatch[1]}`;
+                }
+            }
+        }
+
+        return trimmed;
+    }
+
+    function normalizePakaiNoInputValue() {
+        const pakaiNoInput = document.getElementById('pakai_no');
+        if (!pakaiNoInput || pakaiNoInput.readOnly || pakaiNoInput.disabled) return;
+        const baselineNo = lastSystemSuggestedPakaiNo || window.originalPakaiNo || '';
+        const normalized = normalizeDocNoSequence(pakaiNoInput.value, baselineNo);
+        if (normalized !== pakaiNoInput.value) {
+            pakaiNoInput.value = normalized;
+        }
+    }
+
     function parsePakaiNoParts(val) {
         if (!val) return null;
         const match = val.trim().match(/^(\d+)\/BPPB\/MFI\/(\d{1,2})\/(\d{2,4})$/i);
@@ -3753,6 +3797,7 @@
 
     let lastSystemSuggestedPakaiNo = '';
     let previousMonthConfirmed = false;
+    let refreshPakaiNoWarningUI = null;
 
     function initCreatePakaiDateNumberSync() {
         const pakaiTglInput = document.getElementById('pakai_tgl');
@@ -3790,10 +3835,14 @@
             const suggestedParts = parsePakaiNoParts(lastSystemSuggestedPakaiNo);
             const currentServerYM = window.currentServerYearMonth || (new Date().toISOString().slice(0, 7));
 
+            const infoIconSvg = `<svg class="pk-no-help-icon" width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+            const checkIconSvg = `<svg class="pk-no-help-icon" width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+            const refreshIconSvg = `<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`;
+
             // Jika kosong
             if (!currentVal) {
                 pakaiNoHelp.style.display = 'block';
-                pakaiNoHelp.innerHTML = `<span style="color:#dc2626; font-size:0.725rem; font-weight:600;">Nomor BPPB wajib diisi!</span>`;
+                pakaiNoHelp.innerHTML = `<div class="pk-no-help-row pk-no-help-row--error">${infoIconSvg}<span class="pk-no-help-label">Nomor BPPB wajib diisi.</span></div>`;
                 pakaiNoInput.style.borderColor = '#ef4444';
                 pakaiNoInput.style.backgroundColor = '#fef2f2';
                 return;
@@ -3809,59 +3858,53 @@
                 if (isSeqChanged && isDifferentMonth) {
                     pakaiNoHelp.style.display = 'block';
                     pakaiNoHelp.innerHTML = `
-                        <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;">
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
-                            <span style="font-weight: 600;">Manual: <span style="font-family: monospace; color: #92400e;">${currentParts.seq}</span> | Periode: <strong>${monthName}</strong></span>
-                            <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan nomor urut ke rekomendasi sistem"><span>Reset</span> No</button>
-                            <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})"><span>Reset</span> Periode</button>
+                        <div class="pk-no-help-row">
+                            ${infoIconSvg}
+                            <span class="pk-no-help-label">Manual: <span class="pk-no-help-code">${currentParts.seq}</span> <span class="pk-no-help-muted">|</span> Periode: <strong style="color:#0f172a;">${monthName}</strong></span>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiNoToSuggested()" title="Kembalikan nomor urut ke rekomendasi sistem (${suggestedParts.seq})">${refreshIconSvg}<span>Pakai ${suggestedParts.seq}</span></button>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiTglToToday()" title="Kembalikan tanggal ke hari ini (${activeMonthName})">${refreshIconSvg}<span>Reset Periode</span></button>
                         </div>
                     `;
-                    pakaiNoInput.style.borderColor = '#f59e0b';
-                    pakaiNoInput.style.backgroundColor = '#fffbeb';
+                    pakaiNoInput.style.borderColor = '#94a3b8';
+                    pakaiNoInput.style.backgroundColor = '#ffffff';
                     return;
                 }
 
                 if (isSeqChanged) {
                     pakaiNoHelp.style.display = 'block';
                     pakaiNoHelp.innerHTML = `
-                        <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;" title="Nomor urut depan diubah manual menjadi ${currentParts.seq} (Rekomendasi sistem: ${suggestedParts.seq}). Konfirmasi akan diminta saat menyimpan.">
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
-                            <span style="font-weight: 600;">Manual: <span style="font-family: monospace; color: #92400e;">${currentParts.seq}</span> <span style="color: #64748b; font-weight: normal;">(Saran: <span style="font-family: monospace; color: #047857; font-weight: 700;">${suggestedParts.seq}</span>)</span></span>
-                            <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" title="Kembalikan nomor urut ke rekomendasi sistem">
-                                <span>Reset</span> Reset
-                            </button>
+                        <div class="pk-no-help-row" title="Nomor urut depan diubah manual menjadi ${currentParts.seq} (Rekomendasi sistem: ${suggestedParts.seq}). Konfirmasi akan diminta saat menyimpan.">
+                            ${infoIconSvg}
+                            <span class="pk-no-help-label">Manual: <span class="pk-no-help-code">${currentParts.seq}</span> <span class="pk-no-help-muted">(Saran: <span class="pk-no-help-code">${suggestedParts.seq}</span>)</span></span>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiNoToSuggested()" title="Kembalikan nomor urut ke rekomendasi sistem (${suggestedParts.seq})">${refreshIconSvg}<span>Pakai ${suggestedParts.seq}</span></button>
                         </div>
                     `;
-                    pakaiNoInput.style.borderColor = '#f59e0b';
-                    pakaiNoInput.style.backgroundColor = '#fffbeb';
+                    pakaiNoInput.style.borderColor = '#94a3b8';
+                    pakaiNoInput.style.backgroundColor = '#ffffff';
                     return;
                 }
 
                 if (isDifferentMonth) {
                     pakaiNoHelp.style.display = 'block';
                     pakaiNoHelp.innerHTML = `
-                        <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;" title="Dokumen dialokasikan untuk periode ${monthName} (Bulan aktif saat ini: ${activeMonthName})">
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
-                            <span style="font-weight: 600;">Periode: <strong>${monthName}</strong></span>
-                            <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})">
-                                <span>Reset</span> Reset Periode
-                            </button>
+                        <div class="pk-no-help-row" title="Dokumen dialokasikan untuk periode ${monthName} (Bulan aktif saat ini: ${activeMonthName})">
+                            ${infoIconSvg}
+                            <span class="pk-no-help-label">Periode: <strong style="color:#0f172a;">${monthName}</strong></span>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiTglToToday()" title="Kembalikan tanggal ke hari ini (${activeMonthName})">${refreshIconSvg}<span>Reset Periode</span></button>
                         </div>
                     `;
-                    pakaiNoInput.style.borderColor = '#f59e0b';
-                    pakaiNoInput.style.backgroundColor = '#fffbeb';
+                    pakaiNoInput.style.borderColor = '#94a3b8';
+                    pakaiNoInput.style.backgroundColor = '#ffffff';
                     return;
                 }
             } else if (currentVal !== lastSystemSuggestedPakaiNo) {
                 // Format manual non-standar
                 pakaiNoHelp.style.display = 'block';
                 pakaiNoHelp.innerHTML = `
-                    <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #dc2626; line-height: 1.2;" title="Format BPPB manual di luar standar sistem (Saran sistem: ${lastSystemSuggestedPakaiNo})">
-                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fee2e2; color: #dc2626; font-size: 0.65rem; font-weight: 800; border: 1px solid #fca5a5;">!</span>
-                        <span style="font-weight: 600;">Format Manual (Saran: <span style="font-family: monospace;">${lastSystemSuggestedPakaiNo}</span>)</span>
-                        <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
-                            <span>Reset</span> Reset
-                        </button>
+                    <div class="pk-no-help-row pk-no-help-row--error" title="Format BPPB manual di luar standar sistem (Saran sistem: ${lastSystemSuggestedPakaiNo})">
+                        ${infoIconSvg}
+                        <span class="pk-no-help-label">Format Manual <span class="pk-no-help-muted">(Saran: <span class="pk-no-help-code">${lastSystemSuggestedPakaiNo}</span>)</span></span>
+                        <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiNoToSuggested()" title="Kembalikan ke format standar sistem">${refreshIconSvg}<span>Reset</span></button>
                     </div>
                 `;
                 pakaiNoInput.style.borderColor = '#ef4444';
@@ -3877,9 +3920,9 @@
                 const reason = parts ? `bulan ${parts.month} tahun 20${parts.year}` : 'otomatis';
                 pakaiNoHelp.style.display = 'block';
                 pakaiNoHelp.innerHTML = `
-                    <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 4px; font-size: 0.725rem; color: #15803d; line-height: 1.2;" title="Nomor BPPB disesuaikan otomatis (${reason}): ${lastSystemSuggestedPakaiNo}">
-                        <span style="font-weight: 800;">OK</span>
-                        <span style="font-weight: 600;">Otomatis sistem</span>
+                    <div class="pk-no-help-row" title="Nomor BPPB disesuaikan otomatis (${reason}): ${lastSystemSuggestedPakaiNo}">
+                        ${checkIconSvg}
+                        <span class="pk-no-help-label">Otomatis sistem</span>
                     </div>
                 `;
             }
@@ -3985,10 +4028,13 @@
         ['change', 'blur'].forEach(evtName => {
             pakaiNoInput.addEventListener(evtName, function () {
                 previousMonthConfirmed = false;
+                normalizePakaiNoInputValue();
                 clearTimeout(pakaiNoDebounceTimer);
                 handlePakaiNoInputSync();
             });
         });
+
+        refreshPakaiNoWarningUI = checkAndRenderPakaiNoWarning;
 
         // 3. KETIKA TUJUAN PABRIK PRODUKSI DIPILIH (MFI vs BMB)
         window.onLokasiPabrikChanged = function (pabrikVal) {
@@ -4025,18 +4071,31 @@
         const summaryEl = document.getElementById('mwdSummaryText');
         if (!modal || !listEl) return;
 
+        const selectedTargetFgId = parseInt(document.getElementById('target_barang_jadi_id')?.value || '0', 10) || 0;
+        const sortedMatches = [...matches].sort((a, b) => {
+            if (!selectedTargetFgId) return 0;
+            const aMatch = Number(a.target_barang_jadi_id || 0) === selectedTargetFgId ? 1 : 0;
+            const bMatch = Number(b.target_barang_jadi_id || 0) === selectedTargetFgId ? 1 : 0;
+            return bMatch - aMatch;
+        });
+
         if (summaryEl) {
-            summaryEl.textContent = `Ditemukan ${matches.length} dokumen BPPB aktif dengan tanggal, shift, dan tujuan yang sama:`;
+            summaryEl.textContent = selectedTargetFgId > 0
+                ? `Ditemukan ${sortedMatches.length} dokumen BPPB aktif dengan tanggal, shift, tujuan, dan target produk FG yang sama:`
+                : `Ditemukan ${sortedMatches.length} dokumen BPPB aktif dengan tanggal, shift, dan tujuan yang sama:`;
         }
 
-        listEl.innerHTML = matches.map(m => {
-            const targetHtml = m.target_barang_nm
-                ? `<div style="font-size: 0.78rem; color: #0369a1; font-weight: 600; margin-top: 2px;">Produk FG: ${escapeHtmlSafe(m.target_barang_nm)}</div>`
+        listEl.innerHTML = sortedMatches.map(m => {
+            const targetFgLabel = m.target_fg_label || m.target_barang_nm || '';
+            const targetHtml = targetFgLabel
+                ? `<div style="font-size: 0.78rem; color: #334155; font-weight: 600; margin-top: 4px;">Target Produk FG: <span style="color: #0f172a;">${escapeHtmlSafe(targetFgLabel)}</span></div>`
                 : '';
+
+            const creatorName = m.creator_name || m.created_by || 'Sistem';
 
             const itemsHtml = (m.items || []).map(it => {
                 const qtyFmt = Number(it.qty || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
-                return `<span style="display: inline-block; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 6px; font-size: 0.74rem; color: #334155;">${escapeHtmlSafe(it.barang_nm)} <strong>${qtyFmt} ${escapeHtmlSafe(it.satuan)}</strong></span>`;
+                return `<span style="display: inline-block; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 7px; font-size: 0.74rem; color: #334155;">${escapeHtmlSafe(it.barang_nm)} <strong style="color: #0f172a;">${qtyFmt} ${escapeHtmlSafe(it.satuan)}</strong></span>`;
             }).join(' ');
 
             const extraCount = (m.total_items || 0) - (m.items || []).length;
@@ -4045,23 +4104,23 @@
                 : '';
 
             return `
-                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.9rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
                         <div>
-                            <a href="${escapeHtmlSafe(m.show_url)}" target="_blank" rel="noopener" style="font-family: monospace; font-weight: 800; font-size: 0.92rem; color: #0f172a; text-decoration: underline;">
+                            <a href="${escapeHtmlSafe(m.show_url)}" target="_blank" rel="noopener" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; font-size: 0.9rem; color: #0f172a; text-decoration: underline;">
                                 ${escapeHtmlSafe(m.pakai_no)}
                             </a>
-                            <span style="margin-left: 0.4rem; font-size: 0.72rem; font-weight: 700; color: #475569; background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">
+                            <span style="margin-left: 0.4rem; font-size: 0.72rem; font-weight: 600; color: #334155; background: #ffffff; border: 1px solid #e2e8f0; padding: 2px 6px; border-radius: 5px;">
                                 ${escapeHtmlSafe(m.status_label)}
                             </span>
                             ${targetHtml}
                         </div>
-                        <div style="text-align: right; font-size: 0.74rem; color: #64748b; white-space: nowrap;">
+                        <div style="text-align: right; font-size: 0.74rem; color: #64748b; white-space: nowrap; line-height: 1.4;">
                             <div>Shift ${escapeHtmlSafe(m.shift_cd)} &bull; ${escapeHtmlSafe(m.lokasi_pabrik)}</div>
-                            <div>Input ${escapeHtmlSafe(m.created_at)} oleh ${escapeHtmlSafe(m.created_by)}</div>
+                            <div>Input ${escapeHtmlSafe(m.created_at)} oleh ${escapeHtmlSafe(creatorName)}</div>
                         </div>
                     </div>
-                    <div style="margin-top: 0.45rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
+                    <div style="margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
                         ${itemsHtml} ${moreHtml}
                     </div>
                 </div>

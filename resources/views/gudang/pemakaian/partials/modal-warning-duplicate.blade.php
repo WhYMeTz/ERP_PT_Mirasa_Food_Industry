@@ -1,19 +1,19 @@
 {{-- MODAL SOFT-WARNING DUPLIKAT DOKUMEN PEMAKAIAN (BPPB) --}}
 <div id="modalWarningDuplicatePemakaian" class="pk-modal-overlay no-print">
-    <div class="pk-modal-box is-warning" style="max-width: 580px;">
-        <div class="pk-modal-head is-warning">
+    <div class="pk-modal-box" style="max-width: 580px;" role="dialog" aria-modal="true" aria-labelledby="mwdModalTitle">
+        <div class="pk-modal-head">
             <div class="pk-modal-head-left">
-                <div class="pk-modal-head-icon is-warning">
+                <div class="pk-modal-head-icon">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                     </svg>
                 </div>
                 <div>
-                    <strong class="pk-modal-head-title" style="display: block;">Terdeteksi BPPB Serupa Hari Ini</strong>
+                    <strong id="mwdModalTitle" class="pk-modal-head-title" style="display: block;">Terdeteksi BPPB Serupa Hari Ini</strong>
                     <span class="pk-modal-head-sub">Pastikan pengeluaran bahan ini bukan input ganda (duplikat)</span>
                 </div>
             </div>
-            <button type="button" onclick="window.pemakaianApp?.closeDuplicateWarningModal()" class="pk-modal-close-btn" title="Tutup">&times;</button>
+            <button type="button" onclick="window.pemakaianApp?.closeDuplicateWarningModal()" class="pk-modal-close-btn" title="Tutup" aria-label="Tutup">&times;</button>
         </div>
 
         <div class="pk-modal-body-pad">
@@ -25,15 +25,21 @@
                 {{-- Diisi secara dinamis oleh JavaScript --}}
             </div>
 
-            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 0.9rem; font-size: 0.8rem; color: #475569; line-height: 1.45; margin-bottom: 1.15rem;">
-                Jika ini memang <strong>pengeluaran bahan tambahan / susulan</strong> untuk shift yang sama, Anda tetap dapat melanjutkan penyimpanan. Jika tidak yakin, klik <strong>Batal &amp; Cek Dulu</strong> agar stok gudang tidak terpotong dua kali.
+            <div class="pk-modal-note-box">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 2px; color: #0f172a;" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <div>
+                    <strong class="pk-modal-note-title">Catatan Operasional</strong>
+                    Jika ini memang <strong>pengeluaran bahan tambahan / susulan</strong> untuk shift yang sama, Anda tetap dapat melanjutkan penyimpanan. Jika tidak yakin, klik <strong>Batal &amp; Cek Dulu</strong> agar stok gudang tidak terpotong dua kali.
+                </div>
             </div>
 
             <div class="pk-modal-footer-end">
                 <button type="button" onclick="window.pemakaianApp?.closeDuplicateWarningModal()" class="btn-modal-outline">
                     Batal &amp; Cek Dulu
                 </button>
-                <button type="button" id="btnConfirmSubmitDuplicate" class="btn-modal-amber">
+                <button type="button" id="btnConfirmSubmitDuplicate" class="btn-modal-dark">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                     </svg>

@@ -62,7 +62,7 @@
         </div>
     @endif
 
-    <form id="formHppProduksi" action="{{ route('produksi.hpp.store') }}" method="POST">
+    <form id="formHppProduksi" action="{{ route('produksi.hpp.store') }}" method="POST" novalidate>
         @csrf
 
         {{-- CARD 1: DOKUMEN SPK & RINCIAN BAHAN BAKU GUDANG (BPPB) --}}

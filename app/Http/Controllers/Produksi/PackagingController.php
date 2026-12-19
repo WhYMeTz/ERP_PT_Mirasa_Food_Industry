@@ -1734,7 +1734,7 @@ class PackagingController extends Controller
             in_array($shift, ['A', 'B'], true) ? $shift : null
         );
         $pdf = Pdf::loadView('produksi.pdf.rekap-hpp-packaging', compact('report', 'year', 'month', 'monthName'))
-            ->setPaper('legal', 'landscape');
+            ->setPaper('a4', 'landscape');
         return $pdf->stream("Rekap_HPP_Packaging_{$monthName}_{$year}.pdf");
     }
 

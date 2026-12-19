@@ -5,40 +5,42 @@
     <title>Buku Rekap HPP Pengemasan (Packaging) - {{ strtoupper($monthName) }} {{ $year }}</title>
     <style>
         @page {
-            size: legal landscape;
-            margin: 6mm 8mm 8mm 8mm;
+            size: a4 landscape;
+            margin: 10mm 10mm 12mm 10mm;
         }
         * {
             box-sizing: border-box;
         }
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 6.5pt;
+            font-size: 7.5pt;
             color: #0f172a;
-            line-height: 1.15;
+            line-height: 1.25;
             margin: 0;
             padding: 0;
         }
 
         .kop-table {
             width: 100%;
-            border-bottom: 2px solid #0284c7;
-            padding-bottom: 4px;
-            margin-bottom: 6px;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+            border-collapse: collapse;
         }
         .kop-text {
             vertical-align: middle;
             text-align: left;
         }
         .kop-company {
-            font-size: 11pt;
+            font-size: 12pt;
             font-weight: bold;
             color: #0f172a;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
         }
         .kop-sub {
-            font-size: 6.5pt;
-            color: #64748b;
+            font-size: 7pt;
+            color: #475569;
+            margin-top: 1px;
         }
         .kop-title-box {
             text-align: right;
@@ -46,68 +48,83 @@
             white-space: nowrap;
         }
         .doc-title {
-            font-size: 11pt;
+            font-size: 11.5pt;
             font-weight: bold;
-            color: #0284c7;
+            color: #0f172a;
             text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
         .doc-meta {
-            font-size: 6pt;
-            color: #64748b;
-            margin-top: 1px;
+            font-size: 7pt;
+            color: #475569;
+            margin-top: 2px;
         }
 
         /* Summary KPI Bar */
         .kpi-table {
             width: 100%;
-            margin-bottom: 6px;
+            margin-bottom: 10px;
             border-collapse: collapse;
         }
         .kpi-box {
             border: 1px solid #cbd5e1;
-            padding: 4px 6px;
+            padding: 6px 8px;
             background: #f8fafc;
             border-radius: 4px;
-            text-align: center;
+            text-align: left;
         }
         .kpi-label {
-            font-size: 5.5pt;
+            font-size: 6pt;
             color: #475569;
             font-weight: bold;
             text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
         .kpi-val {
-            font-size: 8.5pt;
+            font-size: 9.5pt;
             font-weight: bold;
             color: #0f172a;
-            margin-top: 1px;
+            margin-top: 2px;
         }
 
         /* Data Grid Table */
         .grid-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 6pt;
+            font-size: 7pt;
+        }
+        .grid-table thead {
+            display: table-header-group;
+        }
+        .grid-table tr {
+            page-break-inside: avoid;
         }
         .grid-table th, .grid-table td {
-            border: 0.5px solid #94a3b8;
-            padding: 3px 4px;
+            border: 0.5px solid #cbd5e1;
+            padding: 4px 5px;
             text-align: right;
             white-space: nowrap;
         }
         .grid-table th {
             text-align: center;
             font-weight: bold;
-            background-color: #0284c7;
+            background-color: #0f172a;
+            border-color: #0f172a;
             color: #ffffff;
+            font-size: 6.5pt;
+            text-transform: uppercase;
         }
 
         .text-center { text-align: center !important; }
         .text-left { text-align: left !important; }
         .font-bold { font-weight: bold; }
-        .row-total {
-            background-color: #fef3c7;
+        .row-total td {
+            background-color: #f1f5f9;
+            border-top: 1.5px solid #0f172a;
+            border-bottom: 1.5px solid #0f172a;
             font-weight: bold;
+            color: #0f172a;
+            padding: 6px 5px;
         }
 
         /* Footer signatures */
@@ -149,25 +166,25 @@
     <table class="kpi-table">
         <tr>
             <td style="width: 25%; padding-right: 4px;">
-                <div class="kpi-box" style="border-left: 3px solid #0284c7;">
+                <div class="kpi-box">
                     <div class="kpi-label">Total Biaya Kemas</div>
                     <div class="kpi-val">Rp {{ number_format($tot['total_biaya_produksi'], 0, ',', '.') }}</div>
                 </div>
             </td>
             <td style="width: 25%; padding-right: 4px; padding-left: 4px;">
-                <div class="kpi-box" style="border-left: 3px solid #059669;">
+                <div class="kpi-box">
                     <div class="kpi-label">Hasil Kemas (FG)</div>
                     <div class="kpi-val">{{ number_format($tot['total_karton'], 0, ',', '.') }} Ktn ({{ number_format($tot['total_pcs'], 0, ',', '.') }} Pcs)</div>
                 </div>
             </td>
             <td style="width: 25%; padding-right: 4px; padding-left: 4px;">
-                <div class="kpi-box" style="border-left: 3px solid #d97706;">
+                <div class="kpi-box">
                     <div class="kpi-label">Biaya Kemas / Karton</div>
                     <div class="kpi-val">Rp {{ number_format($tot['biaya_kemas_per_karton'], 0, ',', '.') }}</div>
                 </div>
             </td>
             <td style="width: 25%; padding-left: 4px;">
-                <div class="kpi-box" style="border-left: 3px solid #10b981;">
+                <div class="kpi-box">
                     <div class="kpi-label">HPP Riil per Karton</div>
                     <div class="kpi-val">Rp {{ number_format($tot['rata_hpp_karton'], 0, ',', '.') }}</div>
                 </div>

@@ -81,7 +81,7 @@
             </span>
         </div>
         <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0; margin-left: 2.65rem;">
-            1 Tanggal = 1 Sesi Finalisasi: seluruh dokumen pengemasan pada tanggal yang sama dikalkulasi serempak agar alokasi upah harian <strong>Langsung Packing</strong> akurat dan jurnal akuntansi terbit satu kali.
+            Penetapan nilai HPP keripik curah WIP, bahan kemasan, dan alokasi upah tenaga kerja kemas harian.
         </p>
     </div>
 
@@ -96,7 +96,7 @@
         </div>
     @endif
 
-    <form id="formHppPackaging" action="{{ route('produksi.packaging.hpp.store') }}" method="POST">
+    <form id="formHppPackaging" action="{{ route('produksi.packaging.hpp.store') }}" method="POST" novalidate>
         @csrf
 
         {{-- CARD 1: PILIH TANGGAL PENGEMASAN & RINCIAN PRODUK --}}
@@ -284,7 +284,7 @@
                             <table class="table-pemakaian" style="font-size: 0.78rem;">
                                 <thead>
                                     <tr>
-                                        <th style="width: 42px; text-align: center; white-space: nowrap;">No</th>
+                                        <th style="width: 52px; min-width: 52px; text-align: center; white-space: nowrap; text-overflow: clip;">No</th>
                                         <th style="width: 40%; text-align: left;">Produk &amp; Dokumen PCK</th>
                                         <th style="width: 20%; text-align: right;">Hasil Kemas</th>
                                         <th style="width: 14%; text-align: right;">Porsi</th>
@@ -336,9 +336,9 @@
                         <span class="stat-value" id="statTkNilai">Rp 0</span>
                         <span class="stat-meta" id="statTkMeta">0 Orang Langsung Packing</span>
                     </div>
-                    <div class="hpp-stat-box pck-summary-highlight">
-                        <span class="stat-label" style="color: #065f46; font-weight: 800;">TOTAL BIAYA PENGEMASAN</span>
-                        <span class="stat-value" id="statTotalBiaya" style="color: #0f172a;">Rp 0</span>
+                    <div class="hpp-stat-box">
+                        <span class="stat-label">TOTAL BIAYA PENGEMASAN</span>
+                        <span class="stat-value" id="statTotalBiaya">Rp 0</span>
                         <span class="stat-meta" id="statTotalOutputMeta">0 Karton / 0 Pcs</span>
                     </div>
                 </div>
@@ -348,7 +348,7 @@
                     <table class="table-pemakaian">
                         <thead>
                             <tr>
-                                <th style="width: 4%; text-align: center;">No</th>
+                                <th style="width: 52px; min-width: 52px; text-align: center; white-space: nowrap; text-overflow: clip;">No</th>
                                 <th style="width: 24%; text-align: left;">Produk &amp; No. Dokumen</th>
                                 <th style="width: 12%; text-align: right;">Hasil Kemas</th>
                                 <th style="width: 12%; text-align: right;">WIP (Rp)</th>
@@ -379,7 +379,7 @@
                     <a href="{{ route('produksi.packaging.rekap') }}" class="btn-hpp-secondary">
                         Batal
                     </a>
-                    <button type="submit" id="btnSubmitHpp" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; padding: 0.65rem 1.75rem; font-size: 0.925rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.45rem;" disabled>
+                    <button type="submit" id="btnSubmitHpp" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; padding: 0.65rem 1.75rem; font-size: 0.925rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.45rem;">
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Simpan &amp; Finalkan HPP Harian</span>
                     </button>

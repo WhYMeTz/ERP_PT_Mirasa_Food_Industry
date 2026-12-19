@@ -309,6 +309,7 @@
             {{-- Filter Tahun --}}
             <form action="{{ route('produksi.packaging.rekap') }}" method="GET" style="display: flex; gap: 0.2rem; align-items: center; background: #ffffff; padding: 0.15rem 0.35rem; border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.02); margin: 0;">
                 <input type="hidden" name="mode" value="bulanan">
+                <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'MFI' }}">
                 
                 <select name="barang_jadi_id" class="form-control" style="font-size: 0.8125rem; padding: 0.15rem 0.35rem; height: 30px; border: none; font-weight: 700; color: #1e293b; min-width: 150px; cursor: pointer; background: transparent;" onchange="this.form.submit()">
                     <option value="">-- Semua Produk FG --</option>
@@ -328,12 +329,9 @@
 
             <button type="button" 
                     onclick="window.print()" 
-                    class="btn btn-secondary" 
-                    style="background: #ffffff; border: 1.5px solid #dc2626; color: #dc2626; font-size: 0.8125rem; font-weight: 700; padding: 0.42rem 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.15s ease-in-out; white-space: nowrap;" 
-                    onmouseover="this.style.background='#fef2f2'" 
-                    onmouseout="this.style.background='#ffffff'" 
+                    class="hpp-btn-mono" 
                     title="Cetak atau simpan PDF laporan konsolidasi tahunan">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 <span>Cetak Laporan (PDF)</span>
             </button>
         </div>
@@ -350,7 +348,7 @@
                     <span class="executive-stat-label" style="color: #64748b;">Total Biaya Kemas (Tahun {{ $year }})</span>
                     <div class="executive-stat-value">Rp {{ number_format($anPck['annual_biaya'], 0, ',', '.') }}</div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                 </div>
             </div>
@@ -363,7 +361,7 @@
                     <span class="executive-stat-label" style="color: #64748b;">Total Output Finish Good</span>
                     <div class="executive-stat-value">{{ number_format($anPck['annual_karton'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Karton</span></div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #ecfdf5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
@@ -373,10 +371,10 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #d97706;">Total Biaya Kemasan Box &amp; Plastik</span>
-                    <div class="executive-stat-value" style="color: #d97706;">Rp {{ number_format($anPck['annual_kemasan'], 0, ',', '.') }}</div>
+                    <span class="executive-stat-label" style="color: #64748b;">Total Biaya Kemasan Box &amp; Plastik</span>
+                    <div class="executive-stat-value" style="color: #0f172a;">Rp {{ number_format($anPck['annual_kemasan'], 0, ',', '.') }}</div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #fef3c7; color: #d97706;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
                 </div>
             </div>
@@ -386,14 +384,14 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #059669;">Rata-Rata HPP per Karton</span>
+                    <span class="executive-stat-label" style="color: #64748b;">Rata-Rata HPP per Karton</span>
                     <div class="executive-stat-value" style="font-family: monospace;">Rp {{ number_format($anPck['annual_hpp_karton'], 0, ',', '.') }}</div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #d1fae5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #0f172a;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
-            <div class="executive-stat-subtext"><span style="color: #059669; font-weight: 700;">Setara Rp {{ number_format($anPck['annual_hpp_pcs'], 0, ',', '.') }} / Pcs</span></div>
+            <div class="executive-stat-subtext"><span style="color: #0f172a; font-weight: 700;">Setara Rp {{ number_format($anPck['annual_hpp_pcs'], 0, ',', '.') }} / Pcs</span></div>
         </div>
     </div>
 

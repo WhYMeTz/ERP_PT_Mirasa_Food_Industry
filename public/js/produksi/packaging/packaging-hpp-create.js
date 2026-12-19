@@ -217,8 +217,8 @@ function renderPackagingData(data) {
                         Rp ${subtotalWip.toLocaleString('id-ID')}
                     </td>
                     <td style="text-align: center;">
-                        <span class="pck-hpp-badge">
-                            ✓ ${data.is_wip_hpp_ready ? 'HPP Terverifikasi' : 'Acuan Standar'}
+                        <span class="pck-hpp-badge" style="${data.is_wip_hpp_ready ? '' : 'background:#fef2f2;color:#991b1b;border-color:#fecaca;'}">
+                            ${data.is_wip_hpp_ready ? '✓ HPP Terverifikasi' : 'Belum Final (Rp 0)'}
                         </span>
                     </td>
                 </tr>
@@ -352,13 +352,46 @@ function renderLaborAllocationBox(alloc) {
     document.getElementById('allocShareInfo').innerText =
         `Porsi dokumen ini: ${alloc.share_pct}% (${myWeightFmt} / ${totalWeightFmt} ${unitTxt}) = ${formatRupiah(alloc.allocated_wage)}`;
 
+    const rebWrap = document.getElementById('rebalanceOptionWrap');
+    const rebChk = document.getElementById('chkAutoRebalanceBtkl');
+    const rebHelp = document.getElementById('rebalanceHelpTxt');
+    if (rebWrap && rebChk && rebHelp) {
+        rebChk.checked = false;
+        if (alloc.can_rebalance) {
+            rebHelp.innerText = `Dokumen ini mendapat porsi ${alloc.full_day_share_pct}% (${formatRupiah(alloc.full_day_allocated_wage)}). Dokumen sebelumnya otomatis dibuatkan Berita Acara Koreksi HPP (BA-PCK) & pembaruan jurnal agar total upah harian tetap 100%.`;
+            rebWrap.style.display = 'block';
+        } else {
+            rebWrap.style.display = 'none';
+        }
+    }
+
     box.style.display = 'block';
+}
+
+function onToggleAutoRebalance(chk) {
+    const alloc = currentPackagingData && currentPackagingData.labor_allocation ? currentPackagingData.labor_allocation : null;
+    const elTkNilai = document.getElementById('tk_langsung_nilai');
+    if (!alloc || !elTkNilai) return;
+
+    if (chk && chk.checked) {
+        elTkNilai.value = alloc.full_day_allocated_wage || 0;
+    } else {
+        elTkNilai.value = alloc.allocated_wage || 0;
+    }
+    checkLaborQuotaWarning();
+    recalcAllPackagingHpp();
 }
 
 function checkLaborQuotaWarning() {
     const warnEl = document.getElementById('laborQuotaWarning');
     const elTkNilai = document.getElementById('tk_langsung_nilai');
+    const rebChk = document.getElementById('chkAutoRebalanceBtkl');
     if (!warnEl || !elTkNilai) return;
+
+    if (rebChk && rebChk.checked) {
+        warnEl.style.display = 'none';
+        return;
+    }
 
     const alloc = currentPackagingData && currentPackagingData.labor_allocation ? currentPackagingData.labor_allocation : null;
     if (!alloc || !alloc.is_synced || (Number(alloc.daily_total_wage) || 0) <= 0) {
@@ -369,7 +402,7 @@ function checkLaborQuotaWarning() {
     const entered = Number(elTkNilai.value) || 0;
     const quota = Number(alloc.remaining_quota) || 0;
     if (entered > quota + 1) {
-        warnEl.innerText = `Perhatian: Nilai upah (${formatRupiah(entered)}) melebihi sisa kuota payroll harian (${formatRupiah(quota)}). Total biaya TK hari ini berisiko melebihi 100% gaji harian.`;
+        warnEl.innerText = `Perhatian: Nominal upah (${formatRupiah(entered)}) melebihi sisa upah harian yang belum dibagi (${formatRupiah(quota)}). Total biaya tenaga kerja hari ini berisiko melebihi 100% upah absensi.`;
         warnEl.style.display = 'block';
     } else {
         warnEl.style.display = 'none';
@@ -532,10 +565,26 @@ function recalcAllPackagingHpp() {
             : 'Kemasan Eceran / Bungkus';
     }
 
-    // Enable / disable submit button
+    // Enable / disable submit button + tampilkan peringatan jika HPP WIP belum final
+    const wipPending = currentPackagingData && Array.isArray(currentPackagingData.wip_items) && currentPackagingData.wip_items.length > 0 && !currentPackagingData.is_wip_hpp_ready;
+    const wipAlertEl = document.getElementById('wipHppPendingAlert');
+    const wipLinkEl = document.getElementById('btnLinkHitungHppProduksi');
+    if (wipAlertEl) {
+        if (wipPending) {
+            if (wipLinkEl && window.appConfig && window.appConfig.urlProduksiHppCreate) {
+                wipLinkEl.href = currentPackagingData.produksi_id
+                    ? `${window.appConfig.urlProduksiHppCreate}?produksi_id=${currentPackagingData.produksi_id}`
+                    : window.appConfig.urlProduksiHppCreate;
+            }
+            wipAlertEl.style.display = 'flex';
+        } else {
+            wipAlertEl.style.display = 'none';
+        }
+    }
+
     const btnSubmit = document.getElementById('btnSubmitHpp');
     if (btnSubmit) {
-        btnSubmit.disabled = !currentPackagingData || hasilKarton <= 0;
+        btnSubmit.disabled = !currentPackagingData || hasilKarton <= 0 || wipPending;
     }
 }
 

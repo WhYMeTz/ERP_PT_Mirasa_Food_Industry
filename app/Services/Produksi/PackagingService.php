@@ -1286,7 +1286,7 @@ class PackagingService
                         }
 
                         if ($variantHpp <= 0) {
-                            $variantHpp = 25500;
+                            throw new Exception("HPP Olahan Dapur (WIP) pada SPK {$prod->produksi_no} belum difinalisasi. Harap hitung HPP Produksi terlebih dahulu sebelum memfinalkan HPP Pengemasan.");
                         }
 
                         $dtl->harga_satuan = $variantHpp;
@@ -2439,10 +2439,7 @@ class PackagingService
                     $variantHpp = (float) $prod->hpp_per_kg;
                 }
 
-                // Prioritas 4: Fallback benchmark
-                if ($variantHpp <= 0) {
-                    $variantHpp = 25500;
-                }
+                // Prioritas 4: Tidak ada fallback dummy — biarkan 0 jika HPP Olahan Dapur belum difinalisasi
 
                 $hargaSatuan = $variantHpp;
                 $subtotal = round((float) $dtl->qty_aktual * $hargaSatuan, 2);
@@ -2636,6 +2633,28 @@ class PackagingService
         $sharePct = round($shareRatio * 100, 2);
         $allocatedWage = $isSynced ? round($remainingQuota * $shareRatio, 2) : 0.0;
 
+        // Hitung porsi adil jika seluruh dokumen POSTED di tanggal ini dibagi ulang bersama (Auto-Rebalance)
+        $allPcsPool = (float) $sameDayDocs->sum(fn ($doc) => max(0.0, (float) $doc->hasil_pcs_qty));
+        $allKartonPool = (float) $sameDayDocs->sum(fn ($doc) => max(0.0, (float) $doc->hasil_karton_qty));
+        if ($allPcsPool > 0) {
+            $allTotalWeight = $allPcsPool;
+            $allMyWeight = max(0.0, (float) $header->hasil_pcs_qty);
+        } elseif ($allKartonPool > 0) {
+            $allTotalWeight = $allKartonPool;
+            $allMyWeight = max(0.0, (float) $header->hasil_karton_qty);
+        } else {
+            $allTotalWeight = (float) max(1, $sameDayDocs->count());
+            $allMyWeight = 1.0;
+        }
+        $fullDayRatio = $allTotalWeight > 0 ? ($allMyWeight / $allTotalWeight) : 1.0;
+        $fullDaySharePct = round($fullDayRatio * 100, 2);
+        $fullDayAllocatedWage = $isSynced ? round($dailyTotalWage * $fullDayRatio, 2) : 0.0;
+        $canRebalance = $isSynced
+            && !(bool) $header->is_hpp_final
+            && $otherFinalized->isNotEmpty()
+            && $usedFinalizedWage > 0
+            && $fullDayAllocatedWage > $allocatedWage;
+
         return [
             'pack_tgl'                 => $packTglStr,
             'entity_cd'                => $entityCd,
@@ -2652,6 +2671,9 @@ class PackagingService
             'total_unfinalized_weight' => round($totalWeight, 2),
             'share_pct'                => $sharePct,
             'allocated_wage'           => $allocatedWage,
+            'full_day_share_pct'       => $fullDaySharePct,
+            'full_day_allocated_wage'  => $fullDayAllocatedWage,
+            'can_rebalance'            => $canRebalance,
             'is_hpp_final'             => (bool) $header->is_hpp_final,
         ];
     }
@@ -2666,6 +2688,29 @@ class PackagingService
 
             if ($header->status_cd === 'VOID') {
                 throw new Exception("Dokumen {$header->pack_no} telah dibatalkan (VOID) dan tidak dapat dikalkulasi HPP.");
+            }
+
+            // Proteksi: pastikan HPP Olahan Dapur (WIP) sudah difinalisasi jika menggunakan bahan WIP
+            $hasWipDtl = $header->details->contains(fn ($d) => !$d->deleted_st && strtoupper((string) $d->kategori_bahan) === 'WIP');
+            if ($hasWipDtl) {
+                $inputWipItems = $data['wip_items'] ?? [];
+                $allWipPositive = true;
+                foreach ($header->details as $dtl) {
+                    if ($dtl->deleted_st || strtoupper((string) $dtl->kategori_bahan) !== 'WIP') {
+                        continue;
+                    }
+                    $hVal = isset($inputWipItems[$dtl->packdtl_id]['harga_satuan'])
+                        ? (float) $inputWipItems[$dtl->packdtl_id]['harga_satuan']
+                        : (float) $dtl->harga_satuan;
+                    if ($hVal <= 0) {
+                        $allWipPositive = false;
+                        break;
+                    }
+                }
+                if (!$allWipPositive) {
+                    $spkNo = $header->produksi?->produksi_no ?? '-';
+                    throw new Exception("HPP Olahan Dapur (WIP) pada SPK {$spkNo} belum difinalisasi (harga curah WIP masih Rp 0). Harap hitung HPP Produksi terlebih dahulu sebelum memfinalkan HPP Pengemasan.");
+                }
             }
 
             $user = $userName ?? auth()->user()?->name ?? 'System';
@@ -2710,10 +2755,56 @@ class PackagingService
                 $totalKemasan = (float) ($data['total_biaya_kemasan'] ?? $header->total_biaya_kemasan);
             }
 
-            // 3. Update BTKL Kemas
+            // 3. Update BTKL Kemas (serta Auto-Rebalance kuota harian jika diminta)
             $jmlPersonil = isset($data['jumlah_personil']) ? (int) $data['jumlah_personil'] : (int) $header->jumlah_personil;
             $totalUpahTk = isset($data['total_biaya_tenaga_kerja']) ? round((float) $data['total_biaya_tenaga_kerja'], 2) : (float) $header->total_biaya_tenaga_kerja;
             $totalLain = isset($data['total_biaya_lain']) ? round((float) $data['total_biaya_lain'], 2) : (float) $header->total_biaya_lain;
+
+            if (!empty($data['auto_rebalance_btkl'])) {
+                $alloc = $this->calculateDailyPackingLaborAllocation($header);
+                if (!empty($alloc['is_synced']) && (float) $alloc['daily_total_wage'] > 0) {
+                    $packTglStr = $alloc['pack_tgl'];
+                    $entityCd = $alloc['entity_cd'];
+                    $dailyTotalWage = (float) $alloc['daily_total_wage'];
+
+                    $balanceDocs = DatPackagingHdr::with('gudang')
+                        ->whereDate('pack_tgl', $packTglStr)
+                        ->where('deleted_st', false)
+                        ->where('status_cd', 'POSTED')
+                        ->get()
+                        ->filter(fn ($doc) => MstGudang::resolvePackagingEntityCode($doc) === $entityCd
+                            && ((bool) $doc->is_hpp_final || (int) $doc->pack_id === (int) $header->pack_id))
+                        ->values();
+
+                    if ($balanceDocs->count() > 1) {
+                        $allPcs = (float) $balanceDocs->sum(fn ($doc) => max(0.0, (float) $doc->hasil_pcs_qty));
+                        $allKtn = (float) $balanceDocs->sum(fn ($doc) => max(0.0, (float) $doc->hasil_karton_qty));
+                        $useBasis = $allPcs > 0 ? 'PCS' : ($allKtn > 0 ? 'KARTON' : 'MERATA');
+                        $totalW = $useBasis === 'PCS' ? $allPcs : ($useBasis === 'KARTON' ? $allKtn : (float) $balanceDocs->count());
+
+                        $sumOtherAdjusted = 0.0;
+                        foreach ($balanceDocs as $bDoc) {
+                            if ((int) $bDoc->pack_id === (int) $header->pack_id) {
+                                continue;
+                            }
+                            $docW = $useBasis === 'PCS'
+                                ? max(0.0, (float) $bDoc->hasil_pcs_qty)
+                                : ($useBasis === 'KARTON' ? max(0.0, (float) $bDoc->hasil_karton_qty) : 1.0);
+                            $newOtherWage = $totalW > 0 ? round($dailyTotalWage * ($docW / $totalW), 2) : 0.0;
+                            $sumOtherAdjusted += $newOtherWage;
+
+                            if (abs($newOtherWage - (float) $bDoc->total_biaya_tenaga_kerja) >= 1.0) {
+                                $this->adjustPackagingHpp((int) $bDoc->pack_id, [
+                                    'total_biaya_tenaga_kerja' => $newOtherWage,
+                                    'alasan_txt'               => "Penyesuaian pembagian upah harian otomatis akibat finalisasi {$header->pack_no}.",
+                                    'no_referensi_txt'         => $header->pack_no,
+                                ], $user);
+                            }
+                        }
+                        $totalUpahTk = max(0.0, round($dailyTotalWage - $sumOtherAdjusted, 2));
+                    }
+                }
+            }
 
             // 4. Kalkulasi Total Biaya & HPP
             $totalBiaya = round($totalWip + $totalKemasan + $totalUpahTk + $totalLain, 2);

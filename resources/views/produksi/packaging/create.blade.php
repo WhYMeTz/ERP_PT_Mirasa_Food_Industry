@@ -1011,15 +1011,17 @@
             if (opt && opt.value) {
                 const b = opt.getAttribute('data-batch') || '-';
                 const s = opt.getAttribute('data-stok') || '0';
-                const rawQty = opt.getAttribute('data-raw-stok') || s;
+                const rawAttr = opt.getAttribute('data-raw-stok');
                 const satuan = opt.getAttribute('data-satuan-nm') || '';
                 const gudangNm = opt.getAttribute('data-gudang-nm') || '';
 
                 if (txtB) txtB.textContent = b;
                 if (txtS) txtS.textContent = s;
 
-                // Cek ketersediaan stok numerik
-                const numericStok = parseFloat(String(rawQty).replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+                // Cek ketersediaan stok numerik (prioritaskan data-raw-stok numerik murni; fallback format ID)
+                const numericStok = (rawAttr !== null && rawAttr !== '')
+                    ? (Number(rawAttr) || 0)
+                    : (parseFloat(String(s).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')) || 0);
                 const formattedStok = numericStok.toLocaleString('id-ID');
 
                 if (box) {

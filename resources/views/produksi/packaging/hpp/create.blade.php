@@ -161,6 +161,16 @@
                         </div>
                     </div>
 
+                    <div id="wipHppPendingAlert" style="display: none; margin-bottom: 1rem; padding: 0.75rem 1rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; color: #991b1b; font-size: 0.8125rem; display: none; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+                        <div>
+                            <strong style="display: block; font-weight: 700;">HPP Olahan Dapur (WIP) Belum Difinalisasi</strong>
+                            <span id="wipHppPendingText">Harap hitung HPP Produksi untuk SPK asal terlebih dahulu agar biaya bahan curah WIP terisi dengan harga riil (bukan Rp 0).</span>
+                        </div>
+                        <a id="btnLinkHitungHppProduksi" href="{{ route('produksi.hpp.create') }}" style="background: #991b1b; color: #ffffff; padding: 0.38rem 0.85rem; border-radius: 6px; font-weight: 700; font-size: 0.78rem; text-decoration: none; white-space: nowrap;">
+                            Hitung HPP Produksi &rarr;
+                        </a>
+                    </div>
+
                     <div class="table-bppb-toolbar">
                         <div class="table-bppb-title">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
@@ -348,19 +358,29 @@
                             Ditarik langsung dari kehadiran &amp; tarif upah riil Tenaga Kerja Langsung Packing di Modul Absensi.
                         </small>
 
-                        {{-- Panel Traceability Alokasi Upah Harian --}}
+                        {{-- Panel Ringkasan Pembagian Upah Harian --}}
                         <div id="laborAllocationBox" style="display: none; margin-top: 0.65rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.65rem 0.8rem; font-size: 0.75rem; color: #334155;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; border-bottom: 1px dashed #cbd5e1; padding-bottom: 0.3rem;">
-                                <span style="font-weight: 700; color: #0f172a;">Alokasi Kuota Upah Harian (Traceability)</span>
+                                <span style="font-weight: 700; color: #0f172a;">Ringkasan Pembagian Upah Harian</span>
                                 <span id="allocBasisBadge" style="font-size: 0.68rem; font-weight: 700; background: #e2e8f0; color: #0f172a; padding: 1px 6px; border-radius: 4px;">Proporsional PCS</span>
                             </div>
                             <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.75rem;">
-                                <div>Tim Hadir Harian: <strong id="allocDailyPool">-</strong></div>
+                                <div>Upah Harian (Absensi): <strong id="allocDailyPool">-</strong></div>
                                 <div>Dokumen Tanggal Sama: <strong id="allocDocsCount">-</strong></div>
-                                <div>Sudah Final (Dok Lain): <strong id="allocUsedWage">Rp 0</strong></div>
-                                <div>Sisa Kuota Harian: <strong id="allocRemainingQuota">Rp 0</strong></div>
+                                <div>Sudah Masuk Jurnal (Dok Lain): <strong id="allocUsedWage">Rp 0</strong></div>
+                                <div>Sisa Upah Belum Dibagi: <strong id="allocRemainingQuota">Rp 0</strong></div>
                             </div>
                             <div id="allocShareInfo" style="margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px dashed #cbd5e1; color: #0f172a; font-weight: 600;"></div>
+
+                            <div id="rebalanceOptionWrap" style="display: none; margin-top: 0.5rem; padding: 0.5rem 0.65rem; background: #ffffff; border: 1px solid #94a3b8; border-radius: 5px;">
+                                <label style="display: flex; align-items: flex-start; gap: 0.45rem; cursor: pointer; margin: 0;">
+                                    <input type="checkbox" name="auto_rebalance_btkl" id="chkAutoRebalanceBtkl" value="1" onchange="onToggleAutoRebalance(this)" style="margin-top: 2px;">
+                                    <div>
+                                        <span style="font-weight: 700; color: #0f172a; display: block;">Sesuaikan ulang pembagian upah harian dengan dokumen final lain</span>
+                                        <span id="rebalanceHelpTxt" style="font-size: 0.7rem; color: #475569; display: block; margin-top: 1px;"></span>
+                                    </div>
+                                </label>
+                            </div>
                         </div>
 
                         <div id="laborQuotaWarning" style="display: none; margin-top: 0.5rem; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.75rem; font-weight: 600;"></div>
@@ -464,6 +484,7 @@
     <script>
         window.appConfig = {
             urlPackagingData: "{{ route('produksi.packaging.hpp.packaging-data', ['id' => '__ID__']) }}",
+            urlProduksiHppCreate: "{{ route('produksi.hpp.create') }}",
             urlSyncKaryawan: "{{ route('produksi.sync-karyawan') }}",
             tarifTkHarian: {{ (float) (App\Models\MasterData\MstTarifProduksi::where('kode_tarif', 'TARIF_TK_HARIAN')->value('nilai_tarif') ?? 91300) }}
         };

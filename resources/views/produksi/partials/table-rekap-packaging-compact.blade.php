@@ -1,4 +1,63 @@
 <div class="card" style="margin-bottom: 2rem; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); overflow: hidden;">
+    <style>
+        .pck-child-row td {
+            background: #f8fafc !important;
+            border-bottom: 1px solid #eef2f6 !important;
+            padding-top: 0.5rem !important;
+            padding-bottom: 0.5rem !important;
+            font-size: 0.78rem;
+        }
+        .pck-child-row.is-last-child td {
+            border-bottom: 1px solid #cbd5e1 !important;
+        }
+        .pck-tree-branch {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding-left: 0.5rem;
+            position: relative;
+        }
+        .pck-tree-elbow {
+            color: #94a3b8;
+            font-family: ui-monospace, monospace;
+            font-size: 0.85rem;
+            line-height: 1;
+            user-select: none;
+        }
+        .btn-tree-caret {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            padding: 0;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-tree-caret svg {
+            transition: transform 0.16s ease;
+        }
+        .btn-tree-caret[data-expanded="true"] {
+            background: #0f172a !important;
+            border-color: #0f172a !important;
+            color: #ffffff !important;
+        }
+        .btn-tree-caret[data-expanded="true"] svg {
+            transform: rotate(90deg);
+        }
+        .pck-date-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            cursor: pointer;
+            user-select: none;
+        }
+    </style>
     <div class="card-header" style="background: #ffffff; padding: 0.85rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
         <div style="display: flex; align-items: center; gap: 0.65rem;">
             <div>
@@ -31,16 +90,16 @@
     <table class="table-compact-hpp">
         <thead>
             <tr>
-                <th style="width: 11%;">Tanggal &amp; Hari</th>
-                <th style="width: 15%;">Target Produk &amp; Batch FG</th>
-                <th style="width: 10%; text-align: right;">Biaya Curah WIP</th>
-                <th style="width: 10%; text-align: right;">Biaya Kemasan</th>
-                <th style="width: 9%; text-align: right;">Upah Packing</th>
-                <th style="width: 12%; text-align: right;">Total Biaya Kemas</th>
+                <th style="width: 14.5%;">Tanggal &amp; Hari</th>
+                <th style="width: 15.5%;">Target Produk &amp; Batch FG</th>
+                <th style="width: 9%; text-align: right;">Biaya Curah WIP</th>
+                <th style="width: 9%; text-align: right;">Biaya Kemasan</th>
+                <th style="width: 8.5%; text-align: right;">Upah Packing</th>
+                <th style="width: 9.5%; text-align: right;">Total Biaya Kemas</th>
                 <th style="width: 8%; text-align: center;">Hasil (FG)</th>
-                <th style="width: 10%; text-align: right;">HPP / Karton</th>
-                <th style="width: 8%; text-align: center;">Rincian</th>
-                <th style="width: 7%; text-align: center;">Aksi</th>
+                <th style="width: 9%; text-align: right;">HPP / Karton</th>
+                <th style="width: 9.5%; text-align: center;">Rincian</th>
+                <th style="width: 7.5%; text-align: center;">Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -106,6 +165,9 @@
                     @if ($d['has_data'])
                     @php
                         $dayId = 'pck-day-' . $d['day'];
+                        $isMultiPck = ($d['count_dokumen'] ?? 0) > 1;
+                        $rowHppState = !empty($d['is_hpp_final']) ? 'final' : 'pending';
+                        $pckRecords = $d['pack_records'] ?? collect();
                     @endphp
 
                     @if(!empty($d['is_hpp_final']))
@@ -113,8 +175,20 @@
                     <tr class="main-data-row" id="main-row-{{ $d['day'] }}" data-hpp-state="final">
                         {{-- Tanggal & Hari --}}
                         <td>
-                            <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
-                                {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
+                            <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                @if($isMultiPck)
+                                    <button type="button"
+                                            class="btn-tree-caret"
+                                            id="btn-pck-toggle-{{ $d['day'] }}"
+                                            data-expanded="true"
+                                            onclick="togglePckChildRows({{ $d['day'] }}, this)"
+                                            title="Tampilkan / sembunyikan rincian per dokumen pengemasan">
+                                        <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                                    </button>
+                                @endif
+                                <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
+                                    {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
+                                </div>
                             </div>
                             <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem;">
                                 <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; white-space: nowrap;">
@@ -195,7 +269,7 @@
 
                         {{-- Hasil Kemas --}}
                         <td style="text-align: center;">
-                            <span style="display: inline-block; font-weight: 800; font-size: 0.85rem; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 4px;">
+                            <span style="display: inline-block; font-weight: 800; font-size: 0.85rem; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 4px;">
                                 {{ number_format($d['hasil_karton'], 0, ',', '.') }} <small style="font-size: 0.7rem; font-weight: 600;">Ktn</small>
                             </span>
                             <div style="font-size: 0.685rem; color: #64748b; margin-top: 2px;">
@@ -205,7 +279,7 @@
 
                         {{-- HPP / Karton & Pcs --}}
                         <td style="text-align: right;">
-                            <div style="font-family: ui-monospace, monospace; font-size: 0.875rem; font-weight: 800; color: #059669;">
+                            <div style="font-family: ui-monospace, monospace; font-size: 0.875rem; font-weight: 800; color: #0f172a;">
                                 Rp {{ number_format($d['hpp_per_karton'], 0, ',', '.') }}
                             </div>
                             <div style="font-size: 0.7rem; color: #64748b; font-family: monospace;">
@@ -470,13 +544,28 @@
                         @php
                             $pckPabrikBadge = $d['pabrik_cd'] ?? 'MFI';
                         @endphp
-                        <tr class="main-data-row" data-hpp-state="pending" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                        <tr class="main-data-row" id="main-row-{{ $d['day'] }}" data-hpp-state="pending" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                             {{-- Tanggal & Hari --}}
                             <td>
-                                <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
-                                    {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
-                                </div>
-                                <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem; flex-wrap: wrap;">
+                                @if($isMultiPck)
+                                    <div class="pck-date-trigger" onclick="togglePckChildRows({{ $d['day'] }}, document.getElementById('btn-pck-toggle-{{ $d['day'] }}'))" title="Klik untuk buka/tutup {{ $d['count_dokumen'] }} dokumen pengemasan">
+                                        <button type="button"
+                                                class="btn-tree-caret"
+                                                id="btn-pck-toggle-{{ $d['day'] }}"
+                                                data-expanded="false"
+                                                aria-label="Buka atau tutup daftar {{ $d['count_dokumen'] }} dokumen">
+                                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                                        </button>
+                                        <span style="font-weight: 700; color: #0f172a; font-size: 0.815rem; white-space: nowrap;">
+                                            {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
+                                        </span>
+                                    </div>
+                                @else
+                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.815rem; white-space: nowrap;">
+                                        {{ $d['hari_nm'] }}, {{ date('d M Y', strtotime($d['date'])) }}
+                                    </div>
+                                @endif
+                                <div style="display: flex; gap: 0.35rem; align-items: center; margin-top: 0.25rem; flex-wrap: wrap;">
                                     <span style="font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; white-space: nowrap;">
                                         {{ $d['count_dokumen'] }} Dokumen
                                     </span>
@@ -486,28 +575,56 @@
                                 </div>
                             </td>
 
-                            {{-- Pesan Status: Hasil pengemasan belum dilakukan finalisasi HPP (Colspan 8) --}}
-                            <td colspan="8" style="padding: 0.65rem 0.85rem; vertical-align: middle;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
-                                    <div>
-                                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                            <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.38rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;" title="{{ $d['pabrik_nm'] ?? '' }}">{{ $pckPabrikBadge }}</span>
-                                            <span style="font-size: 0.8rem; font-weight: 600; color: #0f172a;">
-                                                {{ $d['primary_pack_no'] }} &bull; {{ $d['primary_product_nm'] }}
-                                            </span>
-                                            <span style="font-size: 0.72rem; color: #475569;">({{ $d['lini_display'] ?? 'Lini Pengemasan' }})</span>
-                                        </div>
-                                        <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
-                                            Pengemasan fisik tercatat, belum difinalisasi HPP.
-                                        </div>
-                                    </div>
+                            {{-- Target Produk & Batch --}}
+                            <td>
+                                <div style="font-size: 0.8rem; font-weight: 700; color: #0f172a; line-height: 1.25;">
+                                    {{ $d['primary_product_nm'] }}
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.2rem; flex-wrap: wrap;">
+                                    <span style="font-size: 0.62rem; font-weight: 800; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="{{ $d['pabrik_nm'] ?? '' }}">{{ $pckPabrikBadge }}</span>
+                                    @if(!$isMultiPck)
+                                        <span style="font-size: 0.68rem; font-family: monospace; color: #475569;">{{ $d['primary_pack_no'] }}</span>
+                                    @else
+                                        <span style="font-size: 0.68rem; color: #64748b;">{{ $d['finalized_count'] ?? 0 }}/{{ $d['count_dokumen'] }} Final</span>
+                                    @endif
+                                </div>
+                                <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">
+                                    Pengemasan fisik tercatat, belum difinalisasi HPP.
+                                </div>
+                            </td>
+
+                            {{-- Biaya Curah, Kemasan, Upah, Total (Belum Final) --}}
+                            <td style="text-align: right; color: #94a3b8; font-size: 0.75rem;">&mdash;</td>
+                            <td style="text-align: right; color: #94a3b8; font-size: 0.75rem;">&mdash;</td>
+                            <td style="text-align: right; color: #94a3b8; font-size: 0.75rem;">&mdash;</td>
+                            <td style="text-align: right;">
+                                <span style="font-size: 0.68rem; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px;">Belum Final</span>
+                            </td>
+
+                            {{-- Hasil (FG) Fisik --}}
+                            <td style="text-align: center;">
+                                <span style="display: inline-block; font-weight: 700; font-size: 0.825rem; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 4px;">
+                                    {{ number_format($d['hasil_karton'], 0, ',', '.') }} <small style="font-size: 0.68rem; font-weight: 600;">Ktn</small>
+                                </span>
+                                <div style="font-size: 0.68rem; color: #64748b; margin-top: 2px;">
+                                    {{ number_format($d['hasil_pcs'], 0, ',', '.') }} Pcs
+                                </div>
+                            </td>
+
+                            {{-- HPP / Karton --}}
+                            <td style="text-align: right; color: #94a3b8; font-size: 0.75rem;">&mdash;</td>
+
+                            {{-- Tombol Rincian / Kalkulasi HPP --}}
+                            <td style="text-align: center;">
+                                @if(!$isMultiPck)
                                     <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $d['primary_pack_id']]) }}" 
                                        class="btn-tarik-finalisasi-hpp btn-loading-trigger"
-                                       style="font-size: 0.725rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.32rem 0.75rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
-                                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                       style="font-size: 0.71rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.28rem 0.58rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
                                         <span>Kalkulasi HPP</span>
                                     </a>
-                                </div>
+                                @else
+                                    <span style="font-size: 0.71rem; color: #64748b; font-weight: 600; white-space: nowrap;">Pilih Dokumen</span>
+                                @endif
                             </td>
 
                             {{-- Aksi Dropdown --}}
@@ -536,6 +653,158 @@
                                 </div>
                             </td>
                         </tr>
+                    @endif
+
+                    {{-- SUB-BARIS PER DOKUMEN PACKAGING JIKA 1 HARI MEMILIKI > 1 DOKUMEN --}}
+                    @if($isMultiPck)
+                        @foreach($pckRecords as $pck)
+                            @php
+                                $pckFinal = (bool) $pck->is_hpp_final;
+                                $pckEntity = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($pck);
+                                $pckChildMenuId = 'dropdown-pck-child-' . $pck->pack_id;
+                                $pckWipKg = (float) $pck->details->filter(fn($dt) => strtoupper((string) $dt->kategori_bahan) === 'WIP')->sum('qty_aktual');
+                                $isLastPckChild = $loop->last;
+                            @endphp
+                            <tr class="pck-child-row pck-group-{{ $d['day'] }} {{ $isLastPckChild ? 'is-last-child' : '' }}"
+                                data-parent-day="{{ $d['day'] }}"
+                                data-hpp-state="{{ $pckFinal ? 'final' : 'pending' }}"
+                                style="display: none;">
+                                {{-- 1. Shift & Status --}}
+                                <td>
+                                    <div class="pck-tree-branch">
+                                        <span class="pck-tree-elbow">&#8627;</span>
+                                        <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.35rem; border-radius: 3px; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;">{{ $pckEntity }}</span>
+                                        <span style="font-size: 0.66rem; font-weight: 700; color: #334155;">Shift {{ $pck->shift ?? 'A' }}</span>
+                                        <span style="font-size: 0.6rem; font-weight: 700; padding: 1px 4px; border-radius: 3px; {{ $pckFinal ? 'background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;' : 'background:#fffbeb; color:#92400e; border:1px solid #fde68a;' }}">
+                                            {{ $pckFinal ? 'Final' : 'Belum' }}
+                                        </span>
+                                    </div>
+                                </td>
+
+                                {{-- 2. Produk & Nomor Dokumen --}}
+                                <td>
+                                    <div style="font-size: 0.78rem; font-weight: 700; color: #0f172a; line-height: 1.25;">
+                                        {{ $pck->barangJadi?->barang_nm ?? '-' }}
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 2px; flex-wrap: wrap;">
+                                        <a href="{{ $pckFinal ? route('produksi.packaging.show-hpp', $pck->pack_id) : route('produksi.packaging.show', $pck->pack_id) }}"
+                                           style="font-family: ui-monospace, monospace; font-size: 0.68rem; font-weight: 600; color: #334155; text-decoration: none;">
+                                            {{ $pck->pack_no }}
+                                        </a>
+                                        @if(!empty($pck->batch_no))
+                                            <span style="font-size: 0.66rem; font-family: monospace; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0 4px; border-radius: 3px;">{{ $pck->batch_no }}</span>
+                                        @endif
+                                    </div>
+                                </td>
+
+                                {{-- 3. Biaya Curah WIP --}}
+                                <td style="text-align: right;">
+                                    @if($pckFinal)
+                                        <div style="font-weight: 600; color: #0f172a;">Rp {{ number_format((float) $pck->total_biaya_wip, 0, ',', '.') }}</div>
+                                        <div style="font-size: 0.66rem; color: #64748b;">{{ number_format($pckWipKg, 1, ',', '.') }} kg</div>
+                                    @else
+                                        <span style="color: #94a3b8;">&mdash;</span>
+                                    @endif
+                                </td>
+
+                                {{-- 4. Biaya Kemasan --}}
+                                <td style="text-align: right;">
+                                    @if($pckFinal)
+                                        <div style="font-weight: 600; color: #0f172a;">Rp {{ number_format((float) $pck->total_biaya_kemasan, 0, ',', '.') }}</div>
+                                    @else
+                                        <span style="color: #94a3b8;">&mdash;</span>
+                                    @endif
+                                </td>
+
+                                {{-- 5. Upah Packing --}}
+                                <td style="text-align: right;">
+                                    @if($pckFinal)
+                                        <div style="font-weight: 600; color: #0f172a;">Rp {{ number_format((float) $pck->total_biaya_tenaga_kerja, 0, ',', '.') }}</div>
+                                    @else
+                                        <span style="color: #94a3b8;">&mdash;</span>
+                                    @endif
+                                </td>
+
+                                {{-- 6. Total Biaya Kemas --}}
+                                <td style="text-align: right;">
+                                    @if($pckFinal)
+                                        <div style="font-weight: 700; color: #0f172a;">Rp {{ number_format((float) $pck->total_biaya_produksi, 0, ',', '.') }}</div>
+                                    @else
+                                        <span style="font-size: 0.67rem; font-weight: 600; color: #92400e;">Belum Dihitung</span>
+                                    @endif
+                                </td>
+
+                                {{-- 7. Hasil (FG) --}}
+                                <td style="text-align: center;">
+                                    <span style="display: inline-block; font-weight: 700; font-size: 0.78rem; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px;">
+                                        {{ number_format((float) $pck->hasil_karton_qty, 0, ',', '.') }} <small style="font-size: 0.65rem;">Ktn</small>
+                                    </span>
+                                    <div style="font-size: 0.65rem; color: #64748b;">{{ number_format((float) $pck->hasil_pcs_qty, 0, ',', '.') }} Pcs</div>
+                                </td>
+
+                                {{-- 8. HPP / Karton --}}
+                                <td style="text-align: right;">
+                                    @if($pckFinal)
+                                        <div style="font-family: monospace; font-weight: 700; color: #0f172a;">Rp {{ number_format((float) $pck->hpp_per_karton, 0, ',', '.') }}</div>
+                                        <div style="font-size: 0.65rem; color: #64748b; font-family: monospace;">Rp {{ number_format((float) $pck->hpp_per_pcs, 0, ',', '.') }} / pcs</div>
+                                    @else
+                                        <span style="color: #94a3b8;">&mdash;</span>
+                                    @endif
+                                </td>
+
+                                {{-- 9. Aksi Cepat per Dokumen --}}
+                                <td style="text-align: center;">
+                                    @if(!$pckFinal)
+                                        <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $pck->pack_id]) }}"
+                                           class="btn-tarik-finalisasi-hpp btn-loading-trigger"
+                                           style="font-size: 0.7rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.25rem 0.6rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
+                                            <span>Kalkulasi HPP</span>
+                                        </a>
+                                    @else
+                                        <a href="{{ route('produksi.packaging.show-hpp', $pck->pack_id) }}"
+                                           style="font-size: 0.7rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 0.25rem 0.6rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
+                                            <span>Lihat HPP</span>
+                                        </a>
+                                    @endif
+                                </td>
+
+                                {{-- 10. Aksi Dropdown per Dokumen --}}
+                                <td style="text-align: center; position: relative;">
+                                    <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $pckChildMenuId }}')">
+                                        <span>Aksi</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div id="{{ $pckChildMenuId }}" class="action-dropdown-menu">
+                                        @if($pckFinal)
+                                            <a href="{{ route('produksi.packaging.show-hpp', $pck->pack_id) }}" class="action-dropdown-item">
+                                                <span>Lihat Lembar HPP Kemas</span>
+                                            </a>
+                                            @if(!empty($pck->produksi_id))
+                                                <a href="{{ route('produksi.packaging.hpp.terpadu', $pck->pack_id) }}" class="action-dropdown-item">
+                                                    <span>Rincian HPP Terpadu</span>
+                                                </a>
+                                            @endif
+                                            @if(Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging())
+                                                <a href="{{ route('produksi.packaging.adjust', $pck->pack_id) }}" class="action-dropdown-item">
+                                                    <span>Adjustment HPP</span>
+                                                </a>
+                                            @endif
+                                        @else
+                                            <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $pck->pack_id]) }}" class="action-dropdown-item btn-loading-trigger" style="font-weight: 700;">
+                                                <span>Kalkulasi HPP</span>
+                                            </a>
+                                        @endif
+                                        <a href="{{ route('produksi.packaging.show', $pck->pack_id) }}" class="action-dropdown-item">
+                                            <span>Lihat Bukti Fisik</span>
+                                        </a>
+                                        <div class="action-dropdown-divider"></div>
+                                        <button type="button" class="action-dropdown-item danger-item" onclick="openVoidPackagingModal({{ $pck->pack_id }}, '{{ $pck->pack_no }}', '{{ addslashes($pck->barangJadi?->barang_nm ?? '') }}')">
+                                            <span>Batalkan Dokumen</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
                     @endif
                 @else
                     @php
@@ -613,6 +882,18 @@
 </div>
 
 <script>
+    window.togglePckChildRows = function (dayNum, toggleBtn) {
+        const rows = document.querySelectorAll('.pck-group-' + dayNum);
+        if (!rows.length || !toggleBtn) return;
+
+        const isCurrentlyOpen = toggleBtn.getAttribute('data-expanded') === 'true';
+        const nextOpen = !isCurrentlyOpen;
+        toggleBtn.setAttribute('data-expanded', nextOpen ? 'true' : 'false');
+        rows.forEach(r => {
+            r.style.display = nextOpen ? '' : 'none';
+        });
+    };
+
     window.filterCompactHppStatus = function (status, btn) {
         const validStatus = (status === 'pending' || status === 'final') ? status : 'all';
         const group = document.getElementById('hppStatusFilterGroup');
@@ -638,6 +919,15 @@
         document.querySelectorAll('.table-compact-hpp tbody tr.main-data-row[data-hpp-state], .table-compact-hpp tbody tr.hpp-empty-day-row[data-hpp-state]').forEach(tr => {
             const st = tr.getAttribute('data-hpp-state');
             tr.style.display = (validStatus === 'all' || st === validStatus) ? '' : 'none';
+        });
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.pck-child-row[data-parent-day]').forEach(tr => {
+            const day = tr.getAttribute('data-parent-day');
+            const st = tr.getAttribute('data-hpp-state');
+            const toggleBtn = document.getElementById('btn-pck-toggle-' + day);
+            const isExpanded = toggleBtn ? (toggleBtn.getAttribute('data-expanded') === 'true') : true;
+            const statusMatches = (validStatus === 'all') || (st === validStatus);
+            tr.style.display = (statusMatches && isExpanded) ? '' : 'none';
         });
 
         document.querySelectorAll('.table-compact-hpp tbody tr.accordion-detail-row').forEach(tr => {

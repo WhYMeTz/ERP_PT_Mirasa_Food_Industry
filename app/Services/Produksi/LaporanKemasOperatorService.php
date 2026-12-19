@@ -303,6 +303,9 @@ class LaporanKemasOperatorService
                 ? (int) $payload['karton_barang_id'] 
                 : ($kartonPuteranBarangId ?: ($kartonBaruBarangId ?: ($kartonRejectBarangId ?: null)));
 
+            $fgMaster = \App\Models\MasterData\MstBarang::with('satuanDasar')->find((int) $payload['barang_jadi_id']);
+            $masterSatuan = strtoupper((string) ($fgMaster?->satuanDasar?->satuan_cd ?: ($fgMaster?->satuanDasar?->satuan_nm ?: ($payload['satuan_hasil'] ?? 'KARTON'))));
+
             $laporan = DatLaporanKemasOperator::create([
                 'laporan_no'             => $laporanNo,
                 'tgl_kemas'              => $tglKemas,
@@ -321,7 +324,7 @@ class LaporanKemasOperatorService
                 'hasil_karton_qty'       => (float) ($payload['hasil_karton_qty'] ?? 0),
                 'hasil_pack_qty'         => (float) ($payload['hasil_pack_qty'] ?? 0),
                 'tarik_pack_lalu_qty'    => (float) ($payload['tarik_pack_lalu_qty'] ?? 0),
-                'satuan_hasil'           => $payload['satuan_hasil'] ?? 'KARTON',
+                'satuan_hasil'           => $masterSatuan,
                 'bumbu_barang_id'        => !empty($payload['bumbu_barang_id']) ? $payload['bumbu_barang_id'] : null,
                 'bumbu_qty_kg'           => (float) ($payload['bumbu_qty_kg'] ?? 0),
                 'plastik_barang_id'      => !empty($payload['plastik_barang_id']) ? $payload['plastik_barang_id'] : null,

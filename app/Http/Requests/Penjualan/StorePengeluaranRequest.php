@@ -15,6 +15,7 @@ class StorePengeluaranRequest extends FormRequest
     {
         return [
             'so_id'              => ['required', 'integer', 'exists:dat_so_hdr,so_id'],
+            'gudang_id'          => ['required', 'integer', 'exists:mst_gudang,gudang_id'],
             'pengeluaran_tgl'    => ['required', 'date'],
             'pengeluaran_no'     => ['nullable', 'string', 'max:50'],
             'supir_nm'           => ['nullable', 'string', 'max:100'],
@@ -34,6 +35,8 @@ class StorePengeluaranRequest extends FormRequest
         return [
             'so_id.required'             => 'Pilih dokumen PO Penjualan yang akan dikirim.',
             'so_id.exists'               => 'Dokumen PO Penjualan tidak valid atau tidak ditemukan.',
+            'gudang_id.required'         => 'Pilih gudang asal pengambilan barang.',
+            'gudang_id.exists'           => 'Gudang asal yang dipilih tidak valid.',
             'pengeluaran_tgl.required'   => 'Tanggal pengeluaran barang wajib diisi.',
             'items.required'             => 'Rincian barang yang dikirim tidak boleh kosong.',
             'items.min'                  => 'Minimal harus ada 1 barang yang diproses pengeluarannya.',

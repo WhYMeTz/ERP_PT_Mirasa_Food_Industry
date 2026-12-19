@@ -66,21 +66,29 @@ class PengeluaranBarangController extends Controller
     public function create(Request $request): View
     {
         $readyOrders = $this->pengeluaranService->getReadyToShipOrders();
+        $gudangList = $request->user()?->getAllowedGudangList()
+            ?? \App\Models\MasterData\MstGudang::active()->orderBy('gudang_id')->get();
+        $defaultGudangId = $request->filled('gudang_id')
+            ? (int) $request->input('gudang_id')
+            : \App\Models\MasterData\MstGudang::resolveDefaultGudangId($request->user(), $gudangList);
+
         $selectedSoId = $request->input('so_id') ? (int) $request->input('so_id') : null;
         $prefilledData = null;
 
         if ($selectedSoId) {
             try {
-                $prefilledData = $this->pengeluaranService->getSoDetailForShipping($selectedSoId);
+                $prefilledData = $this->pengeluaranService->getSoDetailForShipping($selectedSoId, $defaultGudangId);
             } catch (Exception $e) {
                 $selectedSoId = null;
             }
         }
 
-        $defaultSjNo = $prefilledData['suggested_sj_no'] ?? $this->codeGenerator->generateSuratJalanNo(now()->toDateString());
+        $defaultSjNo = $prefilledData['suggested_sj_no'] ?? $this->codeGenerator->generateSuratJalanNo(now()->toDateString(), null, $defaultGudangId);
 
         return view('penjualan.pengeluaran.create', compact(
             'readyOrders',
+            'gudangList',
+            'defaultGudangId',
             'selectedSoId',
             'prefilledData',
             'defaultSjNo'
@@ -90,10 +98,11 @@ class PengeluaranBarangController extends Controller
     /**
      * AJAX: Ambil rincian data PO & stok fisik Gudang FG untuk form Surat Jalan.
      */
-    public function ajaxSoDetail(int $id): JsonResponse
+    public function ajaxSoDetail(Request $request, int $id): JsonResponse
     {
         try {
-            $data = $this->pengeluaranService->getSoDetailForShipping($id);
+            $gudangId = $request->filled('gudang_id') ? (int) $request->input('gudang_id') : null;
+            $data = $this->pengeluaranService->getSoDetailForShipping($id, $gudangId);
 
             return response()->json([
                 'success' => true,

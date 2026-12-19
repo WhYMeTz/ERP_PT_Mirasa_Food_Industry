@@ -7,6 +7,7 @@
 
 document.addEventListener('DOMContentLoaded', function () {
     const soSelect = document.getElementById('soSelect');
+    const gudangSelect = document.getElementById('gudang_id');
     const tableBody = document.getElementById('itemsTableBody');
     const totalQtyDisplay = document.getElementById('totalKirimQtyDisplay');
     const customerInfoBox = document.getElementById('customerInfoBox');
@@ -102,24 +103,81 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // AUTO_FIFO mode
-        const { picks, remaining } = computeAutoFefoPicks(batches, qty);
-        const chipsHtml = picks.map(p =>
-            `<span title="Exp: ${p.expired_fmt}" style="font-family: monospace; font-weight: 700; color: #0f172a;">${p.batch_no}</span> <span style="color: #475569;">(${fmtId.format(p.qty)} ${escapeHtml(unitLabel)})</span>`
-        ).join('<span style="color: #94a3b8; margin: 0 4px;">+</span>');
+        // AUTO_FIFO atau pilihan batch inline
+        const selectedInlineBatch = tr.getAttribute('data-alloc-batch') || '';
+        const fefoBatch = batches[0];
 
-        const shortageHtml = remaining > 0.0001
-            ? `<span style="color: #dc2626; font-weight: 700; margin-left: 4px;">· Kurang ${fmtId.format(remaining)} ${escapeHtml(unitLabel)}</span>`
-            : '';
+        const optionsHtml = batches.map((b, idx) => {
+            const qStr = fmtId.format(b.sisa_qty);
+            const valAttr = idx === 0 ? 'AUTO_FIFO' : b.batch_no;
+            const prefix = idx === 0 ? '[FIFO/FEFO Tertua] ' : '';
+            const expTxt = b.expired_fmt && b.expired_fmt !== '-' ? ` · Exp: ${b.expired_fmt}` : '';
+            const isSel = idx === 0
+                ? (!selectedInlineBatch || selectedInlineBatch === 'AUTO_FIFO' || selectedInlineBatch === b.batch_no)
+                : (selectedInlineBatch === b.batch_no);
+            return `<option value="${escapeHtml(valAttr)}" ${isSel ? 'selected' : ''}>${prefix}${escapeHtml(b.batch_no)} (Sisa: ${qStr} ${escapeHtml(unitLabel)}${expTxt})</option>`;
+        }).join('');
 
-        const badgeLabel = batches.length === 1 ? 'Batch' : 'Auto-FEFO';
+        let statusHtml = '';
+        if (selectedInlineBatch && selectedInlineBatch !== 'AUTO_FIFO' && fefoBatch && selectedInlineBatch !== fefoBatch.batch_no) {
+            const fefoExp = fefoBatch.expired_fmt && fefoBatch.expired_fmt !== '-' ? ` · Exp: ${fefoBatch.expired_fmt}` : '';
+            statusHtml = `
+                <div style="margin-top: 0.35rem; padding: 0.38rem 0.55rem; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 5px; font-size: 0.71rem; color: #92400e; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;">
+                    <div>
+                        <strong style="display: block; color: #78350f;">Peringatan FIFO/FEFO: Melewati [${escapeHtml(fefoBatch.batch_no)}]</strong>
+                        <span>Batch prioritas ${escapeHtml(fefoBatch.batch_no)}${fefoExp} (Sisa ${fmtId.format(fefoBatch.sisa_qty)} ${escapeHtml(unitLabel)}) sebaiknya didahulukan.</span>
+                    </div>
+                    <button type="button" onclick="window.resetInlineFifo(this)" style="background: #0f172a; color: #ffffff; border: none; border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.68rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        Pakai FIFO
+                    </button>
+                </div>
+            `;
+        } else {
+            const { picks, remaining } = computeAutoFefoPicks(batches, qty);
+            const splitInfo = picks.length > 1
+                ? ' · Auto-split: ' + picks.map(p => `${escapeHtml(p.batch_no)} (${fmtId.format(p.qty)})`).join(' + ')
+                : '';
+            const shortageHtml = remaining > 0.0001
+                ? `<span style="color: #dc2626; font-weight: 700; margin-left: 4px;">· Kurang ${fmtId.format(remaining)} ${escapeHtml(unitLabel)}</span>`
+                : '';
+            const expInfo = fefoBatch && fefoBatch.expired_fmt && fefoBatch.expired_fmt !== '-' ? ` (Exp: ${fefoBatch.expired_fmt})` : '';
+            statusHtml = `
+                <div style="margin-top: 0.3rem; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; font-size: 0.71rem; font-weight: 600; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 4px;">
+                    <span>&#10003; Urutan FIFO/FEFO Tepat${expInfo}${splitInfo}</span>${shortageHtml}
+                </div>
+            `;
+        }
+
         summaryEl.innerHTML = `
-            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.78rem; line-height: 1.4;">
-                <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;">${badgeLabel}</span>
-                <span>${chipsHtml}${shortageHtml}</span>
-            </div>
+            <select class="sj-form-select batch-inline-select" onchange="window.onInlineBatchSelectChange(this)" style="width: 100%; height: 34px; font-size: 0.78rem; padding: 0 8px;">
+                ${optionsHtml}
+            </select>
+            ${statusHtml}
         `;
     }
+
+    window.onInlineBatchSelectChange = function (sel) {
+        const tr = sel.closest('tr');
+        if (!tr) return;
+        const val = sel.value || 'AUTO_FIFO';
+        tr.setAttribute('data-alloc-mode', val === 'AUTO_FIFO' ? 'AUTO_FIFO' : 'INLINE_BATCH');
+        tr.setAttribute('data-alloc-batch', val === 'AUTO_FIFO' ? '' : val);
+        tr.setAttribute('data-alloc-manual', '[]');
+        tr.setAttribute('data-alloc-reason', '');
+        renderRowAllocationSummary(tr);
+        syncSubmissionInputs();
+    };
+
+    window.resetInlineFifo = function (btn) {
+        const tr = btn.closest('tr');
+        if (!tr) return;
+        tr.setAttribute('data-alloc-mode', 'AUTO_FIFO');
+        tr.setAttribute('data-alloc-batch', '');
+        tr.setAttribute('data-alloc-manual', '[]');
+        tr.setAttribute('data-alloc-reason', '');
+        renderRowAllocationSummary(tr);
+        syncSubmissionInputs();
+    };
 
     function escapeHtml(str) {
         const div = document.createElement('div');
@@ -165,6 +223,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                     idx++;
                 });
+            } else if (mode === 'INLINE_BATCH') {
+                const chosenBatch = tr.getAttribute('data-alloc-batch') || 'AUTO_FIFO';
+                appendHidden(container, `items[${idx}][sodtl_id]`, sodtlId);
+                appendHidden(container, `items[${idx}][batch_no]`, chosenBatch);
+                appendHidden(container, `items[${idx}][kirim_qty]`, String(qty));
+                idx++;
             } else {
                 appendHidden(container, `items[${idx}][sodtl_id]`, sodtlId);
                 appendHidden(container, `items[${idx}][batch_no]`, 'AUTO_FIFO');
@@ -266,10 +330,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 tr.style.background = '#fef2f2';
             }
 
-            const aturBtnHtml = batches.length >= 2
-                ? `<button type="button" class="btn-atur-batch" onclick="window.openBatchAllocator(this)" style="height: 30px; padding: 0 10px; font-size: 0.74rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; white-space: nowrap; cursor: pointer;">Atur Batch</button>`
-                : '';
-
             tr.innerHTML = `
                 <td style="text-align: center; color: #94a3b8; font-weight: 600;">
                     ${index + 1}
@@ -279,10 +339,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${escapeHtml(item.barang_cd)}</div>
                 </td>
                 <td>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <div class="batch-alloc-summary" style="flex: 1; min-width: 0;"></div>
-                        ${aturBtnHtml}
-                    </div>
+                    <div class="batch-alloc-summary"></div>
                 </td>
                 <td style="text-align: right; color: #475569; font-weight: 600;">
                     ${fmtId.format(item.pesan_qty)} ${escapeHtml(item.satuan_nm || 'Karton')}
@@ -314,6 +371,11 @@ document.addEventListener('DOMContentLoaded', function () {
             tableBody.appendChild(tr);
             renderRowAllocationSummary(tr);
         });
+
+        const zeroStockBanner = document.getElementById('zeroStockBanner');
+        if (zeroStockBanner) {
+            zeroStockBanner.style.display = (allZeroStock || totalAvailStock <= 0) ? 'block' : 'none';
+        }
 
         const submitBtn = document.getElementById('btnSubmitSj');
         if (submitBtn) {
@@ -662,6 +724,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const soId = this.value;
             if (!soId) {
                 if (customerInfoBox) customerInfoBox.style.display = 'none';
+                const zeroStockBanner = document.getElementById('zeroStockBanner');
+                if (zeroStockBanner) zeroStockBanner.style.display = 'none';
                 const supirInput = document.getElementById('supir_nm');
                 const nopolInput = document.getElementById('nopol_kendaraan');
                 const catatanInput = document.getElementById('catatan_txt');
@@ -692,7 +756,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            fetch(`/penjualan/pengeluaran/ajax-so-detail/${soId}`)
+            const gId = gudangSelect ? gudangSelect.value : '';
+            const detailUrl = gId ? `/penjualan/pengeluaran/ajax-so-detail/${soId}?gudang_id=${encodeURIComponent(gId)}` : `/penjualan/pengeluaran/ajax-so-detail/${soId}`;
+            fetch(detailUrl)
                 .then(res => res.json())
                 .then(res => {
                     if (res.success && res.data) {
@@ -782,6 +848,14 @@ document.addEventListener('DOMContentLoaded', function () {
                     console.error('Error fetching SO detail:', err);
                     showFeedback('Terjadi kesalahan saat memuat data pesanan.');
                 });
+        });
+    }
+
+    if (gudangSelect && soSelect) {
+        gudangSelect.addEventListener('change', function () {
+            if (soSelect.value) {
+                soSelect.dispatchEvent(new Event('change'));
+            }
         });
     }
 

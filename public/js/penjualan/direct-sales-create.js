@@ -196,8 +196,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function renderInlineBatchInfo(row, selectedGudangId, showPicker = false) {
+    function renderInlineBatchInfo(row, selectedGudangId) {
         const wrap = row.querySelector('.bp-batch-inline-wrap');
+        const emptyHint = row.querySelector('.bp-batch-empty-hint');
         const hiddenInput = row.querySelector('.batch-input');
         if (!wrap || !hiddenInput) return;
 
@@ -205,65 +206,53 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!list.length) {
             wrap.style.display = 'none';
             wrap.innerHTML = '';
+            if (emptyHint) emptyHint.style.display = 'block';
             return;
         }
+        if (emptyHint) emptyHint.style.display = 'none';
 
         const selectedNo = hiddenInput.value || '';
         const selectedObj = selectedNo ? list.find(b => b.batch_no === selectedNo) : null;
         const fefoObj = list[0];
-        const hasMulti = list.length > 1;
-        const formatExp = (exp) => exp ? ` · Exp ${exp}` : '';
-        const toggleLabel = showPicker ? 'Tutup' : (selectedObj ? 'Ubah' : `Ganti Batch (${list.length})`);
+        const formatExp = (exp) => exp ? ` · Exp: ${exp}` : '';
 
-        let chipHtml = '';
-        if (selectedObj) {
-            const qtyFmt = parseFloat(selectedObj.sisa_qty).toLocaleString('id-ID', { maximumFractionDigits: 2 });
-            chipHtml = `
-                <span class="bp-batch-chip bp-batch-chip-custom">
-                    <span>Batch Dipilih: <strong>${selectedObj.batch_no}</strong> (${qtyFmt} ${unit}${formatExp(selectedObj.expired_tgl)})</span>
-                </span>
-                ${hasMulti ? `<button type="button" class="bp-batch-switch-btn${showPicker ? ' is-open' : ''}" data-action="toggle-picker">${toggleLabel}</button>
-                <button type="button" class="bp-batch-reset-btn" data-action="reset-fifo" title="Kembali ke otomatis FEFO">Reset FEFO</button>` : ''}
+        const optionsHtml = list.map((b, idx) => {
+            const qStr = parseFloat(b.sisa_qty).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+            const valAttr = idx === 0 ? '' : b.batch_no;
+            const prefix = idx === 0 ? '[FIFO/FEFO Tertua] ' : '';
+            const isSel = idx === 0 ? (!selectedNo || selectedNo === b.batch_no) : (selectedNo === b.batch_no);
+            return `<option value="${valAttr}" data-stock="${idx === 0 ? totalStock : b.sisa_qty}" ${isSel ? 'selected' : ''}>${prefix}${b.batch_no} (Sisa: ${qStr} ${unit}${formatExp(b.expired_tgl)})</option>`;
+        }).join('');
+
+        let statusHtml = '';
+        if (selectedObj && fefoObj && selectedObj.batch_no !== fefoObj.batch_no) {
+            const fefoQtyFmt = parseFloat(fefoObj.sisa_qty).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+            statusHtml = `
+                <div style="margin-top: 0.35rem; padding: 0.4rem 0.55rem; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 5px; font-size: 0.72rem; color: #92400e; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;">
+                    <div>
+                        <strong style="display: block; color: #78350f;">Peringatan FIFO/FEFO: Melewati [${fefoObj.batch_no}]</strong>
+                        <span>Batch prioritas ${fefoObj.batch_no}${formatExp(fefoObj.expired_tgl)} (Sisa ${fefoQtyFmt} ${unit}) sebaiknya didahulukan.</span>
+                    </div>
+                    <button type="button" data-action="reset-fifo" style="background: #0f172a; color: #ffffff; border: none; border-radius: 4px; padding: 0.22rem 0.5rem; font-size: 0.69rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        Pakai FIFO
+                    </button>
+                </div>
             `;
         } else {
-            const labelPrefix = hasMulti ? 'Batch FEFO' : 'Batch';
-            chipHtml = `
-                <span class="bp-batch-chip">
-                    <span>&#10003; ${labelPrefix}: <strong>${fefoObj.batch_no}</strong>${formatExp(fefoObj.expired_tgl)}</span>
-                </span>
-                ${hasMulti ? `<button type="button" class="bp-batch-switch-btn${showPicker ? ' is-open' : ''}" data-action="toggle-picker">${toggleLabel}</button>` : ''}
+            const expInfo = fefoObj.expired_tgl ? ` (Exp: ${fefoObj.expired_tgl})` : '';
+            statusHtml = `
+                <div style="margin-top: 0.3rem; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.71rem; font-weight: 600; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 4px;">
+                    <span>&#10003; Urutan FIFO/FEFO Tepat${expInfo}</span>
+                </div>
             `;
         }
 
-        let pickerHtml = '';
-        if (hasMulti && showPicker) {
-            const totalFmt = parseFloat(totalStock).toLocaleString('id-ID', { maximumFractionDigits: 2 });
-            const fefoActive = !selectedNo ? ' is-active' : '';
-            const optionBtns = [
-                `<button type="button" class="bp-batch-option${fefoActive}" data-action="pick-batch" data-batch="" data-stock="${totalStock}">
-                    <span class="bp-batch-opt-main">
-                        <span class="bp-batch-opt-title">Otomatis (FEFO)</span>
-                        <span class="bp-batch-opt-meta">Mulai dari ${fefoObj.batch_no} &middot; Total ${totalFmt} ${unit}</span>
-                    </span>
-                    ${!selectedNo ? '<span class="bp-batch-opt-check">&#10003;</span>' : ''}
-                </button>`,
-                ...list.map(b => {
-                    const qStr = parseFloat(b.sisa_qty).toLocaleString('id-ID', { maximumFractionDigits: 2 });
-                    const isAct = b.batch_no === selectedNo;
-                    return `<button type="button" class="bp-batch-option${isAct ? ' is-active' : ''}" data-action="pick-batch" data-batch="${b.batch_no}" data-stock="${b.sisa_qty}">
-                        <span class="bp-batch-opt-main">
-                            <span class="bp-batch-opt-code">${b.batch_no}</span>
-                            <span class="bp-batch-opt-meta">Sisa ${qStr} ${unit}${formatExp(b.expired_tgl)}</span>
-                        </span>
-                        ${isAct ? '<span class="bp-batch-opt-check">&#10003;</span>' : ''}
-                    </button>`;
-                })
-            ].join('');
-
-            pickerHtml = `<div class="bp-batch-picker-list" role="listbox" aria-label="Pilih Batch Fisik">${optionBtns}</div>`;
-        }
-
-        wrap.innerHTML = `<div class="bp-batch-chip-row">${chipHtml}</div>${pickerHtml}`;
+        wrap.innerHTML = `
+            <select class="ds-ctrl batch-select" style="width: 100%; font-size: 0.8rem;" aria-label="Pilihan Batch FIFO/FEFO">
+                ${optionsHtml}
+            </select>
+            ${statusHtml}
+        `;
         wrap.style.display = 'block';
     }
 
@@ -301,33 +290,34 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         if (batchWrap) {
-            batchWrap.addEventListener('click', function (e) {
-                const btn = e.target.closest('button[data-action]');
-                if (!btn) return;
-                const action = btn.dataset.action;
+            batchWrap.addEventListener('change', function (e) {
+                const sel = e.target.closest('select.batch-select');
+                if (!sel) return;
                 const currentGudangId = gudangSelect ? gudangSelect.value : '';
                 const { unit, totalStock } = getRowBatches(row, currentGudangId);
+                const chosenBatch = sel.value || '';
+                const chosenOpt = sel.options[sel.selectedIndex];
+                const chosenStock = chosenOpt ? (parseFloat(chosenOpt.dataset.stock) || 0) : totalStock;
 
-                if (action === 'toggle-picker') {
-                    const alreadyOpen = !!batchWrap.querySelector('.bp-batch-picker-list');
-                    renderInlineBatchInfo(row, currentGudangId, !alreadyOpen);
-                } else if (action === 'reset-fifo') {
+                if (chosenBatch && hiddenBatchInput) {
+                    hiddenBatchInput.value = chosenBatch;
+                    hiddenBatchInput.dataset.stock = chosenStock;
+                    updateStockBadge(stockInfo, chosenStock, unit);
+                } else {
                     resetRowBatchSelection(row);
-                    renderInlineBatchInfo(row, currentGudangId, false);
                     updateStockBadge(stockInfo, totalStock, unit);
-                } else if (action === 'pick-batch') {
-                    const chosenBatch = btn.dataset.batch || '';
-                    const chosenStock = parseFloat(btn.dataset.stock) || 0;
-                    if (chosenBatch && hiddenBatchInput) {
-                        hiddenBatchInput.value = chosenBatch;
-                        hiddenBatchInput.dataset.stock = chosenStock;
-                        updateStockBadge(stockInfo, chosenStock, unit);
-                    } else {
-                        resetRowBatchSelection(row);
-                        updateStockBadge(stockInfo, totalStock, unit);
-                    }
-                    renderInlineBatchInfo(row, currentGudangId, false);
                 }
+                renderInlineBatchInfo(row, currentGudangId);
+            });
+
+            batchWrap.addEventListener('click', function (e) {
+                const btn = e.target.closest('button[data-action="reset-fifo"]');
+                if (!btn) return;
+                const currentGudangId = gudangSelect ? gudangSelect.value : '';
+                const { unit, totalStock } = getRowBatches(row, currentGudangId);
+                resetRowBatchSelection(row);
+                renderInlineBatchInfo(row, currentGudangId);
+                updateStockBadge(stockInfo, totalStock, unit);
             });
         }
 

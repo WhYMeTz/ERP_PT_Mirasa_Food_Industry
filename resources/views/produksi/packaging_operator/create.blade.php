@@ -143,22 +143,23 @@
             <span>Hasil Jadi Barang (FG)</span>
         </h2>
 
-        {{-- Jumlah Hasil Jadi & Pilihan Satuan --}}
+        {{-- Jumlah Hasil Jadi & Satuan Otomatis dari Master Barang --}}
+        @php
+            $initSatuanMaster = $oldFgObj
+                ? strtoupper($oldFgObj->satuanDasar?->satuan_cd ?: ($oldFgObj->satuanDasar?->satuan_nm ?: 'KARTON'))
+                : old('satuan_hasil', '-');
+        @endphp
         <div class="pkg-form-group">
             <label class="pkg-label" for="hasil_karton_qty">Jumlah Hasil Jadi Utama <span class="pkg-label-req">*</span></label>
             <div class="pkg-grid-main-satuan">
                 <input type="number" step="any" min="0.0001" id="hasil_karton_qty" name="hasil_karton_qty" class="pkg-input" placeholder="Misal: 50" value="{{ old('hasil_karton_qty') }}" required>
-                <input type="hidden" name="satuan_hasil" id="inputSatuanHasil" value="{{ old('satuan_hasil', 'KARTON') }}">
-                <div class="pkg-satuan-display-badge" id="satuanDisplayLabel">
-                    {{ old('satuan_hasil', 'KARTON') }}
+                <input type="hidden" name="satuan_hasil" id="inputSatuanHasil" value="{{ $initSatuanMaster === '-' ? '' : $initSatuanMaster }}">
+                <div class="pkg-satuan-display-badge" id="satuanDisplayLabel" title="Satuan dasar otomatis dari Master Barang">
+                    {{ $initSatuanMaster }}
                 </div>
             </div>
-
-            {{-- Segmented buttons pilih satuan --}}
-            <div class="pkg-satuan-grid">
-                <button type="button" class="pkg-satuan-btn {{ old('satuan_hasil', 'KARTON') == 'KARTON' ? 'active' : '' }}" data-satuan="KARTON" onclick="document.getElementById('satuanDisplayLabel').textContent='KARTON'">KARTON</button>
-                <button type="button" class="pkg-satuan-btn {{ old('satuan_hasil') == 'BAL' ? 'active' : '' }}" data-satuan="BAL" onclick="document.getElementById('satuanDisplayLabel').textContent='BAL'">BAL</button>
-                <button type="button" class="pkg-satuan-btn {{ old('satuan_hasil') == 'PACK' ? 'active' : '' }}" data-satuan="PACK" onclick="document.getElementById('satuanDisplayLabel').textContent='PACK'">PACK</button>
+            <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.35rem;">
+                Satuan otomatis mengikuti <strong>Satuan Dasar Master Barang</strong> produk FG terpilih agar sinkron saat verifikasi stok gudang.
             </div>
         </div>
 
@@ -391,6 +392,10 @@
             const clearBtn = document.getElementById('btnClearMobileKar');
             if (searchEl) searchEl.value = '';
             if (clearBtn) clearBtn.style.display = 'none';
+            const satInp = document.getElementById('inputSatuanHasil');
+            const satLbl = document.getElementById('satuanDisplayLabel');
+            if (satInp) satInp.value = '';
+            if (satLbl) satLbl.textContent = '-';
             if (hiddenEl && hiddenEl.value !== '') {
                 hiddenEl.value = '';
                 if (namaEl) namaEl.value = '';
@@ -407,7 +412,8 @@
                 {
                     id: {{ (int) $b->barang_id }},
                     nm: @json($b->barang_nm),
-                    cd: @json($b->barang_cd)
+                    cd: @json($b->barang_cd),
+                    satuan: @json(strtoupper($b->satuanDasar?->satuan_cd ?: ($b->satuanDasar?->satuan_nm ?: 'KARTON')))
                 },
             @endforeach
         ];
@@ -461,6 +467,23 @@
             listEl.style.display = 'block';
         }
 
+        function syncMobileSatuanFromFg() {
+            const hiddenEl = document.getElementById('barang_jadi_id');
+            const satInp = document.getElementById('inputSatuanHasil');
+            const satLbl = document.getElementById('satuanDisplayLabel');
+            if (!hiddenEl || !satLbl) return;
+
+            const fgId = Number(hiddenEl.value);
+            const item = fgId ? MOBILE_FG_LIST.find(b => b.id === fgId) : null;
+            if (item && item.satuan) {
+                if (satInp) satInp.value = item.satuan;
+                satLbl.textContent = item.satuan;
+            } else {
+                if (satInp) satInp.value = '';
+                satLbl.textContent = '-';
+            }
+        }
+
         function selectMobileFgAc(barangId) {
             const item = MOBILE_FG_LIST.find(b => b.id === Number(barangId));
             const hiddenEl = document.getElementById('barang_jadi_id');
@@ -474,8 +497,18 @@
             if (listEl) listEl.style.display = 'none';
             if (clearBtn) clearBtn.style.display = 'flex';
 
+            syncMobileSatuanFromFg();
             hiddenEl.dispatchEvent(new Event('change'));
         }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const fgHidden = document.getElementById('barang_jadi_id');
+            if (fgHidden) {
+                fgHidden.addEventListener('change', syncMobileSatuanFromFg);
+            }
+            syncMobileSatuanFromFg();
+            setTimeout(syncMobileSatuanFromFg, 200);
+        });
 
         function clearMobileFgAc() {
             const hiddenEl = document.getElementById('barang_jadi_id');
@@ -483,6 +516,10 @@
             const clearBtn = document.getElementById('btnClearMobileFg');
             if (searchEl) searchEl.value = '';
             if (clearBtn) clearBtn.style.display = 'none';
+            const satInp = document.getElementById('inputSatuanHasil');
+            const satLbl = document.getElementById('satuanDisplayLabel');
+            if (satInp) satInp.value = '';
+            if (satLbl) satLbl.textContent = '-';
             if (hiddenEl && hiddenEl.value !== '') {
                 hiddenEl.value = '';
                 hiddenEl.dispatchEvent(new Event('change'));

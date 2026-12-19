@@ -11,15 +11,6 @@
 
 @section('content')
 <div style="margin-bottom: 1.25rem;">
-    <a href="{{ route('produksi.rekap', ['tahun' => $year, 'bulan' => $month]) }}" 
-       style="color: #64748b; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.45rem; font-weight: 600; transition: color 0.15s ease-in-out;"
-       onmouseover="this.style.color='#0f172a'" 
-       onmouseout="this.style.color='#64748b'"
-       title="Kembali ke Buku Rekapitulasi HPP">
-        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-        <span>Kembali ke Buku Rekapitulasi HPP</span>
-    </a>
-
     <div style="margin-bottom: 0.5rem;">
         <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Produksi</div>
         <h1 style="font-size: 1.625rem; font-weight: 700; color: #0f172a; margin: 0; letter-spacing: -0.025em; line-height: 1.25;">

@@ -236,15 +236,15 @@ class PengeluaranBarangService
     /**
      * Mengambil rincian PO untuk form Surat Jalan (termasuk cek stok riil di Gudang FG).
      */
-    public function getSoDetailForShipping(int $soId): array
+    public function getSoDetailForShipping(int $soId, ?int $gudangId = null): array
     {
         $order = DatSoHdr::with(['customer', 'details.barang.satuanDasar'])
             ->where('deleted_st', false)
             ->findOrFail($soId);
 
-        $fgGudangIds = $this->getActiveWarehouseIds();
+        $fgGudangIds = $gudangId ? [$gudangId] : $this->getActiveWarehouseIds();
 
-        $gudangFgId = $fgGudangIds[0] ?? 1;
+        $gudangFgId = $gudangId ?: ($fgGudangIds[0] ?? 1);
 
         $items = [];
         foreach ($order->details as $dtl) {
@@ -326,8 +326,12 @@ class PengeluaranBarangService
                 throw new Exception("Dokumen PO {$order->so_no} tidak dapat dikirim karena statusnya {$order->status_cd}.");
             }
 
-            $fgGudangIds = $this->getActiveWarehouseIds();
-            $gudangFgId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : ($fgGudangIds[0] ?? 1);
+            $gudangFgId = !empty($data['gudang_id'])
+                ? (int) $data['gudang_id']
+                : ($this->getActiveWarehouseIds()[0] ?? 1);
+            $fgGudangIds = !empty($data['gudang_id'])
+                ? [(int) $data['gudang_id']]
+                : $this->getActiveWarehouseIds();
             $tglKirim = $data['pengeluaran_tgl'] ?? now()->toDateString();
             
             // Validasi nomor Surat Jalan: jika input atau nomor SO sudah terpakai di DB (pengiriman parsial), buat nomor baru yang unik
@@ -647,8 +651,12 @@ class PengeluaranBarangService
     public function createPengeluaranSample(array $data, ?string $userName = null): DatPengeluaranHdr
     {
         return DB::transaction(function () use ($data, $userName) {
-            $fgGudangIds = $this->getActiveWarehouseIds();
-            $gudangFgId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : ($fgGudangIds[0] ?? 1);
+            $gudangFgId = !empty($data['gudang_id'])
+                ? (int) $data['gudang_id']
+                : ($this->getActiveWarehouseIds()[0] ?? 1);
+            $fgGudangIds = !empty($data['gudang_id'])
+                ? [(int) $data['gudang_id']]
+                : $this->getActiveWarehouseIds();
             $tglKirim = $data['pengeluaran_tgl'] ?? now()->toDateString();
 
             $rawSampleNo = !empty($data['pengeluaran_no']) ? trim((string) $data['pengeluaran_no']) : null;

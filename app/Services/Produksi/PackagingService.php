@@ -2391,6 +2391,326 @@ class PackagingService
     }
 
     /**
+     * Mengambil daftar sesi harian (Tanggal + Entitas Pabrik) pengemasan yang siap dihitung HPP-nya.
+     */
+    public function getDailySessionsForHpp(?int $selectedPackId = null)
+    {
+        $docs = $this->getPackagingListForHpp($selectedPackId);
+
+        return $docs->groupBy(function ($doc) {
+            $tgl = Carbon::parse($doc->pack_tgl)->format('Y-m-d');
+            $ent = MstGudang::resolvePackagingEntityCode($doc);
+            return "{$tgl}|{$ent}";
+        })->map(function ($group, $sessionKey) {
+            $first = $group->first();
+            $tgl = Carbon::parse($first->pack_tgl)->format('Y-m-d');
+            $ent = MstGudang::resolvePackagingEntityCode($first);
+            $entLabel = $ent === 'BMB'
+                ? 'CV Berkah Mandiri Bersama (BMB)'
+                : 'PT Mirasa Food Industry (MFI)';
+
+            $products = $group->map(fn ($d) => $d->barangJadi?->barang_nm)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            return [
+                'session_key'   => $sessionKey,
+                'pack_tgl'      => $tgl,
+                'tgl_label'     => Carbon::parse($tgl)->locale('id')->isoFormat('dddd, D MMMM Y'),
+                'entity_cd'     => $ent,
+                'entity_label'  => $entLabel,
+                'docs_count'    => $group->count(),
+                'total_karton'  => (float) $group->sum('hasil_karton_qty'),
+                'total_pcs'     => (float) $group->sum('hasil_pcs_qty'),
+                'product_names' => implode(', ', $products),
+                'pack_ids'      => $group->pluck('pack_id')->values()->all(),
+            ];
+        })->sortByDesc('pack_tgl')->values();
+    }
+
+    /**
+     * Cek dokumen pengemasan & pemakaian bahan di tanggal & entitas yang sama yang belum selesai.
+     * - pending_operator & pending_packaging: hard block sebelum finalisasi HPP harian.
+     * - pending_bppb: peringatan + konfirmasi jika BPPB kemas hari itu belum ada hasil kemasnya.
+     */
+    public function getPendingDocumentsGuard(string $packTgl, string $entityCd): array
+    {
+        $entityCd = strtoupper(trim($entityCd ?: 'MFI'));
+        $tglStr = Carbon::parse($packTgl)->toDateString();
+
+        // 1. Laporan Operator Kemas berstatus SUBMITTED (belum diproses admin/office)
+        $pendingOp = \App\Models\Produksi\DatLaporanKemasOperator::with(['barangJadi', 'produksi.gudang'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'SUBMITTED')
+            ->whereDate('tgl_kemas', $tglStr)
+            ->get()
+            ->filter(function ($op) use ($entityCd) {
+                $gudang = $op->produksi?->gudang;
+                if (!$gudang) {
+                    return true;
+                }
+                return strtoupper((string) ($gudang->entity_cd ?? 'MFI')) === $entityCd;
+            })
+            ->map(fn ($op) => [
+                'laporan_no'       => $op->laporan_no,
+                'barang_jadi_nm'   => $op->barangJadi?->barang_nm ?? 'Produk Jadi',
+                'hasil_karton_qty' => (float) ($op->hasil_karton_qty ?? 0),
+                'operator_nama'    => $op->operator_nama ?? '-',
+            ])
+            ->values()
+            ->all();
+
+        // 2. Dokumen Pengemasan Barang Jadi yang masih DRAFT / PENDING_VERIF (belum POSTED)
+        $pendingPck = DatPackagingHdr::with(['barangJadi', 'gudang'])
+            ->where('deleted_st', false)
+            ->whereDate('pack_tgl', $tglStr)
+            ->whereNotIn('status_cd', ['POSTED', 'VOID'])
+            ->get()
+            ->filter(fn ($doc) => MstGudang::resolvePackagingEntityCode($doc) === $entityCd)
+            ->map(fn ($doc) => [
+                'pack_id'        => $doc->pack_id,
+                'pack_no'        => $doc->pack_no,
+                'status_cd'      => $doc->status_cd,
+                'barang_jadi_nm' => $doc->barangJadi?->barang_nm ?? 'Produk Jadi',
+            ])
+            ->values()
+            ->all();
+
+        // 3. Pemakaian Bahan (BPPB) tujuan pengemasan di tanggal sama yang belum ada dokumen kemas POSTED
+        $pendingBppb = \App\Models\Gudang\DatPakaiHdr::with(['lini', 'gudang', 'packaging'])
+            ->where('deleted_st', false)
+            ->where('status_st', '!=', 'VOID')
+            ->whereDate('pakai_tgl', $tglStr)
+            ->get()
+            ->filter(function ($pakai) use ($entityCd) {
+                if (!$pakai->isPackagingTujuan()) {
+                    return false;
+                }
+                if ($pakai->gudang && strtoupper((string) ($pakai->gudang->entity_cd ?? 'MFI')) !== $entityCd) {
+                    return false;
+                }
+                $pck = $pakai->packaging;
+                return !$pck || $pck->deleted_st || $pck->status_cd !== 'POSTED';
+            })
+            ->map(fn ($pakai) => [
+                'pakai_id'         => $pakai->pakai_id,
+                'pakai_no'         => $pakai->pakai_no,
+                'tujuan_pemakaian' => $pakai->tujuan_pemakaian ?? 'Pengemasan',
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'has_hard_block'    => count($pendingOp) > 0 || count($pendingPck) > 0,
+            'has_bppb_warning'  => count($pendingBppb) > 0,
+            'pending_operator'  => $pendingOp,
+            'pending_packaging' => $pendingPck,
+            'pending_bppb'      => $pendingBppb,
+        ];
+    }
+
+    /**
+     * Memuat seluruh dokumen Pengemasan POSTED pada tanggal & entitas tertentu beserta
+     * alokasi 100% upah harian Langsung Packing yang terbagi proporsional (tanpa dobel).
+     */
+    public function getDailyPackagingDataForHpp(string $packTgl, string $entityCd): array
+    {
+        $entityCd = strtoupper(trim($entityCd ?: 'MFI'));
+        $tglStr = Carbon::parse($packTgl)->toDateString();
+
+        $headers = DatPackagingHdr::with(['barangJadi.satuanDasar', 'gudang', 'produksi'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
+            ->whereDate('pack_tgl', $tglStr)
+            ->orderBy('pack_id')
+            ->get()
+            ->filter(function ($doc) use ($entityCd) {
+                return MstGudang::resolvePackagingEntityCode($doc) === $entityCd
+                    && (!(bool) $doc->is_hpp_final || (float) ($doc->hpp_per_karton ?? 0) <= 0);
+            })
+            ->values();
+
+        if ($headers->isEmpty()) {
+            throw new Exception("Tidak ada dokumen pengemasan POSTED yang belum difinalkan pada tanggal {$tglStr} ({$entityCd}).");
+        }
+
+        // Tarik 100% upah harian Langsung Packing dari Modul Karyawan sekali untuk tanggal ini
+        $laborData = app(\App\Services\Produksi\ProduksiService::class)
+            ->getLaborDataFromKaryawan($tglStr, 'Langsung Packing');
+
+        $dailyPersonil = (int) ($laborData['tk_langsung_org'] ?? $laborData['tk_jumlah_org'] ?? 0);
+        $dailyTotalWage = round((float) ($laborData['tk_langsung_nilai'] ?? $laborData['tk_total_nilai'] ?? 0), 2);
+        $isLaborSynced = !empty($laborData['is_synced']) && $dailyTotalWage > 0;
+
+        $totalPcsAll = (float) $headers->sum(fn ($d) => max(0.0, (float) $d->hasil_pcs_qty));
+        $totalKartonAll = (float) $headers->sum(fn ($d) => max(0.0, (float) $d->hasil_karton_qty));
+
+        if ($totalPcsAll > 0) {
+            $weightBasis = 'PCS';
+            $totalWeight = $totalPcsAll;
+        } elseif ($totalKartonAll > 0) {
+            $weightBasis = 'KARTON';
+            $totalWeight = $totalKartonAll;
+        } else {
+            $weightBasis = 'MERATA';
+            $totalWeight = (float) max(1, $headers->count());
+        }
+
+        $docsData = [];
+        $allocatedSum = 0.0;
+        $lastIdx = $headers->count() - 1;
+
+        foreach ($headers as $idx => $hdr) {
+            $docDetail = $this->getPackagingDataForHpp((int) $hdr->pack_id);
+            $myWeight = $weightBasis === 'PCS'
+                ? max(0.0, (float) $hdr->hasil_pcs_qty)
+                : ($weightBasis === 'KARTON' ? max(0.0, (float) $hdr->hasil_karton_qty) : 1.0);
+
+            $ratio = $totalWeight > 0 ? ($myWeight / $totalWeight) : (1.0 / max(1, $headers->count()));
+            $sharePct = round($ratio * 100, 2);
+
+            if ($idx === $lastIdx) {
+                $allocWage = max(0.0, round($dailyTotalWage - $allocatedSum, 2));
+            } else {
+                $allocWage = round($dailyTotalWage * $ratio, 2);
+                $allocatedSum += $allocWage;
+            }
+
+            $totalBiayaDoc = round((float) $docDetail['total_biaya_wip'] + (float) $docDetail['total_biaya_kemasan'] + $allocWage + (float) ($docDetail['total_biaya_lain'] ?? 0), 2);
+            $ktn = (float) $docDetail['hasil_karton_qty'];
+            $pcs = (float) $docDetail['hasil_pcs_qty'];
+
+            $docDetail['share_pct'] = $sharePct;
+            $docDetail['weight_value'] = $myWeight;
+            $docDetail['total_biaya_tenaga_kerja'] = $allocWage;
+            $docDetail['total_biaya_produksi'] = $totalBiayaDoc;
+            $docDetail['hpp_per_karton'] = $ktn > 0 ? round($totalBiayaDoc / $ktn, 4) : 0;
+            $docDetail['hpp_per_pcs'] = $pcs > 0 ? round($totalBiayaDoc / $pcs, 4) : 0;
+
+            $docsData[] = $docDetail;
+        }
+
+        $entLabel = $entityCd === 'BMB'
+            ? 'CV Berkah Mandiri Bersama (BMB)'
+            : 'PT Mirasa Food Industry (MFI)';
+
+        return [
+            'session' => [
+                'session_key'      => "{$tglStr}|{$entityCd}",
+                'pack_tgl'         => $tglStr,
+                'tgl_formatted'    => Carbon::parse($tglStr)->locale('id')->isoFormat('dddd, D MMMM Y'),
+                'entity_cd'        => $entityCd,
+                'entity_label'     => $entLabel,
+                'docs_count'       => count($docsData),
+                'total_karton'     => $totalKartonAll,
+                'total_pcs'        => $totalPcsAll,
+                'weight_basis'     => $weightBasis,
+                'total_weight'     => $totalWeight,
+                'daily_personil'   => $dailyPersonil,
+                'daily_total_wage' => $dailyTotalWage,
+                'is_labor_synced'  => $isLaborSynced,
+                'labor_source'     => $isLaborSynced ? 'Modul Presensi Karyawan' : 'Belum Ada Presensi Packing',
+            ],
+            'pending_guard' => $this->getPendingDocumentsGuard($tglStr, $entityCd),
+            'docs'          => $docsData,
+        ];
+    }
+
+    /**
+     * Finalisasi serentak seluruh dokumen HPP Pengemasan pada 1 tanggal & entitas.
+     */
+    public function storeDailyPackagingHppCalculation(string $packTgl, string $entityCd, array $data, ?string $userName = null): array
+    {
+        $entityCd = strtoupper(trim($entityCd ?: 'MFI'));
+        $tglStr = Carbon::parse($packTgl)->toDateString();
+
+        return DB::transaction(function () use ($tglStr, $entityCd, $data, $userName) {
+            $guard = $this->getPendingDocumentsGuard($tglStr, $entityCd);
+            if ($guard['has_hard_block']) {
+                $opNos = collect($guard['pending_operator'])->pluck('laporan_no')->implode(', ');
+                $pckNos = collect($guard['pending_packaging'])->pluck('pack_no')->implode(', ');
+                $parts = [];
+                if ($opNos !== '') $parts[] = "Laporan Operator belum diproses ({$opNos})";
+                if ($pckNos !== '') $parts[] = "Dokumen Pengemasan belum diverifikasi ({$pckNos})";
+                throw new Exception("Finalisasi harian ditahan: masih terdapat " . implode(' dan ', $parts) . " pada tanggal {$tglStr}.");
+            }
+
+            if ($guard['has_bppb_warning'] && empty($data['confirm_pending_bppb'])) {
+                $bppbNos = collect($guard['pending_bppb'])->pluck('pakai_no')->implode(', ');
+                throw new Exception("Masih terdapat Pemakaian Bahan Kemas ({$bppbNos}) pada tanggal {$tglStr} yang belum memiliki hasil kemas. Centang konfirmasi jika bahan tersebut memang dikemas di hari lain.");
+            }
+
+            $submittedDocs = $data['docs'] ?? [];
+            if (empty($submittedDocs) || !is_array($submittedDocs)) {
+                throw new Exception("Tidak ada dokumen pengemasan yang dikirim untuk difinalisasi.");
+            }
+
+            $dailyPersonil = max(0, (int) ($data['jumlah_personil_harian'] ?? 0));
+            $dailyWage = max(0.0, round((float) ($data['total_biaya_tenaga_kerja_harian'] ?? 0), 2));
+
+            $packIds = collect($submittedDocs)->pluck('pack_id')->map(fn ($id) => (int) $id)->filter()->values()->all();
+            $headers = DatPackagingHdr::whereIn('pack_id', $packIds)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'POSTED')
+                ->get()
+                ->keyBy('pack_id');
+
+            if ($headers->isEmpty()) {
+                throw new Exception("Dokumen pengemasan target tidak ditemukan atau belum berstatus POSTED.");
+            }
+
+            $totalPcs = (float) $headers->sum(fn ($h) => max(0.0, (float) $h->hasil_pcs_qty));
+            $totalKtn = (float) $headers->sum(fn ($h) => max(0.0, (float) $h->hasil_karton_qty));
+            $basis = $totalPcs > 0 ? 'PCS' : ($totalKtn > 0 ? 'KARTON' : 'MERATA');
+            $totalW = $basis === 'PCS' ? $totalPcs : ($basis === 'KARTON' ? $totalKtn : (float) $headers->count());
+
+            $results = [];
+            $allocSum = 0.0;
+            $docCount = count($submittedDocs);
+            $idx = 0;
+
+            foreach ($submittedDocs as $docInput) {
+                $pid = (int) ($docInput['pack_id'] ?? 0);
+                $hdr = $headers->get($pid);
+                if (!$hdr) {
+                    continue;
+                }
+
+                $w = $basis === 'PCS'
+                    ? max(0.0, (float) $hdr->hasil_pcs_qty)
+                    : ($basis === 'KARTON' ? max(0.0, (float) $hdr->hasil_karton_qty) : 1.0);
+                $ratio = $totalW > 0 ? ($w / $totalW) : (1.0 / max(1, $headers->count()));
+
+                if ($idx === $docCount - 1) {
+                    $docWage = max(0.0, round($dailyWage - $allocSum, 2));
+                } else {
+                    $docWage = round($dailyWage * $ratio, 2);
+                    $allocSum += $docWage;
+                }
+                $idx++;
+
+                $payload = [
+                    'wip_items'                => $docInput['wip_items'] ?? [],
+                    'kemasan_items'            => $docInput['kemasan_items'] ?? [],
+                    'total_biaya_wip'          => $docInput['total_biaya_wip'] ?? 0,
+                    'total_biaya_kemasan'      => $docInput['total_biaya_kemasan'] ?? 0,
+                    'jumlah_personil'          => $dailyPersonil,
+                    'total_biaya_tenaga_kerja' => $docWage,
+                    'total_biaya_lain'         => $docInput['total_biaya_lain'] ?? 0,
+                    'catatan_txt'              => $data['catatan_txt'] ?? null,
+                    'auto_rebalance_btkl'      => false,
+                ];
+
+                $results[] = $this->storePackagingHppCalculation($pid, $payload, $userName);
+            }
+
+            return $results;
+        });
+    }
+
+    /**
      * Mengambil data lengkap dokumen catatan hasil pengemasan untuk ditarik ke Lembar Kalkulasi HPP.
      */
     public function getPackagingDataForHpp(int $id): array
@@ -2429,8 +2749,8 @@ class PackagingService
                     }
                 }
 
-                // Prioritas 2: Nilai harga_satuan yang sudah tersimpan di rincian fisik
-                if ($variantHpp <= 0 && (float) $dtl->harga_satuan > 0) {
+                // Prioritas 2: Nilai harga_satuan yang sudah tersimpan di rincian fisik (hanya jika tidak tertaut ke SPK yang belum final)
+                if ($variantHpp <= 0 && (!$prod || (bool) $prod->is_hpp_final) && (float) $dtl->harga_satuan > 0) {
                     $variantHpp = (float) $dtl->harga_satuan;
                 }
 
@@ -2458,35 +2778,62 @@ class PackagingService
             }
         }
 
-        // 2. Ekstraksi Bahan Kemasan (BOM Kemas)
+        // 2. Ekstraksi Bahan Kemasan (BOM Kemas) — Prioritas harga dari Pembelian Aktual, baru fallback Master Barang
         $kemasanItems = [];
         $totalKemasanNilai = 0;
         foreach ($header->details as $dtl) {
             if ($dtl->deleted_st) continue;
             if (strtoupper($dtl->kategori_bahan) !== 'WIP') {
                 $hargaSatuan = (float) $dtl->harga_satuan;
-                
-                // Fallback harga cerdas jika di detail dokumen tercatat 0
-                if ($hargaSatuan <= 0) {
-                    $nm = strtoupper($dtl->barang?->barang_nm ?? '');
-                    $satuan = strtoupper($dtl->satuan_cd ?? $dtl->barang?->satuanDasar?->satuan_cd ?? '');
-                    if (str_contains($nm, 'LAKBAN')) {
-                        $hargaSatuan = in_array($satuan, ['GR', 'GRAM', 'G']) ? 36.70 : 45880.00;
-                    } elseif ((float)($dtl->barang?->harga_beli_standar ?? 0) > 0) {
-                        $hargaSatuan = (float) $dtl->barang->harga_beli_standar;
+                $priceSource = $hargaSatuan > 0 ? 'Pembelian / Stok Batch' : 'Belum Ada Harga';
+
+                if ($hargaSatuan <= 0 && $dtl->barang_id) {
+                    // Prioritas 1: Harga batch stok gudang (utamakan batch_no spesifik jika ada)
+                    $batchQuery = \App\Models\Gudang\DatStokBatch::where('barang_id', $dtl->barang_id)
+                        ->where('deleted_st', false)
+                        ->where('harga_satuan', '>', 0);
+                    if (!empty($dtl->batch_no)) {
+                        $batchPrice = (clone $batchQuery)->where('batch_no', $dtl->batch_no)->orderByDesc('stok_id')->value('harga_satuan')
+                            ?? $batchQuery->orderByDesc('stok_id')->value('harga_satuan');
+                    } else {
+                        $batchPrice = $batchQuery->orderByDesc('stok_id')->value('harga_satuan');
+                    }
+
+                    if ((float) $batchPrice > 0) {
+                        $hargaSatuan = (float) $batchPrice;
+                        $priceSource = 'Pembelian / Stok Batch';
+                    } else {
+                        // Prioritas 2: Harga netto dari Penerimaan Pembelian terakhir (DatTerimaDtl)
+                        $terimaPrice = \App\Models\Gudang\DatTerimaDtl::where('barang_id', $dtl->barang_id)
+                            ->where('harga_netto', '>', 0)
+                            ->whereHas('header', fn ($q) => $q->where('deleted_st', false))
+                            ->orderByDesc('terimadtl_id')
+                            ->value('harga_netto');
+
+                        if ((float) $terimaPrice > 0) {
+                            $hargaSatuan = (float) $terimaPrice;
+                            $priceSource = 'Pembelian Terakhir';
+                        } elseif ((float) ($dtl->barang?->harga_beli_standar ?? 0) > 0) {
+                            // Prioritas 3: Fallback harga beli standar di Master Barang
+                            $hargaSatuan = (float) $dtl->barang->harga_beli_standar;
+                            $priceSource = 'Master Barang';
+                        }
                     }
                 }
 
-                $subtotal = (float) ($dtl->subtotal_nilai > 0 ? $dtl->subtotal_nilai : round((float)$dtl->qty_aktual * $hargaSatuan, 2));
+                $subtotal = (float) ($dtl->subtotal_nilai > 0 ? $dtl->subtotal_nilai : round((float) $dtl->qty_aktual * $hargaSatuan, 2));
                 $kemasanItems[] = [
                     'packdtl_id'     => $dtl->packdtl_id,
                     'barang_id'      => $dtl->barang_id,
                     'barang_cd'      => $dtl->barang?->barang_cd ?? '-',
                     'barang_nm'      => $dtl->barang?->barang_nm ?? 'Bahan Kemasan',
+                    'batch_no'       => $dtl->batch_no ?: '-',
                     'kategori_bahan' => $dtl->kategori_bahan,
                     'qty_aktual'     => (float) $dtl->qty_aktual,
-                    'satuan_cd'      => $dtl->satuan_cd ?? 'PCS',
+                    'satuan_cd'      => $dtl->satuan_cd ?? ($dtl->barang?->satuanDasar?->satuan_cd ?? 'PCS'),
                     'harga_satuan'   => $hargaSatuan,
+                    'price_source'   => $priceSource,
+                    'is_price_locked' => $hargaSatuan > 0,
                     'subtotal'       => $subtotal,
                 ];
                 $totalKemasanNilai += $subtotal;
@@ -2547,7 +2894,8 @@ class PackagingService
             'produksi_no'               => $header->produksi?->produksi_no ?? '-',
             'produksi_tgl'              => $header->produksi?->produksi_tgl ? Carbon::parse($header->produksi->produksi_tgl)->format('d/m/Y') : '-',
             'hpp_per_kg_wip'            => count($wipItems) > 0 ? (float) $wipItems[0]['harga_satuan'] : (float) ($header->produksi?->hpp_per_kg ?? 0),
-            'is_wip_hpp_ready'          => count($wipItems) > 0 ? ((float) $wipItems[0]['harga_satuan'] > 0) : ((float) ($header->produksi?->hpp_per_kg ?? 0) > 0),
+            'is_wip_hpp_ready'          => (!$header->produksi || (bool) $header->produksi->is_hpp_final)
+                && (count($wipItems) > 0 ? ((float) $wipItems[0]['harga_satuan'] > 0) : ((float) ($header->produksi?->hpp_per_kg ?? 0) > 0)),
 
             // Rincian WIP & Kemasan
             'wip_items'                 => $wipItems,
@@ -2684,7 +3032,7 @@ class PackagingService
     public function storePackagingHppCalculation(int $packId, array $data, ?string $userName = null): DatPackagingHdr
     {
         return DB::transaction(function () use ($packId, $data, $userName) {
-            $header = DatPackagingHdr::with(['details', 'barangJadi'])->findOrFail($packId);
+            $header = DatPackagingHdr::with(['details', 'barangJadi', 'produksi'])->findOrFail($packId);
 
             if ($header->status_cd === 'VOID') {
                 throw new Exception("Dokumen {$header->pack_no} telah dibatalkan (VOID) dan tidak dapat dikalkulasi HPP.");
@@ -2693,6 +3041,10 @@ class PackagingService
             // Proteksi: pastikan HPP Olahan Dapur (WIP) sudah difinalisasi jika menggunakan bahan WIP
             $hasWipDtl = $header->details->contains(fn ($d) => !$d->deleted_st && strtoupper((string) $d->kategori_bahan) === 'WIP');
             if ($hasWipDtl) {
+                if ($header->produksi && !(bool) $header->produksi->is_hpp_final) {
+                    $spkNo = $header->produksi->produksi_no ?? '-';
+                    throw new Exception("HPP Olahan Dapur (WIP) pada SPK {$spkNo} belum difinalisasi. Harap hitung & finalkan HPP Produksi terlebih dahulu sebelum memfinalkan HPP Pengemasan.");
+                }
                 $inputWipItems = $data['wip_items'] ?? [];
                 $allWipPositive = true;
                 foreach ($header->details as $dtl) {
@@ -2717,9 +3069,10 @@ class PackagingService
 
             // 1. Update harga dan subtotal komponen WIP jika dikoreksi
             $totalWip = 0;
-            if (isset($data['wip_items']) && is_array($data['wip_items'])) {
+            if (!empty($data['wip_items']) && is_array($data['wip_items'])) {
                 foreach ($data['wip_items'] as $dtlId => $row) {
-                    $dtl = $header->details->where('packdtl_id', $dtlId)->first();
+                    $targetId = (int) ($row['packdtl_id'] ?? $dtlId);
+                    $dtl = $header->details->where('packdtl_id', $targetId)->first();
                     if ($dtl) {
                         $harga = (float) ($row['harga_satuan'] ?? $dtl->harga_satuan);
                         $qty = (float) $dtl->qty_aktual;
@@ -2731,7 +3084,8 @@ class PackagingService
                         $totalWip += $subtotal;
                     }
                 }
-            } else {
+            }
+            if ($totalWip <= 0) {
                 $totalWip = (float) ($data['total_biaya_wip'] ?? $header->total_biaya_wip);
             }
 

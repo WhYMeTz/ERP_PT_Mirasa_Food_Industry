@@ -665,6 +665,7 @@ Route::middleware('auth')->group(function () {
 
         // Pengemasan Barang Jadi & HPP (Packaging)
         Route::get('/packaging/hpp/create', [PackagingController::class, 'createHpp'])->name('packaging.hpp.create')->middleware('role:produksi_create');
+        Route::get('/packaging/hpp/daily-data', [PackagingController::class, 'getDailyPackagingDataForHpp'])->name('packaging.hpp.daily-data');
         Route::get('/packaging/hpp/packaging-data/{id}', [PackagingController::class, 'getPackagingDataForHpp'])->name('packaging.hpp.packaging-data');
         Route::post('/packaging/hpp/store', [PackagingController::class, 'storeHpp'])->name('packaging.hpp.store')->middleware('role:produksi_create');
         Route::get('/packaging/ajax-bom-preview', [PackagingController::class, 'ajaxBomPreview'])->name('packaging.ajax-bom-preview');

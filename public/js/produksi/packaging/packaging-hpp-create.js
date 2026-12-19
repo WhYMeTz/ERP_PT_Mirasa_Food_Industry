@@ -1,19 +1,16 @@
 /**
  * public/js/produksi/packaging/packaging-hpp-create.js
- * Logika Kalkulasi & Penetapan Lembar HPP Pengemasan Barang Jadi (FG)
+ * Kalkulasi & Penetapan HPP Pengemasan Harian (1 Tanggal = 1 Sesi Finalisasi)
  * ERP PT Mirasa Food Industry
  */
 
-let currentPackagingData = null;
+let currentDailyData = null;
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Hilangkan angka 0 otomatis saat fokus/ketik pada input angka agar tidak menjadi "04"
     document.addEventListener('focusin', function (e) {
         const el = e.target;
         if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
-            if (el.value === '0') {
-                el.value = '';
-            }
+            if (el.value === '0') el.value = '';
         }
     });
 
@@ -29,584 +26,501 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('focusout', function (e) {
         const el = e.target;
         if (el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly && !el.disabled) {
-            if (el.value.trim() === '') {
-                el.value = '0';
-            }
+            if (el.value.trim() === '') el.value = '0';
         }
     });
 
-    const selectPack = document.getElementById('pack_id');
-    if (selectPack && selectPack.value) {
-        onPackagingSelectChange(selectPack.value);
+    const selectSession = document.getElementById('session_key');
+    if (selectSession && selectSession.value) {
+        onDailySessionChange(selectSession.value);
     } else {
         const placeholder = document.getElementById('packPlaceholderNotice');
         if (placeholder) placeholder.style.display = 'flex';
     }
 });
 
-function onPackagingSelectChange(packId) {
-    const wipFoot = document.getElementById('wipTableFoot');
-    const kemasanFoot = document.getElementById('kemasanTableFoot');
+function escHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function formatRupiah(num) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(num || 0));
+}
+
+function formatNum(num, maxDec = 2) {
+    return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: maxDec }).format(num || 0);
+}
+
+function onDailySessionChange(sessionKey) {
     const paramBox = document.getElementById('packParamBox');
     const placeholder = document.getElementById('packPlaceholderNotice');
     const loadingNotice = document.getElementById('packLoadingNotice');
+    const docsContainer = document.getElementById('dailyDocsContainer');
+    const hardAlert = document.getElementById('pendingHardBlockAlert');
+    const bppbAlert = document.getElementById('pendingBppbWarningAlert');
+    const chkBppb = document.getElementById('chkConfirmPendingBppb');
 
-    if (!packId) {
-        currentPackagingData = null;
+    if (chkBppb) chkBppb.checked = false;
+    if (hardAlert) hardAlert.style.display = 'none';
+    if (bppbAlert) bppbAlert.style.display = 'none';
+
+    if (!sessionKey) {
+        currentDailyData = null;
         if (paramBox) paramBox.style.display = 'none';
         if (loadingNotice) loadingNotice.style.display = 'none';
         if (placeholder) placeholder.style.display = 'flex';
-        document.getElementById('wipTableBody').innerHTML = `
-            <tr>
-                <td colspan="6" style="padding: 2.5rem 1.5rem; text-align: center; background: #ffffff;">
-                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 420px; margin: 0 auto; gap: 0.5rem;">
-                        <div style="width: 44px; height: 44px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #64748b; border: 1px solid #e2e8f0;">
-                            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                        </div>
-                        <strong style="font-size: 0.875rem; color: #1e293b;">Menunggu Pemilihan Dokumen Pengemasan</strong>
-                        <p style="font-size: 0.8rem; color: #64748b; margin: 0; line-height: 1.4;">
-                            Pilih nomor dokumen fisik pada <strong>Card 1</strong> di atas untuk memuat rincian keripik curah dan kalkulasi HPP produksi secara otomatis.
-                        </p>
-                    </div>
-                </td>
-            </tr>
-        `;
-        document.getElementById('kemasanTableBody').innerHTML = `
-            <tr>
-                <td colspan="6" style="padding: 2.5rem 1.5rem; text-align: center; background: #ffffff;">
-                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 420px; margin: 0 auto; gap: 0.5rem;">
-                        <div style="width: 44px; height: 44px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #64748b; border: 1px solid #e2e8f0;">
-                            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                        </div>
-                        <strong style="font-size: 0.875rem; color: #1e293b;">Menunggu Pemilihan Dokumen Pengemasan</strong>
-                        <p style="font-size: 0.8rem; color: #64748b; margin: 0; line-height: 1.4;">
-                            Pilih dokumen pada <strong>Card 1</strong> di atas untuk memuat rincian dus karton, plastik roll, lakban, dan label.
-                        </p>
-                    </div>
-                </td>
-            </tr>
-        `;
-        if (wipFoot) wipFoot.style.display = 'none';
-        if (kemasanFoot) kemasanFoot.style.display = 'none';
-        resetHppDisplays();
+        if (docsContainer) docsContainer.innerHTML = '';
+        resetDailyDisplays();
         return;
     }
 
     if (placeholder) placeholder.style.display = 'none';
     if (paramBox) paramBox.style.display = 'none';
     if (loadingNotice) loadingNotice.style.display = 'flex';
+    if (docsContainer) docsContainer.innerHTML = '';
 
-    const loadUrl = window.appConfig.urlPackagingData.replace('__ID__', packId);
-
-    // Show loading state in tables
-    document.getElementById('wipTableBody').innerHTML = `
-        <tr>
-            <td colspan="6" style="text-align: center; padding: 2rem; color: #0284c7;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="animate-spin" style="display: inline-block; vertical-align: middle; margin-right: 0.5rem;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" style="opacity: 0.25;"></circle><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" style="opacity: 0.75;"></path></svg>
-                <span>Menarik data dokumen pengemasan &amp; HPP WIP...</span>
-            </td>
-        </tr>
-    `;
+    const loadUrl = `${window.appConfig.urlDailyPackagingData}?session_key=${encodeURIComponent(sessionKey)}`;
 
     fetch(loadUrl, {
-        headers: {
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        }
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
     })
-    .then(res => {
-        if (!res.ok) throw new Error('Gagal memuat data dari server');
-        return res.json();
-    })
-    .then(json => {
-        if (json.status !== 'success') {
-            throw new Error(json.message || 'Gagal memuat rincian pengemasan');
-        }
-        currentPackagingData = json.data;
-        renderPackagingData(json.data);
-    })
-    .catch(err => {
-        if (loadingNotice) loadingNotice.style.display = 'none';
-        if (placeholder) placeholder.style.display = 'flex';
-        alert('Terjadi kesalahan: ' + err.message);
-        console.error(err);
-    });
+        .then(res => res.json().then(json => ({ ok: res.ok, json })))
+        .then(({ ok, json }) => {
+            if (loadingNotice) loadingNotice.style.display = 'none';
+            if (!ok || json.status !== 'success') {
+                throw new Error(json.message || 'Gagal memuat data pengemasan harian.');
+            }
+            currentDailyData = json.data;
+            renderDailySession(currentDailyData);
+        })
+        .catch(err => {
+            if (loadingNotice) loadingNotice.style.display = 'none';
+            if (placeholder) placeholder.style.display = 'flex';
+            if (typeof window.showToast === 'function') {
+                window.showToast('error', err.message || 'Terjadi kesalahan saat memuat data.');
+            } else {
+                alert(err.message || 'Terjadi kesalahan saat memuat data.');
+            }
+        });
 }
 
-function renderPackagingData(data) {
-    // 1. Parameter Grid (Card 1)
-    const loadingNotice = document.getElementById('packLoadingNotice');
-    if (loadingNotice) loadingNotice.style.display = 'none';
-    const placeholder = document.getElementById('packPlaceholderNotice');
-    if (placeholder) placeholder.style.display = 'none';
+function resetDailyDisplays() {
+    document.getElementById('tk_langsung_org').value = 0;
+    document.getElementById('tk_langsung_nilai').value = 0;
+    document.getElementById('laborSplitTableBody').innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 1rem; color: #64748b;">Pilih tanggal pengemasan untuk melihat pembagian upah.</td></tr>';
+    document.getElementById('laborSplitTableFoot').style.display = 'none';
+    document.getElementById('summaryPerProductBody').innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 1.5rem; color: #64748b;">Menunggu pemilihan tanggal pengemasan.</td></tr>';
+    document.getElementById('statWipNilai').textContent = 'Rp 0';
+    document.getElementById('statKemasanNilai').textContent = 'Rp 0';
+    document.getElementById('statTkNilai').textContent = 'Rp 0';
+    document.getElementById('statTkMeta').textContent = '0 Orang Langsung Packing';
+    document.getElementById('statTotalBiaya').textContent = 'Rp 0';
+    document.getElementById('statTotalOutputMeta').textContent = '0 Karton / 0 Pcs';
+    updateDailySubmitState();
+}
+
+function renderDailySession(data) {
+    const sess = data.session || {};
+    const guard = data.pending_guard || {};
+    const docs = data.docs || [];
+
     const paramBox = document.getElementById('packParamBox');
     if (paramBox) paramBox.style.display = 'block';
+    document.getElementById('pvSessionTgl').textContent = sess.tgl_formatted || '-';
+    document.getElementById('pvSessionEntity').textContent = sess.entity_label || '-';
+    document.getElementById('pvSessionDocs').textContent = `${sess.docs_count || 0} Dokumen`;
+    document.getElementById('pvSessionOutput').textContent = `${formatNum(sess.total_karton, 0)} Karton / ${formatNum(sess.total_pcs, 0)} Pcs`;
 
-    document.getElementById('pvPackNo').innerText = data.pack_no;
-    document.getElementById('pvPackTgl').innerText = data.pack_tgl_formatted;
-    document.getElementById('pvBarangJadi').innerText = data.barang_jadi_nm;
-    document.getElementById('pvGudang').innerText = data.gudang_nm;
-    document.getElementById('pvBatchNo').innerText = data.batch_no || '-';
-    document.getElementById('pvHasilKarton').innerText = `${Number(data.hasil_karton_qty).toLocaleString('id-ID')} Karton (${Number(data.hasil_pcs_qty).toLocaleString('id-ID')} Pcs)`;
+    const basisMap = { 'PCS': 'Proporsional PCS', 'KARTON': 'Proporsional Karton', 'MERATA': 'Dibagi Rata' };
+    document.getElementById('dispWeightBasis').textContent = basisMap[sess.weight_basis] || 'Proporsional PCS';
 
-    const elShift = document.getElementById('dispShiftKemas');
-    if (elShift) elShift.innerText = 'Shift ' + (data.shift || 'A');
-    const elOp = document.getElementById('dispOperatorKemas');
-    if (elOp) elOp.innerText = data.operator_nama || '-';
-
-    // 2. Info SPK Dapur Asal & Curah WIP (Card 2)
-    const spkBanner = document.getElementById('spkMasakBanner');
-    if (data.produksi_id) {
-        spkBanner.style.display = 'flex';
-        document.getElementById('lblSpkNo').innerText = data.produksi_no;
-        document.getElementById('lblSpkTgl').innerText = data.produksi_tgl;
-        document.getElementById('lblHppWipStatus').innerText = data.hpp_per_kg_wip > 0 
-            ? `Rp ${Number(data.hpp_per_kg_wip).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})} / kg` 
-            : 'Belum Dihitung';
-        document.getElementById('lblHppWipStatus').style.color = data.hpp_per_kg_wip > 0 ? '#166534' : '#b45309';
-    } else {
-        spkBanner.style.display = 'none';
-    }
-
-    let wipHtml = '';
-    if (data.wip_items && data.wip_items.length > 0) {
-        data.wip_items.forEach((item, idx) => {
-            const hargaWip = Number(item.harga_satuan) || 0;
-            const isWipLocked = hargaWip > 0;
-            const subtotalWip = Math.round(Number(item.subtotal) || (Number(item.qty_aktual) * hargaWip));
-            const wipPriceCell = isWipLocked
-                ? `
-                    <span style="font-family: ui-monospace, monospace; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap;">
-                        Rp ${hargaWip.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})}
-                    </span>
-                    <input type="hidden"
-                           name="wip_items[${item.packdtl_id}][harga_satuan]"
-                           id="wip_harga_${item.packdtl_id}"
-                           value="${item.harga_satuan}"
-                           data-qty="${item.qty_aktual}"
-                           data-id="${item.packdtl_id}">
-                  `
-                : `
-                    <div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
-                        <span class="prefix-rp">Rp</span>
-                        <input type="number" step="any" min="0"
-                               name="wip_items[${item.packdtl_id}][harga_satuan]"
-                               id="wip_harga_${item.packdtl_id}"
-                               class="hpp-input text-right"
-                               value="${item.harga_satuan}"
-                               data-qty="${item.qty_aktual}"
-                               data-id="${item.packdtl_id}"
-                               oninput="onWipPriceChange(this)">
-                    </div>
-                  `;
-
-            wipHtml += `
-                <tr>
-                    <td style="text-align: center;">${idx + 1}</td>
-                    <td>
-                        <strong style="color: #0f172a;">${item.barang_nm}</strong>
-                        <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${item.barang_cd} &bull; Batch: ${item.batch_no}</div>
-                    </td>
-                    <td style="text-align: right; font-weight: 700; white-space: nowrap;">
-                        ${Number(item.qty_aktual).toLocaleString('id-ID', {minimumFractionDigits: 1, maximumFractionDigits: 2})} kg
-                    </td>
-                    <td style="text-align: right;">
-                        ${wipPriceCell}
-                    </td>
-                    <td style="text-align: right; font-weight: 800; color: #0f172a; white-space: nowrap;" id="wip_subtotal_${item.packdtl_id}">
-                        Rp ${subtotalWip.toLocaleString('id-ID')}
-                    </td>
-                    <td style="text-align: center;">
-                        <span class="pck-hpp-badge" style="${data.is_wip_hpp_ready ? '' : 'background:#fef2f2;color:#991b1b;border-color:#fecaca;'}">
-                            ${data.is_wip_hpp_ready ? '✓ HPP Terverifikasi' : 'Belum Final (Rp 0)'}
-                        </span>
-                    </td>
-                </tr>
-            `;
+    // Guard Alerts
+    const hardAlert = document.getElementById('pendingHardBlockAlert');
+    const hardList = document.getElementById('pendingHardBlockList');
+    if (guard.has_hard_block && hardAlert && hardList) {
+        const items = [];
+        (guard.pending_operator || []).forEach(op => {
+            items.push(`&bull; <strong>Laporan Operator</strong> <code>${escHtml(op.laporan_no)}</code> (${escHtml(op.barang_jadi_nm)}, ${formatNum(op.hasil_karton_qty, 0)} Ktn) masih berstatus <strong>SUBMITTED</strong>.`);
         });
-        document.getElementById('wipTableFoot').style.display = 'table-footer-group';
-    } else {
-        wipHtml = `
-            <tr>
-                <td colspan="6" style="text-align: center; padding: 1.5rem; color: #64748b;">
-                    Tidak ada rincian bahan keripik curah WIP yang terhubung ke dokumen ini.
-                </td>
-            </tr>
-        `;
-        document.getElementById('wipTableFoot').style.display = 'none';
-    }
-    document.getElementById('wipTableBody').innerHTML = wipHtml;
-
-    // 3. Info Kemasan (Card 3)
-    let kemasanHtml = '';
-    if (data.kemasan_items && data.kemasan_items.length > 0) {
-        data.kemasan_items.forEach((item, idx) => {
-            const hargaKemasan = Number(item.harga_satuan) || 0;
-            const isKemasanLocked = hargaKemasan > 0;
-            const subtotalKemasan = Math.round(Number(item.subtotal) || (Number(item.qty_aktual) * hargaKemasan));
-            const katUpper = String(item.kategori_bahan || '').toUpperCase();
-            const katLabel = katUpper === 'BUMBU' ? 'Bumbu' : 'Bahan Kemas';
-            const kemasanPriceCell = isKemasanLocked
-                ? `
-                    <span style="font-family: ui-monospace, monospace; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap;">
-                        Rp ${hargaKemasan.toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})}
-                    </span>
-                    <input type="hidden"
-                           name="kemasan_items[${item.packdtl_id}][harga_satuan]"
-                           id="kemasan_harga_${item.packdtl_id}"
-                           value="${item.harga_satuan}"
-                           data-qty="${item.qty_aktual}"
-                           data-id="${item.packdtl_id}">
-                  `
-                : `
-                    <div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
-                        <span class="prefix-rp">Rp</span>
-                        <input type="number" step="any" min="0"
-                               name="kemasan_items[${item.packdtl_id}][harga_satuan]"
-                               id="kemasan_harga_${item.packdtl_id}"
-                               class="hpp-input text-right"
-                               value="${item.harga_satuan}"
-                               data-qty="${item.qty_aktual}"
-                               data-id="${item.packdtl_id}"
-                               oninput="onKemasanPriceChange(this)">
-                    </div>
-                  `;
-
-            kemasanHtml += `
-                <tr>
-                    <td style="text-align: center;">${idx + 1}</td>
-                    <td>
-                        <strong style="color: #0f172a;">${item.barang_nm}</strong>
-                        <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: ${item.barang_cd} &bull; Tipe: ${item.kategori_bahan}</div>
-                    </td>
-                    <td style="text-align: right; font-weight: 700; white-space: nowrap;">
-                        ${Number(item.qty_aktual).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 2})} ${item.satuan_cd}
-                    </td>
-                    <td style="text-align: right;">
-                        ${kemasanPriceCell}
-                    </td>
-                    <td style="text-align: right; font-weight: 800; color: #0f172a; white-space: nowrap;" id="kemasan_subtotal_${item.packdtl_id}">
-                        Rp ${subtotalKemasan.toLocaleString('id-ID')}
-                    </td>
-                    <td style="text-align: center;">
-                        <span style="font-size: 0.7rem; font-weight: 600; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0;">
-                            ${katLabel}
-                        </span>
-                    </td>
-                </tr>
-            `;
+        (guard.pending_packaging || []).forEach(p => {
+            items.push(`&bull; <strong>Dokumen Kemas</strong> <code>${escHtml(p.pack_no)}</code> (${escHtml(p.barang_jadi_nm)}) masih berstatus <strong>${escHtml(p.status_cd)}</strong> (belum diverifikasi gudang).`);
         });
-        document.getElementById('kemasanTableFoot').style.display = 'table-footer-group';
-    } else {
-        kemasanHtml = `
-            <tr>
-                <td colspan="6" style="text-align: center; padding: 1.5rem; color: #64748b;">
-                    Tidak ada rincian bahan kemasan yang tercatat.
-                </td>
-            </tr>
-        `;
-        document.getElementById('kemasanTableFoot').style.display = 'none';
+        hardList.innerHTML = items.join('<br>');
+        hardAlert.style.display = 'block';
     }
-    document.getElementById('kemasanTableBody').innerHTML = kemasanHtml;
 
-    // 4. Tenaga Kerja (BTKL Kemas - Card 4)
-    const elTkOrg = document.getElementById('tk_langsung_org');
-    if (elTkOrg) elTkOrg.value = data.jumlah_personil || 0;
-    const elTkNilai = document.getElementById('tk_langsung_nilai');
-    if (elTkNilai) elTkNilai.value = data.total_biaya_tenaga_kerja || 0;
-    const elHelpTk = document.getElementById('helpTkSync');
-    if (elHelpTk) elHelpTk.innerText = `Ditarik dari: ${data.labor_source}. Kehadiran riil tanggal ${data.pack_tgl}.`;
+    const bppbAlert = document.getElementById('pendingBppbWarningAlert');
+    const bppbList = document.getElementById('pendingBppbList');
+    if (guard.has_bppb_warning && bppbAlert && bppbList) {
+        const items = (guard.pending_bppb || []).map(b =>
+            `&bull; <code>${escHtml(b.pakai_no)}</code> — ${escHtml(b.tujuan_pemakaian)}`
+        );
+        bppbList.innerHTML = items.join('<br>');
+        bppbAlert.style.display = 'block';
+    }
 
-    renderLaborAllocationBox(data.labor_allocation || null);
-    checkLaborQuotaWarning();
+    // Set Labor Inputs
+    document.getElementById('tk_langsung_org').value = sess.daily_personil || 0;
+    document.getElementById('tk_langsung_nilai').value = sess.daily_total_wage || 0;
+    document.getElementById('helpTkSync').textContent = sess.is_labor_synced
+        ? `Tersinkronisasi: ${sess.daily_personil} Orang Langsung Packing (Total ${formatRupiah(sess.daily_total_wage)}) untuk tanggal ${sess.tgl_formatted}.`
+        : `Belum ditemukan presensi Langsung Packing pada ${sess.tgl_formatted}. Anda dapat mengisi manual atau Sync Presensi.`;
 
-    recalcAllPackagingHpp();
+    // Render Document Cards
+    const container = document.getElementById('dailyDocsContainer');
+    container.innerHTML = docs.map((doc, dIdx) => renderSingleDocBlock(doc, dIdx)).join('');
+
+    recalculateDailyHpp();
 }
 
-function formatRupiah(val) {
-    return 'Rp ' + Math.round(Number(val) || 0).toLocaleString('id-ID');
+function renderSingleDocBlock(doc, dIdx) {
+    const wipReadyBadge = doc.is_wip_hpp_ready
+        ? `<span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;">HPP WIP Tersedia</span>`
+        : `<span style="background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;">HPP WIP Belum Difinalisasi</span>`;
+
+    const wipAlertHtml = !doc.is_wip_hpp_ready ? `
+        <div style="margin-bottom: 0.75rem; padding: 0.65rem 0.9rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; color: #991b1b; font-size: 0.78rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <span><strong>Perhatian:</strong> HPP Olahan Dapur (SPK <code>${escHtml(doc.produksi_no)}</code>) belum difinalisasi sehingga harga WIP masih Rp 0.</span>
+            <a href="${window.appConfig.urlProduksiHppCreate}${doc.produksi_id ? '?produksi_id=' + doc.produksi_id : ''}" style="background: #991b1b; color: #fff; padding: 0.3rem 0.7rem; border-radius: 5px; font-weight: 700; text-decoration: none; font-size: 0.74rem;">Hitung HPP Produksi &rarr;</a>
+        </div>
+    ` : '';
+
+    const wipRows = (doc.wip_items || []).map((item, idx) => `
+        <tr>
+            <td style="text-align: center;">${idx + 1}</td>
+            <td>
+                <div style="font-weight: 700; color: #0f172a;">${escHtml(item.barang_nm)}</div>
+                <div style="font-size: 0.72rem; color: #64748b;">Kode: ${escHtml(item.barang_cd)}</div>
+                <input type="hidden" name="docs[${dIdx}][wip_items][${item.packdtl_id}][packdtl_id]" value="${item.packdtl_id || ''}">
+                <input type="hidden" name="docs[${dIdx}][wip_items][${item.packdtl_id}][barang_id]" value="${item.barang_id}">
+                <input type="hidden" name="docs[${dIdx}][wip_items][${item.packdtl_id}][qty_aktual]" value="${item.qty_aktual || 0}">
+                <input type="hidden" name="docs[${dIdx}][wip_items][${item.packdtl_id}][harga_satuan]" value="${item.harga_satuan || 0}">
+                <input type="hidden" name="docs[${dIdx}][wip_items][${item.packdtl_id}][subtotal]" value="${item.subtotal || 0}">
+            </td>
+            <td style="font-family: monospace; font-weight: 700; color: #334155;">${escHtml(item.batch_no || '-')}</td>
+            <td style="text-align: right; font-weight: 600;">${formatNum(item.qty_aktual, 2)} ${escHtml(item.satuan_cd || 'KG')}</td>
+            <td style="text-align: right; font-weight: 700;">${formatRupiah(item.harga_satuan)}</td>
+            <td style="text-align: right; font-weight: 800; color: #0f172a;">${formatRupiah(item.subtotal)}</td>
+        </tr>
+    `).join('');
+
+    const kemRows = (doc.kemasan_items || []).map((item, idx) => {
+        const hargaVal = Number(item.harga_satuan || 0);
+        const qtyVal = Number(item.qty_aktual || 0);
+        const isLocked = !!item.is_price_locked && hargaVal > 0;
+        const srcBadge = hargaVal > 0
+            ? `<span style="font-size: 0.68rem; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 1px 5px; border-radius: 4px; font-weight: 600;">${escHtml(item.price_source || 'Pembelian')} (Terkunci)</span>`
+            : `<span style="font-size: 0.68rem; color: #92400e; background: #fffbeb; border: 1px solid #fcd34d; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Belum Ada Harga Pembelian</span>`;
+        return `
+        <tr>
+            <td style="text-align: center;">${idx + 1}</td>
+            <td>
+                <div style="font-weight: 700; color: #0f172a;">${escHtml(item.barang_nm)}</div>
+                <div style="font-size: 0.72rem; color: #64748b; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 2px;">
+                    <span>Kode: ${escHtml(item.barang_cd)} &bull; ${escHtml(item.kategori_bahan || 'KEMASAN')}</span>
+                    ${srcBadge}
+                </div>
+            </td>
+            <td style="font-family: monospace; font-weight: 700; color: #334155;">${escHtml(item.batch_no || '-')}</td>
+            <td style="text-align: right; font-weight: 600;">${formatNum(qtyVal, 2)} ${escHtml(item.satuan_cd || 'PCS')}</td>
+            <td style="text-align: right;">
+                ${isLocked
+                    ? `<span style="font-weight: 700; color: #0f172a;">${formatRupiah(hargaVal)}</span>
+                       <input type="hidden" name="docs[${dIdx}][kemasan_items][${item.packdtl_id}][harga_satuan]" value="${hargaVal}">`
+                    : `<div class="input-rp-wrap" style="max-width: 155px; margin-left: auto;">
+                           <span class="prefix-rp">Rp</span>
+                           <input type="number" step="any" min="0"
+                                  name="docs[${dIdx}][kemasan_items][${item.packdtl_id}][harga_satuan]"
+                                  class="hpp-input kem-price-input"
+                                  data-doc-idx="${dIdx}"
+                                  data-kem-idx="${idx}"
+                                  data-qty="${qtyVal}"
+                                  value="${hargaVal}"
+                                  oninput="onKemasanPriceInput(this)"
+                                  style="text-align: right;">
+                       </div>`
+                }
+            </td>
+            <td style="text-align: right; font-weight: 800; color: #0f172a;" id="kemSub_${dIdx}_${idx}">${formatRupiah(item.subtotal)}</td>
+        </tr>`;
+    }).join('');
+
+    return `
+        <div class="daily-doc-block" data-doc-idx="${dIdx}">
+            <input type="hidden" name="docs[${dIdx}][pack_id]" value="${doc.pack_id}">
+            <input type="hidden" name="docs[${dIdx}][total_biaya_wip]" id="docWipTotal_${dIdx}" value="${doc.total_biaya_wip || 0}">
+            <input type="hidden" name="docs[${dIdx}][total_biaya_kemasan]" id="docKemTotal_${dIdx}" value="${doc.total_biaya_kemasan || 0}">
+            <input type="hidden" name="docs[${dIdx}][total_biaya_lain]" value="${doc.total_biaya_lain || 0}">
+
+            <div class="daily-doc-header">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <span style="background: #0f172a; color: #fff; padding: 2px 8px; border-radius: 5px; font-size: 0.72rem; font-weight: 700;">${dIdx + 1}</span>
+                        <strong style="font-size: 0.98rem; color: #0f172a;">${escHtml(doc.barang_jadi_nm)}</strong>
+                        <span style="font-family: monospace; font-size: 0.78rem; color: #475569; background: #e2e8f0; padding: 1px 6px; border-radius: 4px;">${escHtml(doc.pack_no)}</span>
+                        ${wipReadyBadge}
+                    </div>
+                    <div style="font-size: 0.76rem; color: #64748b; margin-top: 0.25rem;">
+                        Batch FG: <strong style="color: #0f172a;">${escHtml(doc.batch_no)}</strong> &bull;
+                        Shift ${escHtml(doc.shift)} &bull;
+                        SPK Asal: <strong>${escHtml(doc.produksi_no)}</strong> &bull;
+                        Gudang: ${escHtml(doc.gudang_nm)}
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 0.92rem; font-weight: 800; color: #0f172a;">${formatNum(doc.hasil_karton_qty, 0)} Karton / ${formatNum(doc.hasil_pcs_qty, 0)} Pcs</div>
+                    <div style="font-size: 0.72rem; color: #64748b;">Porsi Upah Packing: <strong id="docShareBadge_${dIdx}">${formatNum(doc.share_pct, 2)}%</strong></div>
+                </div>
+            </div>
+
+            <div class="daily-doc-body">
+                ${wipAlertHtml}
+
+                <div style="font-size: 0.8rem; font-weight: 700; color: #0f172a; margin-bottom: 0.4rem;">A. Bahan Keripik Curah (WIP)</div>
+                <div class="table-pemakaian-wrap" style="margin-bottom: 1rem;">
+                    <table class="table-pemakaian" style="font-size: 0.8rem;">
+                        <thead>
+                            <tr>
+                                <th style="width: 5%; text-align: center;">No</th>
+                                <th style="width: 33%; text-align: left;">Varian Curah WIP</th>
+                                <th style="width: 16%; text-align: left;">Batch</th>
+                                <th style="width: 14%; text-align: right;">Qty Diambil</th>
+                                <th style="width: 16%; text-align: right;">HPP Curah (Rp/kg)</th>
+                                <th style="width: 16%; text-align: right;">Subtotal (Rp)</th>
+                            </tr>
+                        </thead>
+                        <tbody>${wipRows || '<tr><td colspan="6" style="text-align:center; color:#64748b;">Tidak ada item WIP</td></tr>'}</tbody>
+                        <tfoot>
+                            <tr class="pemakaian-tfoot-row">
+                                <td colspan="5" style="text-align: right; font-weight: 700;">Subtotal WIP:</td>
+                                <td style="text-align: right; font-weight: 800;">${formatRupiah(doc.total_biaya_wip)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div style="font-size: 0.8rem; font-weight: 700; color: #0f172a; margin-bottom: 0.4rem;">B. Bahan Kemasan (Dus, Plastik, Lakban, Label)</div>
+                <div class="table-pemakaian-wrap">
+                    <table class="table-pemakaian" style="font-size: 0.8rem;">
+                        <thead>
+                            <tr>
+                                <th style="width: 5%; text-align: center;">No</th>
+                                <th style="width: 33%; text-align: left;">Nama Bahan Kemasan</th>
+                                <th style="width: 16%; text-align: left;">Batch</th>
+                                <th style="width: 14%; text-align: right;">Qty Terpakai</th>
+                                <th style="width: 16%; text-align: right;">Harga Satuan (Rp)</th>
+                                <th style="width: 16%; text-align: right;">Subtotal (Rp)</th>
+                            </tr>
+                        </thead>
+                        <tbody>${kemRows || '<tr><td colspan="6" style="text-align:center; color:#64748b;">Tidak ada item kemasan</td></tr>'}</tbody>
+                        <tfoot>
+                            <tr class="pemakaian-tfoot-row">
+                                <td colspan="5" style="text-align: right; font-weight: 700;">Subtotal Kemasan:</td>
+                                <td style="text-align: right; font-weight: 800;" id="docKemTotalLbl_${dIdx}">${formatRupiah(doc.total_biaya_kemasan)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    `;
 }
 
-function renderLaborAllocationBox(alloc) {
-    const box = document.getElementById('laborAllocationBox');
-    if (!box) return;
+function onKemasanPriceInput(inp) {
+    if (!currentDailyData || !currentDailyData.docs) return;
+    const dIdx = parseInt(inp.getAttribute('data-doc-idx'), 10);
+    const kIdx = parseInt(inp.getAttribute('data-kem-idx'), 10);
+    const qty = parseFloat(inp.getAttribute('data-qty')) || 0;
+    const price = Math.max(0, parseFloat(inp.value) || 0);
+    const sub = Math.round(qty * price * 100) / 100;
 
-    if (!alloc || !alloc.is_synced || (Number(alloc.daily_total_wage) || 0) <= 0) {
-        box.style.display = 'none';
+    const doc = currentDailyData.docs[dIdx];
+    if (doc && doc.kemasan_items && doc.kemasan_items[kIdx]) {
+        doc.kemasan_items[kIdx].harga_satuan = price;
+        doc.kemasan_items[kIdx].subtotal = sub;
+    }
+
+    const subEl = document.getElementById(`kemSub_${dIdx}_${kIdx}`);
+    if (subEl) subEl.textContent = formatRupiah(sub);
+
+    const docKemTotal = (doc.kemasan_items || []).reduce((acc, it) => acc + (parseFloat(it.subtotal) || 0), 0);
+    doc.total_biaya_kemasan = Math.round(docKemTotal * 100) / 100;
+
+    const hidKem = document.getElementById(`docKemTotal_${dIdx}`);
+    const lblKem = document.getElementById(`docKemTotalLbl_${dIdx}`);
+    if (hidKem) hidKem.value = doc.total_biaya_kemasan;
+    if (lblKem) lblKem.textContent = formatRupiah(doc.total_biaya_kemasan);
+
+    recalculateDailyHpp();
+}
+
+function recalculateDailyHpp() {
+    if (!currentDailyData || !currentDailyData.docs || !currentDailyData.docs.length) {
+        updateDailySubmitState();
         return;
     }
 
-    const basisLabel = alloc.weight_basis === 'PCS'
-        ? 'Proporsional PCS'
-        : (alloc.weight_basis === 'KARTON' ? 'Proporsional Karton' : 'Bagi Rata');
+    const sess = currentDailyData.session || {};
+    const docs = currentDailyData.docs;
+    const dailyOrg = parseInt(document.getElementById('tk_langsung_org')?.value, 10) || 0;
+    const dailyWage = Math.max(0, parseFloat(document.getElementById('tk_langsung_nilai')?.value) || 0);
 
-    document.getElementById('allocBasisBadge').innerText = basisLabel;
-    document.getElementById('allocDailyPool').innerText = `${alloc.daily_personil} Org (${formatRupiah(alloc.daily_total_wage)})`;
-    document.getElementById('allocDocsCount').innerText = `${alloc.total_docs_same_day} Dok (${alloc.finalized_docs_count} Final)`;
-    document.getElementById('allocUsedWage').innerText = formatRupiah(alloc.used_finalized_wage);
-    document.getElementById('allocRemainingQuota').innerText = formatRupiah(alloc.remaining_quota);
+    const basis = sess.weight_basis || 'PCS';
+    const totalW = docs.reduce((acc, d) => {
+        const w = basis === 'PCS' ? (parseFloat(d.hasil_pcs_qty) || 0)
+            : (basis === 'KARTON' ? (parseFloat(d.hasil_karton_qty) || 0) : 1);
+        return acc + Math.max(0, w);
+    }, 0);
 
-    const myWeightFmt = Number(alloc.my_weight || 0).toLocaleString('id-ID');
-    const totalWeightFmt = Number(alloc.total_unfinalized_weight || 0).toLocaleString('id-ID');
-    const unitTxt = alloc.weight_basis === 'PCS' ? 'Pcs' : (alloc.weight_basis === 'KARTON' ? 'Karton' : 'Dok');
-    document.getElementById('allocShareInfo').innerText =
-        `Porsi dokumen ini: ${alloc.share_pct}% (${myWeightFmt} / ${totalWeightFmt} ${unitTxt}) = ${formatRupiah(alloc.allocated_wage)}`;
+    let allocSum = 0;
+    let sumWip = 0;
+    let sumKem = 0;
+    let sumKtn = 0;
+    let sumPcs = 0;
 
-    const rebWrap = document.getElementById('rebalanceOptionWrap');
-    const rebChk = document.getElementById('chkAutoRebalanceBtkl');
-    const rebHelp = document.getElementById('rebalanceHelpTxt');
-    if (rebWrap && rebChk && rebHelp) {
-        rebChk.checked = false;
-        if (alloc.can_rebalance) {
-            rebHelp.innerText = `Dokumen ini mendapat porsi ${alloc.full_day_share_pct}% (${formatRupiah(alloc.full_day_allocated_wage)}). Dokumen sebelumnya otomatis dibuatkan Berita Acara Koreksi HPP (BA-PCK) & pembaruan jurnal agar total upah harian tetap 100%.`;
-            rebWrap.style.display = 'block';
+    const splitRows = [];
+    const summaryRows = [];
+
+    docs.forEach((doc, idx) => {
+        const w = basis === 'PCS' ? (parseFloat(doc.hasil_pcs_qty) || 0)
+            : (basis === 'KARTON' ? (parseFloat(doc.hasil_karton_qty) || 0) : 1);
+        const ratio = totalW > 0 ? (w / totalW) : (1 / docs.length);
+        const sharePct = Math.round(ratio * 10000) / 100;
+
+        let docWage = 0;
+        if (idx === docs.length - 1) {
+            docWage = Math.max(0, Math.round((dailyWage - allocSum) * 100) / 100);
         } else {
-            rebWrap.style.display = 'none';
+            docWage = Math.round(dailyWage * ratio * 100) / 100;
+            allocSum += docWage;
+        }
+
+        const wip = parseFloat(doc.total_biaya_wip) || 0;
+        const kem = parseFloat(doc.total_biaya_kemasan) || 0;
+        const lain = parseFloat(doc.total_biaya_lain) || 0;
+        const totalDoc = Math.round((wip + kem + docWage + lain) * 100) / 100;
+        const ktn = parseFloat(doc.hasil_karton_qty) || 0;
+        const pcs = parseFloat(doc.hasil_pcs_qty) || 0;
+        const hppKtn = ktn > 0 ? (totalDoc / ktn) : 0;
+        const hppPcs = pcs > 0 ? (totalDoc / pcs) : 0;
+
+        sumWip += wip;
+        sumKem += kem;
+        sumKtn += ktn;
+        sumPcs += pcs;
+
+        const badgeEl = document.getElementById(`docShareBadge_${idx}`);
+        if (badgeEl) badgeEl.textContent = `${formatNum(sharePct, 2)}%`;
+
+        splitRows.push(`
+            <tr>
+                <td style="text-align: center;">${idx + 1}</td>
+                <td><strong>${escHtml(doc.barang_jadi_nm)}</strong> <span style="font-family: monospace; color: #64748b;">(${escHtml(doc.pack_no)})</span></td>
+                <td style="text-align: right;">${formatNum(ktn, 0)} Ktn / ${formatNum(pcs, 0)} Pcs</td>
+                <td style="text-align: right; font-weight: 700;">${formatNum(sharePct, 2)}%</td>
+                <td style="text-align: right; font-weight: 800; color: #0f172a;">${formatRupiah(docWage)}</td>
+            </tr>
+        `);
+
+        summaryRows.push(`
+            <tr>
+                <td style="text-align: center;">${idx + 1}</td>
+                <td>
+                    <div style="font-weight: 700; color: #0f172a;">${escHtml(doc.barang_jadi_nm)}</div>
+                    <div style="font-size: 0.72rem; color: #64748b; font-family: monospace;">${escHtml(doc.pack_no)}</div>
+                </td>
+                <td style="text-align: right;">${formatNum(ktn, 0)} Ktn<br><span style="font-size:0.72rem;color:#64748b;">${formatNum(pcs, 0)} Pcs</span></td>
+                <td style="text-align: right;">${formatRupiah(wip)}</td>
+                <td style="text-align: right;">${formatRupiah(kem)}</td>
+                <td style="text-align: right;">${formatRupiah(docWage)}</td>
+                <td style="text-align: right; font-weight: 800; color: #065f46;">${formatRupiah(hppKtn)}</td>
+                <td style="text-align: right; font-weight: 800; color: #0f172a;">${formatRupiah(hppPcs)}</td>
+            </tr>
+        `);
+    });
+
+    document.getElementById('laborSplitTableBody').innerHTML = splitRows.join('');
+    document.getElementById('laborSplitTableFoot').style.display = 'table-footer-group';
+    document.getElementById('lblTotalAllocatedWage').textContent = formatRupiah(dailyWage);
+
+    document.getElementById('summaryPerProductBody').innerHTML = summaryRows.join('');
+
+    const grandTotal = sumWip + sumKem + dailyWage;
+    document.getElementById('statWipNilai').textContent = formatRupiah(sumWip);
+    document.getElementById('statKemasanNilai').textContent = formatRupiah(sumKem);
+    document.getElementById('statTkNilai').textContent = formatRupiah(dailyWage);
+    document.getElementById('statTkMeta').textContent = `${dailyOrg} Orang Langsung Packing`;
+    document.getElementById('statTotalBiaya').textContent = formatRupiah(grandTotal);
+    document.getElementById('statTotalOutputMeta').textContent = `${formatNum(sumKtn, 0)} Karton / ${formatNum(sumPcs, 0)} Pcs`;
+
+    updateDailySubmitState();
+}
+
+function updateDailySubmitState() {
+    const btn = document.getElementById('btnSubmitHpp');
+    const reasonEl = document.getElementById('submitBlockReason');
+    if (!btn) return;
+
+    if (!currentDailyData || !currentDailyData.docs || !currentDailyData.docs.length) {
+        btn.disabled = true;
+        if (reasonEl) reasonEl.style.display = 'none';
+        return;
+    }
+
+    const guard = currentDailyData.pending_guard || {};
+    const missingWipDocs = currentDailyData.docs.filter(d => !d.is_wip_hpp_ready);
+    const anyWipMissing = missingWipDocs.length > 0;
+    const bppbNeedsCheck = !!guard.has_bppb_warning && !document.getElementById('chkConfirmPendingBppb')?.checked;
+
+    const reasons = [];
+    if (guard.has_hard_block) {
+        reasons.push('Masih ada Laporan Operator / Dokumen Pengemasan di tanggal ini yang belum diverifikasi (lihat kotak merah di Card 1).');
+    }
+    if (anyWipMissing) {
+        const spkList = missingWipDocs.map(d => d.produksi_no || d.pack_no).join(', ');
+        reasons.push(`HPP Olahan Dapur (WIP) untuk SPK (${spkList}) belum difinalisasi — harap hitung HPP Produksi terlebih dahulu agar biaya curah WIP tidak Rp 0.`);
+    }
+    if (bppbNeedsCheck) {
+        reasons.push('Terdapat Pemakaian Bahan Kemas (BPPB) di tanggal ini yang belum memiliki hasil kemas — harap centang konfirmasi pada kotak peringatan di Card 1 jika BPPB tersebut dikemas di hari lain.');
+    }
+
+    btn.disabled = reasons.length > 0;
+    if (reasonEl) {
+        if (reasons.length > 0) {
+            reasonEl.innerHTML = '<strong>Finalisasi Belum Dapat Dilakukan:</strong><br>' + reasons.map(r => '&bull; ' + escHtml(r)).join('<br>');
+            reasonEl.style.display = 'block';
+        } else {
+            reasonEl.style.display = 'none';
         }
     }
-
-    box.style.display = 'block';
-}
-
-function onToggleAutoRebalance(chk) {
-    const alloc = currentPackagingData && currentPackagingData.labor_allocation ? currentPackagingData.labor_allocation : null;
-    const elTkNilai = document.getElementById('tk_langsung_nilai');
-    if (!alloc || !elTkNilai) return;
-
-    if (chk && chk.checked) {
-        elTkNilai.value = alloc.full_day_allocated_wage || 0;
-    } else {
-        elTkNilai.value = alloc.allocated_wage || 0;
-    }
-    checkLaborQuotaWarning();
-    recalcAllPackagingHpp();
-}
-
-function checkLaborQuotaWarning() {
-    const warnEl = document.getElementById('laborQuotaWarning');
-    const elTkNilai = document.getElementById('tk_langsung_nilai');
-    const rebChk = document.getElementById('chkAutoRebalanceBtkl');
-    if (!warnEl || !elTkNilai) return;
-
-    if (rebChk && rebChk.checked) {
-        warnEl.style.display = 'none';
-        return;
-    }
-
-    const alloc = currentPackagingData && currentPackagingData.labor_allocation ? currentPackagingData.labor_allocation : null;
-    if (!alloc || !alloc.is_synced || (Number(alloc.daily_total_wage) || 0) <= 0) {
-        warnEl.style.display = 'none';
-        return;
-    }
-
-    const entered = Number(elTkNilai.value) || 0;
-    const quota = Number(alloc.remaining_quota) || 0;
-    if (entered > quota + 1) {
-        warnEl.innerText = `Perhatian: Nominal upah (${formatRupiah(entered)}) melebihi sisa upah harian yang belum dibagi (${formatRupiah(quota)}). Total biaya tenaga kerja hari ini berisiko melebihi 100% upah absensi.`;
-        warnEl.style.display = 'block';
-    } else {
-        warnEl.style.display = 'none';
-    }
-}
-
-function onWipPriceChange(input) {
-    const qty = parseFloat(input.dataset.qty) || 0;
-    const price = parseFloat(input.value) || 0;
-    const subtotal = Math.round(qty * price);
-    const subtotalEl = document.getElementById(`wip_subtotal_${input.dataset.id}`);
-    if (subtotalEl) {
-        subtotalEl.innerText = 'Rp ' + subtotal.toLocaleString('id-ID');
-    }
-    recalcAllPackagingHpp();
-}
-
-function onKemasanPriceChange(input) {
-    const qty = parseFloat(input.dataset.qty) || 0;
-    const price = parseFloat(input.value) || 0;
-    const subtotal = Math.round(qty * price);
-    const subtotalEl = document.getElementById(`kemasan_subtotal_${input.dataset.id}`);
-    if (subtotalEl) {
-        subtotalEl.innerText = 'Rp ' + subtotal.toLocaleString('id-ID');
-    }
-    recalcAllPackagingHpp();
-}
-
-function onLaborPersonilChange(input) {
-    const jml = parseInt(input.value) || 0;
-    const rate = (window.appConfig && window.appConfig.tarifTkHarian) ? Number(window.appConfig.tarifTkHarian) : 91300;
-    const elUpah = document.getElementById('tk_langsung_nilai');
-    if (elUpah) {
-        elUpah.value = Math.round(jml * rate);
-    }
-    checkLaborQuotaWarning();
-    recalcAllPackagingHpp();
-}
-
-function onLaborPriceChange(input) {
-    checkLaborQuotaWarning();
-    recalcAllPackagingHpp();
-}
-
-function calcLaborPackaging() {
-    recalcAllPackagingHpp();
 }
 
 function syncLaborFromKaryawan() {
-    if (!currentPackagingData || !currentPackagingData.pack_tgl) {
-        alert('Silakan pilih dokumen pengemasan terlebih dahulu.');
-        return;
-    }
+    if (!currentDailyData || !currentDailyData.session) return;
+    const tgl = currentDailyData.session.pack_tgl;
+    const url = `${window.appConfig.urlSyncKaryawan}?tgl=${encodeURIComponent(tgl)}&lini=${encodeURIComponent('Langsung Packing')}`;
 
-    const tgl = currentPackagingData.pack_tgl;
-    const packParam = currentPackagingData.pack_id ? `&pack_id=${currentPackagingData.pack_id}` : '';
-    const syncUrl = `${window.appConfig.urlSyncKaryawan}?tgl=${tgl}&lini=Langsung%20Packing${packParam}`;
-
-    fetch(syncUrl, {
-        headers: {
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(res => res.json())
-    .then(res => {
-        const data = res.data || res;
-        const jml = data.tk_langsung_org || data.tk_jumlah_org || data.jumlah_karyawan || 0;
-        const upah = data.tk_langsung_nilai || data.tk_total_nilai || data.total_upah || 0;
-        const elTkOrg = document.getElementById('tk_langsung_org');
-        if (elTkOrg) elTkOrg.value = jml;
-        const elTkNilai = document.getElementById('tk_langsung_nilai');
-        if (elTkNilai) elTkNilai.value = upah;
-        const elHelpTk = document.getElementById('helpTkSync');
-        if (data.is_synced && jml > 0) {
-            if (elHelpTk) elHelpTk.innerText = `✓ Berhasil disinkronkan dengan data absensi tanggal ${tgl} (${jml} Karyawan Hadir).`;
-        } else {
-            if (elHelpTk) elHelpTk.innerText = `ℹ ${data.message || 'Data absensi tidak ditemukan, Anda dapat mengisi jumlah orang & upah secara manual.'}`;
-        }
-        if (currentPackagingData && data.labor_allocation) {
-            currentPackagingData.labor_allocation = data.labor_allocation;
-            renderLaborAllocationBox(data.labor_allocation);
-        }
-        checkLaborQuotaWarning();
-        recalcAllPackagingHpp();
-    })
-    .catch(err => {
-        alert('Gagal sinkronisasi presensi: ' + err.message);
-    });
-}
-
-function recalcAllPackagingHpp() {
-    // 1. Total WIP
-    let totalWip = 0;
-    document.querySelectorAll('[id^="wip_harga_"]').forEach(inp => {
-        const qty = parseFloat(inp.dataset.qty) || 0;
-        const price = parseFloat(inp.value) || 0;
-        totalWip += Math.round(qty * price);
-    });
-    document.getElementById('total_biaya_wip').value = totalWip;
-    document.getElementById('lblSubtotalWip').innerText = 'Rp ' + totalWip.toLocaleString('id-ID');
-
-    // 2. Total Kemasan
-    let totalKemasan = 0;
-    document.querySelectorAll('[id^="kemasan_harga_"]').forEach(inp => {
-        const qty = parseFloat(inp.dataset.qty) || 0;
-        const price = parseFloat(inp.value) || 0;
-        totalKemasan += Math.round(qty * price);
-    });
-    document.getElementById('total_biaya_kemasan').value = totalKemasan;
-    document.getElementById('lblSubtotalKemasan').innerText = 'Rp ' + totalKemasan.toLocaleString('id-ID');
-
-    // 3. Total BTKL Kemas
-    const elJmlOrg = document.getElementById('tk_langsung_org');
-    const elUpahTk = document.getElementById('tk_langsung_nilai');
-    const jmlOrg = elJmlOrg ? (parseInt(elJmlOrg.value) || 0) : 0;
-    const upahTk = elUpahTk ? (parseFloat(elUpahTk.value) || 0) : 0;
-
-    const elDispTkTotal = document.getElementById('disp_tk_total_nilai');
-    if (elDispTkTotal) elDispTkTotal.innerText = upahTk.toLocaleString('id-ID');
-
-    const elLblTkFormula = document.getElementById('lblTkFormula');
-    if (elLblTkFormula) elLblTkFormula.innerText = `${jmlOrg} Orang Langsung Packing`;
-
-    // 4. Total Biaya Pengemasan (Murni: WIP + Kemasan + BTKL Kemas, Tanpa FOH)
-    const totalBiaya = Math.round(totalWip + totalKemasan + upahTk);
-    const elTotalBiaya = document.getElementById('total_biaya_produksi');
-    if (elTotalBiaya) elTotalBiaya.value = totalBiaya;
-
-    // 6. Output & HPP
-    const hasilKarton = currentPackagingData ? (parseFloat(currentPackagingData.hasil_karton_qty) || 0) : 0;
-    const hasilPcs = currentPackagingData ? (parseFloat(currentPackagingData.hasil_pcs_qty) || 0) : 0;
-
-    const hppKarton = hasilKarton > 0 ? Math.round(totalBiaya / hasilKarton) : 0;
-    const hppPcs = hasilPcs > 0 ? Math.round(totalBiaya / hasilPcs) : 0;
-
-    const wipPerKtn = hasilKarton > 0 ? Math.round(totalWip / hasilKarton) : 0;
-    const kemasPerKtn = hasilKarton > 0 ? Math.round(totalKemasan / hasilKarton) : 0;
-    const wipPerPcs = hasilPcs > 0 ? Math.round(totalWip / hasilPcs) : 0;
-    const kemasPerPcs = hasilPcs > 0 ? Math.round(totalKemasan / hasilPcs) : 0;
-
-    // Update KPI Card Displays
-    document.getElementById('statWipNilai').innerText = 'Rp ' + totalWip.toLocaleString('id-ID');
-    document.getElementById('statKemasanNilai').innerText = 'Rp ' + totalKemasan.toLocaleString('id-ID');
-    if (document.getElementById('statTkNilai')) document.getElementById('statTkNilai').innerText = 'Rp ' + upahTk.toLocaleString('id-ID');
-    if (document.getElementById('statTkMeta')) document.getElementById('statTkMeta').innerText = `${jmlOrg} Orang Packing`;
-    document.getElementById('statTotalBiaya').innerText = 'Rp ' + totalBiaya.toLocaleString('id-ID');
-    document.getElementById('statTotalKarton').innerText = `${hasilKarton.toLocaleString('id-ID')} Karton`;
-    document.getElementById('statTotalPcsMeta').innerText = `${hasilPcs.toLocaleString('id-ID')} Pcs Finish Good`;
-    document.getElementById('statHppKarton').innerText = 'Rp ' + hppKarton.toLocaleString('id-ID');
-    if (document.getElementById('statHppKartonMeta')) {
-        document.getElementById('statHppKartonMeta').innerText = hasilKarton > 0 
-            ? `WIP Rp ${wipPerKtn.toLocaleString('id-ID')} + Kemas Rp ${kemasPerKtn.toLocaleString('id-ID')}`
-            : 'Standar Dus Siap Distribusi';
-    }
-    if (document.getElementById('statHppPcs')) document.getElementById('statHppPcs').innerText = 'Rp ' + hppPcs.toLocaleString('id-ID');
-    if (document.getElementById('statHppPcsMeta')) {
-        document.getElementById('statHppPcsMeta').innerText = hasilPcs > 0 
-            ? `WIP Rp ${wipPerPcs.toLocaleString('id-ID')} + Kemas Rp ${kemasPerPcs.toLocaleString('id-ID')}`
-            : 'Kemasan Eceran / Bungkus';
-    }
-
-    // Enable / disable submit button + tampilkan peringatan jika HPP WIP belum final
-    const wipPending = currentPackagingData && Array.isArray(currentPackagingData.wip_items) && currentPackagingData.wip_items.length > 0 && !currentPackagingData.is_wip_hpp_ready;
-    const wipAlertEl = document.getElementById('wipHppPendingAlert');
-    const wipLinkEl = document.getElementById('btnLinkHitungHppProduksi');
-    if (wipAlertEl) {
-        if (wipPending) {
-            if (wipLinkEl && window.appConfig && window.appConfig.urlProduksiHppCreate) {
-                wipLinkEl.href = currentPackagingData.produksi_id
-                    ? `${window.appConfig.urlProduksiHppCreate}?produksi_id=${currentPackagingData.produksi_id}`
-                    : window.appConfig.urlProduksiHppCreate;
+    fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(res => res.json())
+        .then(res => {
+            if (res.status === 'success' && res.data) {
+                const org = parseInt(res.data.tk_langsung_org ?? res.data.tk_jumlah_org ?? 0, 10) || 0;
+                const wage = parseFloat(res.data.tk_langsung_nilai ?? res.data.tk_total_nilai ?? 0) || 0;
+                document.getElementById('tk_langsung_org').value = org;
+                document.getElementById('tk_langsung_nilai').value = Math.round(wage);
+                recalculateDailyHpp();
+                if (typeof window.showToast === 'function') {
+                    window.showToast('success', `Presensi Langsung Packing disinkronkan: ${org} orang (${formatRupiah(wage)}).`);
+                }
             }
-            wipAlertEl.style.display = 'flex';
-        } else {
-            wipAlertEl.style.display = 'none';
-        }
-    }
-
-    const btnSubmit = document.getElementById('btnSubmitHpp');
-    if (btnSubmit) {
-        btnSubmit.disabled = !currentPackagingData || hasilKarton <= 0 || wipPending;
-    }
-}
-
-function resetHppDisplays() {
-    const elShift = document.getElementById('dispShiftKemas');
-    if (elShift) elShift.innerText = 'Shift A';
-    const elOp = document.getElementById('dispOperatorKemas');
-    if (elOp) elOp.innerText = '-';
-
-    document.getElementById('disp_tk_total_nilai').innerText = '0';
-    document.getElementById('lblTkFormula').innerText = '0 Orang Langsung Packing';
-    document.getElementById('statWipNilai').innerText = 'Rp 0';
-    document.getElementById('statKemasanNilai').innerText = 'Rp 0';
-    if (document.getElementById('statTkNilai')) document.getElementById('statTkNilai').innerText = 'Rp 0';
-    if (document.getElementById('statTkMeta')) document.getElementById('statTkMeta').innerText = '0 Orang Packing';
-    document.getElementById('statTotalBiaya').innerText = 'Rp 0';
-    document.getElementById('statTotalKarton').innerText = '0 Karton';
-    document.getElementById('statTotalPcsMeta').innerText = '0 Pcs Finish Good';
-    document.getElementById('statHppKarton').innerText = 'Rp 0';
-    if (document.getElementById('statHppKartonMeta')) document.getElementById('statHppKartonMeta').innerText = 'Standar Dus Siap Distribusi';
-    if (document.getElementById('statHppPcs')) document.getElementById('statHppPcs').innerText = 'Rp 0';
-    if (document.getElementById('statHppPcsMeta')) document.getElementById('statHppPcsMeta').innerText = 'Kemasan Eceran / Bungkus';
-    const btnSubmit = document.getElementById('btnSubmitHpp');
-    if (btnSubmit) btnSubmit.disabled = true;
+        })
+        .catch(() => {
+            if (typeof window.showToast === 'function') {
+                window.showToast('error', 'Gagal menyinkronkan data presensi.');
+            }
+        });
 }

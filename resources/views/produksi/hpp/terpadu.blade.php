@@ -9,7 +9,16 @@
 @section('content')
 @php
     $isDailyScope = !empty($is_daily_scope);
-    $packagingBranches = $packagingBranches ?? ($packaging_branches ?? []);
+    $allPackagingBranches = $packagingBranches ?? ($packaging_branches ?? []);
+    $allPackagingBranchesCount = count($allPackagingBranches);
+    $isFocusedPack = !empty($highlightPackId);
+    $packagingBranches = $isFocusedPack
+        ? array_values(array_filter($allPackagingBranches, fn ($b) => (int) ($b['pack_id'] ?? 0) === (int) $highlightPackId))
+        : $allPackagingBranches;
+    if ($isFocusedPack && empty($packagingBranches)) {
+        $packagingBranches = $allPackagingBranches;
+        $isFocusedPack = false;
+    }
     $tglCarbon = \Carbon\Carbon::parse($produksi->produksi_tgl)->locale('id');
     $shiftDisplay = $isDailyScope ? ($daily_shift_label ?? 'A') : ($produksi->shift_cd ?? 'A');
     $shiftUpper = strtoupper($shiftDisplay);
@@ -62,6 +71,47 @@
             </button>
         </div>
     </div>
+
+    {{-- SWITCHER PRODUK DIKEMAS (Jika SPK ini memiliki >1 produk pengemasan) --}}
+    @if($allPackagingBranchesCount > 1)
+        <div class="no-print" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem 1rem; margin-bottom: 1.15rem;">
+            <div style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <span>Produk Dikemas dari SPK Ini ({{ $allPackagingBranchesCount }} Dokumen):</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                @foreach($allPackagingBranches as $bItem)
+                    @php
+                        $isActiveBranch = $isFocusedPack && (int) ($bItem['pack_id'] ?? 0) === (int) $highlightPackId;
+                    @endphp
+                    @if($isActiveBranch)
+                        <span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #0f172a; color: #ffffff; font-size: 0.75rem; font-weight: 700; border: 1px solid #0f172a;">
+                            <span>{{ $bItem['barang_jadi_nm'] ?? 'Produk FG' }}</span>
+                            <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #cbd5e1;">{{ $bItem['pack_no'] ?? '' }}</span>
+                            <span style="font-size: 0.68rem; color: #94a3b8;">({{ number_format($bItem['hasil_karton_qty'] ?? 0, 0, ',', '.') }} ktn)</span>
+                        </span>
+                    @else
+                        <a href="{{ route('produksi.hpp.terpadu', ['id' => $produksi->produksi_id, 'pack_id' => $bItem['pack_id']]) }}"
+                           style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 6px; background: #f8fafc; color: #334155; font-size: 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; text-decoration: none;">
+                            <span>{{ $bItem['barang_jadi_nm'] ?? 'Produk FG' }}</span>
+                            <span style="font-family: ui-monospace, monospace; font-size: 0.68rem; color: #64748b;">{{ $bItem['pack_no'] ?? '' }}</span>
+                            <span style="font-size: 0.68rem; color: #64748b;">({{ number_format($bItem['hasil_karton_qty'] ?? 0, 0, ',', '.') }} ktn)</span>
+                        </a>
+                    @endif
+                @endforeach
+                @if($isFocusedPack)
+                    <a href="{{ route('produksi.hpp.terpadu', ['id' => $produksi->produksi_id]) }}"
+                       style="display: inline-flex; align-items: center; padding: 0.3rem 0.7rem; border-radius: 6px; background: #f8fafc; color: #334155; font-size: 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; text-decoration: none;">
+                        Semua ({{ $allPackagingBranchesCount }})
+                    </a>
+                @else
+                    <span style="display: inline-flex; align-items: center; padding: 0.3rem 0.7rem; border-radius: 6px; background: #0f172a; color: #ffffff; font-size: 0.75rem; font-weight: 700; border: 1px solid #0f172a;">
+                        Semua ({{ $allPackagingBranchesCount }})
+                    </span>
+                @endif
+            </div>
+        </div>
+    @endif
 
     {{-- IDENTITY & METADATA BANNER --}}
     <div class="terpadu-identity-card">
@@ -236,27 +286,56 @@
     </div>
 
     {{-- EXECUTIVE METRICS RIBBON (Multi-Level Cost Rollup Standar Odoo/SAP — Tanpa Hitung Ganda WIP) --}}
+    @php
+        $focusedBranch = ($isFocusedPack && count($packagingBranches) > 0) ? $packagingBranches[0] : null;
+        $ribbonTambahanKemas = $focusedBranch
+            ? ((float) ($focusedBranch['total_biaya_kemasan'] ?? 0) + (float) ($focusedBranch['total_biaya_tenaga_kerja'] ?? 0))
+            : (float) ($total_biaya_tambahan_kemas ?? 0);
+        $ribbonTotalFg = $focusedBranch
+            ? (float) ($focusedBranch['total_biaya_produksi'] ?? 0)
+            : (float) ($total_biaya_kemas_kumulatif ?? 0);
+        $ribbonKarton = $focusedBranch
+            ? (float) ($focusedBranch['hasil_karton_qty'] ?? 0)
+            : (float) ($total_hasil_karton_kumulatif ?? 0);
+        $ribbonPcs = $focusedBranch
+            ? (float) ($focusedBranch['hasil_pcs_qty'] ?? 0)
+            : (float) ($total_hasil_pcs_kumulatif ?? 0);
+    @endphp
     <div class="terpadu-executive-ribbon">
         <div class="terpadu-metric-cell">
             <span class="terpadu-metric-caption">1. Biaya Pengolahan (WIP)</span>
-            <span class="terpadu-metric-value">Rp {{ number_format($total_dapur_nilai, 0, ',', '.') }}</span>
-            <span class="terpadu-metric-sub">Output: <strong>{{ number_format($total_wip_kg_produced, 2, ',', '.') }} Kg</strong> Curah</span>
+            <span class="terpadu-metric-value">Rp {{ number_format($focusedBranch ? (float) ($focusedBranch['total_biaya_wip'] ?? 0) : $total_dapur_nilai, 0, ',', '.') }}</span>
+            <span class="terpadu-metric-sub">
+                @if($focusedBranch)
+                    Porsi WIP dari SPK (Total SPK: Rp {{ number_format($total_dapur_nilai, 0, ',', '.') }})
+                @else
+                    Output: <strong>{{ number_format($total_wip_kg_produced, 2, ',', '.') }} Kg</strong> Curah
+                @endif
+            </span>
         </div>
 
         <div class="terpadu-metric-cell">
             <span class="terpadu-metric-caption">2. Tambahan Biaya Kemas</span>
-            <span class="terpadu-metric-value">Rp {{ number_format($total_biaya_tambahan_kemas ?? 0, 0, ',', '.') }}</span>
-            <span class="terpadu-metric-sub">Kemasan &amp; Upah Packing ({{ count($packaging_branches) }} Dokumen)</span>
+            <span class="terpadu-metric-value">Rp {{ number_format($ribbonTambahanKemas, 0, ',', '.') }}</span>
+            <span class="terpadu-metric-sub">
+                @if($focusedBranch)
+                    {{ $focusedBranch['barang_jadi_nm'] ?? 'Produk' }} ({{ $focusedBranch['pack_no'] ?? '' }})
+                @else
+                    Kemasan &amp; Upah Packing ({{ count($packaging_branches) }} Dokumen)
+                @endif
+            </span>
         </div>
 
         <div class="terpadu-metric-cell highlight-pabrik">
             @if(count($packaging_branches) > 0)
                 <span class="terpadu-metric-caption">3. Total HPP Barang Jadi (FG)</span>
-                <span class="terpadu-metric-value" style="color: #0f172a;">Rp {{ number_format($total_biaya_kemas_kumulatif, 0, ',', '.') }}</span>
+                <span class="terpadu-metric-value" style="color: #0f172a;">Rp {{ number_format($ribbonTotalFg, 0, ',', '.') }}</span>
                 <span class="terpadu-metric-sub">
-                    <strong>{{ number_format($total_hasil_karton_kumulatif, 0, ',', '.') }} Karton</strong> ({{ number_format($total_hasil_pcs_kumulatif, 0, ',', '.') }} Pcs)
-                    @if(($total_sisa_wip_nilai ?? 0) > 0)
+                    <strong>{{ number_format($ribbonKarton, 0, ',', '.') }} Karton</strong> ({{ number_format($ribbonPcs, 0, ',', '.') }} Pcs)
+                    @if(!$focusedBranch && ($total_sisa_wip_nilai ?? 0) > 0)
                         &bull; Sisa WIP: Rp {{ number_format($total_sisa_wip_nilai, 0, ',', '.') }}
+                    @elseif($focusedBranch)
+                        &bull; HPP/Ktn: Rp {{ number_format($focusedBranch['hpp_per_karton'] ?? 0, 0, ',', '.') }}
                     @endif
                 </span>
             @else
@@ -474,9 +553,20 @@
                 <span>Realisasi Pengemasan Barang Jadi (Finish Goods / FG)</span>
             </div>
             @if(count($packagingBranches) > 0)
-                <span style="font-size: 0.75rem; color: #334155; font-weight: 700;">
-                    {{ count($packagingBranches) }} Dokumen Kemas Terhubung
-                </span>
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <span style="font-size: 0.75rem; color: #334155; font-weight: 700;">
+                        @if($isFocusedPack)
+                            Menampilkan 1 Produk Terpilih (dari {{ $allPackagingBranchesCount }} Dokumen Kemas SPK)
+                        @else
+                            {{ count($packagingBranches) }} Dokumen Kemas Terhubung
+                        @endif
+                    </span>
+                    @if($isFocusedPack && $allPackagingBranchesCount > 1)
+                        <a href="{{ route('produksi.hpp.terpadu', ['id' => $produksi->produksi_id]) }}" style="font-size: 0.72rem; font-weight: 700; color: #0284c7; text-decoration: none; background: #f0f9ff; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 5px;">
+                            Tampilkan Semua ({{ $allPackagingBranchesCount }})
+                        </a>
+                    @endif
+                </div>
             @endif
         </div>
 
@@ -553,7 +643,7 @@
                             </tr>
 
                             {{-- EXPANDABLE DRILLDOWN SUB-ROW --}}
-                            <tr id="{{ $detailRowId }}" class="packaging-detail-row" style="display: none;">
+                            <tr id="{{ $detailRowId }}" class="packaging-detail-row" style="display: {{ $isFocusedPack ? 'table-row' : 'none' }};">
                                 <td colspan="11" style="padding: 0;">
                                     <div class="packaging-detail-container">
                                         {{-- Sub-Table 1: Curah WIP yang Diserap --}}

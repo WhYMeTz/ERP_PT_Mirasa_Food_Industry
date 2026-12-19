@@ -1736,14 +1736,53 @@ class PackagingController extends Controller
     }
 
     /**
-     * Halaman Formulir Kalkulasi Lembar HPP Pengemasan (Tahap 2 Costing).
+     * Halaman Formulir Kalkulasi Lembar HPP Pengemasan Harian (1 Tanggal = 1 Sesi Finalisasi).
      */
     public function createHpp(Request $request): View
     {
         $selectedPackId = $request->filled('pack_id') ? (int) $request->input('pack_id') : null;
-        $packagingList = $this->packagingService->getPackagingListForHpp($selectedPackId);
+        $dailySessions = $this->packagingService->getDailySessionsForHpp($selectedPackId);
+        $selectedSessionKey = $request->input('session');
 
-        return view('produksi.packaging.hpp.create', compact('packagingList', 'selectedPackId'));
+        if (empty($selectedSessionKey) && $selectedPackId) {
+            $matched = $dailySessions->first(fn ($s) => in_array($selectedPackId, $s['pack_ids'] ?? [], true));
+            if ($matched) {
+                $selectedSessionKey = $matched['session_key'];
+            }
+        }
+
+        return view('produksi.packaging.hpp.create', compact('dailySessions', 'selectedSessionKey', 'selectedPackId'));
+    }
+
+    /**
+     * AJAX endpoint mengambil seluruh dokumen pengemasan & alokasi BTKL harian untuk 1 tanggal + entitas.
+     */
+    public function getDailyPackagingDataForHpp(Request $request): JsonResponse
+    {
+        try {
+            $sessionKey = trim((string) $request->input('session_key', ''));
+            if ($sessionKey !== '' && str_contains($sessionKey, '|')) {
+                [$packTgl, $entityCd] = explode('|', $sessionKey, 2);
+            } else {
+                $packTgl = (string) $request->input('pack_tgl', '');
+                $entityCd = (string) $request->input('entity_cd', 'MFI');
+            }
+
+            if ($packTgl === '') {
+                throw new Exception('Tanggal pengemasan wajib dipilih.');
+            }
+
+            $data = $this->packagingService->getDailyPackagingDataForHpp($packTgl, $entityCd);
+            return response()->json([
+                'status' => 'success',
+                'data'   => $data,
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Gagal memuat data HPP pengemasan harian: ' . $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**
@@ -1766,10 +1805,38 @@ class PackagingController extends Controller
     }
 
     /**
-     * Simpan & finalkan lembar kalkulasi HPP Pengemasan Barang Jadi (FG).
+     * Simpan & finalkan kalkulasi HPP Pengemasan Harian (atau satuan jika pack_id langsung).
      */
     public function storeHpp(Request $request): RedirectResponse
     {
+        $user = auth()->user()?->name ?? 'System';
+
+        if ($request->filled('session_key')) {
+            $validated = $request->validate([
+                'session_key'                      => 'required|string',
+                'jumlah_personil_harian'           => 'required|integer|min:0',
+                'total_biaya_tenaga_kerja_harian'  => 'required|numeric|min:0',
+                'docs'                             => 'required|array|min:1',
+                'docs.*.pack_id'                   => 'required|exists:dat_packaging_hdr,pack_id',
+            ], [
+                'session_key.required'                     => 'Sesi tanggal pengemasan wajib dipilih.',
+                'total_biaya_tenaga_kerja_harian.required' => 'Total upah harian tenaga kerja wajib diisi.',
+                'docs.required'                            => 'Minimal 1 dokumen pengemasan harus tersedia.',
+            ]);
+
+            try {
+                [$packTgl, $entityCd] = explode('|', $validated['session_key'], 2);
+                $headers = $this->packagingService->storeDailyPackagingHppCalculation($packTgl, $entityCd, $request->all(), $user);
+                $nos = collect($headers)->pluck('pack_no')->implode(', ');
+                $tglFmt = \Carbon\Carbon::parse($packTgl)->format('d/m/Y');
+
+                return redirect()->route('produksi.packaging.rekap')
+                    ->with('success', "HPP Pengemasan Harian ({$tglFmt} - {$entityCd}) berhasil difinalisasi untuk: {$nos}.");
+            } catch (Exception $e) {
+                return redirect()->back()->withInput()->with('error', 'Gagal memfinalkan HPP Pengemasan Harian: ' . $e->getMessage());
+            }
+        }
+
         $validated = $request->validate([
             'pack_id'                  => 'required|exists:dat_packaging_hdr,pack_id',
             'total_biaya_wip'          => 'required|numeric|min:0',
@@ -1785,7 +1852,6 @@ class PackagingController extends Controller
         ]);
 
         try {
-            $user = auth()->user()?->name ?? 'System';
             $header = $this->packagingService->storePackagingHppCalculation((int) $validated['pack_id'], $request->all(), $user);
 
             $msg = "HPP Pengemasan {$header->pack_no} berhasil difinalisasi.";

@@ -218,13 +218,12 @@
                                         </span>
                                     @endif
                                 @endforeach
-
-                                @if(!empty($d['primary_pack_no']))
-                                    <span style="font-size: 0.65rem; color: #64748b; font-family: monospace;">
-                                        ({{ $d['primary_pack_no'] }})
-                                    </span>
-                                @endif
                             </div>
+                            @if(!empty($d['primary_pack_no']))
+                                <div style="font-size: 0.65rem; color: #64748b; font-family: monospace; margin-top: 0.18rem;">
+                                    ({{ $d['primary_pack_no'] }})
+                                </div>
+                            @endif
                         </td>
 
                         {{-- Biaya Curah WIP --}}
@@ -614,17 +613,13 @@
                             {{-- HPP / Karton --}}
                             <td style="text-align: right; color: #94a3b8; font-size: 0.75rem;">&mdash;</td>
 
-                            {{-- Tombol Rincian / Kalkulasi HPP --}}
+                            {{-- Tombol Rincian / Kalkulasi HPP Harian --}}
                             <td style="text-align: center;">
-                                @if(!$isMultiPck)
-                                    <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $d['primary_pack_id']]) }}" 
-                                       class="btn-tarik-finalisasi-hpp btn-loading-trigger"
-                                       style="font-size: 0.71rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.28rem 0.58rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
-                                        <span>Kalkulasi HPP</span>
-                                    </a>
-                                @else
-                                    <span style="font-size: 0.71rem; color: #64748b; font-weight: 600; white-space: nowrap;">Pilih Dokumen</span>
-                                @endif
+                                <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $d['primary_pack_id']]) }}" 
+                                   class="btn-tarik-finalisasi-hpp btn-loading-trigger"
+                                   style="font-size: 0.71rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.28rem 0.58rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
+                                    <span>Kalkulasi HPP</span>
+                                </a>
                             </td>
 
                             {{-- Aksi Dropdown --}}
@@ -755,11 +750,7 @@
                                 {{-- 9. Aksi Cepat per Dokumen --}}
                                 <td style="text-align: center;">
                                     @if(!$pckFinal)
-                                        <a href="{{ route('produksi.packaging.hpp.create', ['pack_id' => $pck->pack_id]) }}"
-                                           class="btn-tarik-finalisasi-hpp btn-loading-trigger"
-                                           style="font-size: 0.7rem; font-weight: 600; color: #ffffff; background: #0f172a; border: 1px solid #0f172a; padding: 0.25rem 0.6rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
-                                            <span>Kalkulasi HPP</span>
-                                        </a>
+                                        <span style="font-size: 0.69rem; color: #64748b; font-weight: 600; white-space: nowrap;">Ikut Sesi Harian</span>
                                     @else
                                         <a href="{{ route('produksi.packaging.show-hpp', $pck->pack_id) }}"
                                            style="font-size: 0.7rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 0.25rem 0.6rem; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap;">

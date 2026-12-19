@@ -104,7 +104,10 @@ function initLivePresetsAndTyping() {
                 tgl: '10/12/2026',
                 shift: 'A',
                 total_kg: '300,00',
-                lini: 'PRODUKSI IFM'
+                lini: 'PRODUKSI IFM',
+                entitas: 'MFI',
+                jml_spk: '2',
+                no_spk: 'SPK-261210-001, SPK-261210-002'
             }
         },
         {
@@ -117,7 +120,9 @@ function initLivePresetsAndTyping() {
                 barang_jadi: 'Keripik Singkong Balado 250gr',
                 hasil_karton: '150',
                 hasil_pcs: '6.000',
-                batch_no: 'BCH-202612-01'
+                batch_no: 'BCH-202612-01',
+                no_pack: 'PCK-261210-001',
+                no_spk: 'PCK-261210-001'
             }
         },
         {

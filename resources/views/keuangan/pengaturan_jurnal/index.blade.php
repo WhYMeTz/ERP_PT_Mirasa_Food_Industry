@@ -72,9 +72,9 @@
              ================================================================== --}}
         @php
             $hppSettings = $settingsGrouped->get('HPP_WIP', collect())->keyBy('kunci');
-            $hppTemplateVal = old('settings.HPP_WIP_TEMPLATE_KET', $hppSettings['HPP_WIP_TEMPLATE_KET']->nilai_text ?? 'Biaya Produksi & HPP WIP ({tgl}) - Shift {shift} ({total_kg} kg WIP)');
-            $hppPresetStandard = 'Biaya Produksi & HPP WIP ({tgl}) - Shift {shift} ({total_kg} kg WIP)';
-            $hppPresetSimple = 'Biaya Produksi & HPP WIP ({tgl}) - Shift {shift}';
+            $hppTemplateVal = old('settings.HPP_WIP_TEMPLATE_KET', $hppSettings['HPP_WIP_TEMPLATE_KET']->nilai_text ?? 'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]');
+            $hppPresetStandard = 'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]';
+            $hppPresetSimple = 'Biaya Produksi & HPP WIP ({tgl}) - Shift {shift} ({total_kg} kg WIP)';
             $isHppCustom = ($hppTemplateVal !== $hppPresetStandard && $hppTemplateVal !== $hppPresetSimple);
 
             $hppDefs = [
@@ -201,16 +201,16 @@
                             <label class="preset-card-item {{ (!$isHppCustom && $hppTemplateVal === $hppPresetStandard) ? 'selected' : '' }}">
                                 <input type="radio" name="preset_hpp" value="{{ $hppPresetStandard }}" {{ (!$isHppCustom && $hppTemplateVal === $hppPresetStandard) ? 'checked' : '' }}>
                                 <div>
-                                    <div class="preset-item-title">Format Lengkap (Rekomendasi)</div>
-                                    <div class="preset-item-desc">Tanggal, shift kerja, dan total kg hasil WIP.</div>
+                                    <div class="preset-item-title">Format Lengkap (Dengan Nomor SPK)</div>
+                                    <div class="preset-item-desc">Entitas pabrik, tanggal, jumlah SPK, total kg WIP, dan daftar nomor SPK.</div>
                                 </div>
                             </label>
 
                             <label class="preset-card-item {{ (!$isHppCustom && $hppTemplateVal === $hppPresetSimple) ? 'selected' : '' }}">
                                 <input type="radio" name="preset_hpp" value="{{ $hppPresetSimple }}" {{ (!$isHppCustom && $hppTemplateVal === $hppPresetSimple) ? 'checked' : '' }}>
                                 <div>
-                                    <div class="preset-item-title">Format Ringkas</div>
-                                    <div class="preset-item-desc">Hanya tanggal dan shift kerja.</div>
+                                    <div class="preset-item-title">Format Ringkas (Tanpa Nomor SPK)</div>
+                                    <div class="preset-item-desc">Tanggal, shift kerja, dan total kg hasil WIP tanpa nomor SPK.</div>
                                 </div>
                             </label>
 
@@ -231,6 +231,9 @@
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_WIP_TEMPLATE_KET" data-tag="{shift}">+ Shift</button>
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_WIP_TEMPLATE_KET" data-tag="{total_kg}">+ Total Kg</button>
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_WIP_TEMPLATE_KET" data-tag="{lini}">+ Lini</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_WIP_TEMPLATE_KET" data-tag="{entitas}">+ Entitas</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_WIP_TEMPLATE_KET" data-tag="{jml_spk}">+ Jml SPK</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_WIP_TEMPLATE_KET" data-tag="{no_spk}">+ No SPK</button>
                                 </div>
                             </div>
                             <input type="text" name="settings[HPP_WIP_TEMPLATE_KET]" id="setting_HPP_WIP_TEMPLATE_KET" class="template-text-field" value="{{ $hppTemplateVal }}" placeholder="Ketik format keterangan...">
@@ -292,8 +295,9 @@
             $fgSettings = $settingsGrouped->get('HPP_FG', collect())->keyBy('kunci');
             $fgTemplateVal = old('settings.HPP_FG_TEMPLATE_KET', $fgSettings['HPP_FG_TEMPLATE_KET']->nilai_text ?? 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)');
             $fgPresetStandard = 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)';
+            $fgPresetWithPack = 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs) [{no_pack}]';
             $fgPresetSimple = 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} [Batch: {batch_no}]';
-            $isFgCustom = ($fgTemplateVal !== $fgPresetStandard && $fgTemplateVal !== $fgPresetSimple);
+            $isFgCustom = ($fgTemplateVal !== $fgPresetStandard && $fgTemplateVal !== $fgPresetWithPack && $fgTemplateVal !== $fgPresetSimple);
 
             $fgDefs = [
                 'HPP_FG_AKUN_FG' => [
@@ -419,8 +423,16 @@
                             <label class="preset-card-item {{ (!$isFgCustom && $fgTemplateVal === $fgPresetStandard) ? 'selected' : '' }}">
                                 <input type="radio" name="preset_fg" value="{{ $fgPresetStandard }}" {{ (!$isFgCustom && $fgTemplateVal === $fgPresetStandard) ? 'checked' : '' }}>
                                 <div>
-                                    <div class="preset-item-title">Format Lengkap (Rekomendasi)</div>
+                                    <div class="preset-item-title">Format Lengkap (Tanpa Nomor Pengemasan)</div>
                                     <div class="preset-item-desc">Tanggal kemas, nama barang jadi, hasil karton &amp; total pcs.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isFgCustom && $fgTemplateVal === $fgPresetWithPack) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_fg" value="{{ $fgPresetWithPack }}" {{ (!$isFgCustom && $fgTemplateVal === $fgPresetWithPack) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Lengkap (Dengan Nomor Pengemasan)</div>
+                                    <div class="preset-item-desc">Menyertakan tanggal kemas, nama barang jadi, hasil, dan nomor dokumen pengemasan.</div>
                                 </div>
                             </label>
 
@@ -450,6 +462,8 @@
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{hasil_karton}">+ Karton</button>
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{hasil_pcs}">+ Pcs</button>
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{batch_no}">+ Batch</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{no_pack}">+ No Pengemasan</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{no_spk}">+ No SPK</button>
                                 </div>
                             </div>
                             <input type="text" name="settings[HPP_FG_TEMPLATE_KET]" id="setting_HPP_FG_TEMPLATE_KET" class="template-text-field" value="{{ $fgTemplateVal }}" placeholder="Ketik format keterangan...">

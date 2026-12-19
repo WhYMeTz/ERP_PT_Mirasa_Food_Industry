@@ -317,7 +317,63 @@ function renderPackagingData(data) {
     const elHelpTk = document.getElementById('helpTkSync');
     if (elHelpTk) elHelpTk.innerText = `Ditarik dari: ${data.labor_source}. Kehadiran riil tanggal ${data.pack_tgl}.`;
 
+    renderLaborAllocationBox(data.labor_allocation || null);
+    checkLaborQuotaWarning();
+
     recalcAllPackagingHpp();
+}
+
+function formatRupiah(val) {
+    return 'Rp ' + Math.round(Number(val) || 0).toLocaleString('id-ID');
+}
+
+function renderLaborAllocationBox(alloc) {
+    const box = document.getElementById('laborAllocationBox');
+    if (!box) return;
+
+    if (!alloc || !alloc.is_synced || (Number(alloc.daily_total_wage) || 0) <= 0) {
+        box.style.display = 'none';
+        return;
+    }
+
+    const basisLabel = alloc.weight_basis === 'PCS'
+        ? 'Proporsional PCS'
+        : (alloc.weight_basis === 'KARTON' ? 'Proporsional Karton' : 'Bagi Rata');
+
+    document.getElementById('allocBasisBadge').innerText = basisLabel;
+    document.getElementById('allocDailyPool').innerText = `${alloc.daily_personil} Org (${formatRupiah(alloc.daily_total_wage)})`;
+    document.getElementById('allocDocsCount').innerText = `${alloc.total_docs_same_day} Dok (${alloc.finalized_docs_count} Final)`;
+    document.getElementById('allocUsedWage').innerText = formatRupiah(alloc.used_finalized_wage);
+    document.getElementById('allocRemainingQuota').innerText = formatRupiah(alloc.remaining_quota);
+
+    const myWeightFmt = Number(alloc.my_weight || 0).toLocaleString('id-ID');
+    const totalWeightFmt = Number(alloc.total_unfinalized_weight || 0).toLocaleString('id-ID');
+    const unitTxt = alloc.weight_basis === 'PCS' ? 'Pcs' : (alloc.weight_basis === 'KARTON' ? 'Karton' : 'Dok');
+    document.getElementById('allocShareInfo').innerText =
+        `Porsi dokumen ini: ${alloc.share_pct}% (${myWeightFmt} / ${totalWeightFmt} ${unitTxt}) = ${formatRupiah(alloc.allocated_wage)}`;
+
+    box.style.display = 'block';
+}
+
+function checkLaborQuotaWarning() {
+    const warnEl = document.getElementById('laborQuotaWarning');
+    const elTkNilai = document.getElementById('tk_langsung_nilai');
+    if (!warnEl || !elTkNilai) return;
+
+    const alloc = currentPackagingData && currentPackagingData.labor_allocation ? currentPackagingData.labor_allocation : null;
+    if (!alloc || !alloc.is_synced || (Number(alloc.daily_total_wage) || 0) <= 0) {
+        warnEl.style.display = 'none';
+        return;
+    }
+
+    const entered = Number(elTkNilai.value) || 0;
+    const quota = Number(alloc.remaining_quota) || 0;
+    if (entered > quota + 1) {
+        warnEl.innerText = `Perhatian: Nilai upah (${formatRupiah(entered)}) melebihi sisa kuota payroll harian (${formatRupiah(quota)}). Total biaya TK hari ini berisiko melebihi 100% gaji harian.`;
+        warnEl.style.display = 'block';
+    } else {
+        warnEl.style.display = 'none';
+    }
 }
 
 function onWipPriceChange(input) {
@@ -349,10 +405,12 @@ function onLaborPersonilChange(input) {
     if (elUpah) {
         elUpah.value = Math.round(jml * rate);
     }
+    checkLaborQuotaWarning();
     recalcAllPackagingHpp();
 }
 
 function onLaborPriceChange(input) {
+    checkLaborQuotaWarning();
     recalcAllPackagingHpp();
 }
 
@@ -367,7 +425,8 @@ function syncLaborFromKaryawan() {
     }
 
     const tgl = currentPackagingData.pack_tgl;
-    const syncUrl = `${window.appConfig.urlSyncKaryawan}?tgl=${tgl}&lini=Langsung%20Packing`;
+    const packParam = currentPackagingData.pack_id ? `&pack_id=${currentPackagingData.pack_id}` : '';
+    const syncUrl = `${window.appConfig.urlSyncKaryawan}?tgl=${tgl}&lini=Langsung%20Packing${packParam}`;
 
     fetch(syncUrl, {
         headers: {
@@ -390,6 +449,11 @@ function syncLaborFromKaryawan() {
         } else {
             if (elHelpTk) elHelpTk.innerText = `ℹ ${data.message || 'Data absensi tidak ditemukan, Anda dapat mengisi jumlah orang & upah secara manual.'}`;
         }
+        if (currentPackagingData && data.labor_allocation) {
+            currentPackagingData.labor_allocation = data.labor_allocation;
+            renderLaborAllocationBox(data.labor_allocation);
+        }
+        checkLaborQuotaWarning();
         recalcAllPackagingHpp();
     })
     .catch(err => {

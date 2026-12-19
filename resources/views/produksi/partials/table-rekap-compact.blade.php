@@ -192,10 +192,8 @@
                 @foreach ($report['days'] as $d)
                     @php
                         // Filter Kalender Operasional:
-                        // 1. Hari sebelum hari ini (< hari ini) yang tidak memiliki operasional dihilangkan agar tabel bersih.
-                        // 2. Hari ini dan hari-hari setelahnya tetap dimunculkan sebagai placeholder kalender kerja.
-                        $isBeforeToday = $d['date'] < date('Y-m-d');
-                        if (empty($d['has_data']) && $isBeforeToday) {
+                        // Hanya tampilkan tanggal yang memiliki data operasional, atau baris kosong khusus Hari Ini saja.
+                        if (empty($d['has_data']) && $d['date'] !== date('Y-m-d')) {
                             continue;
                         }
                     @endphp
@@ -244,13 +242,8 @@
                         $defaultSpksExpanded = $isMultiSpk && !$isAllFinal;
 
                         $produkNames = $d['produk_names'] ?? [];
-                        $cleanLiniList = array_map(function($l) {
-                            $u = strtoupper($l);
-                            if (str_contains($u, 'IFM') || str_contains($u, 'IFL') || str_contains($u, 'INDOFOOD')) return 'Lini IFM';
-                            return 'Lini Manual';
-                        }, $d['lini_list'] ?? []);
-                        $cleanLiniList = array_values(array_unique($cleanLiniList));
-                        $liniDisplay = !empty($cleanLiniList) ? implode(' & ', $cleanLiniList) : (str_contains(strtoupper($d['lini_produksi'] ?? ''), 'IFM') ? 'Lini IFM' : 'Lini Manual');
+                        $cleanLiniList = array_values(array_unique(array_filter(array_map(fn($l) => trim((string) $l), $d['lini_list'] ?? []))));
+                        $liniDisplay = !empty($cleanLiniList) ? implode(' & ', $cleanLiniList) : (trim((string) ($d['lini_produksi'] ?? '')) ?: 'Produksi Reguler');
 
                         $rowBahanQty = (float) ($d['bahan_utama_qty'] ?? $d['singkong_qty'] ?? 0);
                         $rowBahanNilai = (float) ($d['bahan_utama_nilai'] ?? $d['singkong_nilai'] ?? 0);

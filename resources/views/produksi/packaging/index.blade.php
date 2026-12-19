@@ -510,7 +510,7 @@
 
     {{-- Filter Toolbar (PO-Style Status Pills + Live Smart Search + Rentang Tanggal — Seragam dengan Hasil Produksi) --}}
     @php
-        $sc = $statusCounts ?? ['ALL' => 0, 'PENDING_VERIF' => 0, 'REVISI' => 0, 'POSTED' => 0, 'VOID' => 0];
+        $sc = $statusCounts ?? ['ALL' => 0, 'PENDING_VERIF' => 0, 'POSTED' => 0, 'VOID' => 0];
         $curStatus = $filters['status_cd'] ?? '';
         $todayStr = date('Y-m-d');
         $sevenDaysAgoStr = date('Y-m-d', strtotime('-6 days'));
@@ -543,7 +543,6 @@
                     @foreach([
                         ['key' => '',              'label' => 'Semua',            'count' => $sc['ALL'] ?? 0,           'badgeClass' => ''],
                         ['key' => 'PENDING_VERIF', 'label' => 'Belum Verifikasi', 'count' => $sc['PENDING_VERIF'] ?? 0, 'badgeClass' => (($sc['PENDING_VERIF'] ?? 0) > 0 ? 'badge-amber-alert' : 'badge-amber')],
-                        ['key' => 'REVISI',        'label' => 'Perlu Cek Ulang',  'count' => $sc['REVISI'] ?? 0,        'badgeClass' => (($sc['REVISI'] ?? 0) > 0 ? 'badge-red-alert' : '')],
                         ['key' => 'POSTED',        'label' => 'Terverifikasi',    'count' => $sc['POSTED'] ?? 0,        'badgeClass' => ''],
                     ] as $stPill)
                         @php
@@ -618,6 +617,7 @@
                         <th style="padding: 0.75rem 1rem; min-width: 220px; text-align: left;">WIP &amp; BAHAN TERPAKAI</th>
                         <th style="padding: 0.75rem 1rem; width: 135px; text-align: left;">SETOR PACKING</th>
                         <th style="padding: 0.75rem 1rem; width: 135px; text-align: left;">TERIMA GUDANG</th>
+                        <th style="padding: 0.75rem 0.75rem; width: 120px; text-align: center;">STATUS</th>
                         <th style="padding: 0.75rem 1rem; text-align: center; width: 90px;">AKSI</th>
                     </tr>
                 </thead>
@@ -654,23 +654,6 @@
                                         <span style="font-size: 0.68rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">MFI</span>
                                     @else
                                         <span style="font-size: 0.68rem; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">{{ $rowEntityCd }}</span>
-                                    @endif
-                                    @if($row->status_cd === 'VOID')
-                                        <span style="font-size: 0.68rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
-                                            VOID
-                                        </span>
-                                    @elseif(($row->verif_status ?? '') === 'REVISI')
-                                        <span style="font-size: 0.68rem; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
-                                            Perlu Cek Ulang
-                                        </span>
-                                    @elseif($row->status_cd === 'PENDING_VERIF')
-                                        <span style="font-size: 0.68rem; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
-                                            Menunggu Gudang
-                                        </span>
-                                    @else
-                                        <span style="font-size: 0.68rem; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
-                                            Terverifikasi
-                                        </span>
                                     @endif
                                     @if($bumbuList->isNotEmpty())
                                         <span style="font-size: 0.68rem; background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="Proses Pengemasan + Pembumbuan (Seasoning)">
@@ -783,10 +766,25 @@
                                             Sesuai
                                         </div>
                                     @endif
-                                @elseif(($row->verif_status ?? '') === 'REVISI')
-                                    <div style="font-size: 0.76rem; font-weight: 700; color: #991b1b;">Perlu Cek Ulang</div>
                                 @else
                                     <div style="font-size: 0.76rem; color: #94a3b8; font-weight: 600;">Menunggu</div>
+                                @endif
+                            </td>
+
+                            {{-- Status --}}
+                            <td style="padding: 0.75rem 0.75rem; text-align: center; vertical-align: top;">
+                                @if($row->status_cd === 'VOID')
+                                    <span style="display: inline-block; font-size: 0.7rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
+                                        VOID
+                                    </span>
+                                @elseif($row->status_cd === 'PENDING_VERIF')
+                                    <span style="display: inline-block; font-size: 0.7rem; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
+                                        Menunggu Gudang
+                                    </span>
+                                @else
+                                    <span style="display: inline-block; font-size: 0.7rem; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
+                                        Terverifikasi
+                                    </span>
                                 @endif
                             </td>
 
@@ -823,7 +821,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                            <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
                                 <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
                                     <svg width="40" height="40" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #cbd5e1;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                                     <span style="font-weight: 600; font-size: 0.95rem; color: #64748b;">Belum ada dokumen pengemasan yang tercatat</span>

@@ -138,9 +138,6 @@
         <form action="{{ route('produksi.rekap') }}" method="GET" class="hpp-filter-form">
             <input type="hidden" name="mode" value="{{ $mode }}">
             <input type="hidden" name="status_hpp" id="hppStatusInput" value="{{ in_array(request('status_hpp'), ['pending', 'final'], true) ? request('status_hpp') : 'all' }}">
-            @if(($liniFilter ?? 'ALL') !== 'ALL')
-                <input type="hidden" name="lini" value="{{ $liniFilter }}">
-            @endif
             @if(($shiftFilter ?? 'ALL') !== 'ALL')
                 <input type="hidden" name="shift" value="{{ $shiftFilter }}">
             @endif
@@ -148,6 +145,14 @@
                 @foreach(($entitasOptions ?? []) as $ent)
                     <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'MFI') === $ent['code'] ? 'selected' : '' }}>
                         {{ $ent['label'] }}
+                    </option>
+                @endforeach
+            </select>
+            <select name="lini" class="hpp-select-control" onchange="this.form.submit()" title="Pilih Lini Produksi">
+                <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
+                @foreach(($liniOptions ?? []) as $liniOpt)
+                    <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
+                        {{ $liniOpt['name'] }}
                     </option>
                 @endforeach
             </select>

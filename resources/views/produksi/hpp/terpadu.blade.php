@@ -17,9 +17,9 @@
     $liniDisplayTerpadu = $isDailyScope ? ($daily_lini_label ?? 'Produksi Reguler') : ($produksi->lini_produksi ?? 'REGULER');
     $liniUpper = strtoupper($liniDisplayTerpadu);
     $isIfm = str_contains($liniUpper, 'IFM') || str_contains($liniUpper, 'INDOFOOD');
-    $pabrikCd = strtoupper(trim((string)$produksi->lokasi_pabrik));
-    $isBmb = in_array($pabrikCd, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-    $pabrikNm = $isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry';
+    $pabrikCd = \App\Models\MasterData\MstGudang::resolveRecordFilterCode($produksi->lokasi_pabrik, $produksi->gudang);
+    $isBmb = $pabrikCd === 'BMB';
+    $pabrikNm = trim((string) ($produksi->gudang?->gudang_nm ?? '')) ?: ($isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry');
     $docTitleBadge = $isDailyScope
         ? ('Gabungan Harian (' . ($daily_scope_docs_count ?? count($sibling_spks ?? [])) . ' SPK)')
         : $produksi->produksi_no;
@@ -46,7 +46,7 @@
     {{-- BARIS NAVIGASI & AKSI --}}
     <div class="terpadu-nav-row no-print">
         <div>
-            <a href="{{ route('produksi.rekap', ['tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month, 'pabrik' => $isBmb ? 'BMB' : 'MFI']) }}" class="btn-terpadu-back">
+            <a href="{{ route('produksi.rekap', ['tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month, 'pabrik' => $pabrikCd]) }}" class="btn-terpadu-back">
                 <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                 <span>Kembali ke Buku Rekap Bulanan</span>
             </a>
@@ -69,11 +69,7 @@
             <div>
                 <h1 class="terpadu-spk-title" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                     <span>{{ $docTitleBadge }}</span>
-                    @if($isBmb)
-                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">CV Bahtera Mandiri Bersama (BMB)</span>
-                    @else
-                        <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">PT Mirasa Food Industry (MFI)</span>
-                    @endif
+                    <span style="display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">{{ $pabrikNm }} ({{ $pabrikCd }})</span>
                     <span class="terpadu-badge {{ $isShiftB ? 'badge-shift-b' : 'badge-shift-a' }}">Shift {{ $shiftDisplay }}</span>
                     <span class="terpadu-badge {{ $isIfm ? 'badge-lini-ifm' : 'badge-lini-manual' }}">{{ $liniDisplayTerpadu }}</span>
                 </h1>
@@ -132,7 +128,7 @@
                     {{-- KARTU GABUNGAN KESELURUHAN HARI INI (SEMUA SPK) --}}
                     @php
                         $primaryIdForDaily = $sibling_spks[0]['produksi_id'] ?? $produksi->produksi_id;
-                        $dailyEntityBadge = $isBmb ? 'BMB' : 'MFI';
+                        $dailyEntityBadge = $pabrikCd;
                     @endphp
                     @if($isDailyScope)
                         <div class="terpadu-switch-card active {{ $isBmb ? 'card-bmb' : 'card-mfi' }}">

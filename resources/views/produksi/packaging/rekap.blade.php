@@ -92,11 +92,34 @@
                 <span>Tren Tahunan</span>
             </a>
         </div>
+
+        @if($mode === 'harian' && !empty($report))
+            @php
+                $tbPendingDays = (int) ($report['pending_count'] ?? 0);
+                $initStatusHpp = in_array(request('status_hpp'), ['pending', 'final'], true) ? request('status_hpp') : 'all';
+            @endphp
+            <span class="hpp-toolbar-divider"></span>
+            <div class="hpp-pill-group" id="hppStatusFilterGroup">
+                <button type="button" class="hpp-pill-tab {{ $initStatusHpp === 'all' ? 'active' : '' }}" data-hpp-status="all" onclick="filterCompactHppStatus('all', this)">
+                    <span>Semua</span>
+                </button>
+                <button type="button" class="hpp-pill-tab {{ $initStatusHpp === 'pending' ? 'active' : '' }}" data-hpp-status="pending" onclick="filterCompactHppStatus('pending', this)">
+                    <span>Belum Final</span>
+                    @if($tbPendingDays > 0)
+                        <span class="hpp-pill-count is-pending">{{ $tbPendingDays }}</span>
+                    @endif
+                </button>
+                <button type="button" class="hpp-pill-tab {{ $initStatusHpp === 'final' ? 'active' : '' }}" data-hpp-status="final" onclick="filterCompactHppStatus('final', this)">
+                    <span>Sudah Final</span>
+                </button>
+            </div>
+        @endif
     </div>
 
     <div>
         <form action="{{ route('produksi.packaging.rekap') }}" method="GET" class="hpp-filter-form">
             <input type="hidden" name="mode" value="{{ $mode }}">
+            <input type="hidden" name="status_hpp" id="hppStatusInput" value="{{ in_array(request('status_hpp'), ['pending', 'final'], true) ? request('status_hpp') : 'all' }}">
             @if(($shiftFilter ?? 'ALL') !== 'ALL')
                 <input type="hidden" name="shift" value="{{ $shiftFilter }}">
             @endif

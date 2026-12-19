@@ -263,8 +263,8 @@ class PackagingController extends Controller
                     }
                 }
 
-                // Karton Bekas/Puteran Rp 0 (karena beban dibebankan penuh saat baru)
-                if ($b->barang_cd === 'KMS-KTN-REJ' || $b->barang_cd === 'KIF00G-PUT' || str_contains($nm, 'REJECT') || str_contains($nm, 'PUTERAN') || str_contains($nm, 'BEKAS') || str_contains($nm, 'MANUAL')) {
+                // Karton Bekas/Puteran/Rusak Rp 0 (karena beban dibebankan penuh saat baru)
+                if ($b->isKartonBekas() || $b->isKartonRusak() || str_contains($nm, 'MANUAL')) {
                     $hargaStandar = 0.00;
                 }
 
@@ -451,9 +451,9 @@ class PackagingController extends Controller
             ->orderBy('barang_nm')
             ->get();
 
-        $kartonPuteran = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
-        $kartonBaru = MstBarang::where('barang_cd', 'KIF00G-BP1')->first();
-        $kartonReject = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->first();
+        $kartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+        $kartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
+        $kartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
         $stokKartonPuteran = $kartonPuteran ? (float) \App\Models\Gudang\DatStokBatch::where('barang_id', $kartonPuteran->barang_id)->where('deleted_st', false)->sum('sisa_qty') : 0;
         $stokKartonBaru = $kartonBaru ? (float) \App\Models\Gudang\DatStokBatch::where('barang_id', $kartonBaru->barang_id)->where('deleted_st', false)->sum('sisa_qty') : 0;
         $stokKartonReject = $kartonReject ? (float) \App\Models\Gudang\DatStokBatch::where('barang_id', $kartonReject->barang_id)->where('deleted_st', false)->sum('sisa_qty') : 0;
@@ -1021,7 +1021,7 @@ class PackagingController extends Controller
                 $kQty = (float) ($request->input('karton_qty') ?: $request->input('hasil_karton_qty', 0));
                 if ($kId && $kQty > 0) {
                     $kBarang = MstBarang::find($kId);
-                    $fallbackHarga = (float) ($kBarang?->harga_beli_standar ?? ($kBarang?->barang_cd === 'KIF00G-PUT' ? 0.00 : 8741.00));
+                    $fallbackHarga = (float) ($kBarang?->harga_beli_standar ?? (($kBarang?->isKartonBekas() || $kBarang?->isKartonRusak()) ? 0.00 : 8741.00));
                     $items[] = [
                         'barang_id'      => (int) $kId,
                         'kategori_bahan' => 'KEMASAN',
@@ -1552,7 +1552,7 @@ class PackagingController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil pengemasan ke gudang FG.');
 
         $validated = $request->validate([
-            'aksi'        => 'nullable|in:VERIFIED,REVISI,PENDING',
+            'aksi'        => 'nullable|in:VERIFIED,PENDING',
             'qty_terima'  => 'nullable|numeric|min:0',
             'gudang_id'   => 'nullable|integer|exists:mst_gudang,gudang_id',
             'batch_no'    => 'nullable|string|max:100',
@@ -1570,11 +1570,9 @@ class PackagingController extends Controller
             $header = $this->packagingService->verifikasiPackaging($id, $validated, $verifierName);
 
             $aksi = strtoupper((string) ($validated['aksi'] ?? 'VERIFIED'));
-            $msg = match ($aksi) {
-                'REVISI'  => "Pengemasan {$header->pack_no} ditandai perlu cek ulang jumlah karton oleh lini packaging.",
-                'PENDING' => "Permintaan cek ulang pada {$header->pack_no} dibatalkan. Status kembali menunggu verifikasi gudang FG.",
-                default   => "Pengemasan {$header->pack_no} berhasil diverifikasi dan masuk stok Gudang FG (" . number_format((float) $header->qty_terima_gudang, 0, ',', '.') . " Karton).",
-            };
+            $msg = $aksi === 'PENDING'
+                ? "Status {$header->pack_no} kembali menunggu verifikasi gudang FG."
+                : "Pengemasan {$header->pack_no} berhasil diverifikasi dan masuk stok Gudang FG (" . number_format((float) $header->qty_terima_gudang, 0, ',', '.') . " Karton).";
 
             if ($request->wantsJson()) {
                 return response()->json(['status' => 'success', 'message' => $msg, 'data' => $header]);
@@ -1850,11 +1848,7 @@ class PackagingController extends Controller
             $query->where('barang_jadi_id', (int) $filters['barang_jadi_id']);
         }
         if (!empty($filters['status_cd'])) {
-            if ($filters['status_cd'] === 'REVISI') {
-                $query->where('verif_status', 'REVISI');
-            } else {
-                $query->where('status_cd', $filters['status_cd']);
-            }
+            $query->where('status_cd', $filters['status_cd']);
         }
 
         $items = $query->orderByDesc('pack_tgl')->orderByDesc('pack_id')->get();

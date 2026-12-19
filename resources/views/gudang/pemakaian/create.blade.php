@@ -176,9 +176,7 @@
                         <option value="">-- Pilih Pabrik Tujuan --</option>
                         @foreach ($allGudangs as $gdgTujuan)
                             @php
-                                $gdgCdUpper = strtoupper((string) ($gdgTujuan->gudang_cd ?? ''));
-                                $gdgNmUpper = strtoupper((string) ($gdgTujuan->gudang_nm ?? ''));
-                                $gdgPabrik = (str_contains($gdgCdUpper, 'BMB') || str_contains($gdgNmUpper, 'BAHTERA') || str_contains($gdgCdUpper, 'TIMUR') || str_contains($gdgNmUpper, 'TIMUR')) ? 'BMB' : 'MFI';
+                                $gdgPabrik = \App\Models\MasterData\MstGudang::resolveEntityFilterCode($gdgTujuan);
                             @endphp
                             <option value="{{ $gdgTujuan->gudang_id }}" data-pabrik="{{ $gdgPabrik }}" {{ old('gudang_tujuan_id') == $gdgTujuan->gudang_id ? 'selected' : '' }}>
                                 {{ $gdgTujuan->gudang_nm }} [{{ $gdgTujuan->gudang_cd }}]

@@ -104,20 +104,13 @@ class PemakaianController extends Controller
             'total_biaya'  => (float) ($ringkasan['grand_total_nilai'] ?? 0),
         ];
 
-        // Ambil daftar tujuan murni dari Master Lini Produksi aktif + historis transaksi
-        $activeLini = MstLiniProduksi::where('deleted_st', false)
+        // Ambil daftar tujuan murni dari Master Lini Produksi aktif
+        $tujuanOptions = MstLiniProduksi::where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('lini_id', 'asc')
             ->pluck('lini_nm')
+            ->values()
             ->toArray();
-
-        $historicalTujuan = DatPakaiHdr::where('deleted_st', false)
-            ->whereNotNull('tujuan_pemakaian')
-            ->distinct()
-            ->pluck('tujuan_pemakaian')
-            ->toArray();
-
-        $tujuanOptions = array_values(array_unique(array_merge($activeLini, $historicalTujuan)));
 
         if ($request->wantsJson()) {
             return response()->json([

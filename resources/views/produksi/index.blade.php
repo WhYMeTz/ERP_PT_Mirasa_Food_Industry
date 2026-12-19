@@ -194,6 +194,15 @@
                     @endforeach
                 </select>
 
+                <select name="lini" id="filterLiniSelect" class="po-select-control" title="Lini Produksi (Master Lini)">
+                    <option value="ALL" {{ ($liniFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lini</option>
+                    @foreach(($liniOptions ?? []) as $liniOpt)
+                        <option value="{{ $liniOpt['code'] }}" {{ ($liniFilter ?? 'ALL') === $liniOpt['code'] ? 'selected' : '' }}>
+                            {{ $liniOpt['name'] }}
+                        </option>
+                    @endforeach
+                </select>
+
                 <select class="po-select-control" onchange="applyQuickPeriode(this.value)" title="Periode Cepat">
                     <option value="all" {{ $curPeriode === 'all' ? 'selected' : '' }}>Semua Periode</option>
                     <option value="today" {{ $curPeriode === 'today' ? 'selected' : '' }}>Hari Ini</option>
@@ -244,6 +253,7 @@
             const searchInput = document.getElementById('produksiSearchInput');
             const filterForm = document.getElementById('produksiFilterForm');
             const pabrikSelect = document.getElementById('filterPabrikSelect');
+            const liniSelect = document.getElementById('filterLiniSelect');
             const tglDari = document.getElementById('filterTglDari');
             const tglSampai = document.getElementById('filterTglSampai');
             const exportBtn = document.getElementById('btnExportHasilExcel');
@@ -305,6 +315,7 @@
                 debounceTimer = setTimeout(runLiveSearch, 250);
             });
             if (pabrikSelect) pabrikSelect.addEventListener('change', runLiveSearch);
+            if (liniSelect) liniSelect.addEventListener('change', runLiveSearch);
             if (tglDari) tglDari.addEventListener('change', runLiveSearch);
             if (tglSampai) tglSampai.addEventListener('change', runLiveSearch);
             filterForm.addEventListener('submit', function (e) {
@@ -567,6 +578,7 @@
                                             <thead>
                                                 <tr>
                                                     <th>Varian Produk (WIP)</th>
+                                                    <th style="width: 95px; text-align: center;">Grade</th>
                                                     <th style="width: 170px;">No. Batch</th>
                                                     <th style="width: 165px; text-align: right;">Output Fisik</th>
                                                     <th style="width: 165px; text-align: right;">Masuk Gudang</th>
@@ -597,6 +609,19 @@
                                                             @if($barang?->barang_cd)
                                                                 <span style="font-size: 0.7rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.06rem 0.42rem; border-radius: 4px; font-weight: 600; font-family: monospace;">{{ $barang->barang_cd }}</span>
                                                             @endif
+                                                        </td>
+                                                        <td style="text-align: center;">
+                                                            @php
+                                                                $itemGradeUp = strtoupper(trim((string) ($item->grade_cd ?: 'RILIS')));
+                                                                if ($itemGradeUp === 'KW1') $itemGradeUp = 'RILIS';
+                                                                $itemGradeStyle = $itemGradeUp === 'AFKIR'
+                                                                    ? 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;'
+                                                                    : ($itemGradeUp === 'KW2'
+                                                                        ? 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;'
+                                                                        : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;');
+                                                                $itemGradeLabel = $itemGradeUp === 'KW2' ? 'KW 2' : $itemGradeUp;
+                                                            @endphp
+                                                            <span style="display: inline-block; font-size: 0.68rem; padding: 0.08rem 0.45rem; border-radius: 4px; font-weight: 700; white-space: nowrap; {{ $itemGradeStyle }}">{{ $itemGradeLabel }}</span>
                                                         </td>
                                                         <td>
                                                             <span class="prod-sub-batch-pill">{{ $itemBatchLabel }}</span>
@@ -630,7 +655,7 @@
                                                     </tr>
                                                 @empty
                                                     <tr>
-                                                        <td colspan="5" style="text-align: center; color: #94a3b8; font-style: italic; padding: 0.85rem;">
+                                                        <td colspan="6" style="text-align: center; color: #94a3b8; font-style: italic; padding: 0.85rem;">
                                                             Tidak ada rincian output
                                                         </td>
                                                     </tr>

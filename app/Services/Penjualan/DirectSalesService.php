@@ -233,7 +233,7 @@ class DirectSalesService
     public function createDirectSale(array $data, ?string $userName = null): DatSoHdr
     {
         return DB::transaction(function () use ($data, $userName) {
-            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : (MstGudang::where('gudang_cd', 'MFI-PST')->value('gudang_id') ?? 1);
+            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : MstGudang::resolveDefaultGudangId(auth()->user());
             $gudang = MstGudang::findOrFail($gudangId);
 
             $soTgl = $data['tgl_transaksi'] ?? now()->toDateString();

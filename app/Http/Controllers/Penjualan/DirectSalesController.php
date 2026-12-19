@@ -87,12 +87,9 @@ class DirectSalesController extends Controller
         $directSaleNo = $this->codeGenerator->generateDirectSaleNo();
         $defaultCashCustomer = $this->directSalesService->getOrCreateCashCustomer();
         $customers = MstCustomer::active()->orderBy('customer_nm')->get();
-        $gudangList = MstGudang::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('gudang_id')
-            ->get();
-        // Default selalu PT Mirasa Food Industry (MFI-PST)
-        $defaultGudangId = $gudangList->firstWhere('gudang_cd', 'MFI-PST')?->gudang_id ?? 1;
+        $gudangList = request()->user()?->getAllowedGudangList()
+            ?? MstGudang::where('deleted_st', false)->where('active_st', true)->orderBy('gudang_id')->get();
+        $defaultGudangId = MstGudang::resolveDefaultGudangId(request()->user(), $gudangList);
         $products = $this->directSalesService->getReadyToSellProducts($defaultGudangId);
         $karyawans = MstKaryawan::where('deleted_st', false)
             ->where('active_st', true)

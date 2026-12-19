@@ -182,6 +182,45 @@ class MstGudang extends Model
     }
 
     /**
+     * Ambil daftar ID gudang aktif yang diizinkan untuk penjualan / cek stok (mengikuti isolasi user).
+     */
+    public static function getSellableGudangIds(?\App\Models\User $user = null): array
+    {
+        if ($user) {
+            $ids = $user->getAllowedGudangIds();
+            if (!empty($ids)) {
+                return $ids;
+            }
+        }
+
+        return static::active()
+            ->orderBy('gudang_id')
+            ->pluck('gudang_id')
+            ->map(fn ($v) => (int) $v)
+            ->toArray();
+    }
+
+    /**
+     * Ambil default gudang_id secara dinamis dari hak akses user atau Master Gudang aktif.
+     */
+    public static function resolveDefaultGudangId(?\App\Models\User $user = null, $gudangList = null): int
+    {
+        $list = $gudangList ?? ($user ? $user->getAllowedGudangList() : static::active()->orderBy('gudang_id')->get());
+        if ($list->isEmpty()) {
+            $list = static::active()->orderBy('gudang_id')->get();
+        }
+
+        if ($user && !empty($user->gudang_id)) {
+            $primary = $list->firstWhere('gudang_id', (int) $user->gudang_id);
+            if ($primary) {
+                return (int) $primary->gudang_id;
+            }
+        }
+
+        return (int) ($list->first()?->gudang_id ?? 1);
+    }
+
+    /**
      * Terapkan filter SQL entitas pabrik secara dinamis pada query DatProduksiHdr.
      */
     public static function applyProduksiEntityScope($query, ?string $entityCode)

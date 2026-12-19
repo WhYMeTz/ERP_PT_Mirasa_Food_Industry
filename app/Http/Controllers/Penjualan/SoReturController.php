@@ -124,12 +124,10 @@ class SoReturController extends Controller
             }
         }
 
-        $gudangs = MstGudang::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('gudang_id')
-            ->get();
+        $gudangs = $request->user()?->getAllowedGudangList()
+            ?? MstGudang::where('deleted_st', false)->where('active_st', true)->orderBy('gudang_id')->get();
 
-        $defaultGudangId = $gudangs->firstWhere('gudang_cd', 'GDG-FG')?->gudang_id ?? ($gudangs->firstWhere('gudang_cd', 'MFI')?->gudang_id ?? 6);
+        $defaultGudangId = MstGudang::resolveDefaultGudangId($request->user(), $gudangs);
 
         // Hitung kuantitas maksimal retur per detail jika ada SO terpilih
         $itemsData = [];

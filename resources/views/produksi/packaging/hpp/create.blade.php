@@ -348,6 +348,23 @@
                             Ditarik langsung dari kehadiran &amp; tarif upah riil Tenaga Kerja Langsung Packing di Modul Absensi.
                         </small>
 
+                        {{-- Panel Traceability Alokasi Upah Harian --}}
+                        <div id="laborAllocationBox" style="display: none; margin-top: 0.65rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.65rem 0.8rem; font-size: 0.75rem; color: #334155;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; border-bottom: 1px dashed #cbd5e1; padding-bottom: 0.3rem;">
+                                <span style="font-weight: 700; color: #0f172a;">Alokasi Kuota Upah Harian (Traceability)</span>
+                                <span id="allocBasisBadge" style="font-size: 0.68rem; font-weight: 700; background: #e2e8f0; color: #0f172a; padding: 1px 6px; border-radius: 4px;">Proporsional PCS</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.75rem;">
+                                <div>Tim Hadir Harian: <strong id="allocDailyPool">-</strong></div>
+                                <div>Dokumen Tanggal Sama: <strong id="allocDocsCount">-</strong></div>
+                                <div>Sudah Final (Dok Lain): <strong id="allocUsedWage">Rp 0</strong></div>
+                                <div>Sisa Kuota Harian: <strong id="allocRemainingQuota">Rp 0</strong></div>
+                            </div>
+                            <div id="allocShareInfo" style="margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px dashed #cbd5e1; color: #0f172a; font-weight: 600;"></div>
+                        </div>
+
+                        <div id="laborQuotaWarning" style="display: none; margin-top: 0.5rem; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.75rem; font-weight: 600;"></div>
+
                         {{-- Total BTKL Kemas Banner --}}
                         <div class="labor-result-banner" style="margin-top: 0.5rem;">
                             <div class="labor-result-info">

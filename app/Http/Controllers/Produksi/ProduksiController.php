@@ -61,19 +61,28 @@ class ProduksiController extends Controller
             ? 'ALL'
             : MstGudang::resolveRequestedEntityFilter($rawPabrikReq, $entitasOptions, true);
 
+        $liniOptions = MstLiniProduksi::getWipFilterOptions($request->user());
+        $liniFilter = MstLiniProduksi::resolveRequestedLiniFilter(
+            $request->input('lini', 'ALL'),
+            $liniOptions,
+            !$request->user()?->hasRestrictedLiniAccess() || count($liniOptions) > 1
+        );
+
         $filters = [
-            'gudang_id'  => $request->input('gudang_id'),
-            'search'     => $request->input('search'),
-            'barang_cd'  => $request->input('barang_cd'),
-            'barang_nm'  => $request->input('barang_nm'),
-            'batch_no'   => $request->input('batch_no'),
-            'jenis_cd'   => $request->input('jenis_cd'),
-            'grade_cd'   => $request->input('grade_cd'),
-            'kategori'   => $request->input('kategori'),
-            'tgl_dari'   => $request->input('tgl_dari'),
-            'tgl_sampai' => $request->input('tgl_sampai'),
-            'status'     => $request->input('status'),
-            'pabrik'     => $pabrikFilter,
+            'gudang_id'        => $request->input('gudang_id'),
+            'search'           => $request->input('search'),
+            'barang_cd'        => $request->input('barang_cd'),
+            'barang_nm'        => $request->input('barang_nm'),
+            'batch_no'         => $request->input('batch_no'),
+            'jenis_cd'         => $request->input('jenis_cd'),
+            'grade_cd'         => $request->input('grade_cd'),
+            'kategori'         => $request->input('kategori'),
+            'tgl_dari'         => $request->input('tgl_dari'),
+            'tgl_sampai'       => $request->input('tgl_sampai'),
+            'status'           => $request->input('status'),
+            'pabrik'           => $pabrikFilter,
+            'lini'             => $liniFilter,
+            'allowed_lini_ids' => $request->user()?->hasRestrictedLiniAccess() ? $request->user()->getAllowedLiniIds() : null,
         ];
         $perPage = (int) $request->input('per_page', 10);
         if (!in_array($perPage, [10, 25, 50], true)) {
@@ -102,6 +111,7 @@ class ProduksiController extends Controller
         if ($pabrikFilter !== 'ALL') {
             MstGudang::applyProduksiEntityScope($baseStatusQuery, $pabrikFilter);
         }
+        MstLiniProduksi::applyUserLiniScope($baseStatusQuery, $request->user());
         $statusCounts = [
             'ALL'         => (clone $baseStatusQuery)->count(),
             'BELUM_VERIF' => (clone $baseStatusQuery)->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF'])->count(),
@@ -121,6 +131,8 @@ class ProduksiController extends Controller
         return view('produksi.index', compact(
             'gudangList',
             'entitasOptions',
+            'liniOptions',
+            'liniFilter',
             'filters',
             'produksiList',
             'pabrikFilter',
@@ -149,10 +161,12 @@ class ProduksiController extends Controller
         $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
         $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions);
 
-        $liniFilter = strtoupper(trim((string) $request->input('lini', 'ALL')));
-        if (!in_array($liniFilter, ['IFM', 'MANUAL'], true)) {
-            $liniFilter = 'ALL';
-        }
+        $liniOptions = MstLiniProduksi::getWipFilterOptions($request->user());
+        $liniFilter = MstLiniProduksi::resolveRequestedLiniFilter(
+            $request->input('lini', 'ALL'),
+            $liniOptions,
+            !$request->user()?->hasRestrictedLiniAccess() || count($liniOptions) > 1
+        );
 
         $shiftFilter = strtoupper(trim((string) $request->input('shift', 'ALL')));
         if (!in_array($shiftFilter, ['A', 'B'], true)) {
@@ -173,11 +187,12 @@ class ProduksiController extends Controller
         $pabrikArg = $pabrikFilter;
         $liniArg = $liniFilter === 'ALL' ? null : $liniFilter;
         $shiftArg = $shiftFilter === 'ALL' ? null : $shiftFilter;
+        $allowedLiniIds = $request->user()?->hasRestrictedLiniAccess() ? $request->user()->getAllowedLiniIds() : null;
 
         if ($mode === 'bulanan') {
-            $yearlyReport = $this->produksiService->getYearlyReport($year, $pabrikArg, $liniArg, $shiftArg);
+            $yearlyReport = $this->produksiService->getYearlyReport($year, $pabrikArg, $liniArg, $shiftArg, $allowedLiniIds);
         } else {
-            $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikArg, $liniArg, $shiftArg);
+            $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikArg, $liniArg, $shiftArg, $allowedLiniIds);
         }
 
         $gudangList = MstGudang::where('deleted_st', false)
@@ -197,6 +212,7 @@ class ProduksiController extends Controller
             'gudangList',
             'entitasOptions',
             'pabrikFilter',
+            'liniOptions',
             'liniFilter',
             'shiftFilter'
         ));
@@ -260,6 +276,20 @@ class ProduksiController extends Controller
             $tgl = $request->input('tgl', date('Y-m-d'));
             $lini = $request->input('lini');
             $data = $this->produksiService->getLaborDataFromKaryawan($tgl, $lini);
+
+            if ($request->filled('pack_id') && str_contains(strtoupper((string) $lini), 'PACK')) {
+                $packHeader = \App\Models\Produksi\DatPackagingHdr::with('gudang')
+                    ->find((int) $request->input('pack_id'));
+                if ($packHeader) {
+                    $alloc = app(\App\Services\Produksi\PackagingService::class)
+                        ->calculateDailyPackingLaborAllocation($packHeader, $data);
+                    $data['labor_allocation'] = $alloc;
+                    if ($alloc['is_synced']) {
+                        $data['tk_langsung_nilai'] = $alloc['allocated_wage'];
+                        $data['tk_total_nilai'] = $alloc['allocated_wage'];
+                    }
+                }
+            }
 
             return response()->json([
                 'status' => 'success',
@@ -335,8 +365,10 @@ class ProduksiController extends Controller
         // 2. Memiliki kuantitas WIP (total_wip_qty > 0 atau tercatat di outputs)
         // 3. Belum difinalisasi HPP-nya (total_biaya_produksi <= 0 ATAU komponen energi CNG & TK belum dihitung)
         // 4. Atau dokumen yang secara eksplisit dipilih via query parameter ($selectedProduksiId)
-        $produksiList = DatProduksiHdr::with(['gudang', 'outputs'])
-            ->where('deleted_st', false)
+        $produksiListQuery = DatProduksiHdr::with(['gudang', 'outputs'])
+            ->where('deleted_st', false);
+        MstLiniProduksi::applyUserLiniScope($produksiListQuery, $request->user());
+        $produksiList = $produksiListQuery
             ->where(function ($q) {
                 $q->whereNull('produksi_no')->orWhere('produksi_no', 'not like', 'RWK-%');
             })
@@ -504,6 +536,10 @@ class ProduksiController extends Controller
         ]);
 
         try {
+            $targetProd = DatProduksiHdr::findOrFail((int) $validated['produksi_id']);
+            if ($request->user() && !$request->user()->canAccessLini($targetProd->lini_id, $targetProd->lini_produksi)) {
+                abort(403, 'Anda tidak memiliki hak akses untuk mengkalkulasi HPP lini produksi tersebut.');
+            }
             $userId = Auth::user()?->name ?: (Auth::user()?->username ?: 'FINANCE');
             $produksi = $this->produksiService->saveHppCalculation((int) $validated['produksi_id'], $request->all(), $userId);
 
@@ -1108,6 +1144,9 @@ class ProduksiController extends Controller
     public function showHpp(int $id): View
     {
         $produksi = $this->produksiService->getById($id);
+        if (Auth::user() && !Auth::user()->canAccessLini($produksi->lini_id, $produksi->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melihat HPP lini produksi tersebut.');
+        }
 
         // Ambil seluruh dokumen produksi pada tanggal & entitas pabrik yang sama untuk Tab Switcher
         $currentPabrikCd = strtoupper(trim((string) ($produksi->lokasi_pabrik ?? 'MFI')));
@@ -1455,14 +1494,14 @@ class ProduksiController extends Controller
         $month = (int) $request->input('bulan', date('n'));
         $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
         $pabrik = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions, true);
-        $lini = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        $lini = MstLiniProduksi::resolveRequestedLiniFilter($request->input('lini', 'ALL'));
         $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $report = $this->produksiService->getMonthlyReport(
             $year,
             $month,
             $pabrik === 'ALL' ? null : $pabrik,
-            in_array($lini, ['IFM', 'MANUAL'], true) ? $lini : null,
+            $lini === 'ALL' ? null : $lini,
             in_array($shift, ['A', 'B'], true) ? $shift : null
         );
 
@@ -1489,14 +1528,14 @@ class ProduksiController extends Controller
         $month = (int) $request->input('bulan', date('n'));
         $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
         $pabrik = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions, true);
-        $lini = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        $lini = MstLiniProduksi::resolveRequestedLiniFilter($request->input('lini', 'ALL'));
         $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $report = $this->produksiService->getMonthlyReport(
             $year,
             $month,
             $pabrik === 'ALL' ? null : $pabrik,
-            in_array($lini, ['IFM', 'MANUAL'], true) ? $lini : null,
+            $lini === 'ALL' ? null : $lini,
             in_array($shift, ['A', 'B'], true) ? $shift : null
         );
 
@@ -1764,6 +1803,7 @@ class ProduksiController extends Controller
         $validated = $request->validate([
             'aksi'            => 'nullable|in:VERIFIED,PENDING',
             'qty_terima'      => 'nullable|numeric|min:0',
+            'grade_cd'        => 'nullable|in:RILIS,KW2,AFKIR',
             'catatan'         => 'nullable|string|max:500',
             'terbitkan_batch' => 'nullable|boolean',
             'batch_tgl'       => 'nullable|date',
@@ -1808,6 +1848,7 @@ class ProduksiController extends Controller
             'exp_date'           => 'nullable|date',
             'items'              => 'nullable|array',
             'items.*.qty_terima' => 'nullable|numeric|min:0',
+            'items.*.grade_cd'   => 'nullable|in:RILIS,KW2,AFKIR',
         ]);
 
         try {

@@ -55,11 +55,11 @@ class KemasanSirkularController extends Controller
 
         $pengeluaranList = $this->sirkularService->getAvailablePengeluaranList();
 
-        // SKU Master Kemasan Sirkular
-        $barangKartonBaru = MstBarang::where('barang_cd', 'KIF00G-BP1')->first();
-        $barangKartonPuteran = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
-        $barangKartonBmg = MstBarang::where('barang_cd', 'KIF00G-BMG')->first();
-        $barangKartonReject = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->first();
+        // SKU Master Kemasan Sirkular (berdasarkan peran sirkular di Master Barang)
+        $barangKartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
+        $barangKartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+        $barangKartonBmg = MstBarang::active()->where('barang_cd', 'KIF00G-BMG')->first() ?? $barangKartonPuteran;
+        $barangKartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
 
         $sirkularNo = $this->sirkularService->generateSirkularNo();
 
@@ -92,10 +92,10 @@ class KemasanSirkularController extends Controller
 
         $pengeluaranList = $this->sirkularService->getAvailablePengeluaranList();
 
-        $barangKartonBaru = MstBarang::where('barang_cd', 'KIF00G-BP1')->first();
-        $barangKartonPuteran = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
-        $barangKartonBmg = MstBarang::where('barang_cd', 'KIF00G-BMG')->first();
-        $barangKartonReject = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->first();
+        $barangKartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
+        $barangKartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+        $barangKartonBmg = MstBarang::active()->where('barang_cd', 'KIF00G-BMG')->first() ?? $barangKartonPuteran;
+        $barangKartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
 
         $sirkularNo = $this->sirkularService->generateSirkularNo();
 

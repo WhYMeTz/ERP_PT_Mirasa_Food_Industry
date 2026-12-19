@@ -98,10 +98,8 @@
                 @foreach ($report['days'] as $d)
                     @php
                         // Filter Kalender Operasional:
-                        // 1. Hari sebelum hari ini (< hari ini) yang tidak memiliki operasional dihilangkan agar tabel bersih.
-                        // 2. Hari ini dan hari-hari setelahnya tetap dimunculkan sebagai placeholder kalender kerja.
-                        $isBeforeToday = $d['date'] < date('Y-m-d');
-                        if (empty($d['has_data']) && $isBeforeToday) {
+                        // Hanya tampilkan tanggal yang memiliki data pengemasan, atau baris kosong khusus Hari Ini saja.
+                        if (empty($d['has_data']) && $d['date'] !== date('Y-m-d')) {
                             continue;
                         }
                     @endphp
@@ -112,7 +110,7 @@
 
                     @if(!empty($d['is_hpp_final']))
                     {{-- 1. BARIS DATA UTAMA RESMI (SUDAH DIFINALISASI FINANCE) --}}
-                    <tr class="main-data-row" id="main-row-{{ $d['day'] }}">
+                    <tr class="main-data-row" id="main-row-{{ $d['day'] }}" data-hpp-state="final">
                         {{-- Tanggal & Hari --}}
                         <td>
                             <div style="font-weight: 700; color: #0f172a; font-size: 0.825rem;">
@@ -133,7 +131,11 @@
                             <div style="font-size: 0.8rem; font-weight: 700; color: #0f172a; line-height: 1.25;">
                                 {{ $d['primary_product_nm'] }}
                             </div>
+                            <div style="font-size: 0.72rem; color: #475569; margin-top: 0.1rem;">
+                                {{ $d['lini_display'] ?? 'Lini Pengemasan' }}
+                            </div>
                             <div style="display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin-top: 0.25rem;">
+                                <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="{{ $d['pabrik_nm'] ?? '' }}">{{ $d['pabrik_cd'] ?? 'MFI' }}</span>
                                 @foreach($d['batch_list'] as $bNo)
                                     @if(!empty($bNo) && $bNo !== '-')
                                         <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.685rem; font-weight: 700; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; line-height: 1.2;">
@@ -466,7 +468,7 @@
                     @else
                         {{-- 3. BARIS OPERASIONAL FISIK TERCATAT, LEMBAR HPP BELUM DIFINALISASI FINANCE --}}
                         @php
-                            $pckPabrikBadge = str_contains(strtoupper((string) ($d['primary_pack_no'] ?? '')), 'BMB') ? 'BMB' : 'MFI';
+                            $pckPabrikBadge = $d['pabrik_cd'] ?? 'MFI';
                         @endphp
                         <tr class="main-data-row" data-hpp-state="pending" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                             {{-- Tanggal & Hari --}}
@@ -489,10 +491,11 @@
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
                                     <div>
                                         <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                            <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.38rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;">{{ $pckPabrikBadge }}</span>
+                                            <span style="font-size: 0.64rem; font-weight: 700; padding: 0.08rem 0.38rem; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;" title="{{ $d['pabrik_nm'] ?? '' }}">{{ $pckPabrikBadge }}</span>
                                             <span style="font-size: 0.8rem; font-weight: 600; color: #0f172a;">
                                                 {{ $d['primary_pack_no'] }} &bull; {{ $d['primary_product_nm'] }}
                                             </span>
+                                            <span style="font-size: 0.72rem; color: #475569;">({{ $d['lini_display'] ?? 'Lini Pengemasan' }})</span>
                                         </div>
                                         <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
                                             Pengemasan fisik tercatat, belum difinalisasi HPP.
@@ -538,7 +541,7 @@
                     @php
                         $isToday = $d['date'] === date('Y-m-d');
                     @endphp
-                    <tr style="background: {{ $isToday ? '#f8fafc' : '#fbfcfd' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }};">
+                    <tr class="hpp-empty-day-row" data-hpp-state="empty" style="background: {{ $isToday ? '#f8fafc' : '#fbfcfd' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }};">
                         <td>
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                                 <span style="font-weight: {{ $isToday ? '700' : '600' }}; color: {{ $isToday ? '#0f172a' : '#94a3b8' }}; font-size: 0.8rem; white-space: nowrap;">
@@ -608,3 +611,46 @@
         @endif
     </table>
 </div>
+
+<script>
+    window.filterCompactHppStatus = function (status, btn) {
+        const validStatus = (status === 'pending' || status === 'final') ? status : 'all';
+        const group = document.getElementById('hppStatusFilterGroup');
+        if (group) {
+            group.querySelectorAll('.hpp-pill-tab').forEach(b => b.classList.remove('active'));
+            const activeBtn = btn || group.querySelector(`.hpp-pill-tab[data-hpp-status="${validStatus}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
+        }
+
+        const hiddenInput = document.getElementById('hppStatusInput');
+        if (hiddenInput) hiddenInput.value = validStatus;
+
+        try {
+            const url = new URL(window.location.href);
+            if (validStatus === 'all') {
+                url.searchParams.delete('status_hpp');
+            } else {
+                url.searchParams.set('status_hpp', validStatus);
+            }
+            window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.main-data-row[data-hpp-state], .table-compact-hpp tbody tr.hpp-empty-day-row[data-hpp-state]').forEach(tr => {
+            const st = tr.getAttribute('data-hpp-state');
+            tr.style.display = (validStatus === 'all' || st === validStatus) ? '' : 'none';
+        });
+
+        document.querySelectorAll('.table-compact-hpp tbody tr.accordion-detail-row').forEach(tr => {
+            if (validStatus === 'pending') {
+                tr.classList.remove('show');
+            }
+        });
+    };
+
+    (function () {
+        const initStatus = new URLSearchParams(window.location.search).get('status_hpp');
+        if (initStatus === 'pending' || initStatus === 'final') {
+            window.filterCompactHppStatus(initStatus);
+        }
+    })();
+</script>

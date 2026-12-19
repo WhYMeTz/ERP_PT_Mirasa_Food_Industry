@@ -281,13 +281,9 @@
         </div>
     </div>
 
-    {{-- DUAL-VIEW CONTAINER UNTUK PACKAGING --}}
+    {{-- RINGKASAN EKSEKUTIF PACKAGING --}}
     <div id="compact-view-container">
         @include('produksi.partials.table-rekap-packaging-compact')
-    </div>
-
-    <div id="spreadsheet-view-container" style="display: none;">
-        @include('produksi.partials.table-rekap-packaging-spreadsheet')
     </div>
 
 {{-- ═════════════════════════════════════════════════════════════

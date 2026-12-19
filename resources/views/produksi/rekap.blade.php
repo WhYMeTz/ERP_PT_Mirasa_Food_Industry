@@ -332,13 +332,9 @@
 
     </div>
 
-    {{-- DUAL-VIEW CONTAINER: RINGKASAN EKSEKUTIF (DEFAULT) ATAU SPREADSHEET LENGKAP --}}
+    {{-- RINGKASAN EKSEKUTIF --}}
     <div id="compact-view-container">
         @include('produksi.partials.table-rekap-compact')
-    </div>
-
-    <div id="spreadsheet-view-container" style="display: none;">
-        @include('produksi.partials.table-rekap-spreadsheet')
     </div>
 
 {{-- ═════════════════════════════════════════════════════════════

@@ -42,8 +42,11 @@ class PemakaianService
             'gudangTujuan',
             'targetBarangJadi',
             'produksi',
+            'produksi.details.barang',
             'produksiTerkait',
+            'produksiTerkait.details.barang',
             'packaging',
+            'packaging.barangJadi',
             'details.barang.satuanDasar',
             'details.barang.jenisBarang',
         ])->where('deleted_st', false);
@@ -315,8 +318,11 @@ class PemakaianService
             'updater',
             'poster',
             'produksi',
+            'produksi.details.barang',
             'produksiTerkait',
+            'produksiTerkait.details.barang',
             'packaging',
+            'packaging.barangJadi',
             'revisiLogs.user',
         ];
 

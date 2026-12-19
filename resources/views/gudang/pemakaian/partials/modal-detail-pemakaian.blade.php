@@ -245,6 +245,16 @@
                                 <span>Riwayat Revisi</span>
                                 <span id="pakaiPopupTabCountRevisi" class="pk-popup-tab-count">0</span>
                             </button>
+                            <button type="button"
+                                    id="pakaiPopupTabBtnOutput"
+                                    class="pk-popup-tab-btn"
+                                    role="tab"
+                                    aria-selected="false"
+                                    data-popup-tab="output"
+                                    onclick="switchPakaiPopupTab('output')">
+                                <span>Hasil Output</span>
+                                <span id="pakaiPopupTabCountOutput" class="pk-popup-tab-count">0</span>
+                            </button>
                         </div>
                         <span id="pakaiDetailTableBadgeCount" class="mac-badge-pill">0 Item Terdaftar</span>
                     </div>
@@ -297,6 +307,17 @@
                                     {{-- Diisi dinamis via JavaScript --}}
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+
+                    {{-- Panel 3: Audit Hasil Output Fisik & Verifikasi Gudang --}}
+                    <div id="pakaiPopupPaneOutput" class="pk-popup-pane" role="tabpanel">
+                        <div id="pakaiPopupOutputEmpty" class="pk-popup-empty">
+                            <strong>Belum ada output produksi atau pengemasan</strong>
+                            <span>Dokumen BPPB ini belum memiliki laporan hasil output WIP maupun produk jadi (FG) yang tercatat.</span>
+                        </div>
+                        <div id="pakaiDetailOutputContainer" class="pk-popup-output-wrap" style="display: none;">
+                            {{-- Diisi dinamis via JavaScript --}}
                         </div>
                     </div>
                 </div>

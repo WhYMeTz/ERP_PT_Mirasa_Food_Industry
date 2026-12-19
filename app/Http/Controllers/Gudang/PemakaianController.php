@@ -462,9 +462,9 @@ class PemakaianController extends Controller
                 'creator',
                 'updater',
                 'poster',
-                'produksi',
-                'produksiTerkait',
-                'packaging',
+                'produksi.details.barang',
+                'produksiTerkait.details.barang',
+                'packaging.barangJadi',
                 'targetBarangJadi',
                 'revisiLogs.user',
             ]);
@@ -473,6 +473,64 @@ class PemakaianController extends Controller
             $targetFgLabel = $pakai->targetBarangJadi
                 ? trim($pakai->targetBarangJadi->barang_nm . ($pakai->targetBarangJadi->barang_cd ? ' (' . $pakai->targetBarangJadi->barang_cd . ')' : ''))
                 : null;
+
+            $produksiDocs = collect([$pakai->produksi, $pakai->produksiTerkait])
+                ->filter()
+                ->unique('produksi_id')
+                ->values();
+
+            $produksiOutputs = $produksiDocs->map(function ($prod) {
+                $details = ($prod->details ?? collect())->map(function ($dtl) {
+                    return [
+                        'barang_nm'         => $dtl->barang?->barang_nm ?? '-',
+                        'barang_cd'         => $dtl->barang?->barang_cd ?? '-',
+                        'kategori_output'   => $dtl->kategori_output ?? '-',
+                        'batch_no'          => $dtl->batch_no ?? '-',
+                        'grade_cd'          => $dtl->grade_cd ?? '-',
+                        'qty_kg'            => (float) ($dtl->qty_kg ?? 0),
+                        'qty_hasil'         => (float) ($dtl->qty_hasil ?? 0),
+                        'satuan_cd'         => $dtl->satuan_cd ?? 'Kg',
+                        'verif_status'      => $dtl->verif_status ?? 'PENDING',
+                        'qty_terima_gudang' => $dtl->qty_terima_gudang !== null ? (float) $dtl->qty_terima_gudang : null,
+                        'selisih_qty'       => $dtl->selisih_qty !== null ? (float) $dtl->selisih_qty : null,
+                    ];
+                })->values()->all();
+
+                return [
+                    'produksi_id'     => $prod->produksi_id,
+                    'produksi_no'     => $prod->produksi_no,
+                    'produksi_url'    => route('produksi.show', $prod->produksi_id),
+                    'status_cd'       => $prod->status_cd ?? '-',
+                    'total_wip_qty'   => (float) ($prod->total_wip_qty ?? 0),
+                    'rendemen_persen' => (float) ($prod->rendemen_persen ?? 0),
+                    'batch_wip_no'    => $prod->batch_wip_no ?? '-',
+                    'details'         => $details,
+                ];
+            })->values()->all();
+
+            $packagingOutput = null;
+            if ($pakai->packaging) {
+                $pack = $pakai->packaging;
+                $packagingOutput = [
+                    'pack_id'           => $pack->pack_id,
+                    'pack_no'           => $pack->pack_no,
+                    'pack_url'          => route('produksi.packaging.show', $pack->pack_id),
+                    'status_cd'         => $pack->status_cd ?? '-',
+                    'barang_nm'         => $pack->barangJadi?->barang_nm ?? ($pakai->targetBarangJadi?->barang_nm ?? '-'),
+                    'barang_cd'         => $pack->barangJadi?->barang_cd ?? ($pakai->targetBarangJadi?->barang_cd ?? '-'),
+                    'target_karton_qty' => (float) ($pack->target_karton_qty ?? 0),
+                    'hasil_karton_qty'  => (float) ($pack->hasil_karton_qty ?? 0),
+                    'hasil_pack_qty'    => (float) ($pack->hasil_pack_qty ?? 0),
+                    'hasil_pcs_qty'     => (float) ($pack->hasil_pcs_qty ?? 0),
+                    'satuan_hasil'      => $pack->satuan_hasil ?? 'Karton',
+                    'batch_no'          => $pack->batch_no ?? '-',
+                    'verif_status'      => $pack->verif_status ?? 'PENDING',
+                    'qty_terima_gudang' => $pack->qty_terima_gudang !== null ? (float) $pack->qty_terima_gudang : null,
+                    'selisih_karton'    => $pack->selisih_karton !== null ? (float) $pack->selisih_karton : null,
+                ];
+            }
+
+            $totalOutputCount = collect($produksiOutputs)->sum(fn($p) => max(1, count($p['details']))) + ($packagingOutput ? 1 : 0);
 
             return response()->json([
                 'status' => 'success',
@@ -520,6 +578,11 @@ class PemakaianController extends Controller
                     'packaging_no'         => $pakai->packaging?->pack_no,
                     'packaging_url'        => $pakai->packaging ? route('produksi.packaging.show', $pakai->packaging->pack_id) : null,
                     'target_fg_label'      => $targetFgLabel,
+                    'output_audit'         => [
+                        'produksi_outputs'   => $produksiOutputs,
+                        'packaging_output'   => $packagingOutput,
+                        'total_output_count' => $totalOutputCount,
+                    ],
                     'gudang'               => [
                         'gudang_id' => $pakai->gudang?->gudang_id,
                         'gudang_nm' => $pakai->gudang?->gudang_nm ?? '-',

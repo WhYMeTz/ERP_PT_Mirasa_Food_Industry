@@ -174,7 +174,8 @@ function togglePakaiDetailMaximize() {
 }
 
 function switchPakaiPopupTab(tab) {
-    const target = tab === 'revisi' ? 'revisi' : 'items';
+    const allowed = ['items', 'revisi', 'output'];
+    const target = allowed.includes(tab) ? tab : 'items';
     const buttons = document.querySelectorAll('.pk-popup-tab-btn[data-popup-tab]');
     buttons.forEach((btn) => {
         const active = btn.getAttribute('data-popup-tab') === target;
@@ -184,8 +185,10 @@ function switchPakaiPopupTab(tab) {
 
     const paneItems = document.getElementById('pakaiPopupPaneItems');
     const paneRevisi = document.getElementById('pakaiPopupPaneRevisi');
+    const paneOutput = document.getElementById('pakaiPopupPaneOutput');
     if (paneItems) paneItems.classList.toggle('active', target === 'items');
     if (paneRevisi) paneRevisi.classList.toggle('active', target === 'revisi');
+    if (paneOutput) paneOutput.classList.toggle('active', target === 'output');
 }
 
 function renderPakaiRevisiLogs(logs) {
@@ -237,6 +240,202 @@ function renderPakaiRevisiLogs(logs) {
         `;
         tbody.appendChild(tr);
     });
+}
+
+function renderPakaiOutputAudit(outputAudit) {
+    const audit = outputAudit || {};
+    const produksiList = Array.isArray(audit.produksi_outputs) ? audit.produksi_outputs : [];
+    const packaging = audit.packaging_output || null;
+    const totalCount = parseInt(audit.total_output_count ?? 0, 10) || 0;
+
+    const countEl = document.getElementById('pakaiPopupTabCountOutput');
+    if (countEl) countEl.textContent = String(totalCount);
+
+    const emptyBox = document.getElementById('pakaiPopupOutputEmpty');
+    const container = document.getElementById('pakaiDetailOutputContainer');
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    if (produksiList.length === 0 && !packaging) {
+        if (emptyBox) emptyBox.style.display = 'block';
+        container.style.display = 'none';
+        return;
+    }
+
+    if (emptyBox) emptyBox.style.display = 'none';
+    container.style.display = 'flex';
+
+    const esc = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const fmtNum = (val, dec = 2) => {
+        const n = parseFloat(val || 0);
+        if (isNaN(n)) return '0';
+        const hasFrac = Math.abs(n % 1) > 0.0001;
+        return n.toLocaleString('id-ID', {
+            minimumFractionDigits: hasFrac ? dec : 0,
+            maximumFractionDigits: dec
+        });
+    };
+
+    const renderVerifPill = (status) => {
+        const st = String(status || 'PENDING').toUpperCase();
+        const isVerified = st === 'VERIFIED' || st === 'SESUAI' || st === 'DITERIMA';
+        const cls = isVerified ? 'pk-verif-pill is-verified' : 'pk-verif-pill is-pending';
+        return `<span class="${cls}">${esc(st)}</span>`;
+    };
+
+    produksiList.forEach((prod) => {
+        const details = Array.isArray(prod.details) ? prod.details : [];
+        const rowsHtml = details.length > 0
+            ? details.map((d) => {
+                const qtyKg = fmtNum(d.qty_kg, 2);
+                const qtyHasil = d.qty_hasil && parseFloat(d.qty_hasil) > 0 && String(d.satuan_cd || '').toUpperCase() !== 'KG'
+                    ? `<div class="pk-output-sub">${fmtNum(d.qty_hasil, 2)} ${esc(d.satuan_cd || '')}</div>`
+                    : '';
+                const terimaText = d.qty_terima_gudang !== null && d.qty_terima_gudang !== undefined
+                    ? `${fmtNum(d.qty_terima_gudang, 2)} Kg`
+                    : '-';
+                const selisihVal = d.selisih_qty !== null && d.selisih_qty !== undefined ? parseFloat(d.selisih_qty) : null;
+                const selisihText = selisihVal !== null
+                    ? `${selisihVal > 0 ? '+' : ''}${fmtNum(selisihVal, 2)} Kg`
+                    : '-';
+                const selisihCls = selisihVal !== null && Math.abs(selisihVal) > 0.0001 ? 'pk-selisih-warn' : '';
+
+                return `
+                    <tr>
+                        <td>
+                            <div class="pk-output-item-name">${esc(d.barang_nm || '-')}</div>
+                            <div class="pk-output-sub">
+                                <span class="pk-code-mono">${esc(d.barang_cd || '-')}</span>
+                                ${d.kategori_output && d.kategori_output !== '-' ? `<span>&bull; ${esc(d.kategori_output)}</span>` : ''}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="pk-output-batch">${esc(d.batch_no || '-')}</div>
+                            <div class="pk-output-sub">Grade ${esc(d.grade_cd || '-')}</div>
+                        </td>
+                        <td class="col-right">
+                            <div class="pk-output-qty">${qtyKg} Kg</div>
+                            ${qtyHasil}
+                        </td>
+                        <td>
+                            <div class="pk-output-verif-cell">
+                                ${renderVerifPill(d.verif_status)}
+                                <div class="pk-output-sub">Terima: <strong>${terimaText}</strong></div>
+                                <div class="pk-output-sub ${selisihCls}">Selisih: <strong>${selisihText}</strong></div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('')
+            : `<tr><td colspan="4" class="pk-output-empty-row">Belum ada rincian output item pada tiket produksi ini.</td></tr>`;
+
+        const card = document.createElement('div');
+        card.className = 'pk-popup-output-card';
+        card.innerHTML = `
+            <div class="pk-popup-output-head">
+                <div class="pk-popup-output-title-group">
+                    <span class="pk-output-type-badge">WIP</span>
+                    <a href="${esc(prod.produksi_url || '#')}" class="pk-trace-link pk-code-mono">${esc(prod.produksi_no || '-')}</a>
+                    <span class="pk-output-status-chip">${esc(prod.status_cd || '-')}</span>
+                </div>
+                <a href="${esc(prod.produksi_url || '#')}" class="pk-ledger-link">Buka Produksi &rarr;</a>
+            </div>
+            <div class="pk-popup-output-stats">
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Total WIP</span>
+                    <strong class="pk-output-stat-val">${fmtNum(prod.total_wip_qty, 2)} Kg</strong>
+                </div>
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Rendemen</span>
+                    <strong class="pk-output-stat-val">${fmtNum(prod.rendemen_persen, 2)}%</strong>
+                </div>
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Batch WIP</span>
+                    <strong class="pk-output-stat-val pk-code-mono">${esc(prod.batch_wip_no || '-')}</strong>
+                </div>
+            </div>
+            <table class="mac-po-table pk-popup-output-table">
+                <thead>
+                    <tr>
+                        <th>Produk / Varian</th>
+                        <th>Batch &amp; Grade</th>
+                        <th class="col-right">Qty Output</th>
+                        <th>Verifikasi Gudang</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                </tbody>
+            </table>
+        `;
+        container.appendChild(card);
+    });
+
+    if (packaging) {
+        const terimaKarton = packaging.qty_terima_gudang !== null && packaging.qty_terima_gudang !== undefined
+            ? `${fmtNum(packaging.qty_terima_gudang, 2)} ${esc(packaging.satuan_hasil || 'Karton')}`
+            : '-';
+        const selisihKartonVal = packaging.selisih_karton !== null && packaging.selisih_karton !== undefined
+            ? parseFloat(packaging.selisih_karton)
+            : null;
+        const selisihKartonText = selisihKartonVal !== null
+            ? `${selisihKartonVal > 0 ? '+' : ''}${fmtNum(selisihKartonVal, 2)} ${esc(packaging.satuan_hasil || 'Karton')}`
+            : '-';
+        const selisihCls = selisihKartonVal !== null && Math.abs(selisihKartonVal) > 0.0001 ? 'pk-selisih-warn' : '';
+
+        const packCard = document.createElement('div');
+        packCard.className = 'pk-popup-output-card';
+        packCard.innerHTML = `
+            <div class="pk-popup-output-head">
+                <div class="pk-popup-output-title-group">
+                    <span class="pk-output-type-badge is-fg">FG</span>
+                    <a href="${esc(packaging.pack_url || '#')}" class="pk-trace-link pk-code-mono">${esc(packaging.pack_no || '-')}</a>
+                    <span class="pk-output-status-chip">${esc(packaging.status_cd || '-')}</span>
+                </div>
+                <a href="${esc(packaging.pack_url || '#')}" class="pk-ledger-link">Buka Packaging &rarr;</a>
+            </div>
+            <div class="pk-popup-output-stats pk-output-stats-4">
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Produk FG</span>
+                    <strong class="pk-output-stat-val">${esc(packaging.barang_nm || '-')}</strong>
+                    <span class="pk-output-sub pk-code-mono">${esc(packaging.barang_cd || '-')}</span>
+                </div>
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Target vs Hasil</span>
+                    <strong class="pk-output-stat-val">${fmtNum(packaging.target_karton_qty, 2)} / ${fmtNum(packaging.hasil_karton_qty, 2)} ${esc(packaging.satuan_hasil || 'Karton')}</strong>
+                </div>
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Pack / Pcs</span>
+                    <strong class="pk-output-stat-val">${fmtNum(packaging.hasil_pack_qty, 0)} Pack / ${fmtNum(packaging.hasil_pcs_qty, 0)} Pcs</strong>
+                </div>
+                <div class="pk-output-stat">
+                    <span class="pk-output-stat-label">Batch Output</span>
+                    <strong class="pk-output-stat-val pk-code-mono">${esc(packaging.batch_no || '-')}</strong>
+                </div>
+            </div>
+            <div class="pk-popup-output-verif-bar">
+                <div class="pk-output-verif-item">
+                    <span class="pk-output-stat-label">Verifikasi Gudang:</span>
+                    ${renderVerifPill(packaging.verif_status)}
+                </div>
+                <div class="pk-output-verif-item">
+                    <span class="pk-output-stat-label">Diterima Gudang:</span>
+                    <strong>${terimaKarton}</strong>
+                </div>
+                <div class="pk-output-verif-item ${selisihCls}">
+                    <span class="pk-output-stat-label">Selisih Karton:</span>
+                    <strong>${selisihKartonText}</strong>
+                </div>
+            </div>
+        `;
+        container.appendChild(packCard);
+    }
 }
 
 function renderPakaiDetail(pakai) {
@@ -531,6 +730,7 @@ function renderPakaiDetail(pakai) {
     if (elTabItemsCount) elTabItemsCount.textContent = String(items.length);
 
     renderPakaiRevisiLogs(pakai.revisi_logs || []);
+    renderPakaiOutputAudit(pakai.output_audit || null);
 }
 
 // =========================================================================

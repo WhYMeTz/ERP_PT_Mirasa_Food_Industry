@@ -20,7 +20,7 @@
         $relatedDocs[] = [
             'jenis'  => 'Tiket Produksi',
             'no'     => $pakai->produksi->produksi_no,
-            'status' => $pakai->produksi->status_st ?? '-',
+            'status' => $pakai->produksi->status_cd ?? '-',
             'url'    => route('produksi.show', $pakai->produksi->produksi_id),
             'btn'    => 'Lihat Produksi',
         ];
@@ -29,7 +29,7 @@
         $relatedDocs[] = [
             'jenis'  => 'Produksi Terkait',
             'no'     => $pakai->produksiTerkait->produksi_no,
-            'status' => $pakai->produksiTerkait->status_st ?? '-',
+            'status' => $pakai->produksiTerkait->status_cd ?? '-',
             'url'    => route('produksi.show', $pakai->produksiTerkait->produksi_id),
             'btn'    => 'Lihat Produksi',
         ];
@@ -38,12 +38,17 @@
         $relatedDocs[] = [
             'jenis'  => 'Tiket Packaging',
             'no'     => $pakai->packaging->pack_no,
-            'status' => $pakai->packaging->status_st ?? '-',
+            'status' => $pakai->packaging->status_cd ?? '-',
             'url'    => route('produksi.packaging.show', $pakai->packaging->pack_id),
             'btn'    => 'Lihat Packaging',
         ];
     }
     $relatedDocsCount = count($relatedDocs);
+    $produksiOutputDocs = collect([$pakai->produksi, $pakai->produksiTerkait])
+        ->filter()
+        ->unique('produksi_id')
+        ->values();
+    $packagingOutputDoc = $pakai->packaging;
     $formatQty = static function ($qty): string {
         $val = (float) $qty;
         return fmod($val, 1.0) === 0.0
@@ -524,6 +529,181 @@
                                 </tbody>
                             </table>
                         </div>
+
+                        @if($produksiOutputDocs->isNotEmpty() || $packagingOutputDoc)
+                            <div class="pk-output-audit-section">
+                                <div class="pk-output-audit-heading">
+                                    <h4>Audit Hasil Output Fisik &amp; Verifikasi Gudang</h4>
+                                    <span class="pk-badge pk-badge-neutral">Tanpa Nilai HPP</span>
+                                </div>
+
+                                @foreach($produksiOutputDocs as $prodDoc)
+                                    @php
+                                        $prodDetails = $prodDoc->details ?? collect();
+                                    @endphp
+                                    <div class="pk-output-audit-card">
+                                        <div class="pk-output-audit-card-head">
+                                            <div class="pk-output-audit-title-group">
+                                                <span class="pk-output-type-pill">WIP</span>
+                                                <a href="{{ route('produksi.show', $prodDoc->produksi_id) }}" class="pk-link-code text-mono">{{ $prodDoc->produksi_no }}</a>
+                                                <span class="pk-badge pk-badge-neutral">{{ $prodDoc->status_cd ?? '-' }}</span>
+                                            </div>
+                                            <a href="{{ route('produksi.show', $prodDoc->produksi_id) }}" class="btn-table-sm">
+                                                <span>Buka Produksi</span>
+                                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                            </a>
+                                        </div>
+
+                                        <div class="pk-output-summary-grid">
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Total WIP Kg</span>
+                                                <strong class="pk-output-summary-val tabular-nums">{{ $formatQty($prodDoc->total_wip_qty ?? 0) }} Kg</strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Rendemen %</span>
+                                                <strong class="pk-output-summary-val tabular-nums">{{ number_format((float) ($prodDoc->rendemen_persen ?? 0), 2, ',', '.') }}%</strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Batch WIP</span>
+                                                <strong class="pk-output-summary-val text-mono">{{ $prodDoc->batch_wip_no ?? '-' }}</strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Status</span>
+                                                <strong class="pk-output-summary-val">{{ $prodDoc->status_cd ?? '-' }}</strong>
+                                            </div>
+                                        </div>
+
+                                        <div class="pk-table-responsive">
+                                            <table class="pk-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Produk / Varian</th>
+                                                        <th>Batch &amp; Grade</th>
+                                                        <th class="col-right">Qty Output</th>
+                                                        <th>Verifikasi Gudang</th>
+                                                        <th class="col-right">Diterima Gudang</th>
+                                                        <th class="col-right">Selisih</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse($prodDetails as $dtl)
+                                                        @php
+                                                            $verifStatus = strtoupper((string) ($dtl->verif_status ?? 'PENDING'));
+                                                            $isVerif = in_array($verifStatus, ['VERIFIED', 'SESUAI', 'DITERIMA'], true);
+                                                            $selisihQty = $dtl->selisih_qty !== null ? (float) $dtl->selisih_qty : null;
+                                                        @endphp
+                                                        <tr>
+                                                            <td>
+                                                                <strong style="color: #0f172a; display: block;">{{ $dtl->barang?->barang_nm ?? '-' }}</strong>
+                                                                <span class="text-mono" style="font-size: 0.725rem; color: #64748b;">
+                                                                    {{ $dtl->barang?->barang_cd ?? '-' }}
+                                                                    @if(!empty($dtl->kategori_output))
+                                                                        &bull; {{ $dtl->kategori_output }}
+                                                                    @endif
+                                                                </span>
+                                                            </td>
+                                                            <td>
+                                                                <span class="text-mono" style="font-weight: 600; color: #0f172a; display: block;">{{ $dtl->batch_no ?? '-' }}</span>
+                                                                <span style="font-size: 0.725rem; color: #64748b;">Grade {{ $dtl->grade_cd ?? '-' }}</span>
+                                                            </td>
+                                                            <td class="col-right tabular-nums">
+                                                                <strong style="color: #0f172a;">{{ $formatQty($dtl->qty_kg ?? 0) }} Kg</strong>
+                                                                @if((float) ($dtl->qty_hasil ?? 0) > 0 && strtoupper((string) ($dtl->satuan_cd ?? '')) !== 'KG')
+                                                                    <span style="display: block; font-size: 0.725rem; color: #64748b;">{{ $formatQty($dtl->qty_hasil) }} {{ $dtl->satuan_cd }}</span>
+                                                                @endif
+                                                            </td>
+                                                            <td>
+                                                                <span class="pk-verif-badge {{ $isVerif ? 'is-verified' : 'is-pending' }}">{{ $verifStatus }}</span>
+                                                            </td>
+                                                            <td class="col-right tabular-nums">
+                                                                {{ $dtl->qty_terima_gudang !== null ? $formatQty($dtl->qty_terima_gudang) . ' Kg' : '-' }}
+                                                            </td>
+                                                            <td class="col-right tabular-nums {{ $selisihQty !== null && abs($selisihQty) > 0.0001 ? 'pk-selisih-highlight' : '' }}">
+                                                                @if($selisihQty !== null)
+                                                                    {{ $selisihQty > 0 ? '+' : '' }}{{ $formatQty($selisihQty) }} Kg
+                                                                @else
+                                                                    -
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @empty
+                                                        <tr>
+                                                            <td colspan="6" style="text-align: center; color: #64748b; padding: 1.25rem;">
+                                                                Belum ada rincian output item pada tiket produksi ini.
+                                                            </td>
+                                                        </tr>
+                                                    @endforelse
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                @endforeach
+
+                                @if($packagingOutputDoc)
+                                    @php
+                                        $packVerifStatus = strtoupper((string) ($packagingOutputDoc->verif_status ?? 'PENDING'));
+                                        $isPackVerif = in_array($packVerifStatus, ['VERIFIED', 'SESUAI', 'DITERIMA'], true);
+                                        $packSelisih = $packagingOutputDoc->selisih_karton !== null ? (float) $packagingOutputDoc->selisih_karton : null;
+                                        $packSatuan = $packagingOutputDoc->satuan_hasil ?? 'Karton';
+                                    @endphp
+                                    <div class="pk-output-audit-card">
+                                        <div class="pk-output-audit-card-head">
+                                            <div class="pk-output-audit-title-group">
+                                                <span class="pk-output-type-pill is-fg">FG</span>
+                                                <a href="{{ route('produksi.packaging.show', $packagingOutputDoc->pack_id) }}" class="pk-link-code text-mono">{{ $packagingOutputDoc->pack_no }}</a>
+                                                <span class="pk-badge pk-badge-neutral">{{ $packagingOutputDoc->status_cd ?? '-' }}</span>
+                                            </div>
+                                            <a href="{{ route('produksi.packaging.show', $packagingOutputDoc->pack_id) }}" class="btn-table-sm">
+                                                <span>Buka Packaging</span>
+                                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                            </a>
+                                        </div>
+
+                                        <div class="pk-output-summary-grid pk-output-summary-grid-pack">
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Produk FG</span>
+                                                <strong class="pk-output-summary-val">{{ $packagingOutputDoc->barangJadi?->barang_nm ?? ($pakai->targetBarangJadi?->barang_nm ?? '-') }}</strong>
+                                                <span class="text-mono" style="font-size: 0.725rem; color: #64748b;">{{ $packagingOutputDoc->barangJadi?->barang_cd ?? ($pakai->targetBarangJadi?->barang_cd ?? '-') }}</span>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Target vs Hasil Karton</span>
+                                                <strong class="pk-output-summary-val tabular-nums">{{ $formatQty($packagingOutputDoc->target_karton_qty ?? 0) }} / {{ $formatQty($packagingOutputDoc->hasil_karton_qty ?? 0) }} {{ $packSatuan }}</strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Pack / Pcs</span>
+                                                <strong class="pk-output-summary-val tabular-nums">{{ $formatQty($packagingOutputDoc->hasil_pack_qty ?? 0) }} Pack / {{ $formatQty($packagingOutputDoc->hasil_pcs_qty ?? 0) }} Pcs</strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Batch Output</span>
+                                                <strong class="pk-output-summary-val text-mono">{{ $packagingOutputDoc->batch_no ?? '-' }}</strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Verifikasi Gudang</span>
+                                                <div>
+                                                    <span class="pk-verif-badge {{ $isPackVerif ? 'is-verified' : 'is-pending' }}">{{ $packVerifStatus }}</span>
+                                                </div>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Diterima Gudang</span>
+                                                <strong class="pk-output-summary-val tabular-nums">
+                                                    {{ $packagingOutputDoc->qty_terima_gudang !== null ? $formatQty($packagingOutputDoc->qty_terima_gudang) . ' ' . $packSatuan : '-' }}
+                                                </strong>
+                                            </div>
+                                            <div class="pk-output-summary-item">
+                                                <span class="pk-output-summary-label">Selisih Karton</span>
+                                                <strong class="pk-output-summary-val tabular-nums {{ $packSelisih !== null && abs($packSelisih) > 0.0001 ? 'pk-selisih-highlight' : '' }}">
+                                                    @if($packSelisih !== null)
+                                                        {{ $packSelisih > 0 ? '+' : '' }}{{ $formatQty($packSelisih) }} {{ $packSatuan }}
+                                                    @else
+                                                        -
+                                                    @endif
+                                                </strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
                     @else
                         <div class="pk-empty-compact">
                             <div class="pk-empty-icon">

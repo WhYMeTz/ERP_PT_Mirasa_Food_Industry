@@ -2808,6 +2808,8 @@ class PackagingService
                 'hasil_karton' => $hasilKartonStr,
                 'hasil_pcs'    => $hasilPcsStr,
                 'batch_no'     => $batchNo,
+                'no_pack'      => (string) ($header->pack_no ?? '-'),
+                'no_spk'       => (string) ($header->pack_no ?? '-'),
             ]
         );
 

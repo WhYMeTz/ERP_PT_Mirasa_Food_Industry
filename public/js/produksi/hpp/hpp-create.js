@@ -71,41 +71,50 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    initConfirmJurnalHppWipModal();
+
     const formHpp = document.getElementById('formHppProduksi');
     if (formHpp) {
         formHpp.addEventListener('submit', function (e) {
+            if (isHppWipSubmitting) {
+                e.preventDefault();
+                return;
+            }
+            if (isHppWipConfirmed) {
+                return;
+            }
+
+            e.preventDefault();
+
             const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
             const totalBiaya = getParsedTotalBiaya();
-            if (rows.length === 0 || totalBiaya <= 0) return;
+            let autoBalanceInfo = null;
 
-            let totalAlokasi = 0;
-            let hasUtamaRow = false;
-            rows.forEach(tr => {
-                const qty = parseFloat(tr.getAttribute('data-qty-kg')) || 0;
-                const outId = tr.getAttribute('data-output-id');
-                const hpp = parseFloat(document.getElementById(`input_hpp_${outId}`)?.value) || 0;
-                totalAlokasi += (qty * hpp);
-                if (tr.getAttribute('data-is-kw2') !== '1') {
-                    hasUtamaRow = true;
-                }
-            });
+            if (rows.length > 0 && totalBiaya > 0) {
+                let totalAlokasi = 0;
+                let hasUtamaRow = false;
+                rows.forEach(tr => {
+                    const qty = parseFloat(tr.getAttribute('data-qty-kg')) || 0;
+                    const outId = tr.getAttribute('data-output-id');
+                    const hpp = parseFloat(document.getElementById(`input_hpp_${outId}`)?.value) || 0;
+                    totalAlokasi += (qty * hpp);
+                    if (tr.getAttribute('data-is-kw2') !== '1') {
+                        hasUtamaRow = true;
+                    }
+                });
 
-            const selisih = Math.round(totalAlokasi - totalBiaya);
-            if (Math.abs(selisih) > 150) {
-                const ok = window.confirm(
-                    `Total alokasi HPP produk WIP (Rp ${formatRp(Math.round(totalAlokasi))}) belum seimbang dengan Total Biaya Produksi (Rp ${formatRp(Math.round(totalBiaya))}, selisih Rp ${formatRp(Math.abs(selisih))}).\n\n` +
-                    `Klik OK untuk menyeimbangkan sisa biaya secara otomatis sebelum menyimpan, atau Cancel untuk memeriksa kembali.`
-                );
-                if (!ok) {
-                    e.preventDefault();
-                    return;
-                }
-                if (hasUtamaRow) {
-                    applyMetodePakaiSisa(true);
-                } else {
-                    resetModeBagiRata(true);
+                const selisih = Math.round(totalAlokasi - totalBiaya);
+                if (Math.abs(selisih) > 150) {
+                    autoBalanceInfo = {
+                        totalAlokasi: Math.round(totalAlokasi),
+                        totalBiaya: Math.round(totalBiaya),
+                        selisih: Math.abs(selisih),
+                        hasUtamaRow
+                    };
                 }
             }
+
+            openConfirmJurnalHppWipModal(autoBalanceInfo);
         });
     }
 });
@@ -2526,4 +2535,237 @@ function saveNewTarifCngStandar() {
             alertBox.textContent = 'Terjadi kesalahan sistem: ' + err.message;
         }
     });
+}
+
+let isHppWipConfirmed = false;
+let isHppWipSubmitting = false;
+let pendingHppWipAutoBalance = null;
+
+function escapeHtmlHppModal(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatRpModal(num) {
+    const val = Math.round(parseFloat(num) || 0);
+    return 'Rp ' + val.toLocaleString('id-ID');
+}
+
+function initConfirmJurnalHppWipModal() {
+    const modal = document.getElementById('modalConfirmJurnalHppWip');
+    const btnClose = document.getElementById('btnCloseModalHppWip');
+    const btnCancel = document.getElementById('btnCancelModalHppWip');
+    const btnConfirm = document.getElementById('btnConfirmModalHppWip');
+
+    if (!modal) return;
+
+    if (btnClose) btnClose.addEventListener('click', closeConfirmJurnalHppWipModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeConfirmJurnalHppWipModal);
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal && !isHppWipSubmitting) {
+            closeConfirmJurnalHppWipModal();
+        }
+    });
+
+    if (btnConfirm) {
+        btnConfirm.addEventListener('click', function () {
+            if (isHppWipSubmitting) return;
+            isHppWipSubmitting = true;
+            btnConfirm.disabled = true;
+            if (btnCancel) btnCancel.disabled = true;
+            if (btnClose) btnClose.disabled = true;
+            btnConfirm.innerHTML = '<span>Menyimpan...</span>';
+
+            if (pendingHppWipAutoBalance) {
+                if (pendingHppWipAutoBalance.hasUtamaRow) {
+                    applyMetodePakaiSisa(true);
+                } else {
+                    resetModeBagiRata(true);
+                }
+            }
+
+            isHppWipConfirmed = true;
+            const formHpp = document.getElementById('formHppProduksi');
+            if (formHpp) {
+                formHpp.submit();
+            }
+        });
+    }
+}
+
+function closeConfirmJurnalHppWipModal() {
+    if (isHppWipSubmitting) return;
+    const modal = document.getElementById('modalConfirmJurnalHppWip');
+    if (modal) modal.style.display = 'none';
+}
+
+function openConfirmJurnalHppWipModal(autoBalanceInfo) {
+    const modal = document.getElementById('modalConfirmJurnalHppWip');
+    if (!modal) return;
+
+    pendingHppWipAutoBalance = autoBalanceInfo || null;
+
+    const singkong = Math.round((parseFloat(document.getElementById('singkong_nilai')?.value) || 0) * 100) / 100;
+    const minyak = parseFloat(document.getElementById('minyak_nilai')?.value) || 0;
+    const bumbu = parseFloat(document.getElementById('bumbu_nilai')?.value) || 0;
+    const kemasan = (parseFloat(document.getElementById('karton_baru_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('karton_bekas_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('plastik_hd_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('lakban_besar_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('lakban_kecil_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('tali_rafia_nilai')?.value) || 0);
+    const penolong = Math.round((minyak + bumbu + kemasan) * 100) / 100;
+    const cng = Math.round((parseFloat(document.getElementById('cng_nilai')?.value) || 0) * 100) / 100;
+    const tk = Math.round((parseFloat(document.getElementById('tk_total_nilai')?.value) || 0) * 100) / 100;
+
+    const totalBiayaJurnal = Math.round((singkong + penolong + cng + tk) * 100) / 100;
+
+    const produksiNo = currentProduksiData?.produksi_no || document.getElementById('pvProduksiNo')?.textContent || '-';
+    const tanggal = currentProduksiData?.produksi_tgl_fmt || document.getElementById('pvTgl')?.textContent || '-';
+    const entitasCd = currentProduksiData?.entitas_cd || currentProduksiData?.lokasi_pabrik || 'MFI';
+    const totalWipKg = parseFloat(currentProduksiData?.total_wip_qty || 0) || 0;
+    const totalKgStr = totalWipKg.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const spkCount = currentProduksiData?.dokumen_count || 1;
+    const spkListStr = (Array.isArray(currentProduksiData?.dokumen_list) && currentProduksiData.dokumen_list.length > 0)
+        ? currentProduksiData.dokumen_list.map(d => d.produksi_no).filter(Boolean).join(', ')
+        : produksiNo;
+    const shiftListStr = (Array.isArray(currentProduksiData?.dokumen_list) && currentProduksiData.dokumen_list.length > 0)
+        ? [...new Set(currentProduksiData.dokumen_list.map(d => d.shift_cd).filter(Boolean))].join(', ') || '-'
+        : (currentProduksiData?.shift_cd || '-');
+    const liniListStr = (Array.isArray(currentProduksiData?.dokumen_list) && currentProduksiData.dokumen_list.length > 0)
+        ? [...new Set(currentProduksiData.dokumen_list.map(d => d.lini_produksi).filter(Boolean))].join(', ') || 'Produksi WIP'
+        : (currentProduksiData?.lini_produksi || 'Produksi WIP');
+    const tplKet = (window.appConfig && window.appConfig.jurnalTemplateKet)
+        || 'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]';
+    const replacements = {
+        tgl: tanggal,
+        shift: shiftListStr,
+        total_kg: totalKgStr,
+        lini: liniListStr,
+        entitas: entitasCd,
+        jml_spk: String(spkCount),
+        no_spk: spkListStr
+    };
+    let keteranganJurnal = tplKet;
+    Object.entries(replacements).forEach(([k, v]) => {
+        keteranganJurnal = keteranganJurnal.replaceAll(`{${k}}`, v);
+    });
+
+    const elNo = document.getElementById('modalWipProduksiNo');
+    const elTgl = document.getElementById('modalWipTanggal');
+    const elTotal = document.getElementById('modalWipTotalBiaya');
+    const elKetJurnal = document.getElementById('modalWipKeteranganJurnal');
+    if (elNo) elNo.textContent = produksiNo;
+    if (elTgl) elTgl.textContent = tanggal;
+    if (elTotal) elTotal.textContent = formatRpModal(totalBiayaJurnal);
+    if (elKetJurnal) elKetJurnal.textContent = keteranganJurnal;
+
+    const warnBox = document.getElementById('modalWipAutoBalanceWarning');
+    if (warnBox) {
+        if (autoBalanceInfo) {
+            warnBox.textContent = `Perhatian: Total alokasi HPP WIP (${formatRpModal(autoBalanceInfo.totalAlokasi)}) belum seimbang dengan Total Biaya Produksi (${formatRpModal(autoBalanceInfo.totalBiaya)}, selisih ${formatRpModal(autoBalanceInfo.selisih)}). Jika Anda melanjutkan, sistem akan menyeimbangkan sisa biaya secara otomatis sebelum menyimpan.`;
+            warnBox.style.display = 'block';
+        } else {
+            warnBox.style.display = 'none';
+            warnBox.textContent = '';
+        }
+    }
+
+    const coaMap = window.hppJurnalCoaMap || (window.appConfig && window.appConfig.jurnalCoaMap) || {};
+    const getCoa = (key, fallbackKode) => {
+        const item = coaMap[key] || {};
+        return {
+            kode: item.kode || fallbackKode,
+            nama: item.nama || fallbackKode
+        };
+    };
+
+    const entries = [];
+    if (totalBiayaJurnal > 0) {
+        const cWip = getCoa('HPP_WIP_AKUN_WIP', '1151');
+        entries.push({ kode: cWip.kode, nama: cWip.nama, keterangan: keteranganJurnal, debet: totalBiayaJurnal, kredit: 0 });
+    }
+    if (singkong > 0) {
+        const cBahan = getCoa('HPP_WIP_AKUN_BAHAN', '1150');
+        entries.push({ kode: cBahan.kode, nama: cBahan.nama, keterangan: keteranganJurnal, debet: 0, kredit: singkong });
+    }
+    if (penolong > 0) {
+        const cPenolong = getCoa('HPP_WIP_AKUN_PENOLONG', '1150');
+        entries.push({ kode: cPenolong.kode, nama: cPenolong.nama, keterangan: keteranganJurnal, debet: 0, kredit: penolong });
+    }
+    if (cng > 0) {
+        const cGas = getCoa('HPP_WIP_AKUN_GAS', '2100');
+        entries.push({ kode: cGas.kode, nama: cGas.nama, keterangan: keteranganJurnal, debet: 0, kredit: cng });
+    }
+    if (tk > 0) {
+        const cTk = getCoa('HPP_WIP_AKUN_TENAGA_KERJA', '2102');
+        entries.push({ kode: cTk.kode, nama: cTk.nama, keterangan: keteranganJurnal, debet: 0, kredit: tk });
+    }
+
+    const tbody = document.getElementById('modalWipJurnalBody');
+    let totalDebet = 0;
+    let totalKredit = 0;
+
+    if (tbody) {
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1rem;">Belum ada komponen biaya produksi bernilai lebih dari Rp 0.</td></tr>';
+        } else {
+            tbody.innerHTML = entries.map(row => {
+                totalDebet += row.debet;
+                totalKredit += row.kredit;
+                return `
+                    <tr>
+                        <td class="hpp-modal-coa-code">${escapeHtmlHppModal(row.kode)}</td>
+                        <td>${escapeHtmlHppModal(row.nama)}</td>
+                        <td class="hpp-modal-ket-cell">${escapeHtmlHppModal(row.keterangan)}</td>
+                        <td class="text-right">${row.debet > 0 ? escapeHtmlHppModal(formatRpModal(row.debet)) : '-'}</td>
+                        <td class="text-right">${row.kredit > 0 ? escapeHtmlHppModal(formatRpModal(row.kredit)) : '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const elDebet = document.getElementById('modalWipTotalDebet');
+    const elKredit = document.getElementById('modalWipTotalKredit');
+    const elBadge = document.getElementById('modalWipBalanceBadge');
+    if (elDebet) elDebet.textContent = formatRpModal(totalDebet);
+    if (elKredit) elKredit.textContent = formatRpModal(totalKredit);
+    if (elBadge) {
+        const isBalanced = Math.abs(totalDebet - totalKredit) < 0.01;
+        elBadge.textContent = isBalanced ? 'Balanced' : 'Unbalanced';
+        elBadge.classList.toggle('is-unbalanced', !isBalanced);
+    }
+
+    const notes = [];
+    const overheadNilai = currentProduksiData ? (parseFloat(currentProduksiData.total_overhead_nilai) || 0) : 0;
+    if (overheadNilai > 0) {
+        notes.push(`Komponen overhead produksi sebesar ${formatRpModal(overheadNilai)} tercatat pada alokasi HPP fisik sesuai ProduksiService::saveHppCalculation().`);
+    }
+    if (currentProduksiData && currentProduksiData.is_konsolidasi_harian) {
+        notes.push('Dokumen ini merupakan konsolidasi harian. Jurnal HPP_WIP akan digabung dalam satu jurnal harian per tanggal dan entitas pabrik.');
+    }
+    const catatanHpp = (document.getElementById('catatan_hpp')?.value || '').trim();
+    if (catatanHpp !== '') {
+        notes.push(`Catatan dokumen: ${catatanHpp}`);
+    }
+
+    const notesBox = document.getElementById('modalWipNotesBox');
+    const notesList = document.getElementById('modalWipNotesList');
+    if (notesBox && notesList) {
+        if (notes.length > 0) {
+            notesList.innerHTML = notes.map(n => `<li>${escapeHtmlHppModal(n)}</li>`).join('');
+            notesBox.style.display = 'block';
+        } else {
+            notesList.innerHTML = '';
+            notesBox.style.display = 'none';
+        }
+    }
+
+    modal.style.display = 'flex';
 }

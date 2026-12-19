@@ -5677,8 +5677,22 @@ class ProduksiService
         $totalKgStr = number_format($totalWipFinalKg, 2, ',', '.');
         $spkListStr = $finalizedDocs->pluck('produksi_no')->implode(', ');
         $spkCount = $finalizedDocs->count();
+        $shiftListStr = $finalizedDocs->pluck('shift_cd')->filter()->unique()->implode(', ') ?: '-';
+        $liniListStr = $finalizedDocs->pluck('lini_produksi')->filter()->unique()->implode(', ') ?: 'Produksi WIP';
 
-        $keteranganJurnal = "Biaya Produksi & HPP WIP {$entitasCd} ({$tglFormat}) - {$spkCount} SPK ({$totalKgStr} kg WIP) [{$spkListStr}]";
+        $keteranganJurnal = $this->pengaturanJurnalService->renderTemplate(
+            'HPP_WIP_TEMPLATE_KET',
+            'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]',
+            [
+                'tgl'      => $tglFormat,
+                'shift'    => $shiftListStr,
+                'total_kg' => $totalKgStr,
+                'lini'     => $liniListStr,
+                'entitas'  => $entitasCd,
+                'jml_spk'  => (string) $spkCount,
+                'no_spk'   => $spkListStr,
+            ]
+        );
 
         $akunWip = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_WIP', '1151');
         $akunBahanBaku = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_BAHAN', '1150');

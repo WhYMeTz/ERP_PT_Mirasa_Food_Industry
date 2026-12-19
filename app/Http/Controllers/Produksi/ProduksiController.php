@@ -13,11 +13,13 @@ use App\Models\Gudang\DatPakaiHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\Produksi\DatKursHarian;
 use App\Models\Produksi\DatProduksiHdr;
+use App\Models\Keuangan\MstCoa;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstLiniProduksi;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\StokService;
+use App\Services\Keuangan\PengaturanJurnalService;
 use App\Services\Produksi\ProduksiService;
 use App\Services\Produksi\TarifProduksiService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -36,7 +38,8 @@ class ProduksiController extends Controller
         protected ProduksiService $produksiService,
         protected CodeGeneratorService $codeGenerator,
         protected StokService $stokService,
-        protected TarifProduksiService $tarifService
+        protected TarifProduksiService $tarifService,
+        protected PengaturanJurnalService $pengaturanJurnalService
     ) {}
 
     /**
@@ -457,6 +460,33 @@ class ProduksiController extends Controller
                 })->values()->toArray();
         }
 
+        $jurnalCoaKeys = [
+            'HPP_WIP_AKUN_WIP'          => '1151',
+            'HPP_WIP_AKUN_BAHAN'        => '1150',
+            'HPP_WIP_AKUN_PENOLONG'     => '1150',
+            'HPP_WIP_AKUN_GAS'          => '2100',
+            'HPP_WIP_AKUN_TENAGA_KERJA' => '2102',
+        ];
+        $jurnalCoaCodes = [];
+        foreach ($jurnalCoaKeys as $key => $defaultKode) {
+            $jurnalCoaCodes[$key] = $this->pengaturanJurnalService->getCoaKode($key, $defaultKode);
+        }
+        $coaNamaMap = MstCoa::where('deleted_st', false)
+            ->whereIn('kode_akun', array_values($jurnalCoaCodes))
+            ->pluck('nama_akun', 'kode_akun');
+        $jurnalCoaMap = [];
+        foreach ($jurnalCoaCodes as $key => $kode) {
+            $jurnalCoaMap[$key] = [
+                'kode' => $kode,
+                'nama' => $coaNamaMap[$kode] ?? $kode,
+            ];
+        }
+
+        $jurnalTemplateKet = $this->pengaturanJurnalService->getTemplate(
+            'HPP_WIP_TEMPLATE_KET',
+            'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]'
+        );
+
         return view('produksi.hpp.create', compact(
             'harianList',
             'produksiList',
@@ -470,7 +500,9 @@ class ProduksiController extends Controller
             'defaultCngTarif',
             'latestKursDate',
             'kursKeteranganAcuan',
-            'isKursExactDate'
+            'isKursExactDate',
+            'jurnalCoaMap',
+            'jurnalTemplateKet'
         ));
     }
 

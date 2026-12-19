@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Produksi;
 
 use App\Exports\Produksi\RekapHppPackagingExport;
 use App\Http\Controllers\Controller;
+use App\Models\Keuangan\MstCoa;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
+use App\Services\Keuangan\PengaturanJurnalService;
 use App\Services\Produksi\PackagingService;
 use App\Services\Produksi\TarifKemasanService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -25,7 +27,8 @@ class PackagingController extends Controller
     public function __construct(
         protected PackagingService $packagingService,
         protected \App\Services\Produksi\LaporanKemasOperatorService $operatorService,
-        protected TarifKemasanService $tarifKemasanService
+        protected TarifKemasanService $tarifKemasanService,
+        protected PengaturanJurnalService $pengaturanJurnalService
     ) {}
 
     /**
@@ -1743,7 +1746,34 @@ class PackagingController extends Controller
         $selectedPackId = $request->filled('pack_id') ? (int) $request->input('pack_id') : null;
         $packagingList = $this->packagingService->getPackagingListForHpp($selectedPackId);
 
-        return view('produksi.packaging.hpp.create', compact('packagingList', 'selectedPackId'));
+        $jurnalCoaKeys = [
+            'HPP_FG_AKUN_FG'           => '1151',
+            'HPP_FG_AKUN_WIP'          => '1151',
+            'HPP_FG_AKUN_KEMASAN'      => '1150',
+            'HPP_FG_AKUN_TENAGA_KERJA' => '2102',
+            'HPP_FG_AKUN_OVERHEAD'     => '2100',
+        ];
+        $jurnalCoaCodes = [];
+        foreach ($jurnalCoaKeys as $key => $defaultKode) {
+            $jurnalCoaCodes[$key] = $this->pengaturanJurnalService->getCoaKode($key, $defaultKode);
+        }
+        $coaNamaMap = MstCoa::where('deleted_st', false)
+            ->whereIn('kode_akun', array_values($jurnalCoaCodes))
+            ->pluck('nama_akun', 'kode_akun');
+        $jurnalCoaMap = [];
+        foreach ($jurnalCoaCodes as $key => $kode) {
+            $jurnalCoaMap[$key] = [
+                'kode' => $kode,
+                'nama' => $coaNamaMap[$kode] ?? $kode,
+            ];
+        }
+
+        $jurnalTemplateKet = $this->pengaturanJurnalService->getTemplate(
+            'HPP_FG_TEMPLATE_KET',
+            'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)'
+        );
+
+        return view('produksi.packaging.hpp.create', compact('packagingList', 'selectedPackId', 'jurnalCoaMap', 'jurnalTemplateKet'));
     }
 
     /**

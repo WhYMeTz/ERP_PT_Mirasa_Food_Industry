@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-create.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-create.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-modal.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-modal.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-hpp-create.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-hpp-create.css')) }}">
 @endpush
 
@@ -458,6 +459,8 @@
         </div>
     </form>
 </div>
+
+@include('produksi.packaging.hpp.partials.modal-confirm-jurnal')
 @endsection
 
 @push('scripts')
@@ -465,8 +468,11 @@
         window.appConfig = {
             urlPackagingData: "{{ route('produksi.packaging.hpp.packaging-data', ['id' => '__ID__']) }}",
             urlSyncKaryawan: "{{ route('produksi.sync-karyawan') }}",
-            tarifTkHarian: {{ (float) (App\Models\MasterData\MstTarifProduksi::where('kode_tarif', 'TARIF_TK_HARIAN')->value('nilai_tarif') ?? 91300) }}
+            tarifTkHarian: {{ (float) (App\Models\MasterData\MstTarifProduksi::where('kode_tarif', 'TARIF_TK_HARIAN')->value('nilai_tarif') ?? 91300) }},
+            jurnalCoaMap: @json($jurnalCoaMap ?? []),
+            jurnalTemplateKet: @json($jurnalTemplateKet ?? 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)')
         };
+        window.hppJurnalCoaMap = window.appConfig.jurnalCoaMap;
     </script>
     <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/packaging/packaging-hpp-create.js') }}?v={{ filemtime(public_path('js/produksi/packaging/packaging-hpp-create.js')) }}"></script>

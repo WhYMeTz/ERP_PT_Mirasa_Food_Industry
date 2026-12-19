@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-create.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-create.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-modal.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-modal.css')) }}">
 @endpush
 
 @section('content')
@@ -651,6 +652,7 @@
 </div>
 
 @include('produksi.hpp.partials.modal-edit-tarif-cng')
+@include('produksi.hpp.partials.modal-confirm-jurnal')
 @endsection
 
 @push('scripts')
@@ -664,8 +666,11 @@
             selectedProduksiTgl: "{{ $prodDateStr ?? '' }}",
             defaultCngTarifUsd: {{ $defaultCngTarifUsd }},
             defaultCngKursJisdor: {{ $defaultCngKursJisdor }},
-            defaultCngTarif: {{ $defaultCngTarif }}
+            defaultCngTarif: {{ $defaultCngTarif }},
+            jurnalCoaMap: @json($jurnalCoaMap ?? []),
+            jurnalTemplateKet: @json($jurnalTemplateKet ?? 'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]')
         };
+        window.hppJurnalCoaMap = window.appConfig.jurnalCoaMap;
     </script>
     <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/hpp/hpp-create.js') }}?v={{ filemtime(public_path('js/produksi/hpp/hpp-create.js')) }}"></script>

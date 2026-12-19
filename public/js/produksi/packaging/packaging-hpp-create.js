@@ -42,6 +42,24 @@ document.addEventListener('DOMContentLoaded', function () {
         const placeholder = document.getElementById('packPlaceholderNotice');
         if (placeholder) placeholder.style.display = 'flex';
     }
+
+    initConfirmJurnalHppFgModal();
+
+    const formPack = document.getElementById('formHppPackaging');
+    if (formPack) {
+        formPack.addEventListener('submit', function (e) {
+            if (isHppFgSubmitting) {
+                e.preventDefault();
+                return;
+            }
+            if (isHppFgConfirmed) {
+                return;
+            }
+
+            e.preventDefault();
+            openConfirmJurnalHppFgModal();
+        });
+    }
 });
 
 function onPackagingSelectChange(packId) {
@@ -560,4 +578,207 @@ function resetHppDisplays() {
     if (document.getElementById('statHppPcsMeta')) document.getElementById('statHppPcsMeta').innerText = 'Kemasan Eceran / Bungkus';
     const btnSubmit = document.getElementById('btnSubmitHpp');
     if (btnSubmit) btnSubmit.disabled = true;
+}
+
+let isHppFgConfirmed = false;
+let isHppFgSubmitting = false;
+
+function escapeHtmlFgModal(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatRpFgModal(num) {
+    const val = Math.round(parseFloat(num) || 0);
+    return 'Rp ' + val.toLocaleString('id-ID');
+}
+
+function initConfirmJurnalHppFgModal() {
+    const modal = document.getElementById('modalConfirmJurnalHppFg');
+    const btnClose = document.getElementById('btnCloseModalHppFg');
+    const btnCancel = document.getElementById('btnCancelModalHppFg');
+    const btnConfirm = document.getElementById('btnConfirmModalHppFg');
+
+    if (!modal) return;
+
+    if (btnClose) btnClose.addEventListener('click', closeConfirmJurnalHppFgModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeConfirmJurnalHppFgModal);
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal && !isHppFgSubmitting) {
+            closeConfirmJurnalHppFgModal();
+        }
+    });
+
+    if (btnConfirm) {
+        btnConfirm.addEventListener('click', function () {
+            if (isHppFgSubmitting) return;
+            isHppFgSubmitting = true;
+            btnConfirm.disabled = true;
+            if (btnCancel) btnCancel.disabled = true;
+            if (btnClose) btnClose.disabled = true;
+            btnConfirm.innerHTML = '<span>Menyimpan...</span>';
+
+            isHppFgConfirmed = true;
+            const formPack = document.getElementById('formHppPackaging');
+            if (formPack) {
+                formPack.submit();
+            }
+        });
+    }
+}
+
+function closeConfirmJurnalHppFgModal() {
+    if (isHppFgSubmitting) return;
+    const modal = document.getElementById('modalConfirmJurnalHppFg');
+    if (modal) modal.style.display = 'none';
+}
+
+function openConfirmJurnalHppFgModal() {
+    const modal = document.getElementById('modalConfirmJurnalHppFg');
+    if (!modal) return;
+
+    const totalWip = Math.round((parseFloat(document.getElementById('total_biaya_wip')?.value) || 0) * 100) / 100;
+    const totalKemasan = Math.round((parseFloat(document.getElementById('total_biaya_kemasan')?.value) || 0) * 100) / 100;
+    const totalTk = Math.round((parseFloat(document.getElementById('tk_langsung_nilai')?.value) || 0) * 100) / 100;
+    const totalLain = Math.round((parseFloat(document.getElementById('total_biaya_lain')?.value) || 0) * 100) / 100;
+    const totalFg = Math.round((totalWip + totalKemasan + totalTk + totalLain) * 100) / 100;
+
+    const packNo = currentPackagingData?.pack_no || document.getElementById('pvPackNo')?.textContent || '-';
+    const produkNm = currentPackagingData?.barang_jadi_nm || document.getElementById('pvBarangJadi')?.textContent || 'Barang Jadi (FG)';
+    const tanggal = currentPackagingData?.pack_tgl_fmt || document.getElementById('pvPackTgl')?.textContent || '-';
+
+    const rawPackTgl = currentPackagingData?.pack_tgl || '';
+    let tglJurnalFmt = '-';
+    if (/^\d{4}-\d{2}-\d{2}/.test(rawPackTgl)) {
+        const parts = rawPackTgl.slice(0, 10).split('-');
+        tglJurnalFmt = `${parts[2]}/${parts[1]}/${parts[0]}`;
+    } else {
+        tglJurnalFmt = tanggal;
+    }
+    const hasilKartonStr = Math.round(parseFloat(currentPackagingData?.hasil_karton_qty) || 0).toLocaleString('id-ID', { maximumFractionDigits: 0 });
+    const hasilPcsStr = Math.round(parseFloat(currentPackagingData?.hasil_pcs_qty) || 0).toLocaleString('id-ID', { maximumFractionDigits: 0 });
+    const batchNo = currentPackagingData?.batch_no || '-';
+    const tplKet = (window.appConfig && window.appConfig.jurnalTemplateKet)
+        || 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)';
+    const replacements = {
+        tgl: tglJurnalFmt,
+        barang_jadi: produkNm,
+        hasil_karton: hasilKartonStr,
+        hasil_pcs: hasilPcsStr,
+        batch_no: batchNo,
+        no_pack: packNo,
+        no_spk: packNo
+    };
+    let keteranganJurnal = tplKet;
+    Object.entries(replacements).forEach(([k, v]) => {
+        keteranganJurnal = keteranganJurnal.replaceAll(`{${k}}`, v);
+    });
+
+    const elPackNo = document.getElementById('modalFgPackNo');
+    const elProduk = document.getElementById('modalFgProdukNm');
+    const elTgl = document.getElementById('modalFgTanggal');
+    const elTotal = document.getElementById('modalFgTotalHpp');
+    const elKetJurnal = document.getElementById('modalFgKeteranganJurnal');
+    if (elPackNo) elPackNo.textContent = packNo;
+    if (elProduk) elProduk.textContent = produkNm;
+    if (elTgl) elTgl.textContent = tanggal;
+    if (elTotal) elTotal.textContent = formatRpFgModal(totalFg);
+    if (elKetJurnal) elKetJurnal.textContent = keteranganJurnal;
+
+    const quotaWarnEl = document.getElementById('laborQuotaWarning');
+    const modalWarnEl = document.getElementById('modalFgQuotaWarning');
+    if (modalWarnEl) {
+        if (quotaWarnEl && quotaWarnEl.style.display !== 'none' && quotaWarnEl.textContent.trim() !== '') {
+            modalWarnEl.textContent = quotaWarnEl.textContent.trim();
+            modalWarnEl.style.display = 'block';
+        } else {
+            modalWarnEl.style.display = 'none';
+            modalWarnEl.textContent = '';
+        }
+    }
+
+    const coaMap = window.hppJurnalCoaMap || (window.appConfig && window.appConfig.jurnalCoaMap) || {};
+    const getCoa = (key, fallbackKode) => {
+        const item = coaMap[key] || {};
+        return {
+            kode: item.kode || fallbackKode,
+            nama: item.nama || fallbackKode
+        };
+    };
+
+    const entries = [];
+    if (totalFg > 0) {
+        const cFg = getCoa('HPP_FG_AKUN_FG', '1151');
+        entries.push({ kode: cFg.kode, nama: cFg.nama, keterangan: keteranganJurnal, debet: totalFg, kredit: 0 });
+    }
+    if (totalWip > 0) {
+        const cWip = getCoa('HPP_FG_AKUN_WIP', '1151');
+        entries.push({ kode: cWip.kode, nama: cWip.nama, keterangan: keteranganJurnal, debet: 0, kredit: totalWip });
+    }
+    if (totalKemasan > 0) {
+        const cKemasan = getCoa('HPP_FG_AKUN_KEMASAN', '1150');
+        entries.push({ kode: cKemasan.kode, nama: cKemasan.nama, keterangan: keteranganJurnal, debet: 0, kredit: totalKemasan });
+    }
+    if (totalTk > 0) {
+        const cTk = getCoa('HPP_FG_AKUN_TENAGA_KERJA', '2102');
+        entries.push({ kode: cTk.kode, nama: cTk.nama, keterangan: keteranganJurnal, debet: 0, kredit: totalTk });
+    }
+    if (totalLain > 0) {
+        const cOvh = getCoa('HPP_FG_AKUN_OVERHEAD', '2100');
+        entries.push({ kode: cOvh.kode, nama: cOvh.nama, keterangan: keteranganJurnal, debet: 0, kredit: totalLain });
+    }
+
+    const tbody = document.getElementById('modalFgJurnalBody');
+    let totalDebet = 0;
+    let totalKredit = 0;
+
+    if (tbody) {
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1rem;">Belum ada komponen biaya pengemasan bernilai lebih dari Rp 0.</td></tr>';
+        } else {
+            tbody.innerHTML = entries.map(row => {
+                totalDebet += row.debet;
+                totalKredit += row.kredit;
+                return `
+                    <tr>
+                        <td class="hpp-modal-coa-code">${escapeHtmlFgModal(row.kode)}</td>
+                        <td>${escapeHtmlFgModal(row.nama)}</td>
+                        <td class="hpp-modal-ket-cell">${escapeHtmlFgModal(row.keterangan)}</td>
+                        <td class="text-right">${row.debet > 0 ? escapeHtmlFgModal(formatRpFgModal(row.debet)) : '-'}</td>
+                        <td class="text-right">${row.kredit > 0 ? escapeHtmlFgModal(formatRpFgModal(row.kredit)) : '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const elDebet = document.getElementById('modalFgTotalDebet');
+    const elKredit = document.getElementById('modalFgTotalKredit');
+    const elBadge = document.getElementById('modalFgBalanceBadge');
+    if (elDebet) elDebet.textContent = formatRpFgModal(totalDebet);
+    if (elKredit) elKredit.textContent = formatRpFgModal(totalKredit);
+    if (elBadge) {
+        const isBalanced = Math.abs(totalDebet - totalKredit) < 0.01;
+        elBadge.textContent = isBalanced ? 'Balanced' : 'Unbalanced';
+        elBadge.classList.toggle('is-unbalanced', !isBalanced);
+    }
+
+    const notesList = document.getElementById('modalFgNotesList');
+    if (notesList) {
+        const fgNotes = [
+            'Jurnal HPP_FG akan diterbitkan otomatis untuk mencatat kapitalisasi persediaan Barang Jadi (FG).'
+        ];
+        const catatanTxt = (document.getElementById('catatan_txt')?.value || '').trim();
+        if (catatanTxt !== '') {
+            fgNotes.push(`Catatan dokumen: ${catatanTxt}`);
+        }
+        notesList.innerHTML = fgNotes.map(n => `<li>${escapeHtmlFgModal(n)}</li>`).join('');
+    }
+
+    modal.style.display = 'flex';
 }

@@ -3,37 +3,44 @@
 @section('title', 'Kalkulasi & Lembar HPP Produksi (Tahap 3)')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-form.css') }}?v={{ file_exists(public_path('css/gudang/po/po-form.css')) ? filemtime(public_path('css/gudang/po/po-form.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-create.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-create.css')) }}">
 @endpush
 
 @section('content')
 <div class="hpp-container">
-    {{-- Breadcrumb & Header Navigasi (Identik dengan Formulir Hasil Produksi & Pengemasan) --}}
+    {{-- BREADCRUMB STANDAR ERP --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.rekap') }}">Produksi &amp; HPP</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('produksi.rekap') }}">Rekap HPP Produksi</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Kalkulasi HPP</span>
+    </nav>
+
+    {{-- PAGE HEADER --}}
     <div style="margin-bottom: 1.25rem;">
-        <a href="{{ route('produksi.rekap') }}" 
-           style="color: #64748b; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.35rem; font-weight: 600; transition: color 0.15s ease;"
-           onmouseover="this.style.color='#0f172a'"
-           onmouseout="this.style.color='#64748b'"
-           title="Kembali ke Buku Rekapitulasi HPP">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Kembali ke Buku Rekap HPP
-        </a>
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-            <div>
-                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-                    <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
-                        Kalkulasi &amp; Penetapan Lembar HPP Produksi
-                    </h1>
-                    <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
-                        <span class="erp-draft-dot" aria-hidden="true"></span>
-                        <span>Draft Tersimpan</span>
-                    </span>
-                </div>
-                <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
-                    Penetapan nilai rupiah bahan baku, utilitas energi gas CNG (kurs JISDOR BI), biaya tenaga kerja, dan alokasi HPP per jenis produk WIP.
-                </p>
-            </div>
+        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+            <a href="{{ route('produksi.rekap') }}"
+               class="po-back-link"
+               aria-label="Kembali ke Buku Rekap HPP"
+               title="Kembali ke Buku Rekap HPP">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+            <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
+                Kalkulasi &amp; Penetapan Lembar HPP Produksi
+            </h1>
+            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 9999px;">
+                Olahan Dapur (WIP)
+            </span>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
+        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0; margin-left: 2.65rem;">
+            Penetapan nilai rupiah bahan baku, utilitas energi gas CNG (kurs JISDOR BI), biaya tenaga kerja, dan alokasi HPP per jenis produk WIP.
+        </p>
     </div>
 
     @include('penjualan.partials.auto-draft-banner', [

@@ -239,7 +239,7 @@
                         <strong>{{ $dtl->barang?->barang_nm ?? '-' }}</strong>
                     </td>
                     <td style="text-align: center; font-weight: bold;">
-                        {{ $dtl->grade_cd ? 'Grade ' . $dtl->grade_cd : '-' }}
+                        {{ \App\Models\MasterData\MstBarang::resolveGradeBadge($dtl->grade_cd)['label'] }}
                     </td>
                     <td style="text-align: right; font-weight: bold; font-family: monospace; font-size: 8.5pt;">
                         {{ number_format((float) $dtl->qty_keluar, 2, ',', '.') }}

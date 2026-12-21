@@ -52,9 +52,8 @@
                         </div>
                     </div>
                     <div class="live-kpi-divider"></div>
-                    <div class="live-kpi-grades">
-                        <div class="live-kpi-grade-a">Grade A: <strong id="sideGradeAQty" class="text-mono">0,00 Kg</strong></div>
-                        <div class="live-kpi-grade-b">Grade B: <strong id="sideGradeBQty" class="text-mono">0,00 Kg</strong></div>
+                    <div id="sideGradeBreakdown" class="live-kpi-grades">
+                        <span style="font-size: 0.72rem; color: #94a3b8;">Belum ada alokasi</span>
                     </div>
                     <div class="live-kpi-divider"></div>
                     <div class="live-kpi-items">
@@ -344,14 +343,7 @@
                         <tr class="pk-tfoot-row">
                             <td colspan="4" class="pk-tfoot-label">
                                 Total Akumulasi Fisik:
-                                <span class="pk-tfoot-grades">
-                                    <span class="pk-tfoot-grade-a">
-                                        Grade A: <strong id="footGradeAQty" class="text-mono">0,00</strong>
-                                    </span>
-                                    <span class="pk-tfoot-grade-b">
-                                        Grade B: <strong id="footGradeBQty" class="text-mono">0,00</strong>
-                                    </span>
-                                </span>
+                                <span id="footGradeBreakdown" class="pk-tfoot-grades"></span>
                             </td>
                             <td class="pk-tfoot-total" id="grandTotalQty">0,00</td>
                             <td class="pk-tfoot-unit">Total Fisik</td>

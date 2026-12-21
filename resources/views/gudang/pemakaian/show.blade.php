@@ -364,10 +364,16 @@
                                                 <span class="pk-batch-pill">{{ $dtl->batch_no }}</span>
                                                 @if(!empty($dtl->grade_cd))
                                                     @php
-                                                        $gradeBadgeClass = ($dtl->grade_cd === 'A') ? 'pk-badge-emerald' : (($dtl->grade_cd === 'B') ? 'pk-badge-amber' : 'pk-badge-rose');
+                                                        $gBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($dtl->grade_cd);
+                                                        $gradeBadgeClass = match ($gBadge['tone']) {
+                                                            'a'      => 'pk-badge-emerald',
+                                                            'b'      => 'pk-badge-amber',
+                                                            'reject' => 'pk-badge-rose',
+                                                            default  => 'pk-badge-neutral',
+                                                        };
                                                     @endphp
                                                     <span class="pk-badge {{ $gradeBadgeClass }}">
-                                                        Grade {{ $dtl->grade_cd }}
+                                                        {{ $gBadge['label'] }}
                                                     </span>
                                                 @endif
                                             </div>
@@ -604,7 +610,7 @@
                                                             </td>
                                                             <td>
                                                                 <span class="text-mono" style="font-weight: 600; color: #0f172a; display: block;">{{ $dtl->batch_no ?? '-' }}</span>
-                                                                <span style="font-size: 0.725rem; color: #64748b;">Grade {{ $dtl->grade_cd ?? '-' }}</span>
+                                                                <span style="font-size: 0.725rem; color: #64748b;">{{ \App\Models\MasterData\MstBarang::resolveGradeBadge($dtl->grade_cd)['label'] }}</span>
                                                             </td>
                                                             <td class="col-right tabular-nums">
                                                                 <strong style="color: #0f172a;">{{ $formatQty($dtl->qty_kg ?? 0) }} Kg</strong>

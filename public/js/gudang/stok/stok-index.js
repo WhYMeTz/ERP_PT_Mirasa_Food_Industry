@@ -25,26 +25,46 @@
         return '<span class="stok-badge-status stok-badge-released"><span class="dot"></span><span>Released</span></span>';
     }
 
-    function renderGradeBadge(gradeCd, hasGrade) {
-        const bGradeUpper = String(gradeCd || '').trim().toUpperCase();
-        if (bGradeUpper === 'RETUR') {
-            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Retur</span></span>';
+    function escapeHtml(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function renderGradeBadge(gradeCd, hasGrade, gradeLabel, gradeTone) {
+        if (gradeLabel && gradeTone) {
+            const safeTone = ['a', 'b', 'reject', 'none'].includes(String(gradeTone)) ? String(gradeTone) : 'a';
+            return `<span class="stok-pill-badge stok-pill-grade-${safeTone}"><span class="dot"></span><span>${escapeHtml(gradeLabel)}</span></span>`;
         }
-        if (bGradeUpper === 'KW2' || bGradeUpper === 'KW 2') {
-            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>KW 2</span></span>';
-        }
-        const isSpecial = ['A', 'B', 'REJECT', 'R'].includes(bGradeUpper);
-        const isNonGrade = !isSpecial && (['NON-GRADE', 'NON_GRADE', 'NON GRADE', ''].includes(bGradeUpper) || hasGrade === false);
-        if (isNonGrade) {
+        const g = String(gradeCd || '').trim().toUpperCase();
+        if (!g || ['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes(g)) {
             return '<span class="stok-pill-badge stok-pill-grade-none"><span class="dot"></span><span>Non-Grade</span></span>';
         }
-        if (bGradeUpper === 'B') {
-            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Grade B</span></span>';
+        if (g === 'RILIS' || g === 'KW1' || g === 'KW 1') {
+            return '<span class="stok-pill-badge stok-pill-grade-a"><span class="dot"></span><span>Rilis</span></span>';
         }
-        if (bGradeUpper === 'REJECT' || bGradeUpper === 'R') {
+        if (g === 'KW2' || g === 'KW 2') {
+            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>KW 2</span></span>';
+        }
+        if (g === 'HOLD') {
+            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Hold QC</span></span>';
+        }
+        if (g === 'AFKIR' || g === 'REJECT' || g === 'R') {
             return '<span class="stok-pill-badge stok-pill-grade-reject"><span class="dot"></span><span>Afkir</span></span>';
         }
-        return '<span class="stok-pill-badge stok-pill-grade-a"><span class="dot"></span><span>Grade A</span></span>';
+        if (g === 'RETUR') {
+            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Retur</span></span>';
+        }
+        if (g === 'A') {
+            return '<span class="stok-pill-badge stok-pill-grade-a"><span class="dot"></span><span>Grade A</span></span>';
+        }
+        if (g === 'B') {
+            return '<span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Grade B</span></span>';
+        }
+        return `<span class="stok-pill-badge stok-pill-grade-a"><span class="dot"></span><span>${escapeHtml(g)}</span></span>`;
     }
 
     function renderExpiryBadge(b) {
@@ -130,7 +150,7 @@
                             <span class="batch-clickable" onclick="showBatchDetailModal('${b.batch_no}', ${item.barang_id})" title="Klik untuk melihat riwayat batch" style="display: inline-block; white-space: nowrap; font-family: monospace; font-weight: 700; font-size: 0.76rem; background: ${b.is_habis ? '#f1f5f9' : '#e0f2fe'}; color: ${b.is_habis ? '#94a3b8' : '#0369a1'}; padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid ${b.is_habis ? '#e2e8f0' : '#bae6fd'};">
                                 ${b.batch_no}
                             </span>
-                            ${renderGradeBadge(b.grade_cd, b.has_grade)}
+                            ${renderGradeBadge(b.grade_cd, b.has_grade, b.grade_label, b.grade_tone)}
                         </div>
                     </td>
                     <td style="color: #334155;">${b.gudang_nm}</td>

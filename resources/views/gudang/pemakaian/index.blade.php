@@ -351,11 +351,12 @@
                                         <span class="pk-batch-chip">{{ $row->batch_no }}</span>
                                         @if(!empty($row->grade_cd))
                                             @php
-                                                $gDot = ($row->grade_cd === 'A') ? 'is-a' : (($row->grade_cd === 'B') ? 'is-b' : 'is-c');
+                                                $gBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($row->grade_cd);
+                                                $gDot = ($gBadge['tone'] === 'a') ? 'is-a' : (($gBadge['tone'] === 'b') ? 'is-b' : 'is-c');
                                             @endphp
                                             <span class="pk-grade-pill">
                                                 <span class="pk-grade-dot {{ $gDot }}"></span>
-                                                <span>Grade {{ $row->grade_cd }}</span>
+                                                <span>{{ $gBadge['label'] }}</span>
                                             </span>
                                         @endif
                                     </div>

@@ -19,6 +19,7 @@ class MstBarang extends Model
         'barang_nm',
         'jenis_barang_id',
         'grade_cd',
+        'is_graded',
         'kategori_output_cd',
         'sirkular_role',
         'satuan_dasar_id',
@@ -111,6 +112,7 @@ class MstBarang extends Model
         'harga_jual_alfamidi' => 'decimal:4',
         'harga_jual_ifm_smg'  => 'decimal:4',
         'harga_jual_ifm_ckl'  => 'decimal:4',
+        'is_graded'           => 'boolean',
         'deleted_st'          => 'boolean',
         'active_st'           => 'boolean',
     ];
@@ -125,7 +127,7 @@ class MstBarang extends Model
     }
 
     /**
-     * Resolusi harga jual barang berdasarkan mitra pelanggan (Customer Tier Pricing).
+     * Resolusi harga jual barang berdasarkan kolom harga_tier_cd di mst_customer (Single Source of Truth).
      */
     public function getHargaForCustomer($customer = null): float
     {
@@ -133,37 +135,25 @@ class MstBarang extends Model
             return (float) ($this->harga_jual ?: $this->harga_beli_standar);
         }
 
-        $cId = is_object($customer) ? ($customer->customer_id ?? null) : (int)$customer;
-        $cKlas = strtoupper(is_object($customer) ? ($customer->klasifikasi ?? '') : '');
-        $cNm = strtoupper(is_object($customer) ? ($customer->customer_nm ?? '') : '');
-        $cCd = strtoupper(is_object($customer) ? ($customer->customer_cd ?? '') : '');
+        $customerObj = $customer instanceof MstCustomer
+            ? $customer
+            : (is_numeric($customer) ? MstCustomer::find((int) $customer) : null);
 
-        // 1. Alfamidi (PT Midi Utama Indonesia Tbk)
-        if ($cId == 12 || str_contains($cNm, 'MIDI') || str_contains($cCd, 'MIDI')) {
-            if ($this->harga_jual_alfamidi && (float)$this->harga_jual_alfamidi > 0) {
-                return (float) $this->harga_jual_alfamidi;
-            }
-        }
+        $tier = ($customerObj instanceof MstCustomer)
+            ? $customerObj->resolveHargaTier()
+            : MstCustomer::TIER_UMUM;
 
-        // 2. Indomaret & Alfamart
-        if (in_array($cKlas, ['IDM', 'MIDI_ALFA', 'IDM_ALFA']) || 
-            str_contains($cNm, 'INDOMARET') || str_contains($cNm, 'ALFARIA') || str_contains($cNm, 'ALFAMART') ||
-            str_contains($cCd, 'IDM') || str_contains($cCd, 'ALFA')) {
-            if ($this->harga_jual_idm_alfa && (float)$this->harga_jual_idm_alfa > 0) {
-                return (float) $this->harga_jual_idm_alfa;
-            }
-        }
+        $tierColumn = match ($tier) {
+            MstCustomer::TIER_ALFAMIDI => 'harga_jual_alfamidi',
+            MstCustomer::TIER_IDM_ALFA => 'harga_jual_idm_alfa',
+            MstCustomer::TIER_IFM_CKL  => 'harga_jual_ifm_ckl',
+            MstCustomer::TIER_IFM_SMG  => 'harga_jual_ifm_smg',
+            default                    => 'harga_jual',
+        };
 
-        // 3. Indofood (IFM)
-        if ($cKlas === 'IFM' || str_contains($cNm, 'INDOFOOD')) {
-            if ($cId == 4 || str_contains($cNm, 'CIKOKOL') || str_contains($cNm, 'CIKUPA') || str_contains($cCd, 'CKL')) {
-                if ($this->harga_jual_ifm_ckl && (float)$this->harga_jual_ifm_ckl > 0) {
-                    return (float) $this->harga_jual_ifm_ckl;
-                }
-            }
-            if ($this->harga_jual_ifm_smg && (float)$this->harga_jual_ifm_smg > 0) {
-                return (float) $this->harga_jual_ifm_smg;
-            }
+        $tierPrice = (float) ($this->{$tierColumn} ?? 0);
+        if ($tierPrice > 0) {
+            return $tierPrice;
         }
 
         // Fallback default
@@ -335,17 +325,25 @@ class MstBarang extends Model
     }
 
     /**
-     * Cek apakah komoditas ini memiliki sistem penentuan Grade mutu (Grade A, B, Reject).
-     * Sesuai SOP Mutu PT Mirasa, hanya Bahan Baku Singkong dan Kemasan Karton Box yang ber-grade.
-     * Bahan lainnya (Minyak, Plastik, Bumbu, dll.) berstatus NON-GRADE.
+     * Cek apakah komoditas ini memiliki sistem penentuan Grade mutu.
+     * Sumber kebenaran berasal dari kolom database mst_barang.is_graded,
+     * status WIP, atau grade_cd eksplisit (bukan tebak nama barang).
      */
     public function hasGrade(): bool
     {
-        return static::checkHasGrade($this->barang_nm, $this->barang_cd);
+        if ((bool) ($this->is_graded ?? false)) {
+            return true;
+        }
+
+        if ($this->isWip()) {
+            return true;
+        }
+
+        return !empty(trim((string) $this->grade_cd));
     }
 
     /**
-     * Helper statis untuk mengecek apakah nama / kode barang ber-grade.
+     * @deprecated Gunakan kolom database mst_barang.is_graded / $barang->hasGrade().
      */
     public static function checkHasGrade(?string $barangNm, ?string $barangCd): bool
     {
@@ -362,11 +360,46 @@ class MstBarang extends Model
     }
 
     /**
-     * Mendapatkan kode grade bawaan untuk komoditas ('A' untuk ber-grade, 'NON-GRADE' untuk lainnya).
+     * Mendapatkan kode grade bawaan untuk komoditas berdasarkan master/jenis barang.
      */
     public function getDefaultGrade(): string
     {
+        $explicit = strtoupper(trim((string) $this->grade_cd));
+        if ($explicit !== '') {
+            return $explicit;
+        }
+
+        if ($this->isWip()) {
+            return 'RILIS';
+        }
+
         return $this->hasGrade() ? 'A' : 'NON-GRADE';
+    }
+
+    /**
+     * Single Source of Truth pemetaan nilai grade_cd dari database ke badge UI.
+     * Tidak pernah menimpa nilai grade valid dari database menjadi Non-Grade.
+     *
+     * @return array{code: string, label: string, tone: string}
+     */
+    public static function resolveGradeBadge(?string $gradeCd): array
+    {
+        $upper = strtoupper(trim((string) $gradeCd));
+
+        if ($upper === '' || in_array($upper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE'], true)) {
+            return ['code' => 'NON-GRADE', 'label' => 'Non-Grade', 'tone' => 'none'];
+        }
+
+        return match ($upper) {
+            'RILIS', 'KW1', 'KW 1' => ['code' => 'RILIS', 'label' => 'Rilis', 'tone' => 'a'],
+            'KW2', 'KW 2'          => ['code' => 'KW2', 'label' => 'KW 2', 'tone' => 'b'],
+            'HOLD'               => ['code' => 'HOLD', 'label' => 'Hold QC', 'tone' => 'b'],
+            'AFKIR', 'REJECT', 'R' => ['code' => $upper, 'label' => 'Afkir', 'tone' => 'reject'],
+            'RETUR'              => ['code' => 'RETUR', 'label' => 'Retur', 'tone' => 'b'],
+            'A'                  => ['code' => 'A', 'label' => 'Grade A', 'tone' => 'a'],
+            'B'                  => ['code' => 'B', 'label' => 'Grade B', 'tone' => 'b'],
+            default              => ['code' => $upper, 'label' => $upper, 'tone' => 'a'],
+        };
     }
 }
 

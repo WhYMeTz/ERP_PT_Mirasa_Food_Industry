@@ -3253,13 +3253,13 @@ class ProduksiService
                       ->orWhere('kategori_output', 'KW2')
                       ->orWhereHas('produksi', fn($p) => $p->where('lini_produksi', 'ILIKE', '%SORTIR%')->orWhere('lini_produksi', 'ILIKE', '%REWORK%'));
                 });
-            } elseif ($targetGrade === 'KW1') {
+            } elseif (in_array($targetGrade, ['KW1', 'RILIS'], true)) {
                 $query->where(function ($q) {
                     $q->where(function ($sub) {
-                        $sub->where('grade_cd', 'KW1')
+                        $sub->whereIn('grade_cd', ['RILIS', 'KW1'])
                             ->orWhere(function ($sub2) {
                                 $sub2->whereNull('grade_cd')
-                                     ->whereHas('barang', fn($b) => $b->where('grade_cd', 'KW1')->orWhereNull('grade_cd'));
+                                     ->whereHas('barang', fn($b) => $b->whereIn('grade_cd', ['RILIS', 'KW1'])->orWhereNull('grade_cd'));
                             });
                     })
                     ->where(function ($sub3) {
@@ -3479,13 +3479,13 @@ class ProduksiService
                       ->orWhere('kategori_output', 'KW2')
                       ->orWhereHas('produksi', fn($p) => $p->where('lini_produksi', 'ILIKE', '%SORTIR%')->orWhere('lini_produksi', 'ILIKE', '%REWORK%'));
                 });
-            } elseif ($targetGrade === 'KW1') {
+            } elseif (in_array($targetGrade, ['KW1', 'RILIS'], true)) {
                 $query->where(function ($q) {
                     $q->where(function ($sub) {
-                        $sub->where('grade_cd', 'KW1')
+                        $sub->whereIn('grade_cd', ['RILIS', 'KW1'])
                             ->orWhere(function ($sub2) {
                                 $sub2->whereNull('grade_cd')
-                                     ->whereHas('barang', fn($b) => $b->where('grade_cd', 'KW1')->orWhereNull('grade_cd'));
+                                     ->whereHas('barang', fn($b) => $b->whereIn('grade_cd', ['RILIS', 'KW1'])->orWhereNull('grade_cd'));
                             });
                     })
                     ->where(function ($sub3) {
@@ -5030,7 +5030,7 @@ class ProduksiService
                 'barang_nm'       => $barang?->barang_nm ?? ($out->kategori_output ?? 'Output WIP'),
                 'barang_cd'       => $barang?->barang_cd ?? 'WIP',
                 'kategori_output' => $out->kategori_output,
-                'grade_cd'        => $out->grade_cd ?? 'KW1',
+                'grade_cd'        => $out->grade_cd ?? 'RILIS',
                 'batch_no'        => $out->batch_no ?: ($primaryProd->batch_wip_no ?: '-'),
                 'qty_hasil'       => (float) $out->qty_hasil,
                 'satuan_cd'       => $out->satuan_cd ?: ($barang?->satuanDasar?->satuan_nm ?? 'KG'),

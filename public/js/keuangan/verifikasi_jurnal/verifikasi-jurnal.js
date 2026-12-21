@@ -498,17 +498,22 @@ window.submitBatchVerification = async function () {
 };
 
 // ==========================================================================
-// 7. DETAIL MODAL (MODAL RINCIAN ITEM BKK)
+// 7. DETAIL MODAL (MODAL RINCIAN ITEM & PREVIEW JURNAL BKK)
 // ==========================================================================
+let currentDetailBkkId = null;
+
 window.openDetailModal = function (bkkId) {
     closeAllActionDropdowns();
 
     const row = document.getElementById(`row-bkk-${bkkId}`);
     if (!row) return;
 
+    currentDetailBkkId = bkkId;
+
     const bkkNo = row.getAttribute('data-bkk-no');
     const tgl = row.getAttribute('data-tgl');
     const kasBank = row.getAttribute('data-kas-bank');
+    const lampiranUrl = row.getAttribute('data-lampiran-url');
     const penerima = row.getAttribute('data-penerima');
     const pemohon = row.getAttribute('data-pemohon');
     const metode = row.getAttribute('data-metode');
@@ -533,6 +538,18 @@ window.openDetailModal = function (bkkId) {
         noteWrap.style.display = 'none';
     }
 
+    const lampiranWrap = document.getElementById('dtlBkkLampiranWrapper');
+    const lampiranLink = document.getElementById('dtlBkkLampiranLink');
+    if (lampiranWrap && lampiranLink) {
+        if (lampiranUrl) {
+            lampiranLink.href = lampiranUrl;
+            lampiranWrap.classList.remove('vj-hidden');
+        } else {
+            lampiranLink.href = '#';
+            lampiranWrap.classList.add('vj-hidden');
+        }
+    }
+
     const tableBody = document.getElementById('dtlItemsTableBody');
     if (tableBody) {
         try {
@@ -555,6 +572,13 @@ window.openDetailModal = function (bkkId) {
         }
     }
 
+    const rowCoaSelect = document.getElementById(`coa_select_${bkkId}`);
+    const modalCoaSelect = document.getElementById('dtlBkkCoaSelect');
+    if (modalCoaSelect && rowCoaSelect) {
+        modalCoaSelect.value = rowCoaSelect.value || '';
+    }
+    renderBkkJournalPreview(bkkId);
+
     const linkSlip = document.getElementById('dtlLinkSlip');
     if (linkSlip) {
         linkSlip.href = `${window.vjConfig.showBaseUrl}/${bkkId}`;
@@ -566,11 +590,95 @@ window.openDetailModal = function (bkkId) {
     }
 };
 
+window.onModalBkkCoaChange = function (coaId) {
+    if (!currentDetailBkkId) return;
+    const rowCoaSelect = document.getElementById(`coa_select_${currentDetailBkkId}`);
+    if (rowCoaSelect) {
+        rowCoaSelect.value = coaId || '';
+        onCoaSelectChange(currentDetailBkkId);
+    }
+    renderBkkJournalPreview(currentDetailBkkId);
+};
+
+function renderBkkJournalPreview(bkkId) {
+    const row = document.getElementById(`row-bkk-${bkkId}`);
+    const tbody = document.getElementById('dtlBkkJurnalBody');
+    const elDebet = document.getElementById('dtlBkkJurnalDebet');
+    const elKredit = document.getElementById('dtlBkkJurnalKredit');
+    const elStatus = document.getElementById('dtlBkkBalanceStatus');
+    const modalCoaSelect = document.getElementById('dtlBkkCoaSelect');
+    if (!row || !tbody) return;
+
+    const nominal = parseFloat(row.getAttribute('data-nominal') || 0);
+    const kasKode = row.getAttribute('data-kas-coa-kode') || '1100';
+    const kasNama = row.getAttribute('data-kas-coa-nama') || 'Kas Fisik';
+
+    const selectedOpt = modalCoaSelect && modalCoaSelect.value
+        ? modalCoaSelect.options[modalCoaSelect.selectedIndex]
+        : null;
+    const hasCoa = Boolean(selectedOpt && modalCoaSelect.value);
+    const bebanKode = hasCoa ? (selectedOpt.getAttribute('data-kode') || '-') : '-';
+    const bebanNama = hasCoa ? (selectedOpt.getAttribute('data-nama') || '-') : 'Pilih Akun Beban (COA Lawan) di atas';
+
+    const nominalFormatted = `Rp ${formatRupiah(nominal)}`;
+    tbody.innerHTML = `
+        <tr>
+            <td class="font-mono">${escapeHtml(bebanKode)}</td>
+            <td class="${hasCoa ? '' : 'vj-empty-cell'}">${escapeHtml(bebanNama)}</td>
+            <td class="text-right font-mono">${nominalFormatted}</td>
+            <td class="text-right font-mono">Rp 0</td>
+        </tr>
+        <tr>
+            <td class="font-mono">${escapeHtml(kasKode)}</td>
+            <td>${escapeHtml(kasNama)}</td>
+            <td class="text-right font-mono">Rp 0</td>
+            <td class="text-right font-mono">${nominalFormatted}</td>
+        </tr>
+    `;
+
+    if (elDebet) elDebet.textContent = nominalFormatted;
+    if (elKredit) elKredit.textContent = nominalFormatted;
+
+    if (elStatus) {
+        const textSpan = elStatus.querySelector('.vj-balance-text');
+        if (hasCoa && nominal > 0) {
+            elStatus.classList.remove('unbalanced');
+            if (textSpan) textSpan.textContent = 'Balanced';
+        } else {
+            elStatus.classList.add('unbalanced');
+            if (textSpan) textSpan.textContent = hasCoa ? 'Nominal 0' : 'Akun Lawan Belum Dipilih';
+        }
+    }
+}
+
+window.verifyFromDetailModalBkk = function () {
+    if (!currentDetailBkkId) return;
+    const modalCoaSelect = document.getElementById('dtlBkkCoaSelect');
+    if (!modalCoaSelect || !modalCoaSelect.value) {
+        showEnterpriseAlert('Pilih Akun Beban', 'Silakan pilih Pos Akun Beban (COA Debit) terlebih dahulu untuk menerbitkan Jurnal Umum.');
+        if (modalCoaSelect) modalCoaSelect.focus();
+        return;
+    }
+    const id = currentDetailBkkId;
+    closeDetailModal();
+    verifySingleBkk(id);
+};
+
+window.voidFromDetailModalBkk = function () {
+    if (!currentDetailBkkId) return;
+    const row = document.getElementById(`row-bkk-${currentDetailBkkId}`);
+    const bkkNo = row ? row.getAttribute('data-bkk-no') : '-';
+    const id = currentDetailBkkId;
+    closeDetailModal();
+    openVoidModal(id, bkkNo);
+};
+
 window.closeDetailModal = function () {
     const modal = document.getElementById('modalDetailBkk');
     if (modal) {
         modal.style.display = 'none';
     }
+    currentDetailBkkId = null;
 };
 
 // ==========================================================================
@@ -652,6 +760,8 @@ document.addEventListener('keydown', function (e) {
         closeBatchConfirmModalBkm();
         closeVoidModal();
         closeVoidModalBkm();
+        closeFakturPreviewModal();
+        closeBatchConfirmModalFaktur();
     }
 });
 
@@ -664,9 +774,12 @@ document.addEventListener('click', function (e) {
 
 // DOMContentLoaded Init
 document.addEventListener('DOMContentLoaded', function () {
-    if (window.vjConfig && window.vjConfig.activeTab === 'bkm') {
+    const activeTab = window.vjConfig ? window.vjConfig.activeTab : 'bkk';
+    if (activeTab === 'bkm') {
         recalculateTabCountsBkm();
         updateBatchToolbarStateBkm();
+    } else if (activeTab === 'faktur') {
+        updateBatchToolbarStateFaktur();
     } else {
         recalculateTabCounts();
         updateBatchToolbarState();
@@ -683,6 +796,35 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+
+function getVjPageParamName() {
+    const tab = window.vjConfig ? window.vjConfig.activeTab : 'bkk';
+    if (tab === 'bkm') return 'page_bkm';
+    if (tab === 'faktur') return 'page_faktur';
+    return 'page_bkk';
+}
+
+window.changeVjPerPage = function (size) {
+    const pageParam = getVjPageParamName();
+    const url = new URL(window.location.href);
+    url.searchParams.set('per_page', size);
+    url.searchParams.set(pageParam, 1);
+    window.location.href = url.toString();
+};
+
+window.jumpToVjPage = function (val, maxPage) {
+    let page = parseInt(val, 10);
+    if (isNaN(page) || page < 1) page = 1;
+    if (maxPage && page > maxPage) page = maxPage;
+
+    const pageParam = getVjPageParamName();
+    const url = new URL(window.location.href);
+    const curPage = parseInt(url.searchParams.get(pageParam) || '1', 10);
+    if (page === curPage) return;
+
+    url.searchParams.set(pageParam, page);
+    window.location.href = url.toString();
+};
 
 // ==========================================================================
 // 10. SEARCHABLE COA PICKER UNTUK KAS MASUK (BKM)
@@ -1157,6 +1299,8 @@ window.submitBatchVerificationBkm = function () {
 // ==========================================================================
 // 13. DETAIL & VOID MODALS BKM
 // ==========================================================================
+let currentDetailBkmId = null;
+
 window.openDetailModalBkm = function (bkmId) {
     closeAllActionDropdowns();
     closeAllCoaDropdowns();
@@ -1164,9 +1308,12 @@ window.openDetailModalBkm = function (bkmId) {
     const row = document.getElementById(`row-bkm-${bkmId}`);
     if (!row) return;
 
+    currentDetailBkmId = bkmId;
+
     const bkmNo = row.getAttribute('data-bkm-no');
     const tgl = row.getAttribute('data-tgl');
     const kasBank = row.getAttribute('data-kas-bank');
+    const lampiranUrl = row.getAttribute('data-lampiran-url');
     const penyetor = row.getAttribute('data-penyetor');
     const kasir = row.getAttribute('data-kasir');
     const metode = row.getAttribute('data-metode');
@@ -1191,6 +1338,18 @@ window.openDetailModalBkm = function (bkmId) {
         noteWrap.style.display = 'none';
     }
 
+    const lampiranWrap = document.getElementById('dtlBkmLampiranWrapper');
+    const lampiranLink = document.getElementById('dtlBkmLampiranLink');
+    if (lampiranWrap && lampiranLink) {
+        if (lampiranUrl) {
+            lampiranLink.href = lampiranUrl;
+            lampiranWrap.classList.remove('vj-hidden');
+        } else {
+            lampiranLink.href = '#';
+            lampiranWrap.classList.add('vj-hidden');
+        }
+    }
+
     const tableBody = document.getElementById('dtlBkmItemsTableBody');
     if (tableBody) {
         try {
@@ -1213,6 +1372,13 @@ window.openDetailModalBkm = function (bkmId) {
         }
     }
 
+    const hiddenCoaInput = document.getElementById(`bkm_coa_id_${bkmId}`);
+    const modalCoaSelect = document.getElementById('dtlBkmCoaSelect');
+    if (modalCoaSelect && hiddenCoaInput) {
+        modalCoaSelect.value = hiddenCoaInput.value || '';
+    }
+    renderBkmJournalPreview(bkmId);
+
     const linkSlip = document.getElementById('dtlBkmLinkSlip');
     if (linkSlip) {
         linkSlip.href = `${window.vjConfig.showBkmBaseUrl}/${bkmId}`;
@@ -1222,9 +1388,97 @@ window.openDetailModalBkm = function (bkmId) {
     if (modal) modal.style.display = 'flex';
 };
 
+window.onModalBkmCoaChange = function (coaId) {
+    if (!currentDetailBkmId) return;
+    const modalCoaSelect = document.getElementById('dtlBkmCoaSelect');
+    if (coaId && modalCoaSelect) {
+        const selectedOpt = modalCoaSelect.options[modalCoaSelect.selectedIndex];
+        const kode = selectedOpt ? (selectedOpt.getAttribute('data-kode') || '') : '';
+        const nama = selectedOpt ? (selectedOpt.getAttribute('data-nama') || '') : '';
+        selectCoaOption(currentDetailBkmId, coaId, kode, nama);
+    } else {
+        clearCoaSelection(currentDetailBkmId);
+    }
+    renderBkmJournalPreview(currentDetailBkmId);
+};
+
+function renderBkmJournalPreview(bkmId) {
+    const row = document.getElementById(`row-bkm-${bkmId}`);
+    const tbody = document.getElementById('dtlBkmJurnalBody');
+    const elDebet = document.getElementById('dtlBkmJurnalDebet');
+    const elKredit = document.getElementById('dtlBkmJurnalKredit');
+    const elStatus = document.getElementById('dtlBkmBalanceStatus');
+    const modalCoaSelect = document.getElementById('dtlBkmCoaSelect');
+    if (!row || !tbody) return;
+
+    const nominal = parseFloat(row.getAttribute('data-nominal') || 0);
+    const kasKode = row.getAttribute('data-kas-coa-kode') || '1100';
+    const kasNama = row.getAttribute('data-kas-coa-nama') || 'Kas Fisik';
+
+    const selectedOpt = modalCoaSelect && modalCoaSelect.value
+        ? modalCoaSelect.options[modalCoaSelect.selectedIndex]
+        : null;
+    const hasCoa = Boolean(selectedOpt && modalCoaSelect.value);
+    const kreditKode = hasCoa ? (selectedOpt.getAttribute('data-kode') || '-') : '-';
+    const kreditNama = hasCoa ? (selectedOpt.getAttribute('data-nama') || '-') : 'Pilih Akun Kredit (COA Lawan) di atas';
+
+    const nominalFormatted = `Rp ${formatRupiah(nominal)}`;
+    tbody.innerHTML = `
+        <tr>
+            <td class="font-mono">${escapeHtml(kasKode)}</td>
+            <td>${escapeHtml(kasNama)}</td>
+            <td class="text-right font-mono">${nominalFormatted}</td>
+            <td class="text-right font-mono">Rp 0</td>
+        </tr>
+        <tr>
+            <td class="font-mono">${escapeHtml(kreditKode)}</td>
+            <td class="${hasCoa ? '' : 'vj-empty-cell'}">${escapeHtml(kreditNama)}</td>
+            <td class="text-right font-mono">Rp 0</td>
+            <td class="text-right font-mono">${nominalFormatted}</td>
+        </tr>
+    `;
+
+    if (elDebet) elDebet.textContent = nominalFormatted;
+    if (elKredit) elKredit.textContent = nominalFormatted;
+
+    if (elStatus) {
+        const textSpan = elStatus.querySelector('.vj-balance-text');
+        if (hasCoa && nominal > 0) {
+            elStatus.classList.remove('unbalanced');
+            if (textSpan) textSpan.textContent = 'Balanced';
+        } else {
+            elStatus.classList.add('unbalanced');
+            if (textSpan) textSpan.textContent = hasCoa ? 'Nominal 0' : 'Akun Lawan Belum Dipilih';
+        }
+    }
+}
+
+window.verifyFromDetailModalBkm = function () {
+    if (!currentDetailBkmId) return;
+    const modalCoaSelect = document.getElementById('dtlBkmCoaSelect');
+    if (!modalCoaSelect || !modalCoaSelect.value) {
+        showEnterpriseAlert('Pilih Akun Kredit Terlebih Dahulu', 'Silakan pilih Akun Kredit (COA Lawan) sebelum menerbitkan Jurnal Umum BKM ini.');
+        if (modalCoaSelect) modalCoaSelect.focus();
+        return;
+    }
+    const id = currentDetailBkmId;
+    closeDetailModalBkm();
+    verifySingleBkm(id);
+};
+
+window.voidFromDetailModalBkm = function () {
+    if (!currentDetailBkmId) return;
+    const row = document.getElementById(`row-bkm-${currentDetailBkmId}`);
+    const bkmNo = row ? row.getAttribute('data-bkm-no') : '-';
+    const id = currentDetailBkmId;
+    closeDetailModalBkm();
+    openVoidModalBkm(id, bkmNo);
+};
+
 window.closeDetailModalBkm = function () {
     const modal = document.getElementById('modalDetailBkm');
     if (modal) modal.style.display = 'none';
+    currentDetailBkmId = null;
 };
 
 window.openVoidModalBkm = function (bkmId, bkmNo) {
@@ -1258,6 +1512,7 @@ window.closeVoidModalBkm = function () {
 let currentPreviewFakturId = null;
 
 window.openFakturPreviewModal = async function (hutangId) {
+    closeAllActionDropdowns();
     const modal = document.getElementById('modalPreviewFaktur');
     const loadingEl = document.getElementById('previewFakturLoading');
     const errorEl = document.getElementById('previewFakturError');
@@ -1296,9 +1551,23 @@ window.openFakturPreviewModal = async function (hutangId) {
         document.getElementById('previewFakturSubtitle').textContent = `${docLabel} - ${d.supplier_nm}`;
         document.getElementById('pf_hutang_no').textContent = d.hutang_no || '-';
         document.getElementById('pf_supplier_nm').textContent = d.supplier_nm || '-';
-        document.getElementById('pf_ref_doc').textContent = [d.po_no, d.no_faktur_supplier].filter(Boolean).join(' / ') || '-';
-        document.getElementById('pf_total_tagihan').textContent = formatRupiah(d.total_tagihan || 0);
+        document.getElementById('pf_po_no').textContent = d.po_no || '-';
+        document.getElementById('pf_grn_nos').textContent = (d.grn_nos && d.grn_nos.length > 0) ? d.grn_nos.join(', ') : '-';
+        document.getElementById('pf_surat_jalan').textContent = d.no_surat_jalan_supplier || '-';
+        document.getElementById('pf_faktur_supplier').textContent = d.no_faktur_supplier || '-';
+        document.getElementById('pf_faktur_pajak').textContent = d.no_faktur_pajak || '-';
+        document.getElementById('pf_tgl_tagihan').textContent = formatDateShort(d.tgl_tagihan);
+        document.getElementById('pf_tgl_jatuh_tempo').textContent = formatDateShort(d.tgl_jatuh_tempo);
         document.getElementById('pf_tgl_jurnal').value = d.tgl_tagihan || '';
+
+        const dppNet = Math.max(0, (d.total_bruto || 0) - (d.total_diskon || 0) - (d.total_potongan_item || 0));
+        const dpRetur = (d.uang_muka_nominal || 0) + (d.total_potongan_retur || 0);
+        document.getElementById('pf_comp_dpp').textContent = `Rp ${formatRupiah(dppNet)}`;
+        document.getElementById('pf_comp_ppn').textContent = `Rp ${formatRupiah(d.total_ppn || 0)}`;
+        document.getElementById('pf_comp_pph').textContent = `Rp ${formatRupiah(d.total_pph || 0)}`;
+        document.getElementById('pf_comp_ongkir').textContent = `Rp ${formatRupiah(d.biaya_ongkir || 0)}`;
+        document.getElementById('pf_comp_dp_retur').textContent = `Rp ${formatRupiah(dpRetur)}`;
+        document.getElementById('pf_total_tagihan').textContent = `Rp ${formatRupiah(d.total_tagihan || 0)}`;
 
         const lampiranLink = document.getElementById('pf_lampiran_link');
         const lampiranEmpty = document.getElementById('pf_lampiran_empty');
@@ -1314,7 +1583,27 @@ window.openFakturPreviewModal = async function (hutangId) {
             }
         }
 
-        renderFakturPreviewLines(d.entries || []);
+        const btnEditDraft = document.getElementById('btnEditFakturDraft');
+        if (btnEditDraft) {
+            if (d.edit_url) {
+                btnEditDraft.href = d.edit_url;
+                btnEditDraft.classList.remove('vj-hidden');
+            } else {
+                btnEditDraft.href = '#';
+                btnEditDraft.classList.add('vj-hidden');
+            }
+        }
+
+        const entries = d.entries || [];
+        const items = d.items || [];
+        renderFakturPreviewLines(entries);
+        renderFakturPreviewItems(items);
+
+        const countJurnalEl = document.getElementById('pf_count_jurnal');
+        const countItemsEl = document.getElementById('pf_count_items');
+        if (countJurnalEl) countJurnalEl.textContent = entries.length;
+        if (countItemsEl) countItemsEl.textContent = items.length;
+        switchFakturPreviewTab('jurnal');
 
         if (loadingEl) loadingEl.style.display = 'none';
         if (contentEl) contentEl.style.display = 'block';
@@ -1362,6 +1651,51 @@ function buildFakturPreviewRowHtml(entry, idx) {
     `;
 }
 
+function formatDateShort(isoDate) {
+    if (!isoDate) return '-';
+    const parts = String(isoDate).split('-');
+    if (parts.length !== 3) return isoDate;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+window.switchFakturPreviewTab = function (tabName) {
+    const tabJurnal = document.getElementById('pf_tab_jurnal');
+    const tabItems = document.getElementById('pf_tab_items');
+    const panelJurnal = document.getElementById('pf_panel_jurnal');
+    const panelItems = document.getElementById('pf_panel_items');
+    if (!tabJurnal || !tabItems || !panelJurnal || !panelItems) return;
+
+    const isItems = tabName === 'items';
+    tabJurnal.classList.toggle('active', !isItems);
+    tabItems.classList.toggle('active', isItems);
+    tabJurnal.setAttribute('aria-selected', isItems ? 'false' : 'true');
+    tabItems.setAttribute('aria-selected', isItems ? 'true' : 'false');
+    panelJurnal.classList.toggle('vj-hidden', isItems);
+    panelItems.classList.toggle('vj-hidden', !isItems);
+};
+
+function renderFakturPreviewItems(items) {
+    const tbody = document.getElementById('pf_items_tbody');
+    if (!tbody) return;
+
+    if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center vj-empty-cell">Tidak ada rincian barang pada faktur ini.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = items.map((it, idx) => `
+        <tr>
+            <td class="text-center">${idx + 1}</td>
+            <td class="font-mono">${escapeHtml(it.barang_cd || '-')}</td>
+            <td>${escapeHtml(it.barang_nm || '-')}</td>
+            <td class="font-mono">${escapeHtml(it.terima_no || '-')}</td>
+            <td class="text-center">${it.qty ?? 0} ${escapeHtml(it.satuan_nm || '')}</td>
+            <td class="text-right font-mono">Rp ${formatRupiah(it.harga_satuan || 0)}</td>
+            <td class="text-right font-mono">Rp ${formatRupiah(it.total_netto || it.subtotal || 0)}</td>
+        </tr>
+    `).join('');
+}
+
 function updateFakturRemoveButtonsState() {
     const rows = document.querySelectorAll('#pf_lines_tbody .pf-line-row');
     const canDelete = rows.length > 2;
@@ -1371,6 +1705,8 @@ function updateFakturRemoveButtonsState() {
             btn.disabled = !canDelete;
         }
     });
+    const countJurnalEl = document.getElementById('pf_count_jurnal');
+    if (countJurnalEl) countJurnalEl.textContent = rows.length;
 }
 
 function renderFakturPreviewLines(entries) {
@@ -1420,8 +1756,8 @@ window.recalculateFakturPreviewTotals = function () {
     const elStatus = document.getElementById('pf_balance_status');
     const btnSubmit = document.getElementById('btnSubmitFakturVerify');
 
-    if (elDebet) elDebet.textContent = formatRupiah(totalDebet);
-    if (elKredit) elKredit.textContent = formatRupiah(totalKredit);
+    if (elDebet) elDebet.textContent = `Rp ${formatRupiah(totalDebet)}`;
+    if (elKredit) elKredit.textContent = `Rp ${formatRupiah(totalKredit)}`;
 
     const diff = Math.abs(totalDebet - totalKredit);
     const isBalanced = diff < 1 && totalDebet > 0;
@@ -1433,7 +1769,7 @@ window.recalculateFakturPreviewTotals = function () {
             if (textSpan) textSpan.textContent = 'SEIMBANG (Rp 0)';
         } else {
             elStatus.classList.add('unbalanced');
-            if (textSpan) textSpan.textContent = `TIDAK SEIMBANG (Selisih ${formatRupiah(diff)})`;
+            if (textSpan) textSpan.textContent = `TIDAK SEIMBANG (Selisih Rp ${formatRupiah(diff)})`;
         }
     }
 
@@ -1505,6 +1841,10 @@ window.submitFakturVerification = async function () {
 };
 
 window.onRowCheckboxChangeFaktur = function () {
+    document.querySelectorAll('.vj-row-check-faktur').forEach(chk => {
+        const row = chk.closest('tr');
+        if (row) row.classList.toggle('row-selected', chk.checked);
+    });
     updateBatchToolbarStateFaktur();
 };
 
@@ -1512,6 +1852,8 @@ window.toggleSelectAllFaktur = function (masterCheckbox) {
     const isChecked = masterCheckbox.checked;
     document.querySelectorAll('.vj-row-check-faktur').forEach(chk => {
         chk.checked = isChecked;
+        const row = chk.closest('tr');
+        if (row) row.classList.toggle('row-selected', isChecked);
     });
     updateBatchToolbarStateFaktur();
 };
@@ -1531,14 +1873,17 @@ function updateBatchToolbarStateFaktur() {
     const btnBatch = document.getElementById('btnBatchVerifyFaktur');
     const masterCheck = document.getElementById('checkAllFaktur');
 
-    if (badgeCount) badgeCount.textContent = `${checked.length} Faktur Terpilih`;
+    if (badgeCount) {
+        badgeCount.textContent = `${checked.length} Faktur Terpilih`;
+        badgeCount.classList.toggle('active', checked.length > 0);
+    }
     if (badgeTotal) {
-        badgeTotal.textContent = `(${formatRupiah(totalNominal)})`;
+        badgeTotal.textContent = `(Rp ${formatRupiah(totalNominal)})`;
         badgeTotal.style.display = checked.length > 0 ? 'inline-block' : 'none';
     }
     if (btnBatch) btnBatch.disabled = checked.length === 0;
-    if (masterCheck && checkboxes.length > 0) {
-        masterCheck.checked = checked.length === checkboxes.length;
+    if (masterCheck) {
+        masterCheck.checked = checkboxes.length > 0 && checked.length === checkboxes.length;
     }
 }
 
@@ -1556,7 +1901,7 @@ window.openBatchConfirmModalFaktur = function () {
     });
 
     document.getElementById('batchFakturCountText').textContent = checked.length;
-    document.getElementById('batchFakturTotalText').textContent = formatRupiah(totalNominal);
+    document.getElementById('batchFakturTotalText').textContent = `Rp ${formatRupiah(totalNominal)}`;
 
     const modal = document.getElementById('modalConfirmBatchFaktur');
     if (modal) modal.classList.add('show');
@@ -1611,10 +1956,3 @@ window.submitBatchVerificationFaktur = async function () {
         }
     }
 };
-
-document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-        closeFakturPreviewModal();
-        closeBatchConfirmModalFaktur();
-    }
-});

@@ -1,10 +1,10 @@
 {{-- Modal Batalkan / Void Bukti Kas Masuk (BKM) --}}
-<div id="modalVoidBkm" class="vj-modal-backdrop" style="display: none;" aria-hidden="true">
+<div id="modalVoidBkm" class="vj-modal-backdrop" aria-hidden="true">
     <div class="vj-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalVoidBkmTitle">
-        <div class="vj-modal-header" style="background: #fef2f2; border-bottom: 1px solid #fee2e2;">
+        <div class="vj-modal-header vj-modal-header-danger">
             <div class="vj-modal-header-info">
-                <span class="vj-kicker" style="color: #b91c1c;">TINDAKAN KRITIS</span>
-                <h3 id="modalVoidBkmTitle" class="vj-modal-title" style="color: #991b1b;">Batalkan / Void Bukti Kas Masuk</h3>
+                <span class="vj-kicker vj-kicker-danger">TINDAKAN KRITIS</span>
+                <h3 id="modalVoidBkmTitle" class="vj-modal-title vj-modal-title-danger">Batalkan / Void Bukti Kas Masuk</h3>
             </div>
             <button type="button" class="vj-modal-close" onclick="closeVoidModalBkm()" aria-label="Tutup modal">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -17,29 +17,28 @@
             @csrf
             <div class="vj-modal-body">
                 <div class="vj-void-warning-box">
-                    <svg width="20" height="20" fill="none" stroke="#dc2626" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 2px;">
+                    <svg class="vj-void-warning-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                        <strong style="color: #991b1b; display: block; margin-bottom: 2px;">Peringatan Pembatalan Transaksi Kas Masuk</strong>
-                        <span style="font-size: 0.8125rem; color: #7f1d1d; line-height: 1.45;">
+                        <strong class="vj-void-warning-title">Peringatan Pembatalan Transaksi Kas Masuk</strong>
+                        <span class="vj-void-warning-desc">
                             Anda akan membatalkan BKM <strong id="voidBkmNo">-</strong>. Saldo kas/bank akan dikurangi kembali sebesar nilai penerimaan dan mutasi pengeluaran pembalik dicatat ke buku kasir.
                         </span>
                     </div>
                 </div>
 
-                <div class="vj-form-field" style="margin-top: 1rem;">
-                    <label for="alasanVoidBkmInput" class="vj-form-label" style="font-weight: 700; color: #0f172a;">
-                        Alasan Pembatalan / Void <span style="color: #dc2626;">*</span>
+                <div class="vj-form-field vj-form-field-spaced">
+                    <label for="alasanVoidBkmInput" class="vj-form-label vj-form-label-bold">
+                        Alasan Pembatalan / Void <span class="vj-required-mark">*</span>
                     </label>
                     <textarea id="alasanVoidBkmInput"
                               name="alasan"
                               rows="3"
-                              class="vj-filter-input"
+                              class="vj-filter-input vj-textarea-full"
                               placeholder="Tuliskan alasan pembatalan BKM penerimaan kas ini..."
                               required
-                              minlength="5"
-                              style="width: 100%; resize: vertical;"></textarea>
+                              minlength="5"></textarea>
                 </div>
             </div>
 

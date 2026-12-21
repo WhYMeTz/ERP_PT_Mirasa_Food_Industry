@@ -238,6 +238,7 @@
     <div class="vj-filter-card">
         <form method="GET" action="{{ route('keuangan.verifikasi_jurnal.index') }}" id="vjFilterForm" class="vj-filter-form">
             <input type="hidden" name="tab" value="{{ $activeTab }}">
+            <input type="hidden" name="per_page" value="{{ $perPage }}">
             <div class="vj-filter-grid">
                 {{-- Pencarian --}}
                 <div class="vj-filter-field vj-filter-search">
@@ -450,6 +451,9 @@
                                     data-nominal="{{ (float) $bkk->total_keluar }}"
                                     data-nominal-formatted="Rp {{ number_format($bkk->total_keluar, 0, ',', '.') }}"
                                     data-kas-bank="{{ $bkk->kasBank?->nama_akun ?? 'Kas Fisik' }}"
+                                    data-kas-coa-kode="{{ $bkk->kasBank?->coa?->kode_akun ?? $bkk->kasBank?->kode_akun ?? '1100' }}"
+                                    data-kas-coa-nama="{{ $bkk->kasBank?->coa?->nama_akun ?? $bkk->kasBank?->nama_akun ?? 'Kas Fisik' }}"
+                                    data-lampiran-url="{{ !empty($bkk->lampiran_path) ? asset('storage/' . $bkk->lampiran_path) : '' }}"
                                     data-penerima="{{ $bkk->penerima_nama }}"
                                     data-pemohon="{{ $bkk->pemohon?->karyawan_nm ?? ($bkk->departemen_pemohon ?: '-') }}"
                                     data-metode="{{ $bkk->metode_bayar . ($bkk->no_referensi_bank ? ' (Ref: ' . $bkk->no_referensi_bank . ')' : '') }}"
@@ -599,18 +603,16 @@
                                     {{-- KOLOM 5: Aksi (Single Verify & Smart Action Dropdown) --}}
                                     <td>
                                         <div class="vj-col-actions">
-                                            @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
-                                                <button type="button"
-                                                        class="vj-btn-single-verify"
-                                                        id="btnVerifySingle_{{ $bkk->bkk_id }}"
-                                                        onclick="verifySingleBkk({{ $bkk->bkk_id }})"
-                                                        title="Verifikasi BKK ini dan terbitkan jurnal sekarang">
-                                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
-                                                    </svg>
-                                                    <span>Verifikasi</span>
-                                                </button>
-                                            @endif
+                                            <button type="button"
+                                                    class="vj-btn-single-verify"
+                                                    onclick="openDetailModal({{ $bkk->bkk_id }})"
+                                                    title="Tinjau rincian BKK, preview ayat jurnal, dan verifikasi">
+                                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                </svg>
+                                                <span>Review &amp; Verifikasi</span>
+                                            </button>
 
                                             {{-- SMART ACTION DROPDOWN (Standard AGENTS.md) --}}
                                             <button type="button"
@@ -625,6 +627,18 @@
                                             </button>
 
                                             <div id="{{ $menuId }}" class="action-dropdown-menu" role="menu">
+                                                @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                                                    <button type="button"
+                                                            class="action-dropdown-item"
+                                                            id="btnVerifySingle_{{ $bkk->bkk_id }}"
+                                                            role="menuitem"
+                                                            onclick="verifySingleBkk({{ $bkk->bkk_id }})">
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                                        </svg>
+                                                        <span>Verifikasi Cepat</span>
+                                                    </button>
+                                                @endif
                                                 @if (Auth::user()->canAccessBayarHutang())
                                                     <a href="{{ route('keuangan.kas_keluar.show', $bkk->bkk_id) }}" class="action-dropdown-item" role="menuitem">
                                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -642,7 +656,7 @@
                                                     <span>Rincian Item</span>
                                                 </button>
 
-                                                @if (Auth::user()->canAccessBayarHutang())
+                                                @if (Auth::user()->canVoidBayarHutang())
                                                     <button type="button" class="action-dropdown-item danger-item" role="menuitem" onclick="openVoidModal({{ $bkk->bkk_id }}, '{{ $bkk->bkk_no }}')">
                                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -660,16 +674,7 @@
                 </div>
 
                 {{-- PAGINATION BKK --}}
-                @if ($bkkList->hasPages())
-                    <div class="vj-pagination">
-                        <div class="vj-pagination-info">
-                            Menampilkan {{ $bkkList->firstItem() }} sampai {{ $bkkList->lastItem() }} dari total {{ $bkkList->total() }} transaksi
-                        </div>
-                        <div>
-                            {{ $bkkList->links() }}
-                        </div>
-                    </div>
-                @endif
+                @include('keuangan.verifikasi_jurnal.partials.pagination-modern', ['paginator' => $bkkList, 'perPage' => $perPage])
             @else
                 {{-- EMPTY STATE BKK --}}
                 <div class="vj-empty-state">
@@ -804,6 +809,9 @@
                                     data-nominal="{{ (float) $bkm->total_terima }}"
                                     data-nominal-formatted="Rp {{ number_format($bkm->total_terima, 0, ',', '.') }}"
                                     data-kas-bank="{{ $bkm->kasBank?->nama_akun ?? 'Kas Fisik' }}"
+                                    data-kas-coa-kode="{{ $bkm->kasBank?->coa?->kode_akun ?? $bkm->kasBank?->kode_akun ?? '1100' }}"
+                                    data-kas-coa-nama="{{ $bkm->kasBank?->coa?->nama_akun ?? $bkm->kasBank?->nama_akun ?? 'Kas Fisik' }}"
+                                    data-lampiran-url="{{ !empty($bkm->lampiran_path) ? asset('storage/' . $bkm->lampiran_path) : '' }}"
                                     data-penyetor="{{ $penyetorName }}"
                                     data-kasir="{{ $bkm->penerima_kasir ?: ($bkm->created_by ?: 'SYSTEM') }}"
                                     data-metode="{{ $bkm->metode_terima . ($bkm->no_referensi_bank ? ' (Ref: ' . $bkm->no_referensi_bank . ')' : '') }}"
@@ -1008,19 +1016,16 @@
                                     {{-- KOLOM 5: Aksi (Single Verify & Smart Action Dropdown) --}}
                                     <td>
                                         <div class="vj-col-actions">
-                                            @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
-                                                <button type="button"
-                                                        class="vj-btn-single-verify vj-btn-verify-bkm"
-                                                        id="btnVerifySingleBkm_{{ $bkm->bkm_id }}"
-                                                        {{ $isReadyBkm ? '' : 'disabled' }}
-                                                        onclick="verifySingleBkm({{ $bkm->bkm_id }})"
-                                                        title="Verifikasi BKM ini dan terbitkan jurnal umum">
-                                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
-                                                    </svg>
-                                                    <span>Terbitkan Jurnal</span>
-                                                </button>
-                                            @endif
+                                            <button type="button"
+                                                    class="vj-btn-single-verify vj-btn-verify-bkm"
+                                                    onclick="openDetailModalBkm({{ $bkm->bkm_id }})"
+                                                    title="Tinjau rincian BKM, preview ayat jurnal, dan verifikasi">
+                                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                </svg>
+                                                <span>Review &amp; Verifikasi</span>
+                                            </button>
 
                                             {{-- SMART ACTION DROPDOWN (Standard AGENTS.md) --}}
                                             <button type="button"
@@ -1035,6 +1040,19 @@
                                             </button>
 
                                             <div id="{{ $menuBkmId }}" class="action-dropdown-menu" role="menu">
+                                                @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                                                    <button type="button"
+                                                            class="action-dropdown-item"
+                                                            id="btnVerifySingleBkm_{{ $bkm->bkm_id }}"
+                                                            {{ $isReadyBkm ? '' : 'disabled' }}
+                                                            role="menuitem"
+                                                            onclick="verifySingleBkm({{ $bkm->bkm_id }})">
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                                        </svg>
+                                                        <span>Terbitkan Jurnal Cepat</span>
+                                                    </button>
+                                                @endif
                                                 @if (Auth::user()->canAccessKasMasuk())
                                                     <a href="{{ route('keuangan.kas_masuk.show', $bkm->bkm_id) }}" class="action-dropdown-item" role="menuitem">
                                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1052,7 +1070,7 @@
                                                     <span>Rincian Item</span>
                                                 </button>
 
-                                                @if (Auth::user()->canAccessKasMasuk())
+                                                @if (Auth::user()->canVoidKasMasuk())
                                                     <button type="button" class="action-dropdown-item danger-item" role="menuitem" onclick="openVoidModalBkm({{ $bkm->bkm_id }}, '{{ $bkm->bkm_no }}')">
                                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -1070,16 +1088,7 @@
                 </div>
 
                 {{-- PAGINATION BKM --}}
-                @if ($bkmList->hasPages())
-                    <div class="vj-pagination">
-                        <div class="vj-pagination-info">
-                            Menampilkan {{ $bkmList->firstItem() }} sampai {{ $bkmList->lastItem() }} dari total {{ $bkmList->total() }} transaksi
-                        </div>
-                        <div>
-                            {{ $bkmList->links() }}
-                        </div>
-                    </div>
-                @endif
+                @include('keuangan.verifikasi_jurnal.partials.pagination-modern', ['paginator' => $bkmList, 'perPage' => $perPage])
             @else
                 {{-- EMPTY STATE BKM --}}
                 <div class="vj-empty-state">
@@ -1150,49 +1159,54 @@
 
         <div class="vj-table-card">
             @if ($fakturList->count() > 0)
-                <div class="vj-table-responsive">
+                <div class="vj-table-scroll">
                     <table class="vj-table" id="vjFakturTable">
                         <thead>
                             <tr>
-                                <th class="vj-col-check">
-                                    <span class="sr-only">Pilih</span>
-                                </th>
-                                <th style="min-width: 170px;">No. Dokumen &amp; Tgl</th>
+                                <th style="min-width: 210px;">No. Dokumen &amp; Tgl</th>
                                 <th style="min-width: 200px;">Supplier &amp; No. PO</th>
                                 <th style="min-width: 230px;">Dokumen Supplier</th>
                                 <th class="text-right" style="min-width: 150px;">Total Tagihan</th>
-                                <th class="text-center" style="min-width: 210px;">Aksi</th>
+                                <th class="text-center" style="width: 110px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($fakturList as $f)
-                                <tr data-hutang-id="{{ $f->hutang_id }}"
+                                @php
+                                    $menuFakturId = 'menu-faktur-' . $f->hutang_id;
+                                @endphp
+                                <tr class="vj-table-row"
+                                    data-hutang-id="{{ $f->hutang_id }}"
                                     data-hutang-no="{{ $f->hutang_no }}"
                                     data-nominal="{{ (float) $f->total_tagihan }}">
-                                    <td class="vj-col-check">
-                                        <label class="vj-checkbox-container">
-                                            <input type="checkbox"
-                                                   class="vj-checkbox vj-row-check-faktur"
-                                                   value="{{ $f->hutang_id }}"
-                                                   onchange="onRowCheckboxChangeFaktur()">
-                                            <span class="vj-checkbox-mark"></span>
-                                        </label>
-                                    </td>
                                     <td>
-                                        <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="vj-doc-link">
-                                            {{ $f->hutang_no }}
-                                        </a>
-                                        @if ($f->tipe_hutang === 'GAS_UTILITAS')
-                                            <div class="vj-faktur-type-wrap">
-                                                <span class="vj-badge-gas">Tagihan Gas - {{ $f->lokasi_pabrik ?: 'MFI' }}</span>
-                                                @if (!empty($f->periode_bulan))
-                                                    <span class="vj-doc-date">Periode {{ $f->periode_bulan }}</span>
-                                                @endif
+                                        <div class="vj-col-bkk">
+                                            <div class="vj-bkk-select-wrap">
+                                                <label class="vj-checkbox-container" title="Pilih Faktur {{ $f->hutang_no }}">
+                                                    <input type="checkbox"
+                                                           class="vj-checkbox vj-row-check-faktur"
+                                                           value="{{ $f->hutang_id }}"
+                                                           onchange="onRowCheckboxChangeFaktur()">
+                                                    <span class="vj-checkbox-mark"></span>
+                                                </label>
+                                                <div class="vj-bkk-info">
+                                                    <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="vj-bkk-no" title="Buka detail faktur">
+                                                        {{ $f->hutang_no }}
+                                                    </a>
+                                                    <span class="vj-bkk-date">
+                                                        {{ \Carbon\Carbon::parse($f->tgl_tagihan)->format('d M Y') }}
+                                                        &bull; Tempo: {{ \Carbon\Carbon::parse($f->tgl_jatuh_tempo)->format('d/m/Y') }}
+                                                    </span>
+                                                </div>
                                             </div>
-                                        @endif
-                                        <div class="vj-doc-date">
-                                            {{ \Carbon\Carbon::parse($f->tgl_tagihan)->format('d M Y') }}
-                                            &bull; Tempo: {{ \Carbon\Carbon::parse($f->tgl_jatuh_tempo)->format('d/m/Y') }}
+                                            @if ($f->tipe_hutang === 'GAS_UTILITAS')
+                                                <div class="vj-faktur-type-wrap">
+                                                    <span class="vj-badge-gas">Tagihan Gas - {{ $f->lokasi_pabrik ?: 'MFI' }}</span>
+                                                    @if (!empty($f->periode_bulan))
+                                                        <span class="vj-doc-date">Periode {{ $f->periode_bulan }}</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         </div>
                                     </td>
                                     <td>
@@ -1222,19 +1236,44 @@
                                     </td>
                                     <td>
                                         <div class="vj-col-actions">
-                                            @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
-                                                <button type="button"
-                                                        class="vj-btn-single-verify"
-                                                        onclick="openFakturPreviewModal({{ $f->hutang_id }})">
-                                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                            <button type="button"
+                                                    class="btn-action-trigger"
+                                                    aria-haspopup="true"
+                                                    aria-label="Menu aksi {{ $f->hutang_no }}"
+                                                    onclick="toggleSmartActionDropdown(this, event, '{{ $menuFakturId }}')">
+                                                <span>Aksi</span>
+                                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </button>
+
+                                            <div id="{{ $menuFakturId }}" class="action-dropdown-menu" role="menu">
+                                                @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                                                    <button type="button" class="action-dropdown-item" role="menuitem" onclick="openFakturPreviewModal({{ $f->hutang_id }})">
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                        </svg>
+                                                        <span>Review &amp; Posting Jurnal</span>
+                                                    </button>
+                                                @endif
+
+                                                <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="action-dropdown-item" role="menuitem">
+                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                                     </svg>
-                                                    <span>Review &amp; Posting</span>
-                                                </button>
-                                            @endif
-                                            <a href="{{ route('keuangan.hutang.show', $f->hutang_id) }}" class="vj-btn vj-btn-secondary">
-                                                <span>Detail</span>
-                                            </a>
+                                                    <span>Lihat Detail Faktur</span>
+                                                </a>
+
+                                                @if (Auth::user()?->canCreateHutang())
+                                                    <a href="{{ route('keuangan.hutang.edit', $f->hutang_id) }}" class="action-dropdown-item" role="menuitem">
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                                        </svg>
+                                                        <span>Edit Faktur Draft</span>
+                                                    </a>
+                                                @endif
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
@@ -1243,16 +1282,7 @@
                     </table>
                 </div>
 
-                @if ($fakturList->hasPages())
-                    <div class="vj-pagination">
-                        <div class="vj-pagination-info">
-                            Menampilkan {{ $fakturList->firstItem() }} sampai {{ $fakturList->lastItem() }} dari total {{ $fakturList->total() }} faktur
-                        </div>
-                        <div>
-                            {{ $fakturList->links() }}
-                        </div>
-                    </div>
-                @endif
+                @include('keuangan.verifikasi_jurnal.partials.pagination-modern', ['paginator' => $fakturList, 'perPage' => $perPage])
             @else
                 <div class="vj-empty-state">
                     <div class="vj-empty-icon-wrap" aria-hidden="true">

@@ -15,6 +15,7 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -33,6 +34,11 @@ class VerifikasiJurnalController extends Controller
     public function index(Request $request): View
     {
         $activeTab = in_array($request->input('tab'), ['bkk', 'bkm', 'faktur']) ? $request->input('tab') : 'bkk';
+        $allowedPerPages = [10, 15, 25, 50, 100];
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, $allowedPerPages, true)) {
+            $perPage = 15;
+        }
 
         $filters = [
             'tab'         => $activeTab,
@@ -41,6 +47,7 @@ class VerifikasiJurnalController extends Controller
             'end_date'    => $request->input('end_date'),
             'kas_bank_id' => $request->input('kas_bank_id'),
             'kategori'    => $request->input('kategori'),
+            'per_page'    => $perPage,
         ];
 
         // 1. Hitung metrik ringkasan antrean Kas Keluar (BKK)
@@ -83,155 +90,167 @@ class VerifikasiJurnalController extends Controller
             default  => $summaryMetricsBkk,
         };
 
-        // 3. Query data BKK dengan filter pencarian
-        $queryBkk = DatKasKeluarHdr::with(['kasBank', 'details', 'pemohon', 'kategoriPengeluaran.coaDefault'])
-            ->where('deleted_st', false)
-            ->where('status_cd', 'DRAFT')
-            ->whereNull('jurnal_id');
+        // 3. Query data hanya untuk tab yang aktif agar ringan
+        $bkkList = new LengthAwarePaginator([], 0, $perPage);
+        $bkmList = new LengthAwarePaginator([], 0, $perPage);
+        $fakturList = new LengthAwarePaginator([], 0, $perPage);
 
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $queryBkk->where(function ($q) use ($search) {
-                $q->where('bkk_no', 'like', "%{$search}%")
-                  ->orWhere('penerima_nama', 'like', "%{$search}%")
-                  ->orWhere('departemen_pemohon', 'like', "%{$search}%")
-                  ->orWhereHas('pemohon', function ($qp) use ($search) {
-                      $qp->where('karyawan_nm', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('details', function ($qd) use ($search) {
-                      $qd->where('uraian', 'like', "%{$search}%");
-                  });
-            });
+        if ($activeTab === 'bkk') {
+            $queryBkk = DatKasKeluarHdr::with(['kasBank.coa', 'details', 'pemohon', 'kategoriPengeluaran.coaDefault'])
+                ->where('deleted_st', false)
+                ->where('status_cd', 'DRAFT')
+                ->whereNull('jurnal_id');
+
+            if (!empty($filters['search'])) {
+                $search = $filters['search'];
+                $queryBkk->where(function ($q) use ($search) {
+                    $q->where('bkk_no', 'like', "%{$search}%")
+                      ->orWhere('penerima_nama', 'like', "%{$search}%")
+                      ->orWhere('departemen_pemohon', 'like', "%{$search}%")
+                      ->orWhereHas('pemohon', function ($qp) use ($search) {
+                          $qp->where('karyawan_nm', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('details', function ($qd) use ($search) {
+                          $qd->where('uraian', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            if (!empty($filters['start_date'])) {
+                $queryBkk->whereDate('tgl_keluar', '>=', $filters['start_date']);
+            }
+
+            if (!empty($filters['end_date'])) {
+                $queryBkk->whereDate('tgl_keluar', '<=', $filters['end_date']);
+            }
+
+            if (!empty($filters['kas_bank_id'])) {
+                $queryBkk->where('kas_bank_id', $filters['kas_bank_id']);
+            }
+
+            if (!empty($filters['kategori'])) {
+                $queryBkk->where('kategori_pengeluaran', $filters['kategori']);
+            }
+
+            $bkkList = $queryBkk->orderBy('tgl_keluar', 'asc')
+                ->orderBy('bkk_id', 'asc')
+                ->paginate($perPage, ['*'], 'page_bkk')
+                ->withQueryString();
+        } elseif ($activeTab === 'bkm') {
+            $queryBkm = DatKasMasukHdr::with(['kasBank.coa', 'details', 'customer'])
+                ->where('deleted_st', false)
+                ->where('status_cd', 'DRAFT')
+                ->whereNull('jurnal_id');
+
+            if (!empty($filters['search'])) {
+                $search = $filters['search'];
+                $queryBkm->where(function ($q) use ($search) {
+                    $q->where('bkm_no', 'like', "%{$search}%")
+                      ->orWhere('penyetor_nama', 'like', "%{$search}%")
+                      ->orWhere('penerima_kasir', 'like', "%{$search}%")
+                      ->orWhereHas('customer', function ($qc) use ($search) {
+                          $qc->where('customer_nm', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('details', function ($qd) use ($search) {
+                          $qd->where('uraian', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            if (!empty($filters['start_date'])) {
+                $queryBkm->whereDate('tgl_terima', '>=', $filters['start_date']);
+            }
+
+            if (!empty($filters['end_date'])) {
+                $queryBkm->whereDate('tgl_terima', '<=', $filters['end_date']);
+            }
+
+            if (!empty($filters['kas_bank_id'])) {
+                $queryBkm->where('kas_bank_id', $filters['kas_bank_id']);
+            }
+
+            $bkmList = $queryBkm->orderBy('tgl_terima', 'asc')
+                ->orderBy('bkm_id', 'asc')
+                ->paginate($perPage, ['*'], 'page_bkm')
+                ->withQueryString();
+        } else {
+            $queryFaktur = DatHutangHdr::with(['supplier', 'gudang', 'details.barang'])
+                ->where('deleted_st', false)
+                ->where('status_cd', 'DRAFT')
+                ->whereNull('jurnal_id');
+
+            if (!empty($filters['search'])) {
+                $search = $filters['search'];
+                $queryFaktur->where(function ($q) use ($search) {
+                    $q->where('hutang_no', 'like', "%{$search}%")
+                      ->orWhere('no_faktur_supplier', 'like', "%{$search}%")
+                      ->orWhere('po_no', 'like', "%{$search}%")
+                      ->orWhere('no_surat_jalan_supplier', 'like', "%{$search}%")
+                      ->orWhereHas('supplier', function ($qs) use ($search) {
+                          $qs->where('supplier_nm', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            if (!empty($filters['start_date'])) {
+                $queryFaktur->whereDate('tgl_tagihan', '>=', $filters['start_date']);
+            }
+
+            if (!empty($filters['end_date'])) {
+                $queryFaktur->whereDate('tgl_tagihan', '<=', $filters['end_date']);
+            }
+
+            $fakturList = $queryFaktur->orderBy('tgl_tagihan', 'asc')
+                ->orderBy('hutang_id', 'asc')
+                ->paginate($perPage, ['*'], 'page_faktur')
+                ->withQueryString();
         }
-
-        if (!empty($filters['start_date'])) {
-            $queryBkk->whereDate('tgl_keluar', '>=', $filters['start_date']);
-        }
-
-        if (!empty($filters['end_date'])) {
-            $queryBkk->whereDate('tgl_keluar', '<=', $filters['end_date']);
-        }
-
-        if (!empty($filters['kas_bank_id'])) {
-            $queryBkk->where('kas_bank_id', $filters['kas_bank_id']);
-        }
-
-        if (!empty($filters['kategori'])) {
-            $queryBkk->where('kategori_pengeluaran', $filters['kategori']);
-        }
-
-        $bkkList = $queryBkk->orderBy('tgl_keluar', 'asc')
-            ->orderBy('bkk_id', 'asc')
-            ->paginate(20, ['*'], 'page_bkk')
-            ->withQueryString();
-
-        // 4. Query data BKM dengan filter pencarian
-        $queryBkm = DatKasMasukHdr::with(['kasBank', 'details', 'customer'])
-            ->where('deleted_st', false)
-            ->where('status_cd', 'DRAFT')
-            ->whereNull('jurnal_id');
-
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $queryBkm->where(function ($q) use ($search) {
-                $q->where('bkm_no', 'like', "%{$search}%")
-                  ->orWhere('penyetor_nama', 'like', "%{$search}%")
-                  ->orWhere('penerima_kasir', 'like', "%{$search}%")
-                  ->orWhereHas('customer', function ($qc) use ($search) {
-                      $qc->where('customer_nm', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('details', function ($qd) use ($search) {
-                      $qd->where('uraian', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        if (!empty($filters['start_date'])) {
-            $queryBkm->whereDate('tgl_terima', '>=', $filters['start_date']);
-        }
-
-        if (!empty($filters['end_date'])) {
-            $queryBkm->whereDate('tgl_terima', '<=', $filters['end_date']);
-        }
-
-        if (!empty($filters['kas_bank_id'])) {
-            $queryBkm->where('kas_bank_id', $filters['kas_bank_id']);
-        }
-
-        $bkmList = $queryBkm->orderBy('tgl_terima', 'asc')
-            ->orderBy('bkm_id', 'asc')
-            ->paginate(20, ['*'], 'page_bkm')
-            ->withQueryString();
-
-        // 4b. Query data Faktur Pembelian (DRAFT) dengan filter pencarian
-        $queryFaktur = DatHutangHdr::with(['supplier', 'gudang', 'details.barang'])
-            ->where('deleted_st', false)
-            ->where('status_cd', 'DRAFT')
-            ->whereNull('jurnal_id');
-
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $queryFaktur->where(function ($q) use ($search) {
-                $q->where('hutang_no', 'like', "%{$search}%")
-                  ->orWhere('no_faktur_supplier', 'like', "%{$search}%")
-                  ->orWhere('po_no', 'like', "%{$search}%")
-                  ->orWhere('no_surat_jalan_supplier', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', function ($qs) use ($search) {
-                      $qs->where('supplier_nm', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        if (!empty($filters['start_date'])) {
-            $queryFaktur->whereDate('tgl_tagihan', '>=', $filters['start_date']);
-        }
-
-        if (!empty($filters['end_date'])) {
-            $queryFaktur->whereDate('tgl_tagihan', '<=', $filters['end_date']);
-        }
-
-        $fakturList = $queryFaktur->orderBy('tgl_tagihan', 'asc')
-            ->orderBy('hutang_id', 'asc')
-            ->paginate(20, ['*'], 'page_faktur')
-            ->withQueryString();
 
         // 5. Daftar Akun COA Beban (untuk Tab BKK: Kategori Beban atau Awalan 5xxx dan 6xxx)
-        $expenseCoas = MstCoa::where('deleted_st', false)
-            ->where('active_st', true)
-            ->where(function ($q) {
-                $q->where('kategori_akun', 'BEBAN')
-                  ->orWhere('kode_akun', 'like', '5%')
-                  ->orWhere('kode_akun', 'like', '6%');
-            })
-            ->orderBy('kode_akun', 'asc')
-            ->get();
+        $expenseCoas = $activeTab === 'bkk'
+            ? MstCoa::where('deleted_st', false)
+                ->where('active_st', true)
+                ->where(function ($q) {
+                    $q->where('kategori_akun', 'BEBAN')
+                      ->orWhere('kode_akun', 'like', '5%')
+                      ->orWhere('kode_akun', 'like', '6%');
+                })
+                ->orderBy('kode_akun', 'asc')
+                ->get()
+            : collect();
 
         // 6. Daftar Akun COA Kredit (untuk Tab BKM: Pendapatan 4xxx, Modal 3xxx, Kewajiban 2xxx, Pendapatan Lain 7xxx/8xxx)
-        $creditCoas = MstCoa::where('deleted_st', false)
-            ->where('active_st', true)
-            ->where(function ($q) {
-                $q->whereIn('kategori_akun', ['PENDAPATAN', 'MODAL', 'PASIVA'])
-                  ->orWhere('kode_akun', 'like', '2%')
-                  ->orWhere('kode_akun', 'like', '3%')
-                  ->orWhere('kode_akun', 'like', '4%')
-                  ->orWhere('kode_akun', 'like', '7%')
-                  ->orWhere('kode_akun', 'like', '8%')
-                  ->orWhere('kode_akun', 'like', '6114%');
-            })
-            ->orderBy('kode_akun', 'asc')
-            ->get();
+        $creditCoas = $activeTab === 'bkm'
+            ? MstCoa::where('deleted_st', false)
+                ->where('active_st', true)
+                ->where(function ($q) {
+                    $q->whereIn('kategori_akun', ['PENDAPATAN', 'MODAL', 'PASIVA'])
+                      ->orWhere('kode_akun', 'like', '2%')
+                      ->orWhere('kode_akun', 'like', '3%')
+                      ->orWhere('kode_akun', 'like', '4%')
+                      ->orWhere('kode_akun', 'like', '7%')
+                      ->orWhere('kode_akun', 'like', '8%')
+                      ->orWhere('kode_akun', 'like', '6114%');
+                })
+                ->orderBy('kode_akun', 'asc')
+                ->get()
+            : collect();
 
         // 7. Daftar Kas & Bank aktif untuk filter
-        $kasBanks = MstKasBank::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('nama_akun', 'asc')
-            ->get();
+        $kasBanks = $activeTab !== 'faktur'
+            ? MstKasBank::where('deleted_st', false)
+                ->where('active_st', true)
+                ->orderBy('nama_akun', 'asc')
+                ->get()
+            : collect();
 
         // 7b. Daftar seluruh COA aktif (untuk penyesuaian COA pada tab Faktur Pembelian)
-        $allCoas = MstCoa::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('kode_akun', 'asc')
-            ->get();
+        $allCoas = $activeTab === 'faktur'
+            ? MstCoa::where('deleted_st', false)
+                ->where('active_st', true)
+                ->orderBy('kode_akun', 'asc')
+                ->get()
+            : collect();
 
         $kategoriList = [
             'BIAYA_OPERASIONAL'     => 'Biaya Operasional Umum',
@@ -258,7 +277,8 @@ class VerifikasiJurnalController extends Controller
             'allCoas',
             'kasBanks',
             'kategoriList',
-            'filters'
+            'filters',
+            'perPage'
         ));
     }
 
@@ -498,28 +518,73 @@ class VerifikasiJurnalController extends Controller
     public function previewFaktur(int $id): JsonResponse
     {
         try {
-            $hutang = DatHutangHdr::with(['supplier', 'details.barang.jenisBarang'])
+            $hutang = DatHutangHdr::with([
+                'supplier',
+                'details.barang.jenisBarang',
+                'details.barang.satuanDasar',
+                'details.terima',
+            ])
                 ->where('deleted_st', false)
                 ->findOrFail($id);
 
             $entries = $this->hutangService->previewJurnalFaktur($hutang);
 
+            $grnNos = $hutang->details
+                ->map(fn($d) => $d->terima?->terima_no)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $items = $hutang->details->map(function ($d) {
+                $satuanNm = $d->satuan
+                    ?: ($d->barang?->satuanDasar?->satuan_nm ?? $d->barang?->satuanDasar?->satuan_cd ?? '-');
+
+                return [
+                    'barang_cd'    => $d->barang?->barang_cd ?? '-',
+                    'barang_nm'    => $d->barang?->barang_nm ?? ($d->deskripsi ?: '-'),
+                    'terima_no'    => $d->terima?->terima_no ?? '-',
+                    'qty'          => (float) $d->qty,
+                    'satuan_nm'    => $satuanNm,
+                    'harga_satuan' => (float) $d->harga_satuan,
+                    'subtotal'     => (float) $d->subtotal,
+                    'total_netto'  => (float) $d->total_netto,
+                ];
+            })->values()->all();
+
             return response()->json([
                 'success' => true,
                 'data'    => [
-                    'hutang_id'          => $hutang->hutang_id,
-                    'hutang_no'          => $hutang->hutang_no,
-                    'tipe_hutang'        => $hutang->tipe_hutang,
-                    'lokasi_pabrik'      => $hutang->lokasi_pabrik,
-                    'periode_bulan'      => $hutang->periode_bulan,
-                    'no_faktur_supplier' => $hutang->no_faktur_supplier,
-                    'po_no'              => $hutang->po_no,
-                    'supplier_nm'        => $hutang->supplier?->supplier_nm ?? 'Supplier',
-                    'tgl_tagihan'        => $hutang->tgl_tagihan ? $hutang->tgl_tagihan->format('Y-m-d') : now()->toDateString(),
-                    'total_tagihan'      => (float) $hutang->total_tagihan,
-                    'lampiran_url'       => $hutang->lampiran_path ? asset('storage/' . $hutang->lampiran_path) : null,
-                    'lampiran_name'      => $hutang->lampiran_path ? basename($hutang->lampiran_path) : null,
-                    'entries'            => $entries,
+                    'hutang_id'               => $hutang->hutang_id,
+                    'hutang_no'               => $hutang->hutang_no,
+                    'tipe_hutang'             => $hutang->tipe_hutang,
+                    'lokasi_pabrik'           => $hutang->lokasi_pabrik,
+                    'periode_bulan'           => $hutang->periode_bulan,
+                    'no_faktur_supplier'      => $hutang->no_faktur_supplier,
+                    'no_surat_jalan_supplier' => $hutang->no_surat_jalan_supplier,
+                    'no_faktur_pajak'         => $hutang->no_faktur_pajak,
+                    'po_no'                   => $hutang->po_no,
+                    'grn_nos'                 => $grnNos,
+                    'supplier_nm'             => $hutang->supplier?->supplier_nm ?? 'Supplier',
+                    'tgl_tagihan'             => $hutang->tgl_tagihan ? $hutang->tgl_tagihan->format('Y-m-d') : now()->toDateString(),
+                    'tgl_jatuh_tempo'         => $hutang->tgl_jatuh_tempo ? $hutang->tgl_jatuh_tempo->format('Y-m-d') : null,
+                    'total_bruto'             => (float) $hutang->total_bruto,
+                    'total_diskon'            => (float) $hutang->total_diskon,
+                    'total_potongan_item'     => (float) $hutang->total_potongan_item,
+                    'total_potongan_retur'    => (float) $hutang->total_potongan_retur,
+                    'total_ppn'               => (float) $hutang->total_ppn,
+                    'pph_jenis'               => $hutang->pph_jenis,
+                    'pph_persen'              => (float) $hutang->pph_persen,
+                    'total_pph'               => (float) $hutang->total_pph,
+                    'biaya_ongkir'            => (float) $hutang->biaya_ongkir,
+                    'uang_muka_nominal'       => (float) $hutang->uang_muka_nominal,
+                    'total_tagihan'           => (float) $hutang->total_tagihan,
+                    'lampiran_url'            => $hutang->lampiran_path ? asset('storage/' . $hutang->lampiran_path) : null,
+                    'lampiran_name'           => $hutang->lampiran_path ? basename($hutang->lampiran_path) : null,
+                    'edit_url'                => Auth::user()?->canCreateHutang() ? route('keuangan.hutang.edit', $hutang->hutang_id) : null,
+                    'detail_url'              => route('keuangan.hutang.show', $hutang->hutang_id),
+                    'items'                   => $items,
+                    'entries'                 => $entries,
                 ],
             ]);
         } catch (Exception $e) {

@@ -2065,3 +2065,436 @@ a.vj-bkk-no:hover {
     color: #e2e8f0;
     white-space: pre-line;
 }
+
+
+/* ==========================================================================
+   PAGINATION MODERN (PO PEMBELIAN STANDARD)
+   ========================================================================== */
+.vj-pagination-container {
+    border-top: 1px solid #e2e8f0;
+    padding: 0.875rem 1.25rem;
+    background: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.vj-pagination-info {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    font-size: 0.8125rem;
+    color: #64748b;
+}
+
+.vj-per-page-selector {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.775rem;
+    color: #475569;
+}
+
+.vj-per-page-control {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.775rem;
+    color: #0f172a;
+    background: #ffffff;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.vj-per-page-control:focus {
+    border-color: #0f172a;
+}
+
+.vj-pagination-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.vj-page-btn {
+    padding: 5px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #475569;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ffffff;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.vj-page-btn:hover:not(.disabled) {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.vj-page-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #f8fafc;
+}
+
+.vj-page-numbers {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.vj-page-number {
+    min-width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #475569;
+    text-decoration: none;
+    background: #ffffff;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.vj-page-number:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.vj-page-number.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.vj-page-dots {
+    padding: 0 4px;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
+.vj-page-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 0.5rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid #e2e8f0;
+}
+
+.vj-jump-label {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.vj-jump-input {
+    width: 50px;
+    height: 30px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #0f172a;
+    outline: none;
+    background: #ffffff;
+    transition: all 0.15s ease;
+    padding: 0 4px;
+}
+
+.vj-jump-input:focus {
+    border-color: #059669;
+    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
+}
+
+.vj-jump-total {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+/* ==========================================================================
+   MODAL & UTILITY HELPERS (CLEAN SEPARATION FROM INLINE STYLES)
+   ========================================================================== */
+.vj-hidden {
+    display: none;
+}
+
+.vj-modal-sm {
+    max-width: 500px;
+}
+
+.vj-modal-header-danger {
+    background: #fef2f2;
+    border-bottom: 1px solid #fee2e2;
+}
+
+.vj-kicker-danger {
+    color: #b91c1c;
+}
+
+.vj-modal-title-danger {
+    color: #991b1b;
+}
+
+.vj-void-warning-icon {
+    color: #dc2626;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.vj-void-warning-title {
+    color: #991b1b;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.vj-void-warning-desc {
+    font-size: 0.8125rem;
+    color: #7f1d1d;
+    line-height: 1.45;
+}
+
+.vj-form-field-spaced {
+    margin-top: 1rem;
+}
+
+.vj-form-label-bold {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.vj-required-mark {
+    color: #dc2626;
+}
+
+.vj-textarea-full {
+    width: 100%;
+    resize: vertical;
+}
+
+.vj-faktur-date-row-spaced {
+    margin-top: 1rem;
+}
+
+.vj-pf-col-coa {
+    width: 240px;
+    min-width: 220px;
+}
+
+.vj-pf-col-ket {
+    min-width: 360px;
+}
+
+.vj-pf-col-amt {
+    width: 140px;
+}
+
+.vj-pf-col-act {
+    width: 56px;
+}
+
+.vj-pf-col-no {
+    width: 44px;
+}
+
+.vj-empty-cell {
+    color: #94a3b8;
+    padding: 1.5rem !important;
+}
+
+/* Cost Breakdown Strip in Preview Faktur Modal */
+.vj-faktur-cost-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 0.9rem;
+}
+
+.vj-cost-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.vj-cost-item-total {
+    border-left: 1px solid #e2e8f0;
+    padding-left: 0.75rem;
+}
+
+.vj-cost-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+}
+
+.vj-cost-val {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.vj-cost-item-total .vj-cost-val {
+    font-size: 0.925rem;
+    font-weight: 800;
+}
+
+/* Lightweight Tab Switcher inside Modal */
+.vj-modal-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: #f1f5f9;
+    padding: 0.25rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 0.85rem;
+}
+
+.vj-modal-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.4rem 0.85rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.vj-modal-tab-btn:hover {
+    color: #0f172a;
+    background: #e2e8f0;
+}
+
+.vj-modal-tab-btn.active {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.vj-modal-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    padding: 0 0.35rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.vj-modal-tab-btn.active .vj-modal-tab-badge {
+    background: #334155;
+    color: #f8fafc;
+}
+
+/* Split Footer & Danger Outline Button */
+.vj-modal-footer-split {
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.vj-modal-footer-left,
+.vj-modal-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.vj-btn-danger-outline {
+    background: #ffffff;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+}
+
+.vj-btn-danger-outline:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+/* Detail Modal Journal Preview & COA Picker */
+.vj-detail-journal-section {
+    margin-top: 1rem;
+    padding: 0.9rem 1rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.vj-detail-journal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.vj-detail-journal-header .vj-section-subtitle {
+    margin: 0;
+}
+
+.vj-detail-coa-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.75rem;
+}
+
+.vj-journal-preview-table {
+    background: #ffffff;
+}
+
+.vj-jp-col-kode {
+    width: 110px;
+}
+
+.vj-jp-col-amt {
+    width: 145px;
+}
+
+.vj-lampiran-row {
+    margin-top: 0.35rem;
+}
+
+.vj-balance-checker.unbalanced {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.vj-balance-checker.unbalanced .vj-balance-dot {
+    background: #dc2626;
+}

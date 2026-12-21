@@ -1,6 +1,6 @@
 {{-- Modal Konfirmasi Verifikasi Masal Faktur Pembelian --}}
 <div id="modalConfirmBatchFaktur" class="vj-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalBatchFakturTitle">
-    <div class="vj-modal-dialog" style="max-width: 500px;">
+    <div class="vj-modal-dialog vj-modal-sm">
         <div class="vj-modal-header">
             <div>
                 <h3 id="modalBatchFakturTitle" class="vj-modal-title">Verifikasi &amp; Posting Masal Faktur Pembelian</h3>
@@ -15,7 +15,7 @@
                 <strong id="batchFakturTotalText">Rp 0</strong> menjadi status <strong>POSTED</strong>.
             </p>
 
-            <div class="vj-faktur-date-row" style="margin-top: 1rem;">
+            <div class="vj-faktur-date-row vj-faktur-date-row-spaced">
                 <label for="batchFakturTglJurnal" class="vj-filter-label">Tanggal Jurnal (Opsional, kosongkan untuk pakai tanggal masing-masing faktur)</label>
                 <input type="date" id="batchFakturTglJurnal" class="vj-filter-input">
             </div>

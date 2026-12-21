@@ -711,15 +711,7 @@ class SoController extends Controller
                 $wilayah = $customer->wilayah ?: ($customer->alamat_txt ?: $customer->customer_nm);
 
                 if (empty($klasifikasi)) {
-                    $nmUpper = strtoupper($customer->customer_nm);
-                    $cdUpper = strtoupper($customer->customer_cd);
-                    if (str_contains($nmUpper, 'INDOFOOD') || str_contains($nmUpper, 'IFM') || str_contains($nmUpper, 'FORTUNA') || str_contains($cdUpper, 'IFM')) {
-                        $klasifikasi = 'IFM';
-                    } elseif (str_contains($nmUpper, 'ALFA') || str_contains($nmUpper, 'INDOMARET') || str_contains($nmUpper, 'MIDI') || str_contains($cdUpper, 'IDM') || str_contains($cdUpper, 'ALFA')) {
-                        $klasifikasi = 'IDM_ALFA';
-                    } else {
-                        $klasifikasi = 'MANUAL';
-                    }
+                    $klasifikasi = MstCustomer::KLASIFIKASI_MANUAL;
                 }
             }
         }
@@ -885,47 +877,25 @@ class SoController extends Controller
             $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
         }
 
-        $tipeParam = $request->query('tipe');
-        $fakturUpper = strtoupper($order->faktur_no ?? '');
-        $isPpn = $tipeParam === 'ppn' || ($tipeParam !== 'non_ppn' && (
-            str_contains($fakturUpper, 'PM.A') ||
-            $order->ppn_nominal > 0 ||
-            $order->ppn_tipe === 'PPN_11'
-        ));
+        $baseIsPpn = ((float) ($order->ppn_nominal ?? 0) > 0)
+            || in_array(strtoupper((string) ($order->ppn_tipe ?? '')), ['PPN_11', 'PPN_12'], true);
+        $layout = MstCustomer::resolveFakturLayoutFor($order->customer, $baseIsPpn, $request->query('tipe'));
 
-        $viewName = $isPpn ? 'penjualan.so.pdf_faktur_ppn' : 'penjualan.so.pdf_faktur_non_ppn';
-
-        $pdf = Pdf::loadView($viewName, [
+        $pdf = Pdf::loadView($layout['view'], [
             'order'      => $order,
             'logoBase64' => $logoBase64,
             'printedAt'  => now()->translatedFormat('d F Y H:i'),
             'printedBy'  => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? 'Administrator'),
-            'isPpn'      => $isPpn,
+            'isPpn'      => $layout['is_ppn'],
         ]);
 
-        $custNmUpper = strtoupper($order->customer?->customer_nm ?? '');
-        $custCdUpper = strtoupper($order->customer?->customer_cd ?? '');
-        $custKlasifikasi = strtoupper($order->customer?->klasifikasi ?? '');
-        $isIfm = $custKlasifikasi === 'IFM'
-            || str_contains($custNmUpper, 'INDOFOOD')
-            || str_contains($custNmUpper, 'IFM')
-            || str_contains($custNmUpper, 'FORTUNA')
-            || str_contains($custCdUpper, 'IFM')
-            || str_contains($custCdUpper, 'INDOFOOD');
-        $isSales = $custKlasifikasi === 'SALES' || str_contains($custNmUpper, '(SALES)');
-
-        if (($isPpn && !$isIfm) || $isSales) {
-            // Ukuran Continuous Form 9.5 x 5.5 inch (bagi 2): 684pt x 396pt
-            $pdf->setPaper([0, 0, 684, 396]);
-        } elseif ($isPpn && $isIfm) {
-            // Ukuran Executive Portrait (18.41 cm x 26.67 cm / 7.25 x 10.5 inch): 522pt x 756pt
-            $pdf->setPaper([0, 0, 522, 756]);
+        if (is_array($layout['paper'])) {
+            $pdf->setPaper($layout['paper']);
         } else {
-            $pdf->setPaper('a4', 'portrait');
+            $pdf->setPaper($layout['paper'], $layout['orientation'] ?? 'portrait');
         }
 
-        $prefix = $isPpn ? 'FAKTUR_PPN-' : 'FAKTUR_NON_PPN-';
-        $fileName = $prefix . preg_replace('/[^A-Za-z0-9\-]/', '', $order->so_no) . '.pdf';
+        $fileName = $layout['prefix'] . preg_replace('/[^A-Za-z0-9\-]/', '', $order->so_no) . '.pdf';
         return $pdf->stream($fileName);
     }
 
@@ -946,75 +916,24 @@ class SoController extends Controller
             $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
         }
 
-        $tipeParam = $request->query('tipe');
-        $custNmUpper = strtoupper($order->customer?->customer_nm ?? '');
-        $custCdUpper = strtoupper($order->customer?->customer_cd ?? '');
-        $klasifikasi = $order->customer?->klasifikasi;
-        // 1. Deteksi Khusus IFM (Indofood)
-        $isIfm = $tipeParam === 'ifm' || ($tipeParam !== 'ppn' && $tipeParam !== 'non_ppn' && $tipeParam !== 'alfa' && $tipeParam !== 'midi' && $tipeParam !== 'idm' && (
-            $klasifikasi === 'IFM' ||
-            str_contains($custNmUpper, 'INDOFOOD') ||
-            str_contains($custNmUpper, 'IFM') ||
-            str_contains($custNmUpper, 'FORTUNA') ||
-            str_contains($custCdUpper, 'IFM')
-        ));
-
-        // 2. Deteksi Khusus ALFA & MIDI (Alfamart & Alfamidi - Layout Sama Sesuai Standar Mirasa)
-        $isAlfaMidi = $tipeParam === 'alfa' || $tipeParam === 'midi' || ($tipeParam !== 'ppn' && $tipeParam !== 'non_ppn' && $tipeParam !== 'ifm' && $tipeParam !== 'idm' && (
-            $klasifikasi === 'MIDI_ALFA' ||
-            str_contains($custCdUpper, 'ALFA') ||
-            str_contains($custCdUpper, 'MIDI') ||
-            str_contains($custNmUpper, 'ALFA') ||
-            str_contains($custNmUpper, 'SUMBER ALFARIA') ||
-            str_contains($custNmUpper, 'MIDI') ||
-            str_contains($custNmUpper, 'MIDI UTAMA')
-        ));
-
-        // 3. Deteksi Khusus IDM (Indomaret)
-        $isIdm = $tipeParam === 'idm' || ($tipeParam !== 'ppn' && $tipeParam !== 'non_ppn' && $tipeParam !== 'ifm' && $tipeParam !== 'alfa' && $tipeParam !== 'midi' && (
-            $klasifikasi === 'IDM' ||
-            str_contains($custCdUpper, 'IDM') ||
-            str_contains($custCdUpper, 'DC-YOGYA') ||
-            str_contains($custNmUpper, 'INDOMARET')
-        ));
-
-        if ($isIfm) {
-            $viewName = 'penjualan.so.pdf_surat_jalan_ifm';
-            $prefix = 'SURAT_JALAN_IFM-';
-            $isPpn = false;
-        } elseif ($isAlfaMidi) {
-            $viewName = 'penjualan.so.pdf_surat_jalan_alfa';
-            $prefix = (str_contains($custCdUpper, 'MIDI') || str_contains($custNmUpper, 'MIDI')) ? 'SURAT_JALAN_MIDI-' : 'SURAT_JALAN_ALFA-';
-            $isPpn = false;
-        } elseif ($isIdm) {
-            $viewName = 'penjualan.so.pdf_surat_jalan_idm';
-            $prefix = 'SURAT_JALAN_IDM-';
-            $isPpn = false;
-        } else {
-            $fakturUpper = strtoupper($order->faktur_no ?? '');
-            $isPpn = $tipeParam === 'ppn' || ($tipeParam !== 'non_ppn' && (
-                str_contains($fakturUpper, 'PM.A') ||
-                $order->ppn_nominal > 0 ||
-                $order->ppn_tipe === 'PPN_11'
-            ));
-            $viewName = $isPpn ? 'penjualan.so.pdf_surat_jalan_ppn' : 'penjualan.so.pdf_surat_jalan_non_ppn';
-            $prefix = $isPpn ? 'SURAT_JALAN_PPN-' : 'SURAT_JALAN_NON_PPN-';
-        }
+        $baseIsPpn = ((float) ($order->ppn_nominal ?? 0) > 0)
+            || in_array(strtoupper((string) ($order->ppn_tipe ?? '')), ['PPN_11', 'PPN_12'], true);
+        $layout = MstCustomer::resolveSuratJalanLayoutFor($order->customer, $baseIsPpn, $request->query('tipe'));
 
         $pengeluaran = $order->pengeluaran()->latest('pengeluaran_id')->first();
 
-        $pdf = Pdf::loadView($viewName, [
+        $pdf = Pdf::loadView($layout['view'], [
             'order'        => $order,
             'pengeluaran'  => $pengeluaran,
             'logoBase64'   => $logoBase64,
             'printedAt'    => now()->translatedFormat('d F Y H:i'),
             'printedBy'    => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? 'Administrator'),
-            'isPpn'        => $isPpn,
+            'isPpn'        => $layout['is_ppn'],
         ]);
 
-        $pdf->setPaper('a4', 'portrait');
+        $pdf->setPaper($layout['paper'], $layout['orientation']);
 
-        $fileName = $prefix . preg_replace('/[^A-Za-z0-9\-]/', '', $order->so_no) . '.pdf';
+        $fileName = $layout['prefix'] . preg_replace('/[^A-Za-z0-9\-]/', '', $order->so_no) . '.pdf';
         return $pdf->stream($fileName);
     }
 }

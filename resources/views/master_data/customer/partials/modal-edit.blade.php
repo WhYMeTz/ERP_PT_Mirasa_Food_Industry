@@ -38,6 +38,15 @@
                     </div>
                 </div>
 
+                <div class="form-group" style="margin-bottom: 0.875rem;">
+                    <label for="edit_harga_tier_cd" class="form-label">Tier Harga Jual <span style="color:#ef4444;">*</span></label>
+                    <select id="edit_harga_tier_cd" name="harga_tier_cd" class="form-control" required>
+                        @foreach(\App\Models\MasterData\MstCustomer::getTierHargaOptions() as $tierCode => $tierLabel)
+                            <option value="{{ $tierCode }}">{{ $tierLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="edit_kode_pelanggan" class="form-label">No. Referensi Eksternal</label>

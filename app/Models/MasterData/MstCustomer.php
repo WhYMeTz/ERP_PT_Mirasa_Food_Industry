@@ -22,10 +22,17 @@ class MstCustomer extends Model
     public const KLASIFIKASI_IDM = 'IDM';
     public const KLASIFIKASI_IDM_ALFA = 'IDM_ALFA';
 
+    public const TIER_UMUM = 'UMUM';
+    public const TIER_IDM_ALFA = 'IDM_ALFA';
+    public const TIER_ALFAMIDI = 'ALFAMIDI';
+    public const TIER_IFM_SMG = 'IFM_SMG';
+    public const TIER_IFM_CKL = 'IFM_CKL';
+
     protected $fillable = [
         'customer_cd',
         'customer_nm',
         'klasifikasi',
+        'harga_tier_cd',
         'wilayah',
         'kode_pelanggan',
         'top_txt',
@@ -83,6 +90,31 @@ class MstCustomer extends Model
     public function isMidiAlfa(): bool
     {
         return in_array($this->klasifikasi, [self::KLASIFIKASI_MIDI_ALFA, self::KLASIFIKASI_IDM_ALFA]);
+    }
+
+    /**
+     * Daftar opsi resmi Tier Harga Jual yang tersimpan di mst_customer.harga_tier_cd.
+     *
+     * @return array<string, string>
+     */
+    public static function getTierHargaOptions(): array
+    {
+        return [
+            self::TIER_UMUM     => 'Umum / Agen',
+            self::TIER_IDM_ALFA => 'Indomaret / Alfamart',
+            self::TIER_ALFAMIDI => 'Alfamidi',
+            self::TIER_IFM_SMG  => 'IFM Semarang',
+            self::TIER_IFM_CKL  => 'IFM Cikokol',
+        ];
+    }
+
+    /**
+     * Single Source of Truth resolusi Tier Harga Jual berdasarkan kolom database harga_tier_cd.
+     */
+    public function resolveHargaTier(): string
+    {
+        $tier = strtoupper(trim((string) ($this->harga_tier_cd ?? '')));
+        return array_key_exists($tier, self::getTierHargaOptions()) ? $tier : self::TIER_UMUM;
     }
 
     /**

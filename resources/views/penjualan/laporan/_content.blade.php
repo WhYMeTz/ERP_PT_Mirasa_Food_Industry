@@ -311,11 +311,19 @@
                                 <th style="min-width: 115px; text-align: right;">Qty Terjual</th>
                                 <th style="min-width: 125px; text-align: right;">Rata-rata Harga</th>
                                 <th style="min-width: 145px; text-align: right;">Total Nilai Omzet</th>
+                                <th style="min-width: 120px; text-align: right;">HPP / Unit</th>
+                                <th style="min-width: 130px; text-align: right;">Laba Kotor</th>
+                                <th style="min-width: 95px; text-align: right;">Margin</th>
                                 <th style="min-width: 105px; text-align: right;">Pangsa</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse ($salesByProduct as $idx => $item)
+                                @php
+                                    $hasHpp = !empty($item->has_hpp);
+                                    $labaKotor = $item->laba_kotor ?? null;
+                                    $marginPct = $item->margin_pct ?? null;
+                                @endphp
                                 <tr>
                                     <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByProduct->firstItem() + $idx }}</td>
                                     <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem;">{{ $item->barang_cd }}</td>
@@ -336,13 +344,42 @@
                                     <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                         Rp {{ number_format((float) $item->total_omzet, 0, ',', '.') }}
                                     </td>
+                                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                                        @if ($hasHpp)
+                                            <div style="font-weight: 600; color: #334155;">Rp {{ number_format((float) $item->hpp_satuan, 0, ',', '.') }}</div>
+                                            <div style="font-size: 0.7rem; color: #64748b;">{{ $item->hpp_source }}</div>
+                                        @else
+                                            <span style="font-size: 0.75rem; color: #94a3b8;">Belum Ada HPP</span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ !$hasHpp ? '#94a3b8' : (($labaKotor ?? 0) >= 0 ? '#15803d' : '#b91c1c') }};">
+                                        @if ($hasHpp && $labaKotor !== null)
+                                            Rp {{ number_format((float) $labaKotor, 0, ',', '.') }}
+                                        @else
+                                            &mdash;
+                                        @endif
+                                    </td>
+                                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                                        @if ($marginPct !== null)
+                                            @if ($marginPct < 0)
+                                                <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">{{ number_format((float) $marginPct, 1, ',', '.') }}%</span>
+                                                <div style="font-size: 0.675rem; color: #b91c1c; font-weight: 600; margin-top: 2px;">Rugi</div>
+                                            @elseif ($marginPct < 15)
+                                                <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">{{ number_format((float) $marginPct, 1, ',', '.') }}%</span>
+                                            @else
+                                                <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;">{{ number_format((float) $marginPct, 1, ',', '.') }}%</span>
+                                            @endif
+                                        @else
+                                            <span style="color: #94a3b8;">&mdash;</span>
+                                        @endif
+                                    </td>
                                     <td style="text-align: right; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums;">
                                         {{ $item->kontribusi_pct }}%
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                                    <td colspan="11" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
                                         Tidak ada data produk terjual pada periode &amp; filter ini.
                                     </td>
                                 </tr>
@@ -355,6 +392,27 @@
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">{{ number_format($productTotals['qty'], 0, ',', '.') }} Unit</td>
                                     <td></td>
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">Rp {{ number_format($productTotals['omzet'], 0, ',', '.') }}</td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; color: #334155; font-variant-numeric: tabular-nums;">
+                                        @if (!empty($productTotals['has_hpp']))
+                                            Rp {{ number_format($productTotals['hpp'], 0, ',', '.') }}
+                                        @else
+                                            &mdash;
+                                        @endif
+                                    </td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; font-variant-numeric: tabular-nums; color: {{ empty($productTotals['has_hpp']) ? '#94a3b8' : ($productTotals['laba_kotor'] >= 0 ? '#15803d' : '#b91c1c') }};">
+                                        @if (!empty($productTotals['has_hpp']))
+                                            Rp {{ number_format($productTotals['laba_kotor'], 0, ',', '.') }}
+                                        @else
+                                            &mdash;
+                                        @endif
+                                    </td>
+                                    <td style="text-align: right; padding: 0.8rem 1rem; font-variant-numeric: tabular-nums; color: {{ ($productTotals['margin_pct'] ?? null) === null ? '#94a3b8' : ($productTotals['margin_pct'] < 0 ? '#b91c1c' : ($productTotals['margin_pct'] < 15 ? '#b45309' : '#15803d')) }};">
+                                        @if ($productTotals['margin_pct'] !== null)
+                                            {{ number_format((float) $productTotals['margin_pct'], 1, ',', '.') }}%
+                                        @else
+                                            &mdash;
+                                        @endif
+                                    </td>
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a;">100.0%</td>
                                 </tr>
                             </tfoot>

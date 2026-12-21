@@ -173,18 +173,29 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 25px;" class="text-center">No</th>
-                <th style="width: 80px;">Kode</th>
+                <th style="width: 24px;" class="text-center">No</th>
+                <th style="width: 68px;">Kode</th>
                 <th>Nama Produk Varian</th>
-                <th style="width: 70px;" class="text-right">Qty</th>
-                <th style="width: 45px;">Satuan</th>
-                <th style="width: 90px;" class="text-right">Rata-rata Harga</th>
-                <th style="width: 105px;" class="text-right">Total Omzet</th>
-                <th style="width: 60px;" class="text-right">Pangsa</th>
+                <th style="width: 48px;" class="text-right">Qty</th>
+                <th style="width: 40px;">Satuan</th>
+                <th style="width: 72px;" class="text-right">Rata-rata Harga</th>
+                <th style="width: 82px;" class="text-right">Total Omzet</th>
+                <th style="width: 70px;" class="text-right">HPP / Unit</th>
+                <th style="width: 78px;" class="text-right">Laba Kotor</th>
+                <th style="width: 46px;" class="text-right">Margin</th>
+                <th style="width: 44px;" class="text-right">Pangsa</th>
             </tr>
         </thead>
         <tbody>
+            @php
+                $pdfRowsWithHpp = $salesByProduct->where('has_hpp', true);
+                $pdfOmzetWithHpp = (float) $pdfRowsWithHpp->sum('total_omzet');
+                $pdfTotalHpp = (float) $pdfRowsWithHpp->sum('total_hpp');
+                $pdfTotalLaba = round($pdfOmzetWithHpp - $pdfTotalHpp, 2);
+                $pdfOverallMargin = $pdfOmzetWithHpp > 0 ? round(($pdfTotalLaba / $pdfOmzetWithHpp) * 100, 1) : null;
+            @endphp
             @forelse ($salesByProduct as $idx => $p)
+                @php $pHasHpp = !empty($p->has_hpp); @endphp
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
                     <td class="font-bold">{{ $p->barang_cd }}</td>
@@ -193,11 +204,28 @@
                     <td>{{ $p->satuan_nm }}</td>
                     <td class="text-right">Rp {{ number_format((float) $p->avg_harga, 0, ',', '.') }}</td>
                     <td class="text-right font-bold">Rp {{ number_format((float) $p->total_omzet, 0, ',', '.') }}</td>
+                    <td class="text-right">
+                        @if ($pHasHpp)
+                            Rp {{ number_format((float) $p->hpp_satuan, 0, ',', '.') }}
+                        @else
+                            <span style="color: #94a3b8;">-</span>
+                        @endif
+                    </td>
+                    <td class="text-right font-bold" style="color: {{ !$pHasHpp ? '#94a3b8' : (($p->laba_kotor ?? 0) >= 0 ? '#15803d' : '#b91c1c') }};">
+                        @if ($pHasHpp && $p->laba_kotor !== null)
+                            Rp {{ number_format((float) $p->laba_kotor, 0, ',', '.') }}
+                        @else
+                            -
+                        @endif
+                    </td>
+                    <td class="text-right font-bold" style="color: {{ ($p->margin_pct ?? null) === null ? '#94a3b8' : ($p->margin_pct < 0 ? '#b91c1c' : ($p->margin_pct < 15 ? '#b45309' : '#15803d')) }};">
+                        {{ ($p->margin_pct ?? null) !== null ? number_format((float) $p->margin_pct, 1, ',', '.') . '%' : '-' }}
+                    </td>
                     <td class="text-right">{{ $p->kontribusi_pct }}%</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="text-center" style="padding: 12px; color: #94a3b8;">
+                    <td colspan="11" class="text-center" style="padding: 12px; color: #94a3b8;">
                         Tidak ada transaksi penjualan produk pada periode ini.
                     </td>
                 </tr>
@@ -211,6 +239,15 @@
                     <td>Unit</td>
                     <td></td>
                     <td class="text-right">Rp {{ number_format($salesByProduct->sum('total_omzet'), 0, ',', '.') }}</td>
+                    <td class="text-right">
+                        {{ $pdfRowsWithHpp->isNotEmpty() ? 'Rp ' . number_format($pdfTotalHpp, 0, ',', '.') : '-' }}
+                    </td>
+                    <td class="text-right" style="color: {{ $pdfRowsWithHpp->isEmpty() ? '#94a3b8' : ($pdfTotalLaba >= 0 ? '#15803d' : '#b91c1c') }};">
+                        {{ $pdfRowsWithHpp->isNotEmpty() ? 'Rp ' . number_format($pdfTotalLaba, 0, ',', '.') : '-' }}
+                    </td>
+                    <td class="text-right" style="color: {{ $pdfOverallMargin === null ? '#94a3b8' : ($pdfOverallMargin < 0 ? '#b91c1c' : ($pdfOverallMargin < 15 ? '#b45309' : '#15803d')) }};">
+                        {{ $pdfOverallMargin !== null ? number_format((float) $pdfOverallMargin, 1, ',', '.') . '%' : '-' }}
+                    </td>
                     <td class="text-right">100.0%</td>
                 </tr>
             </tfoot>

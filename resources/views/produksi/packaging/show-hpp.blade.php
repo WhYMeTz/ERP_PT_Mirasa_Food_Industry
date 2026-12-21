@@ -234,6 +234,70 @@
         </div>
     </div>
 
+    {{-- PANEL ESTIMASI MARGIN VS HARGA JUAL MASTER (EARLY WARNING) --}}
+    @php
+        $hppKtnMargin = (float) ($header->hpp_per_karton ?? 0);
+        $hargaJualMaster = (float) ($header->barangJadi?->harga_jual ?? 0);
+        $estLabaKtn = ($hargaJualMaster > 0 && $hppKtnMargin > 0) ? ($hargaJualMaster - $hppKtnMargin) : null;
+        $estMarginPct = ($estLabaKtn !== null && $hargaJualMaster > 0) ? round(($estLabaKtn / $hargaJualMaster) * 100, 1) : null;
+
+        if ($hargaJualMaster <= 0) {
+            $marginStatusLabel = 'Atur Harga Jual di Master Barang';
+            $marginStatusStyle = 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;';
+        } elseif ($estMarginPct !== null && $estMarginPct < 0) {
+            $marginStatusLabel = 'Rugi — Harga Jual di Bawah HPP';
+            $marginStatusStyle = 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;';
+        } elseif ($estMarginPct !== null && $estMarginPct < 15) {
+            $marginStatusLabel = 'Margin Tipis — Pertimbangkan Naikkan Harga';
+            $marginStatusStyle = 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a;';
+        } else {
+            $marginStatusLabel = 'Profit Sehat';
+            $marginStatusStyle = 'background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;';
+        }
+    @endphp
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem 1.25rem; margin-bottom: 1.15rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="font-size: 0.78rem; font-weight: 800; color: #0f172a; letter-spacing: 0.01em;">
+                Analisis Margin vs Harga Jual Master
+            </div>
+            <div style="margin-top: 0.3rem;">
+                <span style="display: inline-block; padding: 2px 9px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; {{ $marginStatusStyle }}">
+                    {{ $marginStatusLabel }}
+                </span>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 1.75rem; flex-wrap: wrap;">
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">HPP / Karton</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;">
+                    Rp {{ number_format($hppKtnMargin, 0, ',', '.') }}
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Harga Jual Master</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: {{ $hargaJualMaster > 0 ? '#0f172a' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                    @if ($hargaJualMaster > 0)
+                        Rp {{ number_format($hargaJualMaster, 0, ',', '.') }}
+                    @else
+                        <span style="font-size: 0.78rem; font-weight: 600;">Belum Diatur di Master Barang</span>
+                    @endif
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Estimasi Laba / Karton</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: {{ $estLabaKtn === null ? '#94a3b8' : ($estLabaKtn >= 0 ? '#15803d' : '#b91c1c') }}; font-variant-numeric: tabular-nums;">
+                    {{ $estLabaKtn !== null ? 'Rp ' . number_format($estLabaKtn, 0, ',', '.') : '—' }}
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Margin Profit</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: {{ $estMarginPct === null ? '#94a3b8' : ($estMarginPct < 0 ? '#b91c1c' : ($estMarginPct < 15 ? '#b45309' : '#15803d')) }}; font-variant-numeric: tabular-nums;">
+                    {{ $estMarginPct !== null ? number_format((float) $estMarginPct, 1, ',', '.') . '%' : '—' }}
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     {{-- BARIS 2: 2 PANEL SEJAJAR (PARAMETER OPERASIONAL & BATCH GUDANG FG) --}}
     {{-- ═════════════════════════════════════════════════════════════════ --}}

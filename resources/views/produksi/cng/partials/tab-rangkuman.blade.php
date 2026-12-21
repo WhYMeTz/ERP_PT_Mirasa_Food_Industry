@@ -72,10 +72,10 @@
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                                 <span style="font-size: 0.75rem; font-weight: 700; color: #1e293b;">{{ $d['primary_produksi_no'] }}</span>
                                 @if(!empty($d['entity_summary']['has_mfi']))
-                                    <span style="font-size: 0.625rem; font-weight: 800; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 1px 4px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
+                                    <span style="font-size: 0.625rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 4px; border-radius: 3px;" title="PT Mirasa Food Industry">MFI</span>
                                 @endif
                                 @if(!empty($d['entity_summary']['has_bmb']))
-                                    <span style="font-size: 0.625rem; font-weight: 800; background: #faf5ff; color: #7e22ce; border: 1px solid #f3e8ff; padding: 1px 4px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
+                                    <span style="font-size: 0.625rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 4px; border-radius: 3px;" title="CV Bahtera Mandiri Bersama">BMB</span>
                                 @endif
                             </div>
                             <div style="font-size: 0.675rem; color: #64748b;">Shift {{ $d['shift_cd'] }} &bull; {{ $d['lini_produksi'] }}</div>

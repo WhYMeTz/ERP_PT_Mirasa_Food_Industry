@@ -335,6 +335,7 @@ class LaporanPenjualanService
             'brg.barang_id',
             'brg.barang_cd',
             'brg.barang_nm',
+            'brg.harga_beli_standar',
             DB::raw("COALESCE(stn.satuan_nm, stn.satuan_cd, 'Unit') as satuan_nm"),
             DB::raw("COALESCE(jns.jenis_barang_nm, 'Barang Jadi') as jenis_barang_nm"),
             DB::raw("SUM(dtl.pesan_qty) as total_qty"),
@@ -342,14 +343,85 @@ class LaporanPenjualanService
             DB::raw("SUM(dtl.subtotal_tagihan) as total_omzet"),
             DB::raw("COUNT(DISTINCT hdr.so_id) as frekuensi_pesanan")
         )
-        ->groupBy('brg.barang_id', 'brg.barang_cd', 'brg.barang_nm', 'stn.satuan_nm', 'stn.satuan_cd', 'jns.jenis_barang_nm')
+        ->groupBy('brg.barang_id', 'brg.barang_cd', 'brg.barang_nm', 'brg.harga_beli_standar', 'stn.satuan_nm', 'stn.satuan_cd', 'jns.jenis_barang_nm')
         ->orderByDesc('total_omzet')
         ->get();
 
+        $barangIds = $results->pluck('barang_id')->filter()->unique()->values()->all();
+
+        // Lookup HPP secara batch (tanpa N+1)
+        $hppPackagingMap = [];
+        $hppBatchMap = [];
+        if (!empty($barangIds)) {
+            $packRows = DB::table('dat_packaging_hdr')
+                ->select('barang_jadi_id', 'hpp_per_karton')
+                ->whereIn('barang_jadi_id', $barangIds)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'POSTED')
+                ->where('is_hpp_final', true)
+                ->where('hpp_per_karton', '>', 0)
+                ->orderByDesc('pack_tgl')
+                ->orderByDesc('pack_id')
+                ->get();
+
+            foreach ($packRows as $pr) {
+                $bId = (int) $pr->barang_jadi_id;
+                if (!isset($hppPackagingMap[$bId])) {
+                    $hppPackagingMap[$bId] = (float) $pr->hpp_per_karton;
+                }
+            }
+
+            $missingIds = array_values(array_diff(array_map('intval', $barangIds), array_keys($hppPackagingMap)));
+            if (!empty($missingIds)) {
+                $batchRows = DB::table('dat_stok_batch')
+                    ->select('barang_id', 'harga_satuan')
+                    ->whereIn('barang_id', $missingIds)
+                    ->where('deleted_st', false)
+                    ->where('harga_satuan', '>', 0)
+                    ->orderByDesc('stok_id')
+                    ->get();
+
+                foreach ($batchRows as $br) {
+                    $bId = (int) $br->barang_id;
+                    if (!isset($hppBatchMap[$bId])) {
+                        $hppBatchMap[$bId] = (float) $br->harga_satuan;
+                    }
+                }
+            }
+        }
+
         $totalAllOmzet = (float) $results->sum('total_omzet');
 
-        return $results->map(function ($row) use ($totalAllOmzet) {
+        return $results->map(function ($row) use ($totalAllOmzet, $hppPackagingMap, $hppBatchMap) {
             $omzet = (float) $row->total_omzet;
+            $qty = (float) $row->total_qty;
+            $bId = (int) $row->barang_id;
+
+            if (isset($hppPackagingMap[$bId])) {
+                $hppSatuan = $hppPackagingMap[$bId];
+                $hppSource = 'HPP Kemas';
+            } elseif (isset($hppBatchMap[$bId])) {
+                $hppSatuan = $hppBatchMap[$bId];
+                $hppSource = 'Stok Batch';
+            } elseif ((float) ($row->harga_beli_standar ?? 0) > 0) {
+                $hppSatuan = (float) $row->harga_beli_standar;
+                $hppSource = 'Master Beli';
+            } else {
+                $hppSatuan = 0.0;
+                $hppSource = 'Belum Ada HPP';
+            }
+
+            $hasHpp = $hppSatuan > 0;
+            $totalHpp = $hasHpp ? round($hppSatuan * $qty, 2) : 0.0;
+            $labaKotor = $hasHpp ? round($omzet - $totalHpp, 2) : null;
+            $marginPct = ($hasHpp && $omzet > 0) ? round(($labaKotor / $omzet) * 100, 1) : null;
+
+            $row->hpp_satuan = $hppSatuan;
+            $row->hpp_source = $hppSource;
+            $row->has_hpp = $hasHpp;
+            $row->total_hpp = $totalHpp;
+            $row->laba_kotor = $labaKotor;
+            $row->margin_pct = $marginPct;
             $row->kontribusi_pct = $totalAllOmzet > 0 ? round(($omzet / $totalAllOmzet) * 100, 1) : 0;
             return $row;
         });

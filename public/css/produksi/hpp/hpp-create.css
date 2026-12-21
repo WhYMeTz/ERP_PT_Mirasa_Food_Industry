@@ -322,11 +322,11 @@
     align-items: center;
     gap: 0.85rem;
     padding: 0.85rem 1.15rem;
-    background: #f0fdf4;
-    border: 1.5px solid #86efac;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
     border-radius: 8px;
     margin-top: 0.75rem;
-    color: #166534;
+    color: #0f172a;
     animation: fadeIn 0.2s ease-in-out;
 }
 
@@ -334,13 +334,13 @@
     display: block;
     font-size: 0.85rem;
     font-weight: 700;
-    color: #14532d;
+    color: #0f172a;
     margin-bottom: 0.15rem;
 }
 
 .spk-loading-content p {
     font-size: 0.775rem;
-    color: #15803d;
+    color: #475569;
     margin: 0;
 }
 
@@ -1876,4 +1876,40 @@
     background: #f8fafc !important;
     color: #475569 !important;
     border: 1px solid #cbd5e1 !important;
+}
+
+/* Standar Inline Validation Error (Identik dengan Pemakaian Bahan & Penjualan) */
+.hpp-select.po-input-error,
+.hpp-select.po-input-error:focus,
+.hpp-input.po-input-error,
+.hpp-input.po-input-error:focus,
+.input-rp-wrap.po-input-error,
+.input-suffix-wrap.po-input-error,
+.po-input-error,
+.po-input-error:focus {
+    border-color: #dc2626 !important;
+    background-color: #fef2f2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+    outline: none !important;
+    animation: poInputShake 0.35s ease-in-out;
+}
+.input-rp-wrap.po-input-error .hpp-input,
+.input-suffix-wrap.po-input-error .hpp-input {
+    background-color: #fef2f2 !important;
+}
+
+.po-field-error-msg {
+    display: block;
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: #dc2626;
+    margin-top: 0.25rem;
+    line-height: 1.35;
+    text-align: left;
+}
+
+@keyframes poInputShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-3px); }
+    40%, 80% { transform: translateX(3px); }
 }

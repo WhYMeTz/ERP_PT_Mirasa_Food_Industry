@@ -40,6 +40,43 @@ document.addEventListener('DOMContentLoaded', function () {
 
     initConfirmJurnalHppFgModal();
 
+    function clearPackFieldError(el) {
+        if (!el) return;
+        const wrap = el.closest('.input-rp-wrap, .input-suffix-wrap');
+        if (wrap) wrap.classList.remove('po-input-error');
+        el.classList.remove('po-input-error');
+        const anchor = wrap || el;
+        const next = anchor.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applyPackFieldError(el, msg) {
+        if (!el) return;
+        const wrap = el.closest('.input-rp-wrap, .input-suffix-wrap');
+        const anchor = wrap || el;
+        if (wrap) {
+            wrap.classList.add('po-input-error');
+        } else {
+            el.classList.add('po-input-error');
+        }
+        let msgEl = anchor.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            anchor.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = msg;
+        const clearHandler = function () {
+            clearPackFieldError(el);
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
     const formPack = document.getElementById('formHppPackaging');
     if (formPack) {
         formPack.addEventListener('submit', function (e) {
@@ -52,6 +89,57 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             e.preventDefault();
+
+            formPack.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            formPack.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+
+            const errors = [];
+            let firstErrEl = null;
+            const markErr = (el, msg) => {
+                if (el) {
+                    applyPackFieldError(el, msg);
+                    if (!firstErrEl) firstErrEl = el;
+                }
+                errors.push(msg);
+            };
+
+            const sessSel = document.getElementById('session_key');
+            if (sessSel && !sessSel.value) {
+                markErr(sessSel, 'Sesi tanggal pengemasan wajib dipilih.');
+            }
+
+            const tkOrgEl = document.getElementById('tk_langsung_org');
+            if (tkOrgEl && !tkOrgEl.disabled && (String(tkOrgEl.value || '').trim() === '' || (parseFloat(tkOrgEl.value) || 0) <= 0)) {
+                markErr(tkOrgEl, 'Jumlah Karyawan Hadir wajib diisi.');
+            }
+
+            const tkNilaiEl = document.getElementById('tk_langsung_nilai');
+            if (tkNilaiEl && !tkNilaiEl.disabled && (String(tkNilaiEl.value || '').trim() === '' || (parseFloat(tkNilaiEl.value) || 0) <= 0)) {
+                markErr(tkNilaiEl, 'Total Upah Harian wajib diisi.');
+            }
+
+            formPack.querySelectorAll('[required]').forEach(el => {
+                if (['session_key', 'tk_langsung_org', 'tk_langsung_nilai'].includes(el.id) || el.disabled || el.type === 'hidden') return;
+                if (!String(el.value || '').trim()) {
+                    const msg = el.tagName === 'SELECT' ? 'Pilihan ini wajib dipilih.' : 'Kolom ini wajib diisi.';
+                    markErr(el, msg);
+                }
+            });
+
+            if (errors.length > 0) {
+                const title = 'Terdapat ' + errors.length + ' data yang belum lengkap:';
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({ type: 'error', title: title, items: errors, duration: 7000 });
+                } else if (typeof window.showToast === 'function') {
+                    window.showToast('error', title + ' ' + errors.join(', '));
+                }
+                if (firstErrEl) {
+                    firstErrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => firstErrEl.focus(), 250);
+                }
+                return;
+            }
+
             openConfirmJurnalHppFgModal();
         });
     }
@@ -303,7 +391,7 @@ function renderSingleDocBlock(doc, dIdx) {
                     <table class="table-pemakaian" style="font-size: 0.8rem;">
                         <thead>
                             <tr>
-                                <th style="width: 5%; text-align: center;">No</th>
+                                <th style="width: 52px; min-width: 52px; text-align: center; white-space: nowrap; text-overflow: clip;">No</th>
                                 <th style="width: 33%; text-align: left;">Varian Curah WIP</th>
                                 <th style="width: 16%; text-align: left;">Batch</th>
                                 <th style="width: 14%; text-align: right;">Qty Diambil</th>
@@ -326,7 +414,7 @@ function renderSingleDocBlock(doc, dIdx) {
                     <table class="table-pemakaian" style="font-size: 0.8rem;">
                         <thead>
                             <tr>
-                                <th style="width: 5%; text-align: center;">No</th>
+                                <th style="width: 52px; min-width: 52px; text-align: center; white-space: nowrap; text-overflow: clip;">No</th>
                                 <th style="width: 33%; text-align: left;">Nama Bahan Kemasan</th>
                                 <th style="width: 16%; text-align: left;">Batch</th>
                                 <th style="width: 14%; text-align: right;">Qty Terpakai</th>
@@ -484,7 +572,7 @@ function updateDailySubmitState() {
     if (!btn) return;
 
     if (!currentDailyData || !currentDailyData.docs || !currentDailyData.docs.length) {
-        btn.disabled = true;
+        btn.disabled = false;
         if (reasonEl) reasonEl.style.display = 'none';
         return;
     }

@@ -94,9 +94,19 @@ class LaporanPenjualanController extends Controller
             $search,
             $kategori
         );
+        $rowsWithHpp = $salesByProductAll->where('has_hpp', true);
+        $omzetWithHpp = (float) $rowsWithHpp->sum('total_omzet');
+        $totalHpp = (float) $rowsWithHpp->sum('total_hpp');
+        $totalLabaKotor = round($omzetWithHpp - $totalHpp, 2);
+        $overallMarginPct = $omzetWithHpp > 0 ? round(($totalLabaKotor / $omzetWithHpp) * 100, 1) : null;
+
         $productTotals = [
-            'qty'   => (float) $salesByProductAll->sum('total_qty'),
-            'omzet' => (float) $salesByProductAll->sum('total_omzet'),
+            'qty'        => (float) $salesByProductAll->sum('total_qty'),
+            'omzet'      => (float) $salesByProductAll->sum('total_omzet'),
+            'hpp'        => $totalHpp,
+            'laba_kotor' => $totalLabaKotor,
+            'margin_pct' => $overallMarginPct,
+            'has_hpp'    => $rowsWithHpp->isNotEmpty(),
         ];
         $salesByProduct = $this->laporanService->paginateCollection(
             $salesByProductAll,

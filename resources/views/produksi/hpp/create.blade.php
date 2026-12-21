@@ -62,7 +62,7 @@
         </div>
     @endif
 
-    <form id="formHppProduksi" action="{{ route('produksi.hpp.store') }}" method="POST">
+    <form id="formHppProduksi" action="{{ route('produksi.hpp.store') }}" method="POST" novalidate>
         @csrf
 
         {{-- CARD 1: DOKUMEN SPK & RINCIAN BAHAN BAKU GUDANG (BPPB) --}}
@@ -636,19 +636,19 @@
                 <svg class="hpp-gyro-svg" viewBox="0 0 40 40">
                     <defs>
                         <linearGradient id="hppGyroGradForm" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#059669" stop-opacity="1" />
-                            <stop offset="60%" stop-color="#10b981" stop-opacity="0.8" />
-                            <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+                            <stop offset="0%" stop-color="#0f172a" stop-opacity="1" />
+                            <stop offset="60%" stop-color="#475569" stop-opacity="0.8" />
+                            <stop offset="100%" stop-color="#94a3b8" stop-opacity="0" />
                         </linearGradient>
                         <linearGradient id="hppInnerGradForm" x1="100%" y1="100%" x2="0%" y2="0%">
-                            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.9" />
-                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.1" />
+                            <stop offset="0%" stop-color="#334155" stop-opacity="0.9" />
+                            <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.1" />
                         </linearGradient>
                     </defs>
                     <circle cx="20" cy="20" r="16" fill="none" stroke="#f1f5f9" stroke-width="2.5" />
                     <circle class="hpp-gyro-outer" cx="20" cy="20" r="16" fill="none" stroke="url(#hppGyroGradForm)" stroke-width="2.75" stroke-linecap="round" />
                     <circle class="hpp-gyro-inner" cx="20" cy="20" r="10.5" fill="none" stroke="url(#hppInnerGradForm)" stroke-width="2.25" stroke-linecap="round" />
-                    <circle class="hpp-gyro-core" cx="20" cy="20" r="3" fill="#059669" />
+                    <circle class="hpp-gyro-core" cx="20" cy="20" r="3" fill="#0f172a" />
                 </svg>
             </div>
             <span class="hpp-modern-label">

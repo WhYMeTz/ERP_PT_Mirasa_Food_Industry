@@ -72,18 +72,6 @@
                 {{ $report['count'] }} Hari Kerja &bull; {{ $report['total_dokumen'] }} Dokumen PCK
             </span>
         </div>
-
-        {{-- Switch Mode Tampilan (Ringkas vs Spreadsheet Asli) --}}
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
-            <div class="view-mode-pill-group">
-                <button type="button" id="btn-mode-compact" class="btn-view-mode active" onclick="switchHppViewMode('compact')" title="Tampilan ringkas pas di layar dengan accordion detail">
-                    <span>Ringkasan Eksekutif</span>
-                </button>
-                <button type="button" id="btn-mode-spreadsheet" class="btn-view-mode" onclick="switchHppViewMode('spreadsheet')" title="Tampilan spreadsheet matrix lengkap">
-                    <span>Spreadsheet Lengkap</span>
-                </button>
-            </div>
-        </div>
     </div>
 
     {{-- KONTEN TABEL RINGKAS --}}

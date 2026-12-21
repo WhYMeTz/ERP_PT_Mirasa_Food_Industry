@@ -10,8 +10,8 @@
 @endpush
 
 @section('content')
-<div style="margin-bottom: 1.25rem;">
-    <div style="margin-bottom: 0.5rem;">
+<div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
+    <div>
         <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Produksi</div>
         <h1 style="font-size: 1.625rem; font-weight: 700; color: #0f172a; margin: 0; letter-spacing: -0.025em; line-height: 1.25;">
             Monitoring &amp; Rekonsiliasi Penggunaan Gas CNG
@@ -20,27 +20,7 @@
             Pusat pemantauan konsumsi energi gas harian dari HPP, analisis efisiensi mesin penggorengan (fryer), dan rekonsiliasi faktur tagihan vendor.
         </p>
     </div>
-</div>
 
-{{-- NOTIFIKASI SUKSES & ERROR --}}
-@if(session('success'))
-    <div style="background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 8px; padding: 0.85rem 1.25rem; color: #065f46; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
-        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span>{{ session('success') }}</span>
-    </div>
-@endif
-
-@if(session('error'))
-    <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.25rem; color: #991b1b; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
-        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span>{{ session('error') }}</span>
-    </div>
-@endif
-
-{{-- ═════════════════════════════════════════════════════════════
-     TOOLBAR KONTROL: TAB ENTITAS PABRIK & FILTER PERIODE BULANAN PROPOSIONAL
-     ═════════════════════════════════════════════════════════════ --}}
-<div style="margin-bottom: 1.25rem; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
     <form action="{{ route('produksi.cng-monitoring') }}" method="GET" class="hpp-filter-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0; flex-wrap: wrap;">
         <input type="hidden" name="tab" value="{{ $activeTab }}">
         <select name="pabrik" class="hpp-select-control" style="height: 38px; font-size: 0.825rem; font-weight: 700; padding: 0.35rem 0.85rem;" onchange="this.form.submit()" title="Pilih Lokasi / Entitas Pabrik">
@@ -63,6 +43,21 @@
         </select>
     </form>
 </div>
+
+{{-- NOTIFIKASI SUKSES & ERROR --}}
+@if(session('success'))
+    <div style="background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 8px; padding: 0.85rem 1.25rem; color: #065f46; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>{{ session('success') }}</span>
+    </div>
+@endif
+
+@if(session('error'))
+    <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.25rem; color: #991b1b; margin-bottom: 1.25rem; font-size: 0.875rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>{{ session('error') }}</span>
+    </div>
+@endif
 
 {{-- KARTU RINGKASAN EKSEKUTIF (EXECUTIVE METRIC CARDS) --}}
 @php
@@ -94,12 +89,12 @@
     <div class="executive-stat-card">
         <div class="executive-stat-card-header">
             <div>
-                <span class="executive-stat-label" style="color: #0284c7;">Total Beban Biaya Gas</span>
-                <div class="executive-stat-value" style="color: #0284c7;">
+                <span class="executive-stat-label">Total Beban Biaya Gas</span>
+                <div class="executive-stat-value">
                     Rp {{ number_format($totalNilaiRp, 0, ',', '.') }}
                 </div>
             </div>
-            <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+            <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
         </div>
@@ -112,12 +107,12 @@
     <div class="executive-stat-card">
         <div class="executive-stat-card-header">
             <div>
-                <span class="executive-stat-label" style="color: #059669;">Total Output Keripik (WIP)</span>
-                <div class="executive-stat-value" style="color: #059669;">
+                <span class="executive-stat-label">Total Output Keripik (WIP)</span>
+                <div class="executive-stat-value">
                     {{ number_format($totalWipKg, 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
                 </div>
             </div>
-            <div class="executive-stat-icon-box" style="background: #d1fae5; color: #059669;">
+            <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
             </div>
         </div>

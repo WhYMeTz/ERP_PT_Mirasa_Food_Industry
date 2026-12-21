@@ -1579,7 +1579,7 @@ class ProduksiController extends Controller
         $monthName = $monthsList[$month] ?? 'Januari';
 
         $pdf = Pdf::loadView('produksi.pdf.rekap-hpp', compact('report', 'year', 'month', 'monthName'))
-            ->setPaper('legal', 'landscape');
+            ->setPaper('a4', 'landscape');
 
         return $pdf->stream("Rekap_HPP_{$monthName}_{$year}.pdf");
     }

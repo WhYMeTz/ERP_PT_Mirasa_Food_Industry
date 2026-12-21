@@ -3,13 +3,15 @@
 @section('title', $isEdit ? ('Edit Penerimaan Barang ' . $terima->terima_no . ' - ERP PT Mirasa') : 'Catat Penerimaan Barang Fisik - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-form.css') }}?v={{ filemtime(public_path('css/gudang/po/po-form.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/gudang/po/po-workstation.css') }}?v={{ filemtime(public_path('css/gudang/po/po-workstation.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/gudang/terima/terima-form.css') }}?v={{ filemtime(public_path('css/gudang/terima/terima-form.css')) }}">
 @endpush
 
 @section('content')
+<div class="po-full-container">
     {{-- 1. WORKSTATION BREADCRUMB & HEADER BAR --}}
-    <nav class="terima-breadcrumb" aria-label="Breadcrumb">
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
         <a href="{{ route('gudang.terima.index') }}">Pergudangan</a>
         <span class="breadcrumb-separator" aria-hidden="true">/</span>
         <a href="{{ route('gudang.terima.index') }}">Penerimaan Barang</a>
@@ -17,29 +19,31 @@
         <span class="breadcrumb-current">{{ $isEdit ? ('Edit GRN: ' . $terima->terima_no) : 'Catat Penerimaan (GRN)' }}</span>
     </nav>
 
-    <div class="terima-header-bar">
-        <div class="terima-header-title">
-            <a href="{{ $isEdit ? route('gudang.terima.show', $terima->terima_id) : route('gudang.terima.index') }}" class="terima-back-link" aria-label="Kembali">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            </a>
-            <h1>{{ $isEdit ? 'Edit Penerimaan Barang' : 'Catat Penerimaan Barang' }}</h1>
-            <span class="terima-pill-badge terima-pill-code">{{ $isEdit ? $terima->terima_no : ($nextTerimaNo ?? 'GRN-BARU') }}</span>
-            <span class="terima-pill-badge {{ $isEdit ? 'terima-pill-sky' : '' }}">{{ $isEdit ? 'Mode Edit' : 'Mode Fisik' }}</span>
+    <div class="po-header-bar">
+        <div class="po-header-info">
+            <div class="po-header-title">
+                <a href="{{ $isEdit ? route('gudang.terima.show', $terima->terima_id) : route('gudang.terima.index') }}" class="po-back-link" aria-label="Kembali">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                </a>
+                <h1>{{ $isEdit ? 'Edit Penerimaan Barang' : 'Catat Penerimaan Barang' }}</h1>
+                <span class="po-pill-badge po-pill-code">{{ $isEdit ? $terima->terima_no : ($nextTerimaNo ?? 'GRN-BARU') }}</span>
+                <span class="po-pill-badge">{{ $isEdit ? 'Mode Edit' : 'Mode Fisik' }}</span>
 
-            @if (!$isEdit)
-                <span id="qcStatusPill" class="terima-pill-badge terima-pill-sky" style="display: none;">
-                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-                    <span>QC Terhubung</span>
-                </span>
-                <span id="draftSaveIndicator" class="terima-pill-badge terima-pill-sky" style="display: none;" title="Data form otomatis disimpan ke memori browser">
-                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                    <span id="draftSaveText">Draft Tersimpan</span>
-                    <a href="javascript:void(0)" onclick="discardTerimaCreateDraft()" class="draft-reset-link" title="Buang draft tersimpan dan mulai form baru">&times; Reset</a>
-                </span>
-            @endif
+                @if (!$isEdit)
+                    <span id="qcStatusPill" class="po-pill-badge" style="display: none;">
+                        <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                        <span>QC Terhubung</span>
+                    </span>
+                    <span id="draftSaveIndicator" class="po-pill-badge" style="display: none;" title="Data form otomatis disimpan ke memori browser">
+                        <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                        <span id="draftSaveText">Draft Tersimpan</span>
+                        <a href="javascript:void(0)" onclick="discardTerimaCreateDraft()" class="draft-reset-link" title="Buang draft tersimpan dan mulai form baru">Reset</a>
+                    </span>
+                @endif
+            </div>
         </div>
 
-        <div class="terima-header-meta">
+        <div class="po-header-actions">
             <div class="terima-live-summary">
                 <span class="live-label">TOTAL NETTO MASUK:</span>
                 <span class="live-val" id="topLiveGrandTotal">0,00 KG</span>
@@ -48,12 +52,12 @@
             </div>
             @if ($isEdit)
                 <a href="{{ route('gudang.terima.show', $terima->terima_id) }}" class="btn-header-secondary">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     <span>Lihat Dokumen</span>
                 </a>
             @else
                 <a href="{{ route('gudang.terima.index') }}" class="btn-header-secondary">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
                     <span>Daftar Penerimaan</span>
                 </a>
             @endif
@@ -61,12 +65,14 @@
     </div>
 
     @if (isset($errors) && $errors->any())
-        <div class="alert alert-danger" style="margin-bottom: 0.85rem; background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; color: #991b1b; padding: 0.65rem 0.85rem; border-radius: 6px; font-size: 0.825rem;">
-            <strong style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.25rem;">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        <div role="alert" class="po-alert-banner">
+            <div class="po-alert-heading">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
                 <span>Terjadi kesalahan input:</span>
-            </strong>
-            <ul style="margin: 0; padding-left: 1.25rem;">
+            </div>
+            <ul class="po-alert-list">
                 @foreach ($errors->all() as $err)
                     <li>{{ $err }}</li>
                 @endforeach
@@ -81,9 +87,6 @@
         @endif
 
         <input type="hidden" name="qc_id" id="input_qc_id" value="{{ old('qc_id', $isEdit ? $terima->qc_id : request('qc_id')) }}">
-        @if (!$isEdit && $selectedPo)
-            <input type="hidden" name="redirect_to" value="po">
-        @endif
 
         @if (!$isEdit)
             {{-- Banner Pemulihan Draf Otomatis --}}
@@ -101,7 +104,11 @@
                         </svg>
                         <span>Buang Draf</span>
                     </button>
-                    <button type="button" class="btn-draft-dismiss" onclick="dismissTerimaDraftBanner()" title="Tutup pemberitahuan">&times;</button>
+                    <button type="button" class="btn-draft-dismiss" onclick="dismissTerimaDraftBanner()" title="Tutup pemberitahuan" aria-label="Tutup pemberitahuan">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
                 </div>
             </div>
         @endif
@@ -110,30 +117,28 @@
         <div class="po-toolbar-card">
             @if (!$isEdit)
                 {{-- Header Toolbar Bar: QC Synchronizer & Status --}}
-                <div class="po-mode-toolbar-wrap" style="align-items: center; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-                    <div style="display: flex; align-items: center; gap: 0.65rem; min-width: 0; flex-wrap: wrap;">
-                        <div style="width: 28px; height: 28px; border-radius: 6px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                <div class="po-mode-toolbar-wrap terima-qc-bar">
+                    <div class="terima-qc-bar-left">
+                        <div class="terima-qc-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
                         </div>
                         <div style="min-width: 0;">
-                            <span style="font-size: 0.8rem; font-weight: 800; color: #0f172a;" id="qcBannerTitle">
+                            <span class="terima-qc-title" id="qcBannerTitle">
                                 Sinkronisasi Inspeksi Mutu QC Lapangan
                             </span>
-                            <span style="font-size: 0.75rem; color: #64748b; margin-left: 0.35rem;" id="qcBannerSubtitle">
+                            <span class="terima-qc-subtitle" id="qcBannerSubtitle">
                                 Tarik sampling kadar air, refraksi kotoran, dan timbangan truk yang diverifikasi QC.
                             </span>
                         </div>
                     </div>
 
-                    <div style="display: flex; align-items: center; gap: 0.45rem;">
-                        <button type="button" onclick="openQcModal()" class="btn-pill-dark"
-                            style="font-size: 0.75rem; padding: 0.35rem 0.85rem;">
-                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <div class="terima-qc-actions">
+                        <button type="button" onclick="openQcModal()" class="btn-pill-dark terima-btn-qc-pull">
+                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                             <span>Tarik Tiket QC</span>
                         </button>
-                        <button type="button" id="btnDetachQc" onclick="detachQcTicket()" class="btn-pill-outline"
-                            style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 0.35rem 0.75rem; font-size: 0.725rem;">
-                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        <button type="button" id="btnDetachQc" onclick="detachQcTicket()" class="btn-pill-outline terima-btn-qc-detach" style="display: none;">
+                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                             <span>Lepas QC</span>
                         </button>
                     </div>
@@ -180,34 +185,32 @@
 
                 {{-- [R1-C3] Supplier Pengirim (Smart Autocomplete / Picker) --}}
                 <div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+                    <div class="terima-sup-header-row">
                         <label id="lblSupplierHeader" class="po-field-label" style="margin-bottom: 0;">
                             Supplier Pengirim <span style="color:#ef4444;">*</span>
                         </label>
                         <a href="javascript:void(0)" onclick="openSupplierModal()"
-                            style="font-size: 0.7rem; color: #0284c7; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.2rem;"
+                            class="terima-link-action"
                             title="Buka Daftar Master Supplier">
-                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                            <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                             Daftar ({{ $supplierList->count() }})
                         </a>
                     </div>
 
                     {{-- Selected Supplier Card --}}
-                    <div id="selected_supplier_card"
-                        style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 6px; padding: 0.25rem 0.65rem; justify-content: space-between; align-items: center; gap: 0.4rem; height: 36px; box-sizing: border-box;">
-                        <div style="display: flex; align-items: center; gap: 0.4rem; min-width: 0;">
-                            <span style="background: #22c55e; color: #fff; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                    <div id="selected_supplier_card" class="terima-selected-sup-card" style="display: none;">
+                        <div class="terima-selected-sup-main">
+                            <span class="terima-selected-sup-icon">
+                                <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
                             </span>
-                            <div style="min-width: 0; display: flex; align-items: center; gap: 0.3rem;">
-                                <strong id="disp_sup_name" style="color: #14532d; font-size: 0.775rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></strong>
-                                <span id="disp_sup_code" class="badge" style="background: #dcfce7; color: #166534; font-size: 0.65rem; font-weight: 700; font-family: monospace;"></span>
+                            <div class="terima-selected-sup-info">
+                                <strong id="disp_sup_name" class="terima-selected-sup-name"></strong>
+                                <span id="disp_sup_code" class="terima-selected-sup-code"></span>
                                 <span id="disp_sup_cat_badge" style="display: none;"></span>
                                 <span id="disp_sup_contact" style="display: none;"></span>
                             </div>
                         </div>
-                        <button type="button" onclick="clearSelectedSupplier()" class="btn btn-sm"
-                            style="background: #ffffff; border: 1px solid #86efac; color: #15803d; font-size: 0.675rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+                        <button type="button" onclick="clearSelectedSupplier()" class="terima-btn-sup-change">
                             Ganti
                         </button>
                     </div>
@@ -317,27 +320,25 @@
 
         @if (!$isEdit && $selectedPo)
             {{-- BARIS INFO PO AKTIF JIKA DIPILIH --}}
-            <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.55rem 0.85rem; margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                <div style="font-size: 0.8125rem; color: #334155; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                    <span style="font-weight: 700; color: #0f172a;">PO Terpilih:</span>
-                    <span style="font-family: monospace; font-weight: 700; color: #0284c7;">{{ $selectedPo->po_no }}</span>
+            <div class="terima-po-info-bar">
+                <div class="terima-po-info-main">
+                    <span class="terima-po-info-label">PO Terpilih:</span>
+                    <span class="terima-po-no-code">{{ $selectedPo->po_no }}</span>
                     <span>&bull;</span>
                     <span>Supplier: <strong>{{ $selectedPo->supplier?->supplier_nm }}</strong></span>
                     @if ($selectedPo->status_cd == 'PARTIAL')
-                        <span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700; font-size: 0.7rem; padding: 2px 6px;">Sebagian Diterima</span>
+                        <span class="terima-po-status-badge">Sebagian Diterima</span>
                     @else
-                        <span class="badge" style="background:#fef3c7; color:#92400e; font-weight:700; font-size: 0.7rem; padding: 2px 6px;">Terbuka Penuh</span>
+                        <span class="terima-po-status-badge">Terbuka Penuh</span>
                     @endif
                 </div>
-                <div style="display: flex; gap: 0.4rem; align-items: center;">
-                    <button type="button" onclick="copyAllRemainingPoQty()" class="btn btn-sm"
-                        style="background: #0284c7; color: #ffffff; font-weight: 700; font-size: 0.75rem; padding: 0.25rem 0.65rem; border-radius: 5px; border: none; display: inline-flex; align-items: center; gap: 0.3rem;"
+                <div class="terima-po-info-actions">
+                    <button type="button" onclick="copyAllRemainingPoQty()" class="terima-btn-copy-po"
                         title="Isi kuantitas terima dengan seluruh sisa PO">
-                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
-                        Salin Sisa PO
+                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+                        <span>Salin Sisa PO</span>
                     </button>
-                    <button type="button" onclick="clearAllTerimaQty()" class="btn btn-sm"
-                        style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #475569; font-weight: 600; font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 5px; display: inline-flex; align-items: center; gap: 0.3rem;"
+                    <button type="button" onclick="clearAllTerimaQty()" class="terima-btn-clear-qty"
                         title="Kosongkan kuantitas agar bisa diketik manual">
                         Kosongkan Qty
                     </button>
@@ -347,16 +348,16 @@
 
         @if (!$isEdit)
             {{-- BANNER PERINGATAN OVER PO TERPADU --}}
-            <div id="bannerTerimaOverPo" style="display: none; background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 0.85rem; align-items: flex-start; gap: 0.65rem; box-shadow: 0 1px 3px rgba(245, 158, 11, 0.1);">
-                <div style="width: 24px; height: 24px; border-radius: 50%; background: #fef3c7; color: #b45309; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <div id="bannerTerimaOverPo" class="terima-over-po-banner" style="display: none;">
+                <div class="terima-over-po-icon">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                 </div>
-                <div style="flex: 1; font-size: 0.8rem; color: #92400e;">
-                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                        <strong style="color: #78350f; font-size: 0.825rem;">Peringatan: Kuantitas Fisik Melebihi Sisa Pesanan PO (Over-Delivery)</strong>
-                        <span id="badgeOverPoCount" class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.675rem; font-weight: 700;">1 Item Over</span>
+                <div class="terima-over-po-body">
+                    <div class="terima-over-po-head">
+                        <strong class="terima-over-po-title">Peringatan: Kuantitas Fisik Melebihi Sisa Pesanan PO (Over-Delivery)</strong>
+                        <span id="badgeOverPoCount" class="terima-over-po-badge">1 Item Over</span>
                     </div>
-                    <div id="bannerTerimaOverPoText" style="margin-top: 2px; line-height: 1.35;">
+                    <div id="bannerTerimaOverPoText" class="terima-over-po-desc">
                         Terdapat barang dengan kuantitas terima fisik melebihi sisa pesanan PO. Stok fisik tetap akan dicatat 100% akurat sesuai barang riil.
                     </div>
                 </div>
@@ -423,11 +424,11 @@
                                 <tr class="terima-row" data-index="{{ $idx }}" data-sisa="{{ $sisaQty }}" data-pesan="{{ $pesanQty }}" data-barang-nm="{{ $dtl->barang?->barang_nm }}">
                                     <td class="row-num" style="font-weight: 700; text-align: center; color: #475569; background: #f8fafc;">{{ $idx + 1 }}</td>
                                     <td>
+                                        <input type="hidden" name="items[{{ $idx }}][terimadtl_id]" value="{{ $dtl->terimadtl_id }}">
                                         @if ($dtl->podtl_id)
                                             <input type="hidden" name="items[{{ $idx }}][podtl_id]" value="{{ $dtl->podtl_id }}">
                                             <input type="hidden" name="items[{{ $idx }}][returdtl_id]" value="{{ old("items.{$idx}.returdtl_id", $dtl->returdtl_id) }}" class="item-returdtl-id">
                                             <input type="hidden" name="items[{{ $idx }}][barang_id]" value="{{ $dtl->barang_id }}" class="item-barang-id">
-                                            <input type="hidden" name="items[{{ $idx }}][returdtl_id]" value="{{ old("items.{$idx}.returdtl_id", $dtl->returdtl_id) }}" class="item-returdtl-id">
                                             <input type="hidden" name="items[{{ $idx }}][harga_nominal]" value="{{ old("items.{$idx}.harga_nominal", (float) ($dtl->harga_nominal ?? 0)) }}" class="item-harga">
                                             <input type="hidden" name="items[{{ $idx }}][diskon_persen]" value="{{ old("items.{$idx}.diskon_persen", (float) ($dtl->diskon_persen ?? 0)) }}" class="item-diskon">
                                             <input type="hidden" name="items[{{ $idx }}][potongan_nominal]" value="{{ old("items.{$idx}.potongan_nominal", (float) ($dtl->potongan_nominal ?? 0)) }}" class="item-potongan">
@@ -436,7 +437,7 @@
                                             <span style="font-size: 0.725rem; color: #64748b; display: block; margin-top: 2px;">
                                                 Kode: <span style="font-family: monospace;">{{ $dtl->barang?->barang_cd }}</span> &bull; Satuan: {{ $dtl->barang?->satuanDasar?->satuan_nm ?? '-' }}
                                                 @if ($terima->po)
-                                                    &bull; Ref PO: <span style="font-family: monospace; font-weight: 600; color: #0284c7;">{{ $terima->po->po_no }}</span>
+                                                    &bull; Ref PO: <span style="font-family: monospace; font-weight: 600; color: #0f172a;">{{ $terima->po->po_no }}</span>
                                                 @endif
                                             </span>
                                             <div class="row-po-status-badge" style="margin-top: 3px;">
@@ -474,7 +475,7 @@
                                                 </div>
                                                 <div class="row-barang-hint" style="font-size: 0.68rem; margin-top: 2px; color: #64748b; {{ $selectedBarangCd ? 'display: block;' : 'display: none;' }}">
                                                     @if ($selectedBarangCd)
-                                                        <span style="font-family: monospace; font-weight: 600; color: #0284c7;">{{ $selectedBarangCd }}</span>
+                                                        <span style="font-family: monospace; font-weight: 600; color: #334155;">{{ $selectedBarangCd }}</span>
                                                     @endif
                                                 </div>
                                             </div>
@@ -486,7 +487,7 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", $dtl->batch_no) }}" placeholder="Nomor batch..." class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%; font-size: 0.8rem;" required>
+                                        <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", $dtl->batch_no) }}" placeholder="Nomor batch..." class="form-control item-batch terima-batch-input" required>
                                     </td>
                                     <td>
                                         <input type="date" name="items[{{ $idx }}][expired_tgl]" value="{{ old("items.{$idx}.expired_tgl", $dtl->expired_tgl ? $dtl->expired_tgl->format('Y-m-d') : '') }}" class="form-control" style="font-size: 0.8rem;">
@@ -557,7 +558,7 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", $batchPrefix) }}" placeholder="{{ $batchPrefix }}... (isi nomor batch)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+                                        <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", $batchPrefix) }}" placeholder="{{ $batchPrefix }}... (isi nomor batch)" class="form-control item-batch terima-batch-input" required>
                                     </td>
                                     <td>
                                         <input type="date" name="items[{{ $idx }}][expired_tgl]" value="{{ old("items.{$idx}.expired_tgl") }}" class="form-control" style="font-size: 0.8rem;">
@@ -612,7 +613,7 @@
                                         </div>
                                         <div class="row-barang-hint" style="font-size: 0.68rem; margin-top: 2px; color: #64748b; {{ $oldBarangCd0 ? 'display: block;' : 'display: none;' }}">
                                             @if ($oldBarangCd0)
-                                                <span style="font-family: monospace; font-weight: 600; color: #0284c7;">{{ $oldBarangCd0 }}</span>
+                                                <span style="font-family: monospace; font-weight: 600; color: #334155;">{{ $oldBarangCd0 }}</span>
                                             @endif
                                         </div>
                                     </div>
@@ -624,7 +625,7 @@
                                     <div class="row-retur-replace-badge" style="display: none; margin-top: 3px;"></div>
                                 </td>
                                 <td>
-                                    <input type="text" name="items[0][batch_no]" id="batch_0" value="" placeholder="Contoh: BC-... (isi nomor batch)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+                                    <input type="text" name="items[0][batch_no]" id="batch_0" value="" placeholder="Contoh: BC-... (isi nomor batch)" class="form-control item-batch terima-batch-input" required>
                                 </td>
                                 <td>
                                     <input type="date" name="items[0][expired_tgl]" class="form-control" style="font-size: 0.8rem;">
@@ -659,7 +660,7 @@
                             <td colspan="5" style="padding: 0.55rem 0.75rem; text-align: right; color: #475569; font-size: 0.8rem; text-transform: uppercase;">
                                 Akumulasi Total Fisik:
                             </td>
-                            <td id="totalBrutoQtyDisplay" style="text-align: right; font-family: monospace; font-size: 0.95rem; color: #0284c7; padding-right: 0.5rem;">0,00</td>
+                            <td id="totalBrutoQtyDisplay" class="terima-bruto-total">0,00</td>
                             <td id="totalRejectQtyDisplay" style="text-align: right; font-family: monospace; font-size: 0.95rem; color: #dc2626; padding-right: 0.5rem;">0,00</td>
                             <td id="totalNettoQtyDisplay" style="text-align: right; font-family: monospace; font-size: 0.95rem; color: #0f172a; padding-right: 0.5rem;">0,00</td>
                             <td style="text-align: center; color: #64748b; font-size: 0.75rem;">Total</td>
@@ -720,12 +721,12 @@
             <div class="po-financial-card">
                 <div style="font-size: 0.775rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; color: #475569; margin-bottom: 0.65rem; display: flex; justify-content: space-between; align-items: center;">
                     <span>Ringkasan Fisik Penerimaan</span>
-                    <span class="badge" style="background: #e0f2fe; color: #0369a1; font-size: 0.675rem; font-weight: 700; padding: 2px 6px;">Fisik Gudang</span>
+                    <span class="terima-summary-badge">Fisik Gudang</span>
                 </div>
 
                 <div class="po-financial-row">
                     <span style="color: #64748b; font-weight: 600;">Total Bruto Timbangan:</span>
-                    <strong style="color: #0284c7; font-family: monospace; font-size: 0.95rem; white-space: nowrap; flex-shrink: 0;">
+                    <strong class="terima-summary-bruto-val">
                         <span id="sideTotalBruto">0,00 KG</span>
                     </strong>
                 </div>
@@ -737,9 +738,9 @@
                     </strong>
                 </div>
 
-                <div class="po-financial-row" style="background: #f0fdf4; margin: 0.2rem -0.4rem; padding: 0.35rem 0.4rem; border-radius: 4px;">
-                    <span style="color: #14532d; font-weight: 700;">Total Netto Masuk (Stok):</span>
-                    <strong style="color: #047857; font-family: monospace; font-size: 1.05rem; white-space: nowrap; flex-shrink: 0;">
+                <div class="po-financial-row terima-summary-netto-row">
+                    <span class="terima-summary-netto-label">Total Netto Masuk (Stok):</span>
+                    <strong class="terima-summary-netto-val">
                         <span id="sideTotalNetto">0,00 KG</span>
                     </strong>
                 </div>
@@ -759,11 +760,11 @@
                 <input type="hidden" name="potongan_nominal" id="global_potongan" value="{{ old('potongan_nominal', $isEdit ? (float) $terima->potongan_nominal : 0) }}">
 
                 <div class="po-action-bar">
-                    <a href="{{ $isEdit ? route('gudang.terima.show', $terima->terima_id) : route('gudang.terima.index') }}" class="btn-pill-outline">
+                    <a href="{{ $isEdit ? route('gudang.terima.show', $terima->terima_id) : route('gudang.terima.index') }}" class="btn-dock-cancel">
                         Batal
                     </a>
-                    <button type="submit" id="btnSubmitTerima" class="btn-pill-dark">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
+                    <button type="submit" id="btnSubmitTerima" class="btn-dock-submit">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
                         <span id="btnSubmitTerimaText">{{ $isEdit ? 'Simpan Perubahan Penerimaan' : 'Simpan Penerimaan Fisik' }}</span>
                     </button>
                 </div>
@@ -779,6 +780,7 @@
         @include('gudang.terima.partials.modal-confirm-po-discrepancy')
     @endif
     @include('gudang.terima.partials.modal-confirm-previous-month')
+</div>
 
     @php
         $suppliersJson = $supplierList->map(function($sup) {

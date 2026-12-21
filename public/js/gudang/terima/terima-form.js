@@ -189,13 +189,13 @@ function renderSupplierModalTable() {
         return `
             <tr class="sup-modal-row" onclick="selectSupplier(${s.id}); closeSupplierModal();">
                 <td style="text-align: center; color: #64748b; font-size: 0.775rem;">${rowNo}</td>
-                <td><strong style="color: #0284c7; font-family: monospace; font-size: 0.8rem;">${escapeHtml(s.code)}</strong></td>
+                <td><strong style="color: #0f172a; font-family: monospace; font-size: 0.8rem;">${escapeHtml(s.code)}</strong></td>
                 <td><strong style="color: #0f172a; font-size: 0.825rem;">${escapeHtml(s.name)}</strong></td>
                 <td>${badge.html}</td>
                 <td style="font-size: 0.8rem; color: #334155;">${s.contact && s.contact !== '-' ? escapeHtml(s.contact) : '-'}</td>
                 <td style="font-size: 0.8rem; color: #475569;">${s.address ? escapeHtml(s.address) : '-'}</td>
                 <td style="text-align: center;">
-                    <button type="button" class="btn btn-primary btn-sm" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; font-weight: 600; background: #059669;" onclick="event.stopPropagation(); selectSupplier(${s.id}); closeSupplierModal();">
+                    <button type="button" class="btn btn-primary btn-sm" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; font-weight: 600; background: #0f172a; border-color: #0f172a; color: #ffffff;" onclick="event.stopPropagation(); selectSupplier(${s.id}); closeSupplierModal();">
                         Pilih
                     </button>
                 </td>
@@ -222,7 +222,7 @@ function renderSupplierDropdown(query = '') {
             <div style="padding: 1rem; text-align: center; color: #64748b; font-size: 0.8rem;">
                 Tidak ditemukan supplier dengan kata kunci "<strong>${escapeHtml(query)}</strong>".
                 <div style="margin-top: 0.4rem;">
-                    <a href="javascript:void(0)" onclick="openSupplierModal()" style="color: #0284c7; font-weight: 600; font-size: 0.75rem;">Buka Tabel Daftar Supplier</a>
+                    <a href="javascript:void(0)" onclick="openSupplierModal()" style="color: #0f172a; font-weight: 600; font-size: 0.75rem; text-decoration: underline;">Buka Tabel Daftar Supplier</a>
                 </div>
             </div>
         `;
@@ -238,7 +238,7 @@ function renderSupplierDropdown(query = '') {
                         ${escapeHtml(s.name)}
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem; font-size: 0.725rem; color: #64748b;">
-                        <span style="font-family: monospace; font-weight: 700; color: #0284c7;">${escapeHtml(s.code)}</span>
+                        <span style="font-family: monospace; font-weight: 700; color: #334155;">${escapeHtml(s.code)}</span>
                         ${s.contact && s.contact !== '-' ? `<span>&bull; Telp: ${escapeHtml(s.contact)}</span>` : ''}
                         ${s.address ? `<span>&bull; ${escapeHtml(s.address)}</span>` : ''}
                     </div>
@@ -656,7 +656,7 @@ function selectBarangItem(row, barang, options = {}) {
 
     if (hint) {
         if (barang.code) {
-            hint.innerHTML = `<span style="font-family: monospace; font-weight: 600; color: #0284c7;">${escapeHtml(barang.code)}</span>`;
+            hint.innerHTML = `<span style="font-family: monospace; font-weight: 600; color: #334155;">${escapeHtml(barang.code)}</span>`;
             hint.style.display = 'block';
         } else {
             hint.style.display = 'none';
@@ -1137,7 +1137,7 @@ function openConfirmOverPoModal(items) {
             <td style="padding: 0.5rem 0.75rem; font-weight: 600; color: #0f172a;">${escapeHtml(it.barangNm)}</td>
             <td style="padding: 0.5rem 0.75rem; text-align: right; color: #64748b;">${it.sisaPo.toLocaleString('id-ID')}</td>
             <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #0f172a;">${it.terimaQty.toLocaleString('id-ID')}</td>
-            <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #b45309;">+${it.selisihLebih.toLocaleString('id-ID')} (+${it.persenLebih}%)</td>
+            <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #0f172a;">+${it.selisihLebih.toLocaleString('id-ID')} (+${it.persenLebih}%)</td>
         </tr>
     `).join('');
     modal.style.display = 'flex';
@@ -1491,44 +1491,37 @@ function openConfirmPoDiscrepancyModal(discrepancies) {
     const tbody = document.getElementById('poDiscrepancyItemsListBody');
     const modalTitle = document.getElementById('poDiscrepancyModalTitle');
     const modalSubtitle = document.getElementById('poDiscrepancyModalSubtitle');
-    const iconWrap = document.getElementById('poDiscrepancyIconWrap');
     const btnProceed = document.getElementById('btnProceedPoDiscrepancy');
 
     if (!modal || !tbody) return;
 
     const hasOver = discrepancies.some(d => d.tipe === 'OVER');
     const hasUnder = discrepancies.some(d => d.tipe === 'PARSIAL');
+    const setBtnText = (label) => {
+        if (!btnProceed) return;
+        const span = btnProceed.querySelector('span');
+        if (span) span.innerText = label;
+        else btnProceed.innerText = label;
+    };
 
     if (hasOver && !hasUnder) {
         if (modalTitle) modalTitle.innerText = 'Konfirmasi Penerimaan Over PO';
         if (modalSubtitle) modalSubtitle.innerText = 'Kuantitas fisik diterima melebihi pesanan Purchase Order';
-        if (iconWrap) iconWrap.style.background = '#d97706';
-        if (btnProceed) {
-            btnProceed.style.background = '#d97706';
-            btnProceed.innerText = 'Lanjutkan Simpan Over PO';
-        }
+        setBtnText('Lanjutkan Simpan Over PO');
     } else if (hasUnder && !hasOver) {
         if (modalTitle) modalTitle.innerText = 'Konfirmasi Penerimaan Parsial (Kurang dari PO)';
         if (modalSubtitle) modalSubtitle.innerText = 'Kuantitas fisik diterima baru sebagian / belum lengkap dari pesanan PO';
-        if (iconWrap) iconWrap.style.background = '#0284c7';
-        if (btnProceed) {
-            btnProceed.style.background = '#0284c7';
-            btnProceed.innerText = 'Lanjutkan Simpan Penerimaan Parsial';
-        }
+        setBtnText('Lanjutkan Simpan Penerimaan Parsial');
     } else {
         if (modalTitle) modalTitle.innerText = 'Konfirmasi Penyesuaian Kuantitas PO';
         if (modalSubtitle) modalSubtitle.innerText = 'Terdapat penerimaan yang melebihi (Over) dan kurang dari (Parsial) pesanan PO';
-        if (iconWrap) iconWrap.style.background = '#0f172a';
-        if (btnProceed) {
-            btnProceed.style.background = '#0f172a';
-            btnProceed.innerText = 'Lanjutkan Simpan Perubahan';
-        }
+        setBtnText('Lanjutkan Simpan Perubahan');
     }
 
     tbody.innerHTML = discrepancies.map(d => {
         const badgeHtml = d.tipe === 'OVER'
-            ? `<span class="badge" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-weight:700; font-size:0.75rem; padding: 2px 6px; border-radius: 4px;">Over PO (+${d.diff.toFixed(2)} ${escapeHtml(d.satuan)})</span>`
-            : `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:700; font-size:0.75rem; padding: 2px 6px; border-radius: 4px;">Kurang (-${Math.abs(d.diff).toFixed(2)} ${escapeHtml(d.satuan)})</span>`;
+            ? `<span class="mcpm-badge-neutral">Over PO (+${d.diff.toFixed(2)} ${escapeHtml(d.satuan)})</span>`
+            : `<span class="mcpm-badge-neutral">Kurang (-${Math.abs(d.diff).toFixed(2)} ${escapeHtml(d.satuan)})</span>`;
         return `
             <tr style="border-bottom: 1px solid #e2e8f0;">
                 <td style="padding: 0.55rem 0.75rem; font-weight:600; color:#0f172a;">${escapeHtml(d.nama)}</td>
@@ -2571,7 +2564,7 @@ function applyQcTicket(qcId) {
                             </div>
                         </td>
                         <td>
-                            <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_prefix || 'BRG-')}" placeholder="${escapeHtml(it.batch_prefix || 'BRG-')}... (ketik batch supplier)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+                            <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_prefix || 'BRG-')}" placeholder="${escapeHtml(it.batch_prefix || 'BRG-')}... (ketik batch supplier)" class="form-control item-batch terima-batch-input" required>
                         </td>
                         <td>
                             <input type="date" name="items[${idx}][expired_tgl]" class="form-control" style="font-size: 0.8rem;">
@@ -2983,7 +2976,7 @@ function restoreTerimaCreateDraft() {
                                 </div>
                             </td>
                             <td>
-                                <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_no || '')}" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+                                <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_no || '')}" class="form-control item-batch terima-batch-input" required>
                             </td>
                             <td>
                                 <input type="date" name="items[${idx}][expired_tgl]" value="${escapeHtml(it.expired_tgl || '')}" class="form-control" style="font-size: 0.8rem;">

@@ -367,6 +367,7 @@ class TerimaBarangController extends Controller
             'ppn_tipe'         => 'nullable|string',
 
             'items'                 => 'required|array|min:1',
+            'items.*.terimadtl_id'  => 'nullable|integer|exists:dat_terima_dtl,terimadtl_id',
             'items.*.barang_id'     => 'required|integer|exists:mst_barang,barang_id',
             'items.*.podtl_id'      => 'nullable|integer|exists:dat_po_dtl,podtl_id',
             'items.*.returdtl_id'   => 'nullable|integer|exists:dat_retur_dtl,returdtl_id',

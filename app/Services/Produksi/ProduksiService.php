@@ -1133,7 +1133,7 @@ class ProduksiService
      */
     public function getYearlyReport(int $year, ?string $lokasiPabrik = null, ?string $liniFilter = null, ?string $shiftFilter = null, ?array $allowedLiniIds = null): array
     {
-        $allRecords = DatProduksiHdr::with('gudang')
+        $allRecords = DatProduksiHdr::with(['gudang', 'pemakaianBahan.details.barang'])
             ->whereYear('produksi_tgl', $year)
             ->where('deleted_st', false)
             ->orderBy('produksi_tgl', 'asc')
@@ -1189,6 +1189,57 @@ class ProduksiService
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
         ];
 
+        $resolveSingkongTipe = function ($r): string {
+            if ((float) ($r->kupasan_qty ?? 0) > 0 && abs((float) $r->singkong_qty - (float) $r->kupasan_qty) < 0.1) {
+                return 'KUPAS';
+            }
+            if ($r->pemakaianBahan && $r->pemakaianBahan->details) {
+                $hasKupas = false;
+                $hasKulit = false;
+                foreach ($r->pemakaianBahan->details as $dtl) {
+                    if ($dtl->deleted_st) continue;
+                    $cd = strtoupper((string) ($dtl->barang?->barang_cd ?? ''));
+                    $nm = strtoupper((string) ($dtl->barang?->barang_nm ?? ''));
+                    if ($cd === 'BB-SK001' || (str_contains($nm, 'SINGKONG') && str_contains($nm, 'KUPAS'))) {
+                        $hasKupas = true;
+                    } elseif ($cd === 'BB-SK002' || (str_contains($nm, 'SINGKONG') && str_contains($nm, 'KULIT'))) {
+                        $hasKulit = true;
+                    }
+                }
+                if ($hasKupas && !$hasKulit) return 'KUPAS';
+                if ($hasKulit && !$hasKupas) return 'KULIT';
+                if ($hasKupas) return 'KUPAS';
+            }
+            return 'KULIT';
+        };
+
+        $computeRendemenSplit = function ($records) use ($resolveSingkongTipe): array {
+            $kupasSk = 0.0;
+            $kupasWip = 0.0;
+            $kulitSk = 0.0;
+            $kulitWip = 0.0;
+
+            foreach ($records as $rec) {
+                $sk = (float) ($rec->singkong_qty ?? 0);
+                $wip = (float) ($rec->total_wip_qty ?? 0);
+                $tipe = $resolveSingkongTipe($rec);
+                if ($tipe === 'KUPAS') {
+                    $kupasSk += $sk;
+                    $kupasWip += $wip;
+                } else {
+                    $kulitSk += $sk;
+                    $kulitWip += $wip;
+                }
+            }
+
+            return [
+                'kupas_singkong_qty' => round($kupasSk, 2),
+                'kulit_singkong_qty' => round($kulitSk, 2),
+                'rendemen_kupas'     => $kupasSk > 0 ? round(($kupasWip / $kupasSk) * 100, 2) : null,
+                'rendemen_kulit'     => $kulitSk > 0 ? round(($kulitWip / $kulitSk) * 100, 2) : null,
+            ];
+        };
+
         $months = [];
         for ($m = 1; $m <= 12; $m++) {
             $monthRecords = $allRecords->filter(function ($r) use ($m) {
@@ -1227,25 +1278,35 @@ class ProduksiService
             ) : 0;
 
             $rendemen = ($hasFinalizedMonth && $singkongQty > 0) ? ($totalWipQty / $singkongQty) * 100 : 0;
+            $rendSplit = $hasFinalizedMonth ? $computeRendemenSplit($finalizedMonthRecords) : [
+                'kupas_singkong_qty' => 0.0,
+                'kulit_singkong_qty' => 0.0,
+                'rendemen_kupas'     => null,
+                'rendemen_kulit'     => null,
+            ];
             $hppPerKg = ($hasFinalizedMonth && $finalizedWipMonth > 0) ? ($totalBiaya / $finalizedWipMonth) : 0;
 
             $months[$m] = [
-                'month_num'      => $m,
-                'month_name'     => $monthNames[$m],
-                'has_data'       => $count > 0,
-                'work_days'      => $count,
-                'finalized_days' => $finalizedMonthRecords->count(),
-                'singkong_qty'   => $singkongQty,
-                'singkong_nilai' => $singkongNilai,
-                'total_wip_qty'  => $totalWipQty,
-                'rendemen'       => $rendemen,
-                'minyak_nilai'   => $minyakNilai,
-                'cng_nilai'      => $cngNilai,
-                'tk_nilai'       => $tkNilai,
-                'kemasan_nilai'  => $kemasanNilai,
-                'foh_nilai'      => $fohNilai,
-                'total_biaya'    => $totalBiaya,
-                'hpp_per_kg'     => $hppPerKg,
+                'month_num'          => $m,
+                'month_name'         => $monthNames[$m],
+                'has_data'           => $count > 0,
+                'work_days'          => $count,
+                'finalized_days'     => $finalizedMonthRecords->count(),
+                'singkong_qty'       => $singkongQty,
+                'singkong_nilai'     => $singkongNilai,
+                'total_wip_qty'      => $totalWipQty,
+                'rendemen'           => $rendemen,
+                'rendemen_kupas'     => $rendSplit['rendemen_kupas'],
+                'rendemen_kulit'     => $rendSplit['rendemen_kulit'],
+                'kupas_singkong_qty' => $rendSplit['kupas_singkong_qty'],
+                'kulit_singkong_qty' => $rendSplit['kulit_singkong_qty'],
+                'minyak_nilai'       => $minyakNilai,
+                'cng_nilai'          => $cngNilai,
+                'tk_nilai'           => $tkNilai,
+                'kemasan_nilai'      => $kemasanNilai,
+                'foh_nilai'          => $fohNilai,
+                'total_biaya'        => $totalBiaya,
+                'hpp_per_kg'         => $hppPerKg,
             ];
         }
 
@@ -1263,17 +1324,27 @@ class ProduksiService
         $annualWorkDays = $allRecords->count();
 
         $annualRendemen = ($hasFinalizedAll && $annualSingkongQty > 0) ? ($annualWipQty / $annualSingkongQty) * 100 : 0;
+        $annualRendSplit = $hasFinalizedAll ? $computeRendemenSplit($finalizedAllRecords) : [
+            'kupas_singkong_qty' => 0.0,
+            'kulit_singkong_qty' => 0.0,
+            'rendemen_kupas'     => null,
+            'rendemen_kulit'     => null,
+        ];
         $annualHppPerKg = ($hasFinalizedAll && $finalizedAnnualWip > 0) ? ($annualBiaya / $finalizedAnnualWip) : 0;
 
         $annualTotals = [
-            'total_work_days' => $annualWorkDays,
-            'finalized_days'  => $finalizedAllRecords->count(),
-            'singkong_qty'    => $annualSingkongQty,
-            'singkong_nilai'  => $annualSingkongNilai,
-            'total_wip_qty'   => $annualWipQty,
-            'total_biaya'     => $annualBiaya,
-            'rendemen'        => $annualRendemen,
-            'hpp_per_kg'      => $annualHppPerKg,
+            'total_work_days'    => $annualWorkDays,
+            'finalized_days'     => $finalizedAllRecords->count(),
+            'singkong_qty'       => $annualSingkongQty,
+            'singkong_nilai'     => $annualSingkongNilai,
+            'total_wip_qty'      => $annualWipQty,
+            'total_biaya'        => $annualBiaya,
+            'rendemen'           => $annualRendemen,
+            'rendemen_kupas'     => $annualRendSplit['rendemen_kupas'],
+            'rendemen_kulit'     => $annualRendSplit['rendemen_kulit'],
+            'kupas_singkong_qty' => $annualRendSplit['kupas_singkong_qty'],
+            'kulit_singkong_qty' => $annualRendSplit['kulit_singkong_qty'],
+            'hpp_per_kg'         => $annualHppPerKg,
         ];
 
         return [
@@ -5922,7 +5993,8 @@ class ProduksiService
         }
 
         // 1. Ekstraksi Bahan Baku Dapur (BPPB) dengan deduplikasi pakai_id bila ada SPK berbagi BPPB
-        $bahanBakuItems = [];
+        //    serta konsolidasi baris dengan (barang_cd, batch_no, harga_satuan) yang sama.
+        $bahanBakuMap = [];
         $totalBahanNilai = 0.0;
         $seenPakaiIds = [];
         $bppbNumbers = [];
@@ -5942,34 +6014,38 @@ class ProduksiService
 
                 foreach ($doc->pemakaianBahan->details as $dtl) {
                     if ($dtl->deleted_st) continue;
+                    $barangCd = $dtl->barang?->barang_cd ?? '-';
                     $nm = $dtl->barang?->barang_nm ?? 'Bahan';
+                    $batchNo = $dtl->batch_no ?? '-';
                     $qty = (float) $dtl->qty_keluar;
                     $harga = (float) $dtl->harga_satuan;
                     $subtotal = (float) ($dtl->total_harga ?: ($qty * $harga));
                     $totalBahanNilai += $subtotal;
 
-                    // Kategori bahan: Singkong, Minyak, Bumbu, dll.
-                    $kategori = 'Bumbu & Penolong';
-                    $u = strtoupper($nm);
-                    if (str_contains($u, 'SINGKONG') || str_contains($u, 'UBI')) {
-                        $kategori = 'Singkong Mentah';
-                    } elseif (str_contains($u, 'MINYAK') || str_contains($u, 'SAWIT') || str_contains($u, 'GORENG')) {
-                        $kategori = 'Minyak Goreng';
-                    }
+                    // Kategori bahan dari jenis barang atau fallback ringan
+                    $jenisNm = $dtl->barang?->jenisBarang?->jenis_barang_nm;
+                    $kategori = $jenisNm ?: 'Bumbu & Penolong';
 
-                    $bahanBakuItems[] = [
-                        'barang_cd'    => $dtl->barang?->barang_cd ?? '-',
-                        'barang_nm'    => $nm,
-                        'kategori'     => $kategori,
-                        'batch_no'     => $dtl->batch_no ?? '-',
-                        'qty'          => $qty,
-                        'satuan'       => $dtl->barang?->satuanDasar?->satuan_nm ?? 'kg',
-                        'harga_satuan' => $harga,
-                        'subtotal'     => $subtotal,
-                    ];
+                    $groupKey = strtoupper(trim($barangCd)) . '|' . strtoupper(trim($batchNo)) . '|' . number_format($harga, 4, '.', '');
+                    if (isset($bahanBakuMap[$groupKey])) {
+                        $bahanBakuMap[$groupKey]['qty'] += $qty;
+                        $bahanBakuMap[$groupKey]['subtotal'] += $subtotal;
+                    } else {
+                        $bahanBakuMap[$groupKey] = [
+                            'barang_cd'    => $barangCd,
+                            'barang_nm'    => $nm,
+                            'kategori'     => $kategori,
+                            'batch_no'     => $batchNo,
+                            'qty'          => $qty,
+                            'satuan'       => $dtl->barang?->satuanDasar?->satuan_nm ?? 'kg',
+                            'harga_satuan' => $harga,
+                            'subtotal'     => $subtotal,
+                        ];
+                    }
                 }
             }
         }
+        $bahanBakuItems = array_values($bahanBakuMap);
         $bppbNumbers = array_values(array_unique(array_filter($bppbNumbers)));
 
         // 2. Operasional Dapur (Gas CNG & Upah Tenaga Kerja Regu)

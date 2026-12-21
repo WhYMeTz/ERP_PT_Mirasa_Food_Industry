@@ -19,13 +19,23 @@
     </div>
 
     <div class="hpp-hub-actions">
-        <a href="{{ route('produksi.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'ALL', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
-           target="_blank" 
-           class="hpp-btn-mono" 
-           title="Buka &amp; Cetak Dokumen Rekapitulasi HPP PDF Resmi">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            <span>Cetak PDF</span>
-        </a>
+        @if($mode === 'bulanan')
+            <button type="button"
+                    onclick="window.print()"
+                    class="hpp-btn-mono"
+                    title="Cetak atau simpan PDF laporan konsolidasi tahunan">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span>Cetak PDF</span>
+            </button>
+        @else
+            <a href="{{ route('produksi.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'ALL', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
+               target="_blank" 
+               class="hpp-btn-mono" 
+               title="Buka &amp; Cetak Dokumen Rekapitulasi HPP PDF Resmi">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span>Cetak PDF</span>
+            </a>
+        @endif
 
         <a href="{{ route('produksi.export-rekap-excel', ['tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'ALL', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
            class="hpp-btn-mono" 
@@ -341,34 +351,9 @@
      TAMPILAN 2: REKAPITULASI BULANAN (TREN 12 BULAN DALAM 1 TAHUN)
      ═════════════════════════════════════════════════════════════ --}}
 @elseif ($mode === 'bulanan' && $yearlyReport)
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;">
-        <div style="display: flex; flex-direction: column; min-width: 0; flex: 1;">
-            <span style="font-weight: 800; font-size: 1.15rem; color: #0f172a; letter-spacing: -0.01em; white-space: nowrap;">Konsolidasi Tren Produksi &amp; HPP Tahunan</span>
-            <span style="font-size: 0.825rem; color: #64748b; line-height: 1.4; white-space: nowrap; margin-top: 0.15rem;">Perbandingan akumulasi biaya, output WIP, dan rendemen antar bulan sepanjang tahun.</span>
-        </div>
-
-        <div style="display: flex; gap: 0.35rem; align-items: center; flex-shrink: 0; flex-wrap: nowrap;">
-            {{-- Filter Tahun --}}
-            <form action="{{ route('produksi.rekap') }}" method="GET" style="display: flex; gap: 0.2rem; align-items: center; background: #ffffff; padding: 0.15rem 0.35rem; border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.02); margin: 0;">
-                <input type="hidden" name="mode" value="bulanan">
-                <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'ALL' }}">
-                <input type="hidden" name="lini" value="{{ $liniFilter ?? 'ALL' }}">
-                <input type="hidden" name="shift" value="{{ $shiftFilter ?? 'ALL' }}">
-                <select name="tahun" class="form-control" style="font-size: 0.8125rem; padding: 0.15rem 0.5rem 0.15rem 0.35rem; height: 30px; border: none; font-weight: 700; color: #1e293b; min-width: 95px; cursor: pointer; background: transparent;" onchange="this.form.submit()">
-                    @foreach ($yearsList as $yr)
-                        <option value="{{ $yr }}" {{ $yr == $year ? 'selected' : '' }}>Tahun {{ $yr }}</option>
-                    @endforeach
-                </select>
-            </form>
-
-            <button type="button" 
-                    onclick="window.print()" 
-                    class="hpp-btn-mono" 
-                    title="Cetak atau simpan PDF laporan konsolidasi tahunan">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                <span>Cetak Laporan (PDF)</span>
-            </button>
-        </div>
+    <div style="display: flex; flex-direction: column; margin-bottom: 1.25rem;">
+        <span style="font-weight: 800; font-size: 1.15rem; color: #0f172a; letter-spacing: -0.01em;">Konsolidasi Tren Produksi &amp; HPP Tahunan</span>
+        <span style="font-size: 0.825rem; color: #64748b; line-height: 1.4; margin-top: 0.15rem;">Perbandingan akumulasi biaya, output WIP, dan rendemen antar bulan sepanjang tahun.</span>
     </div>
 
     {{-- 4 KARTU METRIK OPERASIONAL & HPP TAHUNAN (SERAGAM DENGAN MODUL LAIN) --}}
@@ -376,11 +361,8 @@
         $an = $yearlyReport['annual_totals'] ?? [];
         $anFinalizedDays = $an['finalized_days'] ?? 0;
         $anWorkDays = $an['total_work_days'] ?? 0;
-        $anRendemen = (float) ($an['rendemen'] ?? 0);
-        $anRendemenLolos = $anRendemen >= 33.0;
-        $anRendemenWarning = $anRendemen >= 30.0;
-        $anRendemenColor = $anRendemenLolos ? '#059669' : ($anRendemenWarning ? '#d97706' : '#dc2626');
-        $anRendemenBg = $anRendemenLolos ? '#d1fae5' : ($anRendemenWarning ? '#fef3c7' : '#fee2e2');
+        $anKupas = $an['rendemen_kupas'] ?? null;
+        $anKulit = $an['rendemen_kulit'] ?? null;
     @endphp
 
     <div class="executive-stat-grid">
@@ -391,7 +373,7 @@
                     <span class="executive-stat-label" style="color: #64748b;">
                         Total Biaya Operasional (Tahun {{ $year }})
                     </span>
-                    <div class="executive-stat-value">
+                    <div class="executive-stat-value" style="color: {{ $anFinalizedDays > 0 ? '#0f172a' : '#64748b' }};">
                         @if($anFinalizedDays > 0)
                             Rp {{ number_format($an['total_biaya'], 0, ',', '.') }}
                         @else
@@ -399,17 +381,17 @@
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #e0f2fe; color: #0284c7;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                 </div>
             </div>
             <div class="executive-stat-subtext">
                 @if($anFinalizedDays > 0 && $anFinalizedDays < $anWorkDays)
-                    <span style="color: #d97706; font-weight: 600;">Akumulasi {{ $anFinalizedDays }} dari {{ $anWorkDays }} Hari Kerja Final</span>
+                    <span style="color: #475569; font-weight: 600;">Akumulasi {{ $anFinalizedDays }} dari {{ $anWorkDays }} Hari Kerja Final</span>
                 @elseif($anFinalizedDays > 0)
                     Total akumulasi seluruh biaya pabrik ({{ $anFinalizedDays }} Hari Kerja)
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu finalisasi HPP (0 dari {{ $anWorkDays }} Hari)</span>
+                    <span style="color: #64748b; font-weight: 500;">Menunggu finalisasi HPP (0 dari {{ $anWorkDays }} Hari)</span>
                 @endif
             </div>
         </div>
@@ -421,7 +403,7 @@
                     <span class="executive-stat-label" style="color: #64748b;">
                         Total Output Barang Jadi (WIP)
                     </span>
-                    <div class="executive-stat-value">
+                    <div class="executive-stat-value" style="color: {{ $anFinalizedDays > 0 ? '#0f172a' : '#64748b' }};">
                         @if($anFinalizedDays > 0)
                             {{ number_format($an['total_wip_qty'], 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
                         @else
@@ -437,7 +419,7 @@
                 @if($anFinalizedDays > 0)
                     Dari input {{ number_format($an['singkong_qty'], 0, ',', '.') }} kg singkong mentah
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu penarikan lembar HPP ({{ $anWorkDays }} Hari)</span>
+                    <span style="color: #64748b; font-weight: 500;">Menunggu penarikan lembar HPP ({{ $anWorkDays }} Hari)</span>
                 @endif
             </div>
         </div>
@@ -446,10 +428,10 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: {{ $anFinalizedDays > 0 ? $anRendemenColor : '#64748b' }};">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         Rasio Rendemen Rata-Rata Tahunan
                     </span>
-                    <div class="executive-stat-value" style="color: {{ $anFinalizedDays > 0 ? $anRendemenColor : '#64748b' }};">
+                    <div class="executive-stat-value" style="color: {{ $anFinalizedDays > 0 ? '#0f172a' : '#64748b' }};">
                         @if($anFinalizedDays > 0)
                             {{ number_format($an['rendemen'], 2, ',', '.') }}%
                         @else
@@ -457,26 +439,23 @@
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: {{ $anFinalizedDays > 0 ? $anRendemenBg : '#f1f5f9' }}; color: {{ $anFinalizedDays > 0 ? $anRendemenColor : '#64748b' }};">
-                    @if($anFinalizedDays > 0)
-                        @if($anRendemenLolos)
-                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        @elseif($anRendemenWarning)
-                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                        @else
-                            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
-                        @endif
-                    @else
-                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    @endif
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 </div>
             </div>
             <div class="executive-stat-subtext">
                 @if($anFinalizedDays > 0)
-                    <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: {{ $anRendemenColor }};"></span>
-                    Standar Target Pabrik: Min. 33.00%
+                    @if($anKupas !== null && $anKulit !== null)
+                        Kupas: <strong>{{ number_format((float) $anKupas, 2, ',', '.') }}%</strong> &bull; Kulit: <strong>{{ number_format((float) $anKulit, 2, ',', '.') }}%</strong>
+                    @elseif($anKupas !== null)
+                        Singkong Kupas: <strong>{{ number_format((float) $anKupas, 2, ',', '.') }}%</strong>
+                    @elseif($anKulit !== null)
+                        Singkong Kulit: <strong>{{ number_format((float) $anKulit, 2, ',', '.') }}%</strong>
+                    @else
+                        Rasio output WIP terhadap bahan baku utama
+                    @endif
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Belum dihitung (menunggu HPP)</span>
+                    <span style="color: #64748b; font-weight: 500;">Belum dihitung (menunggu HPP)</span>
                 @endif
             </div>
         </div>
@@ -485,26 +464,26 @@
         <div class="executive-stat-card">
             <div class="executive-stat-card-header">
                 <div>
-                    <span class="executive-stat-label" style="color: #059669;">
+                    <span class="executive-stat-label" style="color: #64748b;">
                         HPP Rata-Rata per Kg (Tahun {{ $year }})
                     </span>
-                    <div class="executive-stat-value" style="font-family: monospace;">
+                    <div class="executive-stat-value" style="font-family: monospace; color: {{ $anFinalizedDays > 0 ? '#0f172a' : '#64748b' }};">
                         @if($anFinalizedDays > 0)
                             Rp {{ number_format($an['hpp_per_kg'], 0, ',', '.') }}
                         @else
-                            <span style="color: #64748b; font-size: 1.15rem; font-weight: 700;">Belum Ditetapkan</span>
+                            <span style="color: #64748b; font-size: 1.15rem; font-weight: 700; font-family: inherit;">Belum Ditetapkan</span>
                         @endif
                     </div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #d1fae5; color: #059669;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
             <div class="executive-stat-subtext">
                 @if($anFinalizedDays > 0)
-                    <span style="color: #059669; font-weight: 700;">Biaya Riil Tertimbang per Kg Setahun</span>
+                    Biaya riil tertimbang per kg setahun
                 @else
-                    <span style="color: #b45309; font-weight: 600;">Menunggu penarikan &amp; penetapan HPP</span>
+                    <span style="color: #64748b; font-weight: 500;">Menunggu penarikan &amp; penetapan HPP</span>
                 @endif
             </div>
         </div>

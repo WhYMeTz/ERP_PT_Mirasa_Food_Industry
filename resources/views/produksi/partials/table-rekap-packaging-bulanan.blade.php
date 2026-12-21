@@ -17,7 +17,7 @@
         </div>
 
         <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <span style="font-size: 0.725rem; background: #f0fdf4; color: #166534; padding: 0.2rem 0.55rem; border-radius: 4px; font-weight: 700; border: 1px solid #bbf7d0;">
+            <span style="font-size: 0.725rem; background: #f8fafc; color: #334155; padding: 0.2rem 0.55rem; border-radius: 4px; font-weight: 700; border: 1px solid #e2e8f0;">
                 Total: {{ $yearlyReport['totals']['annual_count'] }} Dokumen Pengemasan Terdata
             </span>
         </div>
@@ -39,7 +39,19 @@
             </tr>
         </thead>
         <tbody>
-            @foreach ($yearlyReport['months'] as $m)
+            @php
+                $nowYear = (int) now()->year;
+                $nowMonth = (int) now()->month;
+                $visibleMonths = collect($yearlyReport['months'] ?? [])->filter(function ($m) use ($year, $nowYear, $nowMonth) {
+                    if (!empty($m['has_data'])) {
+                        return true;
+                    }
+                    $mNum = (int) ($m['month_num'] ?? 0);
+                    $isPastMonth = ((int) $year < $nowYear) || ((int) $year === $nowYear && $mNum < $nowMonth);
+                    return !$isPastMonth;
+                })->values();
+            @endphp
+            @forelse ($visibleMonths as $m)
                 @if ($m['has_data'])
                     <tr class="main-data-row">
                         {{-- Nama Bulan --}}
@@ -54,68 +66,79 @@
 
                         {{-- Dokumen --}}
                         <td style="text-align: center;">
-                            <span style="font-size: 0.75rem; font-weight: 700; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 1.5px 6px; border-radius: 4px;">
+                            <span style="font-size: 0.725rem; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 0.15rem 0.45rem; border-radius: 4px;">
                                 {{ $m['count_dokumen'] }} Dok
                             </span>
                         </td>
 
                         {{-- Biaya Curah WIP --}}
-                        <td style="text-align: right; font-weight: 700;">
+                        <td style="text-align: right; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums;">
                             Rp {{ number_format($m['total_biaya_wip'], 0, ',', '.') }}
                         </td>
 
                         {{-- Biaya Kemasan --}}
-                        <td style="text-align: right; font-weight: 700;">
+                        <td style="text-align: right; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums;">
                             Rp {{ number_format($m['total_biaya_kemasan'], 0, ',', '.') }}
                         </td>
 
                         {{-- Upah Packing --}}
-                        <td style="text-align: right; font-weight: 700;">
+                        <td style="text-align: right; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums;">
                             Rp {{ number_format($m['total_biaya_tenaga_kerja'], 0, ',', '.') }}
                         </td>
 
                         {{-- Total Biaya Kemas --}}
-                        <td style="text-align: right; font-weight: 800; color: #0f172a; font-size: 0.875rem;">
+                        <td style="text-align: right; font-weight: 700; color: #0f172a; font-size: 0.875rem; font-variant-numeric: tabular-nums;">
                             Rp {{ number_format($m['total_biaya_produksi'], 0, ',', '.') }}
                         </td>
 
                         {{-- Hasil Karton --}}
-                        <td style="text-align: center;">
-                            <span style="font-weight: 800; font-size: 0.825rem; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 4px;">
-                                {{ number_format($m['total_karton'], 0, ',', '.') }} Ktn
+                        <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                            <span style="font-weight: 700; font-size: 0.85rem; color: #0f172a;">
+                                {{ number_format($m['total_karton'], 0, ',', '.') }} <span style="font-size: 0.675rem; color: #64748b; font-weight: 400;">Ktn</span>
                             </span>
                         </td>
 
                         {{-- HPP / Karton --}}
-                        <td style="text-align: right; font-family: monospace; font-size: 0.875rem; font-weight: 800; color: #059669;">
+                        <td style="text-align: right; font-family: monospace; font-size: 0.875rem; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;">
                             Rp {{ number_format($m['hpp_per_karton'], 0, ',', '.') }}
                         </td>
 
                         {{-- Buka Jurnal Harian Bulan Ini --}}
                         <td style="text-align: center;">
-                            <a href="{{ route('produksi.rekap', ['kategori' => 'packaging', 'mode' => 'harian', 'tahun' => $year, 'bulan' => $m['month_num']]) }}" 
-                               class="btn btn-secondary" 
-                               style="padding: 0.25rem 0.65rem; font-size: 0.75rem; background: #ffffff; border: 1px solid #cbd5e1; color: #0284c7; font-weight: 700; text-decoration: none;"
+                            <a href="{{ route('produksi.packaging.rekap', ['mode' => 'harian', 'tahun' => $year, 'bulan' => $m['month_num'], 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'MFI']) }}" 
+                               class="btn-corp" 
+                               style="padding: 0.25rem 0.5rem; font-size: 0.725rem; font-weight: 600;"
                                title="Buka rincian harian bulan {{ $m['month_name'] }}">
-                                <span>Buka</span>
+                                <span>Harian &rarr;</span>
                             </a>
                         </td>
                     </tr>
                 @else
                     {{-- BULAN TANPA DATA --}}
-                    <tr style="background: #fbfcfd; color: #94a3b8;">
-                        <td>
-                            <div style="font-weight: 600; color: #94a3b8; font-size: 0.85rem;">
-                                {{ $m['month_name'] }} {{ $year }}
-                            </div>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #f1f5f9;">
+                        <td style="color: #94a3b8; font-weight: 600; font-size: 0.8rem;">
+                            {{ $m['month_name'] }} {{ $year }}
                         </td>
-                        <td colspan="7" style="text-align: center; font-size: 0.775rem; color: #94a3b8; font-style: italic;">
-                            &mdash; Belum ada data pengemasan &mdash;
+                        <td colspan="7" style="text-align: center; font-size: 0.75rem; color: #cbd5e1; font-style: italic;">
+                            Belum ada data pengemasan pada bulan ini.
                         </td>
-                        <td style="text-align: center; color: #cbd5e1;">-</td>
+                        <td style="text-align: center;">
+                            <a href="{{ route('produksi.packaging.rekap', ['mode' => 'harian', 'tahun' => $year, 'bulan' => $m['month_num'], 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'MFI']) }}"
+                               class="btn-corp"
+                               style="padding: 0.2rem 0.45rem; font-size: 0.7rem; color: #94a3b8; border-color: #e2e8f0;"
+                               title="Buka lembar rekap bulan {{ $m['month_name'] }}">
+                                <span>Buka &rarr;</span>
+                            </a>
+                        </td>
                     </tr>
                 @endif
-            @endforeach
+            @empty
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 1.5rem; color: #94a3b8; font-style: italic; font-size: 0.825rem;">
+                        Belum ada catatan pengemasan pada tahun {{ $year }}.
+                    </td>
+                </tr>
+            @endforelse
         </tbody>
 
         {{-- GRAND TOTAL TAHUNAN --}}
@@ -123,29 +146,29 @@
             $tot = $yearlyReport['totals'];
         @endphp
         <tfoot>
-            <tr style="background: #f8fafc; font-weight: 800; border-top: 2px solid #cbd5e1;">
-                <td colspan="2" style="font-size: 0.85rem; color: #0f172a; text-transform: uppercase;">
-                    GRAND TOTAL TAHUN {{ $year }}
+            <tr style="background: #f8fafc; font-weight: 700; border-top: 2px solid #cbd5e1;">
+                <td colspan="2" style="font-size: 0.8rem; color: #0f172a; text-transform: uppercase;">
+                    TOTAL TAHUN {{ $year }}
                 </td>
-                <td style="text-align: right; color: #0f172a; font-size: 0.85rem;">
+                <td style="text-align: right; color: #0f172a; font-size: 0.825rem; font-variant-numeric: tabular-nums;">
                     Rp {{ number_format($tot['annual_wip'], 0, ',', '.') }}
                 </td>
-                <td style="text-align: right; color: #0f172a; font-size: 0.85rem;">
+                <td style="text-align: right; color: #0f172a; font-size: 0.825rem; font-variant-numeric: tabular-nums;">
                     Rp {{ number_format($tot['annual_kemasan'], 0, ',', '.') }}
                 </td>
-                <td style="text-align: right; color: #0f172a; font-size: 0.85rem;">
+                <td style="text-align: right; color: #0f172a; font-size: 0.825rem; font-variant-numeric: tabular-nums;">
                     Rp {{ number_format($tot['annual_tk'], 0, ',', '.') }}
                 </td>
-                <td style="text-align: right; color: #0f172a; font-size: 0.95rem;">
+                <td style="text-align: right; color: #0f172a; font-size: 0.9rem; font-variant-numeric: tabular-nums;">
                     Rp {{ number_format($tot['annual_biaya'], 0, ',', '.') }}
                 </td>
-                <td style="text-align: center; color: #059669; font-size: 0.9rem;">
+                <td style="text-align: center; color: #0f172a; font-size: 0.85rem; font-variant-numeric: tabular-nums;">
                     {{ number_format($tot['annual_karton'], 0, ',', '.') }} Ktn
                 </td>
-                <td style="text-align: right; font-family: monospace; font-size: 0.95rem; color: #059669;">
+                <td style="text-align: right; font-family: monospace; font-size: 0.9rem; color: #0f172a; font-variant-numeric: tabular-nums;">
                     Rp {{ number_format($tot['annual_hpp_karton'], 0, ',', '.') }}
                 </td>
-                <td style="text-align: center; font-size: 0.725rem; color: #64748b;">
+                <td style="text-align: center; font-size: 0.725rem; color: #64748b; font-variant-numeric: tabular-nums;">
                     Rp {{ number_format($tot['annual_hpp_pcs'], 0, ',', '.') }} / pcs
                 </td>
             </tr>

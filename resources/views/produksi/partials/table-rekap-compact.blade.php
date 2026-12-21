@@ -227,7 +227,7 @@
                         $isAllFinal = !empty($d['is_hpp_final']);
                         $isPartial = !empty($d['is_hpp_partial']);
                         $rowHppState = $isAllFinal ? 'final' : 'pending';
-                        $defaultSpksExpanded = $isMultiSpk && !$isAllFinal;
+                        $defaultSpksExpanded = false;
 
                         $produkNames = $d['produk_names'] ?? [];
                         $cleanLiniList = array_values(array_unique(array_filter(array_map(fn($l) => trim((string) $l), $d['lini_list'] ?? []))));
@@ -425,7 +425,9 @@
 
                         {{-- 7. HPP / Kg --}}
                         <td style="text-align: right;">
-                            @if($isAllFinal)
+                            @if($isMultiSpk)
+                                <span style="color: #94a3b8; font-weight: 600;">—</span>
+                            @elseif($isAllFinal)
                                 <div style="font-weight: 800; font-size: 0.9rem; color: #0f172a; font-family: monospace; font-variant-numeric: tabular-nums;">
                                     Rp {{ number_format($d['hpp_utama'] ?? $d['hpp_per_kg'], 0, ',', '.') }}
                                 </div>
@@ -1009,29 +1011,31 @@
                                             <strong style="color: #0f172a; font-size: 0.875rem;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
                                         </div>
 
-                                        @if(!empty($d['has_berko']))
-                                            {{-- MODEL 2 KOLOM BERDAMPINGAN: HPP UTAMA vs HPP BERKO (MONOKROM) --}}
-                                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.35rem;">
-                                                <div style="background: #f8fafc; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
-                                                    <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Utama</div>
-                                                    <div style="color: #0f172a; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
-                                                        Rp {{ number_format($d['hpp_utama'], 0, ',', '.') }}
+                                        @if(!$isMultiSpk)
+                                            @if(!empty($d['has_berko']))
+                                                {{-- MODEL 2 KOLOM BERDAMPINGAN: HPP UTAMA vs HPP BERKO (MONOKROM) --}}
+                                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.35rem;">
+                                                    <div style="background: #f8fafc; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
+                                                        <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Utama</div>
+                                                        <div style="color: #0f172a; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
+                                                            Rp {{ number_format($d['hpp_utama'], 0, ',', '.') }}
+                                                        </div>
+                                                        <div style="font-size: 0.6rem; color: #64748b;">/ kg WIP</div>
                                                     </div>
-                                                    <div style="font-size: 0.6rem; color: #64748b;">/ kg WIP</div>
-                                                </div>
-                                                <div style="background: #ffffff; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
-                                                    <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Berko</div>
-                                                    <div style="color: #334155; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
-                                                        Rp {{ number_format($d['hpp_berko'], 0, ',', '.') }}
+                                                    <div style="background: #ffffff; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
+                                                        <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Berko</div>
+                                                        <div style="color: #334155; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
+                                                            Rp {{ number_format($d['hpp_berko'], 0, ',', '.') }}
+                                                        </div>
+                                                        <div style="font-size: 0.6rem; color: #64748b;">/ kg Sampingan</div>
                                                     </div>
-                                                    <div style="font-size: 0.6rem; color: #64748b;">/ kg Sampingan</div>
                                                 </div>
-                                            </div>
-                                        @else
-                                            <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin-top: 0.35rem;">
-                                                <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">HPP / Kg:</span>
-                                                <strong style="color: #0f172a; font-size: 0.95rem; font-family: monospace;">Rp {{ number_format($d['hpp_per_kg'], 0, ',', '.') }}</strong>
-                                            </div>
+                                            @else
+                                                <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin-top: 0.35rem;">
+                                                    <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">HPP / Kg:</span>
+                                                    <strong style="color: #0f172a; font-size: 0.95rem; font-family: monospace;">Rp {{ number_format($d['hpp_per_kg'], 0, ',', '.') }}</strong>
+                                                </div>
+                                            @endif
                                         @endif
                                     </div>
                                 </div>
@@ -1160,7 +1164,7 @@
             const day = tr.getAttribute('data-parent-day');
             const st = tr.getAttribute('data-hpp-state');
             const toggleBtn = document.getElementById('btn-spk-toggle-' + day);
-            const isExpanded = toggleBtn ? (toggleBtn.getAttribute('data-expanded') === 'true') : true;
+            const isExpanded = toggleBtn ? (toggleBtn.getAttribute('data-expanded') === 'true') : false;
             const statusMatches = (validStatus === 'all') || (st === validStatus);
             tr.style.display = (statusMatches && isExpanded) ? '' : 'none';
         });

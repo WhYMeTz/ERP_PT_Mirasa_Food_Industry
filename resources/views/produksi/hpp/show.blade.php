@@ -687,8 +687,8 @@
                             <td style="padding: 0.75rem 1rem; text-align: center; color: #475569; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 100.0%
                             </td>
-                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.92rem; font-family: monospace; white-space: nowrap; font-variant-numeric: tabular-nums;">
-                                Rp {{ number_format($produksi->hpp_per_kg, 2, ',', '.') }}
+                            <td style="padding: 0.75rem 1rem; text-align: right; color: #94a3b8; font-size: 0.92rem; white-space: nowrap;">
+                                -
                             </td>
                             <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.95rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 Rp {{ $fmtRpExact($sumOutputNilai > 0 ? $sumOutputNilai : (float) $produksi->total_biaya_produksi) }}

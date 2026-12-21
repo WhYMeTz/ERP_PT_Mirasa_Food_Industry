@@ -31,8 +31,16 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    function syncIsiPerKartonFromMaster(selectEl) {
+        if (!isiPerKartonInput || !selectEl) return;
+        const opt = selectEl.selectedOptions[0];
+        const konv = parseFloat(opt?.getAttribute('data-konversi') || 0);
+        isiPerKartonInput.value = konv > 1 ? konv : '';
+    }
+
     // Event listener pemilihan produk jadi
     barangSelect?.addEventListener('change', function () {
+        syncIsiPerKartonFromMaster(this);
         updateBatchNumber();
         checkBufferStatus(this.value);
         const isOperatorLinked = !!document.getElementById('laporan_operator_id')?.value;
@@ -42,6 +50,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     if (barangSelect && barangSelect.value) {
+        if (isiPerKartonInput && !isiPerKartonInput.value) {
+            syncIsiPerKartonFromMaster(barangSelect);
+        }
         checkBufferStatus(barangSelect.value);
     }
 

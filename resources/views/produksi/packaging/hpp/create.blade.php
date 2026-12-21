@@ -116,7 +116,7 @@
                         @forelse($dailySessions as $sess)
                             <option value="{{ $sess['session_key'] }}"
                                     {{ (string) $sess['session_key'] === (string) old('session_key', $selectedSessionKey) ? 'selected' : '' }}>
-                                {{ $sess['tgl_label'] }} — {{ $sess['entity_label'] }} ({{ $sess['docs_count'] }} Dokumen &bull; {{ number_format($sess['total_karton'], 0, ',', '.') }} Karton / {{ number_format($sess['total_pcs'], 0, ',', '.') }} Pcs)
+                                {{ $sess['tgl_label'] }} — {{ $sess['entity_label'] }} ({{ $sess['docs_count'] }} Dokumen &bull; {{ number_format($sess['total_karton'], 0, ',', '.') }} Karton{{ $sess['total_pcs'] > 0 ? ' / ' . number_format($sess['total_pcs'], 0, ',', '.') . ' Pcs' : '' }})
                             </option>
                         @empty
                             <option value="" disabled>(Semua dokumen pengemasan telah dikalkulasi &amp; berstatus Final)</option>
@@ -168,7 +168,7 @@
                         </div>
                         <div class="spk-param-item">
                             <span class="spk-param-label">Total Hasil Kemas Hari Ini</span>
-                            <span class="spk-param-value" id="pvSessionOutput" style="font-weight: 800; color: #0f172a;">0 Karton / 0 Pcs</span>
+                            <span class="spk-param-value" id="pvSessionOutput" style="font-weight: 800; color: #0f172a;">0 Karton</span>
                         </div>
                     </div>
                 </div>
@@ -339,7 +339,7 @@
                     <div class="hpp-stat-box">
                         <span class="stat-label">TOTAL BIAYA PENGEMASAN</span>
                         <span class="stat-value" id="statTotalBiaya">Rp 0</span>
-                        <span class="stat-meta" id="statTotalOutputMeta">0 Karton / 0 Pcs</span>
+                        <span class="stat-meta" id="statTotalOutputMeta">0 Karton</span>
                     </div>
                 </div>
 

@@ -191,7 +191,11 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                <strong style="color: #0f172a;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Ktn)
+                @if((float) $header->hasil_pcs_qty > 0)
+                    <strong style="color: #0f172a;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Ktn)
+                @else
+                    Konversi Pcs belum diatur di Master Barang
+                @endif
             </div>
         </div>
 
@@ -229,7 +233,11 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                Setara <strong style="color: #0f172a;">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</strong> / Pcs Eceran
+                @if((float) $header->hasil_pcs_qty > 0 && (float) $header->hpp_per_pcs > 0)
+                    Setara <strong style="color: #0f172a;">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</strong> / Pcs Eceran
+                @else
+                    Satuan utama: Karton
+                @endif
             </div>
         </div>
     </div>

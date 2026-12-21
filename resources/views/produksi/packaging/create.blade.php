@@ -230,7 +230,7 @@
                             <select id="barang_jadi_id" name="barang_jadi_id" class="form-control" required style="font-weight: 600;" onchange="onTargetProductChange(this)">
                                 <option value="">-- Pilih Produk Jadi (FG) --</option>
                                 @foreach ($barangJadiList as $b)
-                                    <option value="{{ $b->barang_id }}" data-nama="{{ $b->barang_nm }}" {{ (old('barang_jadi_id', $selectedLaporan?->barang_jadi_id) == $b->barang_id) ? 'selected' : '' }}>
+                                    <option value="{{ $b->barang_id }}" data-nama="{{ $b->barang_nm }}" data-konversi="{{ (float) ($b->konversi_qty ?? 0) }}" {{ (old('barang_jadi_id', $selectedLaporan?->barang_jadi_id) == $b->barang_id) ? 'selected' : '' }}>
                                         {{ $b->barang_nm }} ({{ $b->barang_cd }})
                                     </option>
                                 @endforeach
@@ -277,7 +277,7 @@
                                 </div>
                                 <div class="isi-karton-tag" style="margin-top: 0.35rem;">
                                     <span>Isi:</span>
-                                    <input type="number" step="1" min="1" id="isi_per_karton_pcs" name="isi_per_karton_pcs" value="{{ old('isi_per_karton_pcs', 20) }}" style="width: 44px; font-size: 0.75rem; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-weight: 700; background: #ffffff;" title="Isi bungkus (pcs) per karton/dus">
+                                    <input type="number" step="1" min="1" id="isi_per_karton_pcs" name="isi_per_karton_pcs" value="{{ old('isi_per_karton_pcs', '') }}" placeholder="-" style="width: 44px; font-size: 0.75rem; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-weight: 700; background: #ffffff;" title="Isi bungkus (pcs) per karton/dus">
                                     <span id="lblSatuanIsi">Pcs / Karton</span>
                                 </div>
                             </div>

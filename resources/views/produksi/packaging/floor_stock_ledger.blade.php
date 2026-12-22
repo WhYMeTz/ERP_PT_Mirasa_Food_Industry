@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kartu Floor Stock Ruang Kemas - ERP PT Mirasa')
+@section('title', 'Kartu Sisa Bahan Ruang Kemas - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/stok/stok-ledger.css') }}?v={{ file_exists(public_path('css/produksi/stok/stok-ledger.css')) ? filemtime(public_path('css/produksi/stok/stok-ledger.css')) : time() }}">
@@ -75,7 +75,7 @@
     <div class="ledger-top-header">
         <div>
             <div class="ledger-header-kicker">Produksi &bull; Ruang Kemas</div>
-            <h1 class="ledger-header-title">Kartu Floor Stock Ruang Kemas</h1>
+            <h1 class="ledger-header-title">Kartu Sisa Bahan Ruang Kemas</h1>
             <p class="ledger-header-subtitle">
                 Histori audit trail mutasi masuk (dari BPPB / sisa eceran pack) dan keluar (pemakaian pada proses pengemasan).
             </p>
@@ -86,7 +86,7 @@
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                 </svg>
-                <span>Kembali ke Floor Stock Ruang Kemas</span>
+                <span>Kembali ke Sisa Bahan Ruang Kemas</span>
             </a>
         </div>
     </div>
@@ -218,7 +218,7 @@
         </div>
 
         <div class="ledger-table-header">
-            <h3 class="ledger-table-title">Mutasi &amp; Kartu Floor Stock Fisik</h3>
+            <h3 class="ledger-table-title">Mutasi &amp; Kartu Sisa Bahan Fisik</h3>
             <div class="fs-table-tools">
                 <form action="{{ route('produksi.packaging.floor-stock-ledger') }}" method="GET" class="fs-inline-search-form">
                     <input type="hidden" name="jenis" value="{{ $jenis }}">
@@ -321,7 +321,7 @@
                     @else
                         <tr>
                             <td colspan="9" class="ledger-empty-cell">
-                                {{ $selectedItem ? 'Belum ada riwayat mutasi floor stock untuk item dan filter yang dipilih.' : 'Belum ada data floor stock yang tercatat di ruang kemas.' }}
+                                {{ $selectedItem ? 'Belum ada riwayat mutasi sisa bahan untuk item dan filter yang dipilih.' : 'Belum ada data sisa bahan yang tercatat di ruang kemas.' }}
                             </td>
                         </tr>
                     @endif

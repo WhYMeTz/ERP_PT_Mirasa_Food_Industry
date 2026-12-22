@@ -2590,7 +2590,7 @@ class ProduksiService
      */
     public function getById(int $id): DatProduksiHdr
     {
-        return DatProduksiHdr::with(['pemakaianBahan', 'gudang', 'outputs.barang', 'adjustmentLogs', 'jurnal'])
+        return DatProduksiHdr::with(['pemakaianBahan', 'gudang', 'outputs.barang', 'adjustmentLogs', 'gradeLogs.barang', 'jurnal'])
             ->where('produksi_id', $id)
             ->firstOrFail();
     }
@@ -2909,6 +2909,150 @@ class ProduksiService
             }
 
             return $this->syncHeaderVerificationStatus($produksi, $verifierName);
+        });
+    }
+
+    /**
+     * Koreksi Grade hasil produksi WIP (baik sebelum maupun sesudah verifikasi gudang).
+     * Jika sudah terverifikasi, otomatis memindahkan saldo stok dari grade lama ke grade baru
+     * melalui deductStock + addStock agar saldo batch dan kartu stok (ledger) tetap 100% sinkron.
+     */
+    public function koreksiGradeOutput(
+        int $produksiId,
+        int $outputId,
+        string $newGradeRaw,
+        string $alasan,
+        string $actorName
+    ): array {
+        return DB::transaction(function () use ($produksiId, $outputId, $newGradeRaw, $alasan, $actorName) {
+            $produksi = DatProduksiHdr::where('produksi_id', $produksiId)
+                ->where('deleted_st', false)
+                ->firstOrFail();
+
+            $detail = DatProduksiDtl::with('barang')
+                ->where('produksi_id', $produksi->produksi_id)
+                ->where('output_id', $outputId)
+                ->where('deleted_st', false)
+                ->firstOrFail();
+
+            $oldGrade = strtoupper(trim((string) ($detail->grade_cd ?: 'RILIS')));
+            if ($oldGrade === 'KW1') {
+                $oldGrade = 'RILIS';
+            }
+
+            $newGrade = strtoupper(trim($newGradeRaw));
+            if ($newGrade === 'KW1') {
+                $newGrade = 'RILIS';
+            }
+
+            if (!in_array($newGrade, ['RILIS', 'KW2', 'AFKIR'], true)) {
+                throw new Exception("Grade tujuan '{$newGrade}' tidak valid. Pilih RILIS, KW2, atau AFKIR.");
+            }
+
+            if ($newGrade === $oldGrade) {
+                throw new Exception("Grade baru sama dengan grade saat ini ({$oldGrade}).");
+            }
+
+            $alasanClean = trim($alasan);
+            if ($alasanClean === '') {
+                throw new Exception('Alasan koreksi grade wajib diisi.');
+            }
+
+            $stockMoved = false;
+            $qtyMoved = 0.0;
+
+            if ($detail->verif_status === 'VERIFIED') {
+                $qtyMove = (float) ($detail->qty_terima_gudang > 0
+                    ? $detail->qty_terima_gudang
+                    : ($detail->qty_hasil > 0 ? $detail->qty_hasil : $detail->qty_kg));
+
+                if ($qtyMove > 0) {
+                    $gudangId = (int) $produksi->gudang_id;
+                    $barangId = (int) $detail->barang_id;
+                    $batchNo = (string) $detail->batch_no;
+
+                    $oldBatch = DatStokBatch::where('gudang_id', $gudangId)
+                        ->where('barang_id', $barangId)
+                        ->where('batch_no', $batchNo)
+                        ->where('grade_cd', $oldGrade)
+                        ->where('deleted_st', false)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$oldBatch) {
+                        throw new Exception("Stok batch '{$batchNo}' dengan grade {$oldGrade} tidak ditemukan di gudang (kemungkinan sudah habis/dihapus).");
+                    }
+
+                    if ((float) $oldBatch->sisa_qty + 0.0001 < $qtyMove) {
+                        $sisaFmt = number_format((float) $oldBatch->sisa_qty, 2, ',', '.');
+                        $qtyFmt = number_format($qtyMove, 2, ',', '.');
+                        throw new Exception("Koreksi grade dibatalkan: sisa stok batch '{$batchNo}' (Grade {$oldGrade}) saat ini hanya {$sisaFmt} kg, lebih kecil dari qty terima {$qtyFmt} kg karena sebagian sudah terpakai di transaksi lain.");
+                    }
+
+                    $expiredDate = $oldBatch->expired_tgl
+                        ? Carbon::parse($oldBatch->expired_tgl)->toDateString()
+                        : null;
+                    $hppSatuan = (float) ($oldBatch->hpp_satuan > 0 ? $oldBatch->hpp_satuan : $detail->hpp_satuan);
+                    $ket = "Koreksi Grade {$oldGrade} -> {$newGrade} ({$produksi->produksi_no}): {$alasanClean}";
+
+                    $this->stokService->deductStock(
+                        $gudangId,
+                        $barangId,
+                        $batchNo,
+                        $qtyMove,
+                        $produksi->produksi_no,
+                        $ket,
+                        $oldGrade,
+                        false
+                    );
+
+                    $this->stokService->addStock(
+                        $gudangId,
+                        $barangId,
+                        $batchNo,
+                        $qtyMove,
+                        $expiredDate,
+                        $produksi->produksi_no,
+                        $ket,
+                        $hppSatuan,
+                        $newGrade
+                    );
+
+                    $stockMoved = true;
+                    $qtyMoved = $qtyMove;
+                }
+            }
+
+            $oldLabel = $oldGrade === 'KW2' ? 'KW 2' : $oldGrade;
+            $newLabel = $newGrade === 'KW2' ? 'KW 2' : $newGrade;
+
+            $detail->grade_cd = $newGrade;
+            $detail->updated_by = Auth::id() ?? 1;
+            $detail->save();
+
+            \App\Models\Produksi\DatProduksiGradeLog::create([
+                'produksi_id' => $produksi->produksi_id,
+                'output_id'   => $detail->output_id,
+                'barang_id'   => $detail->barang_id,
+                'batch_no'    => $detail->batch_no,
+                'grade_lama'  => $oldGrade,
+                'grade_baru'  => $newGrade,
+                'qty_moved'   => $qtyMoved,
+                'stock_moved' => $stockMoved,
+                'alasan'      => $alasanClean,
+                'created_by'  => Auth::id() ?? 1,
+                'actor_name'  => $actorName,
+                'created_at'  => now(),
+            ]);
+
+            return [
+                'barang_nm'   => $detail->barang?->barang_nm ?? $detail->kategori_output,
+                'batch_no'    => $detail->batch_no,
+                'old_grade'   => $oldLabel,
+                'new_grade'   => $newLabel,
+                'stock_moved' => $stockMoved,
+                'qty_moved'   => $qtyMoved,
+            ];
         });
     }
 

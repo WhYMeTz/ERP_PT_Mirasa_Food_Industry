@@ -658,6 +658,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/assign-batch', [ProduksiController::class, 'assignBatch'])->name('assign-batch')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/{id}/verifikasi-semua', [ProduksiController::class, 'verifikasiSemua'])->name('verifikasi-semua')->whereNumber('id');
         Route::post('/{id}/verifikasi-item/{outputId}', [ProduksiController::class, 'verifikasiItem'])->name('verifikasi-item')->whereNumber('id')->whereNumber('outputId');
+        Route::post('/{id}/koreksi-grade/{outputId}', [ProduksiController::class, 'koreksiGradeOutput'])->name('koreksi-grade')->whereNumber('id')->whereNumber('outputId');
         Route::get('/{id}/adjust', [ProduksiController::class, 'adjustPage'])->name('adjust')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/{id}/adjust-hpp', [ProduksiController::class, 'adjustHpp'])->name('adjust-hpp')->middleware('role:produksi_create')->whereNumber('id');
         Route::get('/{id}/cetak-stiker', [ProduksiController::class, 'cetakStiker'])->name('cetak-stiker')->whereNumber('id');

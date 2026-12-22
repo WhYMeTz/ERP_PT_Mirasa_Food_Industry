@@ -669,7 +669,8 @@ class PackagingService
                 $barangId = (int) $item['barang_id'];
                 $kategori = strtoupper(trim($item['kategori_bahan'] ?? 'KEMASAN'));
                 $qtyAktual = (float) ($item['qty_aktual'] ?? 0);
-                $qtyStandar = (float) ($item['qty_standar'] ?? $qtyAktual);
+                $qtyRusak = max(0.0, (float) ($item['qty_rusak'] ?? 0));
+                $qtyStandar = (float) ($item['qty_standar'] ?? max(0.0, $qtyAktual - $qtyRusak));
                 $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
 
                 // POIN 28: Penegakan Aturan Finansial HPP Karton Khusus IFM (Dibagi 5) & Karton Bekas/Manual (Rp 0)
@@ -704,6 +705,7 @@ class PackagingService
                     'batch_no'       => $batchAsal,
                     'qty_standar'    => $qtyStandar,
                     'qty_aktual'     => $qtyAktual,
+                    'qty_rusak'      => $qtyRusak,
                     'satuan_cd'      => $satuanCd,
                     'harga_satuan'   => $hargaSatuan,
                     'subtotal_nilai' => $subtotal,
@@ -931,6 +933,7 @@ class PackagingService
                     'batch_no'       => $dtlData['batch_no'],
                     'qty_standar'    => $dtlData['qty_standar'],
                     'qty_aktual'     => $dtlData['qty_aktual'],
+                    'qty_rusak'      => $dtlData['qty_rusak'] ?? 0,
                     'satuan_cd'      => $dtlData['satuan_cd'],
                     'harga_satuan'   => $dtlData['harga_satuan'],
                     'subtotal_nilai' => $dtlData['subtotal_nilai'],
@@ -1626,6 +1629,19 @@ class PackagingService
                         $kat = strtoupper($dtl->kategori_bahan ?? '');
                         $sub = (float) $dtl->subtotal_nilai;
                         $qty = (float) $dtl->qty_aktual;
+                        $qtyRusakDtl = (float) ($dtl->qty_rusak ?? 0);
+                        $hargaDtl = (float) ($dtl->harga_satuan ?? 0);
+
+                        if ($qtyRusakDtl > 0) {
+                            $nilaiRusakDtl = round($qtyRusakDtl * $hargaDtl, 2);
+                            if ($kat === 'KARTON' || str_contains($bNm, 'KARTON') || str_contains($bNm, 'BOX') || str_contains($bNm, 'DUS')) {
+                                $kerusakanKartonQty += $qtyRusakDtl;
+                                $kerusakanKartonNilai += $nilaiRusakDtl;
+                            } else {
+                                $kerusakanPlastikQty += $qtyRusakDtl;
+                                $kerusakanPlastikNilai += $nilaiRusakDtl;
+                            }
+                        }
 
                         if ($kat === 'WIP' || str_contains($bNm, 'KS') || str_contains($bNm, 'BERKO') || str_contains($bNm, 'KERIPIK')) {
                             $wipKgTotal += $qty;

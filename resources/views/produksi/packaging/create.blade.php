@@ -185,7 +185,7 @@
                             Referensi BPPB Lini Packaging (Gudang)
                         </label>
                         <span style="font-size: 0.72rem; color: #64748b;">
-                            1 BPPB Lini Packaging boleh dipakai beberapa produk FG &bull; Roll/Lakban/Bumbu bersisa bersifat <em>Floor Stock</em>
+                            1 BPPB Lini Packaging boleh dipakai beberapa produk FG &bull; Roll/Lakban/Bumbu bersisa otomatis tercatat sebagai <em>Sisa Bahan Ruang Kemas</em>
                         </span>
                     </div>
                     <input type="hidden" name="pakai_id" id="packaging_pakai_id" value="{{ old('pakai_id') }}">
@@ -530,7 +530,10 @@
                                 <th style="min-width: 220px;">Nama Barang / Material Kemasan</th>
                                 <th style="width: 175px; text-align: center;">Sisa di Gudang</th>
                                 <th style="min-width: 215px; width: 225px;">Kuantitas Terpakai</th>
-                                <th style="width: 130px;">Rusak / Afkir</th>
+                                <th style="width: 145px;">
+                                    Rusak / Afkir
+                                    <div style="font-size: 0.62rem; font-weight: 500; color: #64748b; text-transform: none; margin-top: 1px;">Ikut potong stok &amp; HPP</div>
+                                </th>
                                 <th style="width: 240px;">Keterangan &amp; Kontrol Cepat</th>
                                 <th style="width: 45px; text-align: center;">Aksi</th>
                             </tr>
@@ -607,11 +610,11 @@
                             <tr>
                                 <td style="text-align: center; color: #94a3b8; font-weight: 700;">2</td>
                                 <td>
-                                    <span class="cat-badge-web cat-karton-web">Dus Puteran</span>
+                                    <span class="cat-badge-web cat-karton-web">Dus Bekas</span>
                                 </td>
                                 <td>
                                     <div style="font-weight: 600; color: #065f46; font-size: 0.85rem;">
-                                        Karton Polos IFM (Puteran)
+                                        {{ $kartonPuteran?->barang_nm ?? 'KARTON POLOS IFM (BEKAS)' }}
                                     </div>
                                     <div id="info_batch_puteran" class="batch-stock-card {{ $stokKartonPuteran > 0 ? 'stock-available' : 'stock-empty' }}">
                                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -651,8 +654,8 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <button type="button" class="btn-fifo-sm" onclick="autoAllocateKartonFifo()" title="Gunakan stok Puteran dulu sampai habis (FIFO)">
-                                        <span>Gunakan Puteran Dulu (FIFO)</span>
+                                    <button type="button" class="btn-fifo-sm" onclick="autoAllocateKartonFifo()" title="Gunakan stok Dus Bekas dulu sampai habis (FIFO)">
+                                        <span>Gunakan Dus Bekas Dulu (FIFO)</span>
                                     </button>
                                 </td>
                                 <td style="text-align: center; color: #cbd5e1;">&bull;</td>
@@ -713,8 +716,11 @@
                                         </select>
                                     </div>
                                 </td>
-                                <td style="color: #94a3b8; font-size: 0.75rem; text-align: center;">
-                                    -
+                                <td>
+                                    <div class="input-group-web">
+                                        <input type="number" step="any" min="0" id="karton_baru_rusak_lembar" name="karton_baru_rusak_lembar" class="form-control" placeholder="0" value="{{ old('karton_baru_rusak_lembar', 0) }}" style="border-color: #fca5a5;">
+                                        <span class="input-group-addon" style="color: #dc2626; font-size: 0.75rem; padding: 0 0.4rem;">Lbr</span>
+                                    </div>
                                 </td>
                                 <td>
                                     <span style="font-size: 0.75rem; color: #64748b;">
@@ -878,8 +884,11 @@
                                         </select>
                                     </div>
                                 </td>
-                                <td style="color: #94a3b8; font-size: 0.75rem; text-align: center;">
-                                    -
+                                <td>
+                                    <div class="input-group-web">
+                                        <input type="number" step="any" min="0" id="expired_rusak_qty" name="expired_rusak_qty" class="form-control" placeholder="0" value="{{ old('expired_rusak_qty', 0) }}" style="border-color: #fca5a5;">
+                                        <span class="input-group-addon" style="color: #dc2626; font-size: 0.75rem; padding: 0 0.4rem;">Lbr</span>
+                                    </div>
                                 </td>
                                 <td>
                                     <span style="font-size: 0.75rem; color: #64748b;">Label stiker / cetak tanggal kedaluwarsa.</span>
@@ -1875,7 +1884,11 @@
                         </select>
                     </div>
                 </td>
-                <td style="text-align: center; color: #94a3b8; font-size: 0.75rem;">-</td>
+                <td>
+                    <div class="input-group-web">
+                        <input type="number" step="any" min="0" name="kemasan_tambahan[${kemasanTambahanIndex}][qty_rusak]" class="form-control" placeholder="0" style="border-color: #fca5a5;">
+                    </div>
+                </td>
                 <td>
                     <span style="font-size: 0.725rem; color: #64748b;">Kemasan tambahan / penolong.</span>
                 </td>
@@ -2050,7 +2063,7 @@
                     card.style.background = '#fffbeb';
                     card.style.borderColor = '#fde68a';
                     card.style.color = '#92400e';
-                    card.innerHTML = `Belum ada BPPB Lini Packaging dari Gudang untuk <strong>${tgl}</strong> (Shift ${shift || '-'}). Pengemasan tetap dapat dicatat (menggunakan stok gudang/floor stock), atau minta Admin Gudang membuat BPPB Lini Packaging terlebih dahulu.`;
+                    card.innerHTML = `Belum ada BPPB Lini Packaging dari Gudang untuk <strong>${tgl}</strong> (Shift ${shift || '-'}). Pengemasan tetap dapat dicatat (menggunakan stok gudang/sisa bahan ruang kemas), atau minta Admin Gudang membuat BPPB Lini Packaging terlebih dahulu.`;
                     return;
                 }
 

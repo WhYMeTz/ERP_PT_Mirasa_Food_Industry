@@ -3,6 +3,7 @@
 @section('title', 'Bukti Serah Terima Pengemasan FG - ' . $header->pack_no)
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-show.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-show.css')) }}">
     <style>
         .pkg-print-only { display: none; }
@@ -302,54 +303,66 @@
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     <div class="pkg-web-view no-print">
 
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT)                            --}}
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    <div class="show-header no-print">
-        <div>
-            <a href="{{ route('produksi.packaging.index') }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Riwayat Pengemasan</span>
+    @php
+        $showEntCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($header);
+    @endphp
+
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.index') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ route('produksi.packaging.index') }}">Riwayat Pengemasan</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">{{ $header->pack_no }}</span>
+    </nav>
+
+    {{-- 2. HEADER BAR (TOMBOL KEMBALI BULAT + NOMOR DOKUMEN + PILLS + AKSI) --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ route('produksi.packaging.index') }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Riwayat Pengemasan"
+               title="Kembali ke Riwayat Pengemasan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $header->pack_no }}</h1>
-                @php
-                    $showEntCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($header);
-                    $showEntStyle = $showEntCd === 'BMB'
-                        ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
-                        : ($showEntCd === 'MFI'
-                            ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
-                            : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
-                @endphp
-                <span class="badge" style="font-weight: 800; {{ $showEntStyle }}" title="{{ $header->gudang?->gudang_nm ?? $showEntCd }}">{{ $showEntCd }}</span>
+
+            <h1>{{ $header->pack_no }}</h1>
+
+            <div class="prd-header-pills">
                 @if ($header->status_cd === 'VOID')
-                    <span class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 700;">VOID (Dibatalkan)</span>
+                    <span class="prd-pill prd-pill-rose">VOID (Dibatalkan)</span>
                 @elseif ($header->status_cd === 'PENDING_VERIF')
-                    <span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 700;">Menunggu Verifikasi Gudang</span>
+                    <span class="prd-pill prd-pill-sky">Menunggu Verifikasi Gudang</span>
                 @else
-                    <span class="badge" style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem;">
+                    <span class="prd-pill prd-pill-emerald" style="gap: 0.25rem;">
                         <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Terverifikasi Gudang</span>
                     </span>
                 @endif
+
+                <span class="prd-pill prd-pill-neutral" title="{{ $header->gudang?->gudang_nm ?? $showEntCd }}">{{ $showEntCd }}</span>
+
                 @if($header->shift)
-                    <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-weight: 700;">Shift {{ $header->shift }}</span>
+                    <span class="prd-pill prd-pill-neutral">Shift {{ $header->shift }}</span>
                 @endif
-                <span style="font-size: 0.75rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.6rem; border-radius: 9999px;">
+
+                <span class="prd-pill prd-pill-neutral">
                     {{ $header->gudang?->gudang_nm ?? 'Gudang Barang Jadi' }}
                 </span>
             </div>
         </div>
 
         <div class="show-actions">
-            <button type="button" onclick="window.print()" class="btn-print-doc">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <button type="button" onclick="window.print()" class="prd-btn-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Bukti Serah Terima</span>
             </button>
 
             @if($header->status_cd !== 'VOID' && Auth::user()->canCreatePackaging())
-                <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="btn btn-danger" style="font-size: 0.82rem; padding: 0.48rem 1.05rem; font-weight: 600; border-radius: 9999px; display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="prd-btn-outline prd-btn-danger-outline">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Batalkan (Void)</span>
                 </button>
             @endif
@@ -1020,6 +1033,14 @@
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                 {{ number_format($kem->qty_aktual, 2, ',', '.') }}
+                                @if((float) ($kem->qty_rusak ?? 0) > 0)
+                                    @php
+                                        $kemPakaiJadi = max(0, round((float) $kem->qty_aktual - (float) $kem->qty_rusak, 4));
+                                    @endphp
+                                    <div style="font-size: 0.68rem; font-weight: 500; color: #64748b; margin-top: 1px;">
+                                        {{ number_format($kemPakaiJadi, fmod($kemPakaiJadi, 1) === 0.0 ? 0 : 2, ',', '.') }} jadi + {{ number_format((float) $kem->qty_rusak, fmod((float) $kem->qty_rusak, 1) === 0.0 ? 0 : 2, ',', '.') }} rusak
+                                    </div>
+                                @endif
                             </td>
                             <td style="text-align: right; font-weight: 700; color: {{ $kemSisa > 0 ? '#0369a1' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
                                 {{ number_format($kemSisa, 2, ',', '.') }}
@@ -1028,7 +1049,10 @@
                                 {{ $kem->satuan_cd }}
                             </td>
                             <td style="text-align: right; font-variant-numeric: tabular-nums;">
-                                @if($isPlastik && $plastikAfkir > 0)
+                                @php $kemRusakDb = (float) ($kem->qty_rusak ?? 0); @endphp
+                                @if($kemRusakDb > 0)
+                                    <span style="color: #b91c1c; font-weight: 700;">{{ number_format($kemRusakDb, fmod($kemRusakDb, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ strtolower((string) $kem->satuan_cd) }}</span>
+                                @elseif($isPlastik && $plastikAfkir > 0)
                                     <span style="color: #b91c1c; font-weight: 700;">{{ number_format($plastikAfkir, 0) }} pcs</span>
                                 @elseif(($isDusPuteran || $isDusBaru) && $dusAfkir > 0)
                                     <span style="color: #b91c1c; font-weight: 700;">{{ number_format($dusAfkir, 0) }} lbr</span>

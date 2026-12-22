@@ -1867,6 +1867,45 @@ class ProduksiController extends Controller
     }
 
     /**
+     * Koreksi Grade hasil produksi WIP (otomatis pindahkan saldo stok & catat mutasi jika sudah terverifikasi).
+     */
+    public function koreksiGradeOutput(Request $request, int $id, int $outputId): RedirectResponse
+    {
+        abort_unless(
+            Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi(),
+            403,
+            'Anda tidak memiliki hak akses untuk mengoreksi grade hasil produksi.'
+        );
+
+        $validated = $request->validate([
+            'grade_cd' => ['required', 'string', 'in:RILIS,KW2,AFKIR'],
+            'alasan'   => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        try {
+            $actorName = $this->resolveVerifierName();
+            $res = $this->produksiService->koreksiGradeOutput(
+                $id,
+                $outputId,
+                $validated['grade_cd'],
+                $validated['alasan'],
+                $actorName
+            );
+
+            $stokInfo = !empty($res['stock_moved'])
+                ? ' Saldo stok gudang & kartu stok otomatis dipindahkan.'
+                : '';
+
+            return redirect()->route('produksi.show', $id)->with(
+                'success',
+                "Grade {$res['barang_nm']} berhasil dikoreksi dari {$res['old_grade']} menjadi {$res['new_grade']}.{$stokInfo}"
+            );
+        } catch (Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
      * Verifikasi sekaligus semua item output WIP yang masih menunggu verifikasi pada 1 dokumen produksi.
      */
     public function verifikasiSemua(Request $request, int $id): RedirectResponse|JsonResponse

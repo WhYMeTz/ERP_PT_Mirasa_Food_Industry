@@ -22,6 +22,7 @@ class DatPackagingDtl extends Model
         'batch_no',
         'qty_standar',
         'qty_aktual',
+        'qty_rusak',
         'satuan_cd',
         'harga_satuan',
         'subtotal_nilai',
@@ -37,6 +38,7 @@ class DatPackagingDtl extends Model
     protected $casts = [
         'qty_standar'    => 'decimal:4',
         'qty_aktual'     => 'decimal:4',
+        'qty_rusak'      => 'decimal:4',
         'harga_satuan'   => 'decimal:4',
         'subtotal_nilai' => 'decimal:4',
         'deleted_st'     => 'boolean',

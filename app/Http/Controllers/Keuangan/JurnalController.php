@@ -17,6 +17,19 @@ use Illuminate\View\View;
 
 class JurnalController extends Controller
 {
+    private const TIPE_TRANSAKSI_LABELS = [
+        'HUTANG_PEMBELIAN'    => 'Hutang Pembelian (GRN)',
+        'BAYAR_HUTANG'        => 'Pelunasan Hutang (BKK)',
+        'BKK_OPERASIONAL'     => 'Kas Keluar (Biaya Harian)',
+        'HPP_WIP'             => 'Biaya Produksi & HPP WIP',
+        'HPP_FG'              => 'Biaya Pengemasan & HPP FG',
+        'KAS_MASUK'           => 'Kas Masuk (BKM)',
+        'PEMAKAIAN_PRODUKSI'  => 'Pemakaian Bahan (BPPB)',
+        'JURNAL_UMUM'         => 'Jurnal Umum Manual',
+        'JURNAL_PENYESUAIAN'  => 'Jurnal Penyesuaian (Adj)',
+        'SALDO_AWAL'          => 'Saldo Awal Akuntansi',
+    ];
+
     public function __construct(
         protected JurnalService $jurnalService
     ) {}
@@ -54,18 +67,7 @@ class JurnalController extends Controller
             ->whereNull('jurnal_id')
             ->count();
 
-        $tipeTransaksiList = [
-            'HUTANG_PEMBELIAN'    => 'Hutang Pembelian (GRN)',
-            'BAYAR_HUTANG'        => 'Pelunasan Hutang (BKK)',
-            'BKK_OPERASIONAL'     => 'Kas Keluar (Biaya Harian)',
-            'HPP_WIP'             => 'Biaya Produksi & HPP WIP',
-            'HPP_FG'              => 'Biaya Pengemasan & HPP FG',
-            'KAS_MASUK'           => 'Kas Masuk (BKM)',
-            'PEMAKAIAN_PRODUKSI'  => 'Pemakaian Bahan (BPPB)',
-            'JURNAL_UMUM'         => 'Jurnal Umum Manual',
-            'JURNAL_PENYESUAIAN'  => 'Jurnal Penyesuaian (Adj)',
-            'SALDO_AWAL'          => 'Saldo Awal Akuntansi',
-        ];
+        $tipeTransaksiList = self::TIPE_TRANSAKSI_LABELS;
 
         return view('keuangan.jurnal.index', compact(
             'jurnals',
@@ -162,11 +164,22 @@ class JurnalController extends Controller
     public function show(int $id, Request $request): View|JsonResponse
     {
         $jurnal = $this->jurnalService->getById($id);
+        $jurnal->setAttribute(
+            'tipe_transaksi_label',
+            self::TIPE_TRANSAKSI_LABELS[$jurnal->tipe_transaksi] ?? $jurnal->tipe_transaksi
+        );
 
         if ($request->wantsJson() || $request->ajax()) {
+            $payload = $jurnal->toArray();
+            $hasRefNo = trim((string) ($jurnal->ref_no ?? '')) !== '';
+
+            if (!$hasRefNo) {
+                unset($payload['revision_history'], $payload['revisi_ke'], $payload['revision_count']);
+            }
+
             return response()->json([
                 'status' => 'success',
-                'data'   => $jurnal,
+                'data'   => $payload,
             ]);
         }
 

@@ -464,6 +464,8 @@
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{batch_no}">+ Batch</button>
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{no_pack}">+ No Pengemasan</button>
                                     <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{no_spk}">+ No SPK</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{entitas}">+ Entitas</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_HPP_FG_TEMPLATE_KET" data-tag="{jml_dok}">+ Jml Dokumen</button>
                                 </div>
                             </div>
                             <input type="text" name="settings[HPP_FG_TEMPLATE_KET]" id="setting_HPP_FG_TEMPLATE_KET" class="template-text-field" value="{{ $fgTemplateVal }}" placeholder="Ketik format keterangan...">

@@ -122,7 +122,9 @@ function initLivePresetsAndTyping() {
                 hasil_pcs: '6.000',
                 batch_no: 'BCH-202612-01',
                 no_pack: 'PCK-261210-001',
-                no_spk: 'PCK-261210-001'
+                no_spk: 'PCK-261210-001',
+                entitas: 'MFI',
+                jml_dok: '2'
             }
         },
         {

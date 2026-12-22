@@ -211,7 +211,7 @@ class PengaturanJurnalService
                 'grup'       => 'HPP_FG',
                 'kunci'      => 'HPP_FG_TEMPLATE_KET',
                 'label'      => 'Template Keterangan Jurnal HPP FG',
-                'deskripsi'  => 'Format keterangan jurnal HPP FG. Variabel: {tgl}, {barang_jadi}, {hasil_karton}, {hasil_pcs}, {batch_no}, {no_pack}.',
+                'deskripsi'  => 'Format keterangan jurnal HPP FG. Variabel: {tgl}, {barang_jadi}, {hasil_karton}, {hasil_pcs}, {batch_no}, {no_pack}, {no_spk}, {entitas}, {jml_dok}.',
                 'tipe_nilai' => 'TEXT',
                 'nilai_text' => 'Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)',
                 'urutan'     => 6,

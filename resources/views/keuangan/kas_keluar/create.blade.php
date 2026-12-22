@@ -19,9 +19,12 @@
     $initialKatId = $selectedKat?->kategori_id ?? '';
     $initialKatKode = $selectedKat?->kode_kategori ?? $defaultKategori;
     $initialKatNama = $selectedKat?->nama_kategori ?? '';
-    $initialCoaText = $selectedKat?->coaDefault 
-        ? ($selectedKat->coaDefault->kode_akun . ' - ' . $selectedKat->coaDefault->nama_akun) 
-        : 'Auto COA Akuntansi';
+    $defaultKatCoaId = ($selectedKat && $selectedKat->coa_id_default && $selectedKat->coaDefault && !$selectedKat->coaDefault->deleted_st)
+        ? (string) $selectedKat->coa_id_default
+        : '';
+    $initialCoaId = old('coa_id', $defaultKatCoaId);
+    $initialCoaId = $initialCoaId !== null ? (string) $initialCoaId : '';
+    $isInitialCoaOverride = ($initialCoaId !== '' && $initialCoaId !== $defaultKatCoaId);
 @endphp
 
 <div class="bkk-full-container">
@@ -110,7 +113,7 @@
                         </div>
                     </div>
 
-                    {{-- 2. KATEGORI PENGELUARAN (SMART SEARCHABLE AUTOCOMPLETE MIRIP KARYAWAN) --}}
+                    {{-- 2. KATEGORI PENGELUARAN & AKUN COA BEBAN (DEBET) --}}
                     <div class="form-group">
                         <label for="kategori_input" class="form-label">
                             <span>Kategori Pengeluaran <span class="req-star">*</span></span>
@@ -121,7 +124,7 @@
                         
                         <div class="smart-autocomplete-wrapper" id="smartKategoriContainer">
                             <div class="input-with-icon">
-                                <span class="input-icon">
+                                <span class="input-icon" aria-hidden="true">
                                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                                     </svg>
@@ -134,7 +137,7 @@
                                        placeholder="Ketik untuk mencari kategori pengeluaran..."
                                        required
                                        autocomplete="off">
-                                <button type="button" id="btnClearKategori" class="btn-clear-input" title="Reset kategori" style="{{ $initialKatNama ? 'display: inline-flex;' : 'display: none;' }}">
+                                <button type="button" id="btnClearKategori" class="btn-clear-input" title="Reset kategori" aria-label="Reset kategori pengeluaran" style="{{ $initialKatNama ? 'display: inline-flex;' : 'display: none;' }}">
                                     &times;
                                 </button>
                             </div>
@@ -150,9 +153,25 @@
                             </div>
                         </div>
 
-                        <div class="live-kategori-badge">
-                            <span class="live-kategori-caption">Default Beban:</span>
-                            <span id="liveKategoriCoa" class="live-kategori-value">{{ $initialCoaText }}</span>
+                        <div class="coa-override-subrow">
+                            <label for="coa_id_bkk" class="form-sub-label">
+                                <span>Akun COA Beban (Debet)</span>
+                                <span id="coaSourceBadgeBkk" class="coa-source-tag {{ $isInitialCoaOverride ? 'is-override' : '' }}">
+                                    {{ $isInitialCoaOverride ? 'Dipilih Manual' : ($initialCoaId !== '' ? 'Default Kategori' : 'Auto Sistem') }}
+                                </span>
+                            </label>
+                            <select name="coa_id" id="coa_id_bkk" class="form-control form-control-coa" aria-describedby="coaHintBkk">
+                                <option value="">-- Ikuti Default Kategori / Sistem --</option>
+                                @foreach ($coaList as $coa)
+                                    <option value="{{ $coa->coa_id }}"
+                                            {{ (string) $initialCoaId === (string) $coa->coa_id ? 'selected' : '' }}>
+                                        {{ $coa->kode_akun }} - {{ $coa->nama_akun }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <div class="coa-field-hint" id="coaHintBkk">
+                                Otomatis dari kategori, dapat diganti per transaksi
+                            </div>
                         </div>
                     </div>
 

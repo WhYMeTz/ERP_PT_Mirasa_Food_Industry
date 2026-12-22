@@ -25,25 +25,53 @@ class KasBankController extends Controller
     /**
      * Halaman Utama Saldo Akun Kas & Rekening Bank
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $kasBanks = $this->kasBankService->getAllKasBank();
-        $totalSaldo = (float) $kasBanks->sum('saldo_berjalan');
-        $totalKas = (float) $kasBanks->where('tipe_akun', 'KAS')->sum('saldo_berjalan');
-        $totalBank = (float) $kasBanks->where('tipe_akun', 'BANK')->sum('saldo_berjalan');
-        $totalAkun = $kasBanks->count();
+        $filters = [
+            'search'    => trim((string) $request->input('search', '')),
+            'tipe_akun' => strtoupper(trim((string) $request->input('tipe_akun', 'ALL'))),
+        ];
 
-        // Mutasi hari ini
+        if (!in_array($filters['tipe_akun'], ['ALL', 'BANK', 'KAS'], true)) {
+            $filters['tipe_akun'] = 'ALL';
+        }
+
+        $allKasBanks = $this->kasBankService->getAllKasBank();
+        $kasBanks = ($filters['search'] !== '' || $filters['tipe_akun'] !== 'ALL')
+            ? $this->kasBankService->getAllKasBank([
+                'search'    => $filters['search'],
+                'tipe_akun' => $filters['tipe_akun'] === 'ALL' ? null : $filters['tipe_akun'],
+            ])
+            : $allKasBanks;
+
+        $coaList = $this->kasBankService->getCoaOptions();
+        $accountsDetailMap = $this->kasBankService->getAccountDetailMap($allKasBanks, 5);
+
+        $totalSaldo = (float) $allKasBanks->sum('saldo_berjalan');
+        $totalKas = (float) $allKasBanks->where('tipe_akun', 'KAS')->sum('saldo_berjalan');
+        $totalBank = (float) $allKasBanks->where('tipe_akun', 'BANK')->sum('saldo_berjalan');
+        $totalAkun = $allKasBanks->count();
+        $countBank = $allKasBanks->where('tipe_akun', 'BANK')->count();
+        $countKas = $allKasBanks->where('tipe_akun', 'KAS')->count();
+        $coaMappedCount = $allKasBanks->filter(fn ($kb) => !empty($kb->coa_id) && $kb->coa !== null)->count();
+
         $mutasiHariIni = DatKasMutasi::where('deleted_st', false)
             ->whereDate('tgl_mutasi', now()->toDateString())
             ->count();
 
         return view('keuangan.kas_bank.index', compact(
             'kasBanks',
+            'allKasBanks',
+            'coaList',
+            'accountsDetailMap',
+            'filters',
             'totalSaldo',
             'totalKas',
             'totalBank',
             'totalAkun',
+            'countBank',
+            'countKas',
+            'coaMappedCount',
             'mutasiHariIni'
         ));
     }
@@ -57,12 +85,19 @@ class KasBankController extends Controller
             'kode_akun'      => 'required|string|max:50|unique:mst_kas_bank,kode_akun',
             'nama_akun'      => 'required|string|max:150',
             'tipe_akun'      => 'required|in:KAS,BANK',
+            'coa_id'         => 'nullable|integer|exists:mst_coa,coa_id',
             'saldo_awal'     => 'nullable|numeric|min:0',
             'nomor_rekening' => 'nullable|string|max:100',
             'atas_nama'      => 'nullable|string|max:150',
             'bank_nama'      => 'nullable|string|max:100',
             'cabang'         => 'nullable|string|max:100',
             'keterangan'     => 'nullable|string|max:255',
+        ], [
+            'kode_akun.required' => 'Kode akun wajib diisi.',
+            'kode_akun.unique'   => 'Kode akun sudah terdaftar dalam sistem.',
+            'nama_akun.required' => 'Nama rekening atau kas wajib diisi.',
+            'tipe_akun.required' => 'Tipe akun wajib dipilih.',
+            'coa_id.exists'      => 'Akun COA akuntansi yang dipilih tidak ditemukan.',
         ]);
 
         try {
@@ -87,11 +122,15 @@ class KasBankController extends Controller
 
         $request->validate([
             'nama_akun'      => 'required|string|max:150',
+            'coa_id'         => 'nullable|integer|exists:mst_coa,coa_id',
             'nomor_rekening' => 'nullable|string|max:100',
             'atas_nama'      => 'nullable|string|max:150',
             'bank_nama'      => 'nullable|string|max:100',
             'cabang'         => 'nullable|string|max:100',
             'keterangan'     => 'nullable|string|max:255',
+        ], [
+            'nama_akun.required' => 'Nama rekening atau kas wajib diisi.',
+            'coa_id.exists'      => 'Akun COA akuntansi yang dipilih tidak ditemukan.',
         ]);
 
         try {
@@ -203,6 +242,7 @@ class KasBankController extends Controller
             'kas_bank_id'     => $request->input('kas_bank_id'),
             'tipe_mutasi'     => $request->input('tipe_mutasi'),
             'jenis_transaksi' => $request->input('jenis_transaksi'),
+            'search'          => trim((string) $request->input('search', '')),
             'tgl_mulai'       => $request->input('tgl_mulai'),
             'tgl_selesai'     => $request->input('tgl_selesai'),
         ];
@@ -210,10 +250,23 @@ class KasBankController extends Controller
         $mutasiList = $this->kasBankService->getMutasiPaginated($filters, 25);
         $kasBanks = $this->kasBankService->getAllKasBank();
 
-        // Hitung total masuk & keluar berdasarkan filter periode/akun saat ini
         $baseQuery = DatKasMutasi::where('deleted_st', false);
         if (!empty($filters['kas_bank_id'])) {
             $baseQuery->where('kas_bank_id', $filters['kas_bank_id']);
+        }
+        if (!empty($filters['jenis_transaksi'])) {
+            $baseQuery->where('jenis_transaksi', $filters['jenis_transaksi']);
+        }
+        if (!empty($filters['search'])) {
+            $keyword = '%' . mb_strtolower($filters['search']) . '%';
+            $baseQuery->where(function ($q) use ($keyword) {
+                $q->whereRaw('LOWER(COALESCE(ref_no, \'\')) LIKE ?', [$keyword])
+                    ->orWhereRaw('LOWER(COALESCE(keterangan, \'\')) LIKE ?', [$keyword])
+                    ->orWhereHas('kasBank', function ($kq) use ($keyword) {
+                        $kq->whereRaw('LOWER(nama_akun) LIKE ?', [$keyword])
+                            ->orWhereRaw('LOWER(kode_akun) LIKE ?', [$keyword]);
+                    });
+            });
         }
         if (!empty($filters['tgl_mulai'])) {
             $baseQuery->where('tgl_mutasi', '>=', $filters['tgl_mulai']);
@@ -222,14 +275,46 @@ class KasBankController extends Controller
             $baseQuery->where('tgl_mutasi', '<=', $filters['tgl_selesai']);
         }
 
+        $countAll = (clone $baseQuery)->count();
+        $countMasuk = (clone $baseQuery)->where('tipe_mutasi', 'MASUK')->count();
+        $countKeluar = (clone $baseQuery)->where('tipe_mutasi', 'KELUAR')->count();
+
         $totalMasuk = (float) (clone $baseQuery)->where('tipe_mutasi', 'MASUK')->sum('nominal');
         $totalKeluar = (float) (clone $baseQuery)->where('tipe_mutasi', 'KELUAR')->sum('nominal');
         $netFlow = $totalMasuk - $totalKeluar;
+
+        $jenisLabels = [
+            'PENERIMAAN_KAS'          => 'Penerimaan Kas (BKM)',
+            'PENGELUARAN_OPERASIONAL' => 'Kas Keluar Operasional (BKK)',
+            'BAYAR_HUTANG'            => 'Pelunasan Hutang (AP)',
+            'BAYAR_PIUTANG'           => 'Penerimaan Piutang (AR)',
+            'MUTASI_KAS'              => 'Transfer Antar Kas/Bank',
+            'PENYESUAIAN'             => 'Penyesuaian / Opname',
+            'SALDO_AWAL'              => 'Saldo Awal',
+            'VOID_KAS_MASUK'          => 'Pembatalan BKM (Void)',
+            'VOID_KAS_KELUAR'         => 'Pembatalan BKK (Void)',
+        ];
+
+        $existingJenis = DatKasMutasi::where('deleted_st', false)
+            ->whereNotNull('jenis_transaksi')
+            ->distinct()
+            ->pluck('jenis_transaksi')
+            ->all();
+
+        foreach ($existingJenis as $jenisCode) {
+            if (!isset($jenisLabels[$jenisCode])) {
+                $jenisLabels[$jenisCode] = str_replace('_', ' ', ucwords(strtolower($jenisCode), '_'));
+            }
+        }
 
         return view('keuangan.kas_bank.mutasi', compact(
             'mutasiList',
             'kasBanks',
             'filters',
+            'jenisLabels',
+            'countAll',
+            'countMasuk',
+            'countKeluar',
             'totalMasuk',
             'totalKeluar',
             'netFlow'

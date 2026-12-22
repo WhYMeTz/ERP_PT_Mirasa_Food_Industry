@@ -7,32 +7,177 @@ use App\Models\Keuangan\DatBayarHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
 use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\Keuangan\DatKasMutasi;
+use App\Models\Keuangan\MstCoa;
 use App\Models\Keuangan\MstKasBank;
 use App\Models\MasterData\MstSupplier;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Exception;
 
 class KasBankService
 {
     protected JurnalService $jurnalService;
+    protected PengaturanJurnalService $pengaturanJurnalService;
 
-    public function __construct(JurnalService $jurnalService)
-    {
+    public function __construct(
+        JurnalService $jurnalService,
+        ?PengaturanJurnalService $pengaturanJurnalService = null
+    ) {
         $this->jurnalService = $jurnalService;
+        $this->pengaturanJurnalService = $pengaturanJurnalService ?? app(PengaturanJurnalService::class);
     }
 
     /**
-     * Dapatkan semua rekening kas & bank aktif
+     * Dapatkan semua rekening kas & bank aktif beserta akun COA terhubung.
      */
-    public function getAllKasBank()
+    public function getAllKasBank(array $filters = []): Collection
     {
-        return MstKasBank::where('deleted_st', false)
-            ->where('active_st', true)
+        $query = MstKasBank::with('coa')
+            ->where('deleted_st', false)
+            ->where('active_st', true);
+
+        if (!empty($filters['tipe_akun']) && in_array($filters['tipe_akun'], ['KAS', 'BANK'], true)) {
+            $query->where('tipe_akun', $filters['tipe_akun']);
+        }
+
+        if (!empty($filters['search'])) {
+            $keyword = '%' . mb_strtolower(trim((string) $filters['search'])) . '%';
+            $query->where(function ($q) use ($keyword) {
+                $q->whereRaw('LOWER(kode_akun) LIKE ?', [$keyword])
+                    ->orWhereRaw('LOWER(nama_akun) LIKE ?', [$keyword])
+                    ->orWhereRaw('LOWER(COALESCE(bank_nama, \'\')) LIKE ?', [$keyword])
+                    ->orWhereRaw('LOWER(COALESCE(nomor_rekening, \'\')) LIKE ?', [$keyword])
+                    ->orWhereRaw('LOWER(COALESCE(atas_nama, \'\')) LIKE ?', [$keyword])
+                    ->orWhereHas('coa', function ($cq) use ($keyword) {
+                        $cq->whereRaw('LOWER(kode_akun) LIKE ?', [$keyword])
+                            ->orWhereRaw('LOWER(nama_akun) LIKE ?', [$keyword]);
+                    });
+            });
+        }
+
+        return $query
             ->orderBy('tipe_akun', 'desc')
             ->orderBy('nama_akun', 'asc')
             ->get();
+    }
+
+    /**
+     * Dapatkan daftar COA aktif dengan prioritas akun Kas & Bank (11xx) di urutan atas.
+     */
+    public function getCoaOptions(): Collection
+    {
+        return MstCoa::active()
+            ->orderByRaw("CASE WHEN is_kas_bank = true OR kode_akun LIKE '110%' OR kode_akun LIKE '111%' THEN 0 ELSE 1 END ASC")
+            ->orderBy('kode_akun', 'asc')
+            ->get([
+                'coa_id',
+                'kode_akun',
+                'nama_akun',
+                'kategori_akun',
+                'sub_kategori',
+                'is_kas_bank',
+            ]);
+    }
+
+    /**
+     * Bangun ringkasan detail rekening beserta statistik dan mutasi terakhir untuk modal detail.
+     */
+    public function getAccountDetailMap(Collection $kasBanks, int $recentLimit = 5): array
+    {
+        $ids = $kasBanks->pluck('kas_bank_id')->filter()->values()->all();
+        if (empty($ids)) {
+            return [];
+        }
+
+        $statsRows = DatKasMutasi::where('deleted_st', false)
+            ->whereIn('kas_bank_id', $ids)
+            ->selectRaw("
+                kas_bank_id,
+                COUNT(*) as total_mutasi,
+                SUM(CASE WHEN tipe_mutasi = 'MASUK' THEN nominal ELSE 0 END) as total_masuk,
+                SUM(CASE WHEN tipe_mutasi = 'KELUAR' THEN nominal ELSE 0 END) as total_keluar
+            ")
+            ->groupBy('kas_bank_id')
+            ->get()
+            ->keyBy('kas_bank_id');
+
+        $rankedSub = DatKasMutasi::query()
+            ->where('deleted_st', false)
+            ->whereIn('kas_bank_id', $ids)
+            ->select([
+                'mutasi_id',
+                'kas_bank_id',
+                'tgl_mutasi',
+                'tipe_mutasi',
+                'nominal',
+                'saldo_sebelum',
+                'saldo_sesudah',
+                'jenis_transaksi',
+                'ref_no',
+                'keterangan',
+                'created_by',
+            ])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY kas_bank_id ORDER BY tgl_mutasi DESC, mutasi_id DESC) as rn');
+
+        $recentRows = DB::query()
+            ->fromSub($rankedSub, 'ranked_mutasi')
+            ->where('rn', '<=', $recentLimit)
+            ->orderBy('kas_bank_id')
+            ->orderBy('rn')
+            ->get()
+            ->groupBy('kas_bank_id');
+
+        $map = [];
+        foreach ($kasBanks as $kb) {
+            $stat = $statsRows->get($kb->kas_bank_id);
+            $recentList = ($recentRows->get($kb->kas_bank_id) ?? collect())->map(function ($m) {
+                return [
+                    'mutasi_id'       => (int) $m->mutasi_id,
+                    'tgl_mutasi'      => $m->tgl_mutasi ? date('d/m/Y', strtotime((string) $m->tgl_mutasi)) : '-',
+                    'tipe_mutasi'     => (string) $m->tipe_mutasi,
+                    'jenis_transaksi' => (string) ($m->jenis_transaksi ?: '-'),
+                    'ref_no'          => (string) ($m->ref_no ?: '-'),
+                    'nominal'         => (float) $m->nominal,
+                    'saldo_sesudah'   => (float) $m->saldo_sesudah,
+                    'keterangan'      => (string) ($m->keterangan ?: '-'),
+                    'created_by'      => (string) ($m->created_by ?: 'SYSTEM'),
+                ];
+            })->values()->all();
+
+            $map[$kb->kas_bank_id] = [
+                'kas_bank_id'        => (int) $kb->kas_bank_id,
+                'kode_akun'          => (string) $kb->kode_akun,
+                'nama_akun'          => (string) $kb->nama_akun,
+                'tipe_akun'          => (string) $kb->tipe_akun,
+                'coa_id'             => $kb->coa_id ? (int) $kb->coa_id : null,
+                'coa'                => $kb->coa ? [
+                    'coa_id'        => (int) $kb->coa->coa_id,
+                    'kode_akun'     => (string) $kb->coa->kode_akun,
+                    'nama_akun'     => (string) $kb->coa->nama_akun,
+                    'kategori_akun' => (string) ($kb->coa->kategori_akun ?? ''),
+                    'sub_kategori'  => (string) ($kb->coa->sub_kategori ?? ''),
+                ] : null,
+                'effective_coa_kode' => $kb->getCoaKodeAkun(),
+                'bank_nama'          => (string) ($kb->bank_nama ?? ''),
+                'nomor_rekening'     => (string) ($kb->nomor_rekening ?? ''),
+                'atas_nama'          => (string) ($kb->atas_nama ?? ''),
+                'cabang'             => (string) ($kb->cabang ?? ''),
+                'saldo_awal'         => (float) $kb->saldo_awal,
+                'saldo_berjalan'     => (float) $kb->saldo_berjalan,
+                'keterangan'         => (string) ($kb->keterangan ?? ''),
+                'updated_at_fmt'     => $kb->updated_at ? $kb->updated_at->format('d/m/Y H:i') : ($kb->created_at ? $kb->created_at->format('d/m/Y H:i') : '-'),
+                'stats'              => [
+                    'total_mutasi' => (int) ($stat?->total_mutasi ?? 0),
+                    'total_masuk'  => (float) ($stat?->total_masuk ?? 0),
+                    'total_keluar' => (float) ($stat?->total_keluar ?? 0),
+                ],
+                'recent_mutasi'      => $recentList,
+            ];
+        }
+
+        return $map;
     }
 
     /**
@@ -79,7 +224,7 @@ class KasBankService
      */
     public function getMutasiPaginated(array $filters = [], int $perPage = 20): LengthAwarePaginator
     {
-        $query = DatKasMutasi::with('kasBank')->where('deleted_st', false);
+        $query = DatKasMutasi::with('kasBank.coa')->where('deleted_st', false);
 
         if (!empty($filters['kas_bank_id'])) {
             $query->where('kas_bank_id', $filters['kas_bank_id']);
@@ -91,6 +236,18 @@ class KasBankService
 
         if (!empty($filters['jenis_transaksi'])) {
             $query->where('jenis_transaksi', $filters['jenis_transaksi']);
+        }
+
+        if (!empty($filters['search'])) {
+            $keyword = '%' . mb_strtolower(trim((string) $filters['search'])) . '%';
+            $query->where(function ($q) use ($keyword) {
+                $q->whereRaw('LOWER(COALESCE(ref_no, \'\')) LIKE ?', [$keyword])
+                    ->orWhereRaw('LOWER(COALESCE(keterangan, \'\')) LIKE ?', [$keyword])
+                    ->orWhereHas('kasBank', function ($kq) use ($keyword) {
+                        $kq->whereRaw('LOWER(nama_akun) LIKE ?', [$keyword])
+                            ->orWhereRaw('LOWER(kode_akun) LIKE ?', [$keyword]);
+                    });
+            });
         }
 
         if (!empty($filters['tgl_mulai'])) {
@@ -245,6 +402,7 @@ class KasBankService
             ]);
 
             // 5. Catat Jurnal Double-Entry ke Jurnal Umum
+            $kodeHutang = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_HUTANG', '2100');
             $kodeKas = $kasBank->getCoaKodeAkun();
             $suppModel = $supplierId ? MstSupplier::find($supplierId) : null;
             $suppName = $suppModel?->supplier_nm ?? 'Supplier';
@@ -253,7 +411,7 @@ class KasBankService
 
             $jurnalEntries = [
                 [
-                    'kode_akun'  => '2100', // (Debet) Mengurangi Hutang Usaha
+                    'kode_akun'  => $kodeHutang, // (Debet) Mengurangi Hutang Usaha
                     'debet'      => $totalBayar,
                     'kredit'     => 0,
                     'keterangan' => $keteranganJurnal,
@@ -352,12 +510,14 @@ class KasBankService
     public function createKasBank(array $payload, User $user): MstKasBank
     {
         return DB::transaction(function () use ($payload, $user) {
-            $saldoAwal = (float)($payload['saldo_awal'] ?? 0);
+            $saldoAwal = (float) ($payload['saldo_awal'] ?? 0);
+            $coaId = !empty($payload['coa_id']) ? (int) $payload['coa_id'] : null;
 
             $kasBank = MstKasBank::create([
                 'kode_akun'      => strtoupper(trim($payload['kode_akun'])),
                 'nama_akun'      => trim($payload['nama_akun']),
                 'tipe_akun'      => $payload['tipe_akun'],
+                'coa_id'         => $coaId,
                 'nomor_rekening' => !empty($payload['nomor_rekening']) ? trim($payload['nomor_rekening']) : null,
                 'atas_nama'      => !empty($payload['atas_nama']) ? trim($payload['atas_nama']) : null,
                 'bank_nama'      => !empty($payload['bank_nama']) ? strtoupper(trim($payload['bank_nama'])) : ($payload['tipe_akun'] === 'KAS' ? 'TUNAI' : null),
@@ -372,7 +532,6 @@ class KasBankService
                 'version_no'     => 1,
             ]);
 
-            // Jika ada saldo awal > 0, catat mutasi pembukaan saldo
             if ($saldoAwal > 0) {
                 DatKasMutasi::create([
                     'kas_bank_id'     => $kasBank->kas_bank_id,
@@ -390,6 +549,8 @@ class KasBankService
                 ]);
             }
 
+            $kasBank->load('coa');
+
             return $kasBank;
         });
     }
@@ -400,17 +561,25 @@ class KasBankService
     public function updateKasBank(MstKasBank $kasBank, array $payload, User $user): MstKasBank
     {
         return DB::transaction(function () use ($kasBank, $payload, $user) {
-            $kasBank->update([
+            $updateData = [
                 'nama_akun'      => trim($payload['nama_akun']),
                 'nomor_rekening' => !empty($payload['nomor_rekening']) ? trim($payload['nomor_rekening']) : null,
                 'atas_nama'      => !empty($payload['atas_nama']) ? trim($payload['atas_nama']) : null,
                 'bank_nama'      => !empty($payload['bank_nama']) ? strtoupper(trim($payload['bank_nama'])) : ($kasBank->tipe_akun === 'KAS' ? 'TUNAI' : null),
                 'cabang'         => !empty($payload['cabang']) ? trim($payload['cabang']) : null,
                 'keterangan'     => !empty($payload['keterangan']) ? trim($payload['keterangan']) : null,
-                'active_st'      => isset($payload['active_st']) ? (bool)$payload['active_st'] : $kasBank->active_st,
+                'active_st'      => isset($payload['active_st']) ? (bool) $payload['active_st'] : $kasBank->active_st,
                 'updated_by'     => $user->name ?? 'SYSTEM',
                 'version_no'     => $kasBank->version_no + 1,
-            ]);
+            ];
+
+            if (array_key_exists('coa_id', $payload)) {
+                $updateData['coa_id'] = !empty($payload['coa_id']) ? (int) $payload['coa_id'] : null;
+            }
+
+            $kasBank->update($updateData);
+            $kasBank->unsetRelation('coa');
+            $kasBank->load('coa');
 
             return $kasBank;
         });

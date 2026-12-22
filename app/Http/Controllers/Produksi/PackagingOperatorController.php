@@ -159,7 +159,7 @@ class PackagingOperatorController extends Controller
             ->get();
 
         // 10. Data Stok Karton Sirkular untuk Alokasi Otomatis (berdasarkan peran di Master Barang)
-        $kartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+        $kartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS');
         $kartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
         $kartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
         $stokKartonPuteran = $kartonPuteran ? (float) DatStokBatch::where('barang_id', $kartonPuteran->barang_id)->where('deleted_st', false)->sum('sisa_qty') : 0;

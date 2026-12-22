@@ -328,6 +328,7 @@ class PemakaianService
 
         if (Schema::hasTable('dat_packaging_material_buffer_log')) {
             $relations[] = 'bufferLogs.barang.satuanDasar';
+            $relations[] = 'bufferLogs.packaging';
         }
 
         $hdr = DatPakaiHdr::with($relations)

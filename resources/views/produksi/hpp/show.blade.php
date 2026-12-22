@@ -26,46 +26,68 @@
         </div>
     </div>
 
-    {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
-    <div class="show-header no-print">
-        <div>
-            <a href="{{ route('produksi.rekap', ['tahun' => Carbon\Carbon::parse($produksi->produksi_tgl)->year, 'bulan' => Carbon\Carbon::parse($produksi->produksi_tgl)->month]) }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Buku Rekap Bulanan</span>
+    @php
+        $rekapHppBackUrl = route('produksi.rekap', [
+            'tahun' => Carbon\Carbon::parse($produksi->produksi_tgl)->year,
+            'bulan' => Carbon\Carbon::parse($produksi->produksi_tgl)->month,
+        ]);
+    @endphp
+
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.rekap') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ $rekapHppBackUrl }}">Buku Rekapitulasi HPP</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">{{ $produksi->produksi_no }}</span>
+    </nav>
+
+    {{-- 2. BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ $rekapHppBackUrl }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Buku Rekap Bulanan"
+               title="Kembali ke Buku Rekap Bulanan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $produksi->produksi_no }}</h1>
+
+            <h1>{{ $produksi->produksi_no }}</h1>
+
+            <div class="prd-header-pills">
                 @if($produksi->jurnal_id && $produksi->jurnal)
-                    <a href="{{ route('keuangan.jurnal.index', ['search' => $produksi->jurnal->jurnal_no]) }}" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat detail Jurnal Umum Akuntansi">
-                        <span>Jurnal: {{ $produksi->jurnal->jurnal_no }}</span>
+                    <a href="{{ route('keuangan.jurnal.index', ['search' => $produksi->jurnal->jurnal_no]) }}" class="prd-pill prd-pill-emerald" style="text-decoration: none;" title="Lihat detail Jurnal Umum Akuntansi">
+                        Jurnal: {{ $produksi->jurnal->jurnal_no }}
                     </a>
                 @elseif($produksi->is_hpp_final)
-                    <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.04em;">HPP FINAL</span>
+                    <span class="prd-pill prd-pill-emerald">HPP FINAL</span>
                 @else
-                    <span style="background: #fefce8; border: 1px solid #fde047; color: #a16207; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.04em;">DRAFT ESTIMASI</span>
+                    <span class="prd-pill prd-pill-amber">DRAFT ESTIMASI</span>
                 @endif
             </div>
         </div>
 
         <div class="show-actions">
             @if(!$produksi->is_hpp_final)
-                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $produksi->produksi_id]) }}" class="btn-print-doc" style="background: #0f172a; color: #fff; text-decoration: none; border-color: #0f172a; font-weight: 600;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $produksi->produksi_id]) }}" class="prd-btn-outline" style="background: #0f172a; color: #fff; border-color: #0f172a;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span>Kalkulasi HPP</span>
                 </a>
             @endif
             @if(Auth::user()?->canCreateProduksi() && (in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']) || empty($produksi->batch_wip_no)))
-                <button type="button" onclick="openModalAssignBatch()" class="btn-print-doc" style="background: #0f172a; color: #fff; text-decoration: none; border-color: #0f172a; font-weight: 600;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                <button type="button" onclick="openModalAssignBatch()" class="prd-btn-outline" style="background: #0f172a; color: #fff; border-color: #0f172a;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                     <span>Beri Nomor Batch</span>
                 </button>
             @endif
-            <a href="{{ route('produksi.hpp.terpadu', $produksi->produksi_id) }}" class="btn-print-doc" style="text-decoration: none;" title="Lihat alur HPP terpadu dari bahan baku hingga barang jadi (FG)">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <a href="{{ route('produksi.hpp.terpadu', $produksi->produksi_id) }}" class="prd-btn-outline" title="Lihat alur HPP terpadu dari bahan baku hingga barang jadi (FG)">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Rincian HPP Terpadu</span>
             </a>
-            <button type="button" onclick="window.print()" class="btn-print-doc">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <button type="button" onclick="window.print()" class="prd-btn-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Lembar HPP</span>
             </button>
         </div>

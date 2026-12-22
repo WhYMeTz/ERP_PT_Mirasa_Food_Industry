@@ -454,7 +454,7 @@ class PackagingController extends Controller
             ->orderBy('barang_nm')
             ->get();
 
-        $kartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+        $kartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS');
         $kartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
         $kartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
         $stokKartonPuteran = $kartonPuteran ? (float) \App\Models\Gudang\DatStokBatch::where('barang_id', $kartonPuteran->barang_id)->where('deleted_st', false)->sum('sisa_qty') : 0;
@@ -1549,26 +1549,80 @@ class PackagingController extends Controller
         $resolvedGudangId = $gudangId ?: ($pakaiId > 0 ? \App\Models\Produksi\DatPackagingMaterialBufferLog::resolveTargetGudangId(null, null, $pakaiId) : null);
         $saldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::currentSaldo($barangId, $resolvedGudangId);
 
-        // Fallback untuk BPPB yang dibuat sebelum tabel buffer di-migrate (belum punya log IN_BPPB)
-        if ($pakaiId > 0 && \Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
-            $alreadyLogged = \App\Models\Produksi\DatPackagingMaterialBufferLog::where('pakai_id', $pakaiId)
+        $bppbQty = 0.0;
+        if ($pakaiId > 0) {
+            $bppbQty = (float) \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
                 ->where('barang_id', $barangId)
-                ->where('tipe_transaksi', 'IN_BPPB')
-                ->exists();
-            if (!$alreadyLogged) {
-                $bppbQty = (float) \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
+                ->where('deleted_st', false)
+                ->sum('qty_keluar');
+
+            // Fallback untuk BPPB yang dibuat sebelum tabel buffer di-migrate (belum punya log IN_BPPB)
+            if (\Illuminate\Support\Facades\Schema::hasTable('dat_packaging_material_buffer_log')) {
+                $alreadyLogged = \App\Models\Produksi\DatPackagingMaterialBufferLog::where('pakai_id', $pakaiId)
                     ->where('barang_id', $barangId)
-                    ->where('deleted_st', false)
-                    ->sum('qty_keluar');
-                $saldo = round($saldo + $bppbQty, 4);
+                    ->where('tipe_transaksi', 'IN_BPPB')
+                    ->exists();
+                if (!$alreadyLogged) {
+                    $saldo = round($saldo + $bppbQty, 4);
+                }
             }
         }
 
+        $sisaLalu = $bppbQty > 0 ? max(0.0, round($saldo - $bppbQty, 4)) : round($saldo, 4);
+
         return response()->json([
-            'status' => 'success',
-            'saldo'  => $saldo,
-            'satuan' => strtoupper((string) ($barang?->satuanDasar?->satuan_cd ?? 'PCS')),
+            'status'    => 'success',
+            'saldo'     => $saldo,
+            'bppb_qty'  => round($bppbQty, 4),
+            'sisa_lalu' => $sisaLalu,
+            'satuan'    => strtoupper((string) ($barang?->satuanDasar?->satuan_cd ?? 'PCS')),
         ]);
+    }
+
+    /**
+     * Tindak lanjut sisa bahan ruang kemas: Kembalikan ke Gudang (Retur) atau Afkirkan / Hapuskan Sisa.
+     */
+    public function disposeMaterialBuffer(Request $request): RedirectResponse
+    {
+        abort_unless(
+            Auth::user()?->canCreatePackaging() || Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi(),
+            403,
+            'Anda tidak memiliki hak akses untuk menindaklanjuti sisa bahan ruang kemas.'
+        );
+
+        $validated = $request->validate([
+            'barang_id' => ['required', 'integer', 'exists:mst_barang,barang_id'],
+            'entity_cd' => ['nullable', 'string', 'max:20'],
+            'aksi'      => ['required', 'string', 'in:RETUR_GUDANG,AFKIR'],
+            'qty'       => ['required', 'numeric', 'min:0.01'],
+            'alasan'    => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        try {
+            $actor = Auth::user()?->name ?: 'Admin';
+            $res = $this->packagingService->disposeMaterialBuffer(
+                (int) $validated['barang_id'],
+                (string) ($validated['entity_cd'] ?: 'MFI'),
+                (string) $validated['aksi'],
+                (float) $validated['qty'],
+                (string) $validated['alasan'],
+                $actor
+            );
+
+            $aksiText = $validated['aksi'] === 'RETUR_GUDANG'
+                ? 'dikembalikan ke stok gudang'
+                : 'diafkirkan / dihapuskan dari ruang kemas';
+
+            return redirect()->route('produksi.packaging.index', array_filter([
+                'tab'    => 'floor_stock',
+                'pabrik' => $request->input('pabrik_redirect') ?: null,
+            ]))->with(
+                'success',
+                "{$res['qty_fmt']} {$res['satuan']} {$res['barang_nm']} berhasil {$aksiText}. Sisa ruang kemas kini: {$res['saldo_akhir_fmt']} {$res['satuan']}."
+            );
+        } catch (Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
     }
 
     /**

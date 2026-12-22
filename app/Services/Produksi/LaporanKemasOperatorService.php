@@ -285,7 +285,7 @@ class LaporanKemasOperatorService
             $kartonRejectBarangId = !empty($payload['karton_reject_barang_id']) ? (int) $payload['karton_reject_barang_id'] : null;
 
             if ($kartonPuteranQty > 0 && empty($kartonPuteranBarangId)) {
-                $kartonPuteranBarangId = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT')?->barang_id;
+                $kartonPuteranBarangId = MstBarang::findBySirkularRole('KARTON_BEKAS')?->barang_id;
             }
             if ($kartonBaruQty > 0 && empty($kartonBaruBarangId)) {
                 $kartonBaruBarangId = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1')?->barang_id;

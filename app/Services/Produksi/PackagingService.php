@@ -338,26 +338,8 @@ class PackagingService
                 // Prioritas 2: Single Source of Truth dari Master Katalog Barang (mst_barang)
                 } elseif ((float) $b->harga_beli_standar > 0) {
                     $hargaSatuan = (float) $b->harga_beli_standar;
-                // Prioritas 3: Safety Fallback Guard benchmark acuan pabrik
                 } else {
-                    if (str_contains($nm, 'KARTON') && (str_contains($nm, 'MAKSI') || str_contains($nm, 'MX') || str_contains($nm, 'MK'))) {
-                        $hargaSatuan = 1322.60;
-                    } elseif (str_contains($nm, 'KARTON')) {
-                        $hargaSatuan = 1338.90;
-                    } elseif (str_contains($nm, 'BUMBU') || str_contains($nm, 'BALADO')) {
-                        $hargaSatuan = 38499.00;
-                    } elseif (str_contains($nm, 'ROLL') && (str_contains($nm, 'MAKSI') || str_contains($nm, 'MX') || str_contains($nm, 'MK'))) {
-                        $hargaSatuan = 364427.00;
-                    } elseif (str_contains($nm, 'ROLL') || str_contains($nm, 'PLASTIK')) {
-                        $hargaSatuan = 364830.00;
-                    } elseif (str_contains($nm, 'LAKBAN')) {
-                        $satuan = strtoupper($b->satuanDasar?->satuan_cd ?? '');
-                        $hargaSatuan = in_array($satuan, ['GR', 'GRAM', 'G']) ? 36.70 : 45880.00;
-                    } elseif (str_contains($nm, 'EXP') || str_contains($nm, 'KERTAS')) {
-                        $hargaSatuan = 250.00;
-                    } else {
-                        $hargaSatuan = (float) ($b->harga_beli_standar ?? 0);
-                    }
+                    $hargaSatuan = 0.0;
                 }
 
                 // POIN 28: Rule Amortisasi HPP Karton Khusus IFM (Dibagi 5) & Karton Bekas/Manual (Rp 0)
@@ -1601,6 +1583,7 @@ class PackagingService
 
                 $lakbanJumlahGr = 0;
                 $lakbanNilai = 0;
+                $lakbanInLainNilai = 0;
 
                 $kertasExpQty = 0;
                 $kertasExpNilai = 0;
@@ -1675,6 +1658,9 @@ class PackagingService
                             $lakbanRollTotal += $qty;
                             $lakbanJumlahGr += ($qty > 50 ? $qty : $qty * 100);
                             $lakbanNilai += $sub;
+                            if ($kat === 'LAKBAN') {
+                                $lakbanInLainNilai += $sub;
+                            }
                         } elseif (str_contains($bNm, 'EXP') || str_contains($bNm, 'KERTAS')) {
                             $kertasExpQty += $qty;
                             $kertasExpNilai += $sub;
@@ -1692,13 +1678,10 @@ class PackagingService
                     }
                 }
 
-                // Estimasi standar balado jika tidak diinput terpisah (5% dari Berko sesuai parameter Excel)
-                if ($baladoKg == 0 && $berkoKg > 0) {
-                    $baladoKg = round($berkoKg * 0.05, 2);
-                    $baladoNilai = round($baladoKg * ($daftarHarga['bumbu_balado'] ?? 38499), 0);
-                }
+                // Jangan mengarang estimasi balado hardcoded: hanya gunakan data aktual dari rincian dokumen.
 
-                // Perhitungan lakban atas & bawah (Prioritaskan input timbangan riil Atas & Bawah)
+                // Perhitungan lakban atas & bawah (Prioritaskan input timbangan riil Atas & Bawah;
+                // jangan menimpa nilai aktual dari detail bahan dengan kolom header lama jika detail sudah bernilai)
                 $hdrAtas = (float) $dayRecords->sum('lakban_atas_gr');
                 $hdrBawah = (float) $dayRecords->sum('lakban_bawah_gr');
                 $hdrNilai = (float) $dayRecords->sum('lakban_nilai');
@@ -1707,13 +1690,16 @@ class PackagingService
                     $lakbanAtasGr = $hdrAtas;
                     $lakbanBawahGr = $hdrBawah;
                     $lakbanJumlahGr = $hdrAtas + $hdrBawah;
-                    if ($hdrNilai > 0) {
+                    if ($lakbanNilai <= 0 && $hdrNilai > 0) {
                         $lakbanNilai = $hdrNilai;
                     }
                 } else {
                     $lakbanAtasGr = round($lakbanJumlahGr / 2, 1);
                     $lakbanBawahGr = round($lakbanJumlahGr / 2, 1);
                 }
+
+                // Overhead murni (tidak menggandakan biaya lakban yang sudah dihitung pada kompartemen kemasan)
+                $biayaLainMurni = max(0, round($totalLainNilai - $lakbanInLainNilai, 2));
 
                 $hasilJumlah = $hasilPingPing + $hasilMaksi;
                 if ($hasilJumlah == 0 && $hasilPcs > 0) {
@@ -1785,6 +1771,7 @@ class PackagingService
                     'total_biaya_kemasan'     => $totalKemasNilai,
                     'total_biaya_tenaga_kerja'=> $totalTkNilai,
                     'total_biaya_lain'        => $totalLainNilai,
+                    'biaya_overhead_murni'    => $biayaLainMurni,
                     'total_biaya_produksi'    => $totalBiaya,
                     'hpp_per_karton'          => $hppKarton,
                     'hpp_per_pcs'             => $hppPcs,
@@ -3468,6 +3455,16 @@ class PackagingService
                 $entCd = ($hasMatGdg && $latest->gudang) ? MstGudang::resolveEntityFilterCode($latest->gudang) : 'MFI';
 
                 $latestMeta = $this->formatMaterialBufferRow($latest, $satuan);
+                $latestInLog = $logs->first(fn ($l) => strtoupper((string) $l->tipe_transaksi) === 'IN_BPPB') ?? $logs->last();
+                $originDateRaw = $latestInLog?->transaksi_tgl ?: $latestInLog?->created_at;
+                $originCarbon = $originDateRaw ? \Carbon\Carbon::parse($originDateRaw) : null;
+                $umurHari = ($saldo > 0.0001 && $originCarbon)
+                    ? (int) $originCarbon->copy()->startOfDay()->diffInDays(now()->startOfDay())
+                    : null;
+                $originRefNo = $latestInLog?->pakai?->pakai_no ?: '-';
+                $originRefUrl = $latestInLog?->pakai
+                    ? route('gudang.pemakaian.show', $latestInLog->pakai->pakai_id)
+                    : null;
 
                 return [
                     'barang_id'       => (int) $latest->barang_id,
@@ -3478,6 +3475,10 @@ class PackagingService
                     'kategori_nm'     => (string) $katNm,
                     'satuan'          => $satuan,
                     'saldo'           => $saldo,
+                    'origin_tgl'      => $originCarbon ? $originCarbon->format('d/m/Y') : '-',
+                    'origin_ref_no'   => $originRefNo,
+                    'origin_ref_url'  => $originRefUrl,
+                    'umur_hari'       => $umurHari,
                     'last_tgl'        => $latestMeta['tgl'],
                     'last_tipe'       => $latestMeta['tipe_label'],
                     'last_ref_no'     => $latestMeta['ref_no'],
@@ -3534,6 +3535,12 @@ class PackagingService
                 $entCd = ($hasPackGdg && $latest->gudang) ? MstGudang::resolveEntityFilterCode($latest->gudang) : 'MFI';
 
                 $latestMeta = $this->formatPackBufferRow($latest);
+                $latestPackIn = $logs->first(fn ($l) => strtoupper((string) $l->tipe_transaksi) === 'IN') ?? $logs->last();
+                $packOriginRaw = $latestPackIn?->transaksi_tgl ?: $latestPackIn?->created_at;
+                $packOriginCarbon = $packOriginRaw ? \Carbon\Carbon::parse($packOriginRaw) : null;
+                $packUmurHari = ($saldo > 0.0001 && $packOriginCarbon)
+                    ? (int) $packOriginCarbon->copy()->startOfDay()->diffInDays(now()->startOfDay())
+                    : null;
 
                 return [
                     'barang_jadi_id'  => (int) $latest->barang_jadi_id,
@@ -3543,6 +3550,8 @@ class PackagingService
                     'barang_nm'       => (string) ($fg?->barang_nm ?? 'Produk Jadi FG'),
                     'isi_per_karton'  => $isiKtn,
                     'saldo_pack'      => $saldo,
+                    'origin_tgl'      => $packOriginCarbon ? $packOriginCarbon->format('d/m/Y') : '-',
+                    'umur_hari'       => $packUmurHari,
                     'last_tgl'        => $latestMeta['tgl'],
                     'last_shift'      => (string) ($latest->packaging?->shift ?? '-'),
                     'last_ref_no'     => $latestMeta['ref_no'],
@@ -3596,11 +3605,13 @@ class PackagingService
         $tp = strtoupper((string) $row->tipe_transaksi);
         $isIn = in_array($tp, ['IN_BPPB', 'VOID_IN'], true);
         $tipeLabel = match ($tp) {
-            'IN_BPPB'  => 'Masuk BPPB',
-            'OUT_PACK' => 'Dipakai Packing',
-            'VOID_IN'  => 'Batal Packing (Kembali)',
-            'VOID_OUT' => 'Batal BPPB',
-            default    => $tp,
+            'IN_BPPB'   => 'Masuk BPPB',
+            'OUT_PACK'  => 'Dipakai Packing',
+            'OUT_RETUR' => 'Retur ke Gudang',
+            'OUT_AFKIR' => 'Afkir / Dihapuskan',
+            'VOID_IN'   => 'Batal Packing (Kembali)',
+            'VOID_OUT'  => 'Batal BPPB',
+            default     => $tp,
         };
 
         $refNo = '-';
@@ -3872,5 +3883,130 @@ class PackagingService
                 'sort_dir'   => $sortDir,
             ],
         ];
+    }
+
+    /**
+     * Tindak lanjut sisa bahan di ruang kemas:
+     * - RETUR_GUDANG: kurangi saldo ruang kemas (OUT_RETUR) + kembalikan ke stok gudang (addStock + kartu stok).
+     * - AFKIR: kurangi saldo ruang kemas (OUT_AFKIR) dengan catatan audit tanpa menambah stok gudang.
+     */
+    public function disposeMaterialBuffer(
+        int $barangId,
+        string $entityCode,
+        string $aksi,
+        float $qty,
+        string $alasan,
+        string $actorName
+    ): array {
+        return DB::transaction(function () use ($barangId, $entityCode, $aksi, $qty, $alasan, $actorName) {
+            $ent = MstGudang::normalizeFilterCode($entityCode ?: 'MFI');
+            $currentSaldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::currentSaldo($barangId, $ent);
+
+            if ($currentSaldo <= 0.0001) {
+                throw new Exception('Saldo sisa bahan di ruang kemas sudah habis (0).');
+            }
+
+            if ($qty <= 0 || $qty > $currentSaldo + 0.0001) {
+                $maxFmt = rtrim(rtrim(number_format($currentSaldo, 2, ',', '.'), '0'), ',') ?: '0';
+                throw new Exception("Qty tindak lanjut tidak valid. Maksimal sisa yang tersedia adalah {$maxFmt}.");
+            }
+
+            $qtyClean = min(round($qty, 4), $currentSaldo);
+            $alasanClean = trim($alasan);
+            if ($alasanClean === '') {
+                throw new Exception('Alasan tindak lanjut wajib diisi.');
+            }
+
+            $barang = MstBarang::with('satuanDasar')->findOrFail($barangId);
+            $gudangIds = MstGudang::getEntityGudangIds($ent);
+            $lastLog = \App\Models\Produksi\DatPackagingMaterialBufferLog::with('pakai')
+                ->where('barang_id', $barangId)
+                ->when(!empty($gudangIds), function ($q) use ($gudangIds, $ent) {
+                    $q->where(function ($sub) use ($gudangIds, $ent) {
+                        $sub->whereIn('gudang_id', $gudangIds);
+                        if ($ent === 'MFI') {
+                            $sub->orWhereNull('gudang_id');
+                        }
+                    });
+                })
+                ->orderByDesc('buffer_log_id')
+                ->first();
+
+            $gudangId = (int) ($lastLog?->gudang_id ?: MstGudang::resolveEntityPrimaryGudangId($ent));
+            $satuan = strtoupper((string) ($lastLog?->satuan_cd ?: ($barang->satuanDasar?->satuan_cd ?? 'PCS')));
+            $pakaiId = $lastLog?->pakai_id ? (int) $lastLog->pakai_id : null;
+            $today = now()->toDateString();
+
+            if ($aksi === 'RETUR_GUDANG') {
+                $newSaldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                    $barangId,
+                    'OUT_RETUR',
+                    $qtyClean,
+                    $today,
+                    $pakaiId,
+                    null,
+                    $satuan,
+                    "Retur Sisa ke Gudang: {$alasanClean}",
+                    $actorName,
+                    $gudangId
+                );
+
+                $lastPakaiDtl = $pakaiId
+                    ? \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
+                        ->where('barang_id', $barangId)
+                        ->where('deleted_st', false)
+                        ->orderByDesc('pakaidtl_id')
+                        ->first()
+                    : null;
+
+                $lastBatch = \App\Models\Gudang\DatStokBatch::where('barang_id', $barangId)
+                    ->where('gudang_id', $gudangId)
+                    ->where('deleted_st', false)
+                    ->orderByDesc('stok_id')
+                    ->first();
+
+                $batchNo = $lastPakaiDtl?->batch_no ?: ($lastBatch?->batch_no ?: ('RET-KMS-' . now()->format('dmy')));
+                $gradeCd = $lastPakaiDtl?->grade_cd ?: ($lastBatch?->grade_cd ?: ($barang->hasGrade() ? 'RILIS' : 'NON-GRADE'));
+                $expiredDate = $lastBatch?->expired_tgl ? Carbon::parse($lastBatch->expired_tgl)->toDateString() : null;
+                $hppSatuan = (float) ($lastBatch?->hpp_satuan ?: ($barang->harga_beli_standar ?? 0));
+                $refNo = $lastLog?->pakai?->pakai_no ?: ('RET-KMS/' . now()->format('Ymd'));
+
+                $this->stokService->addStock(
+                    $gudangId,
+                    $barangId,
+                    $batchNo,
+                    $qtyClean,
+                    $expiredDate,
+                    $refNo,
+                    "Retur Sisa Bahan Ruang Kemas ({$ent}): {$alasanClean}",
+                    $hppSatuan,
+                    $gradeCd
+                );
+            } else {
+                $newSaldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                    $barangId,
+                    'OUT_AFKIR',
+                    $qtyClean,
+                    $today,
+                    $pakaiId,
+                    null,
+                    $satuan,
+                    "Afkir / Hapus Sisa Ruang Kemas: {$alasanClean}",
+                    $actorName,
+                    $gudangId
+                );
+            }
+
+            $fmt = fn (float $v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',') ?: '0';
+
+            return [
+                'barang_nm'       => $barang->barang_nm,
+                'satuan'          => $satuan,
+                'qty'             => $qtyClean,
+                'qty_fmt'         => $fmt($qtyClean),
+                'saldo_akhir'     => $newSaldo,
+                'saldo_akhir_fmt' => $fmt($newSaldo),
+            ];
+        });
     }
 }

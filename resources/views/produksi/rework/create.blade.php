@@ -350,7 +350,7 @@
                     <div>
                         <strong style="font-size: 0.8125rem; color: #0f172a;">Pemulihan Karton Bekas IFM (Opsional)</strong>
                         <span style="font-size: 0.74rem; color: #64748b; margin-left: 0.4rem;">
-                            Dus utuh masuk <strong>KIF00G-PUT (Rp 0)</strong> untuk dipakai kemas ulang.
+                            Dus utuh masuk <strong>Karton Bekas (Rp 0)</strong> untuk dipakai kemas ulang.
                         </span>
                     </div>
                     <span id="kartonBalanceNotice" style="display: none; font-size: 0.75rem; font-weight: 600;"></span>

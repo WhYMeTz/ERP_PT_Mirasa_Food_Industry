@@ -3,6 +3,7 @@
 @section('title', 'Lembar Rincian HPP Terpadu - ' . $produksi->produksi_no)
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-terpadu.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-terpadu.css')) }}">
 @endpush
 
@@ -52,20 +53,44 @@
         </div>
     </div>
 
-    {{-- BARIS NAVIGASI & AKSI --}}
-    <div class="terpadu-nav-row no-print">
-        <div>
-            <a href="{{ route('produksi.rekap', ['tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month, 'pabrik' => $pabrikCd]) }}" class="btn-terpadu-back">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Buku Rekap Bulanan</span>
+    @php
+        $rekapTerpaduBackUrl = route('produksi.rekap', ['tahun' => $tglCarbon->year, 'bulan' => $tglCarbon->month, 'pabrik' => $pabrikCd]);
+    @endphp
+
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.rekap') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ $rekapTerpaduBackUrl }}">Buku Rekapitulasi HPP</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">Rincian HPP Terpadu</span>
+    </nav>
+
+    {{-- 2. BARIS HEADER NAVIGASI & AKSI --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ $rekapTerpaduBackUrl }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Buku Rekap Bulanan"
+               title="Kembali ke Buku Rekap Bulanan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
+
+            <h1 style="font-family: inherit;">Rincian HPP Terpadu</h1>
+
+            <div class="prd-header-pills">
+                <span class="prd-pill prd-pill-neutral" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">{{ $docTitleBadge }}</span>
+            </div>
         </div>
-        <div class="terpadu-actions-group">
-            <a href="{{ route('produksi.hpp.show', $produksi->produksi_id) }}" class="btn-terpadu-print" style="text-decoration: none;">
+
+        <div class="show-actions">
+            <a href="{{ route('produksi.hpp.show', $produksi->produksi_id) }}" class="prd-btn-outline">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 <span>{{ $isDailyScope ? 'Lembar HPP Utama' : 'Lembar HPP Produksi' }}</span>
             </a>
-            <button type="button" onclick="window.print()" class="btn-terpadu-print">
+            <button type="button" onclick="window.print()" class="prd-btn-outline">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Lembar HPP Terpadu</span>
             </button>

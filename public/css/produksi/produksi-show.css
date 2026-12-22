@@ -280,45 +280,85 @@ a.btn-adjust-hpp:active {
 .executive-stat-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    transition: box-shadow 0.15s ease;
+    border-radius: 14px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .executive-stat-card:hover {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06);
+    border-color: #cbd5e1;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
 }
 
 .executive-stat-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto auto;
+    column-gap: 0.45rem;
+    row-gap: 0.55rem;
+    align-items: center;
+}
+
+.executive-stat-card-header > div:first-child {
+    display: contents;
+}
+
+.executive-stat-card-header::after {
+    content: '\2022\2022\2022';
+    grid-column: 3;
+    grid-row: 1;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    line-height: 1;
+    padding: 0 2px;
 }
 
 .executive-stat-label {
-    font-size: 0.75rem;
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748b;
+    letter-spacing: 0.06em;
+    color: #64748b !important;
+    margin: 0;
 }
 
 .executive-stat-icon-box {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
+    grid-column: 1;
+    grid-row: 1;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    color: #64748b !important;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
 
+.executive-stat-icon-box svg {
+    width: 15px;
+    height: 15px;
+}
+
 .executive-stat-value {
-    font-size: 1.5rem;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 1.625rem;
     font-weight: 700;
     color: #0f172a;
-    margin-top: 0.25rem;
+    letter-spacing: -0.02em;
+    margin-top: 0;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
 }
@@ -326,10 +366,12 @@ a.btn-adjust-hpp:active {
 .executive-stat-subtext {
     font-size: 0.75rem;
     color: #64748b;
-    margin-top: 0.4rem;
+    margin-top: 0.5rem;
+    font-weight: 500;
     display: flex;
     align-items: center;
     gap: 0.35rem;
+    flex-wrap: wrap;
 }
 
 /* 3. Operational & Batch Metadata Grid (Baris 2 - 2 Kolom Sejajar Horizontal 50/50) */

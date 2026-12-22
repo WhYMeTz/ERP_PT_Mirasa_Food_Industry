@@ -8,10 +8,12 @@ use App\Models\MasterData\MstCustomer;
 use App\Models\MasterData\MstGudang;
 use App\Models\Penjualan\DatPengeluaranHdr;
 use App\Services\Gudang\KemasanSirkularService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class KemasanSirkularController extends Controller
@@ -32,10 +34,17 @@ class KemasanSirkularController extends Controller
             'tgl_selesai' => $request->input('tgl_selesai'),
         ];
 
-        $list = $this->sirkularService->getAllPaginated($filters);
-        $customerList = MstCustomer::where('deleted_st', false)->orderBy('customer_nm')->get();
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 20, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
 
-        return view('gudang.kemasan_sirkular.index', compact('list', 'filters', 'customerList'));
+        $activeTab = $request->input('tab') === 'saldo' ? 'saldo' : 'riwayat';
+        $list = $this->sirkularService->getAllPaginated($filters, $perPage);
+        $customerList = MstCustomer::where('deleted_st', false)->orderBy('customer_nm')->get();
+        $saldoPerCustomer = $this->sirkularService->getSaldoKartonPerCustomer($filters, $perPage);
+
+        return view('gudang.kemasan_sirkular.index', compact('list', 'filters', 'customerList', 'saldoPerCustomer', 'perPage', 'activeTab'));
     }
 
     /**
@@ -56,10 +65,10 @@ class KemasanSirkularController extends Controller
         $pengeluaranList = $this->sirkularService->getAvailablePengeluaranList();
 
         // SKU Master Kemasan Sirkular (berdasarkan peran sirkular di Master Barang)
-        $barangKartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
-        $barangKartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
-        $barangKartonBmg = MstBarang::active()->where('barang_cd', 'KIF00G-BMG')->first() ?? $barangKartonPuteran;
-        $barangKartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
+        $barangKartonBaru = MstBarang::findBySirkularRole('KARTON_BARU');
+        $barangKartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS');
+        $barangKartonBmg = MstBarang::findBySirkularRole('KARTON_BMG') ?? $barangKartonPuteran;
+        $barangKartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK');
 
         $sirkularNo = $this->sirkularService->generateSirkularNo();
 
@@ -92,10 +101,10 @@ class KemasanSirkularController extends Controller
 
         $pengeluaranList = $this->sirkularService->getAvailablePengeluaranList();
 
-        $barangKartonBaru = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1');
-        $barangKartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
-        $barangKartonBmg = MstBarang::active()->where('barang_cd', 'KIF00G-BMG')->first() ?? $barangKartonPuteran;
-        $barangKartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ');
+        $barangKartonBaru = MstBarang::findBySirkularRole('KARTON_BARU');
+        $barangKartonPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS');
+        $barangKartonBmg = MstBarang::findBySirkularRole('KARTON_BMG') ?? $barangKartonPuteran;
+        $barangKartonReject = MstBarang::findBySirkularRole('KARTON_RUSAK');
 
         $sirkularNo = $this->sirkularService->generateSirkularNo();
 
@@ -122,6 +131,8 @@ class KemasanSirkularController extends Controller
             'gudang_id'               => 'required|integer|exists:mst_gudang,gudang_id',
             'customer_id'             => 'nullable|integer|exists:mst_customer,customer_id',
             'pengeluaran_id'          => 'nullable|integer|exists:dat_pengeluaran_hdr,pengeluaran_id',
+            'pengeluaran_ids'         => 'nullable|array',
+            'pengeluaran_ids.*'       => 'integer|exists:dat_pengeluaran_hdr,pengeluaran_id',
             'surat_jalan_customer_no' => 'nullable|string|max:100',
             'supir_nm'                => 'nullable|string|max:100',
             'nopol_kendaraan'         => 'nullable|string|max:20',
@@ -171,6 +182,34 @@ class KemasanSirkularController extends Controller
     {
         $kemasan = $this->sirkularService->getById($id);
         return view('gudang.kemasan_sirkular.show', compact('kemasan'));
+    }
+
+    /**
+     * Cetak Lembar Serah Terima Karton Balikan dalam format PDF resmi (A4 Portrait).
+     */
+    public function exportPdf(int $id): Response
+    {
+        $kemasan = $this->sirkularService->getById($id);
+
+        $logoPath = public_path('images/logo.png');
+        $logoBase64 = null;
+        if (file_exists($logoPath)) {
+            $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
+        }
+
+        $pdf = Pdf::loadView('gudang.kemasan_sirkular.pdf_serah_terima', [
+            'kemasan'    => $kemasan,
+            'logoBase64' => $logoBase64,
+            'printedAt'  => now()->translatedFormat('d F Y H:i'),
+            'printedBy'  => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? auth()->user()?->name ?? 'Staff Gudang'),
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+        $pdf->setOption('isHtml5ParserEnabled', true);
+        $pdf->setOption('isRemoteEnabled', true);
+
+        $fileName = 'Serah-Terima-Karton-' . preg_replace('/[^A-Za-z0-9\-]/', '-', $kemasan->sirkular_no) . '.pdf';
+        return $pdf->stream($fileName);
     }
 
     /**

@@ -448,8 +448,9 @@
                                         <th class="col-no">#</th>
                                         <th>Tipe Mutasi</th>
                                         <th>Material Kemasan</th>
+                                        <th>Dokumen Referensi</th>
                                         <th class="col-right">Qty Mutasi</th>
-                                        <th class="col-right">Saldo Akhir</th>
+                                        <th class="col-right">Saldo Sisa</th>
                                         <th>Waktu Pencatatan</th>
                                     </tr>
                                 </thead>
@@ -458,16 +459,36 @@
                                         @php
                                             $tipeUpper = strtoupper((string) ($bLog->tipe_transaksi ?? ''));
                                             $tipeClass = in_array($tipeUpper, ['IN_BPPB', 'VOID_IN'], true) ? 'pk-badge-emerald' : 'pk-badge-amber';
+                                            $tipeLabel = match ($tipeUpper) {
+                                                'IN_BPPB'   => 'Masuk dari BPPB',
+                                                'OUT_PACK'  => 'Dipakai Pengemasan',
+                                                'OUT_RETUR' => 'Retur ke Gudang',
+                                                'OUT_AFKIR' => 'Afkir / Dihapuskan',
+                                                'VOID_IN'   => 'Kembali (Batal Kemas)',
+                                                'VOID_OUT'  => 'Batal BPPB',
+                                                default     => ($tipeUpper ?: '-'),
+                                            };
                                         @endphp
                                         <tr>
                                             <td class="col-no">{{ $bIdx + 1 }}</td>
                                             <td>
                                                 <span class="pk-badge {{ $tipeClass }}">
-                                                    {{ $tipeUpper ?: '-' }}
+                                                    {{ $tipeLabel }}
                                                 </span>
                                             </td>
                                             <td style="font-weight: 600; color: #0f172a;">
                                                 {{ $bLog->barang?->barang_nm ?? ('Barang #' . $bLog->barang_id) }}
+                                            </td>
+                                            <td>
+                                                @if($bLog->packaging)
+                                                    <a href="{{ route('produksi.packaging.show', $bLog->packaging->pack_id) }}" class="pk-link-code text-mono" style="font-size: 0.78rem;">
+                                                        {{ $bLog->packaging->pack_no }} &rarr;
+                                                    </a>
+                                                @elseif($tipeUpper === 'IN_BPPB')
+                                                    <span class="text-mono" style="font-size: 0.76rem; color: #64748b;">{{ $pakai->pakai_no }}</span>
+                                                @else
+                                                    <span style="color: #94a3b8;">-</span>
+                                                @endif
                                             </td>
                                             <td class="col-right text-mono" style="font-weight: 700;">
                                                 {{ $formatQty($bLog->qty) }} {{ $bLog->satuan_cd ?? $bLog->barang?->satuanDasar?->satuan_cd ?? '' }}
@@ -492,8 +513,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <span class="pk-empty-title">Belum ada mutasi buffer ruang kemas</span>
-                                <p class="pk-empty-desc">Log mutasi buffer IN_BPPB / VOID_OUT akan muncul saat BPPB pengemasan diproses.</p>
+                                <span class="pk-empty-title">Belum ada mutasi sisa bahan ruang kemas</span>
+                                <p class="pk-empty-desc">Riwayat masuk dari BPPB dan pemakaian pengemasan akan tampil otomatis saat dokumen pengemasan diproses.</p>
                             </div>
                         </div>
                     @endif

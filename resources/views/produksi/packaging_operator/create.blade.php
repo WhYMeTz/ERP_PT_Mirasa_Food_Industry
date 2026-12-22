@@ -3,6 +3,47 @@
 @section('title', 'Input Laporan Pengemasan Lapangan - PT Mirasa')
 
 @section('content')
+<style>
+    .pkg-input[type="number"]::-webkit-inner-spin-button,
+    .pkg-input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .pkg-input[type="number"] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+    .pkg-pack-action-row {
+        display: flex;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .pkg-pack-action-row .pkg-input-suffix-wrapper {
+        flex: 1;
+        min-width: 0;
+    }
+    .pkg-btn-pakai-semua {
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0 0.95rem;
+        min-height: 44px;
+        border-radius: 10px;
+        border: 1px solid #0f172a;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pkg-btn-pakai-semua:active {
+        background: #1e293b;
+        transform: scale(0.98);
+    }
+</style>
 <form action="{{ route('produksi.packaging.mobile.store') }}" method="POST" id="formLaporanKemas">
     @csrf
 
@@ -165,17 +206,17 @@
 
         {{-- Sisa Pack Lalu yang Digabung (Otomatis muncul hanya jika ada saldo sisa pack > 0) --}}
         <div id="wrapTarikPackLalu" class="pkg-form-group" style="display: none;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
-                <label class="pkg-label" for="tarik_pack_lalu_qty" style="margin-bottom: 0;">Pakai Sisa Pack Shift Sebelumnya</label>
-                <button type="button" id="btnPakaiSemuaBuffer" onclick="pakaiBufferMobile()" style="background: #0f172a; color: #ffffff; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 6px; border: none; cursor: pointer;">
+            <label class="pkg-label" for="tarik_pack_lalu_qty">Pakai Sisa Pack Shift Sebelumnya</label>
+            <div class="pkg-pack-action-row">
+                <div class="pkg-input-suffix-wrapper">
+                    <input type="number" step="any" min="0" inputmode="decimal" id="tarik_pack_lalu_qty" name="tarik_pack_lalu_qty" class="pkg-input" placeholder="0" value="{{ old('tarik_pack_lalu_qty') }}" style="padding-right: 54px;">
+                    <span class="pkg-input-suffix-muted">Pack</span>
+                </div>
+                <button type="button" id="btnPakaiSemuaBuffer" onclick="pakaiBufferMobile()" class="pkg-btn-pakai-semua">
                     Pakai Semua (<span id="mobileBufferQty">0</span>)
                 </button>
             </div>
-            <div class="pkg-input-suffix-wrapper">
-                <input type="number" step="any" min="0" inputmode="decimal" id="tarik_pack_lalu_qty" name="tarik_pack_lalu_qty" class="pkg-input" placeholder="0" value="{{ old('tarik_pack_lalu_qty') }}" style="padding-right: 55px;">
-                <span class="pkg-input-suffix-muted">Pack</span>
-            </div>
-            <small id="mobileBufferOriginText" style="color: #475569; font-size: 0.75rem; display: block; margin-top: 0.3rem; line-height: 1.4;"></small>
+            <small id="mobileBufferOriginText" style="color: #475569; font-size: 0.75rem; display: block; margin-top: 0.35rem; line-height: 1.4;"></small>
         </div>
 
         {{-- Sisa Pack / Eceran (Opsional) --}}
@@ -834,12 +875,15 @@
                 const json = await res.json();
                 const info = {
                     saldo: Number(json.saldo ?? fallbackQty ?? 0),
+                    bppbQty: Number(json.bppb_qty ?? fallbackQty ?? 0),
+                    sisaLalu: Number(json.sisa_lalu ?? 0),
                     satuan: json.satuan || fallbackSat || 'KG',
                 };
                 materialBufferCache[cacheKey] = info;
                 return info;
             } catch (e) {
-                return { saldo: Number(fallbackQty || 0), satuan: fallbackSat || 'KG' };
+                const fb = Number(fallbackQty || 0);
+                return { saldo: fb, bppbQty: fb, sisaLalu: 0, satuan: fallbackSat || 'KG' };
             }
         }
 
@@ -866,7 +910,10 @@
             const pakaiId = spk.pakai_id || '';
             const resolved = await Promise.all(nonWipItems.map(async (it) => {
                 const info = await fetchMaterialSaldo(it.barang_id, pakaiId, it.qty_raw, it.sat);
-                return { item: it, saldo: info.saldo > 0 ? info.saldo : Number(it.qty_raw || 0), satuan: info.satuan || it.sat || '' };
+                const bppbQty = info.bppbQty > 0 ? info.bppbQty : Number(it.qty_raw || 0);
+                const totalSaldo = info.saldo > 0 ? info.saldo : bppbQty;
+                const sisaLalu = Math.max(0, Math.round((totalSaldo - bppbQty) * 10000) / 10000);
+                return { item: it, saldo: totalSaldo, bppbQty, sisaLalu, satuan: info.satuan || it.sat || '' };
             }));
 
             const usedSlot = { BUMBU: false, PLASTIK: false, KARTON: false, LAKBAN: false, EXPIRED: false };
@@ -876,7 +923,8 @@
             container.innerHTML = '';
 
             resolved.forEach((entry, idx) => {
-                const { item, saldo, satuan } = entry;
+                const { item, saldo, bppbQty, sisaLalu, satuan } = entry;
+                const hasSisaLalu = sisaLalu > 0.0001 && bppbQty > 0;
                 const kat = String(item.kategori || '').toUpperCase();
 
                 let targetQtyId = '';
@@ -952,6 +1000,23 @@
                 const rusakInputId = `bppb_rusak_input_${idx}`;
                 const terpakaiLabelId = `bppb_terpakai_lbl_${idx}`;
                 const sisaNoteId = `bppb_sisa_note_${idx}`;
+                const usePrevChkId = `bppb_use_prev_${idx}`;
+                const tersediaBadgeId = `bppb_tersedia_badge_${idx}`;
+
+                const prevToggleHtml = hasSisaLalu
+                    ? `
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.5rem 0.7rem; margin-bottom: 0.7rem;">
+                            <div style="font-size: 0.72rem; color: #475569; margin-bottom: 0.35rem;">
+                                BPPB hari ini: <strong style="color: #0f172a;">${fmt(bppbQty)} ${escapeFgHtml(satuan)}</strong>
+                                &bull; Sisa lalu: <strong style="color: #0f172a;">${fmt(sisaLalu)} ${escapeFgHtml(satuan)}</strong>
+                            </div>
+                            <label for="${usePrevChkId}" style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; font-weight: 600; color: #0f172a; cursor: pointer; margin: 0;">
+                                <input type="checkbox" id="${usePrevChkId}" checked style="width: 16px; height: 16px; accent-color: #0f172a; cursor: pointer;">
+                                <span>Pakai sisa sebelumnya (+${fmt(sisaLalu)} ${escapeFgHtml(satuan)})</span>
+                            </label>
+                        </div>
+                    `
+                    : '';
 
                 const inputsHtml = targetRusakId
                     ? `
@@ -990,10 +1055,11 @@
                             </div>
                             ${batchHtml}
                         </div>
-                        <span style="font-size: 0.73rem; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 3px 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;">
+                        <span id="${tersediaBadgeId}" style="font-size: 0.73rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 3px 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;">
                             Tersedia: ${fmt(saldo)} ${escapeFgHtml(satuan)}
                         </span>
                     </div>
+                    ${prevToggleHtml}
                     ${inputsHtml}
                     <div id="${sisaNoteId}" style="display: none; margin-top: 0.35rem; font-size: 0.72rem; color: #b45309;"></div>
                     <div style="margin-top: 0.7rem; background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 0.45rem 0.7rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #475569;">
@@ -1007,12 +1073,27 @@
                 const sisaEl = document.getElementById(sisaInputId);
                 const terpakaiEl = document.getElementById(terpakaiLabelId);
                 const noteEl = document.getElementById(sisaNoteId);
+                const usePrevChk = document.getElementById(usePrevChkId);
+                const tersediaBadge = document.getElementById(tersediaBadgeId);
+
+                const getActiveSaldo = () => {
+                    if (hasSisaLalu && usePrevChk && !usePrevChk.checked) {
+                        return bppbQty;
+                    }
+                    return saldo;
+                };
+
                 const syncSisa = () => {
+                    const activeSaldo = getActiveSaldo();
+                    if (sisaEl) sisaEl.max = String(activeSaldo);
+                    if (tersediaBadge) {
+                        tersediaBadge.textContent = `Tersedia: ${fmt(activeSaldo)} ${satuan}`;
+                    }
                     const raw = String(sisaEl?.value ?? '').replace(',', '.').trim();
                     const parsed = parseFloat(raw);
-                    const isOver = Number.isFinite(parsed) && parsed > saldo;
-                    const sisaVal = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, saldo) : 0;
-                    const terpakai = Math.max(0, Math.round((saldo - sisaVal) * 100) / 100);
+                    const isOver = Number.isFinite(parsed) && parsed > activeSaldo;
+                    const sisaVal = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, activeSaldo) : 0;
+                    const terpakai = Math.max(0, Math.round((activeSaldo - sisaVal) * 100) / 100);
                     if (targetQtyId) {
                         const hidQty = document.getElementById(targetQtyId);
                         if (hidQty) hidQty.value = terpakai;
@@ -1024,14 +1105,22 @@
                     if (noteEl) {
                         if (isOver) {
                             noteEl.style.display = 'block';
-                            noteEl.textContent = `Sisa tidak dapat melebihi tersedia (${fmt(saldo)} ${satuan}).`;
+                            noteEl.textContent = `Sisa tidak dapat melebihi tersedia (${fmt(activeSaldo)} ${satuan}).`;
+                        } else if (hasSisaLalu && usePrevChk && !usePrevChk.checked) {
+                            noteEl.style.display = 'block';
+                            noteEl.style.color = '#475569';
+                            noteEl.textContent = `Sisa sebelumnya (${fmt(sisaLalu)} ${satuan}) tidak dipakai dan tetap utuh di ruang kemas.`;
                         } else {
                             noteEl.style.display = 'none';
+                            noteEl.style.color = '#b45309';
                         }
                     }
                 };
                 if (sisaEl) {
                     ['input', 'change', 'keyup'].forEach(evt => sisaEl.addEventListener(evt, syncSisa));
+                }
+                if (usePrevChk) {
+                    usePrevChk.addEventListener('change', syncSisa);
                 }
 
                 if (targetRusakId) {

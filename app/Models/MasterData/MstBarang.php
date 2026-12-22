@@ -86,7 +86,7 @@ class MstBarang extends Model
         }
         $cd = strtoupper((string) $this->barang_cd);
         $nm = strtoupper((string) $this->barang_nm);
-        return in_array($cd, ['KIF00G-PUT', 'KIF00G-BMG'], true)
+        return in_array($cd, ['KIF00G-BKS', 'KIF00G-PUT', 'KIF00G-BMG'], true)
             || str_contains($nm, 'PUTERAN')
             || str_contains($nm, 'BEKAS');
     }

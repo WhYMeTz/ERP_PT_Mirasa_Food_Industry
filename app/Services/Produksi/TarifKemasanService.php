@@ -77,18 +77,18 @@ class TarifKemasanService
         $barangRollXx   = \App\Models\MasterData\MstBarang::where('barang_cd', 'RXX00G-BP1')->first();
         $barangRollMx   = \App\Models\MasterData\MstBarang::where('barang_cd', 'RMX00G-BP2')->first();
 
-        $kartonXxVal = $barangKartonXx && (float)$barangKartonXx->harga_beli_standar > 0 ? (float)$barangKartonXx->harga_beli_standar : (float) ($map['KARTON_XX'] ?? 1338.90);
-        $kartonMxVal = $barangKartonMx && (float)$barangKartonMx->harga_beli_standar > 0 ? (float)$barangKartonMx->harga_beli_standar : (float) ($map['KARTON_MX'] ?? 1322.60);
-        $rollXxVal   = $barangRollXx && (float)$barangRollXx->harga_beli_standar > 0 ? (float)$barangRollXx->harga_beli_standar : (float) ($map['ROLL_XX'] ?? 364830.00);
-        $rollMxVal   = $barangRollMx && (float)$barangRollMx->harga_beli_standar > 0 ? (float)$barangRollMx->harga_beli_standar : (float) ($map['ROLL_MX'] ?? 364427.00);
-        $lakbanRoll  = (float) ($map['LAKBAN_ROLL'] ?? 45880.00);
-        $lakbanGr    = $barangLakbanGr && (float)$barangLakbanGr->harga_beli_standar > 0 ? (float)$barangLakbanGr->harga_beli_standar : (float) ($map['LAKBAN_GRAM'] ?? 36.70);
-        $bumbuVal    = $barangBumbu && (float)$barangBumbu->harga_beli_standar > 0 ? (float)$barangBumbu->harga_beli_standar : (float) ($map['BUMBU_BALADO'] ?? 38499.00);
-        $expLbr      = $barangExp && (float)$barangExp->harga_beli_standar > 0 ? (float)$barangExp->harga_beli_standar : (float) ($map['KERTAS_EXP'] ?? 250.00);
-        $wipKg       = (float) ($map['WIP_CURAH'] ?? 25500.00);
-        $berkoKg     = (float) ($map['WIP_BERKO'] ?? 10000.00);
-        $rollGabKg   = (float) ($map['ROLL_XX_MX'] ?? 43402.00);
-        $rollGabGr   = $barangRskPls && (float)$barangRskPls->harga_beli_standar > 0 ? (float)$barangRskPls->harga_beli_standar : round($rollGabKg / 1000, 2);
+        $kartonXxVal = $barangKartonXx && (float) $barangKartonXx->harga_beli_standar > 0 ? (float) $barangKartonXx->harga_beli_standar : (float) ($map['KARTON_XX'] ?? 0);
+        $kartonMxVal = $barangKartonMx && (float) $barangKartonMx->harga_beli_standar > 0 ? (float) $barangKartonMx->harga_beli_standar : (float) ($map['KARTON_MX'] ?? 0);
+        $rollXxVal   = $barangRollXx && (float) $barangRollXx->harga_beli_standar > 0 ? (float) $barangRollXx->harga_beli_standar : (float) ($map['ROLL_XX'] ?? 0);
+        $rollMxVal   = $barangRollMx && (float) $barangRollMx->harga_beli_standar > 0 ? (float) $barangRollMx->harga_beli_standar : (float) ($map['ROLL_MX'] ?? 0);
+        $lakbanRoll  = (float) ($map['LAKBAN_ROLL'] ?? 0);
+        $lakbanGr    = $barangLakbanGr && (float) $barangLakbanGr->harga_beli_standar > 0 ? (float) $barangLakbanGr->harga_beli_standar : (float) ($map['LAKBAN_GRAM'] ?? 0);
+        $bumbuVal    = $barangBumbu && (float) $barangBumbu->harga_beli_standar > 0 ? (float) $barangBumbu->harga_beli_standar : (float) ($map['BUMBU_BALADO'] ?? 0);
+        $expLbr      = $barangExp && (float) $barangExp->harga_beli_standar > 0 ? (float) $barangExp->harga_beli_standar : (float) ($map['KERTAS_EXP'] ?? 0);
+        $wipKg       = (float) ($map['WIP_CURAH'] ?? 0);
+        $berkoKg     = (float) ($map['WIP_BERKO'] ?? 0);
+        $rollGabKg   = (float) ($map['ROLL_XX_MX'] ?? 0);
+        $rollGabGr   = $barangRskPls && (float) $barangRskPls->harga_beli_standar > 0 ? (float) $barangRskPls->harga_beli_standar : ($rollGabKg > 0 ? round($rollGabKg / 1000, 2) : 0.0);
 
         return [
             'harga_wip'      => $wipKg,
@@ -98,17 +98,17 @@ class TarifKemasanService
             'karton_xx'      => $kartonXxVal,
             'karton_mx'      => $kartonMxVal,
             'bumbu_balado'   => $bumbuVal,
-            'bumbu_rasio'    => '5% Berko',
+            'bumbu_rasio'    => '',
             'roll_kk_unit'   => $rollXxVal,
             'roll_mk_unit'   => $rollMxVal,
             'roll_xx_unit'   => $rollXxVal,
             'roll_mx_unit'   => $rollMxVal,
             'roll_per_kg'    => $rollGabKg,
-            'roll_per_gr'    => $rollGabGr > 0 ? $rollGabGr : 43.40,
+            'roll_per_gr'    => $rollGabGr,
             'lakban_roll'    => $lakbanRoll,
             'lakban_per_gr'  => $lakbanGr,
             'kertas_exp_lbr' => $expLbr,
-            'kerusakan_gr'   => $rollGabGr > 0 ? $rollGabGr : 43.40,
+            'kerusakan_gr'   => $rollGabGr,
             'berko_kg'       => $berkoKg,
         ];
     }

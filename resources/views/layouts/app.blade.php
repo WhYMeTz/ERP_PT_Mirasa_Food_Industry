@@ -1172,6 +1172,7 @@
                                     'keuangan.buku_besar.*',
                                     'keuangan.coa.*',
                                     'master.kategori_pengeluaran.*',
+                                    'master.kategori_penerimaan.*',
                                     'keuangan.laporan.index',
                                     'keuangan.laporan.laba_rugi',
                                     'keuangan.laporan.neraca',
@@ -1246,6 +1247,16 @@
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Kategori Kas Keluar</span>
+                                                    </a>
+                                                </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessKategoriPenerimaan())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('master.kategori_penerimaan.index') }}" class="sb-tree-item {{ request()->routeIs('master.kategori_penerimaan.*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Kategori Kas Masuk</span>
                                                     </a>
                                                 </li>
                                             @endif

@@ -961,6 +961,44 @@ class User extends Authenticatable
             || $this->canDo('keuangan_manage');
     }
 
+    public function canAccessKategoriPenerimaan(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->isFinance()
+            || $this->canAccessTransaksiKeuangan()
+            || $this->canAccessAkuntansi()
+            || $this->hasRole(['ADMIN', 'DIREKTUR', 'MANAJER', 'FINANCE', 'KEUANGAN', 'KASIR'])
+            || $this->canDo('master_kategori_penerimaan_view')
+            || $this->canDo('keuangan_view');
+    }
+
+    public function canCreateMasterKategoriPenerimaan(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->isFinance()
+            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
+            || $this->canDo('master_kategori_penerimaan_create')
+            || $this->canDo('keuangan_manage');
+    }
+
+    public function canEditMasterKategoriPenerimaan(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->isFinance()
+            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
+            || $this->canDo('master_kategori_penerimaan_edit')
+            || $this->canDo('keuangan_manage');
+    }
+
+    public function canDeleteMasterKategoriPenerimaan(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->isFinance()
+            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
+            || $this->canDo('master_kategori_penerimaan_delete')
+            || $this->canDo('keuangan_manage');
+    }
+
     public function canAccessJenis(): bool
     {
         return $this->isSuperAdmin() || $this->canDo('master_jenis_view') || $this->canDo('master_jenis_create') || $this->canDo('master_barang_manage');

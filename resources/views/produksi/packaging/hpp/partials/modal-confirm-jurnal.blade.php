@@ -10,6 +10,10 @@
         </div>
 
         <div class="hpp-modal-body">
+            <div id="modalFgDocTabsWrap" class="hpp-modal-doc-tabs-wrap" style="display: none;">
+                <div id="modalFgDocTabs" class="hpp-modal-doc-tabs" role="tablist" aria-label="Pilih Dokumen Pengemasan"></div>
+            </div>
+
             <div class="hpp-modal-summary">
                 <div class="hpp-modal-summary-item">
                     <span class="hpp-modal-summary-label">No. Dokumen Kemas</span>
@@ -65,7 +69,7 @@
 
             <div id="modalFgNotesBox" class="hpp-modal-notes">
                 <ul id="modalFgNotesList">
-                    <li>Jurnal HPP_FG akan diterbitkan otomatis untuk mencatat kapitalisasi persediaan Barang Jadi (FG).</li>
+                    <li>1 Jurnal HPP_FG terpisah akan diterbitkan otomatis untuk setiap dokumen pengemasan.</li>
                 </ul>
             </div>
         </div>

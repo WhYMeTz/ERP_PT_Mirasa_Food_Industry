@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-restore-initial.css') }}?v={{ filemtime(public_path('css/produksi/produksi-restore-initial.css')) }}">
 @endpush
 
 @section('content')
@@ -1096,9 +1097,45 @@
                         </span>
                     @endif
                 </div>
-                <span style="font-size: 0.775rem; color: #64748b; font-weight: 500;">
-                    Catatan audit revisi nilai kalkulasi biaya produksi harian
-                </span>
+                <div class="audit-pane-header-actions">
+                    <span class="audit-pane-header-hint">
+                        Catatan audit revisi nilai kalkulasi biaya produksi harian
+                    </span>
+                    @if($visibleAdjCount > 0 && Auth::user()?->canCreateProduksi())
+                        @php
+                            $canRestoreHpp = !empty($restoreInitialInfo['can_restore']);
+                            $restoreEntCd = \App\Models\MasterData\MstGudang::resolveRecordFilterCode($produksi->lokasi_pabrik, $produksi->gudang);
+                            $restoreMetaStr = implode(' • ', array_filter([
+                                $restoreEntCd,
+                                $produksi->produksi_tgl ? Carbon\Carbon::parse($produksi->produksi_tgl)->format('d/m/Y') : '',
+                                $produksi->shift_cd ? 'Shift ' . $produksi->shift_cd : '',
+                            ]));
+                            $restoreCurrBiaya = 'Rp ' . number_format((float) ($restoreInitialInfo['current_total_biaya'] ?? $produksi->total_biaya_produksi), 0, ',', '.');
+                            $restoreBaseBiaya = 'Rp ' . number_format((float) ($restoreInitialInfo['baseline_total_biaya'] ?? 0), 0, ',', '.');
+                            $restoreCurrHpp = 'Rp ' . number_format((float) ($restoreInitialInfo['current_hpp_per_kg'] ?? $produksi->hpp_per_kg), 2, ',', '.');
+                            $restoreBaseHpp = 'Rp ' . number_format((float) ($restoreInitialInfo['baseline_hpp_per_kg'] ?? 0), 2, ',', '.');
+                        @endphp
+                        @if($canRestoreHpp)
+                            <button type="button"
+                                    class="btn-audit-restore no-print"
+                                    data-restore-initial-trigger
+                                    data-restore-url="{{ route('produksi.hpp.restore-initial', $produksi->produksi_id) }}"
+                                    data-spk-no="{{ $produksi->produksi_no }}"
+                                    data-spk-meta="{{ $restoreMetaStr }}"
+                                    data-current-biaya="{{ $restoreCurrBiaya }}"
+                                    data-baseline-biaya="{{ $restoreBaseBiaya }}"
+                                    data-current-hpp="{{ $restoreCurrHpp }}"
+                                    data-baseline-hpp="{{ $restoreBaseHpp }}"
+                                    data-return-tab="audit"
+                                    title="Kembalikan komponen biaya, HPP WIP, Stok Batch, dan Jurnal Umum ke data awal">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                <span>Kembalikan ke Data Awal</span>
+                            </button>
+                        @else
+                            <span class="badge-restore-initial-done no-print">Kondisi Sesuai Data Awal</span>
+                        @endif
+                    @endif
+                </div>
             </div>
 
             <div style="overflow-x: auto;">
@@ -1294,6 +1331,9 @@
 </div>
 
 @include('produksi.partials.modal-assign-batch')
+@if(Auth::user()?->canCreateProduksi())
+    @include('produksi.partials.modal-restore-initial')
+@endif
 @endsection
 
 @push('scripts')
@@ -1306,5 +1346,8 @@
         };
     </script>
     <script src="{{ asset('js/produksi/produksi-show.js') }}?v={{ filemtime(public_path('js/produksi/produksi-show.js')) }}"></script>
+    @if(Auth::user()?->canCreateProduksi())
+        <script src="{{ asset('js/produksi/produksi-restore-initial.js') }}?v={{ filemtime(public_path('js/produksi/produksi-restore-initial.js')) }}"></script>
+    @endif
 @endpush
 

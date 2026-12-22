@@ -4,6 +4,7 @@ namespace App\Services\Produksi;
 
 use App\Models\Gudang\DatStokBatch;
 use App\Models\Gudang\DatStokLedger;
+use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\Produksi\DatPackagingAdjustmentLog;
@@ -3029,9 +3030,9 @@ class PackagingService
     /**
      * Menyimpan dan memfinalkan hasil kalkulasi HPP Pengemasan oleh Costing / Keuangan.
      */
-    public function storePackagingHppCalculation(int $packId, array $data, ?string $userName = null): DatPackagingHdr
+    public function storePackagingHppCalculation(int $packId, array $data, ?string $userName = null, bool $syncJournal = true): DatPackagingHdr
     {
-        return DB::transaction(function () use ($packId, $data, $userName) {
+        return DB::transaction(function () use ($packId, $data, $userName, $syncJournal) {
             $header = DatPackagingHdr::with(['details', 'barangJadi', 'produksi'])->findOrFail($packId);
 
             if ($header->status_cd === 'VOID') {
@@ -3200,49 +3201,64 @@ class PackagingService
             }
 
             // 7. Terbitkan Jurnal Umum Otomatis untuk Biaya Pengemasan & HPP FG
-            $this->syncJournalHppFg($header, $user);
+            if ($syncJournal) {
+                $this->syncJournalHppFg($header, $user);
+            }
 
             return $header;
         });
     }
 
     /**
-     * Terbitkan atau sinkronkan Jurnal Umum Otomatis saat HPP Pengemasan / FG difinalisasi / disesuaikan.
-     * Format Keterangan seragam:
-     * "Biaya Pengemasan & HPP FG ({tgl}) - {barang_jadi} ({hasil_karton} karton / {hasil_pcs} pcs)"
+     * Terbitkan atau sinkronkan 1 Jurnal Umum Otomatis (HPP_FG) khusus untuk 1 dokumen pengemasan.
      */
-    public function syncJournalHppFg(DatPackagingHdr $header, ?string $userId = null): ?\App\Models\Keuangan\DatJurnalHdr
+    public function syncJournalHppFg(DatPackagingHdr $header, ?string $userId = null): ?DatJurnalHdr
     {
-        $totalBiaya = (float) $header->total_biaya_produksi;
-        $biayaWip = (float) $header->total_biaya_wip;
-        $biayaKemasan = (float) $header->total_biaya_kemasan;
-        $biayaTk = (float) $header->total_biaya_tenaga_kerja;
-        $biayaLain = (float) ($header->total_biaya_lain ?? 0);
+        $userObj = Auth::user();
+        $tglStr = $header->pack_tgl ? Carbon::parse($header->pack_tgl)->toDateString() : date('Y-m-d');
+        $entityCd = MstGudang::resolvePackagingEntityCode($header);
 
-        if ($totalBiaya <= 0) {
+        $oldJurnalId = $header->jurnal_id;
+        if (!empty($oldJurnalId)) {
+            $oldJurnal = DatJurnalHdr::where('jurnal_id', $oldJurnalId)
+                ->where('deleted_st', false)
+                ->first();
+
+            if ($oldJurnal && !empty($oldJurnal->ref_no)) {
+                $usedByOtherDoc = DatPackagingHdr::where('jurnal_id', $oldJurnalId)
+                    ->where('pack_id', '!=', $header->pack_id)
+                    ->where('deleted_st', false)
+                    ->exists();
+
+                if (!$usedByOtherDoc) {
+                    $this->jurnalService->batalkanJurnal((string) $oldJurnal->ref_no, $userObj);
+                }
+            }
+        }
+
+        if (!empty($header->pack_no)) {
+            $this->jurnalService->batalkanJurnal((string) $header->pack_no, $userObj);
+        }
+
+        $biayaWip = round((float) $header->total_biaya_wip, 2);
+        $biayaKemasan = round((float) $header->total_biaya_kemasan, 2);
+        $biayaTk = round((float) $header->total_biaya_tenaga_kerja, 2);
+        $biayaLain = round((float) $header->total_biaya_lain, 2);
+        $grandTotal = round($biayaWip + $biayaKemasan + $biayaTk + $biayaLain, 2);
+
+        if ($grandTotal <= 0) {
+            if ($header->jurnal_id !== null) {
+                $header->update(['jurnal_id' => null]);
+            }
             return null;
         }
 
-        $userObj = Auth::user();
-
-        // Batalkan jurnal lama jika sebelumnya sudah pernah diterbitkan (koreksi/re-kalkulasi)
-        if ($header->jurnal_id) {
-            $this->jurnalService->batalkanJurnal($header->pack_no, $userObj);
-            $header->jurnal_id = null;
-        }
-
-        // Ambil konfigurasi akun dari Pengaturan Pemetaan Jurnal Otomatis
-        $akunFg = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_FG', '1151');
-        $akunWip = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_WIP', '1151');
-        $akunKemasan = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_KEMASAN', '1150');
-        $akunTk = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_TENAGA_KERJA', '2102');
-        $akunOverhead = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_OVERHEAD', '2100');
-
-        $tglFormat = $header->pack_tgl ? Carbon::parse($header->pack_tgl)->format('d/m/Y') : date('d/m/Y');
+        $header->loadMissing(['barangJadi']);
         $barangJadiNm = $header->barangJadi?->barang_nm ?? 'Barang Jadi (FG)';
-        $hasilKartonStr = number_format((float)($header->hasil_karton_qty ?? 0), 0, ',', '.');
-        $hasilPcsStr = number_format((float)($header->hasil_pcs_qty ?? 0), 0, ',', '.');
-        $batchNo = $header->batch_no ?? '-';
+        $tglFormat = Carbon::parse($tglStr)->format('d/m/Y');
+        $hasilKartonStr = number_format((float) $header->hasil_karton_qty, 0, ',', '.');
+        $hasilPcsStr = number_format((float) $header->hasil_pcs_qty, 0, ',', '.');
+        $packNo = (string) ($header->pack_no ?: ('PCK-' . $header->pack_id));
 
         $keteranganJurnal = $this->pengaturanJurnalService->renderTemplate(
             'HPP_FG_TEMPLATE_KET',
@@ -3252,40 +3268,46 @@ class PackagingService
                 'barang_jadi'  => $barangJadiNm,
                 'hasil_karton' => $hasilKartonStr,
                 'hasil_pcs'    => $hasilPcsStr,
-                'batch_no'     => $batchNo,
-                'no_pack'      => (string) ($header->pack_no ?? '-'),
-                'no_spk'       => (string) ($header->pack_no ?? '-'),
+                'batch_no'     => (string) ($header->batch_no ?: '-'),
+                'no_pack'      => $packNo,
+                'no_spk'       => $packNo,
+                'entitas'      => $entityCd,
+                'jml_dok'      => '1',
             ]
         );
 
-        $entries = [];
+        $akunFg = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_FG', '1151');
+        $akunWip = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_WIP', '1151');
+        $akunKemasan = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_KEMASAN', '1150');
+        $akunTk = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_TENAGA_KERJA', '2102');
+        $akunOverhead = $this->pengaturanJurnalService->getCoaKode('HPP_FG_AKUN_OVERHEAD', '2100');
 
         $entriesMap = [
-            'HPP_FG_AKUN_FG'            => [
+            'HPP_FG_AKUN_FG' => [
                 'kode_akun'  => $akunFg,
-                'debet'      => $totalBiaya,
+                'debet'      => $grandTotal,
                 'kredit'     => 0,
                 'keterangan' => $keteranganJurnal,
             ],
-            'HPP_FG_AKUN_WIP'           => ($biayaWip > 0) ? [
+            'HPP_FG_AKUN_WIP' => ($biayaWip > 0) ? [
                 'kode_akun'  => $akunWip,
                 'debet'      => 0,
                 'kredit'     => $biayaWip,
                 'keterangan' => $keteranganJurnal,
             ] : null,
-            'HPP_FG_AKUN_KEMASAN'       => ($biayaKemasan > 0) ? [
+            'HPP_FG_AKUN_KEMASAN' => ($biayaKemasan > 0) ? [
                 'kode_akun'  => $akunKemasan,
                 'debet'      => 0,
                 'kredit'     => $biayaKemasan,
                 'keterangan' => $keteranganJurnal,
             ] : null,
-            'HPP_FG_AKUN_TENAGA_KERJA'  => ($biayaTk > 0) ? [
+            'HPP_FG_AKUN_TENAGA_KERJA' => ($biayaTk > 0) ? [
                 'kode_akun'  => $akunTk,
                 'debet'      => 0,
                 'kredit'     => $biayaTk,
                 'keterangan' => $keteranganJurnal,
             ] : null,
-            'HPP_FG_AKUN_OVERHEAD'      => ($biayaLain > 0) ? [
+            'HPP_FG_AKUN_OVERHEAD' => ($biayaLain > 0) ? [
                 'kode_akun'  => $akunOverhead,
                 'debet'      => 0,
                 'kredit'     => $biayaLain,
@@ -3294,13 +3316,12 @@ class PackagingService
         ];
 
         $entries = $this->pengaturanJurnalService->orderEntries('HPP_FG', $entriesMap);
-
-        $tglJurnal = $header->pack_tgl ? Carbon::parse($header->pack_tgl)->format('Y-m-d') : date('Y-m-d');
+        $refNo = substr($packNo, 0, 50);
 
         $jurnal = $this->jurnalService->catatJurnal(
             'HPP_FG',
-            $tglJurnal,
-            $header->pack_no,
+            $tglStr,
+            $refNo,
             $header->pack_id,
             $keteranganJurnal,
             $entries,

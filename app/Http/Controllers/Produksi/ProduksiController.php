@@ -12,6 +12,7 @@ use App\Imports\Produksi\RekapHppImport;
 use App\Models\Gudang\DatPakaiHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\Produksi\DatKursHarian;
+use App\Models\Produksi\DatProduksiAdjustmentLog;
 use App\Models\Produksi\DatProduksiHdr;
 use App\Models\Keuangan\MstCoa;
 use App\Models\MasterData\MstBarang;
@@ -1197,7 +1198,13 @@ class ProduksiController extends Controller
             })
             ->values();
 
-        return view('produksi.hpp.show', compact('produksi', 'sameDateProductions'));
+        $allChronoAdjLogs = DatProduksiAdjustmentLog::where('produksi_id', $produksi->produksi_id)
+            ->where('deleted_st', false)
+            ->orderBy('adj_id', 'asc')
+            ->get();
+        $restoreInitialInfo = $this->produksiService->getInitialStateComparison($produksi, $allChronoAdjLogs);
+
+        return view('produksi.hpp.show', compact('produksi', 'sameDateProductions', 'restoreInitialInfo'));
     }
 
     /**
@@ -1674,12 +1681,17 @@ class ProduksiController extends Controller
                 Auth::user()?->username ?? 'SYSTEM'
             );
 
+            $msg = "Berhasil menyesuaikan biaya utilitas untuk {$result['count']} catatan produksi pada periode tersebut!";
+            if (($result['synced_journals'] ?? 0) > 0) {
+                $msg .= " ({$result['synced_journals']} jurnal harian HPP WIP ikut disinkronkan).";
+            }
+
             $targetRoute = $request->input('redirect_to') === 'adjust' ? 'produksi.adjust-utilitas' : 'produksi.rekap';
             return redirect()->route($targetRoute, [
                 'mode'  => 'harian',
                 'tahun' => $request->input('tahun'),
                 'bulan' => $request->input('bulan'),
-            ])->with('success', "Berhasil menyesuaikan biaya utilitas untuk {$result['count']} catatan produksi pada periode tersebut!");
+            ])->with('success', $msg);
         } catch (Exception $e) {
             return redirect()->back()->with('error', 'Gagal menyesuaikan utilitas: ' . $e->getMessage());
         }
@@ -1694,7 +1706,8 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
-        $activeTab = $request->input('tab', 'rangkuman');
+        $rawTab = strtolower(trim((string) $request->input('tab', 'rangkuman')));
+        $activeTab = in_array($rawTab, ['rangkuman', 'riwayat'], true) ? $rawTab : 'rangkuman';
         $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
         $rawPabrikReq = strtoupper(trim((string) $request->input('pabrik', 'ALL')));
         $pabrikFilter = ($rawPabrikReq === '' || $rawPabrikReq === 'ALL')
@@ -1742,12 +1755,94 @@ class ProduksiController extends Controller
             $entitasOptions[$idx]['day_count'] = (int) ($entityDayCounts[$entOpt['code']] ?? 0);
         }
 
+        // Ambil riwayat penyesuaian gas & utilitas untuk periode dan entitas terpilih
+        $gasAdjustmentLogs = DatProduksiAdjustmentLog::with(['produksi.gudang', 'produksi.details', 'user'])
+            ->where('deleted_st', false)
+            ->whereIn('kategori_komponen', ['ENERGI', 'OVERHEAD', 'MULTI'])
+            ->whereHas('produksi', function ($q) use ($year, $month) {
+                $q->where('deleted_st', false)
+                    ->whereYear('produksi_tgl', $year)
+                    ->whereMonth('produksi_tgl', $month);
+            })
+            ->orderByDesc('adj_tgl')
+            ->orderByDesc('adj_id')
+            ->get();
+
+        if ($pabrikFilter !== 'ALL') {
+            $targetEntity = MstGudang::normalizeFilterCode($pabrikFilter);
+            $gasAdjustmentLogs = $gasAdjustmentLogs->filter(function ($log) use ($targetEntity) {
+                if (!$log->produksi) {
+                    return false;
+                }
+                return MstGudang::resolveRecordFilterCode($log->produksi->lokasi_pabrik, $log->produksi->gudang) === $targetEntity;
+            })->values();
+        }
+
+        // Hitung nomor urut kronologis (Penyesuaian ke-N) per dokumen SPK
+        $spkChronoCounters = [];
+        $spkSequenceMap = [];
+        $chronoSorted = $gasAdjustmentLogs->sort(function ($a, $b) {
+            $dateA = $a->adj_tgl ? $a->adj_tgl->format('Y-m-d') : '';
+            $dateB = $b->adj_tgl ? $b->adj_tgl->format('Y-m-d') : '';
+            return [$dateA, (int) $a->adj_id] <=> [$dateB, (int) $b->adj_id];
+        });
+        foreach ($chronoSorted as $chronoLog) {
+            $pid = (int) $chronoLog->produksi_id;
+            $spkChronoCounters[$pid] = ($spkChronoCounters[$pid] ?? 0) + 1;
+            $spkSequenceMap[(int) $chronoLog->adj_id] = $spkChronoCounters[$pid];
+        }
+
+        // Bandingkan kondisi tiap SPK terhadap baseline V0 agar tombol rollback hanya muncul bila masih ada perubahan.
+        $allSpkIds = $gasAdjustmentLogs->pluck('produksi_id')->filter()->unique()->values()->all();
+        $allLogsBySpk = !empty($allSpkIds)
+            ? DatProduksiAdjustmentLog::whereIn('produksi_id', $allSpkIds)
+                ->where('deleted_st', false)
+                ->orderBy('adj_id', 'asc')
+                ->get()
+                ->groupBy('produksi_id')
+            : collect();
+
+        $spkRestoreInfoMap = [];
+        foreach ($gasAdjustmentLogs as $log) {
+            $pid = (int) $log->produksi_id;
+            if ($pid <= 0 || isset($spkRestoreInfoMap[$pid]) || !$log->produksi) {
+                continue;
+            }
+            $spkRestoreInfoMap[$pid] = $this->produksiService->getInitialStateComparison(
+                $log->produksi,
+                $allLogsBySpk->get($pid, collect())
+            );
+        }
+
+        $gasAdjustmentLogs->each(function ($log) use ($spkSequenceMap, $spkChronoCounters, $spkRestoreInfoMap) {
+            $pid = (int) $log->produksi_id;
+            $seq = $spkSequenceMap[(int) $log->adj_id] ?? 1;
+            $total = $spkChronoCounters[$pid] ?? 1;
+            $restoreInfo = $spkRestoreInfoMap[$pid] ?? null;
+
+            $log->setAttribute('spk_adj_seq', $seq);
+            $log->setAttribute('spk_adj_total', $total);
+            $log->setAttribute('is_latest_for_spk', $seq === $total);
+            $log->setAttribute('can_restore_initial', ($seq === $total) && (bool) ($restoreInfo['can_restore'] ?? false));
+            $log->setAttribute('baseline_total_biaya', (float) ($restoreInfo['baseline_total_biaya'] ?? 0));
+            $log->setAttribute('baseline_hpp_per_kg', (float) ($restoreInfo['baseline_hpp_per_kg'] ?? 0));
+            $log->setAttribute(
+                'entity_cd',
+                $log->produksi
+                    ? MstGudang::resolveRecordFilterCode($log->produksi->lokasi_pabrik, $log->produksi->gudang)
+                    : 'MFI'
+            );
+        });
+
+        $gasAdjustmentCount = $gasAdjustmentLogs->count();
+
         return view('produksi.cng.monitoring', compact(
             'year', 'month', 'activeTab', 'entitasOptions', 'pabrikFilter', 'report', 'prodDays', 'monthsList',
             'totalMmbtu', 'totalNm3', 'totalNilaiRp', 'totalWipKg', 'workDaysCount',
             'countTotalHari', 'countBaratHari', 'countTimurHari',
             'ratioMmbtuPerTonWip', 'avgMmbtuPerDay', 'avgNm3PerDay', 'avgNilaiPerDay',
-            'defaultCngTarifUsd', 'tarifCngDefault', 'energiRates', 'fohRates', 'allTarif'
+            'defaultCngTarifUsd', 'tarifCngDefault', 'energiRates', 'fohRates', 'allTarif',
+            'gasAdjustmentLogs', 'gasAdjustmentCount'
         ));
     }
 
@@ -1813,6 +1908,9 @@ class ProduksiController extends Controller
                 $sign = $result['selisih_mmbtu'] > 0 ? '+' : '';
                 $msg .= " Selisih MMBTU: {$sign}" . number_format($result['selisih_mmbtu'], 4, ',', '.') . " MMBTU.";
             }
+            if (($result['synced_journals'] ?? 0) > 0) {
+                $msg .= " {$result['synced_journals']} jurnal harian HPP WIP ikut disinkronkan.";
+            }
 
             return redirect()->route('produksi.cng-monitoring', [
                 'tahun'  => $year,
@@ -1822,6 +1920,71 @@ class ProduksiController extends Controller
             ])->with('success', $msg);
         } catch (Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Gagal menyimpan penyesuaian gas harian: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Kembalikan satu dokumen produksi (SPK) ke data awal (V0) sebelum penyesuaian.
+     */
+    public function restoreInitial(Request $request, int $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'alasan_txt' => 'nullable|string|max:500',
+            'return_tab' => 'nullable|string|in:audit,riwayat',
+        ]);
+
+        $targetProd = DatProduksiHdr::where('produksi_id', $id)
+            ->where('deleted_st', false)
+            ->firstOrFail();
+
+        if ($request->user() && !$request->user()->canAccessLini($targetProd->lini_id, $targetProd->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengembalikan data HPP lini produksi tersebut.');
+        }
+
+        try {
+            $authUser = Auth::user();
+            $username = $authUser?->username ?? ($authUser?->name ?? 'SYSTEM');
+            $reason = (string) ($validated['alasan_txt'] ?? '');
+
+            $result = $this->produksiService->restoreProductionToInitialState(
+                $id,
+                $reason,
+                $username,
+                $authUser
+            );
+
+            $msg = "Data SPK {$result['produksi_no']} berhasil dikembalikan ke data awal (Berita Acara: {$result['adj_no']}).";
+            if (!empty($result['journal_synced'])) {
+                $jurnalLabel = !empty($result['jurnal_no']) ? " ({$result['jurnal_no']})" : '';
+                $msg .= " Jurnal Umum HPP WIP{$jurnalLabel} ikut disinkronkan ke nominal awal.";
+            }
+
+            $returnTab = $validated['return_tab'] ?? null;
+            if ($returnTab === 'audit') {
+                return redirect()->route('produksi.hpp.show', $id)
+                    ->withFragment('audit')
+                    ->with('success', $msg);
+            }
+
+            if ($returnTab === 'riwayat') {
+                $prevUrl = url()->previous();
+                if (str_contains($prevUrl, '/produksi/cng-monitoring')) {
+                    $parsed = parse_url($prevUrl);
+                    parse_str($parsed['query'] ?? '', $queryParams);
+                    $queryParams['tab'] = 'riwayat';
+                    $targetUrl = ($parsed['path'] ?? route('produksi.cng-monitoring', [], false))
+                        . '?' . http_build_query($queryParams);
+
+                    return redirect($targetUrl)->with('success', $msg);
+                }
+
+                return redirect()->route('produksi.cng-monitoring', ['tab' => 'riwayat'])
+                    ->with('success', $msg);
+            }
+
+            return redirect()->back()->with('success', $msg);
+        } catch (Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'Gagal mengembalikan data awal: ' . $e->getMessage());
         }
     }
 

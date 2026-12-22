@@ -119,6 +119,7 @@
                                     data-contact="{{ $cust->kontak_no }}"
                                     data-address="{{ $cust->alamat_txt }}"
                                     data-klasifikasi="{{ $cust->klasifikasi }}"
+                                    data-harga-tier="{{ $cust->resolveHargaTier() }}"
                                     data-wilayah="{{ $cust->wilayah }}"
                                     data-kode-pelanggan="{{ $cust->kode_pelanggan }}"
                                     data-top="{{ $cust->top_txt }}"

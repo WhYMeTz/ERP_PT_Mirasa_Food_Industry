@@ -508,42 +508,22 @@ function syncProductOptionsForCustomer(klasifikasi) {
     });
 }
 
-// Resolusi Harga Jual Berdasarkan Tier Pelanggan (Contract Price List)
+// Resolusi Harga Jual Berdasarkan Kolom harga_tier_cd di Master Customer (Single Source of Truth)
 function resolveProductTierPrice(b, custOption) {
     if (!b) return 0;
     if (!custOption) return parseFloat(b.harga_jual || b.harga_beli_standar || 0);
 
-    const custId = custOption.value;
-    const custNm = (custOption.text || '').toUpperCase();
-    const custCd = (custOption.getAttribute('data-code') || '').toUpperCase();
-    const klasifikasi = (custOption.getAttribute('data-klasifikasi') || '').toUpperCase();
+    const tier = (custOption.getAttribute('data-harga-tier') || 'UMUM').toUpperCase();
+    const tierColumnMap = {
+        ALFAMIDI: 'harga_jual_alfamidi',
+        IDM_ALFA: 'harga_jual_idm_alfa',
+        IFM_CKL:  'harga_jual_ifm_ckl',
+        IFM_SMG:  'harga_jual_ifm_smg',
+    };
 
-    // 1. Alfamidi (PT Midi Utama Indonesia)
-    if (custId == 12 || custNm.includes('MIDI') || custCd.includes('MIDI') || klasifikasi.includes('MIDI')) {
-        if (b.harga_jual_alfamidi && parseFloat(b.harga_jual_alfamidi) > 0) {
-            return parseFloat(b.harga_jual_alfamidi);
-        }
-    }
-
-    // 2. Indomaret & Alfamart
-    if (['IDM', 'MIDI_ALFA', 'IDM_ALFA'].includes(klasifikasi) ||
-        custNm.includes('INDOMARET') || custNm.includes('ALFAMART') || custNm.includes('ALFARIA') ||
-        custCd.includes('IDM') || custCd.includes('ALFA')) {
-        if (b.harga_jual_idm_alfa && parseFloat(b.harga_jual_idm_alfa) > 0) {
-            return parseFloat(b.harga_jual_idm_alfa);
-        }
-    }
-
-    // 3. Indofood (IFM)
-    if (klasifikasi === 'IFM' || custNm.includes('INDOFOOD')) {
-        if (custId == 4 || custNm.includes('CIKOKOL') || custNm.includes('CIKUPA') || custCd.includes('CKL')) {
-            if (b.harga_jual_ifm_ckl && parseFloat(b.harga_jual_ifm_ckl) > 0) {
-                return parseFloat(b.harga_jual_ifm_ckl);
-            }
-        }
-        if (b.harga_jual_ifm_smg && parseFloat(b.harga_jual_ifm_smg) > 0) {
-            return parseFloat(b.harga_jual_ifm_smg);
-        }
+    const col = tierColumnMap[tier];
+    if (col && b[col] && parseFloat(b[col]) > 0) {
+        return parseFloat(b[col]);
     }
 
     // Default umum / agen

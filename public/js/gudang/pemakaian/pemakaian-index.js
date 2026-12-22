@@ -4,6 +4,21 @@
  * =========================================================================
  */
 
+function resolveGradeMeta(gradeCd) {
+    const g = String(gradeCd || '').trim().toUpperCase();
+    if (!g || ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(g)) {
+        return { code: 'NON-GRADE', label: 'Non-Grade', tone: 'none' };
+    }
+    if (g === 'RILIS' || g === 'KW1' || g === 'KW 1') return { code: 'RILIS', label: 'Rilis', tone: 'a' };
+    if (g === 'KW2' || g === 'KW 2') return { code: 'KW2', label: 'KW 2', tone: 'b' };
+    if (g === 'HOLD') return { code: 'HOLD', label: 'Hold QC', tone: 'b' };
+    if (g === 'AFKIR' || g === 'REJECT' || g === 'R') return { code: g, label: 'Afkir', tone: 'reject' };
+    if (g === 'RETUR') return { code: 'RETUR', label: 'Retur', tone: 'b' };
+    if (g === 'A') return { code: 'A', label: 'Grade A', tone: 'a' };
+    if (g === 'B') return { code: 'B', label: 'Grade B', tone: 'b' };
+    return { code: g, label: g, tone: 'a' };
+}
+
 // Toggle expandable item row tanpa reload halaman
 function togglePakaiRow(rowId, btn) {
     const row = document.getElementById(rowId);
@@ -317,7 +332,7 @@ function renderPakaiOutputAudit(outputAudit) {
                         </td>
                         <td>
                             <div class="pk-output-batch">${esc(d.batch_no || '-')}</div>
-                            <div class="pk-output-sub">Grade ${esc(d.grade_cd || '-')}</div>
+                            <div class="pk-output-sub">${esc(resolveGradeMeta(d.grade_cd).label)}</div>
                         </td>
                         <td class="col-right">
                             <div class="pk-output-qty">${qtyKg} Kg</div>
@@ -651,12 +666,9 @@ function renderPakaiDetail(pakai) {
                     satuanNm = item.barang.satuan_dasar.satuan_nm;
                 }
 
-                const gCd = (item.grade_cd || 'A').trim().toUpperCase();
-                const dotClass = (gCd === 'A') ? 'is-a' : ((gCd === 'B') ? 'is-b' : 'is-c');
-                const gradeLabel = (gCd === 'NON-GRADE' || gCd === 'NON GRADE')
-                    ? 'Non-Grade'
-                    : (gCd.startsWith('GRADE') ? gCd : `Grade ${gCd}`);
-                const gradeBadge = `<span class="pk-grade-pill"><span class="pk-grade-dot ${dotClass}"></span><span>${gradeLabel}</span></span>`;
+                const gMeta = resolveGradeMeta(item.grade_cd);
+                const dotClass = (gMeta.tone === 'a') ? 'is-a' : ((gMeta.tone === 'b') ? 'is-b' : 'is-c');
+                const gradeBadge = `<span class="pk-grade-pill"><span class="pk-grade-dot ${dotClass}"></span><span>${esc(gMeta.label)}</span></span>`;
 
                 const kategoriNm = item.barang?.jenis_barang?.jenis_barang_nm
                     || item.barang?.jenis_barang?.jenis_barang_cd

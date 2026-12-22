@@ -205,9 +205,13 @@
                             'active_batch_count' => (int) $item->active_batch_count,
                             'status'             => $statusCat,
                             'batches'            => $item->stokBatches->map(function($b) use ($item) {
+                                $resolvedGrade = $b->grade_cd ?: $item->getDefaultGrade();
+                                $gradeBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($resolvedGrade);
                                 return [
                                     'batch_no'     => $b->batch_no,
-                                    'grade_cd'     => $b->grade_cd ?: ($item->hasGrade() ? 'A' : 'NON-GRADE'),
+                                    'grade_cd'     => $gradeBadge['code'],
+                                    'grade_label'  => $gradeBadge['label'],
+                                    'grade_tone'   => $gradeBadge['tone'],
                                     'has_grade'    => $item->hasGrade(),
                                     'gudang_nm'    => $b->gudang?->gudang_nm ?? '-',
                                     'sisa_qty'     => (float) $b->sisa_qty,
@@ -507,24 +511,8 @@
                                                         </span>
                                                     </td>
                                                     <td class="stok-nowrap" style="text-align: center;">
-                                                        @php
-                                                            $bgUpper = strtoupper(trim((string)$b->grade_cd));
-                                                            $bIsSpecial = in_array($bgUpper, ['RETUR', 'KW2', 'KW 2', 'REJECT', 'R'], true);
-                                                            $bIsNonGrade = !$bIsSpecial && (in_array($bgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE', '']) || !$item->hasGrade());
-                                                        @endphp
-                                                        @if ($bgUpper === 'RETUR')
-                                                            <span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Retur</span></span>
-                                                        @elseif (in_array($bgUpper, ['KW2', 'KW 2'], true))
-                                                            <span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>KW 2</span></span>
-                                                        @elseif ($bIsNonGrade)
-                                                            <span class="stok-pill-badge stok-pill-grade-none"><span class="dot"></span><span>Non-Grade</span></span>
-                                                        @elseif ($bgUpper === 'B')
-                                                            <span class="stok-pill-badge stok-pill-grade-b"><span class="dot"></span><span>Grade B</span></span>
-                                                        @elseif (in_array($bgUpper, ['REJECT', 'R']))
-                                                            <span class="stok-pill-badge stok-pill-grade-reject"><span class="dot"></span><span>Afkir</span></span>
-                                                        @else
-                                                            <span class="stok-pill-badge stok-pill-grade-a"><span class="dot"></span><span>Grade A</span></span>
-                                                        @endif
+                                                        @php $gBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($b->grade_cd); @endphp
+                                                        <span class="stok-pill-badge stok-pill-grade-{{ $gBadge['tone'] }}"><span class="dot"></span><span>{{ $gBadge['label'] }}</span></span>
                                                     </td>
                                                     <td>{{ $b->gudang?->gudang_nm ?? '-' }}</td>
                                                     <td class="stok-nowrap" style="color: #64748b;">{{ $b->created_at ? $b->created_at->format('d/m/Y') : '-' }}</td>

@@ -168,7 +168,7 @@
                                     <button type="button"
                                             class="btn-tree-caret"
                                             id="btn-pck-toggle-{{ $d['day'] }}"
-                                            data-expanded="true"
+                                            data-expanded="false"
                                             onclick="togglePckChildRows({{ $d['day'] }}, this)"
                                             title="Tampilkan / sembunyikan rincian per dokumen pengemasan">
                                         <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
@@ -200,8 +200,8 @@
                                 <span style="font-size: 0.62rem; font-weight: 800; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 3px;" title="{{ $d['pabrik_nm'] ?? '' }}">{{ $d['pabrik_cd'] ?? 'MFI' }}</span>
                                 @foreach($d['batch_list'] as $bNo)
                                     @if(!empty($bNo) && $bNo !== '-')
-                                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.685rem; font-weight: 700; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; line-height: 1.2;">
-                                            <svg width="9" height="9" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0284c7; flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.685rem; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1.5px 6px; border-radius: 4px; white-space: nowrap; line-height: 1.2;">
+                                            <svg width="9" height="9" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #64748b; flex-shrink: 0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                                             <span>{{ $bNo }}</span>
                                         </span>
                                     @endif
@@ -249,7 +249,7 @@
                             <div style="font-weight: 800; color: #0f172a; font-size: 0.875rem;">
                                 Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}
                             </div>
-                            <div style="font-size: 0.7rem; color: #0284c7; font-weight: 600;">
+                            <div style="font-size: 0.7rem; color: #64748b; font-weight: 500;">
                                 Akumulasi Biaya
                             </div>
                         </td>
@@ -433,7 +433,7 @@
                                         </div>
                                         <div class="mini-cost-row" style="border-top: 1px dashed #e2e8f0; padding-top: 3px; margin-top: 2px;">
                                             <span>Subtotal Biaya Kemasan:</span>
-                                            <strong style="color: #0284c7;">Rp {{ number_format($d['total_biaya_kemasan'], 0, ',', '.') }}</strong>
+                                            <strong style="color: #0f172a;">Rp {{ number_format($d['total_biaya_kemasan'], 0, ',', '.') }}</strong>
                                         </div>
                                     </div>
                                 </div>
@@ -444,20 +444,20 @@
                                         <div class="mini-cost-title">
                                             <span>3. Reject &amp; Biaya Kemas</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;">Reject &amp; Upah</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;">Reject &amp; Upah</span>
                                     </div>
                                     <div class="mini-cost-list">
                                         <div class="mini-cost-row">
                                             <span>Kerusakan Plastik:</span>
-                                            <strong style="color: #991b1b;">{{ number_format($d['kerusakan_plastik_qty'], 1, ',', '.') }} gr (Rp {{ number_format($d['kerusakan_plastik_nilai'], 0, ',', '.') }})</strong>
+                                            <strong style="color: #0f172a;">{{ number_format($d['kerusakan_plastik_qty'], 1, ',', '.') }} gr (Rp {{ number_format($d['kerusakan_plastik_nilai'], 0, ',', '.') }})</strong>
                                         </div>
                                         <div class="mini-cost-row">
                                             <span>Kerusakan Karton:</span>
-                                            <strong style="color: #9f1239;">{{ number_format($d['kerusakan_karton_qty'], 0, ',', '.') }} pcs (Rp {{ number_format($d['kerusakan_karton_nilai'], 0, ',', '.') }})</strong>
+                                            <strong style="color: #0f172a;">{{ number_format($d['kerusakan_karton_qty'], 0, ',', '.') }} pcs (Rp {{ number_format($d['kerusakan_karton_nilai'], 0, ',', '.') }})</strong>
                                         </div>
                                         <div class="mini-cost-row">
                                             <span>Upah Operator Packing:</span>
-                                            <strong style="color: #b45309;">Rp {{ number_format($d['total_biaya_tenaga_kerja'], 0, ',', '.') }}</strong>
+                                            <strong style="color: #0f172a;">Rp {{ number_format($d['total_biaya_tenaga_kerja'], 0, ',', '.') }}</strong>
                                         </div>
                                         <div class="mini-cost-row">
                                             <span>Biaya Overhead/Lain:</span>
@@ -471,38 +471,38 @@
                                 </div>
 
                                 {{-- KOMPARTEMEN 4: REKAPITULASI OUTPUT & HPP UNIT --}}
-                                <div class="mini-cost-card" style="background: #fafaf9; border-color: #d6d3d1;">
+                                <div class="mini-cost-card" style="background: #f8fafc; border-color: #e2e8f0;">
                                     <div class="mini-cost-header">
                                         <div class="mini-cost-title">
                                             <span>4. Rekapitulasi Output &amp; HPP</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0;">Finish Good (FG)</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;">Finish Good (FG)</span>
                                     </div>
                                     <div class="mini-cost-list">
                                         @if($d['hasil_ping_ping'] > 0)
                                             <div class="mini-cost-row">
                                                 <span>Hasil Ping-Ping (XX):</span>
-                                                <strong style="color: #6b21a8;">{{ number_format($d['hasil_ping_ping'], 0, ',', '.') }} Pcs</strong>
+                                                <strong style="color: #0f172a;">{{ number_format($d['hasil_ping_ping'], 0, ',', '.') }} Pcs</strong>
                                             </div>
                                         @endif
 
                                         @if($d['hasil_maksi'] > 0)
                                             <div class="mini-cost-row">
                                                 <span>Hasil Maksi (MX):</span>
-                                                <strong style="color: #6b21a8;">{{ number_format($d['hasil_maksi'], 0, ',', '.') }} Pcs</strong>
+                                                <strong style="color: #0f172a;">{{ number_format($d['hasil_maksi'], 0, ',', '.') }} Pcs</strong>
                                             </div>
                                         @endif
 
                                         @if($d['hasil_ping_ping'] == 0 && $d['hasil_maksi'] == 0 && $d['hasil_jumlah'] > 0)
                                             <div class="mini-cost-row">
                                                 <span>Hasil Output Jadi:</span>
-                                                <strong style="color: #6b21a8;">{{ number_format($d['hasil_jumlah'], 0, ',', '.') }} Pcs</strong>
+                                                <strong style="color: #0f172a;">{{ number_format($d['hasil_jumlah'], 0, ',', '.') }} Pcs</strong>
                                             </div>
                                         @endif
 
                                         <div class="mini-cost-row">
                                             <span>Total Output Jadi:</span>
-                                            <strong style="color: #059669;">{{ number_format($d['hasil_jumlah'], 0, ',', '.') }} Pcs ({{ number_format($d['hasil_karton'], 0, ',', '.') }} Karton)</strong>
+                                            <strong style="color: #0f172a;">{{ number_format($d['hasil_jumlah'], 0, ',', '.') }} Pcs ({{ number_format($d['hasil_karton'], 0, ',', '.') }} Karton)</strong>
                                         </div>
                                         <div class="mini-cost-row">
                                             <span>Gramasi Bersih:</span>
@@ -510,11 +510,11 @@
                                         </div>
                                         <div class="mini-cost-row">
                                             <span>Total Biaya Pengemasan:</span>
-                                            <strong style="font-size: 0.875rem; color: #713f12; background: #fef9c3; padding: 1px 4px; border-radius: 3px;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
+                                            <strong style="font-size: 0.875rem; color: #0f172a;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
                                         </div>
                                         <div class="mini-cost-row" style="border-top: 1.5px dashed #cbd5e1; padding-top: 4px; margin-top: 4px;">
-                                            <span style="font-weight: 800; color: #059669;">HPP Riil per Pcs:</span>
-                                            <strong style="font-family: monospace; font-size: 0.95rem; color: #059669;">Rp {{ number_format($d['hpp_per_unit'], 0, ',', '.') }}</strong>
+                                            <span style="font-weight: 800; color: #0f172a;">HPP Riil per Pcs:</span>
+                                            <strong style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">Rp {{ number_format($d['hpp_per_unit'], 0, ',', '.') }}</strong>
                                         </div>
                                         <div class="mini-cost-row">
                                             <span style="font-weight: 700; color: #64748b; font-size: 0.72rem;">Setara per Karton:</span>
@@ -675,7 +675,7 @@
                                             {{ $pck->pack_no }}
                                         </a>
                                         @if(!empty($pck->batch_no))
-                                            <span style="font-size: 0.66rem; font-family: monospace; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 0 4px; border-radius: 3px;">{{ $pck->batch_no }}</span>
+                                            <span style="font-size: 0.66rem; font-family: monospace; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 0 4px; border-radius: 3px;">{{ $pck->batch_no }}</span>
                                         @endif
                                     </div>
                                 </td>
@@ -840,10 +840,10 @@
                         <td style="text-align: right; color: #0f172a; font-size: 0.95rem;">
                             Rp {{ number_format($tot['total_biaya_produksi'], 0, ',', '.') }}
                         </td>
-                        <td style="text-align: center; color: #059669; font-size: 0.9rem;">
+                        <td style="text-align: center; color: #0f172a; font-size: 0.9rem;">
                             {{ number_format($tot['total_karton'], 0, ',', '.') }} Ktn
                         </td>
-                        <td style="text-align: right; font-family: monospace; font-size: 0.95rem; color: #059669;">
+                        <td style="text-align: right; font-family: monospace; font-size: 0.95rem; color: #0f172a;">
                             Rp {{ number_format($tot['rata_hpp_karton'], 0, ',', '.') }}
                         </td>
                         <td colspan="2" style="text-align: center; font-size: 0.75rem; color: #64748b;">
@@ -904,7 +904,7 @@
             const day = tr.getAttribute('data-parent-day');
             const st = tr.getAttribute('data-hpp-state');
             const toggleBtn = document.getElementById('btn-pck-toggle-' + day);
-            const isExpanded = toggleBtn ? (toggleBtn.getAttribute('data-expanded') === 'true') : true;
+            const isExpanded = toggleBtn ? (toggleBtn.getAttribute('data-expanded') === 'true') : false;
             const statusMatches = (validStatus === 'all') || (st === validStatus);
             tr.style.display = (statusMatches && isExpanded) ? '' : 'none';
         });

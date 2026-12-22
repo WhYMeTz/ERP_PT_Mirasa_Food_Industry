@@ -923,6 +923,79 @@
         });
     }
 
+    function escapeHtmlGrade(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function resolveGradeMeta(gradeCd, gradeLabel, gradeTone) {
+        if (gradeLabel && gradeTone) {
+            const safeTone = ['a', 'b', 'reject', 'none'].includes(String(gradeTone)) ? String(gradeTone) : 'a';
+            const rawCode = String(gradeCd || '').trim().toUpperCase();
+            return { code: rawCode || 'NON-GRADE', label: String(gradeLabel), tone: safeTone };
+        }
+        const g = String(gradeCd || '').trim().toUpperCase();
+        if (!g || ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(g)) {
+            return { code: 'NON-GRADE', label: 'Non-Grade', tone: 'none' };
+        }
+        if (g === 'RILIS' || g === 'KW1' || g === 'KW 1') return { code: 'RILIS', label: 'Rilis', tone: 'a' };
+        if (g === 'KW2' || g === 'KW 2') return { code: 'KW2', label: 'KW 2', tone: 'b' };
+        if (g === 'HOLD') return { code: 'HOLD', label: 'Hold QC', tone: 'b' };
+        if (g === 'AFKIR' || g === 'REJECT' || g === 'R') return { code: g, label: 'Afkir', tone: 'reject' };
+        if (g === 'RETUR') return { code: 'RETUR', label: 'Retur', tone: 'b' };
+        if (g === 'A') return { code: 'A', label: 'Grade A', tone: 'a' };
+        if (g === 'B') return { code: 'B', label: 'Grade B', tone: 'b' };
+        return { code: g, label: g, tone: 'a' };
+    }
+
+    function renderGradePillHtml(gradeCd, gradeLabel, gradeTone, compact = false) {
+        const meta = resolveGradeMeta(gradeCd, gradeLabel, gradeTone);
+        const pad = compact ? '1px 5px; border-radius: 3px; font-size: 0.7rem;' : '1px 6px; border-radius: 4px; font-size: 0.725rem;';
+        const styles = {
+            a: 'background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700;',
+            b: 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700;',
+            reject: 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 700;',
+            none: 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600;',
+        };
+        const st = styles[meta.tone] || styles.a;
+        return `<span style="${st} padding: ${pad} white-space: nowrap;">${escapeHtmlGrade(meta.label)}</span>`;
+    }
+
+    function renderRowGradeFilterPills(row, batches, activeGrade = '') {
+        const group = row?.querySelector('.grade-pill-group');
+        if (!group) return;
+
+        const seen = new Map();
+        (batches || []).forEach(b => {
+            const meta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+            if (!seen.has(meta.code)) {
+                seen.set(meta.code, meta);
+            }
+        });
+
+        if (seen.size <= 1) {
+            group.innerHTML = '';
+            group.style.display = 'none';
+            return;
+        }
+
+        const normActive = activeGrade ? resolveGradeMeta(activeGrade).code : '';
+        const isAllActive = !normActive || !seen.has(normActive);
+        let html = `<button type="button" class="btn-chip ${isAllActive ? 'active' : ''}" data-grade="" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>`;
+        seen.forEach(meta => {
+            const toneCls = meta.tone === 'a' ? 'btn-chip-grade-a' : (meta.tone === 'b' ? 'btn-chip-grade-b' : '');
+            const activeCls = (!isAllActive && normActive === meta.code) ? 'active' : '';
+            html += `<button type="button" class="btn-chip ${toneCls} ${activeCls}" data-grade="${escapeHtmlGrade(meta.code)}" onclick="window.pemakaianApp.setRowGradeFilter(this, '${escapeHtmlGrade(meta.code)}')">${escapeHtmlGrade(meta.label)}</button>`;
+        });
+
+        group.innerHTML = html;
+        group.style.display = 'flex';
+    }
+
     function setRowGradeFilter(btn, grade) {
         const group = btn.closest('.grade-pill-group');
         if (group) {
@@ -965,12 +1038,8 @@
                 </select>
             </td>
             <td style="padding: 0.65rem 0.65rem;">
-                <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
-                    <button type="button" class="btn-chip active" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
-                </div>
-                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="A">
+                <div class="grade-pill-group" style="display: none; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;"></div>
+                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="">
                 <select name="items[${rowIndex}][batch_no]" class="form-control batch-select" required onchange="window.pemakaianApp.onBatchSelect(this)">
                     <option value="">-- Pilih Barang Dulu --</option>
@@ -1037,13 +1106,14 @@
                     let matched = false;
 
                     if (res.batches && res.batches.length > 0) {
+                        const detailMeta = resolveGradeMeta(detail.grade_cd);
                         res.batches.forEach((b, idx) => {
-                            const isSelected = (b.batch_no === detail.batch_no && (b.grade_cd || 'A') === (detail.grade_cd || 'A'));
+                            const gMeta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+                            const isSelected = (b.batch_no === detail.batch_no && gMeta.code === detailMeta.code);
                             if (isSelected) matched = true;
                             const prefix = (idx === 0) ? '[FIFO Tertua] ' : '';
-                            const gCd = (b.grade_cd || 'A').toUpperCase();
-                            const isNonG = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(gCd);
-                            const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
+                            const gCd = gMeta.code;
+                            const gradeBadge = gMeta.label;
                             
                             const sisaFisik = parseFloat(b.sisa_qty || 0);
                             const sisaBebas = (b.sisa_bebas !== undefined) ? parseFloat(b.sisa_bebas) : sisaFisik;
@@ -1065,6 +1135,8 @@
                             html += `<option value="${b.batch_no}" 
                                 data-stok-id="${b.stok_id || ''}" 
                                 data-grade="${gCd}" 
+                                data-grade-label="${escapeHtmlGrade(gMeta.label)}"
+                                data-grade-tone="${gMeta.tone}"
                                 data-sisa="${sisaFisik}" 
                                 data-sisa-bebas="${sisaBebas}"
                                 data-draft-qty="${draftQty}"
@@ -1080,12 +1152,14 @@
                     }
 
                     if (!matched && detail.batch_no) {
-                        html = `<option value="${detail.batch_no}" data-stok-id="${detail.stok_id || ''}" data-grade="${detail.grade_cd || 'A'}" data-sisa="0" data-sisa-bebas="0" data-draft-qty="0" data-harga="${detail.harga_satuan || 0}" selected>
-                            ${detail.batch_no} &middot; [Grade ${detail.grade_cd || 'A'}] (Batch Eksisting Dokumen)
+                        const exMeta = resolveGradeMeta(detail.grade_cd);
+                        html = `<option value="${escapeHtmlGrade(detail.batch_no)}" data-stok-id="${detail.stok_id || ''}" data-grade="${escapeHtmlGrade(exMeta.code)}" data-grade-label="${escapeHtmlGrade(exMeta.label)}" data-grade-tone="${exMeta.tone}" data-sisa="0" data-sisa-bebas="0" data-draft-qty="0" data-harga="${detail.harga_satuan || 0}" selected>
+                            ${escapeHtmlGrade(detail.batch_no)} &middot; [${escapeHtmlGrade(exMeta.label)}] (Batch Eksisting Dokumen)
                         </option>` + html;
                     }
 
                     batchSelect.innerHTML = html;
+                    renderRowGradeFilterPills(tr, tr._allBatches, '');
                     renderNormalBatchInfo(tr);
                     calculateGrandTotal();
                 }
@@ -1206,10 +1280,11 @@
             }
 
             batchesToShow.forEach(b => {
-                const isSelected = (b.batch_no === item.batch_no && (b.grade_cd || 'A') === curGrade) ? 'selected' : '';
+                const gMeta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+                const isSelected = (b.batch_no === item.batch_no && gMeta.code === resolveGradeMeta(curGrade).code) ? 'selected' : '';
                 const prefix = b.is_fifo_top ? '[FIFO Tertua] ' : '';
-                const gCd = (b.grade_cd || 'A').toUpperCase();
-                const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : `Grade ${gCd}`);
+                const gCd = gMeta.code;
+                const gradeBadge = gMeta.label;
                 const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
                 const tglTerima = b.tgl_terima ? ` | Masuk: ${b.tgl_terima}` : '';
 
@@ -1233,6 +1308,8 @@
                 batchOptions += `<option value="${b.batch_no}" 
                     data-stok-id="${b.stok_id || ''}" 
                     data-grade="${gCd}" 
+                    data-grade-label="${escapeHtmlGrade(gMeta.label)}"
+                    data-grade-tone="${gMeta.tone}"
                     data-sisa="${sisaFisik}" 
                     data-sisa-bebas="${sisaBebas}"
                     data-draft-qty="${draftQty}"
@@ -1248,14 +1325,7 @@
         }
 
         let badgeHtml = '';
-        const isCurNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(curGrade);
-        const gradeBadgeItem = (curGrade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade A (Super)</span>`
-            : ((curGrade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade B (Standar)</span>`
-                : (isCurNonGrade
-                    ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Non Grade</span>`
-                    : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade ${curGrade}</span>`));
+        const gradeBadgeItem = renderGradePillHtml(curGrade, item.grade_label, item.grade_tone);
 
         if (item.is_allocated) {
             const badgeBg = item.is_split ? '#fef3c7' : '#ecfdf5';
@@ -1293,12 +1363,8 @@
                 </select>
             </td>
             <td style="padding: 0.65rem 0.65rem;">
-                <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
-                    <button type="button" class="btn-chip ${curGrade !== 'A' && curGrade !== 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
-                </div>
-                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${item.grade_cd || 'A'}">
+                <div class="grade-pill-group" style="display: none; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;"></div>
+                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${escapeHtmlGrade(item.grade_cd || '')}">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="${item.stok_id || ''}">
                 <select name="items[${rowIndex}][batch_no]" class="form-control batch-select" required onchange="window.pemakaianApp.onBatchSelect(this)">
                     ${batchOptions}
@@ -1320,6 +1386,7 @@
         `;
 
         tbody.appendChild(tr);
+        renderRowGradeFilterPills(tr, tr._allBatches || [], curGrade);
         initRowBarangCombobox(tr);
         attachExcelKeyboardEvents(tr);
         rowIndex++;
@@ -1503,8 +1570,9 @@
         filtered.forEach((b, idx) => {
             const isTop = (idx === 0);
             const prefix = isTop ? '[FIFO Tertua] ' : '';
-            const gCd = (b.grade_cd || 'A').toUpperCase();
-            const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : `Grade ${gCd}`);
+            const gMeta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+            const gCd = gMeta.code;
+            const gradeBadge = gMeta.label;
             const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
             const tglTerima = b.tgl_terima ? ` | Masuk: ${b.tgl_terima}` : '';
             
@@ -1528,6 +1596,8 @@
             html += `<option value="${b.batch_no}" 
                 data-stok-id="${b.stok_id || ''}" 
                 data-grade="${gCd}" 
+                data-grade-label="${escapeHtmlGrade(gMeta.label)}"
+                data-grade-tone="${gMeta.tone}"
                 data-sisa="${sisaFisik}" 
                 data-sisa-bebas="${sisaBebas}"
                 data-draft-qty="${draftQty}"
@@ -1582,11 +1652,11 @@
                     } else {
                         const activeGradeBtn = row.querySelector('.grade-pill-group .btn-chip.active');
                         if (activeGradeBtn) {
-                            if (activeGradeBtn.classList.contains('btn-chip-grade-a')) gradeFilter = 'A';
-                            else if (activeGradeBtn.classList.contains('btn-chip-grade-b')) gradeFilter = 'B';
+                            gradeFilter = activeGradeBtn.getAttribute('data-grade') || '';
                         }
                     }
 
+                    renderRowGradeFilterPills(row, row._allBatches, gradeFilter);
                     renderBatchOptionsInRow(row, gradeFilter);
                 } else {
                     batchSelect.innerHTML = '<option value="">Gagal memuat batch</option>';
@@ -1668,16 +1738,8 @@
         const draftQty = parseFloat(opt.getAttribute('data-draft-qty') || 0);
         const draftDocs = opt.getAttribute('data-draft-docs') || '';
         const tglMasuk = opt.getAttribute('data-masuk') || '-';
-        const grade = (row.querySelector('.grade-input')?.value || opt.getAttribute('data-grade') || 'A').toUpperCase();
-
-        const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(grade);
-        const gradeBadge = (grade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade A</span>`
-            : ((grade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade B</span>`
-                : (isNonGrade
-                    ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Non Grade</span>`
-                    : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade ${grade}</span>`));
+        const grade = (row.querySelector('.grade-input')?.value || opt.getAttribute('data-grade') || '').toUpperCase();
+        const gradeBadge = renderGradePillHtml(grade, opt.getAttribute('data-grade-label'), opt.getAttribute('data-grade-tone'));
 
         const oldestInfo = findOldestAvailableBatch(row, grade) || findOldestAvailableBatch(row, null);
         const isSame = oldestInfo && (opt.value === oldestInfo.batch_no);
@@ -1835,16 +1897,8 @@
         const draftQty = selectedBatchOpt ? parseFloat(selectedBatchOpt.getAttribute('data-draft-qty') || 0) : 0;
         const draftDocs = selectedBatchOpt ? selectedBatchOpt.getAttribute('data-draft-docs') || '' : '';
         const qtyInput = row.querySelector('.qty-input');
-        const grade = (row.querySelector('.grade-input')?.value || selectedBatchOpt?.getAttribute('data-grade') || 'A').toUpperCase();
-
-        const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(grade);
-        const gradeBadge = (grade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade A</span>`
-            : ((grade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade B</span>`
-                : (isNonGrade
-                    ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Non Grade</span>`
-                    : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade ${grade}</span>`));
+        const grade = (row.querySelector('.grade-input')?.value || selectedBatchOpt?.getAttribute('data-grade') || '').toUpperCase();
+        const gradeBadge = renderGradePillHtml(grade, selectedBatchOpt?.getAttribute('data-grade-label'), selectedBatchOpt?.getAttribute('data-grade-tone'));
 
         if (selectedBatchOpt && selectedBatchOpt.value && qty > sisaBebas) {
             qtyInput.style.borderColor = '#dc2626';
@@ -1939,35 +1993,60 @@
 
     function calculateGrandTotal() {
         let totalQty = 0;
-        let totalGradeA = 0;
-        let totalGradeB = 0;
         let count = 0;
+        const gradeTotals = new Map();
 
         document.querySelectorAll('#itemsBody tr').forEach(row => {
             const qty = parseFloat(row.querySelector('.qty-input')?.value || 0);
-            const grade = (row.querySelector('.grade-input')?.value || 'A').toUpperCase();
+            const selectedOpt = row.querySelector('.batch-select')?.selectedOptions[0];
+            const rawGrade = row.querySelector('.grade-input')?.value || selectedOpt?.getAttribute('data-grade') || '';
+            const meta = resolveGradeMeta(rawGrade, selectedOpt?.getAttribute('data-grade-label'), selectedOpt?.getAttribute('data-grade-tone'));
 
             if (qty > 0) {
                 totalQty += qty;
                 count++;
-                if (grade === 'A') totalGradeA += qty;
-                else if (grade === 'B') totalGradeB += qty;
+                const prev = gradeTotals.get(meta.code) || { label: meta.label, tone: meta.tone, qty: 0 };
+                prev.qty += qty;
+                gradeTotals.set(meta.code, prev);
             }
         });
 
         const totalQtyEl = document.getElementById('sideTotalQty');
         const totalQtyLargeEl = document.getElementById('sideTotalQtyLarge');
         const botBarTotalQtyEl = document.getElementById('botBarTotalQty');
-        const gradeAEl = document.getElementById('sideGradeAQty');
-        const gradeBEl = document.getElementById('sideGradeBQty');
+        const sideBreakdown = document.getElementById('sideGradeBreakdown');
+        const footBreakdown = document.getElementById('footGradeBreakdown');
         const totalItemsEl = document.getElementById('sideTotalItems');
 
         if (totalQtyEl) totalQtyEl.innerText = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         if (totalQtyLargeEl) totalQtyLargeEl.innerText = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         if (botBarTotalQtyEl) botBarTotalQtyEl.innerText = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
-        if (gradeAEl) gradeAEl.innerText = totalGradeA.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
-        if (gradeBEl) gradeBEl.innerText = totalGradeB.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
         if (totalItemsEl) totalItemsEl.innerText = count;
+
+        if (sideBreakdown) {
+            if (gradeTotals.size === 0) {
+                sideBreakdown.innerHTML = '<span style="font-size: 0.72rem; color: #94a3b8;">Belum ada alokasi</span>';
+            } else {
+                const parts = [];
+                gradeTotals.forEach(entry => {
+                    const cls = entry.tone === 'a' ? 'live-kpi-grade-a' : (entry.tone === 'b' ? 'live-kpi-grade-b' : 'live-kpi-grade-none');
+                    parts.push(`<div class="${cls}">${escapeHtmlGrade(entry.label)}: <strong class="text-mono">${entry.qty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>`);
+                });
+                sideBreakdown.innerHTML = parts.join('');
+            }
+        }
+        if (footBreakdown) {
+            if (gradeTotals.size === 0) {
+                footBreakdown.innerHTML = '';
+            } else {
+                const parts = [];
+                gradeTotals.forEach(entry => {
+                    const cls = entry.tone === 'a' ? 'pk-tfoot-grade-a' : (entry.tone === 'b' ? 'pk-tfoot-grade-b' : 'pk-tfoot-grade-none');
+                    parts.push(`<span class="${cls}">${escapeHtmlGrade(entry.label)}: <strong class="text-mono">${entry.qty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>`);
+                });
+                footBreakdown.innerHTML = parts.join('');
+            }
+        }
     }
 
     function autoSplitBatchForRow(row, splitMode = 'SAME_GRADE') {
@@ -2352,11 +2431,7 @@
 
         let html = '';
         violations.forEach((v, idx) => {
-            const gradeBadge = (v.grade === 'A')
-                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade A</span>`
-                : ((v.grade === 'B')
-                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade B</span>`
-                    : `Grade ${v.grade}`);
+            const gradeBadge = renderGradePillHtml(v.grade, '', '', true);
 
             html += `
                 <tr style="border-bottom: 1px solid #e2e8f0; ${idx % 2 === 1 ? 'background:#fafafa;' : ''}">

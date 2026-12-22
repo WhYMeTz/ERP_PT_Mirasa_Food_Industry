@@ -970,8 +970,10 @@ class PackagingController extends Controller
             // C. Plastik Kemasan
             $plastikId = $request->input('plastik_barang_id');
             $plastikQty = (float) $request->input('plastik_qty', 0);
+            $plastikRusak = max(0.0, (float) $request->input('plastik_rusak_pcs', 0));
+            $plastikTotal = round($plastikQty + $plastikRusak, 4);
             $plastikSatuan = strtoupper($request->input('plastik_satuan', ''));
-            if ($plastikId && $plastikQty > 0) {
+            if ($plastikId && $plastikTotal > 0) {
                 $plastikBarang = MstBarang::find($plastikId);
                 $satuanPls = $plastikSatuan ?: ($plastikBarang?->satuanDasar?->satuan_cd ?? 'PCS');
                 $items[] = [
@@ -979,7 +981,8 @@ class PackagingController extends Controller
                     'kategori_bahan' => 'KEMASAN',
                     'batch_no'       => null,
                     'qty_standar'    => $plastikQty,
-                    'qty_aktual'     => $plastikQty,
+                    'qty_rusak'      => $plastikRusak,
+                    'qty_aktual'     => $plastikTotal,
                     'satuan_cd'      => $satuanPls,
                     'harga_satuan'   => (float) ($plastikBarang?->harga_beli_standar ?? 364830),
                 ];
@@ -987,24 +990,29 @@ class PackagingController extends Controller
 
             // D. Karton Box: Puteran & Baru
             $puteranQty = (float) $request->input('karton_puteran_qty', 0);
+            $puteranRusak = max(0.0, (float) $request->input('karton_rusak_lembar', 0));
+            $puteranTotal = round($puteranQty + $puteranRusak, 4);
             $kartonPuteranBarangId = (int) ($request->input('karton_puteran_barang_id') ?: 82);
             $puteranSatuan = strtoupper($request->input('karton_puteran_satuan', 'LEMBAR'));
-            if ($puteranQty > 0) {
+            if ($puteranTotal > 0) {
                 $items[] = [
                     'barang_id'      => $kartonPuteranBarangId,
                     'kategori_bahan' => 'KEMASAN',
                     'batch_no'       => null,
                     'qty_standar'    => $puteranQty,
-                    'qty_aktual'     => $puteranQty,
+                    'qty_rusak'      => $puteranRusak,
+                    'qty_aktual'     => $puteranTotal,
                     'satuan_cd'      => $puteranSatuan,
                     'harga_satuan'   => 0.00,
                 ];
             }
 
             $baruQty = (float) $request->input('karton_baru_qty', 0);
-            $kartonBaruBarangId = (int) ($request->input('karton_baru_barang_id') ?: 29);
+            $baruRusak = max(0.0, (float) $request->input('karton_baru_rusak_lembar', 0));
+            $baruTotal = round($baruQty + $baruRusak, 4);
+            $kartonBaruBarangId = (int) ($request->input('karton_barang_id') ?: ($request->input('karton_baru_barang_id') ?: 29));
             $baruSatuan = strtoupper($request->input('karton_baru_satuan', 'LEMBAR'));
-            if ($baruQty > 0) {
+            if ($baruTotal > 0) {
                 $kartonBaruObj = MstBarang::find($kartonBaruBarangId);
                 $hBeli = (float) ($kartonBaruObj?->harga_beli_standar ?? 8741);
                 $items[] = [
@@ -1012,17 +1020,20 @@ class PackagingController extends Controller
                     'kategori_bahan' => 'KEMASAN',
                     'batch_no'       => null,
                     'qty_standar'    => $baruQty,
-                    'qty_aktual'     => $baruQty,
+                    'qty_rusak'      => $baruRusak,
+                    'qty_aktual'     => $baruTotal,
                     'satuan_cd'      => $baruSatuan,
                     'harga_satuan'   => $hBeli,
                 ];
             }
 
             // Fallback jika karton diinput single
-            if ($puteranQty <= 0 && $baruQty <= 0) {
+            if ($puteranTotal <= 0 && $baruTotal <= 0) {
                 $kId = $request->input('karton_barang_id');
                 $kQty = (float) ($request->input('karton_qty') ?: $request->input('hasil_karton_qty', 0));
-                if ($kId && $kQty > 0) {
+                $kRusak = max(0.0, (float) $request->input('karton_baru_rusak_lembar', 0));
+                $kTotal = round($kQty + $kRusak, 4);
+                if ($kId && $kTotal > 0) {
                     $kBarang = MstBarang::find($kId);
                     $fallbackHarga = (float) ($kBarang?->harga_beli_standar ?? (($kBarang?->isKartonBekas() || $kBarang?->isKartonRusak()) ? 0.00 : 8741.00));
                     $items[] = [
@@ -1030,7 +1041,8 @@ class PackagingController extends Controller
                         'kategori_bahan' => 'KEMASAN',
                         'batch_no'       => null,
                         'qty_standar'    => $kQty,
-                        'qty_aktual'     => $kQty,
+                        'qty_rusak'      => $kRusak,
+                        'qty_aktual'     => $kTotal,
                         'satuan_cd'      => 'LEMBAR',
                         'harga_satuan'   => $fallbackHarga,
                     ];
@@ -1040,8 +1052,10 @@ class PackagingController extends Controller
             // E. Lakban Segel Dus
             $lakbanId = $request->input('lakban_barang_id');
             $lakbanQty = (float) ($request->input('lakban_qty') ?: $request->input('lakban_roll_qty', 0));
+            $lakbanRusak = max(0.0, (float) $request->input('lakban_rusak_m', 0));
+            $lakbanTotal = round($lakbanQty + $lakbanRusak, 4);
             $lakbanSatuan = strtoupper($request->input('lakban_satuan', ''));
-            if ($lakbanId && $lakbanQty > 0) {
+            if ($lakbanId && $lakbanTotal > 0) {
                 $lakbanBarang = MstBarang::find($lakbanId);
                 $satuan = $lakbanSatuan ?: strtoupper($lakbanBarang?->satuanDasar?->satuan_cd ?? 'ROLL');
                 $hLakban = (float) ($lakbanBarang?->harga_beli_standar ?? (in_array($satuan, ['GR', 'GRAM', 'G']) ? 36.70 : 45880));
@@ -1050,7 +1064,8 @@ class PackagingController extends Controller
                     'kategori_bahan' => 'KEMASAN',
                     'batch_no'       => null,
                     'qty_standar'    => $lakbanQty,
-                    'qty_aktual'     => $lakbanQty,
+                    'qty_rusak'      => $lakbanRusak,
+                    'qty_aktual'     => $lakbanTotal,
                     'satuan_cd'      => $satuan,
                     'harga_satuan'   => $hLakban,
                 ];
@@ -1059,35 +1074,41 @@ class PackagingController extends Controller
             // F. Expired Label
             $expId = $request->input('expired_barang_id');
             $expQty = (float) $request->input('expired_qty', 0);
+            $expRusak = max(0.0, (float) $request->input('expired_rusak_qty', 0));
+            $expTotal = round($expQty + $expRusak, 4);
             $expSatuan = strtoupper($request->input('expired_satuan', ''));
-            if ($expId && $expQty > 0) {
+            if ($expId && $expTotal > 0) {
                 $expBarang = MstBarang::find($expId);
                 $items[] = [
                     'barang_id'      => (int) $expId,
                     'kategori_bahan' => 'KEMASAN',
                     'batch_no'       => null,
                     'qty_standar'    => $expQty,
-                    'qty_aktual'     => $expQty,
+                    'qty_rusak'      => $expRusak,
+                    'qty_aktual'     => $expTotal,
                     'satuan_cd'      => $expSatuan ?: ($expBarang?->satuanDasar?->satuan_cd ?? 'LEMBAR'),
                     'harga_satuan'   => (float) ($expBarang?->harga_beli_standar ?? 250),
                 ];
             }
 
-            // G. Kemasan Tambahan Dinamis
+            // G. Kemasan Tambahan Dinamis (Universal untuk semua jenis kemasan)
             $kemasanTambahan = $request->input('kemasan_tambahan', []);
             if (is_array($kemasanTambahan)) {
                 foreach ($kemasanTambahan as $kt) {
                     $ktId = !empty($kt['barang_id']) ? (int) $kt['barang_id'] : null;
                     $ktQty = !empty($kt['qty']) ? (float) $kt['qty'] : 0;
+                    $ktRusak = !empty($kt['qty_rusak']) ? max(0.0, (float) $kt['qty_rusak']) : 0;
+                    $ktTotal = round($ktQty + $ktRusak, 4);
                     $ktSatuan = !empty($kt['satuan']) ? strtoupper($kt['satuan']) : null;
-                    if ($ktId && $ktQty > 0) {
+                    if ($ktId && $ktTotal > 0) {
                         $ktBarang = MstBarang::find($ktId);
                         $items[] = [
                             'barang_id'      => $ktId,
                             'kategori_bahan' => 'KEMASAN',
                             'batch_no'       => null,
                             'qty_standar'    => $ktQty,
-                            'qty_aktual'     => $ktQty,
+                            'qty_rusak'      => $ktRusak,
+                            'qty_aktual'     => $ktTotal,
                             'satuan_cd'      => $ktSatuan ?: ($ktBarang?->satuanDasar?->satuan_cd ?? 'PCS'),
                             'harga_satuan'   => (float) ($ktBarang?->harga_beli_standar ?? 0),
                         ];
@@ -1126,8 +1147,10 @@ class PackagingController extends Controller
             'lakban_jumlah_gr'         => 'nullable|numeric|min:0',
             'lakban_nilai'             => 'nullable|numeric|min:0',
             'karton_rusak_lembar'      => 'nullable|numeric|min:0',
+            'karton_baru_rusak_lembar' => 'nullable|numeric|min:0',
             'plastik_rusak_pcs'        => 'nullable|numeric|min:0',
             'lakban_rusak_m'           => 'nullable|numeric|min:0',
+            'expired_rusak_qty'        => 'nullable|numeric|min:0',
             'total_biaya_tenaga_kerja' => 'nullable|numeric|min:0',
             'total_biaya_lain'         => 'nullable|numeric|min:0',
             'catatan_txt'              => 'nullable|string|max:1000',
@@ -1138,6 +1161,7 @@ class PackagingController extends Controller
             'items.*.batch_no'         => 'nullable|string|max:100',
             'items.*.qty_standar'      => 'nullable|numeric|min:0',
             'items.*.qty_aktual'       => 'required|numeric|min:0',
+            'items.*.qty_rusak'        => 'nullable|numeric|min:0',
             'items.*.satuan_cd'        => 'nullable|string|max:20',
             'items.*.harga_satuan'     => 'required|numeric|min:0',
             'items.*.catatan_txt'      => 'nullable|string|max:255',

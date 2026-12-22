@@ -376,56 +376,78 @@
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     <div class="no-print">
 
-        {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
-        <div class="show-header">
-        <div>
-            @php
-                $isFromRekap = request()->query('from') === 'rekap';
-                $rekapBackUrl = $isFromRekap
-                    ? route('produksi.rekap', [
-                        'tahun'  => request()->query('tahun', \Carbon\Carbon::parse($produksi->produksi_tgl)->year),
-                        'bulan'  => request()->query('bulan', \Carbon\Carbon::parse($produksi->produksi_tgl)->month),
-                        'pabrik' => request()->query('pabrik', $isBmbDoc ? 'BMB' : 'MFI'),
-                    ])
-                    : route('produksi.index');
-            @endphp
-            <a href="{{ $rekapBackUrl }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>{{ $isFromRekap ? 'Kembali ke Rekapitulasi HPP' : 'Kembali ke Hasil Barang Produksi' }}</span>
-            </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $produksi->produksi_no }}</h1>
-                @php
-                    $pendingOutputs = $produksi->outputs ? $produksi->outputs->filter(fn($o) => in_array($o->batch_no, ['BELUM TERBIT', 'PENDING'])) : collect();
-                    $hasPendingBatch = $pendingOutputs->isNotEmpty() || in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']);
-                    $allOutputs = $produksi->outputs ?? collect();
-                    $totalOutputItems = $allOutputs->count();
-                    $verifiedOutputItems = $allOutputs->where('verif_status', 'VERIFIED')->count();
-                    $unverifiedOutputItems = $totalOutputItems - $verifiedOutputItems;
-                @endphp
-                @if($produksi->status_cd === 'PENDING_VERIF')
-                    <span id="docStatusBadge" style="font-size: 0.75rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 0.2rem 0.6rem; border-radius: 6px;">
-                        Menunggu Gudang
-                    </span>
-                @elseif($produksi->status_cd === 'PARTIAL_VERIF')
-                    <span id="docStatusBadge" style="font-size: 0.75rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.2rem 0.6rem; border-radius: 6px;">
-                        Verifikasi Sebagian ({{ $verifiedOutputItems }}/{{ $totalOutputItems }})
-                    </span>
-                @else
-                    <span id="docStatusBadge" style="font-size: 0.75rem; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.2rem 0.6rem; border-radius: 6px;">
-                        Terverifikasi
-                    </span>
-                @endif
+        @php
+            $isFromRekap = request()->query('from') === 'rekap';
+            $rekapBackUrl = $isFromRekap
+                ? route('produksi.rekap', [
+                    'tahun'  => request()->query('tahun', \Carbon\Carbon::parse($produksi->produksi_tgl)->year),
+                    'bulan'  => request()->query('bulan', \Carbon\Carbon::parse($produksi->produksi_tgl)->month),
+                    'pabrik' => request()->query('pabrik', $isBmbDoc ? 'BMB' : 'MFI'),
+                ])
+                : route('produksi.index');
+            $pendingOutputs = $produksi->outputs ? $produksi->outputs->filter(fn($o) => in_array($o->batch_no, ['BELUM TERBIT', 'PENDING'])) : collect();
+            $hasPendingBatch = $pendingOutputs->isNotEmpty() || in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']);
+            $allOutputs = $produksi->outputs ?? collect();
+            $totalOutputItems = $allOutputs->count();
+            $verifiedOutputItems = $allOutputs->where('verif_status', 'VERIFIED')->count();
+            $unverifiedOutputItems = $totalOutputItems - $verifiedOutputItems;
+        @endphp
+
+        {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+        <nav class="prd-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ route('produksi.index') }}">Produksi</a>
+            <span class="prd-breadcrumb-sep">/</span>
+            <a href="{{ $rekapBackUrl }}">{{ $isFromRekap ? 'Rekapitulasi HPP' : 'Hasil Barang Produksi' }}</a>
+            <span class="prd-breadcrumb-sep">/</span>
+            <span class="prd-breadcrumb-current">{{ $produksi->produksi_no }}</span>
+        </nav>
+
+        {{-- 2. HEADER BAR (TOMBOL KEMBALI BULAT + NOMOR DOKUMEN + PILLS + AKSI) --}}
+        <div class="prd-header-bar">
+            <div class="prd-header-title">
+                <a href="{{ $rekapBackUrl }}"
+                   class="prd-back-link"
+                   aria-label="{{ $isFromRekap ? 'Kembali ke Rekapitulasi HPP' : 'Kembali ke Hasil Barang Produksi' }}"
+                   title="{{ $isFromRekap ? 'Kembali ke Rekapitulasi HPP' : 'Kembali ke Hasil Barang Produksi' }}">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+
+                <h1>{{ $produksi->produksi_no }}</h1>
+
+                <div class="prd-header-pills">
+                    @if($produksi->status_cd === 'PENDING_VERIF')
+                        <span id="docStatusBadge" class="prd-pill prd-pill-amber">
+                            Menunggu Gudang
+                        </span>
+                    @elseif($produksi->status_cd === 'PARTIAL_VERIF')
+                        <span id="docStatusBadge" class="prd-pill prd-pill-sky">
+                            Verifikasi Sebagian ({{ $verifiedOutputItems }}/{{ $totalOutputItems }})
+                        </span>
+                    @else
+                        <span id="docStatusBadge" class="prd-pill prd-pill-emerald">
+                            Terverifikasi
+                        </span>
+                    @endif
+
+                    @if(!empty($produksi->lini_produksi))
+                        <span class="prd-pill prd-pill-neutral">{{ $produksi->lini_produksi }}</span>
+                    @endif
+                    @if(!empty($produksi->shift_cd))
+                        <span class="prd-pill prd-pill-neutral">Shift {{ $produksi->shift_cd }}</span>
+                    @endif
+                    <span class="prd-pill prd-pill-neutral">{{ $isBmbDoc ? 'BMB' : 'MFI' }}</span>
+                </div>
+            </div>
+
+            <div class="show-actions">
+                <button type="button" onclick="printProduksiDoc()" class="prd-btn-outline">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <span>Cetak Dokumen</span>
+                </button>
             </div>
         </div>
-
-        <div class="show-actions">
-            <button type="button" onclick="printProduksiDoc()" class="btn-print-doc">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                <span>Cetak Dokumen</span>
-            </button>
-        </div>
-    </div>
 
     {{-- ALERT NOTIFIKASI SUKSES / ERROR --}}
     @if(session('success'))
@@ -901,7 +923,18 @@
                                             : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;');
                                     $outGradeTxt = $outGradeBadge === 'KW2' ? 'KW 2' : $outGradeBadge;
                                 @endphp
-                                <span style="display: inline-block; font-size: 0.7rem; padding: 0.12rem 0.48rem; border-radius: 4px; font-weight: 700; white-space: nowrap; {{ $outGradeCss }}">{{ $outGradeTxt }}</span>
+                                <div style="display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; white-space: nowrap;">
+                                    <span style="display: inline-block; font-size: 0.7rem; padding: 0.12rem 0.48rem; border-radius: 4px; font-weight: 700; white-space: nowrap; {{ $outGradeCss }}">{{ $outGradeTxt }}</span>
+                                    @if(Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi())
+                                        <button type="button"
+                                            onclick="openModalKoreksiGrade({{ $out->output_id }}, '{{ addslashes($out->barang?->barang_nm ?? '') }}', '{{ addslashes($out->batch_no ?: '-') }}', '{{ $outGradeBadge }}', {{ $vStatus === 'VERIFIED' ? 'true' : 'false' }}, '{{ route('produksi.koreksi-grade', ['id' => $produksi->produksi_id, 'outputId' => $out->output_id]) }}')"
+                                            class="no-print"
+                                            style="display: inline-flex; align-items: center; justify-content: center; padding: 0.14rem 0.28rem; background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; flex-shrink: 0;"
+                                            title="Koreksi grade output">
+                                            <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                             <td class="cell-batch" style="font-family: monospace; font-weight: 600; text-align: center;">
                                 @php
@@ -1049,6 +1082,96 @@
                         <td class="no-print"></td>
                     </tr>
                 </tfoot>
+            </table>
+        </div>
+    </div>
+
+    {{-- RIWAYAT AUDIT KOREKSI GRADE OUTPUT WIP --}}
+    @php
+        $gradeLogsList = $produksi->gradeLogs ?? collect();
+    @endphp
+    <div class="card-enterprise no-print" style="margin-top: 1.25rem;">
+        <div class="card-enterprise-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="card-enterprise-title">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #475569;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Riwayat Audit Koreksi Grade</span>
+                <span style="font-size: 0.72rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 0.1rem 0.45rem; border-radius: 4px; margin-left: 0.35rem;">
+                    {{ $gradeLogsList->count() }} Koreksi
+                </span>
+            </div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="table-enterprise" style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
+                <thead>
+                    <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                        <th style="padding: 0.65rem 0.9rem; text-align: center; width: 45px; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">No</th>
+                        <th style="padding: 0.65rem 0.9rem; text-align: left; width: 145px; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">Waktu</th>
+                        <th style="padding: 0.65rem 0.9rem; text-align: left; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">Barang &amp; Batch</th>
+                        <th style="padding: 0.65rem 0.9rem; text-align: center; width: 175px; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">Perubahan Grade</th>
+                        <th style="padding: 0.65rem 0.9rem; text-align: right; width: 145px; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">Status Stok</th>
+                        <th style="padding: 0.65rem 0.9rem; text-align: left; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">Alasan Koreksi</th>
+                        <th style="padding: 0.65rem 0.9rem; text-align: left; width: 150px; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">Oleh</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @php
+                        $renderGradePill = function (string $g): array {
+                            $u = strtoupper(trim($g));
+                            if ($u === 'KW1') $u = 'RILIS';
+                            $css = $u === 'AFKIR'
+                                ? 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;'
+                                : ($u === 'KW2'
+                                    ? 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;'
+                                    : 'background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;');
+                            return [$u === 'KW2' ? 'KW 2' : $u, $css];
+                        };
+                    @endphp
+                    @forelse($gradeLogsList as $gl)
+                        @php
+                            [$oldTxt, $oldCss] = $renderGradePill((string) $gl->grade_lama);
+                            [$newTxt, $newCss] = $renderGradePill((string) $gl->grade_baru);
+                        @endphp
+                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 0.65rem 0.9rem; text-align: center; color: #64748b;">{{ $loop->iteration }}</td>
+                            <td style="padding: 0.65rem 0.9rem; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                                {{ $gl->created_at ? $gl->created_at->format('d M Y, H:i') : '-' }}
+                            </td>
+                            <td style="padding: 0.65rem 0.9rem;">
+                                <div style="font-weight: 700; color: #0f172a;">
+                                    <span style="font-family: monospace;">{{ $gl->barang?->barang_cd ?? '-' }}</span> &ndash; {{ $gl->barang?->barang_nm ?? '-' }}
+                                </div>
+                                <div style="font-size: 0.72rem; color: #64748b; font-family: monospace; margin-top: 0.1rem;">
+                                    Batch: {{ $gl->batch_no ?: '-' }}
+                                </div>
+                            </td>
+                            <td style="padding: 0.65rem 0.9rem; text-align: center; white-space: nowrap;">
+                                <span style="display: inline-block; font-size: 0.68rem; padding: 0.1rem 0.42rem; border-radius: 4px; font-weight: 700; {{ $oldCss }}">{{ $oldTxt }}</span>
+                                <span style="color: #94a3b8; margin: 0 0.25rem; font-weight: 700;">&rarr;</span>
+                                <span style="display: inline-block; font-size: 0.68rem; padding: 0.1rem 0.42rem; border-radius: 4px; font-weight: 700; {{ $newCss }}">{{ $newTxt }}</span>
+                            </td>
+                            <td style="padding: 0.65rem 0.9rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                                @if($gl->stock_moved)
+                                    <div style="font-weight: 700; color: #0f172a;">{{ number_format((float) $gl->qty_moved, 2, ',', '.') }} kg</div>
+                                    <div style="font-size: 0.68rem; color: #64748b;">Stok dipindah</div>
+                                @else
+                                    <span style="font-size: 0.72rem; color: #64748b;">Pra-Verifikasi</span>
+                                @endif
+                            </td>
+                            <td style="padding: 0.65rem 0.9rem; color: #334155; line-height: 1.45;">
+                                {{ $gl->alasan }}
+                            </td>
+                            <td style="padding: 0.65rem 0.9rem; color: #475569; font-weight: 600;">
+                                {{ $gl->actor_name ?: '-' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" style="padding: 1.25rem 1rem; text-align: center; color: #94a3b8; font-style: italic; font-size: 0.8rem;">
+                                Belum ada riwayat koreksi grade pada dokumen produksi ini.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
             </table>
         </div>
     </div>
@@ -1319,6 +1442,79 @@
 @endif
 @include('produksi.partials.pill-loader')
 @endsection
+
+{{-- MODAL KOREKSI GRADE OUTPUT WIP --}}
+@if(Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi())
+<style>
+    #modalKoreksiGrade .form-control.po-input-error,
+    #modalKoreksiGrade .form-control.po-input-error:focus,
+    #modalKoreksiGrade .po-input-error,
+    #modalKoreksiGrade .po-input-error:focus {
+        border-color: #dc2626 !important;
+        background-color: #fef2f2 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+        outline: none !important;
+        animation: kgInputShake 0.35s ease-in-out;
+    }
+    #modalKoreksiGrade .po-field-error-msg {
+        display: block;
+        font-size: 0.725rem;
+        font-weight: 600;
+        color: #dc2626;
+        margin-top: 0.25rem;
+        line-height: 1.35;
+        text-align: left;
+    }
+    @keyframes kgInputShake {
+        0%, 100% { transform: translateX(0); }
+        20%, 60% { transform: translateX(-3px); }
+        40%, 80% { transform: translateX(3px); }
+    }
+</style>
+<div id="modalKoreksiGrade" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 10px; width: 100%; max-width: 460px; box-shadow: 0 20px 50px rgba(0,0,0,0.22); overflow: hidden; border: 1px solid #e2e8f0;">
+        <div style="padding: 0.95rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #0f172a;">Koreksi Grade Output WIP</h3>
+            <button type="button" onclick="closeModalKoreksiGrade()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
+        </div>
+        <form id="formKoreksiGrade" method="POST" novalidate>
+            @csrf
+            <div style="padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.65rem 0.8rem;">
+                    <div style="font-size: 0.72rem; color: #64748b;">Produk &amp; Batch</div>
+                    <div id="kgBarangNm" style="font-weight: 700; color: #0f172a; font-size: 0.9rem; margin-top: 0.1rem;">-</div>
+                    <div style="font-size: 0.74rem; color: #475569; margin-top: 0.15rem;">
+                        Batch: <span id="kgBatchNo" style="font-family: monospace; font-weight: 600;">-</span>
+                        &bull; Grade Saat Ini: <strong id="kgCurrentGrade">-</strong>
+                    </div>
+                </div>
+
+                <div id="kgVerifiedNotice" style="display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.76rem; color: #334155; line-height: 1.45;">
+                    Item ini sudah <strong>Terverifikasi</strong>. Sistem akan otomatis memindahkan saldo stok gudang dari grade lama ke grade baru beserta catatan mutasi di kartu stok (selama stok belum terpakai).
+                </div>
+
+                <div>
+                    <label for="kgNewGrade" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Grade Baru <span style="color: #dc2626;">*</span></label>
+                    <select name="grade_cd" id="kgNewGrade" class="form-control" style="font-weight: 700; font-size: 0.85rem;">
+                        <option value="RILIS">RILIS (Normal / Layak)</option>
+                        <option value="KW2">KW 2 (Turun Mutu)</option>
+                        <option value="AFKIR">AFKIR (Reject / BS)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="kgAlasan" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Alasan Koreksi <span style="color: #dc2626;">*</span></label>
+                    <textarea name="alasan" id="kgAlasan" rows="2" class="form-control" maxlength="500" placeholder="Contoh: Berko lengket seharusnya tercatat sebagai KW 2, bukan RILIS."></textarea>
+                </div>
+            </div>
+            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" onclick="closeModalKoreksiGrade()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
+                <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">Simpan Koreksi Grade</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 
 @push('scripts')
     <script>
@@ -1791,6 +1987,115 @@
         });
     </script>
     <script>
+        function clearKoreksiGradeErrors() {
+            const form = document.getElementById('formKoreksiGrade');
+            if (!form) return;
+            form.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            form.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+        }
+
+        function setKoreksiGradeFieldError(el, msg) {
+            if (!el) return;
+            el.classList.add('po-input-error');
+            const existing = el.parentElement?.querySelector('.po-field-error-msg');
+            if (existing) existing.remove();
+            const div = document.createElement('div');
+            div.className = 'po-field-error-msg';
+            div.textContent = msg;
+            el.insertAdjacentElement('afterend', div);
+        }
+
+        function openModalKoreksiGrade(outputId, barangNm, batchNo, currentGrade, isVerified, actionUrl) {
+            const modal = document.getElementById('modalKoreksiGrade');
+            const form = document.getElementById('formKoreksiGrade');
+            if (!modal || !form) return;
+            clearKoreksiGradeErrors();
+            form.action = actionUrl;
+            form.dataset.origGrade = (currentGrade || 'RILIS').toUpperCase();
+            document.getElementById('kgBarangNm').textContent = barangNm || '-';
+            document.getElementById('kgBatchNo').textContent = batchNo || '-';
+            document.getElementById('kgCurrentGrade').textContent = currentGrade === 'KW2' ? 'KW 2' : (currentGrade || 'RILIS');
+            const select = document.getElementById('kgNewGrade');
+            if (select) select.value = currentGrade || 'RILIS';
+            const alasan = document.getElementById('kgAlasan');
+            if (alasan) alasan.value = '';
+            const notice = document.getElementById('kgVerifiedNotice');
+            if (notice) notice.style.display = isVerified ? 'block' : 'none';
+            modal.style.display = 'flex';
+        }
+
+        function closeModalKoreksiGrade() {
+            clearKoreksiGradeErrors();
+            const modal = document.getElementById('modalKoreksiGrade');
+            if (modal) modal.style.display = 'none';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const formKg = document.getElementById('formKoreksiGrade');
+            if (!formKg) return;
+
+            const selectKg = document.getElementById('kgNewGrade');
+            const alasanKg = document.getElementById('kgAlasan');
+
+            [selectKg, alasanKg].forEach(el => {
+                if (!el) return;
+                const clearSelf = () => {
+                    el.classList.remove('po-input-error');
+                    const err = el.parentElement?.querySelector('.po-field-error-msg');
+                    if (err) err.remove();
+                };
+                el.addEventListener('input', clearSelf);
+                el.addEventListener('change', clearSelf);
+            });
+
+            formKg.addEventListener('submit', function(e) {
+                clearKoreksiGradeErrors();
+                const errors = [];
+                let firstErrEl = null;
+
+                const origGrade = (formKg.dataset.origGrade || 'RILIS').toUpperCase();
+                const newGrade = (selectKg?.value || '').toUpperCase();
+                const alasanVal = (alasanKg?.value || '').trim();
+
+                if (!newGrade) {
+                    const msg = 'Grade baru wajib dipilih.';
+                    setKoreksiGradeFieldError(selectKg, msg);
+                    errors.push(msg);
+                    firstErrEl = firstErrEl || selectKg;
+                } else if (newGrade === origGrade) {
+                    const msg = 'Grade baru harus berbeda dari grade saat ini.';
+                    setKoreksiGradeFieldError(selectKg, msg);
+                    errors.push(msg);
+                    firstErrEl = firstErrEl || selectKg;
+                }
+
+                if (alasanVal.length < 3) {
+                    const msg = alasanVal.length === 0
+                        ? 'Alasan koreksi wajib diisi.'
+                        : 'Alasan koreksi minimal 3 karakter.';
+                    setKoreksiGradeFieldError(alasanKg, msg);
+                    errors.push(msg);
+                    firstErrEl = firstErrEl || alasanKg;
+                }
+
+                if (errors.length > 0) {
+                    e.preventDefault();
+                    if (typeof window.showErpToast === 'function') {
+                        window.showErpToast({
+                            type: 'error',
+                            title: `Terdapat ${errors.length} data yang belum lengkap:`,
+                            items: errors,
+                            duration: 7000
+                        });
+                    }
+                    if (firstErrEl) {
+                        firstErrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        firstErrEl.focus();
+                    }
+                }
+            });
+        });
+
         window.produksiData = {
             id: {{ $produksi->produksi_id }},
             no: "{{ $produksi->produksi_no }}",

@@ -666,9 +666,13 @@ class PemakaianController extends Controller
             ->orderBy('stok_id', 'asc')
             ->get(['stok_id', 'batch_no', 'grade_cd', 'sisa_qty', 'harga_satuan', 'expired_tgl', 'created_at']);
 
+        $barang = \App\Models\MasterData\MstBarang::with('jenisBarang')->find($barangId);
+
         $firstAvailableFound = false;
-        $formattedBatches = $batches->values()->map(function ($b) use (&$firstAvailableFound) {
-            $gradeCd = strtoupper(trim($b->grade_cd ?: 'A'));
+        $formattedBatches = $batches->values()->map(function ($b) use (&$firstAvailableFound, $barang) {
+            $rawGrade = $b->grade_cd ?: ($barang?->getDefaultGrade() ?? 'NON-GRADE');
+            $badge = \App\Models\MasterData\MstBarang::resolveGradeBadge($rawGrade);
+            $gradeCd = $badge['code'];
             $sisaFisik = (float) $b->sisa_qty;
             // Dokumen pemakaian DRAFT kini langsung memotong stok fisik real-time
             $draftQty = 0.0;
@@ -686,6 +690,8 @@ class PemakaianController extends Controller
                 'stok_id'        => $b->stok_id,
                 'batch_no'       => $b->batch_no,
                 'grade_cd'       => $gradeCd,
+                'grade_label'    => $badge['label'],
+                'grade_tone'     => $badge['tone'],
                 'sisa_qty'       => $sisaFisik,
                 'draft_qty'      => $draftQty,
                 'draft_doc_nos'  => $draftDocNos,
@@ -699,9 +705,20 @@ class PemakaianController extends Controller
             ];
         });
 
+        $availableGrades = $formattedBatches
+            ->unique('grade_cd')
+            ->values()
+            ->map(fn($b) => [
+                'code'  => $b['grade_cd'],
+                'label' => $b['grade_label'],
+                'tone'  => $b['grade_tone'],
+            ])
+            ->all();
+
         return response()->json([
-            'status'  => 'success',
-            'batches' => $formattedBatches,
+            'status'           => 'success',
+            'batches'          => $formattedBatches,
+            'available_grades' => $availableGrades,
         ]);
     }
 

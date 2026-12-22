@@ -581,13 +581,9 @@ class PackagingService
             $isiPerKarton = (float) ($data['isi_per_karton_pcs'] ?? 0);
             if ($isiPerKarton <= 0) {
                 $brgJadi = MstBarang::find($barangJadiId);
-                if ($brgJadi && (float) $brgJadi->konversi_qty > 1) {
-                    $isiPerKarton = (float) $brgJadi->konversi_qty;
-                } elseif ($brgJadi && preg_match('/(?:JUMBO|MAKSI|PING-PING|EKSPOR).*?(\d+)/i', $brgJadi->barang_nm, $m) && in_array((int)$m[1], [10, 12, 16, 20, 24, 30, 40, 50])) {
-                    $isiPerKarton = (float) $m[1];
-                } else {
-                    $isiPerKarton = 20; // Default standar isi per karton snack PT Mirasa
-                }
+                $isiPerKarton = ($brgJadi && (float) $brgJadi->konversi_qty > 1)
+                    ? (float) $brgJadi->konversi_qty
+                    : 0.0;
             }
 
             $tarikPackLalu = max(0, (float) ($data['tarik_pack_lalu_qty'] ?? 0));
@@ -603,7 +599,9 @@ class PackagingService
 
             // Total bungkus/pcs aktual yang diproduksi dari konsumsi bahan shift ini:
             // (Hasil kardus x Isi) + Sisa pack baru - Sisa pack lama yang digabung
-            $hasilPcs = ($hasilKarton * $isiPerKarton) + $hasilPack - $tarikPackLalu;
+            $hasilPcs = $isiPerKarton > 0
+                ? (($hasilKarton * $isiPerKarton) + $hasilPack - $tarikPackLalu)
+                : 0.0;
             if ($hasilPcs <= 0) {
                 $hasilPcs = ($hasilKarton * $isiPerKarton);
             }
@@ -672,7 +670,8 @@ class PackagingService
                 $barangId = (int) $item['barang_id'];
                 $kategori = strtoupper(trim($item['kategori_bahan'] ?? 'KEMASAN'));
                 $qtyAktual = (float) ($item['qty_aktual'] ?? 0);
-                $qtyStandar = (float) ($item['qty_standar'] ?? $qtyAktual);
+                $qtyRusak = max(0.0, (float) ($item['qty_rusak'] ?? 0));
+                $qtyStandar = (float) ($item['qty_standar'] ?? max(0.0, $qtyAktual - $qtyRusak));
                 $hargaSatuan = (float) ($item['harga_satuan'] ?? 0);
 
                 // POIN 28: Penegakan Aturan Finansial HPP Karton Khusus IFM (Dibagi 5) & Karton Bekas/Manual (Rp 0)
@@ -707,6 +706,7 @@ class PackagingService
                     'batch_no'       => $batchAsal,
                     'qty_standar'    => $qtyStandar,
                     'qty_aktual'     => $qtyAktual,
+                    'qty_rusak'      => $qtyRusak,
                     'satuan_cd'      => $satuanCd,
                     'harga_satuan'   => $hargaSatuan,
                     'subtotal_nilai' => $subtotal,
@@ -934,6 +934,7 @@ class PackagingService
                     'batch_no'       => $dtlData['batch_no'],
                     'qty_standar'    => $dtlData['qty_standar'],
                     'qty_aktual'     => $dtlData['qty_aktual'],
+                    'qty_rusak'      => $dtlData['qty_rusak'] ?? 0,
                     'satuan_cd'      => $dtlData['satuan_cd'],
                     'harga_satuan'   => $dtlData['harga_satuan'],
                     'subtotal_nilai' => $dtlData['subtotal_nilai'],
@@ -1629,6 +1630,19 @@ class PackagingService
                         $kat = strtoupper($dtl->kategori_bahan ?? '');
                         $sub = (float) $dtl->subtotal_nilai;
                         $qty = (float) $dtl->qty_aktual;
+                        $qtyRusakDtl = (float) ($dtl->qty_rusak ?? 0);
+                        $hargaDtl = (float) ($dtl->harga_satuan ?? 0);
+
+                        if ($qtyRusakDtl > 0) {
+                            $nilaiRusakDtl = round($qtyRusakDtl * $hargaDtl, 2);
+                            if ($kat === 'KARTON' || str_contains($bNm, 'KARTON') || str_contains($bNm, 'BOX') || str_contains($bNm, 'DUS')) {
+                                $kerusakanKartonQty += $qtyRusakDtl;
+                                $kerusakanKartonNilai += $nilaiRusakDtl;
+                            } else {
+                                $kerusakanPlastikQty += $qtyRusakDtl;
+                                $kerusakanPlastikNilai += $nilaiRusakDtl;
+                            }
+                        }
 
                         if ($kat === 'WIP' || str_contains($bNm, 'KS') || str_contains($bNm, 'BERKO') || str_contains($bNm, 'KERIPIK')) {
                             $wipKgTotal += $qty;
@@ -2516,6 +2530,30 @@ class PackagingService
      * Memuat seluruh dokumen Pengemasan POSTED pada tanggal & entitas tertentu beserta
      * alokasi 100% upah harian Langsung Packing yang terbagi proporsional (tanpa dobel).
      */
+    /**
+     * Batch hitung total berat keripik curah WIP (Kg) per dokumen pengemasan (1 query, tanpa N+1).
+     *
+     * @param array<int> $packIds
+     * @return array<int, float>
+     */
+    protected function getWipKgMapForPackIds(array $packIds): array
+    {
+        $ids = collect($packIds)->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        if (empty($ids)) {
+            return [];
+        }
+
+        return DB::table('dat_packaging_dtl')
+            ->whereIn('pack_id', $ids)
+            ->where('deleted_st', false)
+            ->whereRaw("UPPER(COALESCE(kategori_bahan, '')) = 'WIP'")
+            ->select('pack_id', DB::raw('SUM(COALESCE(qty_aktual, 0)) as wip_kg'))
+            ->groupBy('pack_id')
+            ->pluck('wip_kg', 'pack_id')
+            ->map(fn ($v) => round((float) $v, 4))
+            ->all();
+    }
+
     public function getDailyPackagingDataForHpp(string $packTgl, string $entityCd): array
     {
         $entityCd = strtoupper(trim($entityCd ?: 'MFI'));
@@ -2545,12 +2583,14 @@ class PackagingService
         $dailyTotalWage = round((float) ($laborData['tk_langsung_nilai'] ?? $laborData['tk_total_nilai'] ?? 0), 2);
         $isLaborSynced = !empty($laborData['is_synced']) && $dailyTotalWage > 0;
 
+        $wipKgMap = $this->getWipKgMapForPackIds($headers->pluck('pack_id')->all());
+        $totalWipKgAll = round((float) $headers->sum(fn ($d) => max(0.0, (float) ($wipKgMap[$d->pack_id] ?? 0))), 4);
         $totalPcsAll = (float) $headers->sum(fn ($d) => max(0.0, (float) $d->hasil_pcs_qty));
         $totalKartonAll = (float) $headers->sum(fn ($d) => max(0.0, (float) $d->hasil_karton_qty));
 
-        if ($totalPcsAll > 0) {
-            $weightBasis = 'PCS';
-            $totalWeight = $totalPcsAll;
+        if ($totalWipKgAll > 0) {
+            $weightBasis = 'WIP_KG';
+            $totalWeight = $totalWipKgAll;
         } elseif ($totalKartonAll > 0) {
             $weightBasis = 'KARTON';
             $totalWeight = $totalKartonAll;
@@ -2565,8 +2605,9 @@ class PackagingService
 
         foreach ($headers as $idx => $hdr) {
             $docDetail = $this->getPackagingDataForHpp((int) $hdr->pack_id);
-            $myWeight = $weightBasis === 'PCS'
-                ? max(0.0, (float) $hdr->hasil_pcs_qty)
+            $docWipKg = round(max(0.0, (float) ($wipKgMap[$hdr->pack_id] ?? 0)), 4);
+            $myWeight = $weightBasis === 'WIP_KG'
+                ? $docWipKg
                 : ($weightBasis === 'KARTON' ? max(0.0, (float) $hdr->hasil_karton_qty) : 1.0);
 
             $ratio = $totalWeight > 0 ? ($myWeight / $totalWeight) : (1.0 / max(1, $headers->count()));
@@ -2583,6 +2624,7 @@ class PackagingService
             $ktn = (float) $docDetail['hasil_karton_qty'];
             $pcs = (float) $docDetail['hasil_pcs_qty'];
 
+            $docDetail['wip_kg'] = $docWipKg;
             $docDetail['share_pct'] = $sharePct;
             $docDetail['weight_value'] = $myWeight;
             $docDetail['total_biaya_tenaga_kerja'] = $allocWage;
@@ -2607,6 +2649,7 @@ class PackagingService
                 'docs_count'       => count($docsData),
                 'total_karton'     => $totalKartonAll,
                 'total_pcs'        => $totalPcsAll,
+                'total_wip_kg'     => $totalWipKgAll,
                 'weight_basis'     => $weightBasis,
                 'total_weight'     => $totalWeight,
                 'daily_personil'   => $dailyPersonil,
@@ -2662,10 +2705,11 @@ class PackagingService
                 throw new Exception("Dokumen pengemasan target tidak ditemukan atau belum berstatus POSTED.");
             }
 
-            $totalPcs = (float) $headers->sum(fn ($h) => max(0.0, (float) $h->hasil_pcs_qty));
+            $wipKgMap = $this->getWipKgMapForPackIds($headers->keys()->all());
+            $totalWipKg = round((float) $headers->sum(fn ($h) => max(0.0, (float) ($wipKgMap[$h->pack_id] ?? 0))), 4);
             $totalKtn = (float) $headers->sum(fn ($h) => max(0.0, (float) $h->hasil_karton_qty));
-            $basis = $totalPcs > 0 ? 'PCS' : ($totalKtn > 0 ? 'KARTON' : 'MERATA');
-            $totalW = $basis === 'PCS' ? $totalPcs : ($basis === 'KARTON' ? $totalKtn : (float) $headers->count());
+            $basis = $totalWipKg > 0 ? 'WIP_KG' : ($totalKtn > 0 ? 'KARTON' : 'MERATA');
+            $totalW = $basis === 'WIP_KG' ? $totalWipKg : ($basis === 'KARTON' ? $totalKtn : (float) $headers->count());
 
             $results = [];
             $allocSum = 0.0;
@@ -2679,8 +2723,8 @@ class PackagingService
                     continue;
                 }
 
-                $w = $basis === 'PCS'
-                    ? max(0.0, (float) $hdr->hasil_pcs_qty)
+                $w = $basis === 'WIP_KG'
+                    ? max(0.0, (float) ($wipKgMap[$pid] ?? 0))
                     : ($basis === 'KARTON' ? max(0.0, (float) $hdr->hasil_karton_qty) : 1.0);
                 $ratio = $totalW > 0 ? ($w / $totalW) : (1.0 / max(1, $headers->count()));
 
@@ -2886,8 +2930,10 @@ class PackagingService
             'expired_tgl_formatted'     => $header->expired_tgl ? Carbon::parse($header->expired_tgl)->format('d/m/Y') : '-',
             'target_karton_qty'         => (float) $header->target_karton_qty,
             'hasil_karton_qty'          => $hasilKarton,
+            'satuan_hasil'              => strtoupper(trim((string) ($header->satuan_hasil ?: 'KARTON'))),
+            'wip_kg'                    => round((float) collect($wipItems)->sum('qty_aktual'), 4),
             'hasil_pcs_qty'             => $hasilPcs,
-            'isi_per_karton_pcs'        => (float) ($header->isi_per_karton_pcs ?: 20),
+            'isi_per_karton_pcs'        => (float) ($header->isi_per_karton_pcs ?? 0),
             'gramatur_gr'               => (float) $header->gramatur_gr,
             
             // Info SPK Produksi asal
@@ -2961,13 +3007,15 @@ class PackagingService
             $unfinalizedPool = collect([$header]);
         }
 
-        $totalPcsPool = (float) $unfinalizedPool->sum(fn ($doc) => max(0.0, (float) $doc->hasil_pcs_qty));
+        $wipKgMap = $this->getWipKgMapForPackIds($sameDayDocs->pluck('pack_id')->all());
+        $myWipKg = max(0.0, (float) ($wipKgMap[$header->pack_id] ?? 0));
+        $totalWipKgPool = round((float) $unfinalizedPool->sum(fn ($doc) => max(0.0, (float) ($wipKgMap[$doc->pack_id] ?? 0))), 4);
         $totalKartonPool = (float) $unfinalizedPool->sum(fn ($doc) => max(0.0, (float) $doc->hasil_karton_qty));
 
-        if ($totalPcsPool > 0) {
-            $weightBasis = 'PCS';
-            $totalWeight = $totalPcsPool;
-            $myWeight = max(0.0, (float) $header->hasil_pcs_qty);
+        if ($totalWipKgPool > 0) {
+            $weightBasis = 'WIP_KG';
+            $totalWeight = $totalWipKgPool;
+            $myWeight = $myWipKg;
         } elseif ($totalKartonPool > 0) {
             $weightBasis = 'KARTON';
             $totalWeight = $totalKartonPool;
@@ -2983,11 +3031,11 @@ class PackagingService
         $allocatedWage = $isSynced ? round($remainingQuota * $shareRatio, 2) : 0.0;
 
         // Hitung porsi adil jika seluruh dokumen POSTED di tanggal ini dibagi ulang bersama (Auto-Rebalance)
-        $allPcsPool = (float) $sameDayDocs->sum(fn ($doc) => max(0.0, (float) $doc->hasil_pcs_qty));
+        $allWipKgPool = round((float) $sameDayDocs->sum(fn ($doc) => max(0.0, (float) ($wipKgMap[$doc->pack_id] ?? 0))), 4);
         $allKartonPool = (float) $sameDayDocs->sum(fn ($doc) => max(0.0, (float) $doc->hasil_karton_qty));
-        if ($allPcsPool > 0) {
-            $allTotalWeight = $allPcsPool;
-            $allMyWeight = max(0.0, (float) $header->hasil_pcs_qty);
+        if ($allWipKgPool > 0) {
+            $allTotalWeight = $allWipKgPool;
+            $allMyWeight = $myWipKg;
         } elseif ($allKartonPool > 0) {
             $allTotalWeight = $allKartonPool;
             $allMyWeight = max(0.0, (float) $header->hasil_karton_qty);

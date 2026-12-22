@@ -284,11 +284,11 @@
                             @if ($laporan->karton_puteran_qty > 0)
                                 <tr>
                                     <td>
-                                        <span class="co-badge-kategori badge-kemasan" style="background: #ecfdf5; color: #047857; border-color: #a7f3d0;">PUTERAN</span>
+                                        <span class="co-badge-kategori badge-kemasan" style="background: #ecfdf5; color: #047857; border-color: #a7f3d0;">BEKAS</span>
                                     </td>
                                     <td>
                                         <strong style="color: #0f172a; display: block; font-size: 0.85rem;">
-                                            {{ $laporan->kartonPuteranBarang?->barang_nm ?? 'KARTON POLOS IFM (PUTERAN)' }}
+                                            {{ $laporan->kartonPuteranBarang?->barang_nm ?? 'KARTON POLOS IFM (BEKAS)' }}
                                         </strong>
                                         <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
                                             Kode: <code>{{ $laporan->kartonPuteranBarang?->barang_cd ?? 'KIF00G-PUT' }}</code> &bull; HPP: Rp 1.748,20

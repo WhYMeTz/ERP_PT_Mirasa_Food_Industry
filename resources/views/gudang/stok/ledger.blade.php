@@ -204,24 +204,8 @@
                                     </span>
                                 </td>
                                 <td class="ledger-col-center">
-                                    @php
-                                        $lgUpper = strtoupper(trim((string)$row->grade_cd));
-                                        $lgIsSpecial = in_array($lgUpper, ['RETUR', 'KW2', 'KW 2', 'REJECT', 'R'], true);
-                                        $lgIsNonGrade = !$lgIsSpecial && (in_array($lgUpper, ['NON-GRADE', 'NON_GRADE', 'NON GRADE', '']) || ($row->barang && !$row->barang->hasGrade()));
-                                    @endphp
-                                    @if ($lgUpper === 'RETUR')
-                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>Retur</span></span>
-                                    @elseif (in_array($lgUpper, ['KW2', 'KW 2'], true))
-                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>KW 2</span></span>
-                                    @elseif ($lgIsNonGrade)
-                                        <span class="ledger-pill-badge ledger-badge-grade-none"><span class="dot"></span><span>Non-Grade</span></span>
-                                    @elseif ($lgUpper === 'B')
-                                        <span class="ledger-pill-badge ledger-badge-grade-b"><span class="dot"></span><span>Grade B</span></span>
-                                    @elseif (in_array($lgUpper, ['REJECT', 'R']))
-                                        <span class="ledger-pill-badge ledger-badge-grade-reject"><span class="dot"></span><span>Afkir</span></span>
-                                    @else
-                                        <span class="ledger-pill-badge ledger-badge-grade-a"><span class="dot"></span><span>Grade A</span></span>
-                                    @endif
+                                    @php $gBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($row->grade_cd); @endphp
+                                    <span class="ledger-pill-badge ledger-badge-grade-{{ $gBadge['tone'] }}"><span class="dot"></span><span>{{ $gBadge['label'] }}</span></span>
                                 </td>
                                 <td>
                                     <span class="ledger-lokasi-text">{{ $row->gudang?->gudang_nm }}</span>

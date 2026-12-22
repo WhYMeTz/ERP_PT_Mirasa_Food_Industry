@@ -30,6 +30,11 @@ class StoreCustomerRequest extends FormRequest
                 'string',
                 'in:IFM,TOKO_MITRA,SALES,UMUM,MANUAL,IDM_ALFA,IDM,MIDI_ALFA',
             ],
+            'harga_tier_cd' => [
+                'nullable',
+                'string',
+                'in:UMUM,IDM_ALFA,ALFAMIDI,IFM_SMG,IFM_CKL',
+            ],
             'wilayah' => [
                 'nullable',
                 'string',

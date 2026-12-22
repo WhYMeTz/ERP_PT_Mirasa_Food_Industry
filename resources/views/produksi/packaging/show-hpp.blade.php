@@ -191,7 +191,11 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                <strong style="color: #0f172a;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Ktn)
+                @if((float) $header->hasil_pcs_qty > 0)
+                    <strong style="color: #0f172a;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Ktn)
+                @else
+                    Konversi Pcs belum diatur di Master Barang
+                @endif
             </div>
         </div>
 
@@ -229,7 +233,11 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                Setara <strong style="color: #0f172a;">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</strong> / Pcs Eceran
+                @if((float) $header->hasil_pcs_qty > 0 && (float) $header->hpp_per_pcs > 0)
+                    Setara <strong style="color: #0f172a;">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</strong> / Pcs Eceran
+                @else
+                    Satuan utama: Karton
+                @endif
             </div>
         </div>
     </div>
@@ -753,6 +761,14 @@
                                     </td>
                                     <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #334155;">
                                         {{ number_format($kem->qty_aktual, 2, ',', '.') }} {{ $kem->satuan_cd }}
+                                        @if((float) ($kem->qty_rusak ?? 0) > 0)
+                                            @php
+                                                $kemPakaiHpp = max(0, round((float) $kem->qty_aktual - (float) $kem->qty_rusak, 4));
+                                            @endphp
+                                            <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
+                                                Termasuk <strong style="color: #b91c1c;">{{ number_format((float) $kem->qty_rusak, fmod((float) $kem->qty_rusak, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $kem->satuan_cd }} rusak</strong> ({{ number_format($kemPakaiHpp, fmod($kemPakaiHpp, 1) === 0.0 ? 0 : 2, ',', '.') }} jadi + {{ number_format((float) $kem->qty_rusak, fmod((float) $kem->qty_rusak, 1) === 0.0 ? 0 : 2, ',', '.') }} rusak)
+                                            </div>
+                                        @endif
                                         @if($isLakban && ($header->lakban_atas_gr > 0 || $header->lakban_bawah_gr > 0 || $header->lakban_jumlah_gr > 0))
                                             <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
                                                 Segel: Atas {{ number_format($header->lakban_atas_gr, 0) }}g &bull; Bawah {{ number_format($header->lakban_bawah_gr, 0) }}g &bull; Total {{ number_format($header->lakban_jumlah_gr, 0) }}g

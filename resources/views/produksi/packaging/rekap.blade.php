@@ -20,13 +20,23 @@
     </div>
 
     <div class="hpp-hub-actions">
-        <a href="{{ route('produksi.packaging.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
-           target="_blank" 
-           class="hpp-btn-mono" 
-           title="Buka &amp; Cetak Dokumen Rekapitulasi HPP Packaging PDF Resmi">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            <span>Cetak PDF</span>
-        </a>
+        @if($mode === 'bulanan')
+            <button type="button"
+                    onclick="window.print()"
+                    class="hpp-btn-mono"
+                    title="Cetak atau simpan PDF laporan konsolidasi tahunan">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span>Cetak PDF</span>
+            </button>
+        @else
+            <a href="{{ route('produksi.packaging.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
+               target="_blank" 
+               class="hpp-btn-mono" 
+               title="Buka &amp; Cetak Dokumen Rekapitulasi HPP Packaging PDF Resmi">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span>Cetak PDF</span>
+            </a>
+        @endif
 
         <a href="{{ route('produksi.packaging.export-rekap-excel', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
            class="hpp-btn-mono" 
@@ -290,47 +300,13 @@
      TAMPILAN 2: REKAPITULASI BULANAN (TREN 12 BULAN DALAM 1 TAHUN)
      ═════════════════════════════════════════════════════════════ --}}
 @else
-    {{-- BARIS KONTROL TAHUN --}}
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;">
-        <div style="display: flex; flex-direction: column; min-width: 0; flex: 1;">
-            <span style="font-weight: 800; font-size: 1.15rem; color: #0f172a; letter-spacing: -0.01em; white-space: nowrap;">
-                Konsolidasi Tren Pengemasan &amp; HPP Tahunan
-            </span>
-            <span style="font-size: 0.825rem; color: #64748b; line-height: 1.4; white-space: nowrap; margin-top: 0.15rem;">
-                Perbandingan akumulasi biaya, output, dan tren beban HPP antar bulan sepanjang tahun.
-            </span>
-        </div>
-
-        <div style="display: flex; gap: 0.35rem; align-items: center; flex-shrink: 0; flex-wrap: nowrap;">
-            {{-- Filter Tahun --}}
-            <form action="{{ route('produksi.packaging.rekap') }}" method="GET" style="display: flex; gap: 0.2rem; align-items: center; background: #ffffff; padding: 0.15rem 0.35rem; border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.02); margin: 0;">
-                <input type="hidden" name="mode" value="bulanan">
-                <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'MFI' }}">
-                
-                <select name="barang_jadi_id" class="form-control" style="font-size: 0.8125rem; padding: 0.15rem 0.35rem; height: 30px; border: none; font-weight: 700; color: #1e293b; min-width: 150px; cursor: pointer; background: transparent;" onchange="this.form.submit()">
-                    <option value="">-- Semua Produk FG --</option>
-                    @foreach ($barangJadiList as $b)
-                        <option value="{{ $b->barang_id }}" {{ $b->barang_id == $barangJadiId ? 'selected' : '' }}>
-                            {{ $b->barang_nm }}
-                        </option>
-                    @endforeach
-                </select>
-
-                <select name="tahun" class="form-control" style="font-size: 0.8125rem; padding: 0.15rem 0.5rem 0.15rem 0.35rem; height: 30px; border: none; font-weight: 700; color: #1e293b; min-width: 95px; cursor: pointer; background: transparent;" onchange="this.form.submit()">
-                    @foreach ($yearsList as $yr)
-                        <option value="{{ $yr }}" {{ $yr == $year ? 'selected' : '' }}>Tahun {{ $yr }}</option>
-                    @endforeach
-                </select>
-            </form>
-
-            <button type="button" 
-                    onclick="window.print()" 
-                    class="hpp-btn-mono" 
-                    title="Cetak atau simpan PDF laporan konsolidasi tahunan">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                <span>Cetak Laporan (PDF)</span>
-            </button>
-        </div>
+    <div style="display: flex; flex-direction: column; margin-bottom: 1.25rem;">
+        <span style="font-weight: 800; font-size: 1.15rem; color: #0f172a; letter-spacing: -0.01em;">
+            Konsolidasi Tren Pengemasan &amp; HPP Tahunan
+        </span>
+        <span style="font-size: 0.825rem; color: #64748b; line-height: 1.4; margin-top: 0.15rem;">
+            Perbandingan akumulasi biaya, output, dan tren beban HPP antar bulan sepanjang tahun.
+        </span>
     </div>
 
     {{-- 4 KARTU METRIK TAHUNAN PACKAGING --}}
@@ -383,11 +359,11 @@
                     <span class="executive-stat-label" style="color: #64748b;">Rata-Rata HPP per Karton</span>
                     <div class="executive-stat-value" style="font-family: monospace;">Rp {{ number_format($anPck['annual_hpp_karton'], 0, ',', '.') }}</div>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #0f172a;">
+                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
-            <div class="executive-stat-subtext"><span style="color: #0f172a; font-weight: 700;">Setara Rp {{ number_format($anPck['annual_hpp_pcs'], 0, ',', '.') }} / Pcs</span></div>
+            <div class="executive-stat-subtext">Setara <strong style="color: #0f172a;">Rp {{ number_format($anPck['annual_hpp_pcs'], 0, ',', '.') }}</strong> / Pcs</div>
         </div>
     </div>
 

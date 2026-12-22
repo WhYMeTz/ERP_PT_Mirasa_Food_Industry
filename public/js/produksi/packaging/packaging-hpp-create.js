@@ -6,6 +6,12 @@
 
 let currentDailyData = null;
 
+function formatSatuanSingkat(satuan) {
+    const s = String(satuan || 'KARTON').trim().toUpperCase();
+    const map = { KARTON: 'Ktn', BAL: 'Bal', PACK: 'Pack', KG: 'Kg' };
+    return map[s] || s;
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('focusin', function (e) {
         const el = e.target;
@@ -225,7 +231,7 @@ function resetDailyDisplays() {
     document.getElementById('statTkNilai').textContent = 'Rp 0';
     document.getElementById('statTkMeta').textContent = '0 Orang Langsung Packing';
     document.getElementById('statTotalBiaya').textContent = 'Rp 0';
-    document.getElementById('statTotalOutputMeta').textContent = '0 Karton / 0 Pcs';
+    document.getElementById('statTotalOutputMeta').textContent = '0 Karton';
     updateDailySubmitState();
 }
 
@@ -239,10 +245,15 @@ function renderDailySession(data) {
     document.getElementById('pvSessionTgl').textContent = sess.tgl_formatted || '-';
     document.getElementById('pvSessionEntity').textContent = sess.entity_label || '-';
     document.getElementById('pvSessionDocs').textContent = `${sess.docs_count || 0} Dokumen`;
-    document.getElementById('pvSessionOutput').textContent = `${formatNum(sess.total_karton, 0)} Karton / ${formatNum(sess.total_pcs, 0)} Pcs`;
+    document.getElementById('pvSessionOutput').textContent = `${formatNum(sess.total_karton, 0)} Karton${parseFloat(sess.total_pcs) > 0 ? ` / ${formatNum(sess.total_pcs, 0)} Pcs` : ''}`;
 
-    const basisMap = { 'PCS': 'Proporsional PCS', 'KARTON': 'Proporsional Karton', 'MERATA': 'Dibagi Rata' };
-    document.getElementById('dispWeightBasis').textContent = basisMap[sess.weight_basis] || 'Proporsional PCS';
+    const basisMap = {
+        'WIP_KG': 'Proporsional Berat WIP (Kg)',
+        'KARTON': 'Proporsional Qty Hasil',
+        'PCS': 'Proporsional PCS',
+        'MERATA': 'Dibagi Rata',
+    };
+    document.getElementById('dispWeightBasis').textContent = basisMap[sess.weight_basis] || 'Proporsional Berat WIP (Kg)';
 
     // Guard Alerts
     const hardAlert = document.getElementById('pendingHardBlockAlert');
@@ -378,7 +389,7 @@ function renderSingleDocBlock(doc, dIdx) {
                     </div>
                 </div>
                 <div style="text-align: right;">
-                    <div style="font-size: 0.92rem; font-weight: 800; color: #0f172a;">${formatNum(doc.hasil_karton_qty, 0)} Karton / ${formatNum(doc.hasil_pcs_qty, 0)} Pcs</div>
+                    <div style="font-size: 0.92rem; font-weight: 800; color: #0f172a;">${formatNum(doc.hasil_karton_qty, 0)} ${escHtml(formatSatuanSingkat(doc.satuan_hasil))}${parseFloat(doc.hasil_pcs_qty) > 0 ? ` / ${formatNum(doc.hasil_pcs_qty, 0)} Pcs` : ''}</div>
                     <div style="font-size: 0.72rem; color: #64748b;">Porsi Upah Packing: <strong id="docShareBadge_${dIdx}">${formatNum(doc.share_pct, 2)}%</strong></div>
                 </div>
             </div>
@@ -475,10 +486,11 @@ function recalculateDailyHpp() {
     const dailyOrg = parseInt(document.getElementById('tk_langsung_org')?.value, 10) || 0;
     const dailyWage = Math.max(0, parseFloat(document.getElementById('tk_langsung_nilai')?.value) || 0);
 
-    const basis = sess.weight_basis || 'PCS';
+    const basis = sess.weight_basis || 'WIP_KG';
     const totalW = docs.reduce((acc, d) => {
-        const w = basis === 'PCS' ? (parseFloat(d.hasil_pcs_qty) || 0)
-            : (basis === 'KARTON' ? (parseFloat(d.hasil_karton_qty) || 0) : 1);
+        const w = basis === 'WIP_KG' ? (parseFloat(d.wip_kg) || 0)
+            : (basis === 'PCS' ? (parseFloat(d.hasil_pcs_qty) || 0)
+            : (basis === 'KARTON' ? (parseFloat(d.hasil_karton_qty) || 0) : 1));
         return acc + Math.max(0, w);
     }, 0);
 
@@ -492,8 +504,11 @@ function recalculateDailyHpp() {
     const summaryRows = [];
 
     docs.forEach((doc, idx) => {
-        const w = basis === 'PCS' ? (parseFloat(doc.hasil_pcs_qty) || 0)
-            : (basis === 'KARTON' ? (parseFloat(doc.hasil_karton_qty) || 0) : 1);
+        const wipKg = parseFloat(doc.wip_kg) || 0;
+        const unitLbl = formatSatuanSingkat(doc.satuan_hasil);
+        const w = basis === 'WIP_KG' ? wipKg
+            : (basis === 'PCS' ? (parseFloat(doc.hasil_pcs_qty) || 0)
+            : (basis === 'KARTON' ? (parseFloat(doc.hasil_karton_qty) || 0) : 1));
         const ratio = totalW > 0 ? (w / totalW) : (1 / docs.length);
         const sharePct = Math.round(ratio * 10000) / 100;
 
@@ -526,7 +541,7 @@ function recalculateDailyHpp() {
             <tr>
                 <td style="text-align: center;">${idx + 1}</td>
                 <td><strong>${escHtml(doc.barang_jadi_nm)}</strong> <span style="font-family: monospace; color: #64748b;">(${escHtml(doc.pack_no)})</span></td>
-                <td style="text-align: right;">${formatNum(ktn, 0)} Ktn / ${formatNum(pcs, 0)} Pcs</td>
+                <td style="text-align: right;">${formatNum(ktn, 0)} ${escHtml(unitLbl)}${pcs > 0 ? ` / ${formatNum(pcs, 0)} Pcs` : ''}${wipKg > 0 ? `<br><span style="font-size:0.72rem;color:#64748b;">${formatNum(wipKg, 2)} Kg WIP</span>` : ''}</td>
                 <td style="text-align: right; font-weight: 700;">${formatNum(sharePct, 2)}%</td>
                 <td style="text-align: right; font-weight: 800; color: #0f172a;">${formatRupiah(docWage)}</td>
             </tr>
@@ -539,12 +554,12 @@ function recalculateDailyHpp() {
                     <div style="font-weight: 700; color: #0f172a;">${escHtml(doc.barang_jadi_nm)}</div>
                     <div style="font-size: 0.72rem; color: #64748b; font-family: monospace;">${escHtml(doc.pack_no)}</div>
                 </td>
-                <td style="text-align: right;">${formatNum(ktn, 0)} Ktn<br><span style="font-size:0.72rem;color:#64748b;">${formatNum(pcs, 0)} Pcs</span></td>
+                <td style="text-align: right;">${formatNum(ktn, 0)} ${escHtml(unitLbl)}${pcs > 0 ? `<br><span style="font-size:0.72rem;color:#64748b;">${formatNum(pcs, 0)} Pcs</span>` : ''}</td>
                 <td style="text-align: right;">${formatRupiah(wip)}</td>
                 <td style="text-align: right;">${formatRupiah(kem)}</td>
                 <td style="text-align: right;">${formatRupiah(docWage)}</td>
                 <td style="text-align: right; font-weight: 800; color: #065f46;">${formatRupiah(hppKtn)}</td>
-                <td style="text-align: right; font-weight: 800; color: #0f172a;">${formatRupiah(hppPcs)}</td>
+                <td style="text-align: right; font-weight: 800; color: #0f172a;">${pcs > 0 ? formatRupiah(hppPcs) : '<span style="color:#94a3b8;">-</span>'}</td>
             </tr>
         `);
     });
@@ -561,7 +576,7 @@ function recalculateDailyHpp() {
     document.getElementById('statTkNilai').textContent = formatRupiah(dailyWage);
     document.getElementById('statTkMeta').textContent = `${dailyOrg} Orang Langsung Packing`;
     document.getElementById('statTotalBiaya').textContent = formatRupiah(grandTotal);
-    document.getElementById('statTotalOutputMeta').textContent = `${formatNum(sumKtn, 0)} Karton / ${formatNum(sumPcs, 0)} Pcs`;
+    document.getElementById('statTotalOutputMeta').textContent = `${formatNum(sumKtn, 0)} Karton${sumPcs > 0 ? ` / ${formatNum(sumPcs, 0)} Pcs` : ''}`;
 
     updateDailySubmitState();
 }

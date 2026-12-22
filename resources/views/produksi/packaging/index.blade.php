@@ -135,7 +135,7 @@
             </a>
             <a href="{{ route('produksi.packaging.index', array_merge(['tab' => 'floor_stock'], $tabPabrikParam)) }}"
                class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'floor_stock' ? 'active' : '' }}">
-                <span>Floor Stock Ruang Kemas</span>
+                <span>Sisa Bahan Ruang Kemas</span>
                 <span class="pck-switcher-badge {{ ($floorStockBadgeCount ?? 0) > 0 ? 'has-items' : '' }}">{{ number_format((int) ($floorStockBadgeCount ?? 0), 0, ',', '.') }}</span>
             </a>
         </div>
@@ -255,7 +255,7 @@
     <div class="card" style="margin-bottom: 1.5rem; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
         <div style="padding: 0.9rem 1.25rem; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
             <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">1. Sisa Bahan Kemas &amp; Bumbu di Ruang Kemas (Floor Stock BPPB)</div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">1. Sisa Bahan Kemas &amp; Bumbu di Ruang Kemas (Sisa BPPB)</div>
                 <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Saldo fisik plastik, bumbu tabur, karton, dan lakban yang sudah keluar dari gudang via BPPB dan siap dipakai lintas shift.</div>
             </div>
             <span class="pck-fs-chip ok">{{ $fsMaterials->filter(fn($m) => $m['saldo'] > 0.0001)->count() }} Item Tersisa</span>

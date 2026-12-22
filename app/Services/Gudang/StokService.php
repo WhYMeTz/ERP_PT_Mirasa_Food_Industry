@@ -47,8 +47,8 @@ class StokService
         }
 
         if (empty($gradeCd)) {
-            $barangObj = MstBarang::find($barangId);
-            $gradeCd = $barangObj?->hasGrade() ? 'A' : 'NON-GRADE';
+            $barangObj = MstBarang::with('jenisBarang')->find($barangId);
+            $gradeCd = $barangObj?->getDefaultGrade() ?? 'NON-GRADE';
         } else {
             $gradeCd = strtoupper(trim($gradeCd));
             if (in_array($gradeCd, ['NON_GRADE', 'NON GRADE'])) {

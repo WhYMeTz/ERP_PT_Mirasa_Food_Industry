@@ -638,6 +638,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/hpp/store', [ProduksiController::class, 'storeHpp'])->name('hpp.store')->middleware('role:produksi_create');
         Route::get('/hpp/{id}', [ProduksiController::class, 'showHpp'])->name('hpp.show')->whereNumber('id');
         Route::get('/hpp/{id}/terpadu', [ProduksiController::class, 'showHppTerpadu'])->name('hpp.terpadu')->whereNumber('id');
+        Route::post('/hpp/{id}/restore-initial', [ProduksiController::class, 'restoreInitial'])->name('hpp.restore-initial')->middleware('role:produksi_create')->whereNumber('id');
 
         Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('role:produksi_create');
         Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('role:produksi_create');

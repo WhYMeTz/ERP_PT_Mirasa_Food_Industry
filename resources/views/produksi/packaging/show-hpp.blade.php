@@ -51,31 +51,43 @@
         </div>
     </div>
 
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT)                            --}}
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    <div class="show-header no-print">
-        <div>
-            <a href="{{ route('produksi.packaging.rekap') }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Rekapitulasi HPP Kemas</span>
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.packaging.rekap') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ route('produksi.packaging.rekap') }}">Rekapitulasi HPP Kemas</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">{{ $header->pack_no }}</span>
+    </nav>
+
+    {{-- 2. BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ route('produksi.packaging.rekap') }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Rekapitulasi HPP Kemas"
+               title="Kembali ke Rekapitulasi HPP Kemas">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $header->pack_no }}</h1>
+
+            <h1>{{ $header->pack_no }}</h1>
+
+            <div class="prd-header-pills">
                 @if ($header->status_cd === 'POSTED')
                     @if($header->isHppFinal())
-                        <span class="badge" style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700;">HPP Final</span>
+                        <span class="prd-pill prd-pill-emerald">HPP Final</span>
                         @if($header->jurnal_id && $header->jurnal)
-                            <a href="{{ route('keuangan.jurnal.index', ['search' => $header->jurnal->jurnal_no]) }}" style="background: #ecfdf5; border: 1.5px solid #a7f3d0; color: #065f46; font-size: 0.775rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat detail Jurnal Umum Akuntansi">
-                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>Jurnal: {{ $header->jurnal->jurnal_no }}</span>
+                            <a href="{{ route('keuangan.jurnal.index', ['search' => $header->jurnal->jurnal_no]) }}" class="prd-pill prd-pill-emerald" style="text-decoration: none;" title="Lihat detail Jurnal Umum Akuntansi">
+                                Jurnal: {{ $header->jurnal->jurnal_no }}
                             </a>
                         @endif
                     @else
-                        <span class="badge" style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-weight: 700;">Belum Final HPP (Estimasi)</span>
+                        <span class="prd-pill prd-pill-amber">Belum Final HPP (Estimasi)</span>
                     @endif
                 @else
-                    <span class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;">VOID (Dibatalkan)</span>
+                    <span class="prd-pill prd-pill-rose">VOID (Dibatalkan)</span>
                 @endif
             </div>
         </div>
@@ -739,18 +751,21 @@
                             @foreach($kemasanItems as $kem)
                                 @php
                                     $isLakban = str_contains(strtoupper($kem->barang?->barang_nm ?? ''), 'LAKBAN') || strtoupper($kem->kategori_bahan) === 'LAKBAN';
-                                    $bCdK = strtoupper($kem->barang?->barang_cd ?? '');
                                     $bNmK = strtoupper($kem->barang?->barang_nm ?? '');
+                                    $isSirkularIfmK = ($kem->barang?->isKartonBaru() || $kem->barang?->isKartonBekas())
+                                        || (str_contains($bNmK, 'IFM') && str_contains($bNmK, 'KARTON'));
+                                    $isRejectManualK = ($kem->barang?->isKartonRusak())
+                                        || str_contains($bNmK, 'REJECT') || str_contains($bNmK, 'MANUAL');
                                 @endphp
                                 <tr style="border-bottom: 1px solid #e2e8f0;">
                                     <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ $rowNo++ }}</td>
                                     <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                         <span>{{ $kem->barang?->barang_nm }}</span>
-                                        @if($bCdK === 'KIF00G-BP1' || $bCdK === 'KIF00G-PUT' || (str_contains($bNmK, 'IFM') && str_contains($bNmK, 'KARTON')))
+                                        @if($isSirkularIfmK)
                                             <span style="display: inline-block; font-size: 0.68rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">
                                                 Sirkulasi 5x
                                             </span>
-                                        @elseif($bCdK === 'KMS-KTN-REJ' || str_contains($bNmK, 'REJECT') || str_contains($bNmK, 'MANUAL'))
+                                        @elseif($isRejectManualK)
                                             <span style="display: inline-block; font-size: 0.68rem; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">
                                                 Manual (Rp 0)
                                             </span>

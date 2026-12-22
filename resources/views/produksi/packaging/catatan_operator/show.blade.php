@@ -291,7 +291,7 @@
                                             {{ $laporan->kartonPuteranBarang?->barang_nm ?? 'KARTON POLOS IFM (BEKAS)' }}
                                         </strong>
                                         <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
-                                            Kode: <code>{{ $laporan->kartonPuteranBarang?->barang_cd ?? 'KIF00G-PUT' }}</code> &bull; HPP: Rp 1.748,20
+                                            Kode: <code>{{ $laporan->kartonPuteranBarang?->barang_cd ?? '-' }}</code> &bull; HPP: Rp 1.748,20
                                         </div>
                                     </td>
                                     <td style="text-align: right;">

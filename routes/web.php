@@ -457,6 +457,9 @@ Route::middleware('auth')->group(function () {
         Route::post('kemasan-sirkular/{id}/void', [\App\Http\Controllers\Gudang\KemasanSirkularController::class, 'void'])
             ->name('kemasan-sirkular.void')
             ->middleware('role:terima_create,gudang');
+        Route::get('kemasan-sirkular/{id}/pdf', [\App\Http\Controllers\Gudang\KemasanSirkularController::class, 'exportPdf'])
+            ->name('kemasan-sirkular.pdf')
+            ->middleware('role:terima_view,gudang');
         Route::resource('kemasan-sirkular', \App\Http\Controllers\Gudang\KemasanSirkularController::class)
             ->except(['edit', 'update', 'destroy'])
             ->middleware('role:terima_view,gudang');
@@ -675,6 +678,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/packaging/ajax-pakai-details', [PackagingController::class, 'ajaxPakaiDetails'])->name('packaging.ajax-pakai-details');
         Route::get('/packaging', [PackagingController::class, 'index'])->name('packaging.index');
         Route::get('/packaging/floor-stock/ledger', [PackagingController::class, 'floorStockLedger'])->name('packaging.floor-stock-ledger');
+        Route::post('/packaging/floor-stock/dispose', [PackagingController::class, 'disposeMaterialBuffer'])->name('packaging.floor-stock.dispose');
         Route::get('/packaging/export-excel', [PackagingController::class, 'exportExcel'])->name('packaging.export-excel');
         Route::get('/packaging/download-template', [PackagingController::class, 'downloadTemplate'])->name('packaging.download-template');
         Route::post('/packaging/import-excel', [PackagingController::class, 'importExcel'])->name('packaging.import-excel')->middleware('role:produksi_create');

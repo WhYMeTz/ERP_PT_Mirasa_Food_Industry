@@ -63,60 +63,60 @@
     $statUnit = 'Dokumen';
 @endphp
 
-    {{-- 3 KARTU METRIK EKSEKUTIF (SUBTOTAL & STOK PRODUKSI LANGSUNG TERBACA DI ATAS) --}}
-    <div class="executive-stat-grid" id="produksiMetricGrid">
-        {{-- METRIK 1: TOTAL DOKUMEN / RINCIAN --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label">{{ $statLabel }}</span>
-                    <div class="executive-stat-value">
-                        {{ number_format($totalCount, 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">{{ $statUnit }}</span>
-                    </div>
+    {{-- 3 KARTU METRIK EKSEKUTIF (100% SERAGAM DENGAN PEMAKAIAN BAHAN) --}}
+    <div class="prd-metrics-grid" id="produksiMetricGrid">
+        {{-- METRIK 1: TOTAL DOKUMEN PRODUKSI --}}
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </span>
+                    <span class="prd-metric-label">{{ $statLabel }}</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                {{ $statSubtext }}
+            <div class="prd-metric-value">
+                {{ number_format($totalCount, 0, ',', '.') }}
+                <span class="prd-metric-unit">{{ $statUnit }}</span>
             </div>
+            <div class="prd-metric-footer">{{ $statSubtext }}</div>
         </div>
 
-        {{-- METRIK 2: TOTAL BERAT BERSIH --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label">Total Berat Hasil</span>
-                    <div class="executive-stat-value">
-                        {{ number_format($pageTotalBeratKg, 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
-                    </div>
+        {{-- METRIK 2: TOTAL BERAT HASIL --}}
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+                    </span>
+                    <span class="prd-metric-label">Total Berat Hasil</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                Akumulasi berat bersih output WIP
+            <div class="prd-metric-value">
+                {{ number_format($pageTotalBeratKg, 2, ',', '.') }}
+                <span class="prd-metric-unit">kg</span>
             </div>
+            <div class="prd-metric-footer">Akumulasi berat bersih output WIP</div>
         </div>
 
         {{-- METRIK 3: SISA STOK FISIK --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label">Sisa Stok Fisik</span>
-                    <div class="executive-stat-value">
-                        {{ number_format($pageTotalSisaStok, 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">kg</span>
-                    </div>
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                    </span>
+                    <span class="prd-metric-label">Sisa Stok Fisik</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #475569;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                Stok fisik WIP belum dikemas
+            <div class="prd-metric-value">
+                {{ number_format($pageTotalSisaStok, 2, ',', '.') }}
+                <span class="prd-metric-unit">kg</span>
             </div>
+            <div class="prd-metric-footer">Stok fisik WIP belum dikemas</div>
         </div>
     </div>
 

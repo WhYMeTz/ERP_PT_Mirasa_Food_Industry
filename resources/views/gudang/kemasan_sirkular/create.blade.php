@@ -95,7 +95,7 @@
                         <select name="customer_id" id="customer_id" class="form-control" style="height: 38px;">
                             <option value="">-- Internal Pabrik / Bebas --</option>
                             @foreach($customers as $c)
-                                <option value="{{ $c->customer_id }}" {{ (old('customer_id') == $c->customer_id || str_contains(strtoupper($c->customer_nm), 'INDOFOOD')) ? 'selected' : '' }}>
+                                <option value="{{ $c->customer_id }}" {{ old('customer_id') == $c->customer_id ? 'selected' : '' }}>
                                     {{ $c->customer_nm }}
                                 </option>
                             @endforeach
@@ -173,19 +173,19 @@
                             <tr>
                                 <td class="excel-row-num">1</td>
                                 <td>
-                                    <strong style="color: #0f172a; font-size: 0.875rem; display: block;">KARTON PENGIRIMAN IFM (BOX 6 KG)</strong>
+                                    <strong style="color: #0f172a; font-size: 0.875rem; display: block;">{{ $barangKartonBaru?->barang_nm ?? 'Kemasan Sirkular' }}</strong>
                                     <div style="font-size: 0.725rem; color: #64748b; margin-top: 4px; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                                         <span class="badge" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.6875rem; font-family: monospace;">
-                                            ✓ Layak &rarr; {{ $barangKartonPuteran?->barang_cd ?? 'KIF00G-PUT' }}
+                                            ✓ Layak &rarr; {{ $barangKartonPuteran?->barang_cd ?? '-' }}
                                         </span>
                                         <span class="badge" style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 0.6875rem; font-family: monospace;">
-                                            ✕ Rusak &rarr; {{ $barangKartonReject?->barang_cd ?? 'KMS-KTN-REJ' }}
+                                            ✕ Rusak &rarr; {{ $barangKartonReject?->barang_cd ?? '-' }}
                                         </span>
                                     </div>
-                                    <input type="hidden" name="items[0][barang_asal_id]" value="{{ $barangKartonBaru?->barang_id ?? 29 }}">
-                                    <input type="hidden" name="items[0][barang_mulus_id]" value="{{ $barangKartonPuteran?->barang_id ?? 82 }}">
-                                    <input type="hidden" name="items[0][barang_bmg_id]" value="{{ $barangKartonBmg?->barang_id ?? 83 }}">
-                                    <input type="hidden" name="items[0][barang_rusak_id]" value="{{ $barangKartonReject?->barang_id ?? 84 }}">
+                                    <input type="hidden" name="items[0][barang_asal_id]" value="{{ $barangKartonBaru?->barang_id }}">
+                                    <input type="hidden" name="items[0][barang_mulus_id]" value="{{ $barangKartonPuteran?->barang_id }}">
+                                    <input type="hidden" name="items[0][barang_bmg_id]" value="{{ $barangKartonBmg?->barang_id }}">
+                                    <input type="hidden" name="items[0][barang_rusak_id]" value="{{ $barangKartonReject?->barang_id }}">
                                     <input type="hidden" name="items[0][baru_qty]" id="baru_qty_0" value="0">
                                     <input type="hidden" name="items[0][bmg_qty]" id="bmg_qty_0" value="0">
                                     <input type="hidden" name="items[0][puteran_ke]" id="puteran_ke_0" value="1">

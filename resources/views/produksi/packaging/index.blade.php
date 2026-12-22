@@ -6,69 +6,21 @@
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-index.css') }}?v={{ filemtime(public_path('css/produksi/produksi-index.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-index.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-index.css')) }}">
     <style>
-        .pck-switcher-bar {
-            margin-bottom: 1.15rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            flex-wrap: wrap;
+        .pck-metrics-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
         }
-        .pck-switcher-pills {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.25rem;
-            background: #f1f5f9;
-            padding: 0.25rem;
-            border-radius: 9px;
-            border: 1px solid #e2e8f0;
+        @media (max-width: 1024px) {
+            .pck-metrics-grid-4 {
+                grid-template-columns: repeat(2, 1fr);
+            }
         }
-        .pck-switcher-tab {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.45rem;
-            padding: 0.42rem 0.95rem;
-            border-radius: 7px;
-            font-size: 0.8125rem;
-            font-weight: 600;
-            color: #64748b;
-            text-decoration: none;
-            transition: all 0.15s ease;
-            white-space: nowrap;
-        }
-        .pck-switcher-tab:hover {
-            color: #0f172a;
-        }
-        .pck-switcher-tab.active {
-            background: #ffffff;
-            color: #0f172a;
-            font-weight: 700;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-        }
-        .pck-switcher-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 20px;
-            height: 18px;
-            padding: 0 5px;
-            border-radius: 9999px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            background: #e2e8f0;
-            color: #475569;
-        }
-        .pck-switcher-tab.active .pck-switcher-badge {
-            background: #0f172a;
-            color: #ffffff;
-        }
-        .pck-switcher-badge.has-items {
-            background: #fef3c7;
-            color: #b45309;
-        }
-        .pck-switcher-tab.active .pck-switcher-badge.has-items {
-            background: #0f172a;
-            color: #ffffff;
+        @media (max-width: 560px) {
+            .pck-metrics-grid-4 {
+                grid-template-columns: 1fr;
+            }
         }
         .pck-fs-chip {
             display: inline-flex;
@@ -122,24 +74,9 @@
         </div>
     </div>
 
-    {{-- TAB SWITCHER UTAMA (DIPISAH TEGAS DARI FILTER STATUS DOKUMEN) --}}
     @php
         $tabPabrikParam = (($pabrikFilter ?? 'ALL') !== 'ALL') ? ['pabrik' => $pabrikFilter] : [];
     @endphp
-    <div class="pck-switcher-bar" id="packagingSwitcherBar">
-        <div class="pck-switcher-pills" role="tablist">
-            <a href="{{ route('produksi.packaging.index', $tabPabrikParam) }}"
-               class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'riwayat' ? 'active' : '' }}">
-                <span>Riwayat Pengemasan</span>
-                <span class="pck-switcher-badge">{{ number_format((int) ($statusCounts['ALL'] ?? 0), 0, ',', '.') }}</span>
-            </a>
-            <a href="{{ route('produksi.packaging.index', array_merge(['tab' => 'floor_stock'], $tabPabrikParam)) }}"
-               class="pck-switcher-tab {{ ($activeTab ?? 'riwayat') === 'floor_stock' ? 'active' : '' }}">
-                <span>Sisa Bahan Ruang Kemas</span>
-                <span class="pck-switcher-badge {{ ($floorStockBadgeCount ?? 0) > 0 ? 'has-items' : '' }}">{{ number_format((int) ($floorStockBadgeCount ?? 0), 0, ',', '.') }}</span>
-            </a>
-        </div>
-    </div>
 
 @if(($activeTab ?? 'riwayat') === 'floor_stock')
     @php
@@ -148,72 +85,92 @@
         $fsPacks = $floorStockData['packBuffers'] ?? collect();
     @endphp
 
-    {{-- 4 KARTU METRIK FLOOR STOCK RUANG KEMAS --}}
-    <div class="executive-stat-grid">
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">Bahan Kemas / Bumbu Aktif</span>
-                    <div class="executive-stat-value">
-                        {{ number_format((int) $fsMetrics['active_material_items'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Item</span>
-                    </div>
+    {{-- 4 KARTU METRIK BUFFER RUANG KEMAS (STANDAR PEMAKAIAN BAHAN / HASIL PRODUKSI) --}}
+    <div class="pck-metrics-grid-4">
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                    </span>
+                    <span class="prd-metric-label">Bahan Kemas / Bumbu Aktif</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">Dari {{ number_format((int) $fsMetrics['total_material_items'], 0, ',', '.') }} item BPPB pernah masuk ruang kemas</div>
+            <div class="prd-metric-value">
+                {{ number_format((int) $fsMetrics['active_material_items'], 0, ',', '.') }}
+                <span class="prd-metric-unit">Item</span>
+            </div>
+            <div class="prd-metric-footer">Dari {{ number_format((int) $fsMetrics['total_material_items'], 0, ',', '.') }} item BPPB pernah masuk ruang kemas</div>
         </div>
 
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">Sisa Pack Eceran (FG)</span>
-                    <div class="executive-stat-value">
-                        {{ number_format((float) $fsMetrics['total_pack_saldo'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Pack</span>
-                    </div>
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                    </span>
+                    <span class="prd-metric-label">Sisa Pack Eceran (FG)</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #fffbeb; color: #b45309;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">{{ number_format((int) $fsMetrics['active_pack_items'], 0, ',', '.') }} produk FG memiliki sisa belum utuh 1 karton</div>
+            <div class="prd-metric-value">
+                {{ number_format((float) $fsMetrics['total_pack_saldo'], 0, ',', '.') }}
+                <span class="prd-metric-unit">Pack</span>
+            </div>
+            <div class="prd-metric-footer">{{ number_format((int) $fsMetrics['active_pack_items'], 0, ',', '.') }} produk FG memiliki sisa belum utuh 1 karton</div>
         </div>
 
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">Total Item Terpantau</span>
-                    <div class="executive-stat-value">
-                        {{ number_format((int) ($fsMetrics['total_material_items'] + $fsPacks->count()), 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Baris</span>
-                    </div>
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    </span>
+                    <span class="prd-metric-label">Total Item Terpantau</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">Akumulasi bahan kemas/bumbu &amp; pack eceran</div>
+            <div class="prd-metric-value">
+                {{ number_format((int) ($fsMetrics['total_material_items'] + $fsPacks->count()), 0, ',', '.') }}
+                <span class="prd-metric-unit">Baris</span>
+            </div>
+            <div class="prd-metric-footer">Akumulasi bahan kemas/bumbu &amp; pack eceran</div>
         </div>
 
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">Total Mutasi Tercatat</span>
-                    <div class="executive-stat-value">
-                        {{ number_format((int) $fsMetrics['total_logs'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Log</span>
-                    </div>
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                    <span class="prd-metric-label">Total Mutasi Tercatat</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">Masuk dari BPPB, pemakaian packing &amp; pembatalan</div>
+            <div class="prd-metric-value">
+                {{ number_format((int) $fsMetrics['total_logs'], 0, ',', '.') }}
+                <span class="prd-metric-unit">Log</span>
+            </div>
+            <div class="prd-metric-footer">Masuk dari BPPB, pemakaian packing &amp; pembatalan</div>
         </div>
     </div>
 
-    {{-- FILTER BAR FLOOR STOCK --}}
+    {{-- CONTROL BAR & FILTER FLOOR STOCK (SWITCHER DI BAWAH KPI) --}}
     <div class="card" style="margin-bottom: 1.25rem;">
         <div class="po-control-bar">
+            <div class="po-tabs-row">
+                <div class="po-status-pills" role="tablist">
+                    <a href="{{ route('produksi.packaging.index', $tabPabrikParam) }}" class="po-status-tab">
+                        <span>Riwayat Pengemasan</span>
+                        <span class="badge-count">{{ number_format((int) ($statusCounts['ALL'] ?? 0), 0, ',', '.') }}</span>
+                    </a>
+                    <a href="{{ route('produksi.packaging.index', array_merge(['tab' => 'floor_stock'], $tabPabrikParam)) }}" class="po-status-tab active">
+                        <span>Buffer Ruang Kemas</span>
+                        <span class="badge-count">{{ number_format((int) ($floorStockBadgeCount ?? 0), 0, ',', '.') }}</span>
+                    </a>
+                </div>
+            </div>
             <form method="GET" action="{{ route('produksi.packaging.index') }}" class="po-filter-form" style="width: 100%;">
                 <input type="hidden" name="tab" value="floor_stock">
 
@@ -269,9 +226,10 @@
                         <th style="padding: 0.7rem 1rem; text-align: left;">KATEGORI</th>
                         <th style="padding: 0.7rem 1rem; text-align: right;">SALDO RUANG KEMAS</th>
                         <th style="padding: 0.7rem 1rem; text-align: center;">SATUAN</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">ASAL BPPB &amp; UMUR SISA</th>
                         <th style="padding: 0.7rem 1rem; text-align: left;">AKTIVITAS TERAKHIR</th>
                         <th style="padding: 0.7rem 1rem; text-align: center;">STATUS</th>
-                        <th style="padding: 0.7rem 1rem; text-align: center; width: 140px;">KARTU STOK</th>
+                        <th style="padding: 0.7rem 1rem; text-align: center; width: 100px; white-space: nowrap;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -279,21 +237,16 @@
                         @php
                             $hasSaldo = $mat['saldo'] > 0.0001;
                             $fmtSaldo = rtrim(rtrim(number_format((float) $mat['saldo'], 2, ',', '.'), '0'), ',') ?: '0';
+                            $umurHari = $mat['umur_hari'] ?? null;
+                            $umurLabel = $umurHari === null ? null : ($umurHari === 0 ? 'Hari ini' : ($umurHari . ' hari'));
                         @endphp
                         <tr style="background: {{ $mIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}; border-bottom: 1px solid #e2e8f0;">
                             <td style="padding: 0.7rem 0.75rem; text-align: center; color: #64748b;">{{ $mIdx + 1 }}</td>
                             <td style="padding: 0.7rem 1rem;">
-                                @php
-                                    $matEntCd = $mat['entity_cd'] ?? 'MFI';
-                                    $matEntStyle = $matEntCd === 'BMB'
-                                        ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
-                                        : ($matEntCd === 'MFI'
-                                            ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
-                                            : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
-                                @endphp
+                                @php $matEntCd = $mat['entity_cd'] ?? 'MFI'; @endphp
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                     <span style="font-weight: 700; color: #0f172a;">{{ $mat['barang_nm'] }}</span>
-                                    <span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; font-weight: 800; {{ $matEntStyle }}" title="{{ $mat['gudang_nm'] ?? $matEntCd }}">{{ $matEntCd }}</span>
+                                    <span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;" title="{{ $mat['gudang_nm'] ?? $matEntCd }}">{{ $matEntCd }}</span>
                                 </div>
                                 <div style="font-size: 0.73rem; color: #64748b; font-family: monospace;">{{ $mat['barang_cd'] }}</div>
                             </td>
@@ -303,10 +256,27 @@
                             </td>
                             <td style="padding: 0.7rem 1rem; text-align: center; font-weight: 600; color: #475569;">{{ $mat['satuan'] }}</td>
                             <td style="padding: 0.7rem 1rem;">
+                                <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; font-size: 0.78rem; font-weight: 600; color: #334155;">
+                                    <span>Sejak {{ $mat['origin_tgl'] ?? '-' }}</span>
+                                    @if($umurLabel)
+                                        <span style="font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 9999px; {{ $umurHari >= 7 ? 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;' : 'background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;' }}">
+                                            {{ $umurLabel }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
+                                    @if(!empty($mat['origin_ref_url']))
+                                        <a href="{{ $mat['origin_ref_url'] }}" style="color: #0284c7; font-weight: 600; text-decoration: none; font-family: monospace;">{{ $mat['origin_ref_no'] }}</a>
+                                    @else
+                                        <span style="font-family: monospace;">{{ $mat['origin_ref_no'] ?? '-' }}</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td style="padding: 0.7rem 1rem;">
                                 <div style="font-size: 0.78rem; font-weight: 600; color: #334155;">{{ $mat['last_tgl'] }} &bull; {{ $mat['last_tipe'] }}</div>
                                 <div style="font-size: 0.72rem; color: #64748b;">
                                     @if($mat['last_ref_url'])
-                                        <a href="{{ $mat['last_ref_url'] }}" style="color: #0284c7; font-weight: 600; text-decoration: none;">{{ $mat['last_ref_no'] }}</a>
+                                        <a href="{{ $mat['last_ref_url'] }}" style="color: #0284c7; font-weight: 600; text-decoration: none; font-family: monospace;">{{ $mat['last_ref_no'] }}</a>
                                     @else
                                         {{ $mat['last_ref_no'] }}
                                     @endif
@@ -317,18 +287,35 @@
                                     {{ $hasSaldo ? 'Ada Sisa' : 'Habis' }}
                                 </span>
                             </td>
-                            <td style="padding: 0.7rem 1rem; text-align: center;">
-                                <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'material', 'barang_id' => $mat['barang_id'], 'pabrik' => $mat['entity_cd'] ?? 'MFI']) }}"
-                                   class="btn-action-trigger"
-                                   style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
-                                    <span>Kartu Stok</span>
-                                </a>
+                            <td style="padding: 0.7rem 1rem; text-align: center; white-space: nowrap;">
+                                @php $fsMenuId = 'fs-mat-aksi-' . $mIdx . '-' . $mat['barang_id']; @endphp
+                                <div class="action-dropdown-wrapper" style="display: inline-block; position: relative;">
+                                    <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $fsMenuId }}')">
+                                        <span>Aksi</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div id="{{ $fsMenuId }}" class="action-dropdown-menu">
+                                        <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'material', 'barang_id' => $mat['barang_id'], 'pabrik' => $mat['entity_cd'] ?? 'MFI']) }}" class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                            <span>Kartu Stok</span>
+                                        </a>
+                                        @if($hasSaldo && (Auth::user()?->canCreatePackaging() || Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi()))
+                                            <div class="action-dropdown-divider"></div>
+                                            <button type="button"
+                                                    class="action-dropdown-item"
+                                                    onclick="openModalDisposeSisa({{ $mat['barang_id'] }}, '{{ addslashes($mat['barang_nm']) }}', '{{ $mat['entity_cd'] ?? 'MFI' }}', {{ (float) $mat['saldo'] }}, '{{ addslashes($mat['satuan']) }}')">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                                <span>Tindak Lanjut Sisa</span>
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" style="text-align: center; padding: 2.25rem 1rem; color: #94a3b8;">
-                                Belum ada catatan buffer bahan kemas / bumbu di ruang kemas untuk filter yang dipilih.
+                            <td colspan="9" style="text-align: center; padding: 2.25rem 1rem; color: #94a3b8;">
+                                Belum ada catatan sisa bahan kemas / bumbu di ruang kemas untuk filter yang dipilih.
                             </td>
                         </tr>
                     @endforelse
@@ -425,86 +412,77 @@
 
 </div>
 @else
-    {{-- 4 KARTU METRIK EKSEKUTIF (SERAGAM 100% DENGAN REKAP PRODUKSI & MODUL LAIN) --}}
-    <div class="executive-stat-grid" id="packagingMetricGrid">
+    {{-- 4 KARTU METRIK EKSEKUTIF (100% SERAGAM DENGAN HASIL PRODUKSI & PEMAKAIAN BAHAN) --}}
+    <div class="pck-metrics-grid-4" id="packagingMetricGrid">
         {{-- METRIK 1: TOTAL DOKUMEN --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">
-                        Total Dokumen
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     </span>
-                    <div class="executive-stat-value">
-                        {{ number_format($metrics['total_dokumen'], 0, ',', '.') }}
-                    </div>
+                    <span class="prd-metric-label">Total Dokumen</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                Siklus pengemasan tercatat
+            <div class="prd-metric-value">
+                {{ number_format($metrics['total_dokumen'], 0, ',', '.') }}
             </div>
+            <div class="prd-metric-footer">Siklus pengemasan tercatat</div>
         </div>
 
         {{-- METRIK 2: HASIL KEMAS FINISH GOOD --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">
-                        Hasil Kemas (FG)
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                     </span>
-                    <div class="executive-stat-value">
-                        {{ number_format($metrics['total_karton'], 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Karton</span>
-                    </div>
+                    <span class="prd-metric-label">Hasil Kemas (FG)</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                Siap jual di gudang barang jadi
+            <div class="prd-metric-value">
+                {{ number_format($metrics['total_karton'], 0, ',', '.') }}
+                <span class="prd-metric-unit">Karton</span>
             </div>
+            <div class="prd-metric-footer">Siap jual di gudang barang jadi</div>
         </div>
 
         {{-- METRIK 3: TOTAL CURAH (WIP) TERPAKAI --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">
-                        Curah WIP Terpakai
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
                     </span>
-                    <div class="executive-stat-value">
-                        {{ number_format($metrics['total_wip_kg'] ?? 0, 1, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Kg</span>
-                    </div>
+                    <span class="prd-metric-label">Curah WIP Terpakai</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                Keripik curah terkonversi
+            <div class="prd-metric-value">
+                {{ number_format($metrics['total_wip_kg'] ?? 0, 1, ',', '.') }}
+                <span class="prd-metric-unit">Kg</span>
             </div>
+            <div class="prd-metric-footer">Keripik curah terkonversi</div>
         </div>
 
         {{-- METRIK 4: TOTAL HASIL ECERAN (PCS) --}}
-        <div class="executive-stat-card">
-            <div class="executive-stat-card-header">
-                <div>
-                    <span class="executive-stat-label" style="color: #64748b;">
-                        Hasil Kemas (Eceran)
+        <div class="prd-metric-card">
+            <div class="prd-metric-top">
+                <div class="prd-metric-header-left">
+                    <span class="prd-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                     </span>
-                    <div class="executive-stat-value" style="color: #0f172a;">
-                        {{ number_format($metrics['total_pcs'] ?? 0, 0, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Pcs</span>
-                    </div>
+                    <span class="prd-metric-label">Hasil Kemas (Eceran)</span>
                 </div>
-                <div class="executive-stat-icon-box" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
-                </div>
+                <span class="prd-metric-dots">&bull;&bull;&bull;</span>
             </div>
-            <div class="executive-stat-subtext">
-                Akumulasi unit pack kecil
+            <div class="prd-metric-value">
+                {{ number_format($metrics['total_pcs'] ?? 0, 0, ',', '.') }}
+                <span class="prd-metric-unit">Pcs</span>
             </div>
+            <div class="prd-metric-footer">Akumulasi unit pack kecil</div>
         </div>
     </div>
 
@@ -537,8 +515,19 @@
     @endphp
     <div class="card" style="margin-bottom: 1.25rem; overflow: visible;">
         <div class="po-control-bar" style="overflow: visible;">
-            {{-- Status Pills --}}
-            <div class="po-tabs-row">
+            {{-- Switcher Utama (Kiri) & Status Pills (Kanan) — Semua di Bawah KPI --}}
+            <div class="po-tabs-row" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <div class="po-status-pills" role="tablist">
+                    <a href="{{ route('produksi.packaging.index', $tabPabrikParam) }}" class="po-status-tab active">
+                        <span>Riwayat Pengemasan</span>
+                        <span class="badge-count">{{ number_format((int) ($statusCounts['ALL'] ?? 0), 0, ',', '.') }}</span>
+                    </a>
+                    <a href="{{ route('produksi.packaging.index', array_merge(['tab' => 'floor_stock'], $tabPabrikParam)) }}" class="po-status-tab">
+                        <span>Buffer Ruang Kemas</span>
+                        <span class="badge-count">{{ number_format((int) ($floorStockBadgeCount ?? 0), 0, ',', '.') }}</span>
+                    </a>
+                </div>
+
                 <div class="po-status-pills" id="packagingStatusPills">
                     @foreach([
                         ['key' => '',              'label' => 'Semua',            'count' => $sc['ALL'] ?? 0,           'badgeClass' => ''],
@@ -915,6 +904,172 @@
 @include('produksi.packaging.partials.modal-warning-prod-hpp')
 @include('produksi.packaging.partials.modal-import')
 @endif
+{{-- MODAL TINDAK LANJUT SISA BAHAN RUANG KEMAS --}}
+@if(Auth::user()?->canCreatePackaging() || Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi())
+<style>
+    #modalDisposeSisa .form-control.po-input-error,
+    #modalDisposeSisa .form-control.po-input-error:focus {
+        border-color: #dc2626 !important;
+        background-color: #fef2f2 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+        outline: none !important;
+    }
+    #modalDisposeSisa .po-field-error-msg {
+        display: block;
+        font-size: 0.725rem;
+        font-weight: 600;
+        color: #dc2626;
+        margin-top: 0.25rem;
+    }
+</style>
+<div id="modalDisposeSisa" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #fff; border-radius: 10px; width: 100%; max-width: 470px; box-shadow: 0 20px 50px rgba(0,0,0,0.22); overflow: hidden; border: 1px solid #e2e8f0;">
+        <div style="padding: 0.95rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #0f172a;">Tindak Lanjut Sisa Bahan Ruang Kemas</h3>
+            <button type="button" onclick="closeModalDisposeSisa()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
+        </div>
+        <form id="formDisposeSisa" action="{{ route('produksi.packaging.floor-stock.dispose') }}" method="POST" novalidate>
+            @csrf
+            <input type="hidden" name="barang_id" id="dsBarangId">
+            <input type="hidden" name="entity_cd" id="dsEntityCd">
+            <input type="hidden" name="pabrik_redirect" value="{{ ($pabrikFilter ?? 'ALL') !== 'ALL' ? $pabrikFilter : '' }}">
+            <div style="padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.65rem 0.8rem;">
+                    <div style="font-size: 0.72rem; color: #64748b;">Bahan Kemas / Bumbu</div>
+                    <div id="dsBarangNm" style="font-weight: 700; color: #0f172a; font-size: 0.9rem; margin-top: 0.1rem;">-</div>
+                    <div style="font-size: 0.74rem; color: #475569; margin-top: 0.15rem;">
+                        Lokasi: <strong id="dsEntityTxt">-</strong> &bull; Saldo Tersedia: <strong id="dsMaxSaldoTxt">-</strong>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="dsAksi" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Jenis Tindak Lanjut <span style="color: #dc2626;">*</span></label>
+                    <select name="aksi" id="dsAksi" class="form-control" style="font-weight: 600; font-size: 0.84rem;" onchange="onDisposeAksiChange()">
+                        <option value="RETUR_GUDANG">Kembalikan ke Gudang (Tambah balik stok gudang)</option>
+                        <option value="AFKIR">Afkirkan / Hapuskan Sisa (Tidak kembali ke stok gudang)</option>
+                    </select>
+                    <div id="dsAksiHint" style="font-size: 0.72rem; color: #475569; margin-top: 0.25rem;">
+                        Saldo ruang kemas berkurang dan stok gudang otomatis bertambah kembali.
+                    </div>
+                </div>
+
+                <div>
+                    <label for="dsQty" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Qty Ditindaklanjuti (<span id="dsSatuanLbl">-</span>) <span style="color: #dc2626;">*</span></label>
+                    <input type="number" step="any" min="0.01" name="qty" id="dsQty" class="form-control" style="font-weight: 700;">
+                </div>
+
+                <div>
+                    <label for="dsAlasan" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Alasan <span style="color: #dc2626;">*</span></label>
+                    <textarea name="alasan" id="dsAlasan" rows="2" class="form-control" maxlength="500" placeholder="Contoh: Sisa bumbu tidak terpakai dikembalikan ke gudang / sisa roll pendek diafkirkan."></textarea>
+                </div>
+            </div>
+            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" onclick="closeModalDisposeSisa()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
+                <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">Simpan Tindak Lanjut</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    function clearDisposeSisaErrors() {
+        const form = document.getElementById('formDisposeSisa');
+        if (!form) return;
+        form.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+        form.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+    }
+    function setDisposeFieldError(el, msg) {
+        if (!el) return;
+        el.classList.add('po-input-error');
+        const ex = el.parentElement?.querySelector('.po-field-error-msg');
+        if (ex) ex.remove();
+        const d = document.createElement('div');
+        d.className = 'po-field-error-msg';
+        d.textContent = msg;
+        el.insertAdjacentElement('afterend', d);
+    }
+    function onDisposeAksiChange() {
+        const aksi = document.getElementById('dsAksi')?.value;
+        const hint = document.getElementById('dsAksiHint');
+        if (!hint) return;
+        hint.textContent = aksi === 'AFKIR'
+            ? 'Saldo ruang kemas dikurangi/dikosongkan dengan catatan audit, tanpa menambah balik stok gudang.'
+            : 'Saldo ruang kemas berkurang dan stok gudang otomatis bertambah kembali.';
+    }
+    function openModalDisposeSisa(barangId, barangNm, entityCd, maxSaldo, satuan) {
+        clearDisposeSisaErrors();
+        const modal = document.getElementById('modalDisposeSisa');
+        const form = document.getElementById('formDisposeSisa');
+        if (!modal || !form) return;
+        form.dataset.maxSaldo = String(maxSaldo);
+        document.getElementById('dsBarangId').value = barangId;
+        document.getElementById('dsEntityCd').value = entityCd || 'MFI';
+        document.getElementById('dsBarangNm').textContent = barangNm || '-';
+        document.getElementById('dsEntityTxt').textContent = entityCd || 'MFI';
+        document.getElementById('dsMaxSaldoTxt').textContent = `${Number(maxSaldo).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${satuan}`;
+        document.getElementById('dsSatuanLbl').textContent = satuan || '-';
+        document.getElementById('dsQty').value = maxSaldo;
+        document.getElementById('dsAlasan').value = '';
+        document.getElementById('dsAksi').value = 'RETUR_GUDANG';
+        onDisposeAksiChange();
+        modal.style.display = 'flex';
+    }
+    function closeModalDisposeSisa() {
+        clearDisposeSisaErrors();
+        const modal = document.getElementById('modalDisposeSisa');
+        if (modal) modal.style.display = 'none';
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+        const form = document.getElementById('formDisposeSisa');
+        if (!form) return;
+        const qtyEl = document.getElementById('dsQty');
+        const alasanEl = document.getElementById('dsAlasan');
+        [qtyEl, alasanEl].forEach(el => {
+            if (!el) return;
+            el.addEventListener('input', () => {
+                el.classList.remove('po-input-error');
+                const err = el.parentElement?.querySelector('.po-field-error-msg');
+                if (err) err.remove();
+            });
+        });
+        form.addEventListener('submit', function(e) {
+            clearDisposeSisaErrors();
+            const errors = [];
+            let firstEl = null;
+            const maxSaldo = parseFloat(form.dataset.maxSaldo || '0') || 0;
+            const qty = parseFloat(qtyEl?.value || '0');
+            const alasan = (alasanEl?.value || '').trim();
+            if (!Number.isFinite(qty) || qty <= 0) {
+                const msg = 'Qty ditindaklanjuti harus lebih besar dari 0.';
+                setDisposeFieldError(qtyEl, msg);
+                errors.push(msg);
+                firstEl = firstEl || qtyEl;
+            } else if (qty > maxSaldo + 0.0001) {
+                const msg = `Qty tidak boleh melebihi saldo tersedia (${maxSaldo.toLocaleString('id-ID', { maximumFractionDigits: 2 })}).`;
+                setDisposeFieldError(qtyEl, msg);
+                errors.push(msg);
+                firstEl = firstEl || qtyEl;
+            }
+            if (alasan.length < 3) {
+                const msg = alasan.length === 0 ? 'Alasan wajib diisi.' : 'Alasan minimal 3 karakter.';
+                setDisposeFieldError(alasanEl, msg);
+                errors.push(msg);
+                firstEl = firstEl || alasanEl;
+            }
+            if (errors.length > 0) {
+                e.preventDefault();
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({ type: 'error', title: `Terdapat ${errors.length} data yang belum lengkap:`, items: errors, duration: 7000 });
+                }
+                if (firstEl) {
+                    firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstEl.focus();
+                }
+            }
+        });
+    });
+</script>
+@endif
+
 @endsection
 
 @push('scripts')

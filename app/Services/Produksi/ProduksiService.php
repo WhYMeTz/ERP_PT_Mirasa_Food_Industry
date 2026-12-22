@@ -3992,33 +3992,76 @@ class ProduksiService
 
                 $hasRecordChange = !empty($changedFields) || abs($selisihBiaya) >= 0.01 || abs($selisihHpp) >= 0.01;
 
-                // 6. Sinkronisasi Otomatis ke Detail Output Produksi & Saldo Batch Gudang
-                $outputDetails = DatProduksiDtl::where('produksi_id', $record->produksi_id)
+                // 6. Sinkronisasi Otomatis ke Detail Output Produksi & Saldo Batch Gudang (pertahankan diferensiasi HPP Utama vs Berko)
+                $outputDetails = DatProduksiDtl::with('barang')
+                    ->where('produksi_id', $record->produksi_id)
                     ->where('deleted_st', false)
                     ->get();
 
-                foreach ($outputDetails as $outDtl) {
-                    $newOutTotalNilai = round($outDtl->qty_hasil * $newHppPerKg, 2);
-                    $outDtlChanged = abs((float) $outDtl->hpp_satuan - $newHppPerKg) >= 0.01
-                        || abs((float) $outDtl->total_nilai - $newOutTotalNilai) >= 0.01;
-
-                    if ($hasRecordChange || $outDtlChanged) {
-                        $outDtl->hpp_satuan = $newHppPerKg;
-                        $outDtl->total_nilai = $newOutTotalNilai;
-                        $outDtl->version_no = ((int) ($outDtl->version_no ?? 1)) + 1;
-                        $outDtl->updated_by = $userId;
-                        $outDtl->save();
+                $hasDifferentiatedUtilHpp = false;
+                if ($outputDetails->count() > 1) {
+                    $firstOutHpp = (float) $outputDetails->first()->hpp_satuan;
+                    foreach ($outputDetails as $odCheck) {
+                        if (abs((float) $odCheck->hpp_satuan - $firstOutHpp) > 1.0) {
+                            $hasDifferentiatedUtilHpp = true;
+                            break;
+                        }
                     }
+                }
 
-                    // Perbarui harga satuan di DatStokBatch gudang jika batch cocok
-                    if (!empty($outDtl->batch_no) && ($hasRecordChange || $outDtlChanged)) {
-                        DatStokBatch::where('barang_id', $outDtl->barang_id)
-                            ->where('batch_no', $outDtl->batch_no)
-                            ->where('deleted_st', false)
-                            ->update([
-                                'harga_satuan' => $newHppPerKg,
-                                'updated_by'   => $userId,
-                            ]);
+                if ($hasDifferentiatedUtilHpp) {
+                    $primaryOut = $outputDetails->first(function ($o) {
+                        $cd = strtoupper($o->barang?->barang_cd ?? $o->kategori_output ?? '');
+                        $nm = strtoupper($o->barang?->barang_nm ?? '');
+                        return !str_contains($cd, 'BRK') && !str_contains($nm, 'BERKO')
+                            && !str_contains($cd, 'LGT') && !str_contains($nm, 'LENGKET')
+                            && !str_contains($cd, 'RMH') && !str_contains($nm, 'REMAHAN');
+                    }) ?? $outputDetails->first();
+
+                    $otherVal = 0.0;
+                    foreach ($outputDetails as $od) {
+                        if ($od->output_id !== $primaryOut->output_id) {
+                            $q = (float) ($od->qty_kg > 0 ? $od->qty_kg : $od->qty_hasil);
+                            $otherVal += round($q * (float) $od->hpp_satuan, 2);
+                        }
+                    }
+                    $primQty = (float) ($primaryOut->qty_kg > 0 ? $primaryOut->qty_kg : $primaryOut->qty_hasil);
+                    $primCost = max(0, $newTotalBiaya - $otherVal);
+                    $primPrice = $primQty > 0 ? round($primCost / $primQty, 2) : $newHppPerKg;
+
+                    foreach ($outputDetails as $outDtl) {
+                        $q = (float) ($outDtl->qty_kg > 0 ? $outDtl->qty_kg : $outDtl->qty_hasil);
+                        $targetHpp = ($outDtl->output_id === $primaryOut->output_id) ? $primPrice : (float) $outDtl->hpp_satuan;
+                        $newOutTotalNilai = round($q * $targetHpp, 2);
+                        $outDtlChanged = abs((float) $outDtl->hpp_satuan - $targetHpp) >= 0.01
+                            || abs((float) $outDtl->total_nilai - $newOutTotalNilai) >= 0.01;
+
+                        if ($hasRecordChange || $outDtlChanged) {
+                            $outDtl->hpp_satuan = $targetHpp;
+                            $outDtl->total_nilai = $newOutTotalNilai;
+                            $outDtl->version_no = ((int) ($outDtl->version_no ?? 1)) + 1;
+                            $outDtl->updated_by = $userId;
+                            $outDtl->save();
+
+                            $this->syncOutputBatchValuation($record, $outDtl, $userId);
+                        }
+                    }
+                } else {
+                    foreach ($outputDetails as $outDtl) {
+                        $q = (float) ($outDtl->qty_kg > 0 ? $outDtl->qty_kg : $outDtl->qty_hasil);
+                        $newOutTotalNilai = round($q * $newHppPerKg, 2);
+                        $outDtlChanged = abs((float) $outDtl->hpp_satuan - $newHppPerKg) >= 0.01
+                            || abs((float) $outDtl->total_nilai - $newOutTotalNilai) >= 0.01;
+
+                        if ($hasRecordChange || $outDtlChanged) {
+                            $outDtl->hpp_satuan = $newHppPerKg;
+                            $outDtl->total_nilai = $newOutTotalNilai;
+                            $outDtl->version_no = ((int) ($outDtl->version_no ?? 1)) + 1;
+                            $outDtl->updated_by = $userId;
+                            $outDtl->save();
+
+                            $this->syncOutputBatchValuation($record, $outDtl, $userId);
+                        }
                     }
                 }
 
@@ -4246,17 +4289,78 @@ class ProduksiService
                     $record->save();
 
                     // Sinkronisasi ke Output WIP (DatProduksiDtl) & Saldo Batch Gudang
-                    $outputDetails = DatProduksiDtl::where('produksi_id', $record->produksi_id)
+                    // Pertahankan diferensiasi HPP Utama vs Berko/Lengket/Remahan agar adjust CNG tidak merata-ratakan HPP Berko
+                    $outputDetails = DatProduksiDtl::with('barang')
+                        ->where('produksi_id', $record->produksi_id)
                         ->where('deleted_st', false)
                         ->get();
-                    foreach ($outputDetails as $outDtl) {
-                        $outDtl->hpp_satuan = $recNewHpp;
-                        $outDtl->total_nilai = round($outDtl->qty_hasil * $recNewHpp, 2);
-                        $outDtl->version_no = ((int) $outDtl->version_no) + 1;
-                        $outDtl->updated_by = $userId;
-                        $outDtl->save();
 
-                        $this->syncOutputBatchValuation($record, $outDtl, $userId);
+                    $hasDifferentiatedCngHpp = false;
+                    if ($outputDetails->count() > 1) {
+                        $firstOutHpp = (float) $outputDetails->first()->hpp_satuan;
+                        foreach ($outputDetails as $odCheck) {
+                            if (abs((float) $odCheck->hpp_satuan - $firstOutHpp) > 1.0) {
+                                $hasDifferentiatedCngHpp = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($hasDifferentiatedCngHpp) {
+                        $primaryOut = $outputDetails->first(function ($o) {
+                            $cd = strtoupper($o->barang?->barang_cd ?? $o->kategori_output ?? '');
+                            $nm = strtoupper($o->barang?->barang_nm ?? '');
+                            return !str_contains($cd, 'BRK') && !str_contains($nm, 'BERKO')
+                                && !str_contains($cd, 'LGT') && !str_contains($nm, 'LENGKET')
+                                && !str_contains($cd, 'RMH') && !str_contains($nm, 'REMAHAN');
+                        }) ?? $outputDetails->first();
+
+                        $otherVal = 0.0;
+                        foreach ($outputDetails as $od) {
+                            if ($od->output_id !== $primaryOut->output_id) {
+                                $q = (float) ($od->qty_kg > 0 ? $od->qty_kg : $od->qty_hasil);
+                                $otherVal += round($q * (float) $od->hpp_satuan, 2);
+                            }
+                        }
+                        $primQty = (float) ($primaryOut->qty_kg > 0 ? $primaryOut->qty_kg : $primaryOut->qty_hasil);
+                        $primCost = max(0, $recNewTotalBiaya - $otherVal);
+                        $primPrice = $primQty > 0 ? round($primCost / $primQty, 2) : $recNewHpp;
+
+                        $runningVal = 0.0;
+                        foreach ($outputDetails as $outDtl) {
+                            $q = (float) ($outDtl->qty_kg > 0 ? $outDtl->qty_kg : $outDtl->qty_hasil);
+                            if ($outDtl->output_id === $primaryOut->output_id) {
+                                $outDtl->hpp_satuan = $primPrice;
+                                $outDtl->total_nilai = round($q * $primPrice, 2);
+                            } else {
+                                $outDtl->total_nilai = round($q * (float) $outDtl->hpp_satuan, 2);
+                            }
+                            $runningVal += (float) $outDtl->total_nilai;
+                        }
+
+                        $residual = round($recNewTotalBiaya - $runningVal, 2);
+                        if (abs($residual) > 0.001 && abs($residual) <= 500.0) {
+                            $primaryOut->total_nilai = round((float) $primaryOut->total_nilai + $residual, 2);
+                        }
+
+                        foreach ($outputDetails as $outDtl) {
+                            $outDtl->version_no = ((int) $outDtl->version_no) + 1;
+                            $outDtl->updated_by = $userId;
+                            $outDtl->save();
+
+                            $this->syncOutputBatchValuation($record, $outDtl, $userId);
+                        }
+                    } else {
+                        foreach ($outputDetails as $outDtl) {
+                            $q = (float) ($outDtl->qty_kg > 0 ? $outDtl->qty_kg : $outDtl->qty_hasil);
+                            $outDtl->hpp_satuan = $recNewHpp;
+                            $outDtl->total_nilai = round($q * $recNewHpp, 2);
+                            $outDtl->version_no = ((int) $outDtl->version_no) + 1;
+                            $outDtl->updated_by = $userId;
+                            $outDtl->save();
+
+                            $this->syncOutputBatchValuation($record, $outDtl, $userId);
+                        }
                     }
 
                     if ($outputDetails->isEmpty() && !empty($record->batch_wip_no)) {
@@ -5670,16 +5774,16 @@ class ProduksiService
 
             // 9. Kemasan Sirkular: Dus Bekas / Puteran IFM & Afkir Dus Rusak (berdasarkan peran di Master Barang)
             if ($dusPuteran > 0) {
-                $barangPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS', 'KIF00G-PUT');
+                $barangPuteran = MstBarang::findBySirkularRole('KARTON_BEKAS');
                 if ($barangPuteran) {
                     $this->stokService->addStock(
                         gudangId: $gudangId,
                         barangId: $barangPuteran->barang_id,
-                        batchNo: 'PUT-' . Carbon::parse($tgl)->format('ymd'),
+                        batchNo: 'BKS-' . Carbon::parse($tgl)->format('ymd'),
                         qty: $dusPuteran,
                         expiredTgl: null,
                         dokumenNo: $docNo,
-                        keterangan: "Pengembalian Dus Puteran Layak Pakai dari Rework {$traceOriginText}",
+                        keterangan: "Pengembalian Dus Bekas Layak Pakai dari Rework {$traceOriginText}",
                         hargaSatuan: 0,
                         gradeCd: 'A',
                         statusBatch: 'RELEASED'

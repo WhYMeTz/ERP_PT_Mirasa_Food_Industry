@@ -54,7 +54,7 @@ class MasterKartonSirkularSeeder extends Seeder
 
             // B. Daftarkan Karton Bekas IFM (gabungan puteran & retur layak pakai - Rp 0)
             MstBarang::updateOrCreate(
-                ['barang_cd' => 'KIF00G-PUT'],
+                ['barang_cd' => 'KIF00G-BKS'],
                 [
                     'barang_nm'          => 'KARTON POLOS IFM (BEKAS)',
                     'jenis_barang_id'    => $jenisId,
@@ -86,8 +86,8 @@ class MasterKartonSirkularSeeder extends Seeder
                 ]
             );
 
-            // D. Konsolidasi otomatis & idempoten: jika KIF00G-BMG masih aktif, pindahkan ke KIF00G-PUT
-            $kartonBekas = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
+            // D. Konsolidasi otomatis & idempoten: jika KIF00G-BMG masih aktif, pindahkan ke KIF00G-BKS
+            $kartonBekas = MstBarang::where('barang_cd', 'KIF00G-BKS')->first();
             $kartonBmg = MstBarang::where('barang_cd', 'KIF00G-BMG')
                 ->where('deleted_st', false)
                 ->first();

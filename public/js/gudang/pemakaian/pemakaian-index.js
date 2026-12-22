@@ -668,7 +668,12 @@ function renderPakaiDetail(pakai) {
 
                 const gMeta = resolveGradeMeta(item.grade_cd);
                 const dotClass = (gMeta.tone === 'a') ? 'is-a' : ((gMeta.tone === 'b') ? 'is-b' : 'is-c');
-                const gradeBadge = `<span class="pk-grade-pill"><span class="pk-grade-dot ${dotClass}"></span><span>${esc(gMeta.label)}</span></span>`;
+                const safeGradeLabel = String(gMeta.label || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+                const gradeBadge = `<span class="pk-grade-pill"><span class="pk-grade-dot ${dotClass}"></span><span>${safeGradeLabel}</span></span>`;
 
                 const kategoriNm = item.barang?.jenis_barang?.jenis_barang_nm
                     || item.barang?.jenis_barang?.jenis_barang_cd

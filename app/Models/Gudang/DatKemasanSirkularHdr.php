@@ -9,6 +9,7 @@ use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DatKemasanSirkularHdr extends Model
@@ -69,6 +70,16 @@ class DatKemasanSirkularHdr extends Model
     public function pengeluaran(): BelongsTo
     {
         return $this->belongsTo(DatPengeluaranHdr::class, 'pengeluaran_id');
+    }
+
+    public function pengeluarans(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            DatPengeluaranHdr::class,
+            'dat_kemasan_sirkular_do',
+            'kemasan_sirkular_id',
+            'pengeluaran_id'
+        )->withPivot('kirim_qty')->withTimestamps();
     }
 
     public function gudang(): BelongsTo

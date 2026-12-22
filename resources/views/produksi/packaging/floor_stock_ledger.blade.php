@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kartu Sisa Bahan Ruang Kemas - ERP PT Mirasa')
+@section('title', 'Kartu Buffer Ruang Kemas - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/stok/stok-ledger.css') }}?v={{ file_exists(public_path('css/produksi/stok/stok-ledger.css')) ? filemtime(public_path('css/produksi/stok/stok-ledger.css')) : time() }}">
@@ -54,6 +54,91 @@
             font-weight: 500;
             white-space: nowrap;
         }
+        .fs-breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.8125rem;
+            color: #64748b;
+            margin-bottom: 0.75rem;
+        }
+        .fs-breadcrumb a {
+            color: #64748b;
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+        .fs-breadcrumb a:hover {
+            color: #0f172a;
+        }
+        .fs-breadcrumb-sep {
+            color: #cbd5e1;
+            font-size: 0.75rem;
+        }
+        .fs-breadcrumb-current {
+            color: #0f172a;
+            font-weight: 600;
+        }
+        .fs-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .fs-header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .fs-back-link {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #475569;
+            text-decoration: none;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .fs-back-link:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+        .fs-filter-row {
+            display: grid;
+            grid-template-columns: minmax(190px, 1.4fr) minmax(170px, 1.2fr) minmax(160px, 1.1fr) 140px 140px auto;
+            gap: 0.65rem;
+            align-items: end;
+            width: 100%;
+        }
+        .fs-filter-row .ledger-filter-field {
+            min-width: 0;
+        }
+        .fs-filter-row .ledger-filter-control {
+            width: 100%;
+        }
+        .fs-filter-row .ledger-filter-actions {
+            display: flex;
+            align-items: center;
+            height: 36px;
+        }
+        @media (max-width: 1120px) {
+            .fs-filter-row {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 640px) {
+            .fs-filter-row {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
 @endpush
 
@@ -71,23 +156,39 @@
 
 <div class="ledger-page-wrapper">
 
-    {{-- 1. TOP HEADER SECTION (SERAGAM DENGAN KARTU STOK GUDANG & PRODUKSI) --}}
-    <div class="ledger-top-header">
-        <div>
-            <div class="ledger-header-kicker">Produksi &bull; Ruang Kemas</div>
-            <h1 class="ledger-header-title">Kartu Sisa Bahan Ruang Kemas</h1>
-            <p class="ledger-header-subtitle">
-                Histori audit trail mutasi masuk (dari BPPB / sisa eceran pack) dan keluar (pemakaian pada proses pengemasan).
-            </p>
-        </div>
+    @php
+        $backToSisaUrl = route('produksi.packaging.index', array_filter([
+            'tab' => 'floor_stock',
+            'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null,
+        ]));
+        $pageHeading = $isPack ? 'Kartu Sisa Eceran Pack' : 'Kartu Mutasi Buffer Ruang Kemas';
+    @endphp
 
-        <div class="ledger-header-actions">
-            <a href="{{ route('produksi.packaging.index', array_filter(['tab' => 'floor_stock', 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null])) }}" class="btn-pill-outline">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    {{-- 1. BREADCRUMB & HEADER BAR (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="fs-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.packaging.index') }}">Pengemasan</a>
+        <span class="fs-breadcrumb-sep">/</span>
+        <a href="{{ $backToSisaUrl }}">Buffer Ruang Kemas</a>
+        <span class="fs-breadcrumb-sep">/</span>
+        <span class="fs-breadcrumb-current">{{ $pageHeading }}</span>
+    </nav>
+
+    <div class="fs-header-bar">
+        <div class="fs-header-left">
+            <a href="{{ $backToSisaUrl }}"
+               class="fs-back-link"
+               aria-label="Kembali ke Buffer Ruang Kemas"
+               title="Kembali ke Buffer Ruang Kemas">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                 </svg>
-                <span>Kembali ke Sisa Bahan Ruang Kemas</span>
             </a>
+            <div>
+                <h1 class="ledger-header-title" style="margin: 0; font-size: 1.375rem;">{{ $pageHeading }}</h1>
+                <p class="ledger-header-subtitle" style="margin: 0.2rem 0 0 0;">
+                    Riwayat mutasi masuk (dari BPPB / sisa eceran pack) dan keluar (pemakaian pada proses pengemasan).
+                </p>
+            </div>
         </div>
     </div>
 
@@ -155,7 +256,7 @@
     {{-- 3. MAIN CARD (4-KOLOM FILTER LEGA SEPERTI KARTU STOK GUDANG + TABLE + PAGINATION) --}}
     <div class="stok-main-card">
         <div class="ledger-filter-bar">
-            <form action="{{ route('produksi.packaging.floor-stock-ledger') }}" method="GET" class="ledger-filter-form">
+            <form action="{{ route('produksi.packaging.floor-stock-ledger') }}" method="GET" class="fs-filter-row">
                 <input type="hidden" name="jenis" value="{{ $jenis }}">
                 @if(!empty($filters['search']))
                     <input type="hidden" name="search" value="{{ $filters['search'] }}">
@@ -200,19 +301,20 @@
 
                 <div class="ledger-filter-field">
                     <label for="fsTglDari" class="ledger-filter-label">Dari Tanggal</label>
-                    <input id="fsTglDari" type="date" name="tgl_dari" value="{{ $filters['tgl_dari'] ?? '' }}" class="ledger-filter-control">
+                    <input id="fsTglDari" type="date" name="tgl_dari" value="{{ $filters['tgl_dari'] ?? '' }}" class="ledger-filter-control" onchange="this.form.submit()">
                 </div>
 
                 <div class="ledger-filter-field">
                     <label for="fsTglSampai" class="ledger-filter-label">Sampai Tanggal</label>
-                    <input id="fsTglSampai" type="date" name="tgl_sampai" value="{{ $filters['tgl_sampai'] ?? '' }}" class="ledger-filter-control">
+                    <input id="fsTglSampai" type="date" name="tgl_sampai" value="{{ $filters['tgl_sampai'] ?? '' }}" class="ledger-filter-control" onchange="this.form.submit()">
                 </div>
 
                 <div class="ledger-filter-actions">
-                    <button type="submit" class="btn-pill-dark btn-pill-sm">Terapkan</button>
-                    @if($hasActiveFilter)
-                        <a href="{{ route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null])) }}" class="btn-pill-outline btn-pill-sm">Reset</a>
-                    @endif
+                    <a href="{{ route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null])) }}"
+                       class="btn-pill-outline btn-pill-sm"
+                       title="Reset semua filter tanggal & mutasi">
+                        Reset
+                    </a>
                 </div>
             </form>
         </div>

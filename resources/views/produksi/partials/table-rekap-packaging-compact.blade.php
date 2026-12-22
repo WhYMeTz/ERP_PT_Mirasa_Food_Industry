@@ -336,194 +336,342 @@
                         <td colspan="10" class="accordion-detail-cell">
                             <div class="cost-breakdown-grid">
                                 
-                                {{-- KOMPARTEMEN 1: BAHAN KERIPIK & BUMBU BALADO --}}
+                                {{-- KOMPARTEMEN 1: BAHAN KERIPIK & BUMBU --}}
                                 <div class="mini-cost-card">
                                     <div class="mini-cost-header">
                                         <div class="mini-cost-title">
-                                            <span>1. Bahan Keripik &amp; Bumbu Balado</span>
+                                            <span>1. Bahan Keripik &amp; Bumbu</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #fefce8; color: #854d0e; border: 1px solid #fef08a;">Bahan Baku</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Bahan Baku</span>
                                     </div>
                                     <div class="mini-cost-list">
-                                        <div class="mini-cost-row">
-                                            <span>Konsumsi Berko:</span>
-                                            <strong>{{ number_format($d['berko_kg'], 2, ',', '.') }} kg</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Konsumsi WIP Curah:</span>
-                                            <strong>{{ number_format($d['wip_kg'], 2, ',', '.') }} kg</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Nilai Bahan Keripik:</span>
-                                            <strong style="color: #854d0e;">Rp {{ number_format($d['bahan_keripik_nilai'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Bumbu Balado (5% Berko):</span>
-                                            <strong style="color: #9a3412;">{{ number_format($d['balado_kg'], 2, ',', '.') }} kg (Rp {{ number_format($d['balado_nilai'], 0, ',', '.') }})</strong>
-                                        </div>
-                                        <div class="mini-cost-row" style="border-top: 1px dashed #e2e8f0; padding-top: 3px; margin-top: 2px;">
-                                            <span>Subtotal Bahan &amp; Bumbu:</span>
-                                            <strong style="color: #0f172a;">Rp {{ number_format($d['bahan_keripik_nilai'] + $d['balado_nilai'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row" style="margin-top: 2px;">
-                                            <span>Sumber Biaya:</span>
-                                            <span style="font-size: 0.675rem; font-weight: 700; color: #166534; background: #dcfce7; padding: 1px 6px; border-radius: 4px; border: 1px solid #86efac;">
-                                                ✓ Ditarik dari HPP Produksi WIP
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {{-- KOMPARTEMEN 2: KEMASAN (DUS KARTON, ROLL, LAKBAN, EXP) --}}
-                                <div class="mini-cost-card">
-                                    <div class="mini-cost-header">
-                                        <div class="mini-cost-title">
-                                            <span>2. Bahan Kemasan (Packaging)</span>
-                                        </div>
-                                        <span class="mini-cost-badge" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;">Dus &amp; Roll</span>
-                                    </div>
-                                    <div class="mini-cost-list">
-                                        {{-- Karton Dus: Tampilkan spesifik varian produk (XX = Ping Ping, MX = Maksi) --}}
-                                        <div class="mini-cost-row">
-                                            @if($d['karton_kk_qty'] > 0 && $d['karton_mk_qty'] == 0)
-                                                <span>Karton Dus (XX):</span>
-                                                <strong>{{ number_format($d['karton_kk_qty'], 0, ',', '.') }} dus</strong>
-                                            @elseif($d['karton_mk_qty'] > 0 && $d['karton_kk_qty'] == 0)
-                                                <span>Karton Dus (MX):</span>
-                                                <strong>{{ number_format($d['karton_mk_qty'], 0, ',', '.') }} dus</strong>
-                                            @elseif($d['karton_kk_qty'] > 0 && $d['karton_mk_qty'] > 0)
-                                                <span>Karton XX / MX:</span>
-                                                <strong>XX: {{ number_format($d['karton_kk_qty'], 0, ',', '.') }} | MX: {{ number_format($d['karton_mk_qty'], 0, ',', '.') }} dus</strong>
-                                            @else
-                                                <span>Karton Dus:</span>
-                                                <strong>{{ number_format($d['karton_pcs_total'] ?? 0, 0, ',', '.') }} dus</strong>
+                                        @php
+                                            $berkoKgDisp = (float) ($d['berko_kg'] ?? 0);
+                                            $wipKgDisp = (float) ($d['wip_kg'] ?? 0);
+                                            $keripikNilaiDisp = (float) ($d['bahan_keripik_nilai'] ?? 0);
+                                            $baladoKgDisp = (float) ($d['balado_kg'] ?? 0);
+                                            $baladoNilaiDisp = (float) ($d['balado_nilai'] ?? 0);
+                                            $subtotalBahanBumbu = $keripikNilaiDisp + $baladoNilaiDisp;
+                                            $hasBahanBumbu = $berkoKgDisp > 0 || $wipKgDisp > 0 || $keripikNilaiDisp > 0 || $baladoKgDisp > 0 || $baladoNilaiDisp > 0;
+                                        @endphp
+                                        @if($hasBahanBumbu)
+                                            @if($berkoKgDisp > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Konsumsi Berko:</span>
+                                                    <strong>{{ number_format($berkoKgDisp, 2, ',', '.') }} kg</strong>
+                                                </div>
                                             @endif
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Nilai Karton Dus:</span>
-                                            <strong style="color: #92400e;">Rp {{ number_format($d['karton_nilai'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        {{-- Roll Plastik: Tampilkan spesifik varian produk (XX = Ping Ping, MX = Maksi) --}}
-                                        <div class="mini-cost-row">
-                                            @if($d['roll_kk_kg'] > 0 && $d['roll_mk_kg'] == 0)
-                                                <span>Roll Plastik (XX):</span>
-                                                <strong>{{ number_format($d['roll_kk_kg'], 2, ',', '.') }} kg</strong>
-                                            @elseif($d['roll_mk_kg'] > 0 && $d['roll_kk_kg'] == 0)
-                                                <span>Roll Plastik (MX):</span>
-                                                <strong>{{ number_format($d['roll_mk_kg'], 2, ',', '.') }} kg</strong>
-                                            @elseif($d['roll_kk_kg'] > 0 && $d['roll_mk_kg'] > 0)
-                                                <span>Roll Plastik (Kg):</span>
-                                                <strong>XX: {{ number_format($d['roll_kk_kg'], 2, ',', '.') }}kg | MX: {{ number_format($d['roll_mk_kg'], 2, ',', '.') }}kg</strong>
-                                            @else
-                                                <span>Roll Plastik:</span>
-                                                <strong>{{ number_format(($d['roll_kk_kg'] ?? 0) + ($d['roll_mk_kg'] ?? 0), 2, ',', '.') }} kg</strong>
+                                            @if($wipKgDisp > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Konsumsi WIP Curah:</span>
+                                                    <strong>{{ number_format($wipKgDisp, 2, ',', '.') }} kg</strong>
+                                                </div>
                                             @endif
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Nilai Roll Kemasan:</span>
-                                            <strong style="color: #065f46;">Rp {{ number_format($d['roll_nilai'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Lakban Segel (Gram):</span>
-                                            <strong>Atas {{ number_format($d['lakban_atas_gr'], 0, ',', '.') }}g | Bwh {{ number_format($d['lakban_bawah_gr'], 0, ',', '.') }}g (Rp {{ number_format($d['lakban_nilai'], 0, ',', '.') }})</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Kertas Expired:</span>
-                                            <strong>{{ number_format($d['kertas_exp_qty'], 0, ',', '.') }} bks (Rp {{ number_format($d['kertas_exp_nilai'], 0, ',', '.') }})</strong>
-                                        </div>
-                                        <div class="mini-cost-row" style="border-top: 1px dashed #e2e8f0; padding-top: 3px; margin-top: 2px;">
-                                            <span>Subtotal Biaya Kemasan:</span>
-                                            <strong style="color: #0f172a;">Rp {{ number_format($d['total_biaya_kemasan'], 0, ',', '.') }}</strong>
-                                        </div>
+                                            @if($keripikNilaiDisp > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Nilai Bahan Keripik:</span>
+                                                    <strong>Rp {{ number_format($keripikNilaiDisp, 0, ',', '.') }}</strong>
+                                                </div>
+                                            @endif
+                                            @if($baladoKgDisp > 0 || $baladoNilaiDisp > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Bumbu &amp; Seasoning:</span>
+                                                    <strong>
+                                                        @if($baladoKgDisp > 0)
+                                                            <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-right: 0.2rem;">{{ number_format($baladoKgDisp, 2, ',', '.') }} kg &bull;</span>
+                                                        @endif
+                                                        Rp {{ number_format($baladoNilaiDisp, 0, ',', '.') }}
+                                                    </strong>
+                                                </div>
+                                            @endif
+                                            @if($subtotalBahanBumbu > 0)
+                                                <div class="mini-cost-divider" style="background: #e2e8f0;"></div>
+                                                <div class="mini-cost-row">
+                                                    <span style="font-weight: 700; color: #334155;">Subtotal Bahan &amp; Bumbu:</span>
+                                                    <strong style="color: #0f172a;">Rp {{ number_format($subtotalBahanBumbu, 0, ',', '.') }}</strong>
+                                                </div>
+                                            @endif
+                                            <div class="mini-cost-row" style="margin-top: 0.15rem;">
+                                                <span>Sumber Biaya:</span>
+                                                <span style="font-size: 0.67rem; font-weight: 700; color: #334155; background: #f8fafc; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1;">
+                                                    HPP Produksi WIP
+                                                </span>
+                                            </div>
+                                        @else
+                                            <div style="font-size: 0.75rem; color: #94a3b8; font-style: italic; padding: 0.35rem 0;">
+                                                Tidak ada pemakaian bahan keripik &amp; bumbu.
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
 
-                                {{-- KOMPARTEMEN 3: KERUSAKAN BAHAN & UPAH PACKING --}}
+                                {{-- KOMPARTEMEN 2: BAHAN KEMASAN (DINAMIS) --}}
                                 <div class="mini-cost-card">
                                     <div class="mini-cost-header">
                                         <div class="mini-cost-title">
-                                            <span>3. Reject &amp; Biaya Kemas</span>
+                                            <span>2. Bahan Kemasan</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;">Reject &amp; Upah</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Packaging</span>
                                     </div>
                                     <div class="mini-cost-list">
-                                        <div class="mini-cost-row">
-                                            <span>Kerusakan Plastik:</span>
-                                            <strong style="color: #0f172a;">{{ number_format($d['kerusakan_plastik_qty'], 1, ',', '.') }} gr (Rp {{ number_format($d['kerusakan_plastik_nilai'], 0, ',', '.') }})</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Kerusakan Karton:</span>
-                                            <strong style="color: #0f172a;">{{ number_format($d['kerusakan_karton_qty'], 0, ',', '.') }} pcs (Rp {{ number_format($d['kerusakan_karton_nilai'], 0, ',', '.') }})</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Upah Operator Packing:</span>
-                                            <strong style="color: #0f172a;">Rp {{ number_format($d['total_biaya_tenaga_kerja'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Biaya Overhead/Lain:</span>
-                                            <strong>Rp {{ number_format($d['total_biaya_lain'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row" style="border-top: 1px dashed #e2e8f0; padding-top: 3px; margin-top: 2px;">
-                                            <span>Subtotal Reject &amp; Upah:</span>
-                                            <strong style="color: #0f172a;">Rp {{ number_format($d['kerusakan_plastik_nilai'] + $d['kerusakan_karton_nilai'] + $d['total_biaya_tenaga_kerja'] + $d['total_biaya_lain'], 0, ',', '.') }}</strong>
-                                        </div>
+                                        @php
+                                            $kartonKk = (float) ($d['karton_kk_qty'] ?? 0);
+                                            $kartonMk = (float) ($d['karton_mk_qty'] ?? 0);
+                                            $kartonTotal = $kartonKk + $kartonMk > 0 ? ($kartonKk + $kartonMk) : (float) ($d['karton_pcs_total'] ?? 0);
+                                            $kartonNilaiDisp = (float) ($d['karton_nilai'] ?? 0);
+
+                                            $rollKk = (float) ($d['roll_kk_kg'] ?? 0);
+                                            $rollMk = (float) ($d['roll_mk_kg'] ?? 0);
+                                            $rollTotal = $rollKk + $rollMk;
+                                            $rollNilaiDisp = (float) ($d['roll_nilai'] ?? 0);
+
+                                            $lakbanAtas = (float) ($d['lakban_atas_gr'] ?? 0);
+                                            $lakbanBawah = (float) ($d['lakban_bawah_gr'] ?? 0);
+                                            $lakbanNilaiDisp = (float) ($d['lakban_nilai'] ?? 0);
+
+                                            $kertasExpQtyDisp = (float) ($d['kertas_exp_qty'] ?? 0);
+                                            $kertasExpNilaiDisp = (float) ($d['kertas_exp_nilai'] ?? 0);
+
+                                            $kemasanItems = [];
+                                            if ($kartonTotal > 0 || $kartonNilaiDisp > 0) {
+                                                if ($kartonKk > 0 && $kartonMk == 0) {
+                                                    $kLabel = 'Karton Dus (XX)';
+                                                    $kQtyTxt = number_format($kartonKk, 0, ',', '.') . ' dus';
+                                                } elseif ($kartonMk > 0 && $kartonKk == 0) {
+                                                    $kLabel = 'Karton Dus (MX)';
+                                                    $kQtyTxt = number_format($kartonMk, 0, ',', '.') . ' dus';
+                                                } elseif ($kartonKk > 0 && $kartonMk > 0) {
+                                                    $kLabel = 'Karton XX / MX';
+                                                    $kQtyTxt = 'XX: ' . number_format($kartonKk, 0, ',', '.') . ' | MX: ' . number_format($kartonMk, 0, ',', '.') . ' dus';
+                                                } else {
+                                                    $kLabel = 'Karton Dus';
+                                                    $kQtyTxt = $kartonTotal > 0 ? number_format($kartonTotal, 0, ',', '.') . ' dus' : '';
+                                                }
+                                                $kemasanItems[] = ['label' => $kLabel, 'qty_txt' => $kQtyTxt, 'nilai' => $kartonNilaiDisp];
+                                            }
+                                            if ($rollTotal > 0 || $rollNilaiDisp > 0) {
+                                                if ($rollKk > 0 && $rollMk == 0) {
+                                                    $rLabel = 'Roll Plastik (XX)';
+                                                    $rQtyTxt = number_format($rollKk, 2, ',', '.') . ' kg';
+                                                } elseif ($rollMk > 0 && $rollKk == 0) {
+                                                    $rLabel = 'Roll Plastik (MX)';
+                                                    $rQtyTxt = number_format($rollMk, 2, ',', '.') . ' kg';
+                                                } elseif ($rollKk > 0 && $rollMk > 0) {
+                                                    $rLabel = 'Roll Plastik';
+                                                    $rQtyTxt = 'XX: ' . number_format($rollKk, 2, ',', '.') . ' | MX: ' . number_format($rollMk, 2, ',', '.') . ' kg';
+                                                } else {
+                                                    $rLabel = 'Roll Plastik';
+                                                    $rQtyTxt = '';
+                                                }
+                                                $kemasanItems[] = ['label' => $rLabel, 'qty_txt' => $rQtyTxt, 'nilai' => $rollNilaiDisp];
+                                            }
+                                            if ($lakbanAtas > 0 || $lakbanBawah > 0 || $lakbanNilaiDisp > 0) {
+                                                $lQtyTxt = ($lakbanAtas > 0 || $lakbanBawah > 0)
+                                                    ? 'Atas ' . number_format($lakbanAtas, 0, ',', '.') . 'g | Bwh ' . number_format($lakbanBawah, 0, ',', '.') . 'g'
+                                                    : '';
+                                                $kemasanItems[] = ['label' => 'Lakban Segel', 'qty_txt' => $lQtyTxt, 'nilai' => $lakbanNilaiDisp];
+                                            }
+                                            if ($kertasExpQtyDisp > 0 || $kertasExpNilaiDisp > 0) {
+                                                $kemasanItems[] = [
+                                                    'label' => 'Kertas Expired',
+                                                    'qty_txt' => $kertasExpQtyDisp > 0 ? number_format($kertasExpQtyDisp, 0, ',', '.') . ' bks' : '',
+                                                    'nilai' => $kertasExpNilaiDisp,
+                                                ];
+                                            }
+                                            $subtotalKemasanMurni = $kartonNilaiDisp + $rollNilaiDisp + $lakbanNilaiDisp + $kertasExpNilaiDisp;
+                                        @endphp
+                                        @forelse($kemasanItems as $km)
+                                            <div class="mini-cost-row">
+                                                <span>{{ $km['label'] }}:</span>
+                                                <strong>
+                                                    @if(!empty($km['qty_txt']))
+                                                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-right: 0.2rem;">{{ $km['qty_txt'] }} &bull;</span>
+                                                    @endif
+                                                    Rp {{ number_format($km['nilai'], 0, ',', '.') }}
+                                                </strong>
+                                            </div>
+                                        @empty
+                                            <div style="font-size: 0.75rem; color: #94a3b8; font-style: italic; padding: 0.35rem 0;">
+                                                Tidak ada pemakaian bahan kemasan pada shift ini.
+                                            </div>
+                                        @endforelse
+                                        @if(!empty($kemasanItems) && $subtotalKemasanMurni > 0)
+                                            <div class="mini-cost-divider" style="background: #e2e8f0;"></div>
+                                            <div class="mini-cost-row">
+                                                <span style="font-weight: 700; color: #334155;">Subtotal Bahan Kemasan:</span>
+                                                <strong style="color: #0f172a;">Rp {{ number_format($subtotalKemasanMurni, 0, ',', '.') }}</strong>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
 
-                                {{-- KOMPARTEMEN 4: REKAPITULASI OUTPUT & HPP UNIT --}}
-                                <div class="mini-cost-card" style="background: #f8fafc; border-color: #e2e8f0;">
+                                {{-- KOMPARTEMEN 3: REJECT & BIAYA KEMAS (DINAMIS) --}}
+                                <div class="mini-cost-card">
                                     <div class="mini-cost-header">
                                         <div class="mini-cost-title">
-                                            <span>4. Rekapitulasi Output &amp; HPP</span>
+                                            <span>3. Reject &amp; Upah Kemas</span>
                                         </div>
-                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;">Finish Good (FG)</span>
+                                        <span class="mini-cost-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Konversi</span>
                                     </div>
                                     <div class="mini-cost-list">
-                                        @if($d['hasil_ping_ping'] > 0)
+                                        @php
+                                            $rusakPlastikQty = (float) ($d['kerusakan_plastik_qty'] ?? 0);
+                                            $rusakPlastikNilai = (float) ($d['kerusakan_plastik_nilai'] ?? 0);
+                                            $rusakKartonQty = (float) ($d['kerusakan_karton_qty'] ?? 0);
+                                            $rusakKartonNilai = (float) ($d['kerusakan_karton_nilai'] ?? 0);
+                                            $upahKemasNilai = (float) ($d['total_biaya_tenaga_kerja'] ?? 0);
+                                            $overheadNilai = (float) ($d['biaya_overhead_murni'] ?? $d['total_biaya_lain'] ?? 0);
+                                            $subtotalKonversiKemas = $rusakPlastikNilai + $rusakKartonNilai + $upahKemasNilai + $overheadNilai;
+                                            $hasKonversiKemas = $rusakPlastikQty > 0 || $rusakPlastikNilai > 0 || $rusakKartonQty > 0 || $rusakKartonNilai > 0 || $upahKemasNilai > 0 || $overheadNilai > 0;
+                                        @endphp
+                                        @if($hasKonversiKemas)
+                                            @if($rusakPlastikQty > 0 || $rusakPlastikNilai > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Kerusakan Plastik:</span>
+                                                    <strong>
+                                                        @if($rusakPlastikQty > 0)
+                                                            <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-right: 0.2rem;">{{ number_format($rusakPlastikQty, 1, ',', '.') }} gr &bull;</span>
+                                                        @endif
+                                                        Rp {{ number_format($rusakPlastikNilai, 0, ',', '.') }}
+                                                    </strong>
+                                                </div>
+                                            @endif
+                                            @if($rusakKartonQty > 0 || $rusakKartonNilai > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Kerusakan Karton:</span>
+                                                    <strong>
+                                                        @if($rusakKartonQty > 0)
+                                                            <span style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-right: 0.2rem;">{{ number_format($rusakKartonQty, 0, ',', '.') }} pcs &bull;</span>
+                                                        @endif
+                                                        Rp {{ number_format($rusakKartonNilai, 0, ',', '.') }}
+                                                    </strong>
+                                                </div>
+                                            @endif
+                                            @if($upahKemasNilai > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Upah Operator Packing:</span>
+                                                    <strong>Rp {{ number_format($upahKemasNilai, 0, ',', '.') }}</strong>
+                                                </div>
+                                            @endif
+                                            @if($overheadNilai > 0)
+                                                <div class="mini-cost-row">
+                                                    <span>Biaya Overhead / Lain:</span>
+                                                    <strong>Rp {{ number_format($overheadNilai, 0, ',', '.') }}</strong>
+                                                </div>
+                                            @endif
+                                            @if($subtotalKonversiKemas > 0)
+                                                <div class="mini-cost-divider" style="background: #e2e8f0;"></div>
+                                                <div class="mini-cost-row">
+                                                    <span style="font-weight: 700; color: #334155;">Subtotal Reject &amp; Upah:</span>
+                                                    <strong style="color: #0f172a;">Rp {{ number_format($subtotalKonversiKemas, 0, ',', '.') }}</strong>
+                                                </div>
+                                            @endif
+                                        @else
+                                            <div style="font-size: 0.75rem; color: #94a3b8; font-style: italic; padding: 0.35rem 0;">
+                                                Tidak ada biaya reject, upah, atau overhead tercatat.
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                {{-- KOMPARTEMEN 4: OUTPUT FG & HPP (IDENTIK DENGAN LAYOUT HPP PRODUKSI) --}}
+                                <div class="mini-cost-card" style="border-color: #cbd5e1; background: #ffffff;">
+                                    <div class="mini-cost-header" style="border-bottom-color: #e2e8f0;">
+                                        <div class="mini-cost-title" style="color: #0f172a;">
+                                            <span>4. Output FG &amp; HPP</span>
+                                        </div>
+                                    </div>
+                                    <div class="mini-cost-list">
+                                        @php
+                                            $hasilPingPingDisp = (float) ($d['hasil_ping_ping'] ?? 0);
+                                            $hasilMaksiDisp = (float) ($d['hasil_maksi'] ?? 0);
+                                            $hasilKartonDisp = (float) ($d['hasil_karton'] ?? 0);
+                                            $hasilPcsDisp = (float) ($d['hasil_pcs'] ?? $d['hasil_jumlah'] ?? 0);
+                                            $gramasiKgDisp = (float) ($d['gramasi_kg'] ?? 0);
+                                            $hppKartonDisp = (float) ($d['hpp_per_karton'] ?? 0);
+                                            $hppPcsDisp = (float) ($d['hpp_per_unit'] ?? $d['hpp_per_pcs'] ?? 0);
+                                        @endphp
+                                        @if($hasilPingPingDisp > 0)
                                             <div class="mini-cost-row">
-                                                <span>Hasil Ping-Ping (XX):</span>
-                                                <strong style="color: #0f172a;">{{ number_format($d['hasil_ping_ping'], 0, ',', '.') }} Pcs</strong>
+                                                <span style="color: #475569;">&bull; Hasil Ping-Ping (XX):</span>
+                                                <strong style="color: #0f172a;">{{ number_format($hasilPingPingDisp, 0, ',', '.') }} Pcs</strong>
+                                            </div>
+                                        @endif
+                                        @if($hasilMaksiDisp > 0)
+                                            <div class="mini-cost-row">
+                                                <span style="color: #475569;">&bull; Hasil Maksi (MX):</span>
+                                                <strong style="color: #0f172a;">{{ number_format($hasilMaksiDisp, 0, ',', '.') }} Pcs</strong>
                                             </div>
                                         @endif
 
-                                        @if($d['hasil_maksi'] > 0)
+                                        {{-- TOTAL OUTPUT (FG) BOX (IDENTIK DENGAN TOTAL WIP BOX DI HPP PRODUKSI) --}}
+                                        <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin: 0.25rem 0;">
+                                            <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">Total Output (FG):</span>
+                                            <strong style="color: #0f172a; font-size: 0.875rem; font-family: monospace;">
+                                                @if($hasilKartonDisp > 0 && $hasilPcsDisp > 0)
+                                                    {{ number_format($hasilKartonDisp, 0, ',', '.') }} Ktn <span style="font-size: 0.72rem; font-weight: 600; color: #64748b;">({{ number_format($hasilPcsDisp, 0, ',', '.') }} Pcs)</span>
+                                                @elseif($hasilKartonDisp > 0)
+                                                    {{ number_format($hasilKartonDisp, 0, ',', '.') }} Karton
+                                                @else
+                                                    {{ number_format($hasilPcsDisp, 0, ',', '.') }} Pcs
+                                                @endif
+                                            </strong>
+                                        </div>
+
+                                        @if($gramasiKgDisp > 0)
                                             <div class="mini-cost-row">
-                                                <span>Hasil Maksi (MX):</span>
-                                                <strong style="color: #0f172a;">{{ number_format($d['hasil_maksi'], 0, ',', '.') }} Pcs</strong>
+                                                <span>Gramasi Bersih:</span>
+                                                <strong style="color: #0f172a;">{{ number_format($gramasiKgDisp, 2, ',', '.') }} kg</strong>
                                             </div>
                                         @endif
 
-                                        @if($d['hasil_ping_ping'] == 0 && $d['hasil_maksi'] == 0 && $d['hasil_jumlah'] > 0)
-                                            <div class="mini-cost-row">
-                                                <span>Hasil Output Jadi:</span>
-                                                <strong style="color: #0f172a;">{{ number_format($d['hasil_jumlah'], 0, ',', '.') }} Pcs</strong>
+                                        <div class="mini-cost-divider" style="background: #e2e8f0;"></div>
+                                        <div class="mini-cost-row">
+                                            <span style="font-weight: 700; color: #334155;">Total Biaya:</span>
+                                            <strong style="color: #0f172a; font-size: 0.875rem;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
+                                        </div>
+
+                                        @if($hppKartonDisp > 0 && $hppPcsDisp > 0)
+                                            {{-- MODEL 2 KOLOM BERDAMPINGAN: HPP KARTON vs HPP PCS (IDENTIK DENGAN HPP PRODUKSI) --}}
+                                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.35rem;">
+                                                <div style="background: #f8fafc; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
+                                                    <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Karton</div>
+                                                    <div style="color: #0f172a; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
+                                                        Rp {{ number_format($hppKartonDisp, 0, ',', '.') }}
+                                                    </div>
+                                                    <div style="font-size: 0.6rem; color: #64748b;">/ Karton FG</div>
+                                                </div>
+                                                <div style="background: #ffffff; padding: 0.35rem 0.45rem; border-radius: 4px; border: 1px solid #cbd5e1; text-align: left;">
+                                                    <div style="font-size: 0.65rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.02em;">HPP Pcs</div>
+                                                    <div style="color: #334155; font-size: 0.875rem; font-weight: 800; font-family: monospace; margin-top: 0.1rem; font-variant-numeric: tabular-nums;">
+                                                        Rp {{ number_format($hppPcsDisp, 0, ',', '.') }}
+                                                    </div>
+                                                    <div style="font-size: 0.6rem; color: #64748b;">/ Pcs FG</div>
+                                                </div>
+                                            </div>
+                                        @elseif($hppKartonDisp > 0)
+                                            <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin-top: 0.35rem;">
+                                                <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">HPP / Karton:</span>
+                                                <strong style="color: #0f172a; font-size: 0.95rem; font-family: monospace;">Rp {{ number_format($hppKartonDisp, 0, ',', '.') }}</strong>
+                                            </div>
+                                        @elseif($hppPcsDisp > 0)
+                                            <div class="mini-cost-row" style="background: #f8fafc; padding: 0.35rem 0.5rem; border-radius: 4px; border: 1px solid #cbd5e1; margin-top: 0.35rem;">
+                                                <span style="font-weight: 700; color: #334155; font-size: 0.775rem;">HPP / Pcs:</span>
+                                                <strong style="color: #0f172a; font-size: 0.95rem; font-family: monospace;">Rp {{ number_format($hppPcsDisp, 0, ',', '.') }}</strong>
                                             </div>
                                         @endif
-
-                                        <div class="mini-cost-row">
-                                            <span>Total Output Jadi:</span>
-                                            <strong style="color: #0f172a;">{{ number_format($d['hasil_jumlah'], 0, ',', '.') }} Pcs ({{ number_format($d['hasil_karton'], 0, ',', '.') }} Karton)</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Gramasi Bersih:</span>
-                                            <strong>{{ number_format($d['gramasi_kg'], 2, ',', '.') }} kg</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span>Total Biaya Pengemasan:</span>
-                                            <strong style="font-size: 0.875rem; color: #0f172a;">Rp {{ number_format($d['total_biaya_produksi'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row" style="border-top: 1.5px dashed #cbd5e1; padding-top: 4px; margin-top: 4px;">
-                                            <span style="font-weight: 800; color: #0f172a;">HPP Riil per Pcs:</span>
-                                            <strong style="font-family: monospace; font-size: 0.95rem; color: #0f172a;">Rp {{ number_format($d['hpp_per_unit'], 0, ',', '.') }}</strong>
-                                        </div>
-                                        <div class="mini-cost-row">
-                                            <span style="font-weight: 700; color: #64748b; font-size: 0.72rem;">Setara per Karton:</span>
-                                            <strong style="font-family: monospace; font-size: 0.8rem; color: #64748b;">Rp {{ number_format($d['hpp_per_karton'], 0, ',', '.') }}</strong>
-                                        </div>
                                     </div>
                                 </div>
 
                             </div>
+                            @if(!empty($d['primary_pack_id']))
+                                <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
+                                    <a href="{{ !empty($d['primary_produksi_id']) ? route('produksi.packaging.hpp.terpadu', $d['primary_pack_id']) : route('produksi.packaging.show-hpp', $d['primary_pack_id']) }}"
+                                       style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem; font-weight: 700; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; padding: 0.32rem 0.75rem; border-radius: 6px; text-decoration: none;">
+                                        <span>{{ !empty($d['primary_produksi_id']) ? 'Buka Rincian HPP Terpadu Lengkap' : 'Buka Lembar HPP Pengemasan Lengkap' }} &rarr;</span>
+                                    </a>
+                                </div>
+                            @endif
                         </td>
                     </tr>
                     @else

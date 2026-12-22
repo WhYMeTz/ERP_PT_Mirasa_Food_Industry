@@ -64,70 +64,150 @@ document.addEventListener('DOMContentLoaded', function () {
         window.calcMobileSortir();
     };
 
-    // 4. Auto-Fill dari Surat Jalan Pengiriman (DO)
-    const selPengeluaran = document.getElementById('m_pengeluaran_id');
-    if (selPengeluaran) {
-        selPengeluaran.addEventListener('change', function () {
-            const id = this.value;
-            if (!id) {
-                resetMobilePengeluaranInfo();
-                return;
-            }
+    // 4. Fleksibel Multi-DO Picker (Mode Toggle: Akumulatif vs Tautkan DO)
+    const selectedDos = new Map();
 
-            const url = window.appConfig?.ajaxPengeluaranUrl?.replace(':id', id) || `/gudang/kemasan-sirkular/pengeluaran-detail/${id}`;
-            fetch(url)
-                .then(res => res.json())
-                .then(res => {
-                    if (res.success && res.data) {
-                        applyMobilePengeluaranData(res.data);
-                    }
-                })
-                .catch(err => console.error('Gagal mengambil data pengeluaran:', err));
+    window.setSirkularDoMode = function (mode) {
+        const isDo = mode === 'do';
+        const wrap = document.getElementById('sirkDoPickerWrap');
+        const btnAku = document.getElementById('btnModeAkumulatif');
+        const btnDo = document.getElementById('btnModeDo');
+
+        if (wrap) wrap.style.display = isDo ? 'block' : 'none';
+        if (btnAku) btnAku.classList.toggle('active', !isDo);
+        if (btnDo) btnDo.classList.toggle('active', isDo);
+
+        if (!isDo && selectedDos.size > 0) {
+            window.clearAllSelectedDo();
+        } else if (isDo) {
+            filterDoList();
+        }
+    };
+
+    function filterDoList() {
+        const q = (document.getElementById('m_do_search')?.value || '').trim().toLowerCase();
+        const custId = document.getElementById('m_customer_id')?.value || '';
+        const items = document.querySelectorAll('#m_do_list .sirk-do-item');
+
+        items.forEach(el => {
+            const matchSearch = !q || (el.dataset.search || '').includes(q);
+            const matchCust = !custId || selectedDos.has(el.dataset.id) || String(el.dataset.customerId || '') === String(custId);
+            el.style.display = (matchSearch && matchCust) ? 'flex' : 'none';
         });
     }
 
-    function applyMobilePengeluaranData(data) {
-        if (data.customer_id) {
+    function syncSelectedDoState() {
+        const chipsWrap = document.getElementById('m_do_selected_chips');
+        const hiddenWrap = document.getElementById('m_do_hidden_inputs');
+        const badge = document.getElementById('m_do_selected_badge');
+        const btnClear = document.getElementById('btnClearSelectedDo');
+
+        if (chipsWrap) chipsWrap.innerHTML = '';
+        if (hiddenWrap) hiddenWrap.innerHTML = '';
+
+        let totalKirim = 0;
+        let firstDo = null;
+
+        selectedDos.forEach((info, id) => {
+            if (!firstDo) firstDo = info;
+            totalKirim += info.qty;
+
+            if (hiddenWrap) {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'pengeluaran_ids[]';
+                inp.value = id;
+                hiddenWrap.appendChild(inp);
+            }
+
+            if (chipsWrap) {
+                const chip = document.createElement('span');
+                chip.className = 'sirk-do-chip';
+                chip.innerHTML = `<span>${info.no}</span><button type="button" aria-label="Hapus" onclick="removeSelectedDo('${id}')">&times;</button>`;
+                chipsWrap.appendChild(chip);
+            }
+        });
+
+        const count = selectedDos.size;
+        if (chipsWrap) chipsWrap.style.display = count > 0 ? 'flex' : 'none';
+        if (btnClear) btnClear.style.display = count > 0 ? 'inline-flex' : 'none';
+        if (badge) {
+            badge.textContent = count > 0 ? `${count} DO Dipilih (${totalKirim.toLocaleString('id-ID')} Box)` : 'Akumulatif / Tanpa DO';
+        }
+
+        // Auto-fill Customer, Sopir, Nopol, Ekspedisi dari DO pertama jika belum terisi
+        if (firstDo) {
             const custSel = document.getElementById('m_customer_id');
-            if (custSel) custSel.value = data.customer_id;
-        }
-        if (data.supir_nm) {
+            if (custSel && !custSel.value && firstDo.customerId) {
+                custSel.value = firstDo.customerId;
+            }
             const supirInp = document.getElementById('m_supir_nm');
-            if (supirInp) supirInp.value = data.supir_nm;
-        }
-        if (data.nopol_kendaraan) {
+            if (supirInp && !supirInp.value && firstDo.supir) {
+                supirInp.value = firstDo.supir;
+            }
             const nopolInp = document.getElementById('m_nopol_kendaraan');
-            if (nopolInp) nopolInp.value = data.nopol_kendaraan;
-        }
-        if (data.ekspedisi_nm) {
-            const ekspedisiInp = document.getElementById('m_ekspedisi_nm');
-            if (ekspedisiInp) ekspedisiInp.value = data.ekspedisi_nm;
+            if (nopolInp && !nopolInp.value && firstDo.nopol) {
+                nopolInp.value = firstDo.nopol;
+            }
+            const ekspInp = document.getElementById('m_ekspedisi_nm');
+            if (ekspInp && firstDo.ekspedisi) {
+                ekspInp.value = firstDo.ekspedisi;
+            }
         }
 
-        const kirimBox = parseFloat(data.total_box_kirim) || 0;
         const inpKirim = document.getElementById('m_kirim_qty');
-        if (inpKirim) {
-            inpKirim.value = kirimBox;
-        }
-
+        if (inpKirim) inpKirim.value = totalKirim;
         const statKirim = document.getElementById('m_stat_kirim');
-        if (statKirim) statKirim.textContent = kirimBox.toLocaleString('id-ID');
-
-        // Otomatis isi mulus jika saat ini masih 0
-        const inpMulus = document.getElementById('m_mulus_qty');
-        if (inpMulus && parseFloat(inpMulus.value) === 0) {
-            inpMulus.value = kirimBox;
-        }
+        if (statKirim) statKirim.textContent = totalKirim.toLocaleString('id-ID');
 
         window.calcMobileSortir();
+        filterDoList();
     }
 
-    function resetMobilePengeluaranInfo() {
-        const inpKirim = document.getElementById('m_kirim_qty');
-        if (inpKirim) inpKirim.value = 0;
-        const statKirim = document.getElementById('m_stat_kirim');
-        if (statKirim) statKirim.textContent = '0';
-        window.calcMobileSortir();
+    window.toggleDoSelection = function (el) {
+        const id = el.dataset.id;
+        if (!id) return;
+
+        if (selectedDos.has(id)) {
+            selectedDos.delete(id);
+            el.classList.remove('selected');
+        } else {
+            selectedDos.set(id, {
+                id,
+                no: el.dataset.no || '',
+                customerId: el.dataset.customerId || '',
+                supir: el.dataset.supir || '',
+                nopol: el.dataset.nopol || '',
+                ekspedisi: el.dataset.ekspedisi || '',
+                qty: parseFloat(el.dataset.qty) || 0,
+            });
+            el.classList.add('selected');
+        }
+
+        syncSelectedDoState();
+    };
+
+    window.removeSelectedDo = function (id) {
+        selectedDos.delete(String(id));
+        const el = document.querySelector(`#m_do_list .sirk-do-item[data-id="${id}"]`);
+        if (el) el.classList.remove('selected');
+        syncSelectedDoState();
+    };
+
+    window.clearAllSelectedDo = function () {
+        selectedDos.clear();
+        document.querySelectorAll('#m_do_list .sirk-do-item.selected').forEach(el => el.classList.remove('selected'));
+        syncSelectedDoState();
+    };
+
+    const doSearchInp = document.getElementById('m_do_search');
+    if (doSearchInp) {
+        doSearchInp.addEventListener('input', filterDoList);
+    }
+
+    const custSelEl = document.getElementById('m_customer_id');
+    if (custSelEl) {
+        custSelEl.addEventListener('change', filterDoList);
     }
 
     // 6. Kalkulasi Live Rekonsiliasi & Indikator Selisih

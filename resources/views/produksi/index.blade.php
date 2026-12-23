@@ -216,7 +216,7 @@
                 <input type="date" name="tgl_dari" id="filterTglDari" class="po-date-control" value="{{ request('tgl_dari') }}" title="Tanggal Dari">
                 <input type="date" name="tgl_sampai" id="filterTglSampai" class="po-date-control" value="{{ request('tgl_sampai') }}" title="Tanggal Sampai">
 
-                <a href="{{ route('produksi.index') }}" class="btn-po-reset">Reset</a>
+                <x-btn-reset :href="route('produksi.index')" auto-hide />
             </form>
         </div>
     </div>

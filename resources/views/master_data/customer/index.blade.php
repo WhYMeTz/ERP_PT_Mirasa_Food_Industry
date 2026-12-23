@@ -84,7 +84,7 @@
                 @endforeach
             </select>
 
-            <x-btn-reset :href="route('master.customer.index')" />
+            <x-btn-reset :href="route('master.customer.index')" auto-hide />
         </form>
     </div>
 

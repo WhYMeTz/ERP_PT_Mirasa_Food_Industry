@@ -96,6 +96,10 @@
             flex-shrink: 0;
         }
 
+        .btn-erp-reset.is-reset-hidden {
+            display: none !important;
+        }
+
         .alert-success {
             background-color: #ecfdf5;
             color: #065f46;
@@ -1937,6 +1941,46 @@
         window.erpFlashMessages = @json($erpFlashMessages);
     </script>
     <script src="{{ asset('js/layouts/erp-toast.js') }}?v={{ filemtime(public_path('js/layouts/erp-toast.js')) }}"></script>
+    <script>
+        (function () {
+            function syncErpAutoHideReset(btn) {
+                const scope = btn.closest('form, .sj-filter-bar, .fk-filter-bar, .rt-filter-bar, .po-filter-form, .lap-table-filter-bar, .ledger-filter-form') || btn.parentElement;
+                if (!scope) return;
+                let hasActive = false;
+                scope.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select').forEach(function (el) {
+                    if (el.disabled) return;
+                    const val = (el.value || '').trim();
+                    const upper = val.toUpperCase();
+                    if (val !== '' && upper !== 'ALL' && upper !== 'SEMUA') {
+                        hasActive = true;
+                    }
+                });
+                btn.classList.toggle('is-reset-hidden', !hasActive);
+            }
+
+            function initErpAutoHideResets() {
+                document.querySelectorAll('.btn-erp-reset[data-auto-hide="true"]').forEach(function (btn) {
+                    syncErpAutoHideReset(btn);
+                    const scope = btn.closest('form, .sj-filter-bar, .fk-filter-bar, .rt-filter-bar, .po-filter-form, .lap-table-filter-bar, .ledger-filter-form') || btn.parentElement;
+                    if (scope && !scope.__erpAutoHideResetBound) {
+                        scope.__erpAutoHideResetBound = true;
+                        const update = function () {
+                            scope.querySelectorAll('.btn-erp-reset[data-auto-hide="true"]').forEach(syncErpAutoHideReset);
+                        };
+                        scope.addEventListener('input', update);
+                        scope.addEventListener('change', update);
+                        scope.addEventListener('click', function () { setTimeout(update, 30); });
+                    }
+                });
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initErpAutoHideResets);
+            } else {
+                initErpAutoHideResets();
+            }
+        })();
+    </script>
     @stack('scripts')
 </body>
 

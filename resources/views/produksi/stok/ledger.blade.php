@@ -136,7 +136,7 @@
                 <div class="ledger-filter-actions">
                     <button type="submit" class="btn-pill-dark btn-pill-sm">Terapkan</button>
                     @if(!empty($startDate) || !empty($endDate) || !empty($gudangId))
-                        <a href="{{ route('produksi.stok.ledger', ['barang_id' => $selectedBarang?->barang_id]) }}" class="btn-pill-outline btn-pill-sm">Reset</a>
+                        <x-btn-reset :href="route('produksi.stok.ledger', ['barang_id' => $selectedBarang?->barang_id])" auto-hide />
                     @endif
                 </div>
             </form>

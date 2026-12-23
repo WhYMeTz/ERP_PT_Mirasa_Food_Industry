@@ -154,7 +154,7 @@
                 <input type="date" id="sjAntreanDateFilter" class="sj-date-input"
                        title="Filter Tanggal PO" aria-label="Filter Tanggal PO">
 
-                <x-btn-reset id="btnResetAntreanFilter" />
+                <x-btn-reset id="btnResetAntreanFilter" auto-hide />
             </div>
 
             {{-- Row 2B: Search & Filter Bar untuk Tab Riwayat Pengeluaran (Smart Live Search) --}}
@@ -179,7 +179,7 @@
                 <input type="date" name="date" id="date" value="{{ $date ?? '' }}"
                        title="Tanggal Pengeluaran" aria-label="Tanggal Pengeluaran" class="sj-date-input">
 
-                <x-btn-reset id="btnResetSjFilter" />
+                <x-btn-reset id="btnResetSjFilter" auto-hide />
             </form>
         </div>
 

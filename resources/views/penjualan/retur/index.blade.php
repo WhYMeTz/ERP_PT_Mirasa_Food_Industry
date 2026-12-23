@@ -123,7 +123,7 @@
                 <option value="SETTLED" {{ ($filters['settle_status'] ?? '') === 'SETTLED' ? 'selected' : '' }}>Selesai</option>
             </select>
 
-            <x-btn-reset id="btnResetRtFilter" />
+            <x-btn-reset id="btnResetRtFilter" auto-hide />
         </form>
     </div>
 

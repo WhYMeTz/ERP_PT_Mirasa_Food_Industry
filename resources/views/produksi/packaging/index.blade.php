@@ -203,7 +203,7 @@
                 </select>
 
                 <button type="submit" class="btn-po-reset" style="background: #0f172a; color: #ffffff; border-color: #0f172a; cursor: pointer;">Cari</button>
-                <a href="{{ route('produksi.packaging.index', ['tab' => 'floor_stock']) }}" class="btn-po-reset">Reset</a>
+                <x-btn-reset :href="route('produksi.packaging.index', ['tab' => 'floor_stock'])" auto-hide />
             </form>
         </div>
     </div>
@@ -589,7 +589,7 @@
                 <input type="date" name="tgl_dari" id="pckFilterTglDari" class="po-date-control" value="{{ $fDari }}" title="Tanggal Dari">
                 <input type="date" name="tgl_sampai" id="pckFilterTglSampai" class="po-date-control" value="{{ $fSampai }}" title="Tanggal Sampai">
 
-                <a href="{{ route('produksi.packaging.index') }}" class="btn-po-reset">Reset</a>
+                <x-btn-reset :href="route('produksi.packaging.index')" auto-hide />
             </form>
         </div>
     </div>

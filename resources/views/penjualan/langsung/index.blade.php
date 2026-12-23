@@ -140,7 +140,7 @@
                        style="min-width: 145px; max-width: 165px;"
                        title="Sampai Tanggal">
 
-                <x-btn-reset :href="route('penjualan.langsung.index')" id="btnDsResetFilter" />
+                <x-btn-reset :href="route('penjualan.langsung.index')" id="btnDsResetFilter" auto-hide />
 
                 <div class="po-total-badge" id="dsTotalCountBadge">
                     Total Transaksi: <strong>{{ $sales->total() }}</strong> data

@@ -186,7 +186,7 @@
                            class="brg-search-input">
                 </div>
 
-                <x-btn-reset :href="route('master.barang.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Filter" />
+                <x-btn-reset :href="route('master.barang.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Filter" auto-hide />
 
                 <div class="brg-total-badge">
                     Total Data: <strong>{{ number_format($barangs->total(), 0, ',', '.') }}</strong> barang

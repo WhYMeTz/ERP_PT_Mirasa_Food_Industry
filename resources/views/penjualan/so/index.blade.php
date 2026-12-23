@@ -191,7 +191,7 @@
                        style="width: auto; min-width: 140px;"
                        title="Tanggal PO Sampai">
 
-                <x-btn-reset :href="route('penjualan.so.index')" id="btnSoResetFilter" />
+                <x-btn-reset :href="route('penjualan.so.index')" id="btnSoResetFilter" auto-hide />
             </form>
         </div>
 

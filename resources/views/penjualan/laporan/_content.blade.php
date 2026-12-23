@@ -306,7 +306,7 @@
                     </select>
                 @endif
 
-                <x-btn-reset id="btnResetLapTableFilter" />
+                <x-btn-reset id="btnResetLapTableFilter" auto-hide />
             </form>
         </div>
 

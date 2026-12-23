@@ -165,7 +165,7 @@
                     </select>
                 </div>
 
-                <x-btn-reset id="btnResetFkFilter" />
+                <x-btn-reset id="btnResetFkFilter" auto-hide />
             </form>
         </div>
 

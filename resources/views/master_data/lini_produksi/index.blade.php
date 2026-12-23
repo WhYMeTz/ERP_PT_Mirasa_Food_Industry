@@ -196,7 +196,7 @@
                     <option value="inactive" {{ $currentStatus === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
                 </select>
 
-                <x-btn-reset :href="route('master.lini_produksi.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Semua Filter" />
+                <x-btn-reset :href="route('master.lini_produksi.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Semua Filter" auto-hide />
             </form>
         </div>
 

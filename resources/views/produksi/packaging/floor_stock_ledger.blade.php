@@ -310,11 +310,7 @@
                 </div>
 
                 <div class="ledger-filter-actions">
-                    <a href="{{ route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null])) }}"
-                       class="btn-pill-outline btn-pill-sm"
-                       title="Reset semua filter tanggal & mutasi">
-                        Reset
-                    </a>
+                    <x-btn-reset :href="route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null]))" title="Reset semua filter tanggal & mutasi" auto-hide />
                 </div>
             </form>
         </div>

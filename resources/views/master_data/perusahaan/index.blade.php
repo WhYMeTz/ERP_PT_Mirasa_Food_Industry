@@ -175,7 +175,7 @@
                            class="po-search-input">
                 </div>
 
-                <x-btn-reset :href="route('master.perusahaan.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Semua Filter" />
+                <x-btn-reset :href="route('master.perusahaan.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Semua Filter" auto-hide />
             </form>
         </div>
 

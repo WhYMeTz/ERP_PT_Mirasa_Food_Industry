@@ -93,7 +93,7 @@ window.addEventListener('resize', closeAllActionDropdowns);
 /**
  * Buka modal edit customer dan isi formulirnya
  */
-function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kodePelanggan, topTxt, defaultPpn, faxNo, hargaTierCd) {
+function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kodePelanggan, topTxt, defaultPpn, faxNo, hargaTierCd, fakturLayoutCd, suratJalanLayoutCd) {
     closeAllActionDropdowns();
     const elCd = document.getElementById('edit_customer_cd');
     const elNm = document.getElementById('edit_customer_nm');
@@ -106,6 +106,8 @@ function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kode
     const elRef = document.getElementById('edit_kode_pelanggan');
     const elTop = document.getElementById('edit_top_txt');
     const elPpn = document.getElementById('edit_default_ppn');
+    const elLayout = document.getElementById('edit_faktur_layout_cd');
+    const elSjLayout = document.getElementById('edit_surat_jalan_layout_cd');
     const form = document.getElementById('formEditCustomer');
     
     if (elCd) elCd.value = kode;
@@ -115,12 +117,15 @@ function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kode
     if (elKontak) elKontak.value = kontak || '';
     if (elFax) elFax.value = faxNo || '';
     if (elAlamat) elAlamat.value = (alamat || '').replace(/\\r\\n|\\n|\\r/g, '\n');
-    if (elKlas) elKlas.value = klasifikasi || 'MANUAL';
+    if (elKlas) elKlas.value = klasifikasi || '';
     if (elTier) elTier.value = hargaTierCd || 'UMUM';
     if (elWil) elWil.value = wilayah || '';
     if (elRef) elRef.value = kodePelanggan || '';
     if (elTop) elTop.value = topTxt || '';
     if (elPpn) elPpn.value = defaultPpn || 'NON_PPN';
+    if (elLayout) elLayout.value = fakturLayoutCd || 'AUTO';
+    if (elSjLayout) elSjLayout.value = suratJalanLayoutCd || 'AUTO';
+    clearCustomerFormValidation(form);
 
     setTopFieldsFromText(topTxt || '', 'edit_top_val', 'edit_top_unit', 'edit_top_txt');
     handleKlasifikasiChange('edit');
@@ -277,46 +282,66 @@ function setTopFieldsFromText(topStr, valId, unitId, hiddenId) {
 }
 
 /**
- * Validasi inline custom untuk form Tambah/Edit Customer (menggantikan tooltip bawaan browser)
+ * Validasi inline standar PO Pembelian (.po-input-error + .po-field-error-msg + shake)
  */
+function clearCustomerFormValidation(form) {
+    if (!form) return;
+    form.querySelectorAll('.po-input-error, .is-invalid').forEach(field => {
+        field.classList.remove('po-input-error', 'is-invalid');
+        field.style.borderColor = '';
+        field.style.boxShadow = '';
+    });
+    form.querySelectorAll('.po-field-error-msg, .field-error-msg').forEach(el => {
+        el.textContent = '';
+        el.style.display = 'none';
+    });
+}
+
 function validateCustomerForm(form) {
     if (!form) return true;
+    clearCustomerFormValidation(form);
+
     const requiredFields = form.querySelectorAll('[required]:not([type="hidden"])');
+    const errors = [];
     let firstInvalid = null;
 
     requiredFields.forEach(field => {
         const val = (field.value || '').trim();
         const group = field.closest('.form-group');
-        const errEl = group ? group.querySelector('.field-error-msg') : null;
+        const errEl = group ? group.querySelector('.po-field-error-msg, .field-error-msg') : null;
 
         if (!val) {
+            const label = field.dataset.label || group?.querySelector('label')?.textContent?.replace('*', '').trim() || 'Kolom ini';
+            const isSelect = field.tagName === 'SELECT';
+            const msg = `${label} wajib ${isSelect ? 'dipilih' : 'diisi'}.`;
+            errors.push(msg);
+
             if (!firstInvalid) firstInvalid = field;
-            field.style.borderColor = '#dc2626';
-            field.style.boxShadow = '0 0 0 3px rgba(220, 38, 38, 0.12)';
+            void field.offsetWidth;
+            field.classList.add('po-input-error');
             if (errEl) {
-                const label = field.dataset.label || 'Kolom ini';
-                errEl.textContent = `${label} wajib diisi!`;
+                errEl.textContent = msg;
                 errEl.style.display = 'block';
             }
             if (!field.dataset.boundClearErr) {
                 field.dataset.boundClearErr = '1';
-                field.addEventListener('input', function () {
-                    if (this.value.trim() !== '') {
-                        this.style.borderColor = '';
-                        this.style.boxShadow = '';
-                        if (errEl) errEl.style.display = 'none';
+                const clearSelf = function () {
+                    if ((this.value || '').trim() !== '') {
+                        this.classList.remove('po-input-error', 'is-invalid');
+                        if (errEl) {
+                            errEl.textContent = '';
+                            errEl.style.display = 'none';
+                        }
                     }
-                });
+                };
+                field.addEventListener('input', clearSelf);
+                field.addEventListener('change', clearSelf);
             }
-        } else {
-            field.style.borderColor = '';
-            field.style.boxShadow = '';
-            if (errEl) errEl.style.display = 'none';
         }
     });
 
-    if (firstInvalid) {
-        firstInvalid.focus();
+    if (errors.length > 0) {
+        if (firstInvalid) firstInvalid.focus();
         return false;
     }
     return true;
@@ -331,3 +356,101 @@ window.handleKlasifikasiChange = handleKlasifikasiChange;
 window.updateTopText = updateTopText;
 window.setTopFieldsFromText = setTopFieldsFromText;
 window.validateCustomerForm = validateCustomerForm;
+
+// Live Filter Kategori + Layout Faktur + Search (Standar PO Pembelian / PO Penjualan)
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('custFilterForm');
+    const searchInput = document.getElementById('custSearchInput');
+    const klasInput = document.getElementById('custKlasifikasiInput');
+    const layoutSelect = document.getElementById('custFakturLayoutSelect');
+    const pillsBar = document.getElementById('custKlasifikasiPillsBar');
+    const tableRegion = document.getElementById('custTableRegion');
+    const totalBadge = document.getElementById('custTotalCountBadge');
+    const exportBtn = document.getElementById('btnCustExportExcel');
+
+    if (!form || !tableRegion) return;
+
+    let debounceTimer = null;
+    let activeController = null;
+
+    const runCustomerFilter = () => {
+        if (activeController) activeController.abort();
+        activeController = new AbortController();
+
+        const params = new URLSearchParams();
+        const kat = (klasInput?.value || '').trim();
+        const q = (searchInput?.value || '').trim();
+        const layout = (layoutSelect?.value || '').trim();
+
+        if (kat) params.set('klasifikasi', kat);
+        if (q) params.set('search', q);
+        if (layout) params.set('faktur_layout', layout);
+
+        const baseUrl = form.getAttribute('action') || window.location.pathname;
+        const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
+
+        tableRegion.style.opacity = '0.55';
+        tableRegion.style.transition = 'opacity 0.15s ease';
+
+        fetch(targetUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+        })
+            .then(res => res.text())
+            .then(html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newRegion = doc.getElementById('custTableRegion');
+                const newBadge = doc.getElementById('custTotalCountBadge');
+                if (newRegion) tableRegion.innerHTML = newRegion.innerHTML;
+                if (newBadge && totalBadge) totalBadge.innerHTML = newBadge.innerHTML;
+                if (exportBtn) {
+                    const expBase = exportBtn.getAttribute('data-base-url') || exportBtn.href.split('?')[0];
+                    exportBtn.href = params.toString() ? `${expBase}?${params.toString()}` : expBase;
+                }
+                window.history.replaceState({}, '', targetUrl);
+            })
+            .catch(err => {
+                if (err.name !== 'AbortError') {
+                    console.error('Customer filter error:', err);
+                }
+            })
+            .finally(() => {
+                tableRegion.style.opacity = '1';
+            });
+    };
+
+    window.switchCustomerKlasifikasi = function (nextKat) {
+        if (!klasInput) return;
+        const normalized = nextKat || '';
+        if (klasInput.value === normalized) return;
+
+        klasInput.value = normalized;
+        if (pillsBar) {
+            pillsBar.querySelectorAll('.cust-switcher-tab').forEach(btn => {
+                btn.classList.toggle('active', (btn.getAttribute('data-klasifikasi') || '') === normalized);
+            });
+        }
+        clearTimeout(debounceTimer);
+        runCustomerFilter();
+    };
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runCustomerFilter, 250);
+        });
+    }
+
+    if (layoutSelect) {
+        layoutSelect.addEventListener('change', function () {
+            clearTimeout(debounceTimer);
+            runCustomerFilter();
+        });
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearTimeout(debounceTimer);
+        runCustomerFilter();
+    });
+});

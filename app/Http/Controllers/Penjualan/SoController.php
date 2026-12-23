@@ -69,6 +69,7 @@ class SoController extends Controller
                 COUNT(CASE WHEN status_cd = 'APPROVED' THEN 1 END) as approved_count,
                 COUNT(CASE WHEN status_cd IN ('PROCESSING', 'PARTIAL') THEN 1 END) as partial_count,
                 COUNT(CASE WHEN status_cd = 'COMPLETED' THEN 1 END) as completed_count,
+                COUNT(CASE WHEN status_cd = 'REJECTED' THEN 1 END) as rejected_count,
                 SUM(CASE WHEN status_cd NOT IN ('CANCELLED', 'REJECTED') THEN total_tagihan ELSE 0 END) as total_omzet
             ")
             ->first();
@@ -78,13 +79,7 @@ class SoController extends Controller
             + (int) ($rawCounts->approved_count ?? 0)
             + (int) ($rawCounts->partial_count ?? 0);
 
-        if (in_array($requestedTab, ['menunggu', 'semua'], true)) {
-            $activeTab = $requestedTab;
-        } elseif (!empty($status)) {
-            $activeTab = 'semua';
-        } else {
-            $activeTab = $menungguProsesCount > 0 ? 'menunggu' : 'semua';
-        }
+        $activeTab = in_array($requestedTab, ['menunggu', 'semua'], true) ? $requestedTab : 'semua';
 
         $filters['tab'] = $activeTab;
         $orders = $this->soService->getAllPaginated($perPage, $search, $status, $filters);
@@ -104,6 +99,7 @@ class SoController extends Controller
             'approved'         => (int) ($rawCounts->approved_count ?? 0),
             'partial'          => (int) ($rawCounts->partial_count ?? 0),
             'completed'        => (int) ($rawCounts->completed_count ?? 0),
+            'rejected'         => (int) ($rawCounts->rejected_count ?? 0),
             'total_omzet'      => (float) ($rawCounts->total_omzet ?? 0),
         ];
 

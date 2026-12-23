@@ -705,8 +705,38 @@ function updateTransferCalculation() {
     const asalVal = selectAsal.value;
     const tujuanVal = selectTujuan ? selectTujuan.value : '';
     const optAsal = selectAsal.options[selectAsal.selectedIndex];
+    const optTujuan = selectTujuan ? selectTujuan.options[selectTujuan.selectedIndex] : null;
     const saldoAsal = optAsal ? parseFloat(optAsal.getAttribute('data-saldo') || 0) : 0;
+    const coaAsal = optAsal ? (optAsal.getAttribute('data-coa') || '').trim() : '';
+    const coaTujuan = optTujuan ? (optTujuan.getAttribute('data-coa') || '').trim() : '';
     const nominal = parseFloat(inputNominal.value || 0);
+
+    const coaKreditEl = document.getElementById('transfer_coa_kredit');
+    const coaDebetEl = document.getElementById('transfer_coa_debet');
+    if (coaKreditEl) {
+        if (!asalVal) {
+            coaKreditEl.textContent = '-';
+            coaKreditEl.className = 'kb-coa-preview-val font-mono';
+        } else if (coaAsal) {
+            coaKreditEl.textContent = coaAsal;
+            coaKreditEl.className = 'kb-coa-preview-val font-mono';
+        } else {
+            coaKreditEl.textContent = 'COA belum terhubung';
+            coaKreditEl.className = 'kb-coa-preview-val font-mono is-missing';
+        }
+    }
+    if (coaDebetEl) {
+        if (!tujuanVal) {
+            coaDebetEl.textContent = '-';
+            coaDebetEl.className = 'kb-coa-preview-val font-mono';
+        } else if (coaTujuan) {
+            coaDebetEl.textContent = coaTujuan;
+            coaDebetEl.className = 'kb-coa-preview-val font-mono';
+        } else {
+            coaDebetEl.textContent = 'COA belum terhubung';
+            coaDebetEl.className = 'kb-coa-preview-val font-mono is-missing';
+        }
+    }
 
     if (calcAsalSaldo) calcAsalSaldo.textContent = formatRupiah(saldoAsal);
 

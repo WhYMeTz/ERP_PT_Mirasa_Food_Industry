@@ -927,7 +927,17 @@ function calculateGrandTotal() {
         totalQty += isNaN(qtyVal) ? 0 : qtyVal;
     });
 
-    const headerPotongan = parseFloat(document.getElementById('headerPotonganInput')?.value) || 0;
+    const potInput = document.getElementById('headerPotonganInput');
+    const potPctInput = document.getElementById('headerPotonganPersenInput');
+    if (window._soHeaderPotonganMode === 'percent' && potPctInput && potInput) {
+        const pct = Math.max(0, Math.min(100, parseFloat(potPctInput.value) || 0));
+        potInput.value = totalDpp > 0 ? Math.round(totalDpp * (pct / 100)) : 0;
+    } else if (potPctInput && potInput && document.activeElement !== potPctInput) {
+        const rpVal = parseFloat(potInput.value) || 0;
+        potPctInput.value = (totalDpp > 0 && rpVal > 0) ? (Math.round((rpVal / totalDpp) * 10000) / 100) : 0;
+    }
+
+    const headerPotongan = parseFloat(potInput?.value) || 0;
     const finalDpp = Math.max(0, totalDpp - headerPotongan);
     const grandTotal = finalDpp + totalPpn;
 
@@ -1048,9 +1058,21 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const potInput = document.getElementById('headerPotonganInput');
+    const potPctInput = document.getElementById('headerPotonganPersenInput');
+    window._soHeaderPotonganMode = 'nominal';
     if (potInput) {
         attachCleanNumericInput(potInput, '0');
-        potInput.addEventListener('input', calculateGrandTotal);
+        potInput.addEventListener('input', () => {
+            window._soHeaderPotonganMode = 'nominal';
+            calculateGrandTotal();
+        });
+    }
+    if (potPctInput) {
+        attachCleanNumericInput(potPctInput, '0');
+        potPctInput.addEventListener('input', () => {
+            window._soHeaderPotonganMode = 'percent';
+            calculateGrandTotal();
+        });
     }
 
     // Inisialisasi Event Listener TOP (Angka & Satuan)

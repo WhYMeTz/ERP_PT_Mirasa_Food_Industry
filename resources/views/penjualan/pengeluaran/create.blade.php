@@ -83,19 +83,6 @@
                 <div class="sj-card-body">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
                         <div>
-                            <label for="gudang_id" class="sj-form-label">
-                                <span>Gudang Asal <span class="req">*</span></span>
-                            </label>
-                            <select name="gudang_id" id="gudang_id" required class="sj-form-select" style="font-weight: 600;">
-                                @foreach (($gudangList ?? []) as $gdg)
-                                    <option value="{{ $gdg->gudang_id }}" {{ (int) old('gudang_id', $defaultGudangId ?? 0) === (int) $gdg->gudang_id ? 'selected' : '' }}>
-                                        {{ $gdg->display_name ?? $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div>
                             <label for="soSelect" class="sj-form-label">
                                 <span>Pilih PO Penjualan <span class="req">*</span></span>
                                 <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;">Approved / Partial</span>
@@ -105,6 +92,20 @@
                                 @foreach ($readyOrders as $ro)
                                     <option value="{{ $ro->so_id }}" {{ (old('so_id', $selectedSoId) == $ro->so_id) ? 'selected' : '' }}>
                                         {{ $ro->so_no }} — {{ $ro->customer?->customer_nm }} (Tgl: {{ \Carbon\Carbon::parse($ro->so_tgl)->format('d/m/Y') }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="gudang_id" class="sj-form-label">
+                                <span>Gudang Asal <span class="req">*</span></span>
+                            </label>
+                            <select name="gudang_id" id="gudang_id" required class="sj-form-select" style="font-weight: 600;">
+                                <option value="">-- Pilih Gudang Asal --</option>
+                                @foreach (($gudangList ?? []) as $gdg)
+                                    <option value="{{ $gdg->gudang_id }}" {{ (string) old('gudang_id', $defaultGudangId ?? '') === (string) $gdg->gudang_id ? 'selected' : '' }}>
+                                        {{ $gdg->display_name ?? $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
                                     </option>
                                 @endforeach
                             </select>
@@ -135,9 +136,7 @@
                                         'TOKO_MITRA'            => 'Toko / Mitra',
                                         default                 => 'Manual',
                                     };
-                                    $katStyleCreate = $pKlasifikasi === 'IFM'
-                                        ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                        : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                                    $katStyleCreate = 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                                 @endphp
                                 <span id="custKlasifikasiBadge" style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; {{ $katStyleCreate }}">
                                     {{ $katLabelCreate }}
@@ -381,16 +380,18 @@
 
         {{-- BOTTOM ACTION BAR --}}
         <div class="sj-action-bar" style="justify-content: flex-end;">
-            @if ($allZeroStock)
-                <button type="button" class="btn-sj-submit" disabled style="background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8; cursor: not-allowed;">
+            <button type="submit"
+                    class="btn-sj-submit"
+                    id="btnSubmitSj"
+                    @disabled($allZeroStock)
+                    @if($allZeroStock) style="background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8; cursor: not-allowed;" @endif>
+                @if ($allZeroStock)
                     <span>Stok Belum Tersedia di Gudang</span>
-                </button>
-            @else
-                <button type="submit" class="btn-sj-submit" id="btnSubmitSj">
+                @else
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     <span>Proses Pengeluaran &amp; Terbitkan Surat Jalan</span>
-                </button>
-            @endif
+                @endif
+            </button>
         </div>
 
         <div id="batchSubmissionContainer" style="display: none;"></div>

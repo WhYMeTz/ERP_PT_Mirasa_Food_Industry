@@ -1,6 +1,6 @@
 {{-- MODAL TAMBAH CUSTOMER --}}
 <div id="modalTambahCustomer" class="modal-backdrop">
-    <div class="modal-dialog">
+    <div class="modal-dialog" style="max-width: 680px; width: 94%;">
         <div class="modal-header">
             <h2 class="modal-title">Tambah Customer Baru</h2>
             <button type="button" class="modal-close" onclick="closeModal('modalTambahCustomer')">&times;</button>
@@ -9,17 +9,22 @@
             @csrf
             <div class="modal-body">
                 <input type="hidden" id="create_customer_cd" name="customer_cd" value="{{ $nextCustomerCode ?? '' }}">
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.85rem; margin-bottom: 0.9rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; border-radius: 6px;">
-                    <span style="font-size: 0.78rem; font-weight: 600; color: #64748b;">Kode Customer (Otomatis)</span>
-                    <span style="font-size: 0.88rem; font-weight: 800; color: #0f172a; font-family: monospace; letter-spacing: 0.02em;">{{ $nextCustomerCode ?? '-' }}</span>
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0.85rem; margin-bottom: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <span style="font-size: 0.76rem; font-weight: 600; color: #64748b;">Kode Customer (Otomatis)</span>
+                    <span style="font-size: 0.88rem; font-weight: 800; color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.02em;">{{ $nextCustomerCode ?? '-' }}</span>
                 </div>
-                <div class="form-group">
+
+                {{-- SECTION 1: IDENTITAS CUSTOMER --}}
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; margin-bottom: 0.55rem;">
+                    1. Identitas Customer
+                </div>
+                <div class="form-group" style="margin-bottom: 0.75rem;">
                     <label for="create_customer_nm" class="form-label">Nama Perusahaan / Customer <span style="color:#ef4444;">*</span></label>
                     <input type="text" id="create_customer_nm" name="customer_nm" class="form-control" placeholder="Contoh: PT Indofood Fortuna Makmur" data-label="Nama Perusahaan / Customer" required>
                     <div class="po-field-error-msg" style="display: none;"></div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="create_klasifikasi" class="form-label">Kategori Customer <span style="color:#ef4444;">*</span></label>
                         <select id="create_klasifikasi" name="klasifikasi" class="form-control" data-label="Kategori Customer" onchange="handleKlasifikasiChange('create')" required>
@@ -35,22 +40,11 @@
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="create_wilayah" class="form-label">Wilayah / Rute</label>
-                        <input type="text" id="create_wilayah" name="wilayah" class="form-control" placeholder="Contoh: SEMARANG / CIKOKOL - TANGERANG">
+                        <input type="text" id="create_wilayah" name="wilayah" class="form-control" placeholder="Contoh: SEMARANG / CIKOKOL">
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 0.875rem;">
-                    <label for="create_harga_tier_cd" class="form-label">Tier Harga Jual <span style="color:#ef4444;">*</span></label>
-                    <select id="create_harga_tier_cd" name="harga_tier_cd" class="form-control" data-label="Tier Harga Jual" required>
-                        <option value="" selected>-- Pilih Tier Harga Jual --</option>
-                        @foreach(\App\Models\MasterData\MstCustomer::getTierHargaOptions() as $tierCode => $tierLabel)
-                            <option value="{{ $tierCode }}">{{ $tierLabel }}</option>
-                        @endforeach
-                    </select>
-                    <div class="po-field-error-msg" style="display: none;"></div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="create_kode_pelanggan" class="form-label">No. Referensi Eksternal</label>
                         <input type="text" id="create_kode_pelanggan" name="kode_pelanggan" class="form-control" placeholder="Contoh: IFM01.012007">
@@ -59,7 +53,7 @@
                         <label for="create_top_val" class="form-label">Terms of Payment (TOP)</label>
                         <div style="display: flex; gap: 0.35rem; align-items: stretch;">
                             <input type="number" id="create_top_val" min="0" max="365" class="form-control" 
-                                   style="width: 75px; text-align: center; font-weight: 700; flex-shrink: 0;" 
+                                   style="width: 72px; text-align: center; font-weight: 700; flex-shrink: 0;" 
                                    placeholder="0" value="0">
                             <select id="create_top_unit" class="form-control" style="flex: 1;">
                                 <option value="HARI" selected>Hari</option>
@@ -70,34 +64,60 @@
                     </div>
                 </div>
 
-                <div class="form-group" id="group_create_default_ppn">
-                    <label for="create_default_ppn" class="form-label">Default Pajak Faktur (Khusus Manual)</label>
-                    <select id="create_default_ppn" name="default_ppn" class="form-control">
-                        <option value="NON_PPN">Non-PPN (Format Faktur: XX/PM.B/MM/YY)</option>
-                        <option value="PPN_11">Ber-PPN 11% (Format Faktur: XX/PM.A/MM/YY)</option>
-                    </select>
-                </div>
+                {{-- SECTION 2: PENGATURAN DOKUMEN (FAKTUR & SURAT JALAN) --}}
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 0.95rem; margin-bottom: 1rem;">
+                    <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin-bottom: 0.65rem;">
+                        2. Pengaturan Faktur &amp; Surat Jalan
+                    </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="create_faktur_layout_cd" class="form-label">Layout Cetak Faktur PDF <span style="color:#ef4444;">*</span></label>
+                            <select id="create_faktur_layout_cd" name="faktur_layout_cd" class="form-control" data-label="Layout Cetak Faktur PDF" required>
+                                <option value="" selected>-- Pilih Layout Faktur --</option>
+                                @foreach(\App\Models\MasterData\MstCustomer::getFakturLayoutOptions(false) as $layoutKey => $layoutLabel)
+                                    <option value="{{ $layoutKey }}">{{ $layoutLabel }}</option>
+                                @endforeach
+                            </select>
+                            <div class="po-field-error-msg" style="display: none;"></div>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="create_surat_jalan_layout_cd" class="form-label">Layout Cetak Surat Jalan PDF <span style="color:#ef4444;">*</span></label>
+                            <select id="create_surat_jalan_layout_cd" name="surat_jalan_layout_cd" class="form-control" data-label="Layout Cetak Surat Jalan PDF" required>
+                                <option value="" selected>-- Pilih Layout Surat Jalan --</option>
+                                @foreach(\App\Models\MasterData\MstCustomer::getSuratJalanLayoutOptions(false) as $sjKey => $sjLabel)
+                                    <option value="{{ $sjKey }}">{{ $sjLabel }}</option>
+                                @endforeach
+                            </select>
+                            <div class="po-field-error-msg" style="display: none;"></div>
+                        </div>
+                    </div>
+
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="create_faktur_layout_cd" class="form-label">Layout Cetak Faktur PDF</label>
-                        <select id="create_faktur_layout_cd" name="faktur_layout_cd" class="form-control">
-                            @foreach(\App\Models\MasterData\MstCustomer::getFakturLayoutOptions(true) as $layoutKey => $layoutLabel)
-                                <option value="{{ $layoutKey }}" {{ $layoutKey === 'AUTO' ? 'selected' : '' }}>{{ $layoutLabel }}</option>
+                        <label for="create_faktur_series_cd" class="form-label">Format Nomor Faktur <span style="color:#ef4444;">*</span></label>
+                        <select id="create_faktur_series_cd" name="faktur_series_cd" class="form-control" data-label="Format Nomor Faktur" required>
+                            <option value="" selected>-- Pilih Format Nomor Faktur --</option>
+                            @foreach(\App\Models\MasterData\MstCustomer::getFakturFormatOptions() as $fmtKey => $fmtLabel)
+                                <option value="{{ $fmtKey }}">{{ $fmtLabel }}</option>
                             @endforeach
                         </select>
+                        <div class="po-field-error-msg" style="display: none;"></div>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label for="create_surat_jalan_layout_cd" class="form-label">Layout Cetak Surat Jalan PDF</label>
-                        <select id="create_surat_jalan_layout_cd" name="surat_jalan_layout_cd" class="form-control">
-                            @foreach(\App\Models\MasterData\MstCustomer::getSuratJalanLayoutOptions(true) as $sjKey => $sjLabel)
-                                <option value="{{ $sjKey }}" {{ $sjKey === 'AUTO' ? 'selected' : '' }}>{{ $sjLabel }}</option>
-                            @endforeach
+
+                    <div class="form-group" id="group_create_default_ppn" style="margin-top: 0.75rem; margin-bottom: 0;">
+                        <label for="create_default_ppn" class="form-label">Default Pajak Faktur</label>
+                        <select id="create_default_ppn" name="default_ppn" class="form-control">
+                            <option value="NON_PPN">Non-PPN (0%)</option>
+                            <option value="PPN_11">Ber-PPN (11%)</option>
                         </select>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
+                {{-- SECTION 3: KONTAK & ALAMAT --}}
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; margin-bottom: 0.55rem;">
+                    3. Kontak &amp; Alamat
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="create_customer_kontak" class="form-label">Kontak PIC / No Telepon</label>
                         <input type="text" id="create_customer_kontak" name="kontak_no" class="form-control" placeholder="Contoh: 021-57958822 (Bpk. Hendra)">
@@ -110,7 +130,7 @@
                 <div class="form-group" style="margin-bottom: 0;">
                     <label for="create_customer_alamat" class="form-label">Alamat Lengkap Customer (Faktur &amp; Surat Jalan)</label>
                     <textarea id="create_customer_alamat" name="alamat_txt" class="form-control" rows="2" placeholder="Contoh: Kawasan Industri Indofood, Blok B No. 4, Cikarang"></textarea>
-                    <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Alamat ini akan otomatis ditarik dan dicetak pada Faktur Penjualan serta Surat Jalan.</small>
+                    <small style="color: #64748b; font-size: 0.73rem; display: block; margin-top: 0.25rem;">Alamat ini otomatis dicetak pada Faktur Penjualan dan Surat Jalan.</small>
                 </div>
             </div>
             <div class="modal-footer">

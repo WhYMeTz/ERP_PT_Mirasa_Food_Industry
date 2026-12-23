@@ -20,17 +20,55 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    @php
+        \Carbon\Carbon::setLocale('id');
+        $faktur = $faktur ?? null;
+        $rawItems = isset($faktur) && $faktur->details && $faktur->details->isNotEmpty()
+            ? $faktur->details
+            : ($order->details ?? collect());
+
+        $mergedItems = [];
+        foreach ($rawItems as $rawDtl) {
+            $gKey = ($rawDtl->barang_id ?? ($rawDtl->barang_nm ?? '')) . '::' . (string) ((float) ($rawDtl->harga_satuan ?? 0));
+            $q = (float) ($rawDtl->qty ?? ($rawDtl->pesan_qty ?? 0));
+            $h = (float) ($rawDtl->harga_satuan ?? 0);
+            $sub = (float) ($rawDtl->subtotal ?? ($rawDtl->subtotal_netto ?? ($q * $h)));
+            if (isset($mergedItems[$gKey])) {
+                $mergedItems[$gKey]->qty = (float) $mergedItems[$gKey]->qty + $q;
+                $mergedItems[$gKey]->pesan_qty = (float) $mergedItems[$gKey]->pesan_qty + $q;
+                $mergedItems[$gKey]->subtotal = (float) $mergedItems[$gKey]->subtotal + $sub;
+                $mergedItems[$gKey]->subtotal_netto = (float) $mergedItems[$gKey]->subtotal_netto + $sub;
+            } else {
+                $clone = clone $rawDtl;
+                $clone->qty = $q;
+                $clone->pesan_qty = $q;
+                $clone->subtotal = $sub;
+                $clone->subtotal_netto = $sub;
+                $mergedItems[$gKey] = $clone;
+            }
+        }
+        $items = collect(array_values($mergedItems));
+
+        // Mode otomatis (prioritas kenyamanan baca): <= 4 item lega, 5..7 item 1 halaman nyaman, > 7 item pecah rapi 7/halaman
+        $itemsPerPage = 7;
+        $isCompact = $items->count() > 4;
+        $pages = $items->isEmpty() ? collect([collect()]) : $items->chunk($itemsPerPage)->values();
+        $totalPages = $pages->count();
+    @endphp
     <title>FAKTUR PENJUALAN - {{ $order->faktur_no ?: ($order->so_no ?? 'DOKUMEN') }}</title>
     <style>
         @page {
             size: 9.5in 5.5in;
-            margin: 2.5mm 8mm 2.5mm 8mm;
+            margin: {{ $isCompact ? '2mm 6.5mm 2mm 6.5mm' : '2.5mm 8mm 2.5mm 8mm' }};
+        }
+        .page-break {
+            page-break-after: always;
         }
         body {
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 8.5pt;
+            font-size: {{ $isCompact ? '8pt' : '8.5pt' }};
             color: #000000;
-            line-height: 1.25;
+            line-height: {{ $isCompact ? '1.18' : '1.25' }};
             margin: 0;
             padding: 0;
         }
@@ -82,16 +120,18 @@
             top: 3px;
         }
         .date-magelang {
-            font-size: 8.5pt;
+            font-size: 10pt;
             vertical-align: bottom;
             padding-left: 2px;
+            white-space: nowrap;
         }
         .date-val {
-            font-size: 8.5pt;
+            font-size: 10pt;
             font-weight: bold;
             text-align: right;
             vertical-align: bottom;
             padding-right: 2px;
+            white-space: nowrap;
         }
 
         /* 3. METADATA: NO FAKTUR & PO */
@@ -158,16 +198,16 @@
             border: 1px solid #000;
             font-weight: bold;
             text-align: center;
-            font-size: 8pt;
-            padding: 3px 2px;
+            font-size: {{ $isCompact ? '7.8pt' : '8pt' }};
+            padding: {{ $isCompact ? '2px 2px' : '3px 2px' }};
             white-space: nowrap;
         }
 
         /* TABLE CELLS */
         .td-cell {
             border: 1px solid #000;
-            font-size: 8pt;
-            padding: 2.5px 3px;
+            font-size: {{ $isCompact ? '7.9pt' : '8pt' }};
+            padding: {{ $isCompact ? '1.5px 3px' : '2.5px 3px' }};
         }
 
         /* 5. SISTEM PEMBAYARAN */
@@ -175,54 +215,54 @@
             border: 1px solid #000;
             font-weight: bold;
             text-align: center;
-            font-size: 8pt;
-            padding: 2px 4px;
+            font-size: {{ $isCompact ? '7.4pt' : '8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
             white-space: nowrap;
         }
         .pay-opt-name {
             border: 1px solid #000;
             font-weight: bold;
-            font-size: 8pt;
-            padding: 2px 4px;
+            font-size: {{ $isCompact ? '7.4pt' : '8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
             white-space: nowrap;
         }
         .pay-opt-empty {
             border: 1px solid #000;
-            font-size: 8pt;
-            padding: 2px 4px;
+            font-size: {{ $isCompact ? '7.4pt' : '8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
         }
 
         /* CALCULATION TABLE (DISCOUNT, DPP, PPN, JUMLAH) */
         .calc-title {
             border: 1px solid #000;
             font-weight: bold;
-            font-size: 8pt;
-            padding: 2.5px 4px;
+            font-size: {{ $isCompact ? '7.4pt' : '8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2.5px 4px' }};
             white-space: nowrap;
         }
         .calc-amount {
             border: 1px solid #000;
             font-weight: bold;
-            font-size: 8pt;
-            padding: 2.5px 4px;
+            font-size: {{ $isCompact ? '7.4pt' : '8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2.5px 4px' }};
         }
 
         /* 6. NB BOX */
         .nb-label-td {
             border: 1.5px solid #000;
             font-weight: bold;
-            font-size: 8.5pt;
+            font-size: {{ $isCompact ? '7.5pt' : '8.5pt' }};
             text-align: center;
             vertical-align: middle;
-            padding: 4px;
+            padding: {{ $isCompact ? '2px 3px' : '4px' }};
         }
         .nb-text-td {
             border-top: 1.5px solid #000;
             border-bottom: 1.5px solid #000;
             border-right: 1.5px solid #000;
-            font-size: 8.5pt;
-            line-height: 1.35;
-            padding: 4px 6px;
+            font-size: {{ $isCompact ? '7.5pt' : '8.5pt' }};
+            line-height: {{ $isCompact ? '1.2' : '1.35' }};
+            padding: {{ $isCompact ? '2px 5px' : '4px 6px' }};
             vertical-align: middle;
             text-align: center;
         }
@@ -230,51 +270,20 @@
         /* 7. BAGIAN KEUANGAN */
         .keuangan-title {
             text-align: center;
-            font-size: 8.5pt;
-            padding-top: 2px;
-            padding-bottom: 6px;
+            font-size: {{ $isCompact ? '7.8pt' : '8.5pt' }};
+            padding-top: {{ $isCompact ? '1px' : '2px' }};
+            padding-bottom: {{ $isCompact ? '2px' : '6px' }};
         }
         .keuangan-signature {
             text-align: center;
-            font-size: 8.5pt;
-            padding-top: 36px;
+            font-size: {{ $isCompact ? '7.8pt' : '8.5pt' }};
+            padding-top: {{ $isCompact ? '20px' : '36px' }};
             padding-bottom: 2px;
         }
     </style>
 </head>
 <body>
 @php
-    \Carbon\Carbon::setLocale('id');
-
-    $faktur = $faktur ?? null;
-
-    // Sumber data item detail (digabung per produk & harga agar beda batch gudang tampil 1 baris di faktur)
-    $rawItems = isset($faktur) && $faktur->details && $faktur->details->isNotEmpty()
-        ? $faktur->details
-        : ($order->details ?? collect());
-
-    $mergedItems = [];
-    foreach ($rawItems as $rawDtl) {
-        $gKey = ($rawDtl->barang_id ?? ($rawDtl->barang_nm ?? '')) . '::' . (string) ((float) ($rawDtl->harga_satuan ?? 0));
-        $q = (float) ($rawDtl->qty ?? ($rawDtl->pesan_qty ?? 0));
-        $h = (float) ($rawDtl->harga_satuan ?? 0);
-        $sub = (float) ($rawDtl->subtotal ?? ($rawDtl->subtotal_netto ?? ($q * $h)));
-        if (isset($mergedItems[$gKey])) {
-            $mergedItems[$gKey]->qty = (float) $mergedItems[$gKey]->qty + $q;
-            $mergedItems[$gKey]->pesan_qty = (float) $mergedItems[$gKey]->pesan_qty + $q;
-            $mergedItems[$gKey]->subtotal = (float) $mergedItems[$gKey]->subtotal + $sub;
-            $mergedItems[$gKey]->subtotal_netto = (float) $mergedItems[$gKey]->subtotal_netto + $sub;
-        } else {
-            $clone = clone $rawDtl;
-            $clone->qty = $q;
-            $clone->pesan_qty = $q;
-            $clone->subtotal = $sub;
-            $clone->subtotal_netto = $sub;
-            $mergedItems[$gKey] = $clone;
-        }
-    }
-    $items = collect(array_values($mergedItems));
-
     $fakturNo = preg_replace('/-\d+$/', '', $faktur?->faktur_no ?? ($order->faktur_no ?: '-'));
     $poNo = $order->customer_po_no ?: ($order->so_no ?: '-');
     
@@ -284,12 +293,16 @@
     $tanggalFormat = $fakturTgl->format('d-M-Y');
 
     $cust = $faktur?->customer ?? ($order->customer ?? null);
-    $customerNm = $cust?->customer_nm ?: 'Pelanggan Umum';
+    $isWalkInDirectSale = strtoupper(trim((string) ($cust?->customer_cd ?? ''))) === 'CUST-UMUM'
+        && !empty(trim((string) ($order->supir_nm ?? '')));
+    $customerNm = $isWalkInDirectSale ? trim((string) $order->supir_nm) : ($cust?->customer_nm ?: 'Pelanggan Umum');
     $kotaWilayah = $cust?->wilayah ?: ($cust?->kota ?: ($cust?->alamat_txt ? explode("\n", $cust->alamat_txt)[0] : '-'));
-    $sopir = ($order->supir_nm ?? null) ?: (($order->pengeluaran ?? null)?->first()?->supir_nm ?? (($faktur->pengeluaran ?? null)?->supir_nm ?? ''));
+    $sopir = $isWalkInDirectSale ? '' : (($order->supir_nm ?? null) ?: (($order->pengeluaran ?? null)?->first()?->supir_nm ?? (($faktur->pengeluaran ?? null)?->supir_nm ?? '')));
 
     // Rekapitulasi Komersial & Pajak
-    $diskon = (float) ($faktur?->diskon_nominal ?? ($order->diskon_total ?? 0));
+    $diskon = $faktur
+        ? ((float) ($faktur->total_diskon ?? 0) + (float) ($faktur->total_potongan ?? 0))
+        : ((float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0));
     $dpp = (float) ($faktur?->dpp_nominal ?? ($order->dpp_nominal ?? 0));
     $ppn = (float) ($faktur?->ppn_nominal ?? ($order->ppn_nominal ?? 0));
     $grandTotal = (float) ($faktur?->total_tagihan ?? ($order->total_tagihan ?? ($dpp + $ppn - $diskon)));
@@ -302,8 +315,16 @@
     $totalBungkus = 0;
     $totalKarton = 0;
     $totalBall = 0;
+    $globalItemIdx = 0;
 @endphp
 
+@foreach($pages as $pageIdx => $pageItems)
+    @php
+        $pageNo = $pageIdx + 1;
+        $isLastPage = ($pageNo === $totalPages);
+        $pageValues = $pageItems->values();
+    @endphp
+<div class="{{ !$isLastPage ? 'page-break' : '' }}">
 <table class="master-grid">
     <colgroup>
         <col style="width: 7.0%;">   <!-- Col 1: No / Tunai / CekBG / NB / Logo -->
@@ -358,7 +379,7 @@
                 </tr>
                 <tr>
                     <td style="padding: 1px 0 1px 6px;">Halaman</td>
-                    <td style="padding: 1px 4px 1px 0;">: 1</td>
+                    <td style="padding: 1px 4px 1px 0;">: {{ $totalPages > 1 ? "{$pageNo} / {$totalPages}" : '1' }}</td>
                 </tr>
             </table>
         </td>
@@ -448,9 +469,10 @@
         <th class="th-cyan">BALL</th>
     </tr>
     @php $rowCount = 0; @endphp
-    @foreach($items as $idx => $dtl)
+    @foreach($pageValues as $dtl)
         @php
             $rowCount++;
+            $globalItemIdx++;
             $qty = (float) ($dtl->qty ?? ($dtl->pesan_qty ?? 0));
             $harga = (float) ($dtl->harga_satuan ?? 0);
             $lineTotal = (float) ($dtl->subtotal ?? ($dtl->subtotal_netto ?? ($qty * $harga)));
@@ -477,7 +499,7 @@
             }
         @endphp
         <tr>
-            <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $idx + 1 }}</td>
+            <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $globalItemIdx }}</td>
             <td class="td-cell" style="font-weight: bold;">{{ $dtl->barang?->barang_nm ?? ($dtl->barang_nm ?? '-') }}</td>
             <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $valIkat !== null ? number_format($valIkat, 0, ',', '.') : '' }}</td>
             <td class="td-cell" style="text-align: center; font-weight: bold;">{{ $valBungkus !== null ? number_format($valBungkus, 0, ',', '.') : '' }}</td>
@@ -508,6 +530,17 @@
             <td class="td-cell">&nbsp;</td>
         </tr>
     @endfor
+
+    @if(!$isLastPage)
+        <tr>
+            <td colspan="8" style="border: none; text-align: right; font-style: italic; font-size: 7.5pt; color: #334155; padding: 6px 2px 0 0;">
+                Bersambung ke halaman {{ $pageNo + 1 }} / {{ $totalPages }}...
+            </td>
+        </tr>
+    </table>
+    </div>
+    @continue
+    @endif
 
     <!-- TOTAL ROW -->
     <tr style="font-weight: bold;">
@@ -605,6 +638,8 @@
         </td>
     </tr>
 </table>
+</div>
+@endforeach
 
 </body>
 </html>

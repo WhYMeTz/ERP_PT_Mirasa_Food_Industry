@@ -445,7 +445,7 @@
                         <tbody>
                             @forelse ($salesByCustomer as $idx => $cust)
                                 @php
-                                    $katBadgeClass = strtoupper((string) $cust->klasifikasi) === 'IFM' ? 'lap-badge-dark' : 'lap-badge-slate';
+                                    $katBadgeClass = 'lap-badge-slate';
                                 @endphp
                                 <tr>
                                     <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByCustomer->firstItem() + $idx }}</td>

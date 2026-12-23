@@ -178,6 +178,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const tableCard = document.getElementById('fkTableCardContainer');
     const tabInput = document.getElementById('fkActiveTabInput');
     const tabBtnBelumLunas = document.getElementById('fkTabBtnBelumLunas');
+    const tabBtnTakTertagih = document.getElementById('fkTabBtnTakTertagih');
     const tabBtnSemua = document.getElementById('fkTabBtnSemua');
     const statusFilterWrap = document.getElementById('fkStatusFilterWrap');
     const searchInput = document.getElementById('search');
@@ -192,15 +193,17 @@ document.addEventListener('DOMContentLoaded', function () {
     let activeController = null;
 
     const updateTabVisuals = (tabName) => {
-        const isUnpaid = tabName === 'belum_lunas';
         if (tabBtnBelumLunas) {
-            tabBtnBelumLunas.classList.toggle('active', isUnpaid);
+            tabBtnBelumLunas.classList.toggle('active', tabName === 'belum_lunas');
+        }
+        if (tabBtnTakTertagih) {
+            tabBtnTakTertagih.classList.toggle('active', tabName === 'tak_tertagih');
         }
         if (tabBtnSemua) {
-            tabBtnSemua.classList.toggle('active', !isUnpaid);
+            tabBtnSemua.classList.toggle('active', tabName === 'semua');
         }
         if (statusFilterWrap) {
-            statusFilterWrap.style.display = isUnpaid ? 'none' : '';
+            statusFilterWrap.style.display = tabName === 'semua' ? '' : 'none';
         }
     };
 
@@ -253,7 +256,7 @@ document.addEventListener('DOMContentLoaded', function () {
     window.switchFakturTab = function (tabName) {
         if (!tabInput) return;
         tabInput.value = tabName;
-        if (tabName === 'belum_lunas' && statusSelect) {
+        if (tabName !== 'semua' && statusSelect) {
             statusSelect.value = '';
         }
         updateTabVisuals(tabName);

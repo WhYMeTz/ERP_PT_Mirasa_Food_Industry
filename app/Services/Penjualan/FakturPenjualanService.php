@@ -252,10 +252,10 @@ class FakturPenjualanService
 
         // Generate No Faktur resmi standar perusahaan: bersih jika 1 kali kirim, sub-indeks (-1, -2) jika parsial
         $klasifikasi = $customer?->klasifikasi ?? 'MANUAL';
-        $wilayah = $customer?->wilayah ?: ($customer?->alamat_txt ?: $customer?->customer_nm);
+        $seriesCd = $customer?->faktur_series_cd ?: null;
         $baseFakturNo = !empty($order?->faktur_no)
             ? $order->faktur_no
-            : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $fakturTgl);
+            : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $seriesCd, $isPpn, $fakturTgl);
 
         $cleanBaseFakturNo = preg_replace('/-\d+$/', '', $baseFakturNo);
 
@@ -315,6 +315,9 @@ class FakturPenjualanService
             ];
         }
 
+        $headerPotongan = $this->calculateProratedHeaderPotongan($order, $subtotalBruto);
+        $totalTagihan = max(0, $totalTagihan - $headerPotongan);
+
         return [
             'pengeluaran'         => $pengeluaran,
             'order'               => $order,
@@ -328,6 +331,7 @@ class FakturPenjualanService
             'ppn_persen'          => $isPpn ? 11.00 : 0.00,
             'subtotal_bruto'      => $subtotalBruto,
             'total_diskon'        => $totalDiskon,
+            'total_potongan'      => $headerPotongan,
             'dpp_nominal'         => $totalDpp,
             'ppn_nominal'         => $totalPpn,
             'total_tagihan'       => $totalTagihan,
@@ -377,10 +381,10 @@ class FakturPenjualanService
 
         // Generate No Faktur resmi: selalu bersih (1 PO = 1 Faktur utuh tanpa suffix -1, -2)
         $klasifikasi = $customer?->klasifikasi ?? 'MANUAL';
-        $wilayah = $customer?->wilayah ?: ($customer?->alamat_txt ?: $customer?->customer_nm);
+        $seriesCd = $customer?->faktur_series_cd ?: null;
         $baseFakturNo = !empty($order?->faktur_no)
             ? $order->faktur_no
-            : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $fakturTgl);
+            : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $seriesCd, $isPpn, $fakturTgl);
 
         $cleanBaseFakturNo = preg_replace('/-\d+$/', '', $baseFakturNo);
         $soId = $order?->so_id ?? $pengeluaran->so_id;
@@ -525,6 +529,10 @@ class FakturPenjualanService
             ];
         }
 
+        // Teruskan potongan faktur header dari PO Penjualan secara proporsional terhadap nilai pengiriman
+        $headerPotongan = $this->calculateProratedHeaderPotongan($order, $subtotalBruto);
+        $totalTagihan = max(0, $totalTagihan - $headerPotongan);
+
         // Buat Header Faktur Penjualan (pastikan nomor faktur bebas dari bentrok UNIQUE dengan faktur lama yang sudah BATAL/dihapus)
         $fakturNo = $this->releaseOrMakeUniqueFakturNo($fakturNo);
         $header = DatFakturHdr::create([
@@ -540,7 +548,7 @@ class FakturPenjualanService
             'ppn_persen'        => $ppnPersen,
             'subtotal_bruto'    => $subtotalBruto,
             'total_diskon'      => $totalDiskon,
-            'total_potongan'    => 0,
+            'total_potongan'    => $headerPotongan,
             'dpp_nominal'       => $totalDpp,
             'ppn_nominal'       => $totalPpn,
             'total_tagihan'     => $totalTagihan,
@@ -735,9 +743,9 @@ class FakturPenjualanService
                 $fakturNo = preg_replace('/-\d+$/', '', $order->faktur_no);
             } else {
                 $klasifikasi = $customer?->klasifikasi ?? 'MANUAL';
-                $wilayah = $customer?->wilayah ?: ($customer?->alamat_txt ?: $customer?->customer_nm);
+                $seriesCd = $customer?->faktur_series_cd ?: null;
                 $isPpn = ($data['ppn_tipe'] ?? 'NON_PPN') === 'PPN_11';
-                $fakturNo = $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $fakturTgl);
+                $fakturNo = $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $seriesCd, $isPpn, $fakturTgl);
             }
 
             // Hitung akumulasi dari item yang dikirimkan
@@ -1163,6 +1171,38 @@ class FakturPenjualanService
         }
 
         return "{$candidate}-R{$suffix}";
+    }
+
+    /**
+     * Hitung potongan faktur header dari PO Penjualan (di luar potongan per-item yang sudah masuk total_diskon)
+     * secara proporsional terhadap nilai pengiriman saat ini.
+     */
+    protected function calculateProratedHeaderPotongan(?DatSoHdr $order, float $subtotalBruto): float
+    {
+        if (!$order) {
+            return 0.0;
+        }
+
+        $orderPotonganTotal = (float) ($order->potongan_nominal ?? 0);
+        if ($orderPotonganTotal <= 0) {
+            return 0.0;
+        }
+
+        $orderPotonganDetail = $order->relationLoaded('details')
+            ? (float) $order->details->sum('potongan_nominal')
+            : (float) $order->details()->sum('potongan_nominal');
+        $orderHeaderPotongan = max(0.0, $orderPotonganTotal - $orderPotonganDetail);
+        if ($orderHeaderPotongan <= 0) {
+            return 0.0;
+        }
+
+        $orderSubtotalBruto = (float) ($order->subtotal_bruto ?? 0);
+        if ($orderSubtotalBruto <= 0 || $subtotalBruto >= $orderSubtotalBruto) {
+            return round($orderHeaderPotongan, 2);
+        }
+
+        $ratio = max(0.0, min(1.0, $subtotalBruto / $orderSubtotalBruto));
+        return round($orderHeaderPotongan * $ratio, 2);
     }
 
     /**

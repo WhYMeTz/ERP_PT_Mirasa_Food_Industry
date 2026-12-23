@@ -405,7 +405,7 @@
                                             Surat Jalan ({{ $validSjs->count() }}x):
                                         </div>
                                         @foreach($validSjs as $sIdx => $vsj)
-                                            <a href="{{ route('penjualan.pengeluaran.export-pdf', $vsj->pengeluaran_id) }}" target="_blank" class="action-dropdown-item" style="font-size: 0.775rem;">
+                                            <a href="{{ route('penjualan.pengeluaran.export-pdf', $vsj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $vsj->pengeluaran_no }}" target="_blank" class="action-dropdown-item" style="font-size: 0.775rem;">
                                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
                                                 <span>Cetak SJ #{{ $sIdx + 1 }}: {{ $vsj->pengeluaran_no }}</span>
                                             </a>
@@ -416,19 +416,19 @@
                                         @endphp
                                         @if ($fakturToPrint)
                                             <div class="action-dropdown-divider"></div>
-                                            <a href="{{ route('penjualan.faktur.export-pdf', $fakturToPrint->faktur_id) }}" target="_blank" class="action-dropdown-item" style="font-weight: 700; color: #0f172a;">
+                                            <a href="{{ route('penjualan.faktur.export-pdf', $fakturToPrint->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $fakturToPrint->faktur_no) }}" target="_blank" class="action-dropdown-item" style="font-weight: 700; color: #0f172a;">
                                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                                 <span>Cetak Faktur (PDF)</span>
                                             </a>
                                         @endif
                                     @elseif ($activeSjItem)
-                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $activeSjItem->pengeluaran_id) }}" target="_blank" class="action-dropdown-item">
+                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $activeSjItem->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $activeSjItem->pengeluaran_no }}" target="_blank" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
                                             <span>Cetak Surat Jalan (PDF)</span>
                                         </a>
 
                                         @if ($activeFaktur)
-                                            <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" target="_blank" class="action-dropdown-item" style="font-weight: 700; color: #0f172a;">
+                                            <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $activeFaktur->faktur_no) }}" target="_blank" class="action-dropdown-item" style="font-weight: 700; color: #0f172a;">
                                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                                 <span>Cetak Faktur (PDF)</span>
                                             </a>
@@ -440,7 +440,7 @@
                                             </a>
                                         @endif
                                     @elseif (in_array($so->status_cd, ['APPROVED', 'PROCESSING', 'PARTIAL']))
-                                        <a href="{{ route('penjualan.so.export-surat-jalan', $so->so_id) }}" target="_blank" class="action-dropdown-item" style="color: #64748b;">
+                                        <a href="{{ route('penjualan.so.export-surat-jalan', $so->so_id) }}" data-pdf-preview data-pdf-title="Draf Surat Jalan — {{ $so->so_no }}" target="_blank" class="action-dropdown-item" style="color: #64748b;">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                             <span>Draf SJ (PDF)</span>
                                         </a>
@@ -474,7 +474,7 @@
                                         </strong>
                                         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                                             @if ($activeFaktur)
-                                                <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" target="_blank" class="so-subrow-link">
+                                                <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $activeFaktur->faktur_no) }}" target="_blank" class="so-subrow-link">
                                                     Export Faktur (PDF)
                                                 </a>
                                             @elseif ($activeSjItem)
@@ -486,8 +486,11 @@
                                                 $subrowSjRoute = $activeSjItem
                                                     ? route('penjualan.pengeluaran.export-pdf', $activeSjItem->pengeluaran_id)
                                                     : route('penjualan.so.export-surat-jalan', $so->so_id);
+                                                $subrowSjTitle = $activeSjItem
+                                                    ? 'Surat Jalan — ' . $activeSjItem->pengeluaran_no
+                                                    : 'Draf Surat Jalan — ' . $so->so_no;
                                             @endphp
-                                            <a href="{{ $subrowSjRoute }}" target="_blank" class="so-subrow-link">
+                                            <a href="{{ $subrowSjRoute }}" data-pdf-preview data-pdf-title="{{ $subrowSjTitle }}" target="_blank" class="so-subrow-link">
                                                 Export Surat Jalan (PDF)
                                             </a>
                                             <a href="{{ route('penjualan.so.show', $so->so_id) }}" class="so-subrow-link">
@@ -576,6 +579,7 @@
 {{-- MODAL DIALOGS LENGKAP --}}
 @include('penjualan.so.partials.modal-detail-so')
 @include('penjualan.so.partials.modal-cancel-so')
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

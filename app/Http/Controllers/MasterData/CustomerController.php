@@ -121,36 +121,51 @@ class CustomerController extends Controller
 
         $customer = $this->customerService->getById($id);
         $effectiveLayoutCd = $customer->resolveEffectiveFakturLayoutCd();
-        $isPpn = in_array($effectiveLayoutCd, [
+        $tipeOverride = strtolower(trim((string) $request->query('tipe', '')));
+        if (!in_array($tipeOverride, ['ppn', 'non_ppn'], true)) {
+            $tipeOverride = '';
+        }
+
+        if (in_array($effectiveLayoutCd, [
             \App\Models\MasterData\MstCustomer::FAKTUR_LAYOUT_IFM,
             \App\Models\MasterData\MstCustomer::FAKTUR_LAYOUT_MODERN,
-            \App\Models\MasterData\MstCustomer::FAKTUR_LAYOUT_PPN,
-        ], true) || (
-            $effectiveLayoutCd === \App\Models\MasterData\MstCustomer::FAKTUR_LAYOUT_SALES
-            && in_array(strtoupper(trim((string) ($customer->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true)
-        );
+        ], true)) {
+            $isPpn = true;
+            $tipeOverride = '';
+        } elseif ($tipeOverride === 'ppn') {
+            $isPpn = true;
+        } elseif ($tipeOverride === 'non_ppn') {
+            $isPpn = false;
+        } else {
+            $isPpn = in_array(strtoupper(trim((string) ($customer->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true);
+        }
 
-        $layout = \App\Models\MasterData\MstCustomer::resolveFakturLayoutFor($customer, $isPpn);
+        $layout = \App\Models\MasterData\MstCustomer::resolveFakturLayoutFor($customer, $isPpn, $tipeOverride ?: null);
 
         $logoPath = public_path('images/logo.png');
         $logoBase64 = file_exists($logoPath)
             ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
             : null;
 
-        // Pratinjau layout bersih: tanggal mengikuti hari ini, data customer aktual dari DB, baris item dikosongkan
-        $previewNo = $this->codeGeneratorService->generateFakturByKlasifikasi(
+        // Pratinjau layout bersih: menampilkan identitas Master Customer aktual, tanggal hari ini,
+        // dan contoh nomor faktur otomatis dari SSOT format penomoran customer (read-only, tidak menambah counter).
+        // Kolom inputan transaksi lainnya (No. PO, No. SJ, supir, item, nominal) tetap dikosongkan.
+        $sampleFakturNo = app(\App\Services\Common\CodeGeneratorService::class)->generateFakturByKlasifikasi(
             $customer->klasifikasi,
-            $customer->wilayah,
+            $customer->resolveEffectiveFakturFormatCd(),
             $isPpn,
             now()->toDateString()
         );
 
         $order = new \App\Models\Penjualan\DatSoHdr([
-            'so_no'            => '-',
-            'faktur_no'        => $previewNo,
-            'customer_po_no'   => '-',
+            'so_no'            => '',
+            'faktur_no'        => $sampleFakturNo,
+            'surat_jalan_no'   => '',
+            'customer_po_no'   => '',
+            'supir_nm'         => '',
+            'nopol_kendaraan'  => '',
             'so_tgl'           => now(),
-            'top_txt'          => $customer->top_txt ?: '-',
+            'top_txt'          => $customer->top_txt ?: '',
             'ppn_tipe'         => $isPpn ? 'PPN_11' : 'NON_PPN',
             'subtotal_bruto'   => 0,
             'diskon_total'     => 0,
@@ -192,25 +207,50 @@ class CustomerController extends Controller
 
         $customer = $this->customerService->getById($id);
         $effectiveSjCd = $customer->resolveEffectiveSuratJalanLayoutCd();
-        $isPpn = $effectiveSjCd === \App\Models\MasterData\MstCustomer::SJ_LAYOUT_PPN
-            || in_array(strtoupper(trim((string) ($customer->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true);
+        $tipeOverride = strtolower(trim((string) $request->query('tipe', '')));
+        if (!in_array($tipeOverride, ['ppn', 'non_ppn'], true)) {
+            $tipeOverride = '';
+        }
 
-        $layout = \App\Models\MasterData\MstCustomer::resolveSuratJalanLayoutFor($customer, $isPpn);
+        if (in_array($effectiveSjCd, [
+            \App\Models\MasterData\MstCustomer::SJ_LAYOUT_IFM,
+            \App\Models\MasterData\MstCustomer::SJ_LAYOUT_ALFA,
+            \App\Models\MasterData\MstCustomer::SJ_LAYOUT_IDM,
+        ], true)) {
+            $isPpn = in_array(strtoupper(trim((string) ($customer->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true);
+            $tipeOverride = '';
+        } elseif ($tipeOverride === 'ppn') {
+            $isPpn = true;
+        } elseif ($tipeOverride === 'non_ppn') {
+            $isPpn = false;
+        } else {
+            $isPpn = in_array(strtoupper(trim((string) ($customer->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true);
+        }
+
+        $layout = \App\Models\MasterData\MstCustomer::resolveSuratJalanLayoutFor($customer, $isPpn, $tipeOverride ?: null);
 
         $logoPath = public_path('images/logo.png');
         $logoBase64 = file_exists($logoPath)
             ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
             : null;
 
+        $sampleFakturNo = app(\App\Services\Common\CodeGeneratorService::class)->generateFakturByKlasifikasi(
+            $customer->klasifikasi,
+            $customer->resolveEffectiveFakturFormatCd(),
+            $isPpn,
+            now()->toDateString()
+        );
+
         $order = new \App\Models\Penjualan\DatSoHdr([
-            'so_no'          => '-',
-            'surat_jalan_no' => '-',
-            'customer_po_no' => '-',
+            'so_no'          => '',
+            'faktur_no'      => $sampleFakturNo,
+            'surat_jalan_no' => '',
+            'customer_po_no' => '',
             'so_tgl'         => now(),
-            'top_txt'        => $customer->top_txt ?: '-',
+            'top_txt'        => $customer->top_txt ?: '',
             'ppn_tipe'       => $isPpn ? 'PPN_11' : 'NON_PPN',
-            'supir_nm'       => '-',
-            'nopol_kendaraan'=> '-',
+            'supir_nm'       => '',
+            'nopol_kendaraan'=> '',
         ]);
         $order->setRelation('customer', $customer);
         $order->setRelation('details', collect());
@@ -226,7 +266,11 @@ class CustomerController extends Controller
             'isPpn'       => $layout['is_ppn'],
         ]);
 
-        $pdf->setPaper($layout['paper'], $layout['orientation'] ?? 'portrait');
+        if (is_array($layout['paper'])) {
+            $pdf->setPaper($layout['paper']);
+        } else {
+            $pdf->setPaper($layout['paper'], $layout['orientation'] ?? 'portrait');
+        }
 
         $fileName = 'PREVIEW_' . $layout['prefix'] . preg_replace('/[^A-Za-z0-9\-]/', '', (string) $customer->customer_cd) . '.pdf';
 

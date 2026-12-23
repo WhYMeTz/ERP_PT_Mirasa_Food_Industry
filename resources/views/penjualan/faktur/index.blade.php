@@ -229,7 +229,7 @@
                             {{-- 4. Referensi Surat Jalan & SO/PO --}}
                             <td>
                                 @if ($sj)
-                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" target="_blank" rel="noopener" title="Buka PDF Surat Jalan di tab baru" class="fk-link-ref">
+                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $sj->pengeluaran_no }}" target="_blank" rel="noopener" title="Pratinjau PDF Surat Jalan" class="fk-link-ref">
                                         {{ $sj->pengeluaran_no }}
                                     </a>
                                 @else
@@ -361,7 +361,7 @@
                                     </a>
 
                                     {{-- 2. Cetak Faktur PDF --}}
-                                    <a href="{{ route('penjualan.faktur.export-pdf', $faktur->faktur_id) }}" target="_blank" class="action-dropdown-item">
+                                    <a href="{{ route('penjualan.faktur.export-pdf', $faktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $faktur->faktur_no) }}" target="_blank" class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                         <span>Cetak Faktur (PDF)</span>
                                     </a>
@@ -412,6 +412,7 @@
 @include('penjualan.faktur.partials.modal-record-payment')
 @include('penjualan.faktur.partials.modal-mark-macet')
 @include('penjualan.so.partials.modal-detail-so', ['hideFullDetailLink' => true])
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

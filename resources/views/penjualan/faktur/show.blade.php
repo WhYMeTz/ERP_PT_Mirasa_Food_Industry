@@ -114,7 +114,7 @@
         </div>
 
         <div class="po-header-actions">
-            <a href="{{ route('penjualan.faktur.export-pdf', $faktur->faktur_id) }}" target="_blank" class="btn-pill-outline">
+            <a href="{{ route('penjualan.faktur.export-pdf', $faktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $faktur->faktur_no) }}" target="_blank" class="btn-pill-outline">
                 <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Faktur (PDF)</span>
             </a>
@@ -440,7 +440,7 @@
                                 <span class="po-side-label">No. Surat Jalan</span>
                                 <span class="po-side-value text-mono">
                                     @if ($faktur->pengeluaran)
-                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $faktur->pengeluaran->pengeluaran_id) }}" target="_blank" rel="noopener" title="Buka PDF Surat Jalan di tab baru" style="color: #0284c7; font-weight: 700; text-decoration: none;">
+                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $faktur->pengeluaran->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $faktur->pengeluaran->pengeluaran_no }}" target="_blank" rel="noopener" title="Pratinjau PDF Surat Jalan" style="color: #0284c7; font-weight: 700; text-decoration: none;">
                                             {{ $faktur->pengeluaran->pengeluaran_no }}
                                         </a>
                                     @else
@@ -513,6 +513,7 @@
 @include('penjualan.faktur.partials.modal-mark-macet')
 @include('penjualan.partials.modal-confirm-submit')
 @include('penjualan.so.partials.modal-detail-so', ['hideFullDetailLink' => true])
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

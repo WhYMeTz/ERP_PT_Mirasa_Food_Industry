@@ -393,14 +393,14 @@
 
                                     {{-- Cetak Picking List (untuk SJ aktif) / Bukti Sampel --}}
                                     @if ($sj->isSample())
-                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" target="_blank" class="action-dropdown-item">
+                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Bukti Pengeluaran Sampel — {{ $sj->pengeluaran_no }}" target="_blank" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                             <span>Cetak Bukti Sampel (PDF)</span>
                                         </a>
                                     @elseif ($sj->status_cd !== 'BATAL')
-                                        <a href="{{ route('penjualan.pengeluaran.picking-list', $sj->pengeluaran_id) }}" target="_blank" class="action-dropdown-item">
+                                        <a href="{{ route('penjualan.pengeluaran.picking-list', $sj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Daftar Muat Barang — {{ $sj->pengeluaran_no }}" target="_blank" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                                            <span>Cetak Picking List (PDF)</span>
+                                            <span>Cetak Daftar Muat (PDF)</span>
                                         </a>
                                     @endif
 
@@ -680,6 +680,7 @@
 @if (Auth::user()?->canVoidPengeluaran() ?? false)
     @include('penjualan.pengeluaran.partials.modal-void')
 @endif
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

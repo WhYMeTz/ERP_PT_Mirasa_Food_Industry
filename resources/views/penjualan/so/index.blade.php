@@ -20,6 +20,8 @@
 
         <div class="po-header-actions">
             <a href="{{ route('penjualan.so.export-excel', request()->query()) }}"
+               id="btnSoExportExcel"
+               data-base-url="{{ route('penjualan.so.export-excel') }}"
                class="btn-pill-outline"
                title="Export Data PO Penjualan ke Format Excel (.xlsx) sesuai filter aktif">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -114,26 +116,31 @@
     {{-- 3. MAIN DATA CARD (TABLE & CONTROLS) --}}
     <div class="po-main-card">
         {{-- Control Bar --}}
-        @php $curTab = $activeTab ?? 'menunggu'; @endphp
+        @php
+            $curStatus = $currentStatus ?? '';
+            $soStatusTabs = [
+                ['key' => '',                 'label' => 'Semua',             'count' => $statusCounts['all'] ?? 0],
+                ['key' => 'PENDING_APPROVAL', 'label' => 'Menunggu Approval', 'count' => $statusCounts['pending_approval'] ?? 0],
+                ['key' => 'APPROVED',         'label' => 'Disetujui',         'count' => $statusCounts['approved'] ?? 0],
+                ['key' => 'PARTIAL',          'label' => 'Proses / Parsial',  'count' => $statusCounts['partial'] ?? 0],
+                ['key' => 'COMPLETED',        'label' => 'Selesai',           'count' => $statusCounts['completed'] ?? 0],
+                ['key' => 'REVISION',         'label' => 'Perlu Revisi',      'count' => $statusCounts['revision'] ?? 0],
+                ['key' => 'REJECTED',         'label' => 'Ditolak',           'count' => $statusCounts['rejected'] ?? 0],
+            ];
+        @endphp
         <div class="po-control-bar">
-            {{-- Segmented 2-Tab Switcher & Total Counter (Selaras Faktur Penjualan) --}}
+            {{-- Status Pill Switcher Lengkap (100% Standar PO Pembelian, Default Semua) --}}
             <div class="po-tabs-row" style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
-                <div class="so-switcher-pills">
-                    <button type="button"
-                            id="soTabBtnMenunggu"
-                            onclick="switchSoTab('menunggu')"
-                            class="so-switcher-tab {{ $curTab === 'menunggu' ? 'active' : '' }}">
-                        <span>Menunggu Proses</span>
-                        <span class="so-tab-badge">{{ number_format($statusCounts['menunggu_proses'] ?? 0, 0, ',', '.') }}</span>
-                    </button>
-
-                    <button type="button"
-                            id="soTabBtnSemua"
-                            onclick="switchSoTab('semua')"
-                            class="so-switcher-tab {{ $curTab === 'semua' ? 'active' : '' }}">
-                        <span>Semua PO Penjualan</span>
-                        <span class="so-tab-badge">{{ number_format($statusCounts['all'] ?? 0, 0, ',', '.') }}</span>
-                    </button>
+                <div class="so-switcher-pills" id="soStatusPillsBar">
+                    @foreach($soStatusTabs as $stTab)
+                        <button type="button"
+                                data-status="{{ $stTab['key'] }}"
+                                onclick="switchSoStatus('{{ $stTab['key'] }}')"
+                                class="so-switcher-tab {{ $curStatus === $stTab['key'] ? 'active' : '' }}">
+                            <span>{{ $stTab['label'] }}</span>
+                            <span class="so-tab-badge">{{ number_format($stTab['count'], 0, ',', '.') }}</span>
+                        </button>
+                    @endforeach
                 </div>
 
                 <div class="po-total-badge" id="soTotalCountBadge" style="margin-left: auto;">
@@ -141,9 +148,9 @@
                 </div>
             </div>
 
-            {{-- Filter Form Row (Smart Live Search + Auto Filter Dropdown, Tanpa Tombol Filter) --}}
+            {{-- Filter Form Row Lengkap (Live Search + Customer + Rentang Tanggal + Reset) --}}
             <form action="{{ route('penjualan.so.index') }}" method="GET" id="searchFilterForm" class="po-filter-form">
-                <input type="hidden" id="soActiveTabInput" name="tab" value="{{ $curTab }}">
+                <input type="hidden" id="soStatusInput" name="status" value="{{ $curStatus }}">
                 <div class="po-search-wrapper">
                     <span class="po-search-icon">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -159,22 +166,32 @@
                            class="po-search-input">
                 </div>
 
-                <div id="soStatusFilterWrap" style="{{ $curTab === 'menunggu' ? 'display: none;' : '' }}">
-                    <select name="status" id="soStatusFilterSelect" class="po-select-control">
-                        <option value="">-- Semua Status --</option>
-                        <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Verifikasi Atasan</option>
-                        <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi</option>
-                        <option value="APPROVED" {{ ($currentStatus == 'APPROVED') ? 'selected' : '' }}>Disetujui (Approved)</option>
-                        <option value="REJECTED" {{ ($currentStatus == 'REJECTED') ? 'selected' : '' }}>Ditolak Atasan</option>
-                        <option value="PROCESSING" {{ ($currentStatus == 'PROCESSING') ? 'selected' : '' }}>Diproses (Processing)</option>
-                        <option value="PARTIAL" {{ ($currentStatus == 'PARTIAL') ? 'selected' : '' }}>Sebagian Dikeluarkan</option>
-                        <option value="COMPLETED" {{ ($currentStatus == 'COMPLETED') ? 'selected' : '' }}>Dikeluarkan (100%)</option>
-                        <option value="DRAFT" {{ ($currentStatus == 'DRAFT') ? 'selected' : '' }}>Draft</option>
-                        <option value="CANCELLED" {{ ($currentStatus == 'CANCELLED') ? 'selected' : '' }}>Dibatalkan</option>
-                    </select>
-                </div>
+                <select name="customer_id" id="soCustomerFilterSelect" class="po-select-control" title="Filter per Pelanggan / Customer">
+                    <option value="">Semua Customer</option>
+                    @foreach($customers ?? [] as $cust)
+                        <option value="{{ $cust->customer_id }}" {{ (string) request('customer_id') === (string) $cust->customer_id ? 'selected' : '' }}>
+                            {{ $cust->customer_nm }}
+                        </option>
+                    @endforeach
+                </select>
 
-                <a href="{{ route('penjualan.so.index', ['tab' => $curTab]) }}" id="btnSoResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
+                <input type="date"
+                       name="date_from"
+                       id="soDateFromInput"
+                       value="{{ request('date_from') }}"
+                       class="po-select-control"
+                       style="width: auto; min-width: 140px;"
+                       title="Tanggal PO Mulai">
+
+                <input type="date"
+                       name="date_to"
+                       id="soDateToInput"
+                       value="{{ request('date_to') }}"
+                       class="po-select-control"
+                       style="width: auto; min-width: 140px;"
+                       title="Tanggal PO Sampai">
+
+                <a href="{{ route('penjualan.so.index') }}" id="btnSoResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
             </form>
         </div>
 

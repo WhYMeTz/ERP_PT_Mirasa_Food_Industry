@@ -55,6 +55,16 @@ class StoreCustomerRequest extends FormRequest
                 'string',
                 'in:PPN_11,NON_PPN',
             ],
+            'faktur_layout_cd' => [
+                'nullable',
+                'string',
+                \Illuminate\Validation\Rule::in(array_keys(\App\Models\MasterData\MstCustomer::getFakturLayoutOptions(true))),
+            ],
+            'surat_jalan_layout_cd' => [
+                'nullable',
+                'string',
+                \Illuminate\Validation\Rule::in(array_keys(\App\Models\MasterData\MstCustomer::getSuratJalanLayoutOptions(true))),
+            ],
             'kontak_no' => [
                 'nullable',
                 'string',

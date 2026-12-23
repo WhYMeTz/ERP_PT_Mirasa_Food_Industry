@@ -31,8 +31,31 @@ class PoApprovalController extends Controller
         $statusFilter = $request->query('status', 'ALL');
         $activeView   = $request->query('view', 'dashboard');
 
+        // Periode (rentang tanggal PO) - dipakai oleh kartu ringkasan & daftar antrean
+        $dateFrom = $request->query('date_from');
+        $dateTo   = $request->query('date_to');
+        $periodActive = (bool) ($dateFrom || $dateTo);
+        $applyPeriod = function ($q) use ($dateFrom, $dateTo) {
+            if ($dateFrom) {
+                $q->whereDate('po_tgl', '>=', $dateFrom);
+            }
+            if ($dateTo) {
+                $q->whereDate('po_tgl', '<=', $dateTo);
+            }
+            return $q;
+        };
+
+        if ($periodActive) {
+            $fmt = fn ($d) => Carbon::parse($d)->translatedFormat('d M Y');
+            $periodLabel = $dateFrom && $dateTo
+                ? $fmt($dateFrom) . ' - ' . $fmt($dateTo)
+                : ($dateFrom ? 'Sejak ' . $fmt($dateFrom) : 'S/d ' . $fmt($dateTo));
+        } else {
+            $periodLabel = now()->translatedFormat('F Y');
+        }
+
         // Statistik KPI Utama (Live Data dari Database) - Optimized with single query
-        $baseQuery = DatPoHdr::where('deleted_st', false);
+        $baseQuery = $applyPeriod(DatPoHdr::where('deleted_st', false));
         
         $stats = $baseQuery->selectRaw("
             COUNT(*) as total_count,
@@ -51,10 +74,15 @@ class PoApprovalController extends Controller
         $completedCount = (int) ($stats->completed_count ?? 0);
 
         // Approved this month stats
-        $monthStats = DatPoHdr::where('deleted_st', false)
-            ->whereIn('status_cd', ['APPROVED', 'COMPLETED', 'PARTIAL', 'ORDERED'])
-            ->whereMonth('po_tgl', now()->month)
-            ->whereYear('po_tgl', now()->year)
+        $monthQuery = DatPoHdr::where('deleted_st', false)
+            ->whereIn('status_cd', ['APPROVED', 'COMPLETED', 'PARTIAL', 'ORDERED']);
+        if ($periodActive) {
+            $applyPeriod($monthQuery);
+        } else {
+            $monthQuery->whereMonth('po_tgl', now()->month)
+                ->whereYear('po_tgl', now()->year);
+        }
+        $monthStats = $monthQuery
             ->selectRaw('COUNT(*) as count, SUM(total_tagihan) as total_rp')
             ->first();
 
@@ -66,9 +94,10 @@ class PoApprovalController extends Controller
             'supplier:supplier_id,supplier_nm,supplier_cd,email,alamat_txt',
             'approver:id,name,email',
             'details' => function($q) {
+                // Catatan: jangan pakai ->limit() di sini; pada eager load limit berlaku
+                // untuk seluruh hasil (bukan per PO) sehingga detail banyak PO ikut hilang.
                 $q->select('po_id', 'barang_id', 'pesan_qty', 'harga_nominal', 'subtotal_tagihan')
-                  ->with('barang:barang_id,barang_nm,barang_cd,jenis_barang_id')
-                  ->limit(5); // Limit untuk performance
+                  ->with('barang:barang_id,barang_nm,barang_cd,jenis_barang_id');
             }
         ])->where('deleted_st', false);
 
@@ -78,6 +107,22 @@ class PoApprovalController extends Controller
             $query->where('status_cd', 'REVISION');
         } elseif ($statusFilter === 'HISTORY') {
             $query->whereIn('status_cd', ['APPROVED', 'COMPLETED', 'REJECTED', 'PARTIAL']);
+        }
+
+        // Filter periode (rentang tanggal PO)
+        $applyPeriod($query);
+
+        // Pencarian: Mitra Supplier, No. PO, nama/kode barang (tidak peduli huruf besar/kecil)
+        $searchTerm = trim((string) $request->query('q', $request->query('search', '')));
+        if ($searchTerm !== '') {
+            $like = '%' . mb_strtolower(str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $searchTerm)) . '%';
+            $query->where(function ($w) use ($like) {
+                $w->whereRaw('LOWER(po_no) LIKE ?', [$like])
+                  ->orWhereHas('supplier', fn ($s) => $s->whereRaw('LOWER(supplier_nm) LIKE ?', [$like]))
+                  ->orWhereHas('details.barang', fn ($b) => $b
+                        ->whereRaw('LOWER(barang_nm) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(barang_cd) LIKE ?', [$like]));
+            });
         }
 
         $poList = $query->orderByRaw("CASE 
@@ -100,7 +145,9 @@ class PoApprovalController extends Controller
             'approvedThisMonthRp',
             'poList',
             'statusFilter',
-            'activeView'
+            'activeView',
+            'periodActive',
+            'periodLabel'
         ));
     }
 

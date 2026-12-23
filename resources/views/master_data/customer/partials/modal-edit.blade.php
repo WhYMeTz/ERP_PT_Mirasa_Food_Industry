@@ -17,13 +17,14 @@
                 <div class="form-group">
                     <label for="edit_customer_nm" class="form-label">Nama Customer <span style="color:#ef4444;">*</span></label>
                     <input type="text" id="edit_customer_nm" name="customer_nm" class="form-control" data-label="Nama Customer" required>
-                    <div class="field-error-msg" style="display: none; color: #dc2626; font-size: 0.74rem; font-weight: 600; margin-top: 0.25rem;"></div>
+                    <div class="po-field-error-msg" style="display: none;"></div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="edit_klasifikasi" class="form-label">Kategori Customer <span style="color:#ef4444;">*</span></label>
-                        <select id="edit_klasifikasi" name="klasifikasi" class="form-control" onchange="handleKlasifikasiChange('edit')" required>
+                        <select id="edit_klasifikasi" name="klasifikasi" class="form-control" data-label="Kategori Customer" onchange="handleKlasifikasiChange('edit')" required>
+                            <option value="">-- Pilih Kategori Customer --</option>
                             <option value="TOKO_MITRA">TOKO / MITRA (Distributor / Agen / Toko Tetap)</option>
                             <option value="SALES">SALES (Tim Sales / Kanvas)</option>
                             <option value="UMUM">UMUM (Pelanggan Umum / Eceran)</option>
@@ -31,6 +32,7 @@
                             <option value="MIDI_ALFA">Midi/Alfa (Modern Trade: Alfamart &amp; Alfamidi)</option>
                             <option value="IDM">IDM (Modern Trade: Indomaret / DC Jogja)</option>
                         </select>
+                        <div class="po-field-error-msg" style="display: none;"></div>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="edit_wilayah" class="form-label">Wilayah / Rute</label>
@@ -40,11 +42,13 @@
 
                 <div class="form-group" style="margin-bottom: 0.875rem;">
                     <label for="edit_harga_tier_cd" class="form-label">Tier Harga Jual <span style="color:#ef4444;">*</span></label>
-                    <select id="edit_harga_tier_cd" name="harga_tier_cd" class="form-control" required>
+                    <select id="edit_harga_tier_cd" name="harga_tier_cd" class="form-control" data-label="Tier Harga Jual" required>
+                        <option value="">-- Pilih Tier Harga Jual --</option>
                         @foreach(\App\Models\MasterData\MstCustomer::getTierHargaOptions() as $tierCode => $tierLabel)
                             <option value="{{ $tierCode }}">{{ $tierLabel }}</option>
                         @endforeach
                     </select>
+                    <div class="po-field-error-msg" style="display: none;"></div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
@@ -73,6 +77,25 @@
                         <option value="NON_PPN">Non-PPN (Format Faktur: XX/PM.B/MM/YY)</option>
                         <option value="PPN_11">Ber-PPN 11% (Format Faktur: XX/PM.A/MM/YY)</option>
                     </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="edit_faktur_layout_cd" class="form-label">Layout Cetak Faktur PDF</label>
+                        <select id="edit_faktur_layout_cd" name="faktur_layout_cd" class="form-control">
+                            @foreach(\App\Models\MasterData\MstCustomer::getFakturLayoutOptions(true) as $layoutKey => $layoutLabel)
+                                <option value="{{ $layoutKey }}">{{ $layoutLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="edit_surat_jalan_layout_cd" class="form-label">Layout Cetak Surat Jalan PDF</label>
+                        <select id="edit_surat_jalan_layout_cd" name="surat_jalan_layout_cd" class="form-control">
+                            @foreach(\App\Models\MasterData\MstCustomer::getSuratJalanLayoutOptions(true) as $sjKey => $sjLabel)
+                                <option value="{{ $sjKey }}">{{ $sjLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.875rem;">

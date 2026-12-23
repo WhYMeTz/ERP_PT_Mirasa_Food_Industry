@@ -3,7 +3,7 @@
 @section('title', 'Master Data Customer - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/customer/customer-index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/master/customer/customer-index.css') }}?v={{ filemtime(public_path('css/master/customer/customer-index.css')) }}">
 @endpush
 
 @section('content')
@@ -23,98 +23,161 @@
     </div>
 </div>
 
+@php
+    $curKlasifikasi = strtoupper(trim((string) ($klasifikasi ?? '')));
+    $curFakturLayout = strtoupper(trim((string) ($fakturLayout ?? '')));
+@endphp
+
 <div class="card">
-    <div class="card-header">
-        <form action="{{ route('master.customer.index') }}" method="GET" style="display: flex; gap: 0.5rem; max-width: 400px; width: 100%;">
-            <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kode, nama, atau kontak..." class="form-control" style="padding: 0.5rem 0.75rem;">
-            <button type="submit" class="btn btn-secondary">Cari</button>
-            @if(!empty($search))
-                <a href="{{ route('master.customer.index') }}" class="btn btn-secondary" title="Reset Pencarian">&times;</a>
-            @endif
+    <div class="cust-control-bar">
+        {{-- Pill Filter Kategori Customer (Standar PO Pembelian) --}}
+        <div class="cust-tabs-row">
+            <div class="cust-switcher-pills" id="custKlasifikasiPillsBar">
+                <button type="button"
+                        data-klasifikasi=""
+                        onclick="switchCustomerKlasifikasi('')"
+                        class="cust-switcher-tab {{ $curKlasifikasi === '' ? 'active' : '' }}">
+                    <span>Semua</span>
+                    <span class="cust-tab-badge">{{ number_format($klasifikasiCounts['ALL'] ?? 0, 0, ',', '.') }}</span>
+                </button>
+                @foreach($klasifikasiOptions ?? [] as $katKey => $katLabel)
+                    <button type="button"
+                            data-klasifikasi="{{ $katKey }}"
+                            onclick="switchCustomerKlasifikasi('{{ $katKey }}')"
+                            class="cust-switcher-tab {{ $curKlasifikasi === $katKey ? 'active' : '' }}">
+                        <span>{{ $katLabel }}</span>
+                        <span class="cust-tab-badge">{{ number_format($klasifikasiCounts[$katKey] ?? 0, 0, ',', '.') }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            <span id="custTotalCountBadge" style="color: #64748b; font-size: 0.8125rem; margin-left: auto;">
+                Total Data: <strong style="color: #0f172a;">{{ $customers->total() }}</strong> customer
+            </span>
+        </div>
+
+        {{-- Filter Bar Lengkap: Pencarian + Filter Layout Faktur + Reset --}}
+        <form action="{{ route('master.customer.index') }}" method="GET" id="custFilterForm" class="cust-filter-form">
+            <input type="hidden" id="custKlasifikasiInput" name="klasifikasi" value="{{ $curKlasifikasi }}">
+
+            <div class="cust-search-wrapper">
+                <span class="cust-search-icon">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </span>
+                <input type="text"
+                       id="custSearchInput"
+                       name="search"
+                       value="{{ $search ?? '' }}"
+                       autocomplete="off"
+                       placeholder="Cari kode, nama customer, wilayah, atau kontak..."
+                       class="cust-search-input">
+            </div>
+
+            <select name="faktur_layout" id="custFakturLayoutSelect" class="cust-select-control" title="Filter berdasarkan Layout Faktur PDF">
+                <option value="">Semua Layout Faktur</option>
+                @foreach($fakturLayoutOptions ?? [] as $layoutKey => $layoutLabel)
+                    <option value="{{ $layoutKey }}" {{ $curFakturLayout === $layoutKey ? 'selected' : '' }}>
+                        {{ $layoutLabel }}
+                    </option>
+                @endforeach
+            </select>
+
+            <a href="{{ route('master.customer.index') }}" class="cust-btn-reset" title="Reset Semua Filter">Reset</a>
         </form>
-        <span style="color: #64748b; font-size: 0.875rem;">Total Data: <strong>{{ $customers->total() }}</strong></span>
     </div>
 
+    <div id="custTableRegion">
     <div style="overflow-x: auto;">
         <table style="width: 100%; table-layout: auto;">
             <thead>
                 <tr>
-                    <th style="width: 36px; text-align: center; padding: 0.7rem 0.5rem;">No</th>
-                    <th style="min-width: 195px; padding: 0.7rem 0.7rem;">Customer</th>
-                    <th style="padding: 0.7rem 0.6rem;">Kategori</th>
-                    <th style="padding: 0.7rem 0.65rem;">Wilayah / Rute</th>
-                    <th style="min-width: 155px; padding: 0.7rem 0.65rem;">Alamat</th>
-                    <th style="padding: 0.7rem 0.65rem;">TOP &amp; Faktur</th>
-                    <th style="padding: 0.7rem 0.65rem;">Kontak PIC</th>
-                    <th style="width: 86px; text-align: center; padding: 0.7rem 0.6rem;">Aksi</th>
+                    <th style="width: 42px; text-align: center; padding: 0.75rem 0.5rem;">No</th>
+                    <th style="min-width: 230px; padding: 0.75rem 0.85rem;">Customer &amp; Kategori</th>
+                    <th style="min-width: 215px; padding: 0.75rem 0.75rem;">Template Dokumen</th>
+                    <th style="min-width: 120px; padding: 0.75rem 0.75rem;">Wilayah / Rute</th>
+                    <th style="min-width: 185px; padding: 0.75rem 0.75rem;">Alamat</th>
+                    <th style="min-width: 135px; padding: 0.75rem 0.75rem;">TOP &amp; Kontak</th>
+                    <th style="width: 90px; text-align: center; padding: 0.75rem 0.65rem;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($customers as $index => $item)
                     <tr>
-                        <td style="text-align: center; padding: 0.75rem 0.5rem; color: #64748b; font-size: 0.8rem;">{{ $customers->firstItem() + $index }}</td>
-                        <td style="padding: 0.75rem 0.7rem;">
-                            <div style="font-weight: 700; color: #0f172a; font-size: 0.83rem; line-height: 1.3;">{{ $item->customer_nm }}</div>
-                            <div style="font-size: 0.72rem; color: #64748b; font-family: monospace; margin-top: 2px;">
-                                <strong style="color: #334155;">{{ $item->customer_cd }}</strong>@if(!empty($item->kode_pelanggan)) &bull; Ref: {{ $item->kode_pelanggan }}@endif
+                        <td style="text-align: center; padding: 0.85rem 0.5rem; color: #94a3b8; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $customers->firstItem() + $index }}</td>
+
+                        {{-- 1. Customer & Kategori --}}
+                        <td style="padding: 0.85rem 0.85rem;">
+                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                <span style="font-weight: 700; color: #0f172a; font-size: 0.84rem; line-height: 1.3;">{{ $item->customer_nm }}</span>
+                                <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; white-space: nowrap; background: #f1f5f9; color: #475569;">{{ $item->getKlasifikasiLabel() }}</span>
+                            </div>
+                            <div style="font-size: 0.72rem; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin-top: 3px;">
+                                <strong style="color: #475569;">{{ $item->customer_cd }}</strong>@if(!empty($item->kode_pelanggan)) &bull; Ref: {{ $item->kode_pelanggan }}@endif
                             </div>
                         </td>
-                        <td style="padding: 0.75rem 0.6rem;">
-                            @php
-                                $katLabel = match ($item->klasifikasi) {
-                                    'IFM'                   => 'IFM (Indofood)',
-                                    'MIDI_ALFA', 'IDM_ALFA' => 'Midi / Alfa',
-                                    'IDM'                   => 'IDM',
-                                    'SALES'                 => 'Sales',
-                                    'UMUM'                  => 'Umum',
-                                    'TOKO_MITRA'            => 'Toko / Mitra',
-                                    default                 => 'Manual',
-                                };
-                                $katBadgeStyle = $item->klasifikasi === 'IFM'
-                                    ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                    : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
-                            @endphp
-                            <span style="display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 0.71rem; font-weight: 700; white-space: nowrap; {{ $katBadgeStyle }}">{{ $katLabel }}</span>
+
+                        {{-- 2. Template Dokumen (Faktur & Surat Jalan — 2 baris rapi, klik langsung pratinjau) --}}
+                        <td style="padding: 0.85rem 0.85rem; white-space: nowrap;">
+                            <div class="cust-doc-row">
+                                <span class="cust-doc-key">Faktur</span>
+                                <a href="{{ route('master.customer.preview-faktur', $item->customer_id) }}"
+                                   target="_blank"
+                                   class="cust-doc-link"
+                                   title="Klik untuk pratinjau PDF Faktur">
+                                    <span>{{ $item->getEffectiveFakturLayoutLabel() }}</span>
+                                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                </a>
+                                @if($item->hasCustomFakturLayout())
+                                    <span style="font-size: 0.62rem; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #f1f5f9; color: #475569;">Custom</span>
+                                @endif
+                            </div>
+                            <div class="cust-doc-row" style="margin-top: 2px;">
+                                <span class="cust-doc-key">Surat Jalan</span>
+                                <a href="{{ route('master.customer.preview-surat-jalan', $item->customer_id) }}"
+                                   target="_blank"
+                                   class="cust-doc-link"
+                                   title="Klik untuk pratinjau PDF Surat Jalan">
+                                    <span>{{ $item->getEffectiveSuratJalanLayoutLabel() }}</span>
+                                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                </a>
+                                @if($item->hasCustomSuratJalanLayout())
+                                    <span style="font-size: 0.62rem; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #f1f5f9; color: #475569;">Custom</span>
+                                @endif
+                            </div>
                         </td>
-                        <td style="padding: 0.75rem 0.65rem; font-size: 0.78rem; font-weight: 600; color: #334155; white-space: nowrap;">
+
+                        {{-- 3. Wilayah / Rute --}}
+                        <td style="padding: 0.85rem 0.75rem; font-size: 0.79rem; font-weight: 600; color: #0f172a; white-space: nowrap;">
                             {{ !empty($item->wilayah) ? $item->wilayah : '-' }}
                         </td>
-                        <td style="padding: 0.75rem 0.65rem; font-size: 0.78rem; color: #475569; line-height: 1.35; max-width: 210px;">
+
+                        {{-- 4. Alamat --}}
+                        <td style="padding: 0.85rem 0.75rem; font-size: 0.74rem; color: #475569; line-height: 1.4; max-width: 220px;">
                             @if(!empty($item->alamat_txt))
                                 <div>{{ $item->alamat_txt }}</div>
                             @else
                                 <span style="color: #94a3b8;">-</span>
                             @endif
                         </td>
-                        <td style="padding: 0.75rem 0.65rem; white-space: nowrap;">
-                            @php
-                                if ($item->klasifikasi === 'IFM') {
-                                    $fmtLabel = 'Format MFI (Pabrik)';
-                                } elseif (in_array($item->klasifikasi, ['IDM', 'MIDI_ALFA', 'IDM_ALFA'])) {
-                                    $fmtLabel = 'Modern Trade (MFI)';
-                                } elseif ($item->default_ppn === 'PPN_11') {
-                                    $fmtLabel = 'PPN (PM.A)';
-                                } else {
-                                    $fmtLabel = 'Non-PPN (PM.B)';
-                                }
-                            @endphp
-                            <div style="font-size: 0.76rem; font-weight: 600; color: #0f172a;">{{ $fmtLabel }}</div>
-                            <div style="font-size: 0.71rem; color: #64748b; margin-top: 2px;">
-                                TOP: <strong style="color: #334155;">{{ !empty($item->top_txt) ? $item->top_txt : '-' }}</strong>
+
+                        {{-- 4. TOP & Kontak --}}
+                        <td style="padding: 0.85rem 0.85rem; white-space: nowrap;">
+                            <div style="font-size: 0.78rem; color: #334155;">
+                                <span style="color: #94a3b8; font-size: 0.71rem; font-weight: 600;">TOP:</span>
+                                <strong style="color: #0f172a;">{{ !empty($item->top_txt) ? $item->top_txt : '-' }}</strong>
                             </div>
-                        </td>
-                        <td style="padding: 0.75rem 0.65rem; font-size: 0.78rem; color: #334155; white-space: nowrap;">
                             @if(!empty($item->kontak_no))
-                                <div style="font-weight: 500;">{{ $item->kontak_no }}</div>
+                                <div style="font-size: 0.73rem; color: #475569; margin-top: 2px;">{{ $item->kontak_no }}</div>
                             @endif
                             @if(!empty($item->fax_no))
-                                <div style="font-size: 0.72rem; color: #64748b;">Fax. {{ $item->fax_no }}</div>
-                            @endif
-                            @if(empty($item->kontak_no) && empty($item->fax_no))
-                                <span style="color: #94a3b8;">-</span>
+                                <div style="font-size: 0.7rem; color: #94a3b8;">Fax. {{ $item->fax_no }}</div>
                             @endif
                         </td>
-                        <td style="text-align: center; vertical-align: middle; padding: 0.75rem 0.6rem;">
+
+                        {{-- 5. Aksi --}}
+                        <td style="text-align: center; vertical-align: middle; padding: 0.85rem 0.65rem;">
                             @if (Auth::user()?->canEditMasterCustomer() || Auth::user()?->canDeleteMasterCustomer())
                                 <button type="button" 
                                     class="btn-action-trigger" 
@@ -124,20 +187,32 @@
                                 </button>
 
                                 <div id="action-menu-{{ $item->customer_id }}" class="action-dropdown-menu">
+                                    <a href="{{ route('master.customer.preview-faktur', $item->customer_id) }}"
+                                       target="_blank"
+                                       onclick="closeAllActionDropdowns()"
+                                       class="action-dropdown-item">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        <span>Lihat Layout Faktur (PDF)</span>
+                                    </a>
+                                    <a href="{{ route('master.customer.preview-surat-jalan', $item->customer_id) }}"
+                                       target="_blank"
+                                       onclick="closeAllActionDropdowns()"
+                                       class="action-dropdown-item">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                        <span>Lihat Layout Surat Jalan (PDF)</span>
+                                    </a>
                                     @if (Auth::user()?->canEditMasterCustomer())
+                                        <div class="action-dropdown-divider"></div>
                                         <button type="button" 
                                             class="action-dropdown-item" 
-                                            onclick="closeAllActionDropdowns(); editCustomer({{ $item->customer_id }}, {{ json_encode($item->customer_cd) }}, {{ json_encode($item->customer_nm) }}, {{ json_encode($item->kontak_no ?? '') }}, {{ json_encode($item->alamat_txt ?? '') }}, {{ json_encode($item->klasifikasi ?? 'MANUAL') }}, {{ json_encode($item->wilayah ?? '') }}, {{ json_encode($item->kode_pelanggan ?? '') }}, {{ json_encode($item->top_txt ?? '') }}, {{ json_encode($item->default_ppn ?? 'NON_PPN') }}, {{ json_encode($item->fax_no ?? '') }}, {{ json_encode($item->resolveHargaTier()) }})">
+                                            onclick="closeAllActionDropdowns(); editCustomer({{ $item->customer_id }}, {{ json_encode($item->customer_cd) }}, {{ json_encode($item->customer_nm) }}, {{ json_encode($item->kontak_no ?? '') }}, {{ json_encode($item->alamat_txt ?? '') }}, {{ json_encode($item->klasifikasi ?? 'MANUAL') }}, {{ json_encode($item->wilayah ?? '') }}, {{ json_encode($item->kode_pelanggan ?? '') }}, {{ json_encode($item->top_txt ?? '') }}, {{ json_encode($item->default_ppn ?? 'NON_PPN') }}, {{ json_encode($item->fax_no ?? '') }}, {{ json_encode($item->resolveHargaTier()) }}, {{ json_encode($item->faktur_layout_cd ?: 'AUTO') }}, {{ json_encode($item->surat_jalan_layout_cd ?: 'AUTO') }})">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                             <span>Edit Data Customer</span>
                                         </button>
                                     @endif
 
-                                    @if (Auth::user()?->canEditMasterCustomer() && Auth::user()?->canDeleteMasterCustomer())
-                                        <div class="action-dropdown-divider"></div>
-                                    @endif
-
                                     @if (Auth::user()?->canDeleteMasterCustomer())
+                                        <div class="action-dropdown-divider"></div>
                                         <button type="button" 
                                             class="action-dropdown-item danger-item" 
                                             onclick="closeAllActionDropdowns(); openDeleteCustomerModal({{ $item->customer_id }}, '{{ addslashes($item->customer_cd) }}', '{{ addslashes($item->customer_nm) }}')">
@@ -153,8 +228,8 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                            Belum ada data customer. Klik tombol <strong>"Tambah Customer Baru"</strong> di atas.
+                        <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                            Tidak ada data customer yang cocok dengan filter aktif.
                         </td>
                     </tr>
                 @endforelse
@@ -167,13 +242,13 @@
             {{ $customers->withQueryString()->links() }}
         </div>
     @endif
+    </div>
 </div>
 
 {{-- MODALS --}}
 @include('master_data.customer.partials.modal-create')
 @include('master_data.customer.partials.modal-edit')
 @include('master_data.customer.partials.modal-delete')
-@include('master_data.customer.partials.modal-import')
 
 @push('scripts')
 <script>

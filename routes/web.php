@@ -215,6 +215,8 @@ Route::middleware('auth')->group(function () {
     Route::get('master-customer/export', [CustomerImportExportController::class, 'export']);
     Route::get('master-customer/template', [CustomerImportExportController::class, 'template']);
     Route::post('master-customer/import', [CustomerImportExportController::class, 'import']);
+    Route::get('master-customer/{id}/preview-faktur', [CustomerController::class, 'previewFaktur'])->name('master.customer.preview-faktur');
+    Route::get('master-customer/{id}/preview-surat-jalan', [CustomerController::class, 'previewSuratJalan'])->name('master.customer.preview-surat-jalan');
     Route::resource('master-customer', CustomerController::class)->names('master.customer');
     
 

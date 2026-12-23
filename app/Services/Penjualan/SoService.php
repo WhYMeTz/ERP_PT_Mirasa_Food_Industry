@@ -59,7 +59,11 @@ class SoService
         ])->active()->regularSoOnly();
 
         if (!empty($status)) {
-            $query->where('status_cd', $status);
+            if ($status === 'PARTIAL') {
+                $query->whereIn('status_cd', ['PROCESSING', 'PARTIAL']);
+            } else {
+                $query->where('status_cd', $status);
+            }
         } elseif (($filters['tab'] ?? '') === 'menunggu') {
             $query->whereIn('status_cd', ['PENDING_APPROVAL', 'REVISION', 'APPROVED', 'PROCESSING', 'PARTIAL']);
         }
@@ -150,7 +154,11 @@ class SoService
         ])->active()->regularSoOnly();
 
         if (!empty($status)) {
-            $query->where('status_cd', $status);
+            if ($status === 'PARTIAL') {
+                $query->whereIn('status_cd', ['PROCESSING', 'PARTIAL']);
+            } else {
+                $query->where('status_cd', $status);
+            }
         } elseif (($filters['tab'] ?? '') === 'menunggu') {
             $query->whereIn('status_cd', ['PENDING_APPROVAL', 'REVISION', 'APPROVED', 'PROCESSING', 'PARTIAL']);
         }

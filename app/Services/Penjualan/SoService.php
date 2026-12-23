@@ -42,7 +42,11 @@ class SoService
         ])->active()->regularSoOnly();
 
         if (!empty($status)) {
-            $query->where('status_cd', $status);
+            if ($status === 'PARTIAL') {
+                $query->whereIn('status_cd', ['PROCESSING', 'PARTIAL']);
+            } else {
+                $query->where('status_cd', $status);
+            }
         } elseif (($filters['tab'] ?? '') === 'menunggu') {
             $query->whereIn('status_cd', ['PENDING_APPROVAL', 'REVISION', 'APPROVED', 'PROCESSING', 'PARTIAL']);
         }
@@ -133,7 +137,11 @@ class SoService
         ])->active()->regularSoOnly();
 
         if (!empty($status)) {
-            $query->where('status_cd', $status);
+            if ($status === 'PARTIAL') {
+                $query->whereIn('status_cd', ['PROCESSING', 'PARTIAL']);
+            } else {
+                $query->where('status_cd', $status);
+            }
         } elseif (($filters['tab'] ?? '') === 'menunggu') {
             $query->whereIn('status_cd', ['PENDING_APPROVAL', 'REVISION', 'APPROVED', 'PROCESSING', 'PARTIAL']);
         }
@@ -223,7 +231,11 @@ class SoService
     {
         return DB::transaction(function () use ($data, $userName) {
             $soTgl = $data['so_tgl'] ?? date('Y-m-d');
-            $soNo = !empty($data['so_no']) ? $data['so_no'] : $this->codeGenerator->generateSoNo($soTgl);
+            $soGudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : null;
+            $rawSoNo = !empty($data['so_no']) ? trim((string) $data['so_no']) : null;
+            $soNo = ($rawSoNo && $this->codeGenerator->matchesDocumentEntity($rawSoNo, 'SO', $soGudangId))
+                ? $rawSoNo
+                : $this->codeGenerator->generateSoNo($soTgl, null, $soGudangId);
 
             // Deteksi otomatis jika pelanggan adalah IFM / Indofood Fortuna
             $custId = $data['customer_id'] ?? null;
@@ -263,10 +275,11 @@ class SoService
             // Generate Faktur & Surat Jalan awal
             $fakturNo = !empty($data['faktur_no']) 
                 ? $data['faktur_no'] 
-                : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $soTgl);
-            $suratJalanNo = !empty($data['surat_jalan_no']) 
-                ? $data['surat_jalan_no'] 
-                : $this->codeGenerator->generateSuratJalanNo($soTgl);
+                : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $soTgl, $soGudangId);
+            $rawSjNo = !empty($data['surat_jalan_no']) ? trim((string) $data['surat_jalan_no']) : null;
+            $suratJalanNo = ($rawSjNo && $this->codeGenerator->matchesDocumentEntity($rawSjNo, 'SJ', $soGudangId))
+                ? $rawSjNo
+                : $this->codeGenerator->generateSuratJalanNo($soTgl, null, $soGudangId);
 
             $topTxt = !empty($data['top_txt']) ? $data['top_txt'] : ($cust?->top_txt ?? null);
             $catatanTxt = $this->auditHppFloorPrice($calculated['items'], $data['catatan_txt'] ?? null);
@@ -739,12 +752,9 @@ class SoService
      */
     public function getStockAvailabilityMap(array $barangIds): array
     {
-        $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
+        $fgGudangIds = \App\Models\MasterData\MstGudang::getSellableGudangIds(auth()->user());
         if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
+            return [];
         }
 
         return \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
@@ -761,12 +771,14 @@ class SoService
      */
     public function checkStockItem(int $barangId): array
     {
-        $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-            ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-            ->pluck('gudang_id')
-            ->toArray();
+        $fgGudangIds = \App\Models\MasterData\MstGudang::getSellableGudangIds(auth()->user());
         if (empty($fgGudangIds)) {
-            $fgGudangIds = [6, 1];
+            return [
+                'barang_id'   => $barangId,
+                'total_stok'  => 0,
+                'batch_count' => 0,
+                'batches'     => collect(),
+            ];
         }
 
         $batches = \App\Models\Gudang\DatStokBatch::whereIn('gudang_id', $fgGudangIds)
@@ -811,16 +823,10 @@ class SoService
                 throw new Exception("Dokumen PO Penjualan {$header->so_no} belum disetujui Atasan (status: {$header->status_cd}) sehingga belum dapat dikirim.");
             }
 
-            $fgGudangIds = \App\Models\MasterData\MstGudang::whereIn('gudang_cd', ['GDG-FG', 'MFI', 'MFI-PST'])
-                ->orWhereIn('tipe_gudang_cd', ['FG', 'Pusat'])
-                ->pluck('gudang_id')
-                ->toArray();
-            if (empty($fgGudangIds)) {
-                $fgGudangIds = [6, 1];
-            }
-            $gudangFgId = $fgGudangIds[0] ?? 6;
+            $fgGudangIds = \App\Models\MasterData\MstGudang::getSellableGudangIds(auth()->user());
+            $gudangFgId = $header->gudang_id ?: ($fgGudangIds[0] ?? \App\Models\MasterData\MstGudang::resolveDefaultGudangId(auth()->user()));
             $tglKirim = $data['tgl_kirim_aktual'] ?? now()->toDateString();
-            $suratJalanNo = $header->surat_jalan_no ?: $this->codeGenerator->generateSuratJalanNo($tglKirim);
+            $suratJalanNo = $header->surat_jalan_no ?: $this->codeGenerator->generateSuratJalanNo($tglKirim, null, $gudangFgId);
             $totalPesanQty = 0;
 
             // 1. Eksekusi pemotongan stok FEFO untuk setiap rincian barang jadi
@@ -1066,7 +1072,7 @@ class SoService
             $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : $defaultGudangId;
 
             $tglRetur = $data['retur_tgl'] ?? now()->toDateString();
-            $returNo = $this->codeGenerator->generateSoReturNo($tglRetur);
+            $returNo = $this->codeGenerator->generateSoReturNo($tglRetur, null, $gudangId);
             $tindakanCd = in_array($data['tindakan_cd'] ?? '', ['POTONG_TAGIHAN', 'TUKAR_GULING', 'REFUND_TUNAI'], true)
                 ? $data['tindakan_cd']
                 : 'POTONG_TAGIHAN';

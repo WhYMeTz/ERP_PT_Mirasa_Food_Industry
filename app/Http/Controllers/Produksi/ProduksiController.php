@@ -12,12 +12,15 @@ use App\Imports\Produksi\RekapHppImport;
 use App\Models\Gudang\DatPakaiHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\Produksi\DatKursHarian;
+use App\Models\Produksi\DatProduksiAdjustmentLog;
 use App\Models\Produksi\DatProduksiHdr;
+use App\Models\Keuangan\MstCoa;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstLiniProduksi;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\StokService;
+use App\Services\Keuangan\PengaturanJurnalService;
 use App\Services\Produksi\ProduksiService;
 use App\Services\Produksi\TarifProduksiService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -36,7 +39,8 @@ class ProduksiController extends Controller
         protected ProduksiService $produksiService,
         protected CodeGeneratorService $codeGenerator,
         protected StokService $stokService,
-        protected TarifProduksiService $tarifService
+        protected TarifProduksiService $tarifService,
+        protected PengaturanJurnalService $pengaturanJurnalService
     ) {}
 
     /**
@@ -49,34 +53,40 @@ class ProduksiController extends Controller
             return redirect()->route('produksi.rekap', $request->except('tab'));
         }
 
-        // Master Gudang untuk filter dropdown
+        // Master Gudang / Entitas untuk filter dropdown
         $gudangList = MstGudang::where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('gudang_nm')
             ->get();
 
-        $pabrikFilter = strtoupper((string) $request->input('pabrik', 'ALL'));
-        if (in_array($pabrikFilter, ['BARAT', 'MFI'], true)) {
-            $pabrikFilter = 'MFI';
-        } elseif (in_array($pabrikFilter, ['TIMUR', 'BMB', 'CV-BMB', 'BAHTERA'], true)) {
-            $pabrikFilter = 'BMB';
-        } else {
-            $pabrikFilter = 'ALL';
-        }
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $rawPabrikReq = strtoupper(trim((string) $request->input('pabrik', 'ALL')));
+        $pabrikFilter = ($rawPabrikReq === '' || $rawPabrikReq === 'ALL')
+            ? 'ALL'
+            : MstGudang::resolveRequestedEntityFilter($rawPabrikReq, $entitasOptions, true);
+
+        $liniOptions = MstLiniProduksi::getWipFilterOptions($request->user());
+        $liniFilter = MstLiniProduksi::resolveRequestedLiniFilter(
+            $request->input('lini', 'ALL'),
+            $liniOptions,
+            !$request->user()?->hasRestrictedLiniAccess() || count($liniOptions) > 1
+        );
 
         $filters = [
-            'gudang_id'  => $request->input('gudang_id'),
-            'search'     => $request->input('search'),
-            'barang_cd'  => $request->input('barang_cd'),
-            'barang_nm'  => $request->input('barang_nm'),
-            'batch_no'   => $request->input('batch_no'),
-            'jenis_cd'   => $request->input('jenis_cd'),
-            'grade_cd'   => $request->input('grade_cd'),
-            'kategori'   => $request->input('kategori'),
-            'tgl_dari'   => $request->input('tgl_dari'),
-            'tgl_sampai' => $request->input('tgl_sampai'),
-            'status'     => $request->input('status'),
-            'pabrik'     => $pabrikFilter,
+            'gudang_id'        => $request->input('gudang_id'),
+            'search'           => $request->input('search'),
+            'barang_cd'        => $request->input('barang_cd'),
+            'barang_nm'        => $request->input('barang_nm'),
+            'batch_no'         => $request->input('batch_no'),
+            'jenis_cd'         => $request->input('jenis_cd'),
+            'grade_cd'         => $request->input('grade_cd'),
+            'kategori'         => $request->input('kategori'),
+            'tgl_dari'         => $request->input('tgl_dari'),
+            'tgl_sampai'       => $request->input('tgl_sampai'),
+            'status'           => $request->input('status'),
+            'pabrik'           => $pabrikFilter,
+            'lini'             => $liniFilter,
+            'allowed_lini_ids' => $request->user()?->hasRestrictedLiniAccess() ? $request->user()->getAllowedLiniIds() : null,
         ];
         $perPage = (int) $request->input('per_page', 10);
         if (!in_array($perPage, [10, 25, 50], true)) {
@@ -84,29 +94,31 @@ class ProduksiController extends Controller
         }
         $produksiList = $this->produksiService->getDokumenProduksiList($filters, $perPage);
 
-        // Hitung total dokumen per lokasi produksi untuk counter tab
+        // Hitung total dokumen per entitas dari Master Perusahaan untuk label dropdown
         $countTotalAll = DatProduksiHdr::where('deleted_st', false)->count();
-        $countTotalMfi = DatProduksiHdr::where('deleted_st', false)->where(function($q) {
-            $q->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])->orWhereNull('lokasi_pabrik');
-        })->count();
-        $countTotalBmb = DatProduksiHdr::where('deleted_st', false)->whereIn('lokasi_pabrik', ['BMB', 'TIMUR'])->count();
+        $entitasDocCounts = [];
+        foreach ($entitasOptions as $idx => $entOpt) {
+            $eQuery = DatProduksiHdr::where('deleted_st', false);
+            MstGudang::applyProduksiEntityScope($eQuery, $entOpt['code']);
+            $c = $eQuery->count();
+            $entitasDocCounts[$entOpt['code']] = $c;
+            $entitasOptions[$idx]['doc_count'] = $c;
+        }
+        $countTotalMfi = $entitasDocCounts['MFI'] ?? 0;
+        $countTotalBmb = $entitasDocCounts['BMB'] ?? 0;
 
         $countTotalBarat = $countTotalMfi;
         $countTotalTimur = $countTotalBmb;
 
-        // Hitung jumlah dokumen per status verifikasi (sesuai tab pabrik aktif) untuk badge notifikasi
+        // Hitung jumlah dokumen per status verifikasi (sesuai entitas pabrik aktif) untuk badge notifikasi
         $baseStatusQuery = DatProduksiHdr::where('deleted_st', false);
-        if ($pabrikFilter === 'MFI') {
-            $baseStatusQuery->where(function ($q) {
-                $q->whereIn('lokasi_pabrik', ['MFI', 'BARAT'])->orWhereNull('lokasi_pabrik');
-            });
-        } elseif ($pabrikFilter === 'BMB') {
-            $baseStatusQuery->whereIn('lokasi_pabrik', ['BMB', 'TIMUR']);
+        if ($pabrikFilter !== 'ALL') {
+            MstGudang::applyProduksiEntityScope($baseStatusQuery, $pabrikFilter);
         }
+        MstLiniProduksi::applyUserLiniScope($baseStatusQuery, $request->user());
         $statusCounts = [
             'ALL'         => (clone $baseStatusQuery)->count(),
             'BELUM_VERIF' => (clone $baseStatusQuery)->whereIn('status_cd', ['PENDING_VERIF', 'PARTIAL_VERIF'])->count(),
-            'REVISI'      => (clone $baseStatusQuery)->whereHas('details', fn($d) => $d->where('verif_status', 'REVISI'))->count(),
             'POSTED'      => (clone $baseStatusQuery)->where('status_cd', 'POSTED')->count(),
         ];
 
@@ -122,6 +134,9 @@ class ProduksiController extends Controller
 
         return view('produksi.index', compact(
             'gudangList',
+            'entitasOptions',
+            'liniOptions',
+            'liniFilter',
             'filters',
             'produksiList',
             'pabrikFilter',
@@ -147,17 +162,15 @@ class ProduksiController extends Controller
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
 
-        $pabrikFilter = strtoupper((string) $request->input('pabrik', 'MFI'));
-        if (in_array($pabrikFilter, ['TIMUR', 'BMB', 'CV-BMB', 'BAHTERA'], true)) {
-            $pabrikFilter = 'BMB';
-        } else {
-            $pabrikFilter = 'MFI';
-        }
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrikFilter = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions);
 
-        $liniFilter = strtoupper(trim((string) $request->input('lini', 'ALL')));
-        if (!in_array($liniFilter, ['IFM', 'MANUAL'], true)) {
-            $liniFilter = 'ALL';
-        }
+        $liniOptions = MstLiniProduksi::getWipFilterOptions($request->user());
+        $liniFilter = MstLiniProduksi::resolveRequestedLiniFilter(
+            $request->input('lini', 'ALL'),
+            $liniOptions,
+            !$request->user()?->hasRestrictedLiniAccess() || count($liniOptions) > 1
+        );
 
         $shiftFilter = strtoupper(trim((string) $request->input('shift', 'ALL')));
         if (!in_array($shiftFilter, ['A', 'B'], true)) {
@@ -178,11 +191,12 @@ class ProduksiController extends Controller
         $pabrikArg = $pabrikFilter;
         $liniArg = $liniFilter === 'ALL' ? null : $liniFilter;
         $shiftArg = $shiftFilter === 'ALL' ? null : $shiftFilter;
+        $allowedLiniIds = $request->user()?->hasRestrictedLiniAccess() ? $request->user()->getAllowedLiniIds() : null;
 
         if ($mode === 'bulanan') {
-            $yearlyReport = $this->produksiService->getYearlyReport($year, $pabrikArg, $liniArg, $shiftArg);
+            $yearlyReport = $this->produksiService->getYearlyReport($year, $pabrikArg, $liniArg, $shiftArg, $allowedLiniIds);
         } else {
-            $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikArg, $liniArg, $shiftArg);
+            $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikArg, $liniArg, $shiftArg, $allowedLiniIds);
         }
 
         $gudangList = MstGudang::where('deleted_st', false)
@@ -200,7 +214,9 @@ class ProduksiController extends Controller
             'report',
             'yearlyReport',
             'gudangList',
+            'entitasOptions',
             'pabrikFilter',
+            'liniOptions',
             'liniFilter',
             'shiftFilter'
         ));
@@ -264,6 +280,20 @@ class ProduksiController extends Controller
             $tgl = $request->input('tgl', date('Y-m-d'));
             $lini = $request->input('lini');
             $data = $this->produksiService->getLaborDataFromKaryawan($tgl, $lini);
+
+            if ($request->filled('pack_id') && str_contains(strtoupper((string) $lini), 'PACK')) {
+                $packHeader = \App\Models\Produksi\DatPackagingHdr::with('gudang')
+                    ->find((int) $request->input('pack_id'));
+                if ($packHeader) {
+                    $alloc = app(\App\Services\Produksi\PackagingService::class)
+                        ->calculateDailyPackingLaborAllocation($packHeader, $data);
+                    $data['labor_allocation'] = $alloc;
+                    if ($alloc['is_synced']) {
+                        $data['tk_langsung_nilai'] = $alloc['allocated_wage'];
+                        $data['tk_total_nilai'] = $alloc['allocated_wage'];
+                    }
+                }
+            }
 
             return response()->json([
                 'status' => 'success',
@@ -339,8 +369,13 @@ class ProduksiController extends Controller
         // 2. Memiliki kuantitas WIP (total_wip_qty > 0 atau tercatat di outputs)
         // 3. Belum difinalisasi HPP-nya (total_biaya_produksi <= 0 ATAU komponen energi CNG & TK belum dihitung)
         // 4. Atau dokumen yang secara eksplisit dipilih via query parameter ($selectedProduksiId)
-        $produksiList = DatProduksiHdr::with(['gudang', 'outputs'])
-            ->where('deleted_st', false)
+        $produksiListQuery = DatProduksiHdr::with(['gudang', 'outputs'])
+            ->where('deleted_st', false);
+        MstLiniProduksi::applyUserLiniScope($produksiListQuery, $request->user());
+        $produksiList = $produksiListQuery
+            ->where(function ($q) {
+                $q->whereNull('produksi_no')->orWhere('produksi_no', 'not like', 'RWK-%');
+            })
             ->where(function ($statusQ) use ($selectedProduksiId) {
                 $statusQ->where('status_cd', 'POSTED');
                 if ($selectedProduksiId) {
@@ -378,68 +413,12 @@ class ProduksiController extends Controller
         $fohRates = $this->tarifService->getFohRates();
         $defaultCngTarifUsd = (float) ($energiRates['cng_tarif_usd'] ?? 14.50);
 
-        // Kelompokkan dokumen fisik siap kalkulasi HPP berdasarkan Tanggal Produksi DAN Entitas (MFI vs BMB)
-        // Agar HPP MFI dan BMB terpisah mandiri untuk perbandingan rendemen & efisiensi biaya
-        $harianGrouped = $produksiList->groupBy(function ($item) {
-            $tgl = Carbon::parse($item->produksi_tgl)->format('Y-m-d');
-            $isBmb = in_array(strtoupper($item->lokasi_pabrik ?? 'MFI'), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-            $entitas = $isBmb ? 'BMB' : 'MFI';
-            return "{$tgl}_{$entitas}";
-        });
-
         $harianList = [];
-        foreach ($harianGrouped as $key => $docs) {
-            $primaryDoc = $docs->first();
-            $tglStr = Carbon::parse($primaryDoc->produksi_tgl)->format('Y-m-d');
-            $tglFmt = Carbon::parse($primaryDoc->produksi_tgl)->format('d/m/Y');
-
-            $isBmb = in_array(strtoupper($primaryDoc->lokasi_pabrik ?? 'MFI'), ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-            $entitasNm = $isBmb ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry';
-            $entitasCd = $isBmb ? 'BMB' : 'MFI';
-
-            $totalWip = (float) $docs->sum(function ($p) {
-                if ($p->outputs && $p->outputs->isNotEmpty()) {
-                    $terimaSum = (float) $p->outputs->sum(function ($o) {
-                        $qtySetor = $o->qty_hasil > 0 ? (float) $o->qty_hasil : (float) $o->qty_kg;
-                        if (($o->verif_status ?? '') === 'VERIFIED' && $o->qty_terima_gudang !== null) {
-                            $ratio = ($qtySetor > 0 && (float) $o->qty_kg > 0) ? ((float) $o->qty_kg / $qtySetor) : 1;
-                            return round((float) $o->qty_terima_gudang * $ratio, 2);
-                        }
-                        return (float) $o->qty_kg;
-                    });
-                    if ($terimaSum > 0) return $terimaSum;
-                }
-                return (float) $p->total_wip_qty;
-            });
-
-            $docNumbers = $docs->pluck('produksi_no')->implode(', ');
-            $label = "[{$tglFmt}] {$entitasNm} ({$docNumbers}) — " . number_format($totalWip, 2, ',', '.') . " kg WIP";
-
-            $harianList[] = (object) [
-                'tanggal'         => $tglStr,
-                'tanggal_fmt'     => $tglFmt,
-                'primary_id'      => $primaryDoc->produksi_id,
-                'doc_ids'         => $docs->pluck('produksi_id')->toArray(),
-                'label'           => $label,
-                'entitas_cd'      => $entitasCd,
-                'entitas_nm'      => $entitasNm,
-                'pabrik_summary'  => $entitasCd,
-                'has_barat'       => !$isBmb,
-                'has_timur'       => $isBmb,
-                'has_mfi'         => !$isBmb,
-                'has_bmb'         => $isBmb,
-                'docs_count'      => $docs->count(),
-                'total_wip_qty'   => $totalWip,
-            ];
-        }
 
         // Ambil dokumen terpilih atau dokumen pertama untuk acuan tanggal produksi
         $selectedProduksi = null;
         if ($selectedProduksiId) {
             $selectedProduksi = DatProduksiHdr::find($selectedProduksiId);
-        }
-        if (!$selectedProduksi && count($harianList) > 0) {
-            $selectedProduksi = DatProduksiHdr::find($harianList[0]->primary_id);
         }
         if (!$selectedProduksi && $produksiList->isNotEmpty()) {
             $selectedProduksi = $produksiList->first();
@@ -482,6 +461,33 @@ class ProduksiController extends Controller
                 })->values()->toArray();
         }
 
+        $jurnalCoaKeys = [
+            'HPP_WIP_AKUN_WIP'          => '1151',
+            'HPP_WIP_AKUN_BAHAN'        => '1150',
+            'HPP_WIP_AKUN_PENOLONG'     => '1150',
+            'HPP_WIP_AKUN_GAS'          => '2100',
+            'HPP_WIP_AKUN_TENAGA_KERJA' => '2102',
+        ];
+        $jurnalCoaCodes = [];
+        foreach ($jurnalCoaKeys as $key => $defaultKode) {
+            $jurnalCoaCodes[$key] = $this->pengaturanJurnalService->getCoaKode($key, $defaultKode);
+        }
+        $coaNamaMap = MstCoa::where('deleted_st', false)
+            ->whereIn('kode_akun', array_values($jurnalCoaCodes))
+            ->pluck('nama_akun', 'kode_akun');
+        $jurnalCoaMap = [];
+        foreach ($jurnalCoaCodes as $key => $kode) {
+            $jurnalCoaMap[$key] = [
+                'kode' => $kode,
+                'nama' => $coaNamaMap[$kode] ?? $kode,
+            ];
+        }
+
+        $jurnalTemplateKet = $this->pengaturanJurnalService->getTemplate(
+            'HPP_WIP_TEMPLATE_KET',
+            'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]'
+        );
+
         return view('produksi.hpp.create', compact(
             'harianList',
             'produksiList',
@@ -495,7 +501,9 @@ class ProduksiController extends Controller
             'defaultCngTarif',
             'latestKursDate',
             'kursKeteranganAcuan',
-            'isKursExactDate'
+            'isKursExactDate',
+            'jurnalCoaMap',
+            'jurnalTemplateKet'
         ));
     }
 
@@ -561,11 +569,15 @@ class ProduksiController extends Controller
         ]);
 
         try {
+            $targetProd = DatProduksiHdr::findOrFail((int) $validated['produksi_id']);
+            if ($request->user() && !$request->user()->canAccessLini($targetProd->lini_id, $targetProd->lini_produksi)) {
+                abort(403, 'Anda tidak memiliki hak akses untuk mengkalkulasi HPP lini produksi tersebut.');
+            }
             $userId = Auth::user()?->name ?: (Auth::user()?->username ?: 'FINANCE');
             $produksi = $this->produksiService->saveHppCalculation((int) $validated['produksi_id'], $request->all(), $userId);
 
             $tglFmt = Carbon::parse($produksi->produksi_tgl)->format('d/m/Y');
-            $msg = "Kalkulasi HPP Konsolidasi Harian ({$tglFmt}) berhasil difinalisasi dan 1 lembar Jurnal Keuangan telah diterbitkan.";
+            $msg = "Kalkulasi HPP SPK {$produksi->produksi_no} ({$tglFmt}) berhasil disimpan dan Jurnal Harian otomatis diperbarui.";
 
             return redirect()->route('produksi.hpp.show', $produksi->produksi_id)->with('success', $msg);
         } catch (Exception $e) {
@@ -1165,6 +1177,9 @@ class ProduksiController extends Controller
     public function showHpp(int $id): View
     {
         $produksi = $this->produksiService->getById($id);
+        if (Auth::user() && !Auth::user()->canAccessLini($produksi->lini_id, $produksi->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melihat HPP lini produksi tersebut.');
+        }
 
         // Ambil seluruh dokumen produksi pada tanggal & entitas pabrik yang sama untuk Tab Switcher
         $currentPabrikCd = strtoupper(trim((string) ($produksi->lokasi_pabrik ?? 'MFI')));
@@ -1183,7 +1198,13 @@ class ProduksiController extends Controller
             })
             ->values();
 
-        return view('produksi.hpp.show', compact('produksi', 'sameDateProductions'));
+        $allChronoAdjLogs = DatProduksiAdjustmentLog::where('produksi_id', $produksi->produksi_id)
+            ->where('deleted_st', false)
+            ->orderBy('adj_id', 'asc')
+            ->get();
+        $restoreInitialInfo = $this->produksiService->getInitialStateComparison($produksi, $allChronoAdjLogs);
+
+        return view('produksi.hpp.show', compact('produksi', 'sameDateProductions', 'restoreInitialInfo'));
     }
 
     /**
@@ -1192,7 +1213,8 @@ class ProduksiController extends Controller
      */
     public function showHppTerpadu(int $id, Request $request): View
     {
-        $data = $this->produksiService->getHppTerpaduData($id);
+        $scope = $request->query('scope') === 'harian' ? 'harian' : 'spk';
+        $data = $this->produksiService->getHppTerpaduData($id, $scope);
         $highlightPackId = $request->query('pack_id');
 
         return view('produksi.hpp.terpadu', array_merge($data, [
@@ -1424,6 +1446,7 @@ class ProduksiController extends Controller
     {
         $filters = [
             'gudang_id'  => $request->input('gudang_id'),
+            'pabrik'     => $request->input('pabrik'),
             'search'     => $request->input('search'),
             'barang_cd'  => $request->input('barang_cd'),
             'barang_nm'  => $request->input('barang_nm'),
@@ -1441,6 +1464,10 @@ class ProduksiController extends Controller
         if (!empty($filters['gudang_id'])) {
             $gudang = MstGudang::find($filters['gudang_id']);
             $gudangNm = $gudang?->gudang_nm;
+        } elseif (!empty($filters['pabrik']) && strtoupper((string) $filters['pabrik']) !== 'ALL') {
+            $entOpts = MstGudang::getEntityFilterOptions($request->user());
+            $matchedEnt = collect($entOpts)->firstWhere('code', MstGudang::normalizeFilterCode((string) $filters['pabrik']));
+            $gudangNm = $matchedEnt['name'] ?? null;
         }
 
         $printedBy = Auth::user()->username ?? 'Admin';
@@ -1504,16 +1531,16 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
-        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
-        $lini = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrik = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions, true);
+        $lini = MstLiniProduksi::resolveRequestedLiniFilter($request->input('lini', 'ALL'));
         $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $report = $this->produksiService->getMonthlyReport(
             $year,
             $month,
-            $pabrik,
-            in_array($lini, ['IFM', 'MANUAL'], true) ? $lini : null,
+            $pabrik === 'ALL' ? null : $pabrik,
+            $lini === 'ALL' ? null : $lini,
             in_array($shift, ['A', 'B'], true) ? $shift : null
         );
 
@@ -1538,16 +1565,16 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
-        $pabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrik = in_array($pabrik, ['BMB', 'TIMUR'], true) ? 'BMB' : 'MFI';
-        $lini = strtoupper(trim((string) $request->input('lini', 'ALL')));
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $pabrik = MstGudang::resolveRequestedEntityFilter($request->input('pabrik'), $entitasOptions, true);
+        $lini = MstLiniProduksi::resolveRequestedLiniFilter($request->input('lini', 'ALL'));
         $shift = strtoupper(trim((string) $request->input('shift', 'ALL')));
 
         $report = $this->produksiService->getMonthlyReport(
             $year,
             $month,
-            $pabrik,
-            in_array($lini, ['IFM', 'MANUAL'], true) ? $lini : null,
+            $pabrik === 'ALL' ? null : $pabrik,
+            $lini === 'ALL' ? null : $lini,
             in_array($shift, ['A', 'B'], true) ? $shift : null
         );
 
@@ -1559,7 +1586,7 @@ class ProduksiController extends Controller
         $monthName = $monthsList[$month] ?? 'Januari';
 
         $pdf = Pdf::loadView('produksi.pdf.rekap-hpp', compact('report', 'year', 'month', 'monthName'))
-            ->setPaper('legal', 'landscape');
+            ->setPaper('a4', 'landscape');
 
         return $pdf->stream("Rekap_HPP_{$monthName}_{$year}.pdf");
     }
@@ -1654,12 +1681,17 @@ class ProduksiController extends Controller
                 Auth::user()?->username ?? 'SYSTEM'
             );
 
+            $msg = "Berhasil menyesuaikan biaya utilitas untuk {$result['count']} catatan produksi pada periode tersebut!";
+            if (($result['synced_journals'] ?? 0) > 0) {
+                $msg .= " ({$result['synced_journals']} jurnal harian HPP WIP ikut disinkronkan).";
+            }
+
             $targetRoute = $request->input('redirect_to') === 'adjust' ? 'produksi.adjust-utilitas' : 'produksi.rekap';
             return redirect()->route($targetRoute, [
                 'mode'  => 'harian',
                 'tahun' => $request->input('tahun'),
                 'bulan' => $request->input('bulan'),
-            ])->with('success', "Berhasil menyesuaikan biaya utilitas untuk {$result['count']} catatan produksi pada periode tersebut!");
+            ])->with('success', $msg);
         } catch (Exception $e) {
             return redirect()->back()->with('error', 'Gagal menyesuaikan utilitas: ' . $e->getMessage());
         }
@@ -1674,11 +1706,13 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
-        $activeTab = $request->input('tab', 'rangkuman');
-        $pabrikFilter = strtoupper((string) $request->input('pabrik', 'ALL'));
-        if (!in_array($pabrikFilter, ['ALL', 'MFI', 'BMB'])) {
-            $pabrikFilter = 'ALL';
-        }
+        $rawTab = strtolower(trim((string) $request->input('tab', 'rangkuman')));
+        $activeTab = in_array($rawTab, ['rangkuman', 'riwayat'], true) ? $rawTab : 'rangkuman';
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $rawPabrikReq = strtoupper(trim((string) $request->input('pabrik', 'ALL')));
+        $pabrikFilter = ($rawPabrikReq === '' || $rawPabrikReq === 'ALL')
+            ? 'ALL'
+            : MstGudang::resolveRequestedEntityFilter($rawPabrikReq, $entitasOptions, true);
 
         // Ambil data bulanan tanpa external HTTP call (Sangat Cepat & Ringan)
         $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikFilter !== 'ALL' ? $pabrikFilter : null);
@@ -1716,12 +1750,99 @@ class ProduksiController extends Controller
         $avgNm3PerDay = $workDaysCount > 0 ? ($totalNm3 / $workDaysCount) : 0;
         $avgNilaiPerDay = $workDaysCount > 0 ? ($totalNilaiRp / $workDaysCount) : 0;
 
+        $entityDayCounts = $report['entity_day_counts'] ?? [];
+        foreach ($entitasOptions as $idx => $entOpt) {
+            $entitasOptions[$idx]['day_count'] = (int) ($entityDayCounts[$entOpt['code']] ?? 0);
+        }
+
+        // Ambil riwayat penyesuaian gas & utilitas untuk periode dan entitas terpilih
+        $gasAdjustmentLogs = DatProduksiAdjustmentLog::with(['produksi.gudang', 'produksi.details', 'user'])
+            ->where('deleted_st', false)
+            ->whereIn('kategori_komponen', ['ENERGI', 'OVERHEAD', 'MULTI'])
+            ->whereHas('produksi', function ($q) use ($year, $month) {
+                $q->where('deleted_st', false)
+                    ->whereYear('produksi_tgl', $year)
+                    ->whereMonth('produksi_tgl', $month);
+            })
+            ->orderByDesc('adj_tgl')
+            ->orderByDesc('adj_id')
+            ->get();
+
+        if ($pabrikFilter !== 'ALL') {
+            $targetEntity = MstGudang::normalizeFilterCode($pabrikFilter);
+            $gasAdjustmentLogs = $gasAdjustmentLogs->filter(function ($log) use ($targetEntity) {
+                if (!$log->produksi) {
+                    return false;
+                }
+                return MstGudang::resolveRecordFilterCode($log->produksi->lokasi_pabrik, $log->produksi->gudang) === $targetEntity;
+            })->values();
+        }
+
+        // Hitung nomor urut kronologis (Penyesuaian ke-N) per dokumen SPK
+        $spkChronoCounters = [];
+        $spkSequenceMap = [];
+        $chronoSorted = $gasAdjustmentLogs->sort(function ($a, $b) {
+            $dateA = $a->adj_tgl ? $a->adj_tgl->format('Y-m-d') : '';
+            $dateB = $b->adj_tgl ? $b->adj_tgl->format('Y-m-d') : '';
+            return [$dateA, (int) $a->adj_id] <=> [$dateB, (int) $b->adj_id];
+        });
+        foreach ($chronoSorted as $chronoLog) {
+            $pid = (int) $chronoLog->produksi_id;
+            $spkChronoCounters[$pid] = ($spkChronoCounters[$pid] ?? 0) + 1;
+            $spkSequenceMap[(int) $chronoLog->adj_id] = $spkChronoCounters[$pid];
+        }
+
+        // Bandingkan kondisi tiap SPK terhadap baseline V0 agar tombol rollback hanya muncul bila masih ada perubahan.
+        $allSpkIds = $gasAdjustmentLogs->pluck('produksi_id')->filter()->unique()->values()->all();
+        $allLogsBySpk = !empty($allSpkIds)
+            ? DatProduksiAdjustmentLog::whereIn('produksi_id', $allSpkIds)
+                ->where('deleted_st', false)
+                ->orderBy('adj_id', 'asc')
+                ->get()
+                ->groupBy('produksi_id')
+            : collect();
+
+        $spkRestoreInfoMap = [];
+        foreach ($gasAdjustmentLogs as $log) {
+            $pid = (int) $log->produksi_id;
+            if ($pid <= 0 || isset($spkRestoreInfoMap[$pid]) || !$log->produksi) {
+                continue;
+            }
+            $spkRestoreInfoMap[$pid] = $this->produksiService->getInitialStateComparison(
+                $log->produksi,
+                $allLogsBySpk->get($pid, collect())
+            );
+        }
+
+        $gasAdjustmentLogs->each(function ($log) use ($spkSequenceMap, $spkChronoCounters, $spkRestoreInfoMap) {
+            $pid = (int) $log->produksi_id;
+            $seq = $spkSequenceMap[(int) $log->adj_id] ?? 1;
+            $total = $spkChronoCounters[$pid] ?? 1;
+            $restoreInfo = $spkRestoreInfoMap[$pid] ?? null;
+
+            $log->setAttribute('spk_adj_seq', $seq);
+            $log->setAttribute('spk_adj_total', $total);
+            $log->setAttribute('is_latest_for_spk', $seq === $total);
+            $log->setAttribute('can_restore_initial', ($seq === $total) && (bool) ($restoreInfo['can_restore'] ?? false));
+            $log->setAttribute('baseline_total_biaya', (float) ($restoreInfo['baseline_total_biaya'] ?? 0));
+            $log->setAttribute('baseline_hpp_per_kg', (float) ($restoreInfo['baseline_hpp_per_kg'] ?? 0));
+            $log->setAttribute(
+                'entity_cd',
+                $log->produksi
+                    ? MstGudang::resolveRecordFilterCode($log->produksi->lokasi_pabrik, $log->produksi->gudang)
+                    : 'MFI'
+            );
+        });
+
+        $gasAdjustmentCount = $gasAdjustmentLogs->count();
+
         return view('produksi.cng.monitoring', compact(
-            'year', 'month', 'activeTab', 'pabrikFilter', 'report', 'prodDays', 'monthsList',
+            'year', 'month', 'activeTab', 'entitasOptions', 'pabrikFilter', 'report', 'prodDays', 'monthsList',
             'totalMmbtu', 'totalNm3', 'totalNilaiRp', 'totalWipKg', 'workDaysCount',
             'countTotalHari', 'countBaratHari', 'countTimurHari',
             'ratioMmbtuPerTonWip', 'avgMmbtuPerDay', 'avgNm3PerDay', 'avgNilaiPerDay',
-            'defaultCngTarifUsd', 'tarifCngDefault', 'energiRates', 'fohRates', 'allTarif'
+            'defaultCngTarifUsd', 'tarifCngDefault', 'energiRates', 'fohRates', 'allTarif',
+            'gasAdjustmentLogs', 'gasAdjustmentCount'
         ));
     }
 
@@ -1732,12 +1853,17 @@ class ProduksiController extends Controller
     {
         $year = (int) $request->input('tahun', date('Y'));
         $month = (int) $request->input('bulan', date('n'));
-        $pabrikFilter = strtoupper((string) $request->input('pabrik', 'ALL'));
-        if (!in_array($pabrikFilter, ['ALL', 'MFI', 'BMB'])) {
-            $pabrikFilter = 'ALL';
-        }
+        $entitasOptions = MstGudang::getEntityFilterOptions($request->user());
+        $rawPabrikReq = strtoupper(trim((string) $request->input('pabrik', 'ALL')));
+        $pabrikFilter = ($rawPabrikReq === '' || $rawPabrikReq === 'ALL')
+            ? 'ALL'
+            : MstGudang::resolveRequestedEntityFilter($rawPabrikReq, $entitasOptions, true);
 
         $report = $this->produksiService->getMonthlyReport($year, $month, $pabrikFilter !== 'ALL' ? $pabrikFilter : null);
+        $entityDayCounts = $report['entity_day_counts'] ?? [];
+        foreach ($entitasOptions as $idx => $entOpt) {
+            $entitasOptions[$idx]['day_count'] = (int) ($entityDayCounts[$entOpt['code']] ?? 0);
+        }
         $fohRates = $this->tarifService->getFohRates();
         $energiRates = $this->tarifService->getEnergiLaborRates();
         $allTarif = $this->tarifService->getAllTarif();
@@ -1751,7 +1877,7 @@ class ProduksiController extends Controller
         ];
 
         return view('produksi.adjust-cng-harian', compact(
-            'year', 'month', 'pabrikFilter', 'report', 'fohRates', 'energiRates', 'tarifCngDefault', 'defaultCngTarifUsd', 'allTarif', 'monthsList'
+            'year', 'month', 'entitasOptions', 'pabrikFilter', 'report', 'fohRates', 'energiRates', 'tarifCngDefault', 'defaultCngTarifUsd', 'allTarif', 'monthsList'
         ));
     }
 
@@ -1782,6 +1908,9 @@ class ProduksiController extends Controller
                 $sign = $result['selisih_mmbtu'] > 0 ? '+' : '';
                 $msg .= " Selisih MMBTU: {$sign}" . number_format($result['selisih_mmbtu'], 4, ',', '.') . " MMBTU.";
             }
+            if (($result['synced_journals'] ?? 0) > 0) {
+                $msg .= " {$result['synced_journals']} jurnal harian HPP WIP ikut disinkronkan.";
+            }
 
             return redirect()->route('produksi.cng-monitoring', [
                 'tahun'  => $year,
@@ -1795,6 +1924,71 @@ class ProduksiController extends Controller
     }
 
     /**
+     * Kembalikan satu dokumen produksi (SPK) ke data awal (V0) sebelum penyesuaian.
+     */
+    public function restoreInitial(Request $request, int $id): RedirectResponse
+    {
+        $validated = $request->validate([
+            'alasan_txt' => 'nullable|string|max:500',
+            'return_tab' => 'nullable|string|in:audit,riwayat',
+        ]);
+
+        $targetProd = DatProduksiHdr::where('produksi_id', $id)
+            ->where('deleted_st', false)
+            ->firstOrFail();
+
+        if ($request->user() && !$request->user()->canAccessLini($targetProd->lini_id, $targetProd->lini_produksi)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengembalikan data HPP lini produksi tersebut.');
+        }
+
+        try {
+            $authUser = Auth::user();
+            $username = $authUser?->username ?? ($authUser?->name ?? 'SYSTEM');
+            $reason = (string) ($validated['alasan_txt'] ?? '');
+
+            $result = $this->produksiService->restoreProductionToInitialState(
+                $id,
+                $reason,
+                $username,
+                $authUser
+            );
+
+            $msg = "Data SPK {$result['produksi_no']} berhasil dikembalikan ke data awal (Berita Acara: {$result['adj_no']}).";
+            if (!empty($result['journal_synced'])) {
+                $jurnalLabel = !empty($result['jurnal_no']) ? " ({$result['jurnal_no']})" : '';
+                $msg .= " Jurnal Umum HPP WIP{$jurnalLabel} ikut disinkronkan ke nominal awal.";
+            }
+
+            $returnTab = $validated['return_tab'] ?? null;
+            if ($returnTab === 'audit') {
+                return redirect()->route('produksi.hpp.show', $id)
+                    ->withFragment('audit')
+                    ->with('success', $msg);
+            }
+
+            if ($returnTab === 'riwayat') {
+                $prevUrl = url()->previous();
+                if (str_contains($prevUrl, '/produksi/cng-monitoring')) {
+                    $parsed = parse_url($prevUrl);
+                    parse_str($parsed['query'] ?? '', $queryParams);
+                    $queryParams['tab'] = 'riwayat';
+                    $targetUrl = ($parsed['path'] ?? route('produksi.cng-monitoring', [], false))
+                        . '?' . http_build_query($queryParams);
+
+                    return redirect($targetUrl)->with('success', $msg);
+                }
+
+                return redirect()->route('produksi.cng-monitoring', ['tab' => 'riwayat'])
+                    ->with('success', $msg);
+            }
+
+            return redirect()->back()->with('success', $msg);
+        } catch (Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'Gagal mengembalikan data awal: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Verifikasi penerimaan fisik gudang per item hasil produksi WIP (Terima / Koreksi Timbangan / Revisi).
      */
     public function verifikasiItem(Request $request, int $id, int $outputId): RedirectResponse|JsonResponse
@@ -1802,8 +1996,9 @@ class ProduksiController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil produksi ke gudang.');
 
         $validated = $request->validate([
-            'aksi'            => 'nullable|in:VERIFIED,REVISI,PENDING',
+            'aksi'            => 'nullable|in:VERIFIED,PENDING',
             'qty_terima'      => 'nullable|numeric|min:0',
+            'grade_cd'        => 'nullable|in:RILIS,KW2,AFKIR',
             'catatan'         => 'nullable|string|max:500',
             'terbitkan_batch' => 'nullable|boolean',
             'batch_tgl'       => 'nullable|date',
@@ -1817,11 +2012,9 @@ class ProduksiController extends Controller
             $produksi = $this->produksiService->verifikasiItem($id, $outputId, $validated, $verifierName);
 
             $aksi = $validated['aksi'] ?? 'VERIFIED';
-            $msg = match ($aksi) {
-                'REVISI'  => 'Item ditandai perlu revisi / cek ulang timbangan oleh produksi.',
-                'PENDING' => 'Permintaan cek ulang dibatalkan. Status item kembali menunggu verifikasi gudang.',
-                default   => 'Item hasil produksi berhasil diverifikasi dan ditambahkan ke stok gudang.',
-            };
+            $msg = $aksi === 'PENDING'
+                ? 'Status item kembali menunggu verifikasi gudang.'
+                : 'Item hasil produksi berhasil diverifikasi dan ditambahkan ke stok gudang.';
 
             if ($request->wantsJson()) {
                 return response()->json(['status' => 'success', 'message' => $msg, 'data' => $produksi]);
@@ -1837,6 +2030,45 @@ class ProduksiController extends Controller
     }
 
     /**
+     * Koreksi Grade hasil produksi WIP (otomatis pindahkan saldo stok & catat mutasi jika sudah terverifikasi).
+     */
+    public function koreksiGradeOutput(Request $request, int $id, int $outputId): RedirectResponse
+    {
+        abort_unless(
+            Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi(),
+            403,
+            'Anda tidak memiliki hak akses untuk mengoreksi grade hasil produksi.'
+        );
+
+        $validated = $request->validate([
+            'grade_cd' => ['required', 'string', 'in:RILIS,KW2,AFKIR'],
+            'alasan'   => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        try {
+            $actorName = $this->resolveVerifierName();
+            $res = $this->produksiService->koreksiGradeOutput(
+                $id,
+                $outputId,
+                $validated['grade_cd'],
+                $validated['alasan'],
+                $actorName
+            );
+
+            $stokInfo = !empty($res['stock_moved'])
+                ? ' Saldo stok gudang & kartu stok otomatis dipindahkan.'
+                : '';
+
+            return redirect()->route('produksi.show', $id)->with(
+                'success',
+                "Grade {$res['barang_nm']} berhasil dikoreksi dari {$res['old_grade']} menjadi {$res['new_grade']}.{$stokInfo}"
+            );
+        } catch (Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
      * Verifikasi sekaligus semua item output WIP yang masih menunggu verifikasi pada 1 dokumen produksi.
      */
     public function verifikasiSemua(Request $request, int $id): RedirectResponse|JsonResponse
@@ -1844,10 +2076,13 @@ class ProduksiController extends Controller
         abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil produksi ke gudang.');
 
         $validated = $request->validate([
-            'catatan'         => 'nullable|string|max:500',
-            'terbitkan_batch' => 'nullable|boolean',
-            'batch_tgl'       => 'nullable|date',
-            'exp_date'        => 'nullable|date',
+            'catatan'            => 'nullable|string|max:500',
+            'terbitkan_batch'    => 'nullable|boolean',
+            'batch_tgl'          => 'nullable|date',
+            'exp_date'           => 'nullable|date',
+            'items'              => 'nullable|array',
+            'items.*.qty_terima' => 'nullable|numeric|min:0',
+            'items.*.grade_cd'   => 'nullable|in:RILIS,KW2,AFKIR',
         ]);
 
         try {
@@ -1860,7 +2095,8 @@ class ProduksiController extends Controller
                 $validated['catatan'] ?? null,
                 $terbitkanBatch,
                 $validated['batch_tgl'] ?? null,
-                $validated['exp_date'] ?? null
+                $validated['exp_date'] ?? null,
+                $validated['items'] ?? []
             );
             $msg = 'Seluruh item hasil produksi berhasil diverifikasi dan dimasukkan ke stok gudang.';
 
@@ -1898,21 +2134,16 @@ class ProduksiController extends Controller
 
         $liniList = MstLiniProduksi::where('deleted_st', false)
             ->where('active_st', true)
+            ->onlyWip()
             ->orderBy('lini_id', 'asc')
             ->get();
 
-        $pakaiList = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'details.barang.satuanDasar'])
+        $pakaiQuery = DatPakaiHdr::with(['gudang', 'gudangTujuan', 'lini', 'details.barang.satuanDasar'])
             ->where('deleted_st', false)
             ->whereIn('status_st', ['POSTED', 'DRAFT'])
-            ->whereDoesntHave('produksi')
-            ->where(function ($q) {
-                $q->where('tujuan_pemakaian', 'ILIKE', '%PRODUKSI%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%WIP%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%IFM%')
-                  ->orWhere('tujuan_pemakaian', 'ILIKE', '%MANUAL%');
-            })
-            ->where('tujuan_pemakaian', 'NOT ILIKE', '%PENGEMASAN%')
-            ->where('tujuan_pemakaian', 'NOT ILIKE', '%PACKAGING%')
+            ->whereDoesntHave('produksi');
+        MstLiniProduksi::applyBppbCategoryScope($pakaiQuery, 'WIP');
+        $pakaiList = $pakaiQuery
             ->orderByDesc('pakai_tgl')
             ->limit(30)
             ->get();
@@ -2042,6 +2273,7 @@ class ProduksiController extends Controller
             ->where('deleted_st', false)
             ->whereIn('status_st', ['DRAFT', 'POSTED'])
             ->whereDoesntHave('produksi')
+            ->where(fn ($q) => MstLiniProduksi::applyBppbCategoryScope($q, 'WIP'))
             ->whereDate('pakai_tgl', $tanggal)
             ->where('shift_cd', $shift)
             ->where(function ($q) use ($liniId, $liniNama, $shortLini) {

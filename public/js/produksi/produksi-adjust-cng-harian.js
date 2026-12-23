@@ -294,7 +294,13 @@ function applyBulkOffset() {
     const unitMode = unitSelect ? unitSelect.value : 'MMBTU';
 
     if (isNaN(offsetVal) || offsetVal === 0) {
-        alert('Silakan masukkan angka selisih penyesuaian terlebih dahulu.');
+        if (typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: 'warning',
+                title: 'Angka Selisih Kosong',
+                message: 'Silakan masukkan angka selisih penyesuaian terlebih dahulu.'
+            });
+        }
         inputOffset?.focus();
         return;
     }
@@ -377,7 +383,13 @@ function openModalConfirmAdjustCng() {
     });
 
     if (modifiedDaysCount === 0) {
-        alert('Belum ada perubahan kuantitas MMBTU atau nominal gas yang dilakukan.');
+        if (typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: 'warning',
+                title: 'Belum Ada Perubahan',
+                message: 'Belum ada perubahan kuantitas MMBTU atau nominal gas yang dilakukan.'
+            });
+        }
         return;
     }
 
@@ -433,4 +445,80 @@ function submitFormDailyCng() {
         }
         form.submit();
     }
+}
+
+/**
+ * Sinkronkan Kurs JISDOR Bank Indonesia per Tanggal Produksi untuk seluruh baris
+ * @param {boolean} isManualClick
+ */
+function syncAllDailyJisdor(isManualClick = false) {
+    const rows = document.querySelectorAll('.cng-daily-row');
+    if (!rows || rows.length === 0) return;
+
+    const btn = document.getElementById('btnSyncAllJisdorHarian');
+    if (btn) btn.disabled = true;
+
+    const baseUrl = window.adjustCngHarianConfig?.jisdorUrl || '/produksi/kurs-jisdor';
+    let updatedCount = 0;
+
+    const requests = Array.from(rows).map(row => {
+        const dDate = row.dataset.date;
+        if (!dDate) return Promise.resolve();
+
+        return fetch(`${baseUrl}?date=${encodeURIComponent(dDate)}`, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(res => res.json())
+        .then(res => {
+            const rate = parseFloat(res.data?.rate || res.rate || res.kurs || 0);
+            if (rate > 0) {
+                const usd = parseFloat(row.dataset.cngUsd || 14.50);
+                const newTarifRp = Math.round(usd * rate * 100) / 100;
+
+                row.dataset.cngJisdor = rate;
+                row.dataset.cngTarif = newTarifRp;
+
+                const hiddenJisdor = row.querySelector(`input[name="days[${dDate}][cng_kurs_jisdor]"]`);
+                if (hiddenJisdor) hiddenJisdor.value = rate;
+
+                const cellRp = row.querySelector('.cell-jisdor-rp');
+                if (cellRp) cellRp.textContent = formatRupiah(rate);
+
+                const inputMmbtu = row.querySelector('.input-cng-mmbtu');
+                const inputNilai = row.querySelector('.input-cng-nilai');
+                if (inputMmbtu && inputNilai) {
+                    const mmbtuVal = parseFloat(inputMmbtu.value || 0);
+                    inputNilai.value = Math.round(mmbtuVal * newTarifRp);
+                }
+
+                updatedCount++;
+            }
+        })
+        .catch(err => {
+            console.error('Sync JISDOR row error:', dDate, err);
+        });
+    });
+
+    Promise.all(requests)
+        .then(() => {
+            recalculateCngBalancing();
+            if (isManualClick && typeof window.showErpToast === 'function') {
+                if (updatedCount > 0) {
+                    window.showErpToast({
+                        type: 'success',
+                        title: 'Kurs JISDOR Disinkronkan',
+                        message: `${updatedCount} hari kerja diperbarui dengan kurs JISDOR BI per tanggal.`
+                    });
+                } else {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Sinkronisasi Gagal',
+                        message: 'Tidak ada baris yang berhasil diperbarui dari Bank Indonesia.'
+                    });
+                }
+            }
+        })
+        .finally(() => {
+            if (btn) btn.disabled = false;
+        });
 }

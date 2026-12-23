@@ -532,19 +532,19 @@ document.addEventListener('keydown', function (e) {
 });
 
 // =========================================================================
-// SMART LIVE SEARCH & AUTO-FILTER DROPDOWN (TANPA TOMBOL FILTER)
+// SMART LIVE SEARCH, STATUS PILLS & AUTO-FILTER (STANDAR PO PEMBELIAN)
 // =========================================================================
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('searchFilterForm');
     const searchInput = document.getElementById('soSmartSearchInput');
-    const statusSelect = document.getElementById('soStatusFilterSelect');
-    const statusWrap = document.getElementById('soStatusFilterWrap');
-    const tabInput = document.getElementById('soActiveTabInput');
-    const tabBtnMenunggu = document.getElementById('soTabBtnMenunggu');
-    const tabBtnSemua = document.getElementById('soTabBtnSemua');
-    const resetBtn = document.getElementById('btnSoResetFilter');
+    const statusInput = document.getElementById('soStatusInput');
+    const customerSelect = document.getElementById('soCustomerFilterSelect');
+    const dateFromInput = document.getElementById('soDateFromInput');
+    const dateToInput = document.getElementById('soDateToInput');
+    const pillsBar = document.getElementById('soStatusPillsBar');
     const tableRegion = document.getElementById('soTableRegion');
     const totalBadge = document.getElementById('soTotalCountBadge');
+    const exportExcelBtn = document.getElementById('btnSoExportExcel');
 
     if (!form || !tableRegion) return;
 
@@ -558,12 +558,17 @@ document.addEventListener('DOMContentLoaded', function () {
         activeController = new AbortController();
 
         const params = new URLSearchParams();
-        const curTab = tabInput?.value || 'menunggu';
+        const st = (statusInput?.value || '').trim();
         const q = (searchInput?.value || '').trim();
-        const st = statusSelect?.value || '';
-        params.set('tab', curTab);
+        const custId = (customerSelect?.value || '').trim();
+        const dFrom = (dateFromInput?.value || '').trim();
+        const dTo = (dateToInput?.value || '').trim();
+
+        if (st) params.set('status', st);
         if (q) params.set('search', q);
-        if (curTab === 'semua' && st) params.set('status', st);
+        if (custId) params.set('customer_id', custId);
+        if (dFrom) params.set('date_from', dFrom);
+        if (dTo) params.set('date_to', dTo);
 
         const baseUrl = form.getAttribute('action') || window.location.pathname;
         const targetUrl = params.toString() ? `${baseUrl}?${params.toString()}` : baseUrl;
@@ -587,8 +592,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (newBadge && totalBadge) {
                     totalBadge.innerHTML = newBadge.innerHTML;
                 }
-                if (resetBtn) {
-                    resetBtn.href = `${baseUrl}?tab=${encodeURIComponent(curTab)}`;
+                if (exportExcelBtn) {
+                    const exportBase = exportExcelBtn.getAttribute('data-base-url') || exportExcelBtn.href.split('?')[0];
+                    exportExcelBtn.href = params.toString() ? `${exportBase}?${params.toString()}` : exportBase;
                 }
                 window.history.replaceState({}, '', targetUrl);
             })
@@ -602,20 +608,16 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     };
 
-    window.switchSoTab = function (tab) {
-        if (!tabInput) return;
-        const nextTab = tab === 'semua' ? 'semua' : 'menunggu';
-        if (tabInput.value === nextTab) return;
+    window.switchSoStatus = function (nextStatus) {
+        if (!statusInput) return;
+        const normalized = nextStatus || '';
+        if (statusInput.value === normalized) return;
 
-        tabInput.value = nextTab;
-        if (tabBtnMenunggu) tabBtnMenunggu.classList.toggle('active', nextTab === 'menunggu');
-        if (tabBtnSemua) tabBtnSemua.classList.toggle('active', nextTab === 'semua');
-
-        if (statusWrap) {
-            statusWrap.style.display = nextTab === 'menunggu' ? 'none' : '';
-        }
-        if (nextTab === 'menunggu' && statusSelect) {
-            statusSelect.value = '';
+        statusInput.value = normalized;
+        if (pillsBar) {
+            pillsBar.querySelectorAll('.so-switcher-tab').forEach(btn => {
+                btn.classList.toggle('active', (btn.getAttribute('data-status') || '') === normalized);
+            });
         }
 
         clearTimeout(debounceTimer);
@@ -629,12 +631,13 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    if (statusSelect) {
-        statusSelect.addEventListener('change', function () {
+    [customerSelect, dateFromInput, dateToInput].forEach(el => {
+        if (!el) return;
+        el.addEventListener('change', function () {
             clearTimeout(debounceTimer);
             runLiveFilter();
         });
-    }
+    });
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();

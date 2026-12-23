@@ -199,7 +199,7 @@
                                     <span>{{ $keteranganLine }}</span>
                                     @if ($isFirstInVoucher && $j->ref_no)
                                         <span class="ref-subtext no-print">
-                                            [Ref: {{ $j->ref_no }} &bull; {{ $j->jurnal_no }}]
+                                            [Ref: {{ $j->ref_no }} &bull; {{ $j->jurnal_no }}@if (($j->revision_count ?? 1) > 1) &bull; Revisi ke-{{ $j->revision_count }}@endif]
                                         </span>
                                     @endif
                                 </div>

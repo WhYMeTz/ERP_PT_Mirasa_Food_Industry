@@ -170,14 +170,14 @@
 
                 <div class="pk-view-controls">
                     <div class="pk-view-switcher">
-                        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->query(), ['view' => 'header'])) }}"
+                        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('page'), ['view' => 'header'])) }}"
                            class="pk-view-btn {{ ($viewType !== 'item') ? 'active' : '' }}">
                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
                             <span>Daftar Dokumen</span>
                         </a>
-                        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->query(), ['view' => 'item'])) }}"
+                        <a href="{{ route('gudang.pemakaian.index', array_merge(request()->except('page'), ['view' => 'item'])) }}"
                            class="pk-view-btn {{ $viewType === 'item' ? 'active' : '' }}">
                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 4h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -192,6 +192,7 @@
             <form action="{{ route('gudang.pemakaian.index') }}" method="GET" class="pk-filter-form">
                 <input type="hidden" name="view" value="{{ $viewType }}">
                 <input type="hidden" name="kategori" value="{{ $kategori ?? '' }}">
+                <input type="hidden" name="per_page" value="{{ $perPage }}">
 
                 <div class="pk-search-wrapper">
                     <span class="pk-search-icon">
@@ -240,6 +241,12 @@
                     @endforeach
                 </select>
 
+                <select name="status" class="pk-filter-select" onchange="this.form.submit()">
+                    <option value="">Semua Status</option>
+                    <option value="DRAFT" {{ strtoupper((string) ($status ?? '')) === 'DRAFT' ? 'selected' : '' }}>DRAFT</option>
+                    <option value="POSTED" {{ strtoupper((string) ($status ?? '')) === 'POSTED' ? 'selected' : '' }}>POSTED</option>
+                </select>
+
                 <button type="submit" class="btn-pk-filter">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
@@ -247,7 +254,7 @@
                     <span>Filter</span>
                 </button>
 
-                @if(!empty($search) || !empty($gudangId) || !empty($tujuan) || !empty($kategori) || !empty($startDate) || !empty($endDate))
+                @if(!empty($search) || !empty($gudangId) || !empty($tujuan) || !empty($kategori) || !empty($status) || !empty($startDate) || !empty($endDate))
                     <a href="{{ route('gudang.pemakaian.index', ['view' => $viewType]) }}" class="btn-pk-reset" title="Hapus Semua Filter">
                         Reset
                     </a>
@@ -262,7 +269,7 @@
         @if ($viewType === 'item')
             {{-- VIEW 1: BUKU REKAP BAHAN KELUAR --}}
             <div class="pk-table-scroll">
-                <table>
+                <table class="pk-table-items">
                     <thead>
                         <tr>
                             <th class="col-center" style="width: 42px;">No</th>
@@ -302,12 +309,17 @@
                                     <span class="pk-entity-name">{{ $row->header?->gudang?->gudang_nm ?? '-' }}</span>
                                     @php
                                         $rowPabrik = !empty($row->header?->lokasi_pabrik) ? strtoupper($row->header?->lokasi_pabrik) : (str_contains(strtoupper($row->header?->pakai_no ?? ''), 'BMB') ? 'BMB' : (str_contains(strtoupper($row->header?->pakai_no ?? ''), 'MFI') ? 'MFI' : null));
+                                        $rowProdNo = $row->header?->produksi?->produksi_no ?? $row->header?->produksiTerkait?->produksi_no;
+                                        $rowPackNo = $row->header?->packaging?->pack_no;
                                     @endphp
                                     <div style="margin-top: 3px; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;">
                                         @if($rowPabrik === 'BMB')
                                             <span class="pk-pill-tag is-pabrik" title="CV Bahtera Mandiri Bersama">BMB</span>
                                         @elseif($rowPabrik === 'MFI')
                                             <span class="pk-pill-tag is-pabrik" title="PT Mirasa Food Industry">MFI</span>
+                                        @endif
+                                        @if(!empty($row->header?->shift_cd))
+                                            <span class="pk-pill-tag is-shift">Shift {{ strtoupper($row->header->shift_cd) }}</span>
                                         @endif
                                         <span class="pk-pill-tag is-tujuan">
                                             {{ $row->keterangan_txt ?? ($row->header?->tujuan_pemakaian ?? '-') }}
@@ -316,6 +328,12 @@
                                             <span class="pk-pill-tag" title="Gudang Tujuan Produksi: {{ $row->header->gudangTujuan->gudang_nm }}">
                                                 {{ $row->header->gudangTujuan->gudang_nm }}
                                             </span>
+                                        @endif
+                                        @if(!empty($rowProdNo))
+                                            <span class="pk-pill-tag is-ticket" title="Tiket Produksi Terkait">{{ $rowProdNo }}</span>
+                                        @endif
+                                        @if(!empty($rowPackNo))
+                                            <span class="pk-pill-tag is-ticket" title="Tiket Packaging Terkait">{{ $rowPackNo }}</span>
                                         @endif
                                     </div>
                                 </td>
@@ -333,11 +351,12 @@
                                         <span class="pk-batch-chip">{{ $row->batch_no }}</span>
                                         @if(!empty($row->grade_cd))
                                             @php
-                                                $gDot = ($row->grade_cd === 'A') ? 'is-a' : (($row->grade_cd === 'B') ? 'is-b' : 'is-c');
+                                                $gBadge = \App\Models\MasterData\MstBarang::resolveGradeBadge($row->grade_cd);
+                                                $gDot = ($gBadge['tone'] === 'a') ? 'is-a' : (($gBadge['tone'] === 'b') ? 'is-b' : 'is-c');
                                             @endphp
                                             <span class="pk-grade-pill">
                                                 <span class="pk-grade-dot {{ $gDot }}"></span>
-                                                <span>Grade {{ $row->grade_cd }}</span>
+                                                <span>{{ $gBadge['label'] }}</span>
                                             </span>
                                         @endif
                                     </div>
@@ -371,7 +390,7 @@
                                     @endif
                                 </td>
                                 <td class="col-right" style="position: relative;">
-                                    @php $rowMenuId = 'dropdown-pakai-item-' . $row->pakai_dtl_id; @endphp
+                                    @php $rowMenuId = 'dropdown-pakai-item-' . $row->pakaidtl_id; @endphp
                                     <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $rowMenuId }}')">
                                         <span>Aksi</span>
                                         <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -414,7 +433,7 @@
         @else
             {{-- VIEW 2: DAFTAR DOKUMEN PENGELUARAN (STANDAR PO PEMBELIAN) --}}
             <div class="pk-table-scroll">
-                <table>
+                <table class="pk-table-items">
                     <thead>
                         <tr>
                             <th class="col-center" style="width: 42px;">No</th>
@@ -470,12 +489,17 @@
                                 <td>
                                     @php
                                         $hdrPabrik = !empty($hdr->lokasi_pabrik) ? strtoupper($hdr->lokasi_pabrik) : (str_contains(strtoupper($hdr->pakai_no), 'BMB') ? 'BMB' : (str_contains(strtoupper($hdr->pakai_no), 'MFI') ? 'MFI' : null));
+                                        $hdrProdNo = $hdr->produksi?->produksi_no ?? $hdr->produksiTerkait?->produksi_no;
+                                        $hdrPackNo = $hdr->packaging?->pack_no;
                                     @endphp
                                     <div style="display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;">
                                         @if($hdrPabrik === 'BMB')
                                             <span class="pk-pill-tag is-pabrik" title="CV Bahtera Mandiri Bersama">BMB</span>
                                         @elseif($hdrPabrik === 'MFI')
                                             <span class="pk-pill-tag is-pabrik" title="PT Mirasa Food Industry">MFI</span>
+                                        @endif
+                                        @if(!empty($hdr->shift_cd))
+                                            <span class="pk-pill-tag is-shift">Shift {{ strtoupper($hdr->shift_cd) }}</span>
                                         @endif
                                         <span class="pk-pill-tag is-tujuan">
                                             {{ $hdr->tujuan_pemakaian }}
@@ -484,6 +508,12 @@
                                             <span class="pk-pill-tag" title="Gudang Tujuan Produksi: {{ $hdr->gudangTujuan->gudang_nm }}">
                                                 {{ $hdr->gudangTujuan->gudang_nm }}
                                             </span>
+                                        @endif
+                                        @if(!empty($hdrProdNo))
+                                            <span class="pk-pill-tag is-ticket" title="Tiket Produksi Terkait">{{ $hdrProdNo }}</span>
+                                        @endif
+                                        @if(!empty($hdrPackNo))
+                                            <span class="pk-pill-tag is-ticket" title="Tiket Packaging Terkait">{{ $hdrPackNo }}</span>
                                         @endif
                                     </div>
                                     @if(!empty($hdr->catatan_txt))
@@ -560,11 +590,7 @@
             </div>
         @endif
 
-        @if ($dataList->hasPages())
-            <div class="pk-pagination-container">
-                {{ $dataList->withQueryString()->links() }}
-            </div>
-        @endif
+        @include('gudang.pemakaian.partials.pagination-modern')
     </div>
 </div>
 

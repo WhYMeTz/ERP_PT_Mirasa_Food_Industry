@@ -1062,6 +1062,11 @@
                     <span>Pengemasan Jadi (FG)</span>
                     <span class="hp-utab-badge">{{ $fgKpi['total_batch'] }}</span>
                 </a>
+                <a href="{{ route('gudang.po.approval_center.hasil_produksi', array_merge($baseParams, ['tab' => 'rework'])) }}"
+                   class="hp-utab {{ $tab === 'rework' ? 'active' : '' }}">
+                    <span>Sortir Ulang (KW 2)</span>
+                    <span class="hp-utab-badge">{{ $reworkKpi['total_batch'] ?? 0 }}</span>
+                </a>
             </div>
         </div>
     </div>
@@ -1078,7 +1083,12 @@
                     {{ $fmtNum($wipKpi['total_output_kg']) }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Kg</span>
                 </div>
                 <div class="kpi-sub-text">
-                    <span>Input bahan: {{ $fmtNum($wipKpi['total_input_kg']) }} Kg</span>
+                    <span>
+                        Input bahan: {{ $fmtNum($wipKpi['total_input_kg']) }} Kg
+                        @if (($wipKpi['total_kw2_kg'] ?? 0) > 0)
+                            &bull; <strong style="color: #b45309;">KW 2: {{ $fmtNum($wipKpi['total_kw2_kg']) }} Kg</strong>
+                        @endif
+                    </span>
                 </div>
             </div>
 
@@ -1285,6 +1295,13 @@
                                 </td>
                                 <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; color: #0f172a;">
                                     {{ $fmtNum($r['output_kg']) }} Kg
+                                    @if (($r['kw2_kg'] ?? 0) > 0)
+                                        <div style="margin-top: 2px;">
+                                            <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">
+                                                KW 2: {{ $fmtNum($r['kw2_kg']) }} Kg
+                                            </span>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: #475569;">
                                     {{ $fmtNum($r['berko_kg']) }} Kg
@@ -1334,7 +1351,7 @@
                 </div>
             </div>
         </div>
-    @else
+    @elseif ($tab === 'fg')
         {{-- LAPIS 1: 4 KARTU KPI FG --}}
         <div class="hp-kpi-row">
             <div class="macos-kpi-card">
@@ -1527,7 +1544,12 @@
                                     <div style="font-size: 0.72rem; color: #64748b;">Batch: {{ $r['batch_no'] }}</div>
                                 </td>
                                 <td>
-                                    <div style="font-weight: 600; color: #0f172a;">{{ $r['barang_nm'] }}</div>
+                                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                        <span style="font-weight: 600; color: #0f172a;">{{ $r['barang_nm'] }}</span>
+                                        @if (!empty($r['is_kw2']))
+                                            <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">KW 2</span>
+                                        @endif
+                                    </div>
                                     <div style="font-size: 0.72rem; color: #64748b;">{{ $r['barang_cd'] }}</div>
                                 </td>
                                 <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; color: #0f172a;">
@@ -1581,23 +1603,273 @@
                 </div>
             </div>
         </div>
+    @else
+        {{-- TAB 3: SORTIR ULANG / REWORK (KW 2) - TERPISAH DARI KALKULASI RENDEMEN MASAK HARIAN --}}
+        <div class="hp-kpi-row">
+            <div class="macos-kpi-card">
+                <div class="kpi-top-row">
+                    <span class="kpi-label">Hasil Sortir KW 2</span>
+                    <span class="kpi-chip amber">Rework</span>
+                </div>
+                <div class="kpi-value-big" style="color: #0f172a;">
+                    {{ $fmtNum($reworkKpi['total_kw2_kg'] ?? 0) }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Kg</span>
+                </div>
+                <div class="kpi-sub-text">
+                    <span>Curah layak kemas hasil sortir ulang</span>
+                </div>
+            </div>
+
+            <div class="macos-kpi-card">
+                <div class="kpi-top-row">
+                    <span class="kpi-label">Total Dokumen Sortir</span>
+                    <span class="kpi-chip neutral">{{ $pabrik }}</span>
+                </div>
+                <div class="kpi-value-big" style="color: #0f172a;">
+                    {{ $reworkKpi['total_batch'] ?? 0 }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Dokumen</span>
+                </div>
+                <div class="kpi-sub-text">
+                    <span>Terpisah dari output masak singkong</span>
+                </div>
+            </div>
+
+            <div class="macos-kpi-card">
+                <div class="kpi-top-row">
+                    <span class="kpi-label">Susut / Waste Sortir</span>
+                    <span class="kpi-chip {{ ($reworkKpi['total_waste_kg'] ?? 0) > 0 ? 'red' : 'neutral' }}">Afkir Sortir</span>
+                </div>
+                <div class="kpi-value-big" style="color: {{ ($reworkKpi['total_waste_kg'] ?? 0) > 0 ? '#b91c1c' : '#0f172a' }};">
+                    {{ $fmtNum($reworkKpi['total_waste_kg'] ?? 0) }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">Kg</span>
+                </div>
+                <div class="kpi-sub-text">
+                    <span>Lengket, remahan, &amp; afkir sortir</span>
+                </div>
+            </div>
+
+            <div class="macos-kpi-card">
+                <div class="kpi-top-row">
+                    <span class="kpi-label">Verifikasi Gudang</span>
+                    <span class="kpi-chip green">Audit</span>
+                </div>
+                <div class="kpi-value-big" style="color: #0f172a;">
+                    {{ $reworkKpi['verified_count'] ?? 0 }}/{{ $reworkKpi['total_batch'] ?? 0 }}
+                </div>
+                <div class="kpi-sub-text">
+                    <span>Batch sortir diterima gudang WIP</span>
+                </div>
+            </div>
+        </div>
+
+        {{-- LAPIS 2: 2 GRAFIK SORTIR ULANG (KW 2) --}}
+        <div class="hp-charts-grid">
+            <div class="hp-chart-card">
+                @php
+                    $rwkTrendCount = count($reworkTrendChart['output'] ?? []);
+                    $rwkAvgDay = $rwkTrendCount > 0 ? array_sum($reworkTrendChart['output']) / $rwkTrendCount : 0;
+                    $rwkMaxVal = $rwkTrendCount > 0 ? max($reworkTrendChart['output']) : 0;
+                    $rwkMaxIdx = $rwkTrendCount > 0 ? array_search($rwkMaxVal, $reworkTrendChart['output'], true) : false;
+                    $rwkMaxLbl = ($rwkMaxIdx !== false && isset($reworkTrendChart['labels'][$rwkMaxIdx])) ? $reworkTrendChart['labels'][$rwkMaxIdx] : '-';
+                @endphp
+                <div class="hp-chart-head">
+                    <div>
+                        <div class="hp-chart-title">Tren Hasil Sortir KW 2 &amp; Susut (Kg) <span style="font-size: 0.7rem; font-weight: 600; color: #64748b; background: #f1f5f9; padding: 0.12rem 0.45rem; border-radius: 5px; margin-left: 0.35rem; vertical-align: middle;">{{ $reworkTrendChart['mode_badge'] ?? 'Harian' }}</span></div>
+                        <div class="hp-chart-sub">
+                            @if ($rwkTrendCount > 0)
+                                Rata-rata <strong>{{ $fmtNum($rwkAvgDay, 1) }} Kg/{{ $reworkTrendChart['unit_label'] ?? 'hari' }}</strong> ({{ $rwkTrendCount }} {{ $reworkTrendChart['unit_short'] ?? 'hari' }}) &bull; Tertinggi <strong>{{ $fmtNum($rwkMaxVal, 0) }} Kg</strong> ({{ $rwkMaxLbl }})
+                            @else
+                                Per tanggal sortir &bull; {{ $pabrik }}
+                            @endif
+                        </div>
+                    </div>
+                    @if ($rwkTrendCount > 0)
+                        <div class="hp-chart-switch" id="hpReworkTrendSwitch">
+                            <button type="button" class="hp-chart-sw-btn active" data-mode="ALL" onclick="setHpReworkTrendMode('ALL', this)">Semua</button>
+                            <button type="button" class="hp-chart-sw-btn" data-mode="KW2" onclick="setHpReworkTrendMode('KW2', this)">
+                                <span class="hp-sw-dot" style="background: #b8864b;"></span>KW 2
+                            </button>
+                            <button type="button" class="hp-chart-sw-btn" data-mode="WASTE" onclick="setHpReworkTrendMode('WASTE', this)">
+                                <span class="hp-sw-dot" style="background: #b91c1c;"></span>Susut
+                            </button>
+                        </div>
+                    @endif
+                </div>
+                @if ($rwkTrendCount > 0)
+                    <div class="hp-chart-canvas-wrap"><canvas id="hpChartTrend"></canvas></div>
+                @else
+                    <div class="hp-chart-empty">Belum ada data sortir ulang (KW 2) pada periode ini.</div>
+                @endif
+            </div>
+
+            <div class="hp-chart-card">
+                @php
+                    $rwkTotalItems = count($reworkProdChart['labels'] ?? []);
+                    $rwkMaxLegend = 6;
+                @endphp
+                <div class="hp-chart-head">
+                    <div>
+                        <div class="hp-chart-title">Komposisi Hasil Sortir (Kg)</div>
+                        <div class="hp-chart-sub">{{ $rwkTotalItems }} jenis hasil &amp; susut periode ini</div>
+                    </div>
+                    @if ($rwkTotalItems > 0)
+                        <button type="button" class="hp-card-link-btn" onclick="openHpBreakdownModal()">Lihat Semua ({{ $rwkTotalItems }})</button>
+                    @endif
+                </div>
+                @if ($rwkTotalItems > 0)
+                    @php
+                        $rwkSliceColors = ['#b8864b', '#2b5b84', '#b91c1c', '#64748b', '#6d6a94', '#4f7a65', '#8c6d5a', '#4b6584', '#7a8b99', '#94a3b8'];
+                        $rwkDonutTotal = array_sum($reworkProdChart['values']);
+                    @endphp
+                    <div class="hp-donut-layout">
+                        <div class="hp-donut-box">
+                            <canvas id="hpChartBreakdown"></canvas>
+                            <div class="hp-donut-center">
+                                <div class="hp-donut-center-val">{{ $fmtNum($rwkDonutTotal, 1) }}</div>
+                                <div class="hp-donut-center-lbl">Total Kg</div>
+                            </div>
+                        </div>
+                        <div class="hp-donut-legend">
+                            @foreach (array_slice($reworkProdChart['labels'], 0, $rwkMaxLegend) as $idx => $lbl)
+                                @php
+                                    $val = (float) ($reworkProdChart['values'][$idx] ?? 0);
+                                    $pct = $rwkDonutTotal > 0 ? round(($val / $rwkDonutTotal) * 100, 1) : 0;
+                                    $col = $rwkSliceColors[$idx % count($rwkSliceColors)];
+                                @endphp
+                                <div class="hp-donut-row" title="{{ $lbl }}">
+                                    <div class="hp-donut-name">
+                                        <span class="hp-donut-dot" style="background: {{ $col }};"></span>
+                                        <span>{{ $lbl }}</span>
+                                    </div>
+                                    <div class="hp-donut-val">
+                                        {{ $fmtNum($val, 1) }} Kg<span class="hp-donut-pct">({{ $fmtNum($pct, 1) }}%)</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @else
+                    <div class="hp-chart-empty">Belum ada data komposisi sortir ulang.</div>
+                @endif
+            </div>
+        </div>
+
+        <div class="macos-content-section">
+            <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
+                <div>
+                    <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Daftar Dokumen Sortir Ulang (KW 2)</div>
+                </div>
+                <div class="file-toolbar-right-actions">
+                    <div class="hp-top-search">
+                        <svg width="14" height="14" fill="none" stroke="#64748b" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                        <input type="text" id="hpSearchInput" placeholder="Cari dokumen RWK, produk, batch..." oninput="filterHpTable()">
+                    </div>
+                    <select id="hpVerifFilter" class="hp-select" onchange="filterHpTable()">
+                        <option value="ALL">Semua Status</option>
+                        <option value="TERVERIFIKASI">Terverifikasi</option>
+                        <option value="MENUNGGU">Menunggu Gudang</option>
+                        <option value="REVISI">Perlu Cek Ulang</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="file-table-container" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+                <table class="macos-file-table hp-table-clean">
+                    <thead>
+                        <tr>
+                            <th style="text-align: left;">Tanggal</th>
+                            <th style="text-align: left;">No. Dokumen &amp; Batch</th>
+                            <th style="text-align: left;">Produk Hasil Sortir (KW 2)</th>
+                            <th style="text-align: right;">Hasil Sortir KW 2</th>
+                            <th style="text-align: right;">Susut / Afkir Sortir</th>
+                            <th style="text-align: center;">Verifikasi</th>
+                            <th style="text-align: center;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hpTableBody">
+                        @forelse ($reworkRows as $r)
+                            @php
+                                $hay = strtolower($r['tgl_fmt'] . ' ' . $r['no'] . ' ' . $r['lini'] . ' ' . $r['varian_summary'] . ' ' . $r['batch_no']);
+                            @endphp
+                            <tr class="hp-data-row"
+                                data-lini="ALL"
+                                data-verif="{{ $r['verif_status'] }}"
+                                data-search="{{ $hay }}">
+                                <td style="white-space: nowrap;">
+                                    <div style="font-weight: 600; color: #0f172a;">{{ $r['tgl_fmt'] }}</div>
+                                    <div style="font-size: 0.72rem; color: #b45309; font-weight: 600;">Sortir Ulang</div>
+                                </td>
+                                <td style="white-space: nowrap;">
+                                    <a href="{{ $r['detail_url'] }}" class="hp-doc-link">{{ $r['no'] }}</a>
+                                    <div style="font-size: 0.72rem; color: #64748b;">Batch: {{ $r['batch_no'] }}</div>
+                                </td>
+                                <td>
+                                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                        <span style="font-weight: 600; color: #0f172a;">{{ $r['varian_summary'] ?: 'Curah Sortir KW 2' }}</span>
+                                        <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">KW 2</span>
+                                    </div>
+                                    <div style="font-size: 0.72rem; color: #64748b;">{{ $r['lini'] }}</div>
+                                </td>
+                                <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; color: #0f172a;">
+                                    {{ $fmtNum($r['output_kg']) }} Kg
+                                </td>
+                                <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: {{ ($r['waste_kg'] ?? 0) > 0 ? '#b91c1c' : '#64748b' }}; font-weight: 600;">
+                                    {{ $fmtNum($r['waste_kg'] ?? 0) }} Kg
+                                </td>
+                                <td style="text-align: center; white-space: nowrap;">
+                                    @if ($r['verif_status'] === 'TERVERIFIKASI')
+                                        <span class="hp-badge verified">Terverifikasi</span>
+                                    @elseif ($r['verif_status'] === 'REVISI')
+                                        <span class="hp-badge revisi">Perlu Cek Ulang</span>
+                                    @else
+                                        <span class="hp-badge waiting">Menunggu</span>
+                                    @endif
+                                </td>
+                                <td style="text-align: center; white-space: nowrap;">
+                                    <a href="{{ $r['detail_url'] }}" class="hp-btn-detail">Detail</a>
+                                </td>
+                            </tr>
+                        @empty
+                        @endforelse
+                        <tr id="hpEmptyRow" style="{{ $reworkRows->isNotEmpty() ? 'display: none;' : '' }}">
+                            <td colspan="7" style="text-align: center; padding: 1.75rem; color: #64748b;">
+                                Belum ada dokumen sortir ulang (KW 2) untuk {{ $pabrikLabel }} pada periode ini.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div id="hpPaginationBar" class="hp-pagination-bar" style="{{ $reworkRows->isEmpty() ? 'display: none;' : '' }}">
+                    <div class="hp-page-info">
+                        <span id="hpPageSummary">-</span>
+                        <label style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                            <span>Baris:</span>
+                            <select id="hpPageSize" class="hp-page-size" onchange="changeHpPageSize(this.value)">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="hpPageControls" class="hp-page-controls"></div>
+                </div>
+            </div>
+        </div>
     @endif
 
 </div>
 
 {{-- MODAL RINCIAN KOMPOSISI (TABEL STANDAR ERP / ODOO) --}}
 @php
-    $modalItems = $tab === 'wip' ? $wipLiniChart : $fgProdChart;
+    $modalItems = $tab === 'wip' ? $wipLiniChart : ($tab === 'rework' ? ($reworkProdChart ?? ['labels' => [], 'values' => []]) : $fgProdChart);
     $modalTotal = array_sum($modalItems['values']);
-    $modalUnit = $tab === 'wip' ? 'Kg' : 'Ktn';
-    $modalDec = $tab === 'wip' ? 2 : 0;
+    $modalUnit = in_array($tab, ['wip', 'rework'], true) ? 'Kg' : 'Ktn';
+    $modalDec = in_array($tab, ['wip', 'rework'], true) ? 2 : 0;
     $modalColors = ['#2b5b84', '#2e7d75', '#64748b', '#b8864b', '#6d6a94', '#4f7a65', '#8c6d5a', '#4b6584', '#7a8b99', '#94a3b8'];
 @endphp
 <div id="hpBreakdownModal" class="hp-bd-overlay" onclick="if(event.target === this) closeHpBreakdownModal()">
     <div class="hp-bd-dialog">
         <div class="hp-bd-head">
             <div>
-                <div class="hp-bd-title">{{ $tab === 'wip' ? 'Rincian Varian Output WIP' : 'Rincian Produk Jadi (FG)' }}</div>
+                <div class="hp-bd-title">{{ $tab === 'wip' ? 'Rincian Varian Output WIP' : ($tab === 'rework' ? 'Rincian Komposisi Sortir Ulang (KW 2)' : 'Rincian Produk Jadi (FG)') }}</div>
                 <div class="hp-bd-sub">{{ $pabrikLabel }} &bull; {{ $periodText }}</div>
             </div>
             <button type="button" class="hp-bd-close" onclick="closeHpBreakdownModal()" title="Tutup">&times;</button>
@@ -2131,6 +2403,144 @@
                                 backgroundColor: SLATE_PALETTE,
                                 borderColor: '#ffffff',
                                 borderWidth: wipVarian.labels.length > 10 ? 1 : 2,
+                                hoverOffset: 4,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '72%',
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: '#0f172a',
+                                    padding: 9,
+                                    cornerRadius: 8,
+                                    callbacks: {
+                                        label: (ctx) => ` ${ctx.label}: ${Number(ctx.raw).toLocaleString('id-ID')} Kg`
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            } else if (activeTab === 'rework') {
+                const rwkTrend = @json($reworkTrendChart);
+                const rwkProd = @json($reworkProdChart);
+                const RWK_PALETTE = ['#b8864b', '#2b5b84', '#b91c1c', '#64748b', '#6d6a94', '#4f7a65', '#8c6d5a', '#4b6584', '#7a8b99', '#94a3b8'];
+
+                if (trendCanvas && rwkTrend.labels.length) {
+                    const ctx = trendCanvas.getContext('2d');
+                    const rwkTrendChartObj = new Chart(ctx, {
+                        type: 'line',
+                        plugins: [hpPointLabelPlugin],
+                        data: {
+                            labels: rwkTrend.labels,
+                            datasets: [
+                                {
+                                    label: 'Hasil Sortir KW 2',
+                                    data: rwkTrend.output,
+                                    borderColor: '#b8864b',
+                                    backgroundColor: makeAreaGradient(ctx, '184, 134, 75'),
+                                    fill: true,
+                                    cubicInterpolationMode: 'monotone',
+                                    tension: 0.35,
+                                    borderWidth: 2.25,
+                                    pointRadius: 4,
+                                    pointHoverRadius: 6,
+                                    pointBackgroundColor: '#ffffff',
+                                    pointBorderColor: '#b8864b',
+                                    pointBorderWidth: 2,
+                                },
+                                {
+                                    label: 'Susut / Afkir Sortir',
+                                    data: rwkTrend.waste || [],
+                                    borderColor: '#b91c1c',
+                                    backgroundColor: makeAreaGradient(ctx, '185, 28, 28'),
+                                    fill: false,
+                                    cubicInterpolationMode: 'monotone',
+                                    tension: 0.35,
+                                    borderWidth: 1.9,
+                                    borderDash: [4, 4],
+                                    pointRadius: 3,
+                                    pointHoverRadius: 5,
+                                    pointBackgroundColor: '#ffffff',
+                                    pointBorderColor: '#b91c1c',
+                                    pointBorderWidth: 1.9,
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 750, easing: 'easeOutQuart' },
+                            layout: { padding: { top: 20, right: 10 } },
+                            interaction: { mode: 'index', intersect: false },
+                            onHover: (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+                            onClick: (e, els) => {
+                                if (els.length) drillToDateInTable(rwkTrend.dates_fmt[els[0].index]);
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: '#0f172a',
+                                    titleColor: '#ffffff',
+                                    bodyColor: '#e2e8f0',
+                                    footerColor: '#94a3b8',
+                                    padding: 12,
+                                    cornerRadius: 10,
+                                    displayColors: true,
+                                    callbacks: {
+                                        title: (items) => {
+                                            const idx = items[0]?.dataIndex;
+                                            if (idx === undefined) return '';
+                                            const b = rwkTrend.batches[idx] || 0;
+                                            return `${rwkTrend.dates_full[idx]} (${b} Dokumen)`;
+                                        },
+                                        label: (c) => ` ${c.dataset.label}: ${Number(c.raw).toLocaleString('id-ID', { maximumFractionDigits: 2 })} Kg`,
+                                        afterBody: (items) => {
+                                            const idx = items[0]?.dataIndex;
+                                            if (idx === undefined) return [];
+                                            return rwkTrend.docs[idx] ? [`Dokumen: ${rwkTrend.docs[idx]}`] : [];
+                                        },
+                                        footer: () => rwkTrend.granularity === 'DAY' ? 'Klik titik untuk saring tabel tanggal ini' : 'Klik titik untuk saring tabel bulan ini'
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 11 } } },
+                                y: {
+                                    beginAtZero: true,
+                                    grace: '12%',
+                                    grid: { color: '#f1f5f9' },
+                                    border: { display: false },
+                                    ticks: { font: { size: 11 }, maxTicksLimit: 5, callback: (v) => `${Number(v).toLocaleString('id-ID')} kg` }
+                                }
+                            }
+                        }
+                    });
+
+                    window.setHpReworkTrendMode = function (mode, btn) {
+                        document.querySelectorAll('#hpReworkTrendSwitch .hp-chart-sw-btn').forEach(b => b.classList.remove('active'));
+                        if (btn) btn.classList.add('active');
+                        rwkTrendChartObj.data.datasets[0].hidden = (mode === 'WASTE');
+                        rwkTrendChartObj.data.datasets[1].hidden = (mode === 'KW2');
+                        rwkTrendChartObj.data.datasets[1].fill = (mode === 'WASTE');
+                        rwkTrendChartObj.data.datasets[1].borderDash = (mode === 'WASTE') ? [] : [4, 4];
+                        rwkTrendChartObj.update();
+                    };
+                }
+
+                if (breakdownCanvas && rwkProd.labels.length) {
+                    new Chart(breakdownCanvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: rwkProd.labels,
+                            datasets: [{
+                                data: rwkProd.values,
+                                backgroundColor: RWK_PALETTE,
+                                borderColor: '#ffffff',
+                                borderWidth: rwkProd.labels.length > 10 ? 1 : 2,
                                 hoverOffset: 4,
                             }]
                         },

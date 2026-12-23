@@ -3,37 +3,45 @@
 @section('title', 'Kalkulasi & Lembar HPP Produksi (Tahap 3)')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-form.css') }}?v={{ file_exists(public_path('css/gudang/po/po-form.css')) ? filemtime(public_path('css/gudang/po/po-form.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-create.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-create.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/hpp/hpp-modal.css') }}?v={{ filemtime(public_path('css/produksi/hpp/hpp-modal.css')) }}">
 @endpush
 
 @section('content')
 <div class="hpp-container">
-    {{-- Breadcrumb & Header Navigasi (Identik dengan Formulir Hasil Produksi & Pengemasan) --}}
+    {{-- BREADCRUMB STANDAR ERP --}}
+    <nav class="po-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.rekap') }}">Produksi &amp; HPP</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ route('produksi.rekap') }}">Rekap HPP Produksi</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Kalkulasi HPP</span>
+    </nav>
+
+    {{-- PAGE HEADER --}}
     <div style="margin-bottom: 1.25rem;">
-        <a href="{{ route('produksi.rekap') }}" 
-           style="color: #64748b; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.35rem; font-weight: 600; transition: color 0.15s ease;"
-           onmouseover="this.style.color='#0f172a'"
-           onmouseout="this.style.color='#64748b'"
-           title="Kembali ke Buku Rekapitulasi HPP">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Kembali ke Buku Rekap HPP
-        </a>
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-            <div>
-                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-                    <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
-                        Kalkulasi &amp; Penetapan Lembar HPP Produksi
-                    </h1>
-                    <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
-                        <span class="erp-draft-dot" aria-hidden="true"></span>
-                        <span>Draft Tersimpan</span>
-                    </span>
-                </div>
-                <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
-                    Penetapan nilai rupiah bahan baku, utilitas energi gas CNG (kurs JISDOR BI), biaya tenaga kerja, dan alokasi HPP per jenis produk WIP.
-                </p>
-            </div>
+        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+            <a href="{{ route('produksi.rekap') }}"
+               class="po-back-link"
+               aria-label="Kembali ke Buku Rekap HPP"
+               title="Kembali ke Buku Rekap HPP">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+            <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">
+                Kalkulasi &amp; Penetapan Lembar HPP Produksi
+            </h1>
+            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 9999px;">
+                Olahan Dapur (WIP)
+            </span>
+            <span id="erpDraftBadge" class="erp-draft-badge" style="display: none;" title="Perubahan formulir tersimpan sementara di browser">
+                <span class="erp-draft-dot" aria-hidden="true"></span>
+                <span>Draft Tersimpan</span>
+            </span>
         </div>
+        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0; margin-left: 2.65rem;">
+            Penetapan nilai rupiah bahan baku, utilitas energi gas CNG (kurs JISDOR BI), biaya tenaga kerja, dan alokasi HPP per jenis produk WIP.
+        </p>
     </div>
 
     @include('penjualan.partials.auto-draft-banner', [
@@ -54,7 +62,7 @@
         </div>
     @endif
 
-    <form id="formHppProduksi" action="{{ route('produksi.hpp.store') }}" method="POST">
+    <form id="formHppProduksi" action="{{ route('produksi.hpp.store') }}" method="POST" novalidate>
         @csrf
 
         {{-- CARD 1: DOKUMEN SPK & RINCIAN BAHAN BAKU GUDANG (BPPB) --}}
@@ -69,14 +77,22 @@
             <div class="hpp-card-body">
                 <div class="form-group-hpp">
                     <label for="produksi_id" class="hpp-label">Pilih Dokumen Hasil Produksi <span class="required">*</span></label>
+                    @php
+                        $activeSelId = (string) old('produksi_id', $selectedProduksiId);
+                    @endphp
                     <select name="produksi_id" id="produksi_id" class="hpp-select" required onchange="onProduksiSelectChange(this.value)">
                         <option value="">-- Pilih Dokumen Hasil Produksi --</option>
                         @forelse($harianList ?? [] as $h)
+                            @php
+                                $docIdsStrList = array_map('strval', $h->doc_ids ?? [$h->primary_id]);
+                                $isOptionSelected = $activeSelId !== '' && in_array($activeSelId, $docIdsStrList, true);
+                            @endphp
                             <option value="{{ $h->primary_id }}" 
+                                    data-doc-ids="{{ implode(',', $docIdsStrList) }}"
                                     data-tgl="{{ $h->tanggal_fmt }}"
                                     data-count="{{ $h->docs_count }}"
                                     data-summary="{{ $h->pabrik_summary }}"
-                                    {{ (string) $h->primary_id === (string) old('produksi_id', $selectedProduksiId) ? 'selected' : '' }}>
+                                    {{ $isOptionSelected ? 'selected' : '' }}>
                                 {{ $h->label }}
                             </option>
                         @empty
@@ -140,47 +156,7 @@
                         </div>
                     </div>
 
-                    {{-- SWITCHER DOKUMEN LAIN PADA TANGGAL YANG SAMA (JIKA ADA LEBIH DARI 1 DOKUMEN) --}}
-                    <div id="sameDayNoticeBox" style="display: none; margin-top: 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.65rem 0.85rem;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem;">
-                            <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                <svg width="14" height="14" fill="none" stroke="#64748b" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                <strong id="sameDayTitle" style="font-size: 0.8rem; color: #334155;">Dokumen Produksi Lain pada Tanggal Ini:</strong>
-                            </div>
-                            <span id="sameDaySummaryBadge" style="font-size: 0.7rem; font-weight: 600; background: #ffffff; color: #475569; padding: 1px 7px; border-radius: 4px; border: 1px solid #cbd5e1;"></span>
-                        </div>
-                        <div id="sameDayListContainer" style="display: flex; flex-direction: column; gap: 0.35rem;">
-                            {{-- Diisi secara dinamis via JS loadProduksiData / renderSameDayNotice --}}
-                        </div>
-                    </div>
-
-                    {{-- TABEL RINCIAN SUMBER DOKUMEN FISIK YANG DIGABUNG (HANYA MUNCUL JIKA ADA 2+ DOKUMEN DIKONSOLIDASIKAN) --}}
-                    <div id="spkDokumenTableWrap" style="display: none; margin-top: 0.85rem;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem;">
-                            <span style="font-size: 0.8rem; font-weight: 700; color: #1e293b;">Rincian Dokumen yang Dikonsolidasikan:</span>
-                            <span id="badgeDokumenCount" style="font-size: 0.7rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; border: 1px solid #bfdbfe;"></span>
-                        </div>
-                        <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
-                            <table class="table-pemakaian" style="width: 100%; font-size: 0.775rem;">
-                                <thead>
-                                    <tr style="background: #f8fafc;">
-                                        <th style="padding: 0.5rem 0.6rem; text-align: left;">No. Dokumen SPK</th>
-                                        <th style="padding: 0.5rem 0.6rem; text-align: center;">Lokasi Pabrik</th>
-                                        <th style="padding: 0.5rem 0.6rem; text-align: left;">Dokumen BPPB</th>
-                                        <th style="padding: 0.5rem 0.6rem; text-align: right;">Bahan Baku (BPPB)</th>
-                                        <th style="padding: 0.5rem 0.6rem; text-align: right;">Hasil Keripik (WIP)</th>
-                                        <th style="padding: 0.5rem 0.6rem; text-align: center;">Proporsi Gas</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="spkDokumenTableBody">
-                                </tbody>
-                                <tfoot id="spkDokumenTableFoot" style="background: #f1f5f9; font-weight: 800;">
-                                </tfoot>
-                            </table>
-                        </div>
-                    </div>
-
-                    @if(empty($harianList) && $produksiList->isEmpty())
+                    @if($produksiList->isEmpty())
                         <div class="spk-empty-alert">
                             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             <span>Seluruh dokumen produksi fisik telah memiliki penetapan HPP. Untuk meninjau atau mencetak lembar HPP yang sudah tersimpan, silakan buka <a href="{{ route('produksi.rekap') }}" class="alert-link">Buku Rekap HPP</a>.</span>
@@ -208,66 +184,76 @@
                     <span>Silakan pilih nomor SPK produksi fisik pada pilihan di atas untuk memuat data bahan dan rincian hasil olahan.</span>
                 </div>
 
-                <div class="card-inner-divider" style="margin: 1.35rem 0; border-top: 1.5px dashed #e2e8f0;"></div>
-
-                {{-- CARD RINCIAN PEMAKAIAN BAHAN BPPB (IDENTIK DENGAN HALAMAN HASIL PRODUKSI) --}}
-                <div style="border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03); margin-top: 0.5rem;">
-                    {{-- HEADER RINGKASAN BPPB --}}
-                    <div style="background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 0.65rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                            <strong style="color: #0f172a; font-size: 0.85rem;">Rincian Barang Keluar dari Gudang (BPPB)</strong>
-                            <span id="badgeJumlahItemBppb" style="font-size: 0.725rem; font-weight: 700; background: #e2e8f0; color: #334155; padding: 0.15rem 0.45rem; border-radius: 4px;">0 Item</span>
-                            <span id="bppbMetaDocHpp" style="font-size: 0.75rem; color: #64748b; font-weight: 500;">
-                                <span id="lblBppbNo" style="display:none;">-</span>
+                {{-- RINGKASAN BERSIH BIAYA BAHAN BPPB + RINCIAN ITEM OPSIONAL --}}
+                <div style="border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; overflow: hidden; margin-top: 1rem;">
+                    <div style="padding: 0.9rem 1.15rem; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <strong style="color: #0f172a; font-size: 0.9rem;">Biaya Bahan Baku &amp; Kemasan (BPPB <span id="lblBppbNo" class="font-mono">-</span>)</strong>
+                                <span id="badgeJumlahItemBppb" style="font-size: 0.72rem; font-weight: 700; background: #e2e8f0; color: #334155; padding: 1px 7px; border-radius: 4px;">0 Item</span>
+                            </div>
+                            <div id="bppbMetaDocHpp" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">
                                 <span id="lblBppbTgl" style="display:none;">-</span>
                                 <span id="lblBppbGudang" style="display:none;">-</span>
-                            </span>
+                            </div>
+                            <div id="bppbSharedNoteLine" style="display: none; font-size: 0.75rem; color: #0369a1; margin-top: 4px; font-weight: 500;"></div>
                         </div>
 
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <span style="font-size: 0.75rem; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.55rem; border-radius: 4px; font-weight: 600;">
-                                Sesuai Dokumen Gudang (Read-Only)
-                            </span>
-                            <span id="badgeTotalBahanNilaiHpp" style="font-size: 0.75rem; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.6rem; border-radius: 4px;">
-                                <span id="lblBppbTotal">Total: Rp 0</span>
-                            </span>
+                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <div style="text-align: right;">
+                                <div style="font-size: 0.675rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">Biaya Bahan SPK Ini</div>
+                                <div id="dispSumTotalBahan" style="font-size: 1.15rem; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; line-height: 1.2;">Rp 0</div>
+                                <span id="lblBppbTotal" style="display:none;">Rp 0</span>
+                                <span id="badgeTotalBahanNilaiHpp" style="display:none;">Total: Rp 0</span>
+                            </div>
+                            <button type="button" id="btnToggleBppbTable" onclick="toggleBppbDetailTable()" style="padding: 0.45rem 0.85rem; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.775rem; font-weight: 700; color: #0f172a; cursor: pointer; white-space: nowrap;">
+                                Lihat Rincian Item
+                            </button>
                         </div>
                     </div>
 
-                    {{-- TABEL RINCIAN BAHAN DENGAN FIXED LAYOUT & STANDAR ENTERPRISE ERP --}}
-                    <div style="overflow-x: auto;">
-                        <table class="table-pemakaian" style="width: 100%; border-collapse: collapse; font-size: 0.875rem; table-layout: fixed;" id="tableBppbHpp">
+                    {{-- TABEL RINCIAN ITEM BPPB (BISA DIBUKA-TUTUP) --}}
+                    <div id="bppbDetailCollapse" style="display: none; border-top: 1px solid #cbd5e1; overflow-x: auto;">
+                        <table class="table-pemakaian" style="width: 100%; border-collapse: collapse; font-size: 0.85rem; table-layout: fixed;" id="tableBppbHpp">
                             <thead>
-                                <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1; color: #334155; font-weight: 700; font-size: 0.825rem; text-transform: uppercase; letter-spacing: 0.03em;">
-                                    <th style="padding: 0.75rem 0.5rem; width: 4%; text-align: center; vertical-align: middle;">No</th>
-                                    <th style="padding: 0.75rem 0.5rem; width: 15%; text-align: center; vertical-align: middle;">Kategori</th>
-                                    <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Kode Barang</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 21%; text-align: left; vertical-align: middle;">Nama Bahan Baku</th>
-                                    <th style="padding: 0.75rem 0.5rem; width: 11%; text-align: center; vertical-align: middle;">Batch Gudang</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 14%; text-align: right; vertical-align: middle; white-space: nowrap;">Qty Keluar</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 11%; text-align: right; vertical-align: middle; white-space: nowrap;">Harga Satuan</th>
-                                    <th style="padding: 0.75rem 0.85rem; width: 13%; text-align: right; vertical-align: middle; white-space: nowrap;">Subtotal Nilai</th>
+                                <tr style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1; color: #334155; font-weight: 700; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.03em;">
+                                    <th style="padding: 0.65rem 0.5rem; width: 4%; text-align: center;">No</th>
+                                    <th style="padding: 0.65rem 0.5rem; width: 15%; text-align: center;">Kategori</th>
+                                    <th style="padding: 0.65rem 0.5rem; width: 11%; text-align: center;">Kode</th>
+                                    <th style="padding: 0.65rem 0.85rem; width: 21%; text-align: left;">Nama Bahan</th>
+                                    <th style="padding: 0.65rem 0.5rem; width: 11%; text-align: center;">Batch Gudang</th>
+                                    <th style="padding: 0.65rem 0.85rem; width: 14%; text-align: right;">Qty BPPB</th>
+                                    <th style="padding: 0.65rem 0.85rem; width: 11%; text-align: right;">Harga Satuan</th>
+                                    <th style="padding: 0.65rem 0.85rem; width: 13%; text-align: right;">Subtotal BPPB</th>
                                 </tr>
                             </thead>
                             <tbody id="pemakaianTableBody">
                                 <tr>
-                                    <td colspan="8" style="padding: 1.5rem 1rem; text-align: center; vertical-align: middle; color: #94a3b8; font-style: italic; font-size: 0.875rem;">
-                                        Pilih dokumen produksi fisik pada Card 1 untuk menarik rincian barang dari dokumen pengeluaran gudang (BPPB).
+                                    <td colspan="8" style="padding: 1.25rem 1rem; text-align: center; color: #94a3b8; font-style: italic; font-size: 0.85rem;">
+                                        Pilih SPK pada langkah di atas untuk memuat rincian bahan BPPB.
                                     </td>
                                 </tr>
                             </tbody>
                             <tfoot id="pemakaianTableFoot" style="display: none;">
                                 <tr>
-                                    <td colspan="5" style="padding: 0.85rem 1rem; text-align: right; vertical-align: middle; color: #1e293b; font-size: 0.875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
-                                        Total Akumulasi Bahan Terpakai:
+                                    <td colspan="5" style="padding: 0.7rem 1rem; text-align: right; color: #1e293b; font-size: 0.8rem; font-weight: 700; background: #f8fafc; border-top: 1px solid #cbd5e1;">
+                                        Total Dokumen BPPB Gudang:
                                     </td>
-                                    <td id="tfootTotalBppbQty" style="padding: 0.85rem 0.85rem; text-align: right; vertical-align: middle; color: #0f172a; font-size: 0.925rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                                    <td id="tfootTotalBppbQty" style="padding: 0.7rem 0.85rem; text-align: right; color: #0f172a; font-size: 0.85rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 1px solid #cbd5e1;">
                                         0,00 KG
                                     </td>
-                                    <td style="padding: 0.85rem 0.5rem; text-align: center; vertical-align: middle; color: #64748b; font-size: 0.85rem; font-weight: 600; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
-                                        Estimasi
+                                    <td style="padding: 0.7rem 0.5rem; text-align: center; color: #64748b; font-size: 0.76rem; font-weight: 600; background: #f8fafc; border-top: 1px solid #cbd5e1;">
+                                        100% BPPB
                                     </td>
-                                    <td id="lblSubtotalPemakaian" style="padding: 0.85rem 0.85rem; text-align: right; vertical-align: middle; color: #0f172a; font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                                    <td id="lblSubtotalPemakaian" style="padding: 0.7rem 0.85rem; text-align: right; color: #0f172a; font-size: 0.875rem; font-weight: 800; font-variant-numeric: tabular-nums; background: #f8fafc; border-top: 1px solid #cbd5e1;">
+                                        Rp 0
+                                    </td>
+                                </tr>
+                                <tr id="tfootBppbSharedRow" style="display: none; background: #f0f9ff;">
+                                    <td colspan="7" style="padding: 0.7rem 1rem; text-align: right; color: #0369a1; font-size: 0.8rem; font-weight: 700; border-top: 1px solid #bae6fd;">
+                                        <span id="lblSharedBppbDesc">Porsi Biaya Bahan SPK Ini:</span>
+                                    </td>
+                                    <td id="lblSharedBppbVal" style="padding: 0.7rem 0.85rem; text-align: right; color: #0369a1; font-size: 0.925rem; font-weight: 900; font-variant-numeric: tabular-nums; border-top: 1px solid #bae6fd;">
                                         Rp 0
                                     </td>
                                 </tr>
@@ -286,27 +272,6 @@
                 <input type="hidden" name="lakban_besar_nilai" id="lakban_besar_nilai" value="0">
                 <input type="hidden" name="lakban_kecil_nilai" id="lakban_kecil_nilai" value="0">
                 <input type="hidden" name="tali_rafia_nilai" id="tali_rafia_nilai" value="0">
-
-                {{-- REKAPITULASI RINGKAS TOTAL BIAYA BAHAN (READ-ONLY BREAKDOWN) --}}
-                <div class="bppb-summary-breakdown">
-                    <div class="bppb-breakdown-card">
-                        <div class="bppb-breakdown-lbl">1. Bahan Baku Utama (BBL)</div>
-                        <div class="bppb-breakdown-val" id="dispSumBahanUtama">Rp 0</div>
-                        <small class="bppb-breakdown-hint" id="hintSumBahanUtama">Singkong, Minyak Goreng, Bumbu Tabur</small>
-                    </div>
-
-                    <div class="bppb-breakdown-card">
-                        <div class="bppb-breakdown-lbl">2. Kemasan Penunjang</div>
-                        <div class="bppb-breakdown-val" id="dispSumKemasan">Rp 0</div>
-                        <small class="bppb-breakdown-hint">Karton, Plastik HD, Lakban, Tali Rafia</small>
-                    </div>
-
-                    <div class="bppb-breakdown-card bppb-breakdown-total">
-                        <div class="bppb-breakdown-lbl">Total Biaya Bahan Baku &amp; Kemasan</div>
-                        <div class="bppb-breakdown-val" id="dispSumTotalBahan">Rp 0</div>
-                        <span class="bppb-breakdown-status" id="dispSumBppbStatus">✓ Sesuai BPPB Gudang</span>
-                    </div>
-                </div>
             </div>
         </div>
 
@@ -400,6 +365,25 @@
                                 <span class="banner-val-currency">Rp</span>
                                 <span class="banner-val-amount" id="disp_cng_nilai">0</span>
                                 <input type="hidden" name="cng_nilai" id="cng_nilai" value="0">
+                            </div>
+                        </div>
+
+                        <div id="cngDailyShareHelper" style="display: none; margin-top: 0.75rem; padding: 0.75rem 0.9rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; flex-direction: column; gap: 0.55rem;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                                <strong style="font-size: 0.775rem; color: #0f172a;">Pembagi Meteran Gas Harian <span style="font-weight: 500; color: #64748b;">(Opsional)</span></strong>
+                                <span id="cngSharePctBadge" style="font-size: 0.7rem; font-weight: 700; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 9999px;">Porsi WIP: 100%</span>
+                            </div>
+                            <div id="cngDailyShareText" style="font-size: 0.74rem; color: #475569; line-height: 1.4;">-</div>
+                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                <input type="number" step="any" min="0" id="cngDailyTotalInput" oninput="previewDailyGasShare()" placeholder="Total meteran harian..." style="flex: 1; min-width: 120px; height: 32px; padding: 0.25rem 0.6rem; font-size: 0.8rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; color: #0f172a;">
+                                <select id="cngDailyUnitSelect" onchange="previewDailyGasShare()" style="height: 32px; padding: 0.25rem 0.5rem; font-size: 0.76rem; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; color: #0f172a;">
+                                    <option value="nm3">Nm&sup3;</option>
+                                    <option value="mmbtu">MMBTU</option>
+                                </select>
+                                <span id="cngDailySharePreview" style="font-size: 0.74rem; color: #334155; font-weight: 600; white-space: nowrap;">&rarr; Porsi: <strong>0</strong></span>
+                                <button type="button" onclick="applyDailyGasShare()" style="height: 32px; padding: 0 0.75rem; font-size: 0.75rem; font-weight: 700; background: #0f172a; color: #ffffff; border: 1px solid #0f172a; border-radius: 6px; cursor: pointer; white-space: nowrap;">
+                                    Terapkan
+                                </button>
                             </div>
                         </div>
 
@@ -508,7 +492,7 @@
                 </div>
             </div>
             <div class="hpp-card-body">
-                {{-- KPI SUMMARY BOXES --}}
+                {{-- KPI SUMMARY BOXES (STANDAR KARTU ERP MODUL PRODUKSI) --}}
                 <div class="hpp-stat-summary-grid">
                     <div class="hpp-stat-box">
                         <span class="stat-label">Total Biaya Bahan</span>
@@ -519,7 +503,7 @@
                     <div class="hpp-stat-box">
                         <span class="stat-label">Total Energi Gas CNG</span>
                         <span class="stat-value" id="statCngNilai">Rp 0</span>
-                        <span class="stat-meta" id="statCngMeta">0 MMBTU (JISDOR)</span>
+                        <span class="stat-meta" id="statCngMeta">0 MMBTU (JISDOR BI)</span>
                     </div>
 
                     <div class="hpp-stat-box">
@@ -529,15 +513,15 @@
                     </div>
 
                     <div class="hpp-stat-box">
-                        <span class="stat-label">TOTAL BIAYA MANUFAKTUR</span>
+                        <span class="stat-label">TOTAL BIAYA PRODUKSI</span>
                         <span class="stat-value" id="statTotalBiaya">Rp 0</span>
-                        <span class="stat-meta">Akumulasi Seluruh Biaya Shift</span>
+                        <span class="stat-meta">Akumulasi Biaya SPK Ini</span>
                     </div>
 
                     <div class="hpp-stat-box">
                         <span class="stat-label">TOTAL OUTPUT WIP (KG)</span>
-                        <span class="stat-value" id="statTotalWipKg">0.00 kg</span>
-                        <span class="stat-meta" id="statRendemenMeta">Rendemen: 0.00%</span>
+                        <span class="stat-value" id="statTotalWipKg">0,00 kg</span>
+                        <span class="stat-meta" id="statRendemenMeta">Rendemen: 0,00%</span>
                     </div>
 
                     <div class="hpp-stat-box">
@@ -571,7 +555,7 @@
                                 Rasio HPP Produk Utama =
                             </span>
                             <input type="number" step="0.1" min="1" id="factorMultiplier" value="2.5" class="input-factor" title="Faktor rasio pengali HPP produk utama terhadap produk sampingan">
-                            <span class="multiplier-formula-lbl">× dari harga</span>
+                            <span class="multiplier-formula-lbl">&times; dari harga</span>
                             <select id="targetMultiplierRow" class="select-target-baris" title="Pilih baris produk pembanding (acuan rasio)">
                                 <option value="all_kw2">Semua KW 2 (Berko &amp; Remahan Sekaligus)</option>
                                 <option value="berko_only">Hanya KS BERKO</option>
@@ -637,7 +621,7 @@
                         <a href="{{ route('produksi.rekap') }}" class="btn-cancel-hpp">Batal</a>
                         <button type="submit" class="btn-save-hpp" id="btnSubmitHpp">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            <span>Simpan &amp; Tetapkan Lembar HPP Produksi</span>
+                            <span>Simpan &amp; Selesai</span>
                         </button>
                     </div>
                 </div>
@@ -652,19 +636,19 @@
                 <svg class="hpp-gyro-svg" viewBox="0 0 40 40">
                     <defs>
                         <linearGradient id="hppGyroGradForm" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#059669" stop-opacity="1" />
-                            <stop offset="60%" stop-color="#10b981" stop-opacity="0.8" />
-                            <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+                            <stop offset="0%" stop-color="#0f172a" stop-opacity="1" />
+                            <stop offset="60%" stop-color="#475569" stop-opacity="0.8" />
+                            <stop offset="100%" stop-color="#94a3b8" stop-opacity="0" />
                         </linearGradient>
                         <linearGradient id="hppInnerGradForm" x1="100%" y1="100%" x2="0%" y2="0%">
-                            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.9" />
-                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.1" />
+                            <stop offset="0%" stop-color="#334155" stop-opacity="0.9" />
+                            <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.1" />
                         </linearGradient>
                     </defs>
                     <circle cx="20" cy="20" r="16" fill="none" stroke="#f1f5f9" stroke-width="2.5" />
                     <circle class="hpp-gyro-outer" cx="20" cy="20" r="16" fill="none" stroke="url(#hppGyroGradForm)" stroke-width="2.75" stroke-linecap="round" />
                     <circle class="hpp-gyro-inner" cx="20" cy="20" r="10.5" fill="none" stroke="url(#hppInnerGradForm)" stroke-width="2.25" stroke-linecap="round" />
-                    <circle class="hpp-gyro-core" cx="20" cy="20" r="3" fill="#059669" />
+                    <circle class="hpp-gyro-core" cx="20" cy="20" r="3" fill="#0f172a" />
                 </svg>
             </div>
             <span class="hpp-modern-label">
@@ -675,6 +659,7 @@
 </div>
 
 @include('produksi.hpp.partials.modal-edit-tarif-cng')
+@include('produksi.hpp.partials.modal-confirm-jurnal')
 @endsection
 
 @push('scripts')
@@ -688,8 +673,11 @@
             selectedProduksiTgl: "{{ $prodDateStr ?? '' }}",
             defaultCngTarifUsd: {{ $defaultCngTarifUsd }},
             defaultCngKursJisdor: {{ $defaultCngKursJisdor }},
-            defaultCngTarif: {{ $defaultCngTarif }}
+            defaultCngTarif: {{ $defaultCngTarif }},
+            jurnalCoaMap: @json($jurnalCoaMap ?? []),
+            jurnalTemplateKet: @json($jurnalTemplateKet ?? 'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]')
         };
+        window.hppJurnalCoaMap = window.appConfig.jurnalCoaMap;
     </script>
     <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ filemtime(public_path('js/penjualan/auto-draft-helper.js')) }}"></script>
     <script src="{{ asset('js/produksi/hpp/hpp-create.js') }}?v={{ filemtime(public_path('js/produksi/hpp/hpp-create.js')) }}"></script>

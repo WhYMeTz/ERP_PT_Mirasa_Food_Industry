@@ -399,6 +399,7 @@ class AdjustmentService
                 'mst_barang.barang_cd',
                 'mst_barang.barang_nm',
                 'mst_barang.harga_beli_standar',
+                'mst_barang.is_graded',
                 'mst_jenis_barang.jenis_barang_cd as jenis_cd',
                 'mst_jenis_barang.jenis_barang_nm as jenis_nm',
                 'mst_satuan.satuan_nm',
@@ -411,7 +412,7 @@ class AdjustmentService
             ]);
 
         return $rows->map(function ($row) {
-            $hasGrade = MstBarang::checkHasGrade($row->barang_nm, $row->barang_cd);
+            $hasGrade = (bool) ($row->is_graded ?? false) || strtoupper((string) ($row->jenis_cd ?? '')) === 'WIP';
             $defaultGrade = $hasGrade ? 'A' : 'NON-GRADE';
             $hargaSatuan = (float) $row->harga_satuan > 0
                 ? (float) $row->harga_satuan
@@ -455,9 +456,9 @@ class AdjustmentService
             $gudang = MstGudang::findOrFail($gudangId);
             $this->validateGudangItems($gudang, $items);
 
-            // Generate Nomor Dokumen Resmi: {seq:3}/ADJ/MFI/{mm}/{yy}
+            // Generate Nomor Dokumen Resmi: {seq:3}/ADJ/{ENT}/{mm}/{yy}
             do {
-                $adjNo = $this->codeGenerator->generateAdjustmentNo($adjTgl);
+                $adjNo = $this->codeGenerator->generateAdjustmentNo($adjTgl, null, $gudang);
                 $exists = DatAdjustmentHdr::where('adj_no', $adjNo)->lockForUpdate()->exists();
             } while ($exists);
 
@@ -773,7 +774,8 @@ class AdjustmentService
                         qty: $qtyToDeduct,
                         dokumenNo: $adjNo,
                         keterangan: $ket,
-                        gradeCd: $gradeCd
+                        gradeCd: $gradeCd,
+                        validateBatchStatus: false
                     );
                 } else {
                     $this->stokService->deductStockFifo(
@@ -897,7 +899,8 @@ class AdjustmentService
                         qty: $selisihQty,
                         dokumenNo: $dokVoid,
                         keterangan: "Pembatalan Adjustment Masuk {$header->adj_no}: " . ($reason ?? 'Batal Opname'),
-                        gradeCd: $defaultGrade
+                        gradeCd: $defaultGrade,
+                        validateBatchStatus: false
                     );
                 } elseif ($selisihQty < 0) {
                     // Waktu itu defisit (kurangi stok), sekarang kembalikan stok

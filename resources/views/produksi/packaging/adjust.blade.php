@@ -3,6 +3,7 @@
 @section('title', 'Adjustment HPP - ' . $header->pack_no)
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-adjust.css') }}?v={{ filemtime(public_path('css/produksi/produksi-adjust.css')) }}">
 @endpush
 
@@ -16,21 +17,35 @@
 @endphp
 
 <div class="adjust-container">
-    {{-- 1. BREADCRUMBS & TOP HEADER --}}
-    <div class="adjust-header">
+    {{-- 1. BREADCRUMB & TOP HEADER (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.packaging.rekap') }}">Rekap HPP Pengemasan</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ route('produksi.packaging.show-hpp', $header->pack_id) }}">{{ $header->pack_no }}</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">Adjustment HPP</span>
+    </nav>
+
+    <div class="prd-header-bar">
         <div>
-            <a href="{{ route('produksi.packaging.show-hpp', $header->pack_id) }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Lembar HPP Pengemasan</span>
-            </a>
-            <div class="adjust-title-wrap">
-                <h1 class="adjust-title">Adjustment HPP</h1>
-                <span class="badge" style="background: #f1f5f9; color: #0f172a; font-weight: 700; border: 1px solid #cbd5e1;">{{ $header->pack_no }}</span>
-                <span class="badge-version">v{{ $header->version_no ?? 1 }}</span>
+            <div class="prd-header-title">
+                <a href="{{ route('produksi.packaging.rekap') }}"
+                   class="prd-back-link"
+                   aria-label="Kembali ke Rekap HPP Pengemasan"
+                   title="Kembali ke Rekap HPP Pengemasan">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1>Adjustment HPP</h1>
+                <div class="prd-header-pills">
+                    <span class="prd-pill prd-pill-neutral" style="font-family: monospace;">{{ $header->pack_no }}</span>
+                    <span class="prd-pill prd-pill-neutral">v{{ $header->version_no ?? 1 }}</span>
+                </div>
             </div>
         </div>
         <div class="adjust-header-actions">
-            <button type="button" onclick="resetAllAdjFields()" class="btn-cancel-doc" title="Reset seluruh nilai input ke kondisi awal dokumen">
+            <button type="button" onclick="resetAllAdjFields()" class="prd-btn-outline" title="Reset seluruh nilai input ke kondisi awal dokumen">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>Reset Nilai ke Awal</span>
             </button>
@@ -246,15 +261,18 @@
                                 <div class="adj-item-title">
                                     {{ $kem->barang?->barang_nm ?? 'Material Kemasan' }}
                                     @php
-                                        $bCdA = strtoupper($kem->barang?->barang_cd ?? '');
                                         $bNmA = strtoupper($kem->barang?->barang_nm ?? '');
+                                        $isSirkularIfmA = ($kem->barang?->isKartonBaru() || $kem->barang?->isKartonBekas())
+                                            || (str_contains($bNmA, 'IFM') && str_contains($bNmA, 'KARTON'));
+                                        $isRejectManualA = ($kem->barang?->isKartonRusak())
+                                            || str_contains($bNmA, 'REJECT') || str_contains($bNmA, 'MANUAL');
                                     @endphp
-                                    @if($bCdA === 'KIF00G-BP1' || $bCdA === 'KIF00G-PUT' || (str_contains($bNmA, 'IFM') && str_contains($bNmA, 'KARTON')))
-                                        <span style="font-size: 0.685rem; font-weight: 700; color: #0284c7; background: #f0f9ff; border: 1px solid #bae6fd; padding: 1px 5px; border-radius: 4px; margin-left: 4px;">
+                                    @if($isSirkularIfmA)
+                                        <span style="font-size: 0.685rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; margin-left: 4px;">
                                             Amortisasi 5x
                                         </span>
-                                    @elseif($bCdA === 'KMS-KTN-REJ' || str_contains($bNmA, 'REJECT') || str_contains($bNmA, 'MANUAL'))
-                                        <span style="font-size: 0.685rem; font-weight: 700; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 1px 5px; border-radius: 4px; margin-left: 4px;">
+                                    @elseif($isRejectManualA)
+                                        <span style="font-size: 0.685rem; font-weight: 700; color: #475569; background: #f8fafc; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; margin-left: 4px;">
                                             Manual (HPP Rp 0)
                                         </span>
                                     @endif

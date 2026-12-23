@@ -8,7 +8,74 @@
 document.addEventListener('DOMContentLoaded', function () {
     // Jalankan kalkulasi simulasi pertama kali saat halaman dimuat
     recalculateLiveSimulation();
+    // Sinkronkan kurs JISDOR BI terbaru secara otomatis saat halaman dibuka
+    syncLatestJisdorUtilitas(false);
 });
+
+/**
+ * Sinkronkan Kurs JISDOR Bank Indonesia Terbaru
+ * @param {boolean} isManualClick
+ */
+function syncLatestJisdorUtilitas(isManualClick = false) {
+    const btn = document.getElementById('btnSyncJisdorUtilitas');
+    if (btn && isManualClick) btn.disabled = true;
+
+    const baseUrl = window.adjustUtilitasConfig?.jisdorUrl || '/produksi/kurs-jisdor';
+    const url = `${baseUrl}?latest=1`;
+
+    fetch(url, {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(res => res.json())
+    .then(res => {
+        const rate = parseFloat(res.data?.rate || res.rate || res.kurs || 0);
+        const dateStr = res.data?.date || res.tanggal_acuan || res.date || '';
+        const ketAcuan = res.keterangan_acuan || res.data?.keterangan_acuan || 'Kurs acuan BI';
+        const isExact = res.is_exact ?? res.data?.is_exact ?? true;
+
+        if (rate > 0) {
+            const elKurs = document.getElementById('input_cng_kurs_jisdor');
+            if (elKurs) {
+                elKurs.value = rate;
+                calcContractRateFromInputs();
+            }
+
+            const help = document.getElementById('helpKursJisdorUtilitas');
+            if (help) {
+                const statusColor = isExact ? '#059669' : '#d97706';
+                const formattedRate = Math.round(rate).toLocaleString('id-ID');
+                help.innerHTML = `Referensi BI: <strong>Rp ${formattedRate}</strong> (${dateStr}${ketAcuan ? ` &bull; <span style="color: ${statusColor}; font-weight: 600;">${ketAcuan}</span>` : ''})`;
+            }
+
+            if (isManualClick && typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: 'success',
+                    title: 'Kurs JISDOR Disinkronkan',
+                    message: `Rp ${Math.round(rate).toLocaleString('id-ID')} (Acuan BI: ${dateStr})`
+                });
+            }
+        } else if (isManualClick && typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: 'error',
+                title: 'Gagal Sinkronisasi',
+                message: 'Tidak dapat mengambil kurs JISDOR Bank Indonesia saat ini.'
+            });
+        }
+    })
+    .catch(err => {
+        console.error('Sync JISDOR error:', err);
+        if (isManualClick && typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: 'error',
+                title: 'Kesalahan Jaringan',
+                message: 'Gagal menghubungi server saat sinkronisasi kurs JISDOR.'
+            });
+        }
+    })
+    .finally(() => {
+        if (btn && isManualClick) btn.disabled = false;
+    });
+}
 
 /**
  * Kalkulasi otomatis Tarif per MMBTU saat nilai USD atau Kurs JISDOR diubah
@@ -53,6 +120,14 @@ function applyContractRateToInvoice() {
     }
 
     recalculateLiveSimulation();
+
+    if (typeof window.showErpToast === 'function') {
+        window.showErpToast({
+            type: 'info',
+            title: 'Acuan Kontrak Diterapkan',
+            message: 'Total faktur dihitung dari tarif acuan kontrak dan total MMBTU.'
+        });
+    }
 }
 
 /**

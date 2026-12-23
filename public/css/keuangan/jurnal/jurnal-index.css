@@ -452,6 +452,39 @@
     color: #0369a1;
 }
 
+.jurnal-revisi-badge-wrap {
+    margin-top: 0.28rem;
+}
+
+.badge-revisi-jurnal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.16rem 0.45rem;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #94a3b8;
+    font-family: inherit;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.badge-revisi-jurnal:hover {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+.badge-revisi-jurnal:focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+}
+
 /* ========================================================
    MACOS NATIVE WINDOW FRAME FOR JURNAL DETAIL MODAL
    ======================================================== */
@@ -927,6 +960,17 @@
     .view-pill,
     .btn {
         min-height: 44px;
+    }
+
+    .badge-revisi-jurnal {
+        min-height: 32px;
+        padding: 0.25rem 0.55rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .badge-revisi-jurnal {
+        transition: none;
     }
 }
 

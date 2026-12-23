@@ -5,6 +5,7 @@ namespace App\Http\Controllers\MasterData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MasterData\StoreBarangRequest;
 use App\Http\Requests\MasterData\UpdateBarangRequest;
+use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstJenisBarang;
 use App\Models\MasterData\MstSatuan;
 use App\Services\Common\CodeGeneratorService;
@@ -88,6 +89,10 @@ class BarangController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
         $search = $request->input('search');
         $jenisBarangId = $request->filled('jenis_barang_id') ? (int) $request->input('jenis_barang_id') : null;
 
@@ -96,16 +101,41 @@ class BarangController extends Controller
         $satuanList = MstSatuan::active()->orderBy('satuan_nm')->get();
         $nextBarangCode = $this->codeGeneratorService->generateBarangCode();
 
+        $kpiStats = [
+            'total'          => MstBarang::active()->count(),
+            'harga_standar'  => MstBarang::active()->where('harga_beli_standar', '>', 0)->count(),
+            'safety_stock'   => MstBarang::active()->where('batas_minimum_qty', '>', 0)->count(),
+            'jenis_count'    => $jenisBarangList->count(),
+        ];
+
+        $jenisCounts = MstBarang::active()
+            ->selectRaw('jenis_barang_id, COUNT(*) as total')
+            ->groupBy('jenis_barang_id')
+            ->pluck('total', 'jenis_barang_id')
+            ->toArray();
+
         if ($request->wantsJson()) {
             return response()->json([
-                'status'  => 'success',
-                'message' => 'Data master barang berhasil diambil.',
-                'data'    => $barangs,
+                'status'    => 'success',
+                'message'   => 'Data master barang berhasil diambil.',
+                'data'      => $barangs,
                 'next_code' => $nextBarangCode,
+                'per_page'  => $perPage,
+                'kpi_stats' => $kpiStats,
             ]);
         }
 
-        return view('master_data.barang.index', compact('barangs', 'search', 'jenisBarangId', 'jenisBarangList', 'satuanList', 'nextBarangCode'));
+        return view('master_data.barang.index', compact(
+            'barangs',
+            'perPage',
+            'search',
+            'jenisBarangId',
+            'jenisBarangList',
+            'satuanList',
+            'nextBarangCode',
+            'kpiStats',
+            'jenisCounts'
+        ));
     }
 
     /**

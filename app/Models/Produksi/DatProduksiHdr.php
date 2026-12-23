@@ -494,6 +494,13 @@ class DatProduksiHdr extends Model
         return $this->belongsTo(MstLiniProduksi::class, 'lini_id', 'lini_id');
     }
 
+    public function gradeLogs(): HasMany
+    {
+        return $this->hasMany(DatProduksiGradeLog::class, 'produksi_id', 'produksi_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('log_id');
+    }
+
     protected static function booted(): void
     {
         static::saving(function (self $model) {

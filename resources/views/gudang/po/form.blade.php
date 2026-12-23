@@ -271,7 +271,18 @@
             </div>
 
             <div class="po-toolbar-grid">
-                {{-- [R1-C1] Tanggal PO --}}
+                {{-- [R1-C1] Nomor PO --}}
+                <div>
+                    <label for="po_no" class="po-field-label">
+                        {{ $isEdit ? 'Nomor PO Resmi' : 'Nomor PO' }} <span style="color:#ef4444;">*</span>
+                    </label>
+                    <input type="text" id="po_no" name="po_no"
+                        value="{{ old('po_no', $isEdit ? $po->po_no : ($nextPoNo ?? '')) }}"
+                        class="po-field-input" style="font-family: monospace; font-weight: 700; text-align: left;" required>
+                    <small id="po_no_help" class="po-no-help-text" style="display: none;"></small>
+                </div>
+
+                {{-- [R1-C2] Tanggal PO --}}
                 <div>
                     <label for="po_tgl" class="po-field-label">
                         Tanggal PO <span style="color:#ef4444;">*</span>
@@ -279,17 +290,6 @@
                     <input type="date" id="po_tgl" name="po_tgl"
                         value="{{ old('po_tgl', $isEdit && $po->po_tgl ? \Carbon\Carbon::parse($po->po_tgl)->format('Y-m-d') : date('Y-m-d')) }}"
                         class="po-field-input" required>
-                </div>
-
-                {{-- [R1-C2] Nomor PO --}}
-                <div>
-                    <label for="po_no" class="po-field-label">
-                        {{ $isEdit ? 'Nomor PO Resmi' : 'Nomor PO' }} <span style="color:#ef4444;">*</span>
-                    </label>
-                    <input type="text" id="po_no" name="po_no"
-                        value="{{ old('po_no', $isEdit ? $po->po_no : ($nextPoNo ?? '')) }}"
-                        class="po-field-input" style="font-family: monospace; font-weight: 700;" required>
-                    <small id="po_no_help" style="display: none;">Nomor urut resmi pengadaan.</small>
                 </div>
 
                 {{-- [R1-C3] Supplier Mitra --}}
@@ -952,6 +952,7 @@
 
     @include('gudang.po.partials.modal-supplier-picker')
     @include('gudang.po.partials.modal-confirm-previous-month')
+    @include('gudang.po.partials.modal-confirm-manual-no')
     @if(!$isEdit)
         @include('gudang.po.partials.modal-safety-stock')
         @include('gudang.po.partials.modal-confirm-clear-rows')

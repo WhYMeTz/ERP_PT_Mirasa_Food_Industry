@@ -1447,6 +1447,10 @@ class HutangService
             }
         }
 
+        $firstKeteranganItem = null;
+        $firstNamaBarang = null;
+        $firstSatuanStr = '';
+
         foreach ($activeDetails as $idx => $item) {
             $qty = (float) $item->qty;
             $harga = (float) $item->harga_satuan;
@@ -1468,7 +1472,6 @@ class HutangService
                 $namaBarang = 'Bahan Baku';
             }
 
-            $ppnSuffix = ($ppnTipe === 'PPN_INCLUDE') ? ' (Inc PPN)' : '';
             $keteranganItem = $this->pengaturanJurnalService->renderTemplate(
                 'PEMBELIAN_TEMPLATE_KET',
                 '{supplier} - {qty} {satuan} {nama_barang} @{harga}',
@@ -1480,7 +1483,13 @@ class HutangService
                     'harga'       => $hargaStr,
                     'no_faktur'   => $hutang->no_faktur_supplier ?? '-',
                 ]
-            ) . $ppnSuffix;
+            );
+
+            if ($idx === 0) {
+                $firstKeteranganItem = $keteranganItem;
+                $firstNamaBarang = $namaBarang;
+                $firstSatuanStr = $satuanStr;
+            }
 
             $barangObj = $item->barang;
             $isPenolong = false;
@@ -1571,17 +1580,36 @@ class HutangService
 
         $noFakturSupp = $hutang->no_faktur_supplier ?: $hutang->hutang_no;
 
+        if ($activeDetails->count() === 1 && $firstKeteranganItem !== null) {
+            $ketFakturUtama = $firstKeteranganItem;
+        } elseif ($activeDetails->count() > 1) {
+            $totalQtyFaktur = (float) $activeDetails->sum('qty');
+            $extraCount = $activeDetails->count() - 1;
+            $ketFakturUtama = $this->pengaturanJurnalService->renderTemplate(
+                'PEMBELIAN_TEMPLATE_KET',
+                '{supplier} - {qty} {satuan} {nama_barang} @{harga}',
+                [
+                    'supplier'    => $suppName,
+                    'qty'         => $formatNum($totalQtyFaktur, 2),
+                    'satuan'      => $firstSatuanStr,
+                    'nama_barang' => ($firstNamaBarang ?? 'Bahan Baku') . " (+{$extraCount} item lainnya)",
+                    'harga'       => '',
+                    'no_faktur'   => $hutang->no_faktur_supplier ?? '-',
+                ]
+            );
+        } else {
+            $ketFakturUtama = "Faktur Pembelian {$noFakturSupp} - {$suppName}";
+        }
+
         // 3b. (Kredit) Hutang PPh Header jika ada pemotongan PPh atas faktur GRN
         if ($totalPphHeader > 0) {
             $akunPphHeader = $this->resolvePphCoaKode($hutang->pph_jenis ?? null, $akunPph22, $akunPph23);
-            $pphJenisUpper = strtoupper(trim((string) ($hutang->pph_jenis ?? '')));
-            $pphLabel = $pphJenisUpper && $pphJenisUpper !== 'NON_PPH' ? str_replace('_', ' ', $pphJenisUpper) : 'PPh';
 
             $jurnalEntries[] = [
                 'kode_akun'  => $akunPphHeader,
                 'debet'      => 0,
                 'kredit'     => $totalPphHeader,
-                'keterangan' => "Hutang Pajak {$pphLabel} Faktur {$noFakturSupp} - {$suppName}",
+                'keterangan' => $ketFakturUtama,
             ];
         }
 
@@ -1591,7 +1619,7 @@ class HutangService
                 'kode_akun'  => $akunHutang,
                 'debet'      => $potonganRetur,
                 'kredit'     => 0,
-                'keterangan' => "Potongan Retur Pembelian - {$noFakturSupp} - {$suppName}",
+                'keterangan' => $ketFakturUtama,
             ];
 
             if ($returHeaders->isNotEmpty()) {
@@ -1616,7 +1644,7 @@ class HutangService
                             'kode_akun'  => $akunPphRetur,
                             'debet'      => $debetPph,
                             'kredit'     => 0,
-                            'keterangan' => "Pembalikan Hutang PPh Retur Pembelian - {$noFakturSupp} - {$suppName}",
+                            'keterangan' => $ketFakturUtama,
                         ];
                     }
 
@@ -1625,7 +1653,7 @@ class HutangService
                             'kode_akun'  => $akunPersediaanBaku,
                             'debet'      => 0,
                             'kredit'     => $kreditBaku,
-                            'keterangan' => "Potongan Retur Pembelian (Bahan Baku) - {$noFakturSupp} - {$suppName}",
+                            'keterangan' => $ketFakturUtama,
                         ];
                     }
                     if ($kreditPenolong > 0) {
@@ -1633,7 +1661,7 @@ class HutangService
                             'kode_akun'  => $akunPersediaanPenolong,
                             'debet'      => 0,
                             'kredit'     => $kreditPenolong,
-                            'keterangan' => "Potongan Retur Pembelian (Bahan Penolong/Kemasan) - {$noFakturSupp} - {$suppName}",
+                            'keterangan' => $ketFakturUtama,
                         ];
                     }
                     if ($kreditPpn > 0) {
@@ -1641,7 +1669,7 @@ class HutangService
                             'kode_akun'  => $akunPpnMasukan,
                             'debet'      => 0,
                             'kredit'     => $kreditPpn,
-                            'keterangan' => "Pembalikan PPN Masukan Retur Pembelian - {$noFakturSupp} - {$suppName}",
+                            'keterangan' => $ketFakturUtama,
                         ];
                     }
                 } else {
@@ -1649,7 +1677,7 @@ class HutangService
                         'kode_akun'  => $akunPersediaanBaku,
                         'debet'      => 0,
                         'kredit'     => $potonganRetur,
-                        'keterangan' => "Potongan Retur Pembelian - {$noFakturSupp} - {$suppName}",
+                        'keterangan' => $ketFakturUtama,
                     ];
                 }
             } else {
@@ -1657,7 +1685,7 @@ class HutangService
                     'kode_akun'  => $akunPersediaanBaku,
                     'debet'      => 0,
                     'kredit'     => $potonganRetur,
-                    'keterangan' => "Potongan Retur Pembelian - {$noFakturSupp} - {$suppName}",
+                    'keterangan' => $ketFakturUtama,
                 ];
             }
         }
@@ -1669,13 +1697,13 @@ class HutangService
                 'kode_akun'  => $akunOngkir,
                 'debet'      => $biayaOngkir,
                 'kredit'     => 0,
-                'keterangan' => "Ongkos Angkut Pembelian - {$noFakturSupp} - {$suppName}",
+                'keterangan' => $ketFakturUtama,
             ];
             $jurnalEntries[] = [
                 'kode_akun'  => $akunHutang,
                 'debet'      => 0,
                 'kredit'     => $biayaOngkir,
-                'keterangan' => "Ongkos Angkut Pembelian - {$noFakturSupp} - {$suppName}",
+                'keterangan' => $ketFakturUtama,
             ];
         }
 
@@ -1683,18 +1711,17 @@ class HutangService
         $uangMukaNominal = (float) $hutang->uang_muka_nominal;
         $dpTerpakai = min((float) $hutang->total_tagihan, $uangMukaNominal);
         if ($uangMukaNominal > 0 && $dpTerpakai > 0) {
-            $ketDp = "Penyelesaian Uang Muka (Downpayment) - {$noFakturSupp} - {$suppName}";
             $jurnalEntries[] = [
                 'kode_akun'  => $akunHutang,
                 'debet'      => $dpTerpakai,
                 'kredit'     => 0,
-                'keterangan' => $ketDp,
+                'keterangan' => $ketFakturUtama,
             ];
             $jurnalEntries[] = [
                 'kode_akun'  => $akunUangMuka,
                 'debet'      => 0,
                 'kredit'     => $dpTerpakai,
-                'keterangan' => $ketDp,
+                'keterangan' => $ketFakturUtama,
             ];
         }
 
@@ -1746,7 +1773,6 @@ class HutangService
             }
         }
 
-        $pphJenisUpper = strtoupper(trim((string) ($hutang->pph_jenis ?? '')));
         $akunPph = $this->resolvePphCoaKode($hutang->pph_jenis ?? null, $akunPph22, $akunPph23);
         $gasContext = $this->pengaturanJurnalService->renderTemplate(
             'UTILITAS_GAS_TEMPLATE_KET',
@@ -1766,7 +1792,7 @@ class HutangService
                 'kode_akun'  => $akunAkrual,
                 'debet'      => round($totalEstimasiAkrual, 2),
                 'kredit'     => 0,
-                'keterangan' => "Akrual Gas {$gasContext}",
+                'keterangan' => $gasContext,
             ];
 
             if ($selisihDpp > 0) {
@@ -1774,14 +1800,14 @@ class HutangService
                     'kode_akun'  => $akunSelisih,
                     'debet'      => round(abs($selisihDpp), 2),
                     'kredit'     => 0,
-                    'keterangan' => "Selisih Tarif/Vol Gas {$gasContext}",
+                    'keterangan' => $gasContext,
                 ];
             } elseif ($selisihDpp < 0) {
                 $jurnalEntries[] = [
                     'kode_akun'  => $akunSelisih,
                     'debet'      => 0,
                     'kredit'     => round(abs($selisihDpp), 2),
-                    'keterangan' => "Koreksi Efisiensi Gas {$gasContext}",
+                    'keterangan' => $gasContext,
                 ];
             }
         } elseif ($dppNeto > 0) {
@@ -1789,7 +1815,7 @@ class HutangService
                 'kode_akun'  => $akunSelisih,
                 'debet'      => round($dppNeto, 2),
                 'kredit'     => 0,
-                'keterangan' => "Beban Gas {$gasContext}",
+                'keterangan' => $gasContext,
             ];
         }
 
@@ -1798,7 +1824,7 @@ class HutangService
                 'kode_akun'  => $akunPpn,
                 'debet'      => round($ppnVendor, 2),
                 'kredit'     => 0,
-                'keterangan' => "PPN Masukan Gas {$gasContext}",
+                'keterangan' => $gasContext,
             ];
         }
 
@@ -1807,17 +1833,16 @@ class HutangService
                 'kode_akun'  => $akunOngkir,
                 'debet'      => round($biayaOngkir, 2),
                 'kredit'     => 0,
-                'keterangan' => "Biaya Tambahan Gas {$gasContext}",
+                'keterangan' => $gasContext,
             ];
         }
 
         if ($pphVendor > 0) {
-            $pphLabel = $pphJenisUpper && $pphJenisUpper !== 'NON_PPH' ? str_replace('_', ' ', $pphJenisUpper) : 'PPh';
             $jurnalEntries[] = [
                 'kode_akun'  => $akunPph,
                 'debet'      => 0,
                 'kredit'     => round($pphVendor, 2),
-                'keterangan' => "Hutang {$pphLabel} Gas {$gasContext}",
+                'keterangan' => $gasContext,
             ];
         }
 
@@ -1826,7 +1851,7 @@ class HutangService
                 'kode_akun'  => $akunHutang,
                 'debet'      => 0,
                 'kredit'     => round($totalTagihan, 2),
-                'keterangan' => "Hutang Usaha Gas {$gasContext}",
+                'keterangan' => $gasContext,
             ];
         }
 
@@ -1935,7 +1960,7 @@ class HutangService
             $isGasUtilitas = $hutang->tipe_hutang === 'GAS_UTILITAS';
             $tipeTransaksi = $isGasUtilitas ? 'HUTANG_UTILITAS' : 'HUTANG_PEMBELIAN';
             $keteranganJurnal = $isGasUtilitas
-                ? "Pencatatan Tagihan Gas Utilitas {$hutang->hutang_no} Periode {$hutang->periode_bulan} - {$suppName}"
+                ? ($entries[0]['keterangan'] ?? "Pencatatan Tagihan Gas Utilitas {$hutang->hutang_no} Periode {$hutang->periode_bulan} - {$suppName}")
                 : "Pencatatan Faktur Pembelian {$hutang->hutang_no} - {$suppName}";
 
             $jurnal = $this->jurnalService->catatJurnal(

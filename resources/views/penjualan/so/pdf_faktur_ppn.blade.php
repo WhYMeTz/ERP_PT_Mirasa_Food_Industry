@@ -1,31 +1,13 @@
 @php
-    $targetCust = $faktur?->customer ?? ($order->customer ?? null);
-    $custNmUpper = strtoupper($targetCust?->customer_nm ?? '');
-    $custCdUpper = strtoupper($targetCust?->customer_cd ?? '');
-    $custKlasifikasi = strtoupper($targetCust?->klasifikasi ?? '');
+    $targetCust = ($faktur ?? null)?->customer ?? (($order ?? null)?->customer ?? null);
+    $custKlasifikasi = strtoupper(trim((string) ($targetCust?->klasifikasi ?? '')));
 
     $isModernMarket = ($isModern ?? false)
-        || in_array($custKlasifikasi, ['MIDI_ALFA', 'IDM_ALFA', 'IDM', 'ALFA', 'MIDI'])
-        || str_contains($custNmUpper, 'ALFAMART')
-        || str_contains($custNmUpper, 'ALFAMIDI')
-        || str_contains($custNmUpper, 'SUMBER ALFARIA')
-        || str_contains($custNmUpper, 'MIDI UTAMA')
-        || str_contains($custNmUpper, 'INDOMARET')
-        || str_contains($custNmUpper, 'INDOMARCO')
-        || str_contains($custNmUpper, 'DC YOGYA')
-        || str_contains($custCdUpper, 'ALFA')
-        || str_contains($custCdUpper, 'MIDI')
-        || str_contains($custCdUpper, 'IDM');
+        || in_array($custKlasifikasi, ['MIDI_ALFA', 'IDM_ALFA', 'IDM', 'ALFA', 'MIDI'], true);
     $isIfmMarket = ($isIfm ?? false)
-        || $custKlasifikasi === 'IFM'
-        || str_contains($custNmUpper, 'INDOFOOD')
-        || str_contains($custNmUpper, 'IFM')
-        || str_contains($custNmUpper, 'FORTUNA')
-        || str_contains($custCdUpper, 'IFM')
-        || str_contains($custCdUpper, 'INDOFOOD');
+        || $custKlasifikasi === 'IFM';
     $isSalesMarket = ($isSales ?? false)
-        || $custKlasifikasi === 'SALES'
-        || str_contains($custNmUpper, '(SALES)');
+        || $custKlasifikasi === 'SALES';
 @endphp
 @if($isModernMarket)
     @include('penjualan.so.pdf_faktur_ppn_modern')

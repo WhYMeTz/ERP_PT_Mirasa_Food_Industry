@@ -240,13 +240,15 @@ class TransferGudangService
             $isTransit = (bool) ($data['is_transit'] ?? false);
 
             $candidateNo = !empty($data['transfer_no']) ? trim((string) $data['transfer_no']) : '';
-            $isValidPattern = $candidateNo !== '' && preg_match('/^\d{3,}\/TRF\/MFI\/\d{2}\/\d{2}$/', $candidateNo) === 1;
+            $isValidPattern = $candidateNo !== ''
+                && preg_match('/^\d{3,}\/TRF\/[A-Z0-9\-]+\/\d{2}\/\d{2}$/i', $candidateNo) === 1
+                && $this->codeGenerator->matchesDocumentEntity($candidateNo, 'TRF', $gudangAsal);
 
             if ($isValidPattern && !DatTransferHdr::where('transfer_no', $candidateNo)->lockForUpdate()->exists()) {
                 $transferNo = $candidateNo;
             } else {
                 do {
-                    $transferNo = $this->codeGenerator->generateTransferNo($transferTgl);
+                    $transferNo = $this->codeGenerator->generateTransferNo($transferTgl, null, $gudangAsal);
                     $exists = DatTransferHdr::where('transfer_no', $transferNo)->lockForUpdate()->exists();
                 } while ($exists);
             }

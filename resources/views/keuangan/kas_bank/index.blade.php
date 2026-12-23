@@ -3,279 +3,482 @@
 @section('title', 'Master Kas & Rekening Bank - PT Mirasa Food Industry')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/keuangan/kas_bank/kas-bank-index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/keuangan/kas_bank/kas-bank-index.css') }}?v={{ file_exists(public_path('css/keuangan/kas_bank/kas-bank-index.css')) ? filemtime(public_path('css/keuangan/kas_bank/kas-bank-index.css')) : time() }}">
 @endpush
 
 @section('content')
-{{-- Page Header --}}
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-    <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-            <span>Master Kas &amp; Rekening Bank</span>
-        </h1>
-        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem; margin-bottom: 0;">
-            Kelola rekening operasional perusahaan, kas kecil pabrik, transfer internal serta mutasi saldo.
-        </p>
+<div class="kb-page-container">
+    <div class="kb-top-header">
+        <div class="kb-title-group">
+            <div class="kb-kicker">KEUANGAN &bull; PERBENDAHARAAN</div>
+            <h1>Master Kas &amp; Rekening Bank</h1>
+            <p class="kb-subtitle">
+                Kelola rekening bank, kas tunai operasional, pemetaan akun COA akuntansi, transfer internal, dan penyesuaian saldo.
+            </p>
+        </div>
+
+        <div class="kb-header-actions">
+            <a href="{{ route('keuangan.kas_bank.rekening_koran') }}" class="btn-pill-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span>Rekening Koran</span>
+            </a>
+
+            <a href="{{ route('keuangan.kas_bank.mutasi') }}" class="btn-pill-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                </svg>
+                <span>Buku Mutasi</span>
+            </a>
+
+            @if (Auth::user()->canManageKasBank())
+                <button type="button" class="btn-pill-outline" onclick="openTransferModal(null, this)">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                    </svg>
+                    <span>Transfer Dana</span>
+                </button>
+
+                <button type="button" class="btn-pill-dark" onclick="openCreateModal(this)">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Tambah Rekening</span>
+                </button>
+            @endif
+        </div>
     </div>
-    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-        <a href="{{ route('keuangan.kas_bank.rekening_koran') }}" class="btn" style="background: #f0fdf4; color: #166534; border: 1.5px solid #bbf7d0; font-weight: 700; font-size: 0.8125rem;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Rekening Koran Bank</span>
-        </a>
 
-        <a href="{{ route('keuangan.kas_bank.mutasi') }}" class="btn btn-secondary" style="font-weight: 700; font-size: 0.8125rem;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
-            <span>Buku Mutasi Kas &amp; Bank</span>
-        </a>
+    @if (session('success'))
+        <div class="kb-alert kb-alert-success" role="status">
+            <div class="kb-alert-icon" aria-hidden="true">
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+            </div>
+            <div class="kb-alert-content">
+                <strong>Berhasil:</strong> {{ session('success') }}
+            </div>
+            <button type="button" class="kb-alert-close" onclick="this.parentElement.remove()" aria-label="Tutup pemberitahuan">&times;</button>
+        </div>
+    @endif
 
-        @if (Auth::user()->canManageKasBank())
-            <button type="button" class="btn" style="background: #eff6ff; color: #1d4ed8; border: 1.5px solid #bfdbfe; font-weight: 700; font-size: 0.8125rem;" onclick="openTransferModal()">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                <span>Transfer Antar Rekening</span>
-            </button>
+    @if (session('info'))
+        <div class="kb-alert kb-alert-info" role="status">
+            <div class="kb-alert-icon" aria-hidden="true">
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div class="kb-alert-content">
+                <strong>Informasi:</strong> {{ session('info') }}
+            </div>
+            <button type="button" class="kb-alert-close" onclick="this.parentElement.remove()" aria-label="Tutup pemberitahuan">&times;</button>
+        </div>
+    @endif
 
-            <button type="button" class="btn btn-primary" style="font-weight: 700; font-size: 0.8125rem; background: #059669; border-color: #059669;" onclick="openModal('modalCreateKasBank')">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                <span>Tambah Akun Baru</span>
-            </button>
-        @endif
-    </div>
-</div>
+    @if (session('error'))
+        <div class="kb-alert kb-alert-danger" role="alert">
+            <div class="kb-alert-icon" aria-hidden="true">
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </div>
+            <div class="kb-alert-content">
+                <strong>Gagal:</strong> {{ session('error') }}
+            </div>
+            <button type="button" class="kb-alert-close" onclick="this.parentElement.remove()" aria-label="Tutup pemberitahuan">&times;</button>
+        </div>
+    @endif
 
-{{-- 4 KARTU METRIK OPERASIONAL (INFORMATIF & SERAGAM DENGAN PO & TERIMA BARANG) --}}
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
-    {{-- TOTAL LIKUIDITAS SALDO --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #059669;">
-                    Total Likuiditas Saldo
-                </span>
-                <div style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
-                    Rp {{ number_format($totalSaldo, 0, ',', '.') }}
+    @if (isset($errors) && $errors->any())
+        <div class="kb-alert kb-alert-warning" role="alert">
+            <div class="kb-alert-icon" aria-hidden="true">
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+            </div>
+            <div class="kb-alert-content">
+                <strong>Periksa kembali input berikut:</strong>
+                <ul class="kb-error-list">
+                    @foreach ($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            <button type="button" class="kb-alert-close" onclick="this.parentElement.remove()" aria-label="Tutup pemberitahuan">&times;</button>
+        </div>
+    @endif
+
+    <div id="jsAlertContainer" aria-live="polite"></div>
+
+    <div class="kb-metrics-grid">
+        <div class="kb-metric-card">
+            <div class="kb-metric-header">
+                <div class="kb-metric-title">
+                    <svg class="kb-metric-icon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>Total Likuiditas</span>
                 </div>
+                <span class="kb-metric-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #d1fae5; display: flex; align-items: center; justify-content: center; color: #059669;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div class="kb-metric-value">Rp {{ number_format(round($totalSaldo), 0, ',', '.') }}</div>
+            <div class="kb-metric-footer">
+                <span class="kb-dot kb-dot-emerald" aria-hidden="true"></span>
+                <span>{{ $totalAkun }} rekening aktif ({{ $coaMappedCount }} terhubung COA)</span>
             </div>
         </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            {{ $totalAkun }} Akun rekening aktif terdaftar
-        </div>
-    </div>
 
-    {{-- SALDO REKENING BANK --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0284c7;">
-                    Saldo Rekening Bank
-                </span>
-                <div style="font-size: 1.35rem; font-weight: 800; color: #0284c7; margin-top: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
-                    Rp {{ number_format($totalBank, 0, ',', '.') }}
+        <div class="kb-metric-card">
+            <div class="kb-metric-header">
+                <div class="kb-metric-title">
+                    <svg class="kb-metric-icon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                    <span>Saldo Rekening Bank</span>
                 </div>
+                <span class="kb-metric-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #e0f2fe; display: flex; align-items: center; justify-content: center; color: #0284c7;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            <div class="kb-metric-value">Rp {{ number_format(round($totalBank), 0, ',', '.') }}</div>
+            <div class="kb-metric-footer">
+                <span class="kb-dot kb-dot-sky" aria-hidden="true"></span>
+                <span>{{ $countBank }} rekening giro &amp; tabungan</span>
             </div>
         </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            Total tabungan &amp; giro perbankan
-        </div>
-    </div>
 
-    {{-- SALDO KAS FISIK (TUNAI) --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #d97706;">
-                    Saldo Kas Fisik (Tunai)
-                </span>
-                <div style="font-size: 1.35rem; font-weight: 800; color: #d97706; margin-top: 0.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
-                    Rp {{ number_format($totalKas, 0, ',', '.') }}
+        <div class="kb-metric-card">
+            <div class="kb-metric-header">
+                <div class="kb-metric-title">
+                    <svg class="kb-metric-icon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    <span>Saldo Kas Tunai</span>
                 </div>
+                <span class="kb-metric-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #fef3c7; display: flex; align-items: center; justify-content: center; color: #d97706;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            <div class="kb-metric-value">Rp {{ number_format(round($totalKas), 0, ',', '.') }}</div>
+            <div class="kb-metric-footer">
+                <span class="kb-dot kb-dot-amber" aria-hidden="true"></span>
+                <span>{{ $countKas }} akun brankas &amp; kas kecil</span>
             </div>
         </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            Brankas &amp; kas kecil pabrik
-        </div>
-    </div>
 
-    {{-- MUTASI HARI INI --}}
-    <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569;">
-                    Mutasi Hari Ini
-                </span>
-                <div style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem;">
-                    {{ number_format($mutasiHariIni) }} Transaksi
+        <div class="kb-metric-card">
+            <div class="kb-metric-header">
+                <div class="kb-metric-title">
+                    <svg class="kb-metric-icon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                    </svg>
+                    <span>Mutasi Hari Ini</span>
                 </div>
+                <span class="kb-metric-dots" aria-hidden="true"><span></span><span></span><span></span></span>
             </div>
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #475569;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+            <div class="kb-metric-value">{{ number_format($mutasiHariIni) }}</div>
+            <div class="kb-metric-footer">
+                <span class="kb-dot kb-dot-slate" aria-hidden="true"></span>
+                <span>Transaksi tercatat {{ date('d M Y') }}</span>
             </div>
         </div>
-        <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.4rem;">
-            Terbukukan tanggal {{ date('d M Y') }}
+    </div>
+
+    <div class="kb-main-card">
+        <div class="kb-control-bar">
+            <div class="kb-status-pills" role="tablist" aria-label="Filter tipe rekening">
+                <a href="{{ route('keuangan.kas_bank.index', array_filter(['search' => $filters['search'] ?: null])) }}"
+                   role="tab"
+                   aria-selected="{{ $filters['tipe_akun'] === 'ALL' ? 'true' : 'false' }}"
+                   class="kb-pill-tab {{ $filters['tipe_akun'] === 'ALL' ? 'active' : '' }}">
+                    <span>Semua</span>
+                    <span class="kb-badge-count">{{ $totalAkun }}</span>
+                </a>
+                <a href="{{ route('keuangan.kas_bank.index', array_filter(['tipe_akun' => 'BANK', 'search' => $filters['search'] ?: null])) }}"
+                   role="tab"
+                   aria-selected="{{ $filters['tipe_akun'] === 'BANK' ? 'true' : 'false' }}"
+                   class="kb-pill-tab {{ $filters['tipe_akun'] === 'BANK' ? 'active' : '' }}">
+                    <span>Rekening Bank</span>
+                    <span class="kb-badge-count">{{ $countBank }}</span>
+                </a>
+                <a href="{{ route('keuangan.kas_bank.index', array_filter(['tipe_akun' => 'KAS', 'search' => $filters['search'] ?: null])) }}"
+                   role="tab"
+                   aria-selected="{{ $filters['tipe_akun'] === 'KAS' ? 'true' : 'false' }}"
+                   class="kb-pill-tab {{ $filters['tipe_akun'] === 'KAS' ? 'active' : '' }}">
+                    <span>Kas Tunai</span>
+                    <span class="kb-badge-count">{{ $countKas }}</span>
+                </a>
+            </div>
+
+            <form method="GET" action="{{ route('keuangan.kas_bank.index') }}" class="kb-filter-form">
+                @if ($filters['tipe_akun'] !== 'ALL')
+                    <input type="hidden" name="tipe_akun" value="{{ $filters['tipe_akun'] }}">
+                @endif
+
+                <div class="kb-search-wrap">
+                    <label for="filterKasBankSearch" class="sr-only">Cari rekening kas atau bank</label>
+                    <svg class="kb-search-icon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input id="filterKasBankSearch"
+                           type="text"
+                           name="search"
+                           value="{{ $filters['search'] }}"
+                           class="kb-search-input"
+                           placeholder="Cari kode, nama rekening, bank, nomor rekening, atau COA..."
+                           autocomplete="off">
+                </div>
+
+                <button type="submit" class="btn-kb-filter">Cari</button>
+
+                @if ($filters['search'] !== '' || $filters['tipe_akun'] !== 'ALL')
+                    <a href="{{ route('keuangan.kas_bank.index') }}" class="btn-kb-reset">Reset</a>
+                @endif
+
+                <div class="kb-total-badge">
+                    Total: <strong>{{ $kasBanks->count() }}</strong> Rekening
+                </div>
+            </form>
         </div>
-    </div>
-</div>
 
-{{-- Section: Data Table View --}}
-<div class="card" style="margin-bottom: 2rem;">
-    <div class="card-header" style="background: #ffffff; padding: 0.875rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-        <h3 style="font-size: 0.95rem; font-weight: 800; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-            <span>Daftar Lengkap Master Rekening &amp; Kas</span>
-        </h3>
-        <span style="color: #64748b; font-size: 0.85rem;">
-            Total Akun: <strong style="color: #0f172a;">{{ $kasBanks->count() }}</strong> rekening
-        </span>
-    </div>
-
-    <div style="overflow-x: auto; width: 100%;">
-        <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-                <tr style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; font-size: 0.75rem; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">
-                    <th style="width: 45px; text-align: center; padding: 0.85rem 0.5rem;">No</th>
-                    <th style="min-width: 110px; padding: 0.85rem 0.75rem;">Kode Akun</th>
-                    <th style="min-width: 170px; padding: 0.85rem 0.75rem;">Nama Akun</th>
-                    <th style="min-width: 120px; padding: 0.85rem 0.75rem;">Tipe</th>
-                    <th style="min-width: 160px; padding: 0.85rem 0.75rem;">Nama Bank / Rekening</th>
-                    <th style="min-width: 140px; padding: 0.85rem 0.75rem;">Atas Nama</th>
-                    <th style="min-width: 120px; padding: 0.85rem 0.75rem; text-align: right;">Saldo Awal</th>
-                    <th style="min-width: 130px; padding: 0.85rem 0.75rem; text-align: right;">Saldo Berjalan</th>
-                    <th style="width: 90px; padding: 0.85rem 1rem; text-align: center;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody style="font-size: 0.8125rem; color: #1e293b;">
-                @forelse ($kasBanks as $index => $item)
-                    <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                        <td style="padding: 0.75rem 0.5rem; text-align: center; color: #64748b; font-size: 0.8rem;">
-                            {{ $index + 1 }}
-                        </td>
-                        <td style="padding: 0.75rem 0.75rem; font-weight: 700; font-family: monospace; color: #0f172a;">
-                            {{ $item->kode_akun }}
-                        </td>
-                        <td style="padding: 0.75rem 0.75rem;">
-                            <div style="font-weight: 700; color: #0f172a;">{{ $item->nama_akun }}</div>
-                            <div style="font-size: 0.75rem; color: #64748b;">
-                                Valuta: {{ $item->mata_uang }} &bull; Update: {{ date('d/m/Y H:i', strtotime($item->updated_dt ?? $item->created_dt)) }}
-                            </div>
-                        </td>
-                        <td>
-                            @if ($item->tipe_akun === 'KAS')
-                                <span class="kb-acc-badge kb-badge-kas">
-                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                                    <span>Kas Tunai</span>
-                                </span>
-                            @else
-                                <span class="kb-acc-badge kb-badge-bank">
-                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                    <span>Rekening Bank</span>
-                                </span>
-                            @endif
-                        </td>
-                        <td>
-                            @if ($item->tipe_akun === 'BANK')
-                                <div style="font-weight: 700; color: #0f172a;">{{ $item->bank_nama }}</div>
-                                <div style="font-size: 0.75rem; font-family: monospace; color: #64748b;">{{ $item->nomor_rekening }}</div>
-                            @else
-                                <span style="color: #64748b; font-size: 0.8rem; font-weight: 600;">Kas Tunai / Pabrik</span>
-                            @endif
-                        </td>
-                        <td>
-                            {{ $item->atas_nama ?: '-' }}
-                        </td>
-                        <td style="text-align: right; font-family: monospace; font-size: 0.85rem; color: #64748b;">
-                            Rp {{ number_format($item->saldo_awal, 0, ',', '.') }}
-                        </td>
-                        <td style="text-align: right; font-family: monospace; font-size: 0.95rem; font-weight: 800; color: #059669;">
-                            Rp {{ number_format($item->saldo_berjalan, 0, ',', '.') }}
-                        </td>
-                        <td style="text-align: center;">
-                            @php
-                                $menuId = 'menu-action-kb-' . $item->kas_bank_id;
-                            @endphp
-
-                            <button type="button" 
-                                    class="btn-action-trigger" 
-                                    onclick="toggleSmartActionDropdown(this, event, '{{ $menuId }}')">
-                                <span>Aksi</span>
-                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-
-                            <div id="{{ $menuId }}" class="action-dropdown-menu">
-                                <a href="{{ route('keuangan.kas_bank.rekening_koran', ['kas_bank_id' => $item->kas_bank_id]) }}" class="action-dropdown-item">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #0d9488;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                    <span>Lihat Rekening Koran</span>
-                                </a>
-
-                                <a href="{{ route('keuangan.kas_bank.mutasi', ['kas_bank_id' => $item->kas_bank_id]) }}" class="action-dropdown-item">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
-                                    <span>Lihat Buku Mutasi</span>
-                                </a>
-
-                                @if (Auth::user()->canManageKasBank())
-                                    <button type="button" 
-                                            class="action-dropdown-item" 
-                                            data-account="{{ json_encode($item) }}"
-                                            onclick="openModalPenyesuaian(this)">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                        <span>Penyesuaian Saldo</span>
-                                    </button>
-
-                                    <button type="button" 
-                                            class="action-dropdown-item" 
-                                            data-account="{{ json_encode($item) }}"
-                                            onclick="openModalEdit(this)">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                        <span>Edit Akun</span>
-                                    </button>
-
-                                    <div class="action-dropdown-divider"></div>
-
-                                    <button type="button" 
-                                            class="action-dropdown-item danger-item" 
-                                            onclick="openModalDelete('{{ $item->kas_bank_id }}', '{{ addslashes($item->nama_akun) }}')">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                        <span>Hapus / Nonaktifkan</span>
-                                    </button>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-                @empty
+        <div class="kb-table-wrap">
+            <table class="kb-table">
+                <thead>
                     <tr>
-                        <td colspan="9" style="text-align: center; color: #64748b; padding: 2rem;">
-                            Belum ada data rekening kas &amp; bank.
-                        </td>
+                        <th class="col-no text-center">No</th>
+                        <th class="col-kode">Kode Akun</th>
+                        <th class="col-nama">Nama Rekening &amp; Info</th>
+                        <th class="col-tipe">Tipe</th>
+                        <th class="col-coa">Akun COA Akuntansi</th>
+                        <th class="col-amount text-right">Saldo Awal</th>
+                        <th class="col-amount text-right">Saldo Berjalan</th>
+                        <th class="col-aksi text-center">Aksi</th>
                     </tr>
-                @endforelse
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @php
+                        $canManage = Auth::user()->canManageKasBank();
+                    @endphp
+                    @forelse ($kasBanks as $index => $item)
+                        @php
+                            $menuId = 'menu-action-kb-' . $item->kas_bank_id;
+                        @endphp
+                        <tr>
+                            <td class="text-center cell-index font-mono">{{ $index + 1 }}</td>
+                            <td>
+                                <span class="kb-code-badge">{{ $item->kode_akun }}</span>
+                            </td>
+                            <td>
+                                <div class="kb-acc-title">{{ $item->nama_akun }}</div>
+                                <div class="kb-acc-meta">
+                                    @if ($item->tipe_akun === 'BANK')
+                                        <span>{{ $item->bank_nama ?: 'Bank' }}</span>
+                                        @if ($item->nomor_rekening)
+                                            <span aria-hidden="true">&bull;</span>
+                                            <span class="font-mono">{{ $item->nomor_rekening }}</span>
+                                        @endif
+                                    @else
+                                        <span>Kas Tunai Operasional</span>
+                                    @endif
+                                    @if ($item->atas_nama)
+                                        <span aria-hidden="true">&bull;</span>
+                                        <span>a.n. {{ $item->atas_nama }}</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td>
+                                @if ($item->tipe_akun === 'KAS')
+                                    <span class="kb-type-badge kb-type-kas">
+                                        <span class="kb-badge-dot" aria-hidden="true"></span>
+                                        <span>Kas Tunai</span>
+                                    </span>
+                                @else
+                                    <span class="kb-type-badge kb-type-bank">
+                                        <span class="kb-badge-dot" aria-hidden="true"></span>
+                                        <span>Rekening Bank</span>
+                                    </span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($item->coa)
+                                    <div class="kb-coa-badge">
+                                        <span class="kb-coa-code">[{{ $item->coa->kode_akun }}]</span>
+                                        <span class="kb-coa-name">{{ $item->coa->nama_akun }}</span>
+                                    </div>
+                                @else
+                                    <div class="kb-coa-fallback">
+                                        <span class="kb-coa-unmapped">Belum dipetakan</span>
+                                        <span class="kb-coa-auto-tag">Auto: {{ $item->getCoaKodeAkun() }}</span>
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="text-right cell-money-muted font-mono">
+                                Rp {{ number_format(round($item->saldo_awal), 0, ',', '.') }}
+                            </td>
+                            <td class="text-right cell-money-primary font-mono">
+                                Rp {{ number_format(round($item->saldo_berjalan), 0, ',', '.') }}
+                            </td>
+                            <td class="text-center">
+                                <div class="action-dropdown-wrapper">
+                                    <button type="button"
+                                            class="btn-action-trigger"
+                                            aria-haspopup="menu"
+                                            aria-expanded="false"
+                                            aria-controls="{{ $menuId }}"
+                                            onclick="toggleSmartActionDropdown(this, event, '{{ $menuId }}')">
+                                        <span>Aksi</span>
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+
+                                    <div id="{{ $menuId }}" class="action-dropdown-menu" role="menu">
+                                        <button type="button"
+                                                class="action-dropdown-item"
+                                                role="menuitem"
+                                                onclick="openDetailModal({{ $item->kas_bank_id }}, this)">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                            </svg>
+                                            <span>Lihat Detail</span>
+                                        </button>
+
+                                        <a href="{{ route('keuangan.kas_bank.rekening_koran', ['kas_bank_id' => $item->kas_bank_id]) }}"
+                                           class="action-dropdown-item"
+                                           role="menuitem">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                            </svg>
+                                            <span>Rekening Koran</span>
+                                        </a>
+
+                                        <a href="{{ route('keuangan.kas_bank.mutasi', ['kas_bank_id' => $item->kas_bank_id]) }}"
+                                           class="action-dropdown-item"
+                                           role="menuitem">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                                            </svg>
+                                            <span>Buku Mutasi</span>
+                                        </a>
+
+                                        @if ($canManage)
+                                            <div class="action-dropdown-divider" role="separator"></div>
+
+                                            <button type="button"
+                                                    class="action-dropdown-item"
+                                                    role="menuitem"
+                                                    onclick="openEditModal({{ $item->kas_bank_id }}, this)">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                </svg>
+                                                <span>Edit Rekening</span>
+                                            </button>
+
+                                            <button type="button"
+                                                    class="action-dropdown-item"
+                                                    role="menuitem"
+                                                    onclick="openPenyesuaianModal({{ $item->kas_bank_id }}, this)">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                                                </svg>
+                                                <span>Penyesuaian Saldo</span>
+                                            </button>
+
+                                            <button type="button"
+                                                    class="action-dropdown-item"
+                                                    role="menuitem"
+                                                    onclick="openTransferModal({{ $item->kas_bank_id }}, this)">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                                                </svg>
+                                                <span>Transfer dari Akun Ini</span>
+                                            </button>
+
+                                            <div class="action-dropdown-divider" role="separator"></div>
+
+                                            <button type="button"
+                                                    class="action-dropdown-item danger-item"
+                                                    role="menuitem"
+                                                    onclick="openDeleteModal({{ $item->kas_bank_id }}, {{ Js::from($item->kode_akun) }}, {{ Js::from($item->nama_akun) }}, this)">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                </svg>
+                                                <span>Hapus / Nonaktifkan</span>
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8">
+                                <div class="kb-empty-state">
+                                    <svg class="kb-empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                                    </svg>
+                                    @if ($filters['search'] !== '' || $filters['tipe_akun'] !== 'ALL')
+                                        <div class="kb-empty-title">Rekening Tidak Ditemukan</div>
+                                        <p class="kb-empty-text">
+                                            Tidak ada rekening kas atau bank yang cocok dengan pencarian atau filter tipe saat ini.
+                                        </p>
+                                        <div class="kb-empty-action">
+                                            <a href="{{ route('keuangan.kas_bank.index') }}" class="btn-kb-filter">Reset Filter</a>
+                                        </div>
+                                    @else
+                                        <div class="kb-empty-title">Belum Ada Rekening Kas &amp; Bank</div>
+                                        <p class="kb-empty-text">
+                                            Tambahkan rekening bank atau akun kas tunai serta hubungkan ke akun COA agar jurnal BKM dan BKK tercatat otomatis.
+                                        </p>
+                                        @if ($canManage)
+                                            <div class="kb-empty-action">
+                                                <button type="button" class="btn-pill-dark" onclick="openCreateModal(this)">
+                                                    Tambah Rekening Pertama
+                                                </button>
+                                            </div>
+                                        @endif
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
-{{-- Include All Enterprise Modals (Strict Separation of Concerns) --}}
 @include('keuangan.kas_bank.partials.modal-create')
 @include('keuangan.kas_bank.partials.modal-edit')
+@include('keuangan.kas_bank.partials.modal-detail')
 @include('keuangan.kas_bank.partials.modal-transfer')
 @include('keuangan.kas_bank.partials.modal-penyesuaian')
 @include('keuangan.kas_bank.partials.modal-delete')
-
 @endsection
 
 @push('scripts')
+    @php
+        $coaOptionsForJs = $coaList->map(function ($c) {
+            return [
+                'coa_id'        => (int) $c->coa_id,
+                'kode_akun'     => (string) $c->kode_akun,
+                'nama_akun'     => (string) $c->nama_akun,
+                'kategori_akun' => (string) ($c->kategori_akun ?? ''),
+                'sub_kategori'  => (string) ($c->sub_kategori ?? ''),
+                'is_kas_bank'   => (bool) ($c->is_kas_bank || str_starts_with((string) $c->kode_akun, '110') || str_starts_with((string) $c->kode_akun, '111')),
+            ];
+        })->values();
+    @endphp
     <script>
         window.appConfig = {
-            baseUrl: '{{ url('') }}'
+            baseUrl: @json(url('keuangan/kas-bank')),
+            rekeningKoranUrl: @json(route('keuangan.kas_bank.rekening_koran')),
+            mutasiUrl: @json(route('keuangan.kas_bank.mutasi')),
+            canManage: @json((bool) Auth::user()->canManageKasBank()),
+            coaList: @json($coaOptionsForJs),
+            accountsById: @json($accountsDetailMap),
+            oldCreateCoaId: @json(old('coa_id'))
         };
     </script>
-    <script src="{{ asset('js/keuangan/kas_bank/kas-bank-index.js') }}"></script>
+    <script src="{{ asset('js/keuangan/kas_bank/kas-bank-index.js') }}?v={{ file_exists(public_path('js/keuangan/kas_bank/kas-bank-index.js')) ? filemtime(public_path('js/keuangan/kas_bank/kas-bank-index.js')) : time() }}"></script>
 @endpush

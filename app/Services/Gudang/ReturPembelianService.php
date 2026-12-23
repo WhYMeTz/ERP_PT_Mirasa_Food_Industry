@@ -21,6 +21,8 @@ use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Keuangan\JurnalService;
 use App\Services\Keuangan\PengaturanJurnalService;
+use App\Services\Keuangan\PeriodeAkuntansiService;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,8 +38,80 @@ class ReturPembelianService
         protected StokService $stokService,
         protected CodeGeneratorService $codeGenerator,
         protected JurnalService $jurnalService,
-        protected PengaturanJurnalService $pengaturanJurnalService
+        protected PengaturanJurnalService $pengaturanJurnalService,
+        protected PeriodeAkuntansiService $periodeAkuntansiService
     ) {}
+
+    /**
+     * Validasi kronologi tanggal terima dan jatuh tempo retur (dat_terima_hdr.tgl_batas_retur).
+     */
+    private function validateItemReturnPolicy(
+        MstBarang $barang,
+        string $batchNo,
+        string $returTgl,
+        array $returnDates
+    ): void {
+        $returDate = Carbon::parse($returTgl)->startOfDay();
+
+        if (!empty($returnDates['terima_tgl'])) {
+            $terimaDate = Carbon::parse($returnDates['terima_tgl'])->startOfDay();
+            if ($returDate->lt($terimaDate)) {
+                throw new Exception("Tanggal retur ({$returDate->format('d/m/Y')}) untuk barang {$barang->barang_nm} (Batch {$batchNo}) tidak boleh lebih awal dari tanggal terima ({$terimaDate->format('d/m/Y')}).");
+            }
+        }
+
+        if (!empty($returnDates['tgl_batas_retur'])) {
+            $batasDate = Carbon::parse($returnDates['tgl_batas_retur'])->startOfDay();
+            if ($returDate->gt($batasDate)) {
+                throw new Exception("Barang {$barang->barang_nm} (Batch {$batchNo}) sudah melewati jatuh tempo retur s/d {$batasDate->format('d/m/Y')}.");
+            }
+        }
+    }
+
+    /**
+     * Ambil tanggal terima & tanggal batas retur (YYYY-MM-DD) dari GRN header atau GRN terbaru milik batch terkait.
+     *
+     * @return array{terima_tgl: ?string, tgl_batas_retur: ?string}
+     */
+    private function resolveItemReturnDates(?DatTerimaHdr $terimaHdr, int $gudangId, int $barangId, ?string $batchNo): array
+    {
+        $formatIso = static function ($val): ?string {
+            if (empty($val)) {
+                return null;
+            }
+            return $val instanceof \Carbon\CarbonInterface
+                ? $val->format('Y-m-d')
+                : Carbon::parse((string) $val)->format('Y-m-d');
+        };
+
+        if ($terimaHdr) {
+            return [
+                'terima_tgl'      => $formatIso($terimaHdr->terima_tgl),
+                'tgl_batas_retur' => $formatIso($terimaHdr->tgl_batas_retur),
+            ];
+        }
+
+        $latestGrnRow = DatTerimaDtl::query()
+            ->join('dat_terima_hdr', 'dat_terima_dtl.terima_id', '=', 'dat_terima_hdr.terima_id')
+            ->where('dat_terima_dtl.deleted_st', false)
+            ->where('dat_terima_hdr.deleted_st', false)
+            ->where('dat_terima_hdr.status_cd', '!=', 'CANCELLED')
+            ->where('dat_terima_hdr.gudang_id', $gudangId)
+            ->where('dat_terima_dtl.barang_id', $barangId)
+            ->when(!empty($batchNo), fn ($q) => $q->where('dat_terima_dtl.batch_no', $batchNo))
+            ->orderByDesc('dat_terima_hdr.terima_tgl')
+            ->orderByDesc('dat_terima_dtl.terimadtl_id')
+            ->select([
+                'dat_terima_hdr.terima_tgl',
+                'dat_terima_hdr.tgl_batas_retur',
+            ])
+            ->first();
+
+        return [
+            'terima_tgl'      => $latestGrnRow ? $formatIso($latestGrnRow->terima_tgl) : null,
+            'tgl_batas_retur' => $latestGrnRow ? $formatIso($latestGrnRow->tgl_batas_retur) : null,
+        ];
+    }
 
     private function applyStatusAndClaimFilters($query, ?string $status, ?string $claimStatus): void
     {
@@ -566,16 +640,19 @@ class ReturPembelianService
             $supplier = MstSupplier::findOrFail($supplierId);
 
             // Generate nomor retur secara atomik di dalam transaksi
-            $returTgl = !empty($data['retur_tgl']) ? (string) $data['retur_tgl'] : null;
+            $returTgl = !empty($data['retur_tgl']) ? (string) $data['retur_tgl'] : date('Y-m-d');
+            $this->periodeAkuntansiService->assertPeriodOpen($returTgl, 'penyimpanan retur pembelian');
             $candidateNo = !empty($data['retur_no']) ? trim((string) $data['retur_no']) : null;
-            $isValidCandidateFormat = $candidateNo && preg_match('/^\d{3,}\/RET\/MFI\/\d{2}\/\d{2}$/i', $candidateNo);
+            $isValidCandidateFormat = $candidateNo
+                && preg_match('/^\d{3,}\/RET\/[A-Z0-9\-]+\/\d{2}\/\d{2}$/i', $candidateNo)
+                && $this->codeGenerator->matchesDocumentEntity($candidateNo, 'RET', $gudangId);
 
             if ($isValidCandidateFormat && !DatReturHdr::where('retur_no', $candidateNo)->lockForUpdate()->exists()) {
                 $returNo = $candidateNo;
             } else {
-                $returNo = $this->codeGenerator->generateReturNo($returTgl);
+                $returNo = $this->codeGenerator->generateReturNo($returTgl, null, $gudangId);
                 while (DatReturHdr::where('retur_no', $returNo)->lockForUpdate()->exists()) {
-                    $returNo = $this->codeGenerator->generateReturNo($returTgl);
+                    $returNo = $this->codeGenerator->generateReturNo($returTgl, null, $gudangId);
                 }
             }
 
@@ -606,6 +683,15 @@ class ReturPembelianService
                 }
                 if ($gudangId !== (int) $terimaHdr->gudang_id) {
                     throw new Exception("Gudang pada retur tidak sesuai dengan gudang pada GRN {$terimaHdr->terima_no}.");
+                }
+                if (!empty($terimaHdr->terima_tgl)) {
+                    $grnTerimaDate = $terimaHdr->terima_tgl instanceof \Carbon\CarbonInterface
+                        ? $terimaHdr->terima_tgl->copy()->startOfDay()
+                        : Carbon::parse((string) $terimaHdr->terima_tgl)->startOfDay();
+                    $returDateObj = Carbon::parse($returTgl)->startOfDay();
+                    if ($returDateObj->lt($grnTerimaDate)) {
+                        throw new Exception("Tanggal retur ({$returDateObj->format('d/m/Y')}) tidak boleh lebih awal dari tanggal penerimaan GRN {$terimaHdr->terima_no} ({$grnTerimaDate->format('d/m/Y')}).");
+                    }
                 }
             }
 
@@ -700,6 +786,13 @@ class ReturPembelianService
                 if (empty($batchNo)) {
                     throw new Exception("Nomor batch wajib ditentukan untuk setiap item barang yang diretur.");
                 }
+
+                $barang = MstBarang::find($barangId);
+                if (!$barang) {
+                    throw new Exception("Barang ID #{$barangId} tidak ditemukan.");
+                }
+                $returnDates = $this->resolveItemReturnDates($terimaHdr, $gudangId, $barangId, $batchNo);
+                $this->validateItemReturnPolicy($barang, $batchNo, $returTgl, $returnDates);
 
                 if ($poId && !$podtlId) {
                     throw new Exception("Setiap item retur pada mode PO wajib memiliki referensi Detail PO (podtl_id) yang valid.");
@@ -1007,7 +1100,8 @@ class ReturPembelianService
                     $valItem['retur_qty'],
                     $header->retur_no,
                     $ket,
-                    $gradeCd
+                    $gradeCd,
+                    false
                 );
 
                 // 3. Efek terhadap PO (jika barang berasal dari PO)
@@ -1230,6 +1324,15 @@ class ReturPembelianService
                 return $retur->fresh(['details.barang', 'supplier', 'gudang', 'po']);
             }
 
+            $oldReturTgl = $retur->retur_tgl instanceof \Carbon\CarbonInterface
+                ? $retur->retur_tgl->format('Y-m-d')
+                : (string) $retur->retur_tgl;
+            $newReturTgl = !empty($data['retur_tgl']) ? (string) $data['retur_tgl'] : $oldReturTgl;
+            $this->periodeAkuntansiService->assertPeriodOpen($oldReturTgl, 'perubahan retur pembelian (periode tanggal lama)');
+            if ($newReturTgl !== $oldReturTgl) {
+                $this->periodeAkuntansiService->assertPeriodOpen($newReturTgl, 'perubahan retur pembelian (periode tanggal baru)');
+            }
+
             $items = $data['items'] ?? [];
             if (empty($items)) {
                 throw new Exception("Minimal harus ada 1 item barang yang diretur.");
@@ -1367,6 +1470,15 @@ class ReturPembelianService
                 if ($gudangId !== (int) $terimaHdr->gudang_id) {
                     throw new Exception("Gudang pada retur tidak sesuai dengan gudang pada GRN {$terimaHdr->terima_no}.");
                 }
+                if (!empty($terimaHdr->terima_tgl)) {
+                    $grnTerimaDate = $terimaHdr->terima_tgl instanceof \Carbon\CarbonInterface
+                        ? $terimaHdr->terima_tgl->copy()->startOfDay()
+                        : Carbon::parse((string) $terimaHdr->terima_tgl)->startOfDay();
+                    $returDateObj = Carbon::parse($newReturTgl)->startOfDay();
+                    if ($returDateObj->lt($grnTerimaDate)) {
+                        throw new Exception("Tanggal retur ({$returDateObj->format('d/m/Y')}) tidak boleh lebih awal dari tanggal penerimaan GRN {$terimaHdr->terima_no} ({$grnTerimaDate->format('d/m/Y')}).");
+                    }
+                }
             }
 
             $suratJalanNo = $data['suratjalan_supplier_no'] ?? null;
@@ -1456,6 +1568,13 @@ class ReturPembelianService
                 if (empty($batchNo)) {
                     throw new Exception("Nomor batch wajib ditentukan untuk setiap item barang yang diretur.");
                 }
+
+                $barang = MstBarang::find($barangId);
+                if (!$barang) {
+                    throw new Exception("Barang ID #{$barangId} tidak ditemukan.");
+                }
+                $returnDates = $this->resolveItemReturnDates($terimaHdr, $gudangId, $barangId, $batchNo);
+                $this->validateItemReturnPolicy($barang, $batchNo, $newReturTgl, $returnDates);
 
                 if ($poId && !$podtlId) {
                     throw new Exception("Setiap item retur pada mode PO wajib memiliki referensi Detail PO (podtl_id) yang valid.");
@@ -1756,7 +1875,8 @@ class ReturPembelianService
                     $valItem['retur_qty'],
                     $retur->retur_no,
                     $ket,
-                    $gradeCd
+                    $gradeCd,
+                    false
                 );
 
                 if ($poId && !empty($valItem['podtl_id'])) {
@@ -1846,6 +1966,11 @@ class ReturPembelianService
             if ($retur->status_cd !== 'COMPLETED') {
                 throw new Exception("Dokumen retur {$retur->retur_no} berstatus {$retur->status_cd} dan tidak dapat dibatalkan.");
             }
+
+            $returTglVoid = $retur->retur_tgl instanceof \Carbon\CarbonInterface
+                ? $retur->retur_tgl->format('Y-m-d')
+                : (string) $retur->retur_tgl;
+            $this->periodeAkuntansiService->assertPeriodOpen($returTglVoid, 'pembatalan (void) retur pembelian');
 
             if ($retur->hutang_id !== null) {
                 throw new Exception("Dokumen retur {$retur->retur_no} sudah ditautkan ke faktur hutang dan tidak dapat dibatalkan.");
@@ -2056,6 +2181,7 @@ class ReturPembelianService
                     'dat_terima_hdr.supplier_id',
                     'dat_terima_hdr.terima_no',
                     'dat_terima_hdr.terima_tgl',
+                    'dat_terima_hdr.tgl_batas_retur',
                     'dat_terima_hdr.suratjalan_no',
                     'dat_terima_hdr.po_id',
                     'mst_supplier.supplier_nm',
@@ -2069,22 +2195,34 @@ class ReturPembelianService
                 }
 
                 $rowTerimaTgl = null;
+                $rowTerimaTglIso = null;
                 if (!empty($row->terima_tgl)) {
                     $rowTerimaTgl = $row->terima_tgl instanceof \Carbon\CarbonInterface
                         ? $row->terima_tgl->format('d/m/Y')
                         : date('d/m/Y', strtotime((string) $row->terima_tgl));
+                    $rowTerimaTglIso = $row->terima_tgl instanceof \Carbon\CarbonInterface
+                        ? $row->terima_tgl->format('Y-m-d')
+                        : date('Y-m-d', strtotime((string) $row->terima_tgl));
+                }
+                $rowBatasReturIso = null;
+                if (!empty($row->tgl_batas_retur)) {
+                    $rowBatasReturIso = $row->tgl_batas_retur instanceof \Carbon\CarbonInterface
+                        ? $row->tgl_batas_retur->format('Y-m-d')
+                        : date('Y-m-d', strtotime((string) $row->tgl_batas_retur));
                 }
                 $rowPoId = ($row->po_id !== null && (int) $row->po_id > 0) ? (int) $row->po_id : null;
 
                 $grnRefsLookup[$key][] = [
-                    'terima_id'     => (int) $row->terima_id,
-                    'terima_no'     => $row->terima_no,
-                    'terima_tgl'    => $rowTerimaTgl,
-                    'suratjalan_no' => $row->suratjalan_no,
-                    'po_id'         => $rowPoId,
-                    'supplier_id'   => $row->supplier_id ? (int) $row->supplier_id : null,
-                    'supplier_nm'   => $row->supplier_nm,
-                    'is_non_po'     => $rowPoId === null,
+                    'terima_id'       => (int) $row->terima_id,
+                    'terima_no'       => $row->terima_no,
+                    'terima_tgl'      => $rowTerimaTgl,
+                    'terima_tgl_iso'  => $rowTerimaTglIso,
+                    'tgl_batas_retur' => $rowBatasReturIso,
+                    'suratjalan_no'   => $row->suratjalan_no,
+                    'po_id'          => $rowPoId,
+                    'supplier_id'    => $row->supplier_id ? (int) $row->supplier_id : null,
+                    'supplier_nm'    => $row->supplier_nm,
+                    'is_non_po'      => $rowPoId === null,
                 ];
             }
         }
@@ -2104,21 +2242,34 @@ class ReturPembelianService
             }
 
             $terimaTgl = null;
+            $terimaTglIso = null;
             if ($grn && !empty($grn->terima_tgl)) {
                 $terimaTgl = $grn->terima_tgl instanceof \Carbon\CarbonInterface
                     ? $grn->terima_tgl->format('d/m/Y')
                     : date('d/m/Y', strtotime((string) $grn->terima_tgl));
+                $terimaTglIso = $grn->terima_tgl instanceof \Carbon\CarbonInterface
+                    ? $grn->terima_tgl->format('Y-m-d')
+                    : date('Y-m-d', strtotime((string) $grn->terima_tgl));
+            }
+
+            $batasReturIso = null;
+            if ($grn && !empty($grn->tgl_batas_retur)) {
+                $batasReturIso = $grn->tgl_batas_retur instanceof \Carbon\CarbonInterface
+                    ? $grn->tgl_batas_retur->format('Y-m-d')
+                    : date('Y-m-d', strtotime((string) $grn->tgl_batas_retur));
             }
 
             $grnSupplierId = $grn && $grn->supplier_id ? (int) $grn->supplier_id : null;
             $poId = ($grn && $grn->po_id !== null && (int) $grn->po_id > 0) ? (int) $grn->po_id : null;
 
             $batch->setAttribute('grade_cd', !empty($batch->grade_cd) ? strtoupper(trim((string) $batch->grade_cd)) : null);
+            $batch->setAttribute('tgl_batas_retur', $batasReturIso);
             $batch->setAttribute('supplier_id', $grnSupplierId);
             $batch->setAttribute('supplier_nm', $grn->supplier_nm ?? null);
             $batch->setAttribute('terima_id', $grn ? (int) $grn->terima_id : null);
             $batch->setAttribute('terima_no', $grn->terima_no ?? null);
             $batch->setAttribute('terima_tgl', $terimaTgl);
+            $batch->setAttribute('terima_tgl_iso', $terimaTglIso);
             $batch->setAttribute('suratjalan_no', $grn->suratjalan_no ?? null);
             $batch->setAttribute('po_id', $poId);
             $batch->setAttribute('is_non_po', (bool) ($grn && $poId === null));
@@ -2267,10 +2418,12 @@ class ReturPembelianService
             $billing = $this->resolveBillingStatus((int) $grn->terima_id, null);
 
             return [
-                'terima_id'     => (int) $grn->terima_id,
-                'terima_no'     => $grn->terima_no,
-                'terima_tgl'    => $grn->terima_tgl ? $grn->terima_tgl->format('d/m/Y') : null,
-                'suratjalan_no' => $grn->suratjalan_no,
+                'terima_id'      => (int) $grn->terima_id,
+                'terima_no'      => $grn->terima_no,
+                'terima_tgl'      => $grn->terima_tgl ? $grn->terima_tgl->format('d/m/Y') : null,
+                'terima_tgl_iso'  => $grn->terima_tgl ? $grn->terima_tgl->format('Y-m-d') : null,
+                'tgl_batas_retur' => $grn->tgl_batas_retur ? $grn->tgl_batas_retur->format('Y-m-d') : null,
+                'suratjalan_no'  => $grn->suratjalan_no,
                 'supplier_id'   => $grn->supplier_id ? (int) $grn->supplier_id : null,
                 'supplier_nm'   => $grn->supplier?->supplier_nm,
                 'billing_badge' => $billing['billing_badge'],
@@ -2657,13 +2810,15 @@ class ReturPembelianService
             $taxInfo = $this->resolveSourceTaxInfo($poDetailPajakId, $rawTaxPct);
 
             $items[] = [
-                'terimadtl_id'  => (int) $firstDtl->terimadtl_id,
-                'podtl_id'      => $firstDtl->podtl_id ? (int) $firstDtl->podtl_id : null,
-                'barang_id'     => (int) $firstDtl->barang_id,
-                'barang_nm'     => $firstDtl->barang?->barang_nm,
-                'barang_cd'     => $firstDtl->barang?->barang_cd,
-                'satuan'        => $firstDtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
-                'batch_no'      => $firstDtl->batch_no,
+                'terimadtl_id'     => (int) $firstDtl->terimadtl_id,
+                'podtl_id'         => $firstDtl->podtl_id ? (int) $firstDtl->podtl_id : null,
+                'barang_id'        => (int) $firstDtl->barang_id,
+                'barang_nm'        => $firstDtl->barang?->barang_nm,
+                'barang_cd'        => $firstDtl->barang?->barang_cd,
+                'satuan'           => $firstDtl->barang?->satuanDasar?->satuan_nm ?? 'Satuan',
+                'terima_tgl'       => $grn->terima_tgl ? $grn->terima_tgl->format('Y-m-d') : null,
+                'tgl_batas_retur'  => $grn->tgl_batas_retur ? $grn->tgl_batas_retur->format('Y-m-d') : null,
+                'batch_no'         => $firstDtl->batch_no,
                 'grade_cd'      => $gradeCd !== '' ? $gradeCd : null,
                 'expired_tgl'   => $expiredTgl,
                 'terima_qty'    => round($terimaQty, 4),
@@ -2696,6 +2851,8 @@ class ReturPembelianService
             'terima_id'              => (int) $grn->terima_id,
             'terima_no'              => $grn->terima_no,
             'terima_tgl'             => $grn->terima_tgl ? $grn->terima_tgl->format('d/m/Y') : null,
+            'terima_tgl_iso'         => $grn->terima_tgl ? $grn->terima_tgl->format('Y-m-d') : null,
+            'tgl_batas_retur'        => $grn->tgl_batas_retur ? $grn->tgl_batas_retur->format('Y-m-d') : null,
             'suratjalan_no'          => $grn->suratjalan_no,
             'suratjalan_supplier_no' => $grn->suratjalan_no ?: $grn->terima_no,
             'supplier_id'            => $grn->supplier_id ? (int) $grn->supplier_id : null,

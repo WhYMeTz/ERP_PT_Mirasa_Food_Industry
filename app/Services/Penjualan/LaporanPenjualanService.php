@@ -7,6 +7,7 @@ use App\Models\MasterData\MstCustomer;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
+use App\Models\Penjualan\DatSoReturHdr;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as ConcreteLengthAwarePaginator;
@@ -334,6 +335,7 @@ class LaporanPenjualanService
             'brg.barang_id',
             'brg.barang_cd',
             'brg.barang_nm',
+            'brg.harga_beli_standar',
             DB::raw("COALESCE(stn.satuan_nm, stn.satuan_cd, 'Unit') as satuan_nm"),
             DB::raw("COALESCE(jns.jenis_barang_nm, 'Barang Jadi') as jenis_barang_nm"),
             DB::raw("SUM(dtl.pesan_qty) as total_qty"),
@@ -341,14 +343,85 @@ class LaporanPenjualanService
             DB::raw("SUM(dtl.subtotal_tagihan) as total_omzet"),
             DB::raw("COUNT(DISTINCT hdr.so_id) as frekuensi_pesanan")
         )
-        ->groupBy('brg.barang_id', 'brg.barang_cd', 'brg.barang_nm', 'stn.satuan_nm', 'stn.satuan_cd', 'jns.jenis_barang_nm')
+        ->groupBy('brg.barang_id', 'brg.barang_cd', 'brg.barang_nm', 'brg.harga_beli_standar', 'stn.satuan_nm', 'stn.satuan_cd', 'jns.jenis_barang_nm')
         ->orderByDesc('total_omzet')
         ->get();
 
+        $barangIds = $results->pluck('barang_id')->filter()->unique()->values()->all();
+
+        // Lookup HPP secara batch (tanpa N+1)
+        $hppPackagingMap = [];
+        $hppBatchMap = [];
+        if (!empty($barangIds)) {
+            $packRows = DB::table('dat_packaging_hdr')
+                ->select('barang_jadi_id', 'hpp_per_karton')
+                ->whereIn('barang_jadi_id', $barangIds)
+                ->where('deleted_st', false)
+                ->where('status_cd', 'POSTED')
+                ->where('is_hpp_final', true)
+                ->where('hpp_per_karton', '>', 0)
+                ->orderByDesc('pack_tgl')
+                ->orderByDesc('pack_id')
+                ->get();
+
+            foreach ($packRows as $pr) {
+                $bId = (int) $pr->barang_jadi_id;
+                if (!isset($hppPackagingMap[$bId])) {
+                    $hppPackagingMap[$bId] = (float) $pr->hpp_per_karton;
+                }
+            }
+
+            $missingIds = array_values(array_diff(array_map('intval', $barangIds), array_keys($hppPackagingMap)));
+            if (!empty($missingIds)) {
+                $batchRows = DB::table('dat_stok_batch')
+                    ->select('barang_id', 'harga_satuan')
+                    ->whereIn('barang_id', $missingIds)
+                    ->where('deleted_st', false)
+                    ->where('harga_satuan', '>', 0)
+                    ->orderByDesc('stok_id')
+                    ->get();
+
+                foreach ($batchRows as $br) {
+                    $bId = (int) $br->barang_id;
+                    if (!isset($hppBatchMap[$bId])) {
+                        $hppBatchMap[$bId] = (float) $br->harga_satuan;
+                    }
+                }
+            }
+        }
+
         $totalAllOmzet = (float) $results->sum('total_omzet');
 
-        return $results->map(function ($row) use ($totalAllOmzet) {
+        return $results->map(function ($row) use ($totalAllOmzet, $hppPackagingMap, $hppBatchMap) {
             $omzet = (float) $row->total_omzet;
+            $qty = (float) $row->total_qty;
+            $bId = (int) $row->barang_id;
+
+            if (isset($hppPackagingMap[$bId])) {
+                $hppSatuan = $hppPackagingMap[$bId];
+                $hppSource = 'HPP Kemas';
+            } elseif (isset($hppBatchMap[$bId])) {
+                $hppSatuan = $hppBatchMap[$bId];
+                $hppSource = 'Stok Batch';
+            } elseif ((float) ($row->harga_beli_standar ?? 0) > 0) {
+                $hppSatuan = (float) $row->harga_beli_standar;
+                $hppSource = 'Master Beli';
+            } else {
+                $hppSatuan = 0.0;
+                $hppSource = 'Belum Ada HPP';
+            }
+
+            $hasHpp = $hppSatuan > 0;
+            $totalHpp = $hasHpp ? round($hppSatuan * $qty, 2) : 0.0;
+            $labaKotor = $hasHpp ? round($omzet - $totalHpp, 2) : null;
+            $marginPct = ($hasHpp && $omzet > 0) ? round(($labaKotor / $omzet) * 100, 1) : null;
+
+            $row->hpp_satuan = $hppSatuan;
+            $row->hpp_source = $hppSource;
+            $row->has_hpp = $hasHpp;
+            $row->total_hpp = $totalHpp;
+            $row->laba_kotor = $labaKotor;
+            $row->margin_pct = $marginPct;
             $row->kontribusi_pct = $totalAllOmzet > 0 ? round(($omzet / $totalAllOmzet) * 100, 1) : 0;
             return $row;
         });
@@ -510,5 +583,124 @@ class LaporanPenjualanService
         ?string $paymentStatus = null
     ): Collection {
         return $this->buildTransactionLedgerQuery($startDate, $endDate, $channel, $search, $paymentStatus)->get();
+    }
+
+    /**
+     * Query builder Retur Penjualan aktif dalam periode & saluran terpilih (Portal Atasan)
+     */
+    protected function buildReturReportQuery(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $channel = null,
+        ?string $search = null,
+        ?string $tindakan = null,
+        ?string $reviewStatus = null
+    ) {
+        $query = DatSoReturHdr::with(['order', 'customer', 'gudang', 'details.barang.satuanDasar'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'CONFIRMED')
+            ->when(!empty($startDate), fn ($q) => $q->whereDate('retur_tgl', '>=', $startDate))
+            ->when(!empty($endDate), fn ($q) => $q->whereDate('retur_tgl', '<=', $endDate));
+
+        if (!empty($channel)) {
+            $query->whereHas('order', function ($oq) use ($channel) {
+                $this->applyChannelFilter($oq, $channel);
+            });
+        }
+
+        if (!empty($tindakan)) {
+            $tdk = strtoupper(trim($tindakan));
+            if ($tdk === 'DIMUSNAHKAN') {
+                $query->where('total_qty_dimusnahkan', '>', 0);
+            } elseif ($tdk === 'MASUK_STOK') {
+                $query->where('total_qty_masuk_persediaan', '>', 0);
+            } else {
+                $query->where('tindakan_cd', $tdk);
+            }
+        }
+
+        if (!empty($reviewStatus)) {
+            $rv = strtoupper(trim($reviewStatus));
+            if ($rv === 'UNREVIEWED') {
+                $query->whereRaw('COALESCE(atasan_reviewed_st, false) = false');
+            } elseif ($rv === 'REVIEWED') {
+                $query->where('atasan_reviewed_st', true);
+            }
+        }
+
+        if (!empty($search)) {
+            $searchTrim = trim($search);
+            $query->where(function ($q) use ($searchTrim) {
+                $q->where('retur_no', 'ilike', "%{$searchTrim}%")
+                  ->orWhere('alasan_txt', 'ilike', "%{$searchTrim}%")
+                  ->orWhereHas('order', fn ($oq) => $oq->where('so_no', 'ilike', "%{$searchTrim}%"))
+                  ->orWhereHas('customer', function ($cq) use ($searchTrim) {
+                      $cq->where('customer_nm', 'ilike', "%{$searchTrim}%")
+                         ->orWhere('customer_cd', 'ilike', "%{$searchTrim}%");
+                  })
+                  ->orWhereHas('details.barang', fn ($bq) => $bq->where('barang_nm', 'ilike', "%{$searchTrim}%"));
+            });
+        }
+
+        return $query
+            ->orderByRaw('COALESCE(atasan_reviewed_st, false) ASC')
+            ->orderByDesc('retur_tgl')
+            ->orderByDesc('retur_id');
+    }
+
+    /**
+     * Ringkasan KPI & Dampak Finansial Retur Penjualan untuk Portal Atasan
+     */
+    public function getReturSummary(?string $startDate = null, ?string $endDate = null, ?string $channel = null): array
+    {
+        $rows = $this->buildReturReportQuery($startDate, $endDate, $channel)->get();
+
+        $nilaiMusnah = 0.0;
+        foreach ($rows as $row) {
+            foreach ($row->details as $dtl) {
+                $qtyM = (float) ($dtl->qty_dimusnahkan ?? 0);
+                if ($qtyM > 0) {
+                    $nilaiMusnah += $qtyM * (float) ($dtl->harga_satuan ?? 0);
+                }
+            }
+        }
+
+        $refundRows = $rows->where('tindakan_cd', 'REFUND_TUNAI');
+        $allUnreviewed = DatSoReturHdr::where('deleted_st', false)
+            ->where('status_cd', 'CONFIRMED')
+            ->whereRaw('COALESCE(atasan_reviewed_st, false) = false')
+            ->count();
+
+        return [
+            'total_docs'           => $rows->count(),
+            'total_nilai'          => (float) $rows->sum('total_nilai'),
+            'total_qty'            => (float) $rows->sum('total_qty'),
+            'total_qty_masuk'      => (float) $rows->sum('total_qty_masuk_persediaan'),
+            'total_qty_musnah'     => (float) $rows->sum('total_qty_dimusnahkan'),
+            'nilai_musnah'         => round($nilaiMusnah, 2),
+            'total_refund'         => (float) $refundRows->sum('total_nilai'),
+            'refund_pending_count' => $refundRows->filter(fn ($r) => strtoupper((string) $r->refund_status) !== 'SETTLED')->count(),
+            'refund_settled_count' => $refundRows->filter(fn ($r) => strtoupper((string) $r->refund_status) === 'SETTLED')->count(),
+            'total_potong_tagihan' => (float) $rows->where('tindakan_cd', 'POTONG_TAGIHAN')->sum('total_nilai'),
+            'total_replace'        => (float) $rows->where('tindakan_cd', 'TUKAR_GULING')->sum('total_nilai'),
+            'unreviewed_count'     => $rows->filter(fn ($r) => !$r->atasan_reviewed_st)->count(),
+            'all_unreviewed_count' => $allUnreviewed,
+        ];
+    }
+
+    /**
+     * Daftar Dokumen Retur Penjualan berpaginasi untuk Portal Atasan
+     */
+    public function getReturReportList(
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $channel = null,
+        ?string $search = null,
+        int $perPage = 15,
+        ?string $tindakan = null,
+        ?string $reviewStatus = null
+    ): LengthAwarePaginator {
+        return $this->buildReturReportQuery($startDate, $endDate, $channel, $search, $tindakan, $reviewStatus)
+            ->paginate($perPage);
     }
 }

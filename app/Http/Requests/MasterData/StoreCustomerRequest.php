@@ -30,6 +30,11 @@ class StoreCustomerRequest extends FormRequest
                 'string',
                 'in:IFM,TOKO_MITRA,SALES,UMUM,MANUAL,IDM_ALFA,IDM,MIDI_ALFA',
             ],
+            'harga_tier_cd' => [
+                'nullable',
+                'string',
+                'in:UMUM,IDM_ALFA,ALFAMIDI,IFM_SMG,IFM_CKL',
+            ],
             'wilayah' => [
                 'nullable',
                 'string',
@@ -49,6 +54,16 @@ class StoreCustomerRequest extends FormRequest
                 'nullable',
                 'string',
                 'in:PPN_11,NON_PPN',
+            ],
+            'faktur_layout_cd' => [
+                'nullable',
+                'string',
+                \Illuminate\Validation\Rule::in(array_keys(\App\Models\MasterData\MstCustomer::getFakturLayoutOptions(true))),
+            ],
+            'surat_jalan_layout_cd' => [
+                'nullable',
+                'string',
+                \Illuminate\Validation\Rule::in(array_keys(\App\Models\MasterData\MstCustomer::getSuratJalanLayoutOptions(true))),
             ],
             'kontak_no' => [
                 'nullable',

@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PoController extends Controller
@@ -560,7 +561,14 @@ class PoController extends Controller
     public function update(Request $request, int $id): RedirectResponse|JsonResponse
     {
         $request->validate([
-            'po_no'                     => 'nullable|string|max:50|unique:dat_po_hdr,po_no,' . $id . ',po_id',
+            'po_no'                     => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('dat_po_hdr', 'po_no')
+                    ->where(fn ($q) => $q->where('deleted_st', false)->where('status_cd', '!=', 'CANCELLED'))
+                    ->ignore($id, 'po_id'),
+            ],
             'po_tgl'                    => 'required|date',
             'supplier_id'              => 'required|exists:mst_supplier,supplier_id',
             'gudang_id'                => 'required|exists:mst_gudang,gudang_id',
@@ -672,7 +680,9 @@ class PoController extends Controller
             return response()->json(['exists' => false]);
         }
 
-        $query = DatPoHdr::where('po_no', $poNo);
+        $query = DatPoHdr::where('po_no', $poNo)
+            ->where('deleted_st', false)
+            ->where('status_cd', '!=', 'CANCELLED');
         if (!empty($excludeId)) {
             $query->where('po_id', '!=', (int) $excludeId);
         }

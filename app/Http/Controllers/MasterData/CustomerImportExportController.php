@@ -26,11 +26,48 @@ class CustomerImportExportController extends Controller
     {
         abort_unless($request->user()->canAccessCustomer(), 403);
 
-        $rows = $service->filteredQuery($request->input('search'))->orderBy('customer_id')->get()
-            ->map(fn ($customer) => array_values(array_map(fn ($column) => (string) $customer->{$column}, self::COLUMNS)))
+        $tierOptions = MstCustomer::getTierHargaOptions();
+        $headers = [
+            'kode_customer',
+            'nama_customer',
+            'kategori',
+            'tier_harga',
+            'layout_faktur',
+            'layout_surat_jalan',
+            'wilayah',
+            'kode_pelanggan',
+            'top',
+            'ppn',
+            'kontak',
+            'fax',
+            'alamat',
+        ];
+
+        $rows = $service->filteredQuery(
+            $request->input('search'),
+            $request->input('klasifikasi'),
+            $request->input('faktur_layout')
+        )
+            ->orderBy('customer_id')
+            ->get()
+            ->map(fn (MstCustomer $customer) => [
+                (string) $customer->customer_cd,
+                (string) $customer->customer_nm,
+                $customer->getKlasifikasiLabel(),
+                $tierOptions[$customer->resolveHargaTier()] ?? $customer->resolveHargaTier(),
+                $customer->getEffectiveFakturLayoutLabel(),
+                $customer->getEffectiveSuratJalanLayoutLabel(),
+                (string) ($customer->wilayah ?? ''),
+                (string) ($customer->kode_pelanggan ?? ''),
+                (string) ($customer->top_txt ?? ''),
+                (string) ($customer->default_ppn ?? ''),
+                (string) ($customer->kontak_no ?? ''),
+                (string) ($customer->fax_no ?? ''),
+                (string) ($customer->alamat_txt ?? ''),
+            ])
             ->all();
 
-        return app(Excel::class)->download(new CustomerExport(array_keys(self::COLUMNS), $rows), 'master_data_customer_' . date('YmdHis') . '.xlsx');
+        return app(Excel::class)->download(new CustomerExport($headers, $rows), 'master_data_customer_' . date('YmdHis') . '.xlsx');
     }
 
     public function template(Request $request)

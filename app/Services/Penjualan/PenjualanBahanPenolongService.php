@@ -245,14 +245,14 @@ class PenjualanBahanPenolongService
     public function createPenjualanBahanPenolong(array $data, ?string $userName = null): DatSoHdr
     {
         return DB::transaction(function () use ($data, $userName) {
-            $soTgl = $data['tgl_transaksi'] ?? now()->toDateString();
-            $soNo = $this->codeGenerator->generatePenjualanBahanPenolongNo($soTgl);
-            $suratJalanNo = $this->codeGenerator->generateSuratJalanNo($soTgl);
-            $fakturNo = $this->codeGenerator->generateFakturNo($soTgl);
-
             // Default gudang asal (MFI-CBG / MFI-PST / Gudang Bahan)
-            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : 3;
+            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : (MstGudang::active()->value('gudang_id') ?? 1);
             $gudang = MstGudang::findOrFail($gudangId);
+
+            $soTgl = $data['tgl_transaksi'] ?? now()->toDateString();
+            $soNo = $this->codeGenerator->generatePenjualanBahanPenolongNo($soTgl, null, $gudang);
+            $suratJalanNo = $this->codeGenerator->generateSuratJalanNo($soTgl, null, $gudang);
+            $fakturNo = $this->codeGenerator->generateFakturNo($soTgl);
 
             // 1. Validasi Customer
             $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : null;

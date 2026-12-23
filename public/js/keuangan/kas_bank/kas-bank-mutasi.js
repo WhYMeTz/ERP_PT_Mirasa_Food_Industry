@@ -1,7 +1,4 @@
-/**
- * Buku Mutasi Kas & Rekening Bank - Interaction Scripts
- * ERP PT Mirasa Food Industry
- */
+/* Interaksi halaman Buku Mutasi Kas dan Rekening Bank */
 
 document.addEventListener('DOMContentLoaded', function () {
     const filterForm = document.getElementById('filterMutasiForm');

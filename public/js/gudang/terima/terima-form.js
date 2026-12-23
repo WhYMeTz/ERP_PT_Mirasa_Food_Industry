@@ -189,13 +189,13 @@ function renderSupplierModalTable() {
         return `
             <tr class="sup-modal-row" onclick="selectSupplier(${s.id}); closeSupplierModal();">
                 <td style="text-align: center; color: #64748b; font-size: 0.775rem;">${rowNo}</td>
-                <td><strong style="color: #0284c7; font-family: monospace; font-size: 0.8rem;">${escapeHtml(s.code)}</strong></td>
+                <td><strong style="color: #0f172a; font-family: monospace; font-size: 0.8rem;">${escapeHtml(s.code)}</strong></td>
                 <td><strong style="color: #0f172a; font-size: 0.825rem;">${escapeHtml(s.name)}</strong></td>
                 <td>${badge.html}</td>
                 <td style="font-size: 0.8rem; color: #334155;">${s.contact && s.contact !== '-' ? escapeHtml(s.contact) : '-'}</td>
                 <td style="font-size: 0.8rem; color: #475569;">${s.address ? escapeHtml(s.address) : '-'}</td>
                 <td style="text-align: center;">
-                    <button type="button" class="btn btn-primary btn-sm" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; font-weight: 600; background: #059669;" onclick="event.stopPropagation(); selectSupplier(${s.id}); closeSupplierModal();">
+                    <button type="button" class="btn btn-primary btn-sm" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; font-weight: 600; background: #0f172a; border-color: #0f172a; color: #ffffff;" onclick="event.stopPropagation(); selectSupplier(${s.id}); closeSupplierModal();">
                         Pilih
                     </button>
                 </td>
@@ -222,7 +222,7 @@ function renderSupplierDropdown(query = '') {
             <div style="padding: 1rem; text-align: center; color: #64748b; font-size: 0.8rem;">
                 Tidak ditemukan supplier dengan kata kunci "<strong>${escapeHtml(query)}</strong>".
                 <div style="margin-top: 0.4rem;">
-                    <a href="javascript:void(0)" onclick="openSupplierModal()" style="color: #0284c7; font-weight: 600; font-size: 0.75rem;">Buka Tabel Daftar Supplier</a>
+                    <a href="javascript:void(0)" onclick="openSupplierModal()" style="color: #0f172a; font-weight: 600; font-size: 0.75rem; text-decoration: underline;">Buka Tabel Daftar Supplier</a>
                 </div>
             </div>
         `;
@@ -238,7 +238,7 @@ function renderSupplierDropdown(query = '') {
                         ${escapeHtml(s.name)}
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem; font-size: 0.725rem; color: #64748b;">
-                        <span style="font-family: monospace; font-weight: 700; color: #0284c7;">${escapeHtml(s.code)}</span>
+                        <span style="font-family: monospace; font-weight: 700; color: #334155;">${escapeHtml(s.code)}</span>
                         ${s.contact && s.contact !== '-' ? `<span>&bull; Telp: ${escapeHtml(s.contact)}</span>` : ''}
                         ${s.address ? `<span>&bull; ${escapeHtml(s.address)}</span>` : ''}
                     </div>
@@ -289,21 +289,6 @@ function selectSupplier(supplierId) {
     } else if (sup.category === 'KEMASAN') {
         const packChip = document.querySelector('.category-segment-btn[data-category="PACK"]');
         if (packChip) filterBarangCategory('PACK', packChip);
-    }
-
-    // Auto-set tanggal jatuh tempo berdasarkan TOP Master Supplier
-    const tempoInput = document.getElementById('tgl_jatuh_tempo');
-    const terimaTglInput = document.getElementById('terima_tgl');
-    if (tempoInput && (!isEditMode || !tempoInput.value)) {
-        const rawDate = (terimaTglInput && terimaTglInput.value) ? terimaTglInput.value : new Date().toISOString().split('T')[0];
-        const parts = rawDate.split('-');
-        const baseDate = new Date(parts[0], parts[1] - 1, parts[2]);
-        const topDays = parseInt(sup.top_hari, 10) >= 0 ? parseInt(sup.top_hari, 10) : 14;
-        baseDate.setDate(baseDate.getDate() + topDays);
-        const yyyy = baseDate.getFullYear();
-        const mm = String(baseDate.getMonth() + 1).padStart(2, '0');
-        const dd = String(baseDate.getDate()).padStart(2, '0');
-        tempoInput.value = `${yyyy}-${mm}-${dd}`;
     }
 
     if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
@@ -671,7 +656,7 @@ function selectBarangItem(row, barang, options = {}) {
 
     if (hint) {
         if (barang.code) {
-            hint.innerHTML = `<span style="font-family: monospace; font-weight: 600; color: #0284c7;">${escapeHtml(barang.code)}</span>`;
+            hint.innerHTML = `<span style="font-family: monospace; font-weight: 600; color: #334155;">${escapeHtml(barang.code)}</span>`;
             hint.style.display = 'block';
         } else {
             hint.style.display = 'none';
@@ -1152,7 +1137,7 @@ function openConfirmOverPoModal(items) {
             <td style="padding: 0.5rem 0.75rem; font-weight: 600; color: #0f172a;">${escapeHtml(it.barangNm)}</td>
             <td style="padding: 0.5rem 0.75rem; text-align: right; color: #64748b;">${it.sisaPo.toLocaleString('id-ID')}</td>
             <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #0f172a;">${it.terimaQty.toLocaleString('id-ID')}</td>
-            <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #b45309;">+${it.selisihLebih.toLocaleString('id-ID')} (+${it.persenLebih}%)</td>
+            <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 700; color: #0f172a;">+${it.selisihLebih.toLocaleString('id-ID')} (+${it.persenLebih}%)</td>
         </tr>
     `).join('');
     modal.style.display = 'flex';
@@ -1420,7 +1405,7 @@ function captureTerimaEditFormSnapshot() {
         supplier_nm: supName,
         gudang_id: document.getElementById('gudang_id')?.value?.trim() || '',
         suratjalan_no: document.getElementById('suratjalan_no')?.value?.trim() || '',
-        tgl_jatuh_tempo: document.getElementById('tgl_jatuh_tempo')?.value?.trim() || '',
+        tgl_batas_retur: document.getElementById('tgl_batas_retur')?.value?.trim() || '',
         catatan_txt: document.getElementById('catatan_txt')?.value?.trim() || '',
     };
 
@@ -1460,7 +1445,7 @@ function isTerimaEditFormDirty() {
     if (current.header.terima_no !== init.header.terima_no) return true;
     if (current.header.gudang_id !== init.header.gudang_id) return true;
     if (current.header.suratjalan_no !== init.header.suratjalan_no) return true;
-    if (current.header.tgl_jatuh_tempo !== init.header.tgl_jatuh_tempo) return true;
+    if (current.header.tgl_batas_retur !== init.header.tgl_batas_retur) return true;
     if (current.header.catatan_txt !== init.header.catatan_txt) return true;
     if (current.header.supplier_id !== init.header.supplier_id) {
         if (!current.header.supplier_nm || !init.header.supplier_nm || current.header.supplier_nm !== init.header.supplier_nm) {
@@ -1506,44 +1491,37 @@ function openConfirmPoDiscrepancyModal(discrepancies) {
     const tbody = document.getElementById('poDiscrepancyItemsListBody');
     const modalTitle = document.getElementById('poDiscrepancyModalTitle');
     const modalSubtitle = document.getElementById('poDiscrepancyModalSubtitle');
-    const iconWrap = document.getElementById('poDiscrepancyIconWrap');
     const btnProceed = document.getElementById('btnProceedPoDiscrepancy');
 
     if (!modal || !tbody) return;
 
     const hasOver = discrepancies.some(d => d.tipe === 'OVER');
     const hasUnder = discrepancies.some(d => d.tipe === 'PARSIAL');
+    const setBtnText = (label) => {
+        if (!btnProceed) return;
+        const span = btnProceed.querySelector('span');
+        if (span) span.innerText = label;
+        else btnProceed.innerText = label;
+    };
 
     if (hasOver && !hasUnder) {
         if (modalTitle) modalTitle.innerText = 'Konfirmasi Penerimaan Over PO';
         if (modalSubtitle) modalSubtitle.innerText = 'Kuantitas fisik diterima melebihi pesanan Purchase Order';
-        if (iconWrap) iconWrap.style.background = '#d97706';
-        if (btnProceed) {
-            btnProceed.style.background = '#d97706';
-            btnProceed.innerText = 'Lanjutkan Simpan Over PO';
-        }
+        setBtnText('Lanjutkan Simpan Over PO');
     } else if (hasUnder && !hasOver) {
         if (modalTitle) modalTitle.innerText = 'Konfirmasi Penerimaan Parsial (Kurang dari PO)';
         if (modalSubtitle) modalSubtitle.innerText = 'Kuantitas fisik diterima baru sebagian / belum lengkap dari pesanan PO';
-        if (iconWrap) iconWrap.style.background = '#0284c7';
-        if (btnProceed) {
-            btnProceed.style.background = '#0284c7';
-            btnProceed.innerText = 'Lanjutkan Simpan Penerimaan Parsial';
-        }
+        setBtnText('Lanjutkan Simpan Penerimaan Parsial');
     } else {
         if (modalTitle) modalTitle.innerText = 'Konfirmasi Penyesuaian Kuantitas PO';
         if (modalSubtitle) modalSubtitle.innerText = 'Terdapat penerimaan yang melebihi (Over) dan kurang dari (Parsial) pesanan PO';
-        if (iconWrap) iconWrap.style.background = '#0f172a';
-        if (btnProceed) {
-            btnProceed.style.background = '#0f172a';
-            btnProceed.innerText = 'Lanjutkan Simpan Perubahan';
-        }
+        setBtnText('Lanjutkan Simpan Perubahan');
     }
 
     tbody.innerHTML = discrepancies.map(d => {
         const badgeHtml = d.tipe === 'OVER'
-            ? `<span class="badge" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-weight:700; font-size:0.75rem; padding: 2px 6px; border-radius: 4px;">Over PO (+${d.diff.toFixed(2)} ${escapeHtml(d.satuan)})</span>`
-            : `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:700; font-size:0.75rem; padding: 2px 6px; border-radius: 4px;">Kurang (-${Math.abs(d.diff).toFixed(2)} ${escapeHtml(d.satuan)})</span>`;
+            ? `<span class="mcpm-badge-neutral">Over PO (+${d.diff.toFixed(2)} ${escapeHtml(d.satuan)})</span>`
+            : `<span class="mcpm-badge-neutral">Kurang (-${Math.abs(d.diff).toFixed(2)} ${escapeHtml(d.satuan)})</span>`;
         return `
             <tr style="border-bottom: 1px solid #e2e8f0;">
                 <td style="padding: 0.55rem 0.75rem; font-weight:600; color:#0f172a;">${escapeHtml(d.nama)}</td>
@@ -1590,15 +1568,56 @@ function formatTanggalIndo(dateStr) {
     return dateStr;
 }
 
+function normalizeDocNoSequence(rawVal, baselineDocNo) {
+    const trimmed = String(rawVal ?? '').trim();
+    if (!trimmed) return trimmed;
+
+    const slashMatch = trimmed.match(/^(\d+)\/(.+)$/);
+    if (slashMatch) {
+        const digits = slashMatch[1];
+        const rest = slashMatch[2];
+        if (digits === '') return trimmed;
+        const num = parseInt(digits, 10);
+        if (isNaN(num) || num < 0) return trimmed;
+        const paddedSeq = String(num).padStart(3, '0');
+        return `${paddedSeq}/${rest}`;
+    }
+
+    if (/^\d+$/.test(trimmed)) {
+        const baselineTrimmed = String(baselineDocNo ?? '').trim();
+        const baselineMatch = baselineTrimmed.match(/^\d+\/(.+)$/);
+        if (baselineMatch && baselineMatch[1]) {
+            const num = parseInt(trimmed, 10);
+            if (!isNaN(num) && num >= 0) {
+                const paddedSeq = String(num).padStart(3, '0');
+                return `${paddedSeq}/${baselineMatch[1]}`;
+            }
+        }
+    }
+
+    return trimmed;
+}
+
+function normalizeTerimaNoInputValue() {
+    const terimaNoInput = document.getElementById('terima_no');
+    if (!terimaNoInput || terimaNoInput.readOnly || terimaNoInput.disabled) return;
+    const baselineNo = lastSystemSuggestedTerimaNo || formConfig.originalTerimaNo || '';
+    const normalized = normalizeDocNoSequence(terimaNoInput.value, baselineNo);
+    if (normalized !== terimaNoInput.value) {
+        terimaNoInput.value = normalized;
+    }
+}
+
 function parseTerimaNoParts(val) {
     if (!val) return null;
-    const match = val.trim().match(/^(\d+)\/GRN\/MFI\/(\d{1,2})\/(\d{2,4})$/i);
+    const match = val.trim().match(/^(\d+)\/GRN\/([A-Z0-9-]+)\/(\d{1,2})\/(\d{2,4})$/i);
     if (match) {
-        const rawYear = match[3];
+        const rawYear = match[4];
         const year2 = rawYear.length === 4 ? rawYear.slice(-2) : rawYear.padStart(2, '0');
         return {
             seq: match[1],
-            month: match[2].padStart(2, '0'),
+            entity: match[2].toUpperCase(),
+            month: match[3].padStart(2, '0'),
             year: year2,
         };
     }
@@ -1607,6 +1626,79 @@ function parseTerimaNoParts(val) {
 
 let lastSystemSuggestedTerimaNo = '';
 let currentModalHasDateWarning = false;
+
+function updateTerimaNoHelperUI() {
+    if (isEditMode) return;
+    const terimaNoInput = document.getElementById('terima_no');
+    const terimaNoHelp = document.getElementById('terima_no_help');
+    if (!terimaNoInput || !terimaNoHelp) return;
+
+    const currentVal = terimaNoInput.value.trim();
+    const baselineNo = lastSystemSuggestedTerimaNo || '';
+
+    const infoIconSvg = `<svg class="po-no-help-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+    const checkIconSvg = `<svg class="po-no-help-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+    const refreshIconSvg = `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`;
+
+    if (!currentVal) {
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `<div class="po-no-help-row po-no-help-row--error">${infoIconSvg}<span class="po-no-help-label">Nomor GRN wajib diisi.</span></div>`;
+        return;
+    }
+
+    const currentParts = parseTerimaNoParts(currentVal);
+    const suggestedParts = parseTerimaNoParts(baselineNo);
+
+    if (currentParts && suggestedParts && currentParts.seq !== suggestedParts.seq) {
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `
+            <div class="po-no-help-row" title="Nomor urut diubah manual menjadi ${escapeHtml(currentParts.seq)} (Rekomendasi sistem: ${escapeHtml(suggestedParts.seq)}). Konfirmasi akan diminta saat menyimpan.">
+                ${infoIconSvg}
+                <span class="po-no-help-label">Manual: <span class="po-no-help-code">${escapeHtml(currentParts.seq)}</span> <span class="po-no-help-muted">(Saran: <span class="po-no-help-code">${escapeHtml(suggestedParts.seq)}</span>)</span></span>
+                <button type="button" class="po-no-help-btn" onclick="window.resetTerimaNoToSuggested()" title="Kembalikan ke rekomendasi sistem (${escapeHtml(baselineNo)})">${refreshIconSvg}<span>Pakai ${escapeHtml(suggestedParts.seq)}</span></button>
+            </div>
+        `;
+        terimaNoInput.style.borderColor = '#94a3b8';
+        return;
+    }
+
+    if (baselineNo && currentVal !== baselineNo) {
+        const resetLabel = suggestedParts ? suggestedParts.seq : baselineNo;
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `
+            <div class="po-no-help-row" title="Nomor GRN diubah manual dari rekomendasi sistem (${escapeHtml(baselineNo)}).">
+                ${infoIconSvg}
+                <span class="po-no-help-label">Manual: <span class="po-no-help-code">${escapeHtml(currentVal)}</span> <span class="po-no-help-muted">(Saran: <span class="po-no-help-code">${escapeHtml(baselineNo)}</span>)</span></span>
+                <button type="button" class="po-no-help-btn" onclick="window.resetTerimaNoToSuggested()" title="Kembalikan ke rekomendasi sistem (${escapeHtml(baselineNo)})">${refreshIconSvg}<span>Pakai ${escapeHtml(resetLabel)}</span></button>
+            </div>
+        `;
+        terimaNoInput.style.borderColor = '#94a3b8';
+        return;
+    }
+
+    terimaNoInput.style.borderColor = '';
+    if (baselineNo) {
+        terimaNoHelp.style.display = 'block';
+        terimaNoHelp.innerHTML = `
+            <div class="po-no-help-row" title="Nomor GRN sesuai rekomendasi sistem: ${escapeHtml(baselineNo)}">
+                ${checkIconSvg}
+                <span class="po-no-help-label">Otomatis sistem</span>
+            </div>
+        `;
+    } else {
+        terimaNoHelp.style.display = 'none';
+    }
+}
+
+function resetTerimaNoToSuggested() {
+    const terimaNoInput = document.getElementById('terima_no');
+    const targetNo = lastSystemSuggestedTerimaNo || '';
+    if (!terimaNoInput || !targetNo) return;
+    terimaNoInput.value = targetNo;
+    clearTerimaFieldError(terimaNoInput);
+    updateTerimaNoHelperUI();
+}
+window.resetTerimaNoToSuggested = resetTerimaNoToSuggested;
 
 function openPreviousMonthModal(options) {
     const modal = document.getElementById('modalConfirmPreviousMonth');
@@ -1743,6 +1835,7 @@ function checkAndHandlePreviousMonthOrManualSeq() {
 
             terimaNoInput.value = targetTerimaNo;
             clearTerimaFieldError(terimaNoInput);
+            updateTerimaNoHelperUI();
             closePreviousMonthModal();
 
             if (!currentModalHasDateWarning) {
@@ -1811,6 +1904,9 @@ function handleTerimaFormSubmit(e) {
         if (e) e.preventDefault();
         return false;
     }
+
+    normalizeTerimaNoInputValue();
+    updateTerimaNoHelperUI();
 
     if (!validateTerimaForm()) {
         if (e) e.preventDefault();
@@ -1896,10 +1992,7 @@ function initCreateTerimaDateNumberSync() {
                     }
                     terimaNoInput.style.background = '#f0fdf4';
                     setTimeout(() => { terimaNoInput.style.background = '#ffffff'; }, 1200);
-                    if (terimaNoHelp) {
-                        terimaNoHelp.style.display = 'block';
-                        terimaNoHelp.innerHTML = `<span style="color:#15803d; font-weight:600;">Nomor GRN disesuaikan otomatis (${reasonText}): <strong>${escapeHtml(data.code)}</strong></span>`;
-                    }
+                    updateTerimaNoHelperUI();
                 }
             })
             .catch(() => {
@@ -1948,16 +2041,21 @@ function initCreateTerimaDateNumberSync() {
     }
 
     terimaNoInput.addEventListener('input', function () {
+        updateTerimaNoHelperUI();
         clearTimeout(terimaNoDebounceTimer);
         terimaNoDebounceTimer = setTimeout(handleTerimaNoInputSync, 300);
     });
 
     ['change', 'blur'].forEach(evtName => {
         terimaNoInput.addEventListener(evtName, function () {
+            normalizeTerimaNoInputValue();
+            updateTerimaNoHelperUI();
             clearTimeout(terimaNoDebounceTimer);
             handleTerimaNoInputSync();
         });
     });
+
+    updateTerimaNoHelperUI();
 }
 
 function attachExcelKeyboardEventsTerima(rowElement) {
@@ -2466,7 +2564,7 @@ function applyQcTicket(qcId) {
                             </div>
                         </td>
                         <td>
-                            <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_prefix || 'BRG-')}" placeholder="${escapeHtml(it.batch_prefix || 'BRG-')}... (ketik batch supplier)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+                            <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_prefix || 'BRG-')}" placeholder="${escapeHtml(it.batch_prefix || 'BRG-')}... (ketik batch supplier)" class="form-control item-batch terima-batch-input" required>
                         </td>
                         <td>
                             <input type="date" name="items[${idx}][expired_tgl]" class="form-control" style="font-size: 0.8rem;">
@@ -2672,7 +2770,7 @@ function saveTerimaCreateDraft() {
             const poId = document.getElementById('po_id')?.value || '';
             const qcId = document.getElementById('input_qc_id')?.value || '';
             const suratjalanNo = document.getElementById('suratjalan_no')?.value || '';
-            const tglJatuhTempo = document.getElementById('tgl_jatuh_tempo')?.value || '';
+            const tglBatasRetur = document.getElementById('tgl_batas_retur')?.value || '';
             const catatanTxt = document.getElementById('catatan_txt')?.value || '';
             const catatanLengkap = document.getElementById('catatan_lengkap')?.value || '';
 
@@ -2722,7 +2820,7 @@ function saveTerimaCreateDraft() {
                 header: {
                     terima_tgl: terimaTgl, terima_no: terimaNo, supplier_id: supplierId,
                     gudang_id: gudangId, po_id: poId, qc_id: qcId,
-                    suratjalan_no: suratjalanNo, tgl_jatuh_tempo: tglJatuhTempo,
+                    suratjalan_no: suratjalanNo, tgl_batas_retur: tglBatasRetur,
                     catatan_txt: catatanTxt, catatan_lengkap: catatanLengkap,
                     qc_meta: currentLoadedQcTicket ? {
                         qc_id: currentLoadedQcTicket.qc_id,
@@ -2796,9 +2894,9 @@ function restoreTerimaCreateDraft() {
             const el = document.getElementById('suratjalan_no');
             if (el) el.value = h.suratjalan_no;
         }
-        if (h.tgl_jatuh_tempo) {
-            const el = document.getElementById('tgl_jatuh_tempo');
-            if (el) el.value = h.tgl_jatuh_tempo;
+        if (h.tgl_batas_retur) {
+            const el = document.getElementById('tgl_batas_retur');
+            if (el) el.value = h.tgl_batas_retur;
         }
         if (h.catatan_txt) {
             const el = document.getElementById('catatan_txt');
@@ -2878,7 +2976,7 @@ function restoreTerimaCreateDraft() {
                                 </div>
                             </td>
                             <td>
-                                <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_no || '')}" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+                                <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_no || '')}" class="form-control item-batch terima-batch-input" required>
                             </td>
                             <td>
                                 <input type="date" name="items[${idx}][expired_tgl]" value="${escapeHtml(it.expired_tgl || '')}" class="form-control" style="font-size: 0.8rem;">
@@ -2991,6 +3089,14 @@ function initAllTerimaWorkstationFeatures() {
     }
 
     if (isEditMode) {
+        const terimaNoInputEdit = document.getElementById('terima_no');
+        if (terimaNoInputEdit) {
+            ['change', 'blur'].forEach(evtName => {
+                terimaNoInputEdit.addEventListener(evtName, function () {
+                    normalizeTerimaNoInputValue();
+                });
+            });
+        }
         calculateTotalTerima();
         initialTerimaSerialized = getTerimaFormSerialized();
         initialTerimaEditSnapshot = captureTerimaEditFormSnapshot();

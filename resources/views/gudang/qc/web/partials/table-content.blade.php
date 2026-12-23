@@ -63,7 +63,7 @@
                             $totalNetto = $isBahanBaku ? ($p1Netto + $p2Netto) : $p1Netto;
 
                             // Terima GRN
-                            $terimaObj = $qc->terima ?: ($p2?->terima);
+                            $terimaObj = $qc->terima ?: ($p2?->terima) ?: $qc->resolveTerima();
                             $isLocked = !empty($terimaObj) && !Auth::user()?->isSuperAdmin() && !Auth::user()?->isGudang();
 
                             // Deteksi Tiket Pengganti Retur Pembelian (REPLACE)
@@ -340,11 +340,18 @@
                                             <span>Bongkar 1/2</span>
                                         </span>
                                     </div>
-                                @elseif ($qc->status_qc === 'SIAP_GUDANG' || ($p2 && $p2->status_qc === 'SIAP_GUDANG') || in_array($qc->status_qc, ['PASSED', 'DITERIMA_GUDANG']))
+                                @elseif ($qc->status_qc === 'SIAP_GUDANG' || ($p2 && $p2->status_qc === 'SIAP_GUDANG') || $qc->status_qc === 'PASSED')
                                     <div class="qc-status-stack">
                                         <span class="qc-status-indicator qc-status-ready" title="Lolos pengujian, siap ditarik ke GRN">
                                             <span class="qc-status-dot is-ready"></span>
                                             <span>Siap GRN</span>
+                                        </span>
+                                    </div>
+                                @elseif ($qc->status_qc === 'DITERIMA_GUDANG')
+                                    <div class="qc-status-stack">
+                                        <span class="qc-status-indicator qc-status-grn" title="Sudah diterima di gudang (GRN)">
+                                            <span class="qc-status-dot is-completed"></span>
+                                            <span>Masuk Gudang</span>
                                         </span>
                                     </div>
                                 @else
@@ -414,7 +421,7 @@
                                     @endif
 
                                     {{-- 4. TARIK KE GRN GUDANG --}}
-                                    @if (!$terimaObj && ($qc->status_qc === 'SIAP_GUDANG' || ($p2 && $p2->status_qc === 'SIAP_GUDANG') || in_array($qc->status_qc, ['PASSED', 'DITERIMA_GUDANG'])) && Auth::user()?->canAccessTerima())
+                                    @if (!$terimaObj && ($qc->status_qc === 'SIAP_GUDANG' || ($p2 && $p2->status_qc === 'SIAP_GUDANG') || $qc->status_qc === 'PASSED') && Auth::user()?->canAccessTerima())
                                         <a href="{{ route('gudang.terima.create', ['qc_id' => $qc->qc_id]) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                                             <span>Tarik ke GRN Gudang</span>

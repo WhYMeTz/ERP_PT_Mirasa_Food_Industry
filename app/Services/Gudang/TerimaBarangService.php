@@ -404,8 +404,11 @@ class TerimaBarangService
                 throw new Exception("Minimal harus ada 1 item barang yang diterima.");
             }
 
-            $terimaNo = !empty($data['terima_no']) ? trim($data['terima_no']) : $this->codeGenerator->generateTerimaNo($data['terima_tgl'] ?? null);
             $gudangId = (int) $data['gudang_id'];
+            $rawTerimaNo = !empty($data['terima_no']) ? trim($data['terima_no']) : null;
+            $terimaNo = ($rawTerimaNo && $this->codeGenerator->matchesDocumentEntity($rawTerimaNo, 'GRN', $gudangId))
+                ? $rawTerimaNo
+                : $this->codeGenerator->generateTerimaNo($data['terima_tgl'] ?? null, null, $gudangId);
             $supplierId = (int) $data['supplier_id'];
             $poId = !empty($data['po_id']) ? (int) $data['po_id'] : null;
 
@@ -536,6 +539,7 @@ class TerimaBarangService
                 'terima_no'        => $terimaNo,
                 'terima_tgl'       => $data['terima_tgl'] ?? date('Y-m-d'),
                 'tgl_jatuh_tempo'  => $tglJatuhTempoCalc,
+                'tgl_batas_retur'  => !empty($data['tgl_batas_retur']) ? $data['tgl_batas_retur'] : null,
                 'po_id'            => $poId,
                 'qc_id'            => !empty($data['qc_id']) ? (int)$data['qc_id'] : null,
                 'supplier_id'      => $supplierId,
@@ -824,10 +828,30 @@ class TerimaBarangService
     public function hasTerimaChanges(DatTerimaHdr $terima, array $data): bool
     {
         // 1. Cek Header Fields
+        if (!empty($data['terima_no']) && trim((string) $data['terima_no']) !== trim((string) $terima->terima_no)) {
+            return true;
+        }
+
         if (!empty($data['terima_tgl'])) {
             $existingDate = $terima->terima_tgl ? $terima->terima_tgl->format('Y-m-d') : null;
             $newDate = date('Y-m-d', strtotime($data['terima_tgl']));
             if ($existingDate !== $newDate) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('po_id', $data)) {
+            $oldPoId = $terima->po_id ? (int) $terima->po_id : null;
+            $newPoId = !empty($data['po_id']) ? (int) $data['po_id'] : null;
+            if ($oldPoId !== $newPoId) {
+                return true;
+            }
+        }
+
+        if (Schema::hasColumn('dat_terima_hdr', 'retur_id') && array_key_exists('retur_id', $data)) {
+            $oldReturId = $terima->retur_id ? (int) $terima->retur_id : null;
+            $newReturId = !empty($data['retur_id']) ? (int) $data['retur_id'] : null;
+            if ($oldReturId !== $newReturId) {
                 return true;
             }
         }
@@ -842,6 +866,14 @@ class TerimaBarangService
             $existingTempo = $terima->tgl_jatuh_tempo ? $terima->tgl_jatuh_tempo->format('Y-m-d') : null;
             $newTempo = !empty($data['tgl_jatuh_tempo']) ? date('Y-m-d', strtotime($data['tgl_jatuh_tempo'])) : null;
             if ($existingTempo !== $newTempo) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('tgl_batas_retur', $data)) {
+            $existingBatasRetur = $terima->tgl_batas_retur ? $terima->tgl_batas_retur->format('Y-m-d') : null;
+            $newBatasRetur = !empty($data['tgl_batas_retur']) ? date('Y-m-d', strtotime($data['tgl_batas_retur'])) : null;
+            if ($existingBatasRetur !== $newBatasRetur) {
                 return true;
             }
         }
@@ -865,20 +897,49 @@ class TerimaBarangService
         }
 
         // 2. Cek Item Rows
-        $items = $data['items'] ?? [];
+        return $this->hasTerimaItemsChanges($terima, $data['items'] ?? []);
+    }
+
+    /**
+     * Memeriksa apakah ada perubahan pada daftar item penerimaan barang.
+     * Mencocokkan berdasarkan terimadtl_id terlebih dahulu sebelum fallback indeks.
+     */
+    private function hasTerimaItemsChanges(DatTerimaHdr $terima, array $items): bool
+    {
         if (count($items) !== $terima->details->count()) {
             return true;
         }
 
+        $existingById = $terima->details->keyBy('terimadtl_id');
         $existingDetails = $terima->details->values();
+        $matchedIds = [];
+
         foreach ($items as $idx => $item) {
-            $oldDtl = $existingDetails->get($idx);
-            if (!$oldDtl) {
+            $terimaDtlId = !empty($item['terimadtl_id']) ? (int) $item['terimadtl_id'] : null;
+            $oldDtl = $terimaDtlId ? $existingById->get($terimaDtlId) : $existingDetails->get($idx);
+            if (!$oldDtl || in_array((int) $oldDtl->terimadtl_id, $matchedIds, true)) {
                 return true;
             }
+            $matchedIds[] = (int) $oldDtl->terimadtl_id;
 
             if ((int) $item['barang_id'] !== (int) $oldDtl->barang_id) {
                 return true;
+            }
+
+            if (array_key_exists('podtl_id', $item)) {
+                $newPoDtlId = !empty($item['podtl_id']) ? (int) $item['podtl_id'] : null;
+                $oldPoDtlId = $oldDtl->podtl_id ? (int) $oldDtl->podtl_id : null;
+                if ($newPoDtlId !== $oldPoDtlId) {
+                    return true;
+                }
+            }
+
+            if (array_key_exists('returdtl_id', $item)) {
+                $newReturDtlId = !empty($item['returdtl_id']) ? (int) $item['returdtl_id'] : null;
+                $oldReturDtlId = $oldDtl->returdtl_id ? (int) $oldDtl->returdtl_id : null;
+                if ($newReturDtlId !== $oldReturDtlId) {
+                    return true;
+                }
             }
 
             $newTerimaQty = max(0, (float) ($item['terima_qty'] ?? 0));
@@ -906,6 +967,36 @@ class TerimaBarangService
                     return true;
                 }
             }
+
+            if (array_key_exists('harga_nominal', $item)) {
+                if (abs((float) ($item['harga_nominal'] ?? 0) - (float) ($oldDtl->harga_nominal ?? 0)) > 0.0001) {
+                    return true;
+                }
+            }
+
+            if (array_key_exists('diskon_persen', $item)) {
+                if (abs((float) ($item['diskon_persen'] ?? 0) - (float) ($oldDtl->diskon_persen ?? 0)) > 0.0001) {
+                    return true;
+                }
+            }
+
+            if (array_key_exists('potongan_nominal', $item)) {
+                if (abs((float) ($item['potongan_nominal'] ?? 0) - (float) ($oldDtl->potongan_nominal ?? 0)) > 0.0001) {
+                    return true;
+                }
+            }
+
+            if (array_key_exists('ppn_tipe', $item)) {
+                $newPpnTipe = ($item['ppn_tipe'] ?? 'NON_PPN') === 'PPN_11' ? 'PPN_11' : 'NON_PPN';
+                $oldPpnTipe = ($oldDtl->ppn_tipe ?? 'NON_PPN') === 'PPN_11' ? 'PPN_11' : 'NON_PPN';
+                if ($newPpnTipe !== $oldPpnTipe) {
+                    return true;
+                }
+            }
+
+            if (array_key_exists('catatan_txt', $item) && trim((string) ($item['catatan_txt'] ?? '')) !== trim((string) ($oldDtl->catatan_txt ?? ''))) {
+                return true;
+            }
         }
 
         return false;
@@ -921,6 +1012,7 @@ class TerimaBarangService
             'terima_tgl'       => $terima->terima_tgl ? $terima->terima_tgl->format('Y-m-d') : null,
             'suratjalan_no'    => $terima->suratjalan_no,
             'tgl_jatuh_tempo'  => $terima->tgl_jatuh_tempo ? $terima->tgl_jatuh_tempo->format('Y-m-d') : null,
+            'tgl_batas_retur'  => $terima->tgl_batas_retur ? $terima->tgl_batas_retur->format('Y-m-d') : null,
             'supplier_id'      => $terima->supplier_id,
             'supplier_nm'      => $terima->supplier?->supplier_nm,
             'gudang_id'        => $terima->gudang_id,
@@ -959,6 +1051,7 @@ class TerimaBarangService
             'terima_tgl'      => 'Tanggal Masuk Fisik',
             'suratjalan_no'   => 'Nomor Surat Jalan (SJ)',
             'tgl_jatuh_tempo' => 'Jatuh Tempo Tagihan',
+            'tgl_batas_retur' => 'Jatuh Tempo Retur',
             'supplier_id'     => 'Supplier Pengirim',
             'gudang_id'       => 'Gudang Masuk',
             'catatan_txt'     => 'Keterangan Armada / Catatan',
@@ -1123,6 +1216,233 @@ class TerimaBarangService
      * 4. Update header & buat detail baru
      * 5. Suntik stok baru & update PO progress baru
      */
+    /**
+     * Memeriksa apakah perubahan hanya terjadi pada field non-stok header
+     * (suratjalan_no, tgl_batas_retur, tgl_jatuh_tempo, catatan_txt) tanpa perubahan item maupun header stok/referensi.
+     */
+    private function isOnlyNonStockHeaderChanged(DatTerimaHdr $terima, array $data): bool
+    {
+        if (!empty($data['terima_no']) && trim((string) $data['terima_no']) !== trim((string) $terima->terima_no)) {
+            return false;
+        }
+
+        if (!empty($data['terima_tgl'])) {
+            $existingDate = $terima->terima_tgl ? $terima->terima_tgl->format('Y-m-d') : null;
+            $newDate = date('Y-m-d', strtotime($data['terima_tgl']));
+            if ($existingDate !== $newDate) {
+                return false;
+            }
+        }
+
+        if (!empty($data['gudang_id']) && (int) $data['gudang_id'] !== (int) $terima->gudang_id) {
+            return false;
+        }
+
+        if (!empty($data['supplier_id']) && (int) $data['supplier_id'] !== (int) $terima->supplier_id) {
+            $oldSupNm = $terima->supplier?->supplier_nm;
+            $newSupNm = \App\Models\Master\MstSupplier::find($data['supplier_id'])?->supplier_nm;
+            if (!$oldSupNm || !$newSupNm || trim(strtolower($oldSupNm)) !== trim(strtolower($newSupNm))) {
+                return false;
+            }
+        }
+
+        if (array_key_exists('po_id', $data)) {
+            $oldPoId = $terima->po_id ? (int) $terima->po_id : null;
+            $newPoId = !empty($data['po_id']) ? (int) $data['po_id'] : null;
+            if ($oldPoId !== $newPoId) {
+                return false;
+            }
+        }
+
+        if (Schema::hasColumn('dat_terima_hdr', 'retur_id') && array_key_exists('retur_id', $data)) {
+            $oldReturId = $terima->retur_id ? (int) $terima->retur_id : null;
+            $newReturId = !empty($data['retur_id']) ? (int) $data['retur_id'] : null;
+            if ($oldReturId !== $newReturId) {
+                return false;
+            }
+        }
+
+        return !$this->hasTerimaItemsChanges($terima, $data['items'] ?? []);
+    }
+
+    /**
+     * Memeriksa apakah baris item baru identik seluruh atribut stok & finansialnya dengan DatTerimaDtl lama.
+     */
+    private function isTerimaDetailIdentical(array $row, DatTerimaDtl $oldDtl): bool
+    {
+        if ((int) $row['barang_id'] !== (int) $oldDtl->barang_id) {
+            return false;
+        }
+
+        if (((int) ($row['podtl_id'] ?? 0)) !== ((int) ($oldDtl->podtl_id ?? 0))) {
+            return false;
+        }
+
+        if (((int) ($row['qcdtl_id'] ?? 0)) !== ((int) ($oldDtl->qcdtl_id ?? 0))) {
+            return false;
+        }
+
+        if (((int) ($row['returdtl_id'] ?? 0)) !== ((int) ($oldDtl->returdtl_id ?? 0))) {
+            return false;
+        }
+
+        if (trim((string) $row['batch_no']) !== trim((string) $oldDtl->batch_no)) {
+            return false;
+        }
+
+        if (trim((string) $row['grade_cd']) !== trim((string) $oldDtl->grade_cd)) {
+            return false;
+        }
+
+        $oldExp = $oldDtl->expired_tgl ? date('Y-m-d', strtotime($oldDtl->expired_tgl)) : null;
+        $newExp = !empty($row['expired_tgl']) ? date('Y-m-d', strtotime($row['expired_tgl'])) : null;
+        if ($oldExp !== $newExp) {
+            return false;
+        }
+
+        if (abs((float) $row['terima_qty'] - (float) $oldDtl->terima_qty) > 0.0001) {
+            return false;
+        }
+
+        if (abs((float) $row['reject_qty'] - (float) ($oldDtl->reject_qty ?? 0)) > 0.0001) {
+            return false;
+        }
+
+        if (abs((float) $row['kadar_air_persen'] - (float) ($oldDtl->kadar_air_persen ?? 0)) > 0.0001) {
+            return false;
+        }
+
+        if (abs((float) $row['refraksi_persen'] - (float) ($oldDtl->refraksi_persen ?? 0)) > 0.0001) {
+            return false;
+        }
+
+        if (abs((float) $row['harga_nominal'] - (float) ($oldDtl->harga_nominal ?? 0)) > 0.0001) {
+            return false;
+        }
+
+        if (abs((float) $row['diskon_persen'] - (float) ($oldDtl->diskon_persen ?? 0)) > 0.0001) {
+            return false;
+        }
+
+        if (abs((float) $row['potongan_nominal'] - (float) ($oldDtl->potongan_nominal ?? 0)) > 0.0001) {
+            return false;
+        }
+
+        $oldPpnTipe = ($oldDtl->ppn_tipe ?? 'NON_PPN') === 'PPN_11' ? 'PPN_11' : 'NON_PPN';
+        if ($row['ppn_tipe'] !== $oldPpnTipe) {
+            return false;
+        }
+
+        if (trim((string) ($row['catatan_txt'] ?? '')) !== trim((string) ($oldDtl->catatan_txt ?? ''))) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Rollback stok fisik, terima_qty PO Detail, dan progres retur untuk 1 baris detail penerimaan lama.
+     */
+    private function rollbackTerimaDetailStockAndRefs(
+        DatTerimaDtl $dtl,
+        int $oldGudangId,
+        string $oldTerimaNo,
+        \App\Services\Gudang\ReturPembelianService $returService
+    ): void {
+        $oldNetto = max(0, (float) $dtl->terima_qty - (float) ($dtl->reject_qty ?? 0));
+        if ($oldNetto <= 0) {
+            return;
+        }
+
+        $this->stokService->deductStock(
+            $oldGudangId,
+            $dtl->barang_id,
+            $dtl->batch_no,
+            $oldNetto,
+            $oldTerimaNo,
+            "Penyesuaian (Rollback Edit) Dokumen Penerimaan {$oldTerimaNo}",
+            $dtl->grade_cd ?? 'A',
+            false
+        );
+
+        if (!empty($dtl->podtl_id)) {
+            $poDtl = DatPoDtl::find($dtl->podtl_id);
+            if ($poDtl) {
+                $poDtl->terima_qty = max(0, (float) $poDtl->terima_qty - $oldNetto);
+                $poDtl->save();
+            }
+        }
+
+        if (!empty($dtl->returdtl_id)) {
+            $returService->rollbackReplaceFromReturDtl((int) $dtl->returdtl_id, (float) $oldNetto, $oldTerimaNo, auth()->user());
+        } elseif (!empty($dtl->podtl_id)) {
+            $returService->rollbackReplaceFromPoReceipt((int) $dtl->podtl_id, (float) $oldNetto, $oldTerimaNo, auth()->user());
+        }
+    }
+
+    /**
+     * Mencatat riwayat revisi (Audit Trail) dan memperbarui metadata revisi pada header.
+     */
+    private function recordTerimaRevisiLog(DatTerimaHdr $terima, array $beforeSnapshot, array $data): void
+    {
+        $terimaFresh = $terima->fresh(['supplier', 'gudang', 'details.barang.satuanDasar']);
+        $afterSnapshot = $this->buildTerimaSnapshot($terimaFresh);
+        $diffResult = $this->computeTerimaDiff($beforeSnapshot, $afterSnapshot);
+
+        $user = auth()->user();
+        $userName = $user ? $user->name : ($data['editor_nama'] ?? 'SYSTEM');
+        $userRole = $user ? ($user->role?->role_nm ?? ($user->isSuperAdmin() ? 'Super Administrator' : 'Staff Gudang')) : 'Petugas Gudang';
+
+        $nextRevNumber = (int) ($terima->total_revisi_count ?? 0) + 1;
+        $revisiNo = "REV-{$nextRevNumber}";
+
+        $diffTypes = collect($diffResult['diffs'])->pluck('tipe')->unique()->toArray();
+        if (count($diffTypes) === 1 && in_array('HEADER', $diffTypes)) {
+            $kategoriPerubahan = 'PERUBAHAN_HEADER';
+        } elseif (count($diffTypes) === 1 && in_array('ITEM_QTY', $diffTypes)) {
+            $kategoriPerubahan = 'PERUBAHAN_QTY';
+        } elseif (count($diffTypes) === 1 && in_array('ITEM_HARGA', $diffTypes)) {
+            $kategoriPerubahan = 'PERUBAHAN_HARGA';
+        } elseif (in_array('ITEM_TAMBAH', $diffTypes) || in_array('ITEM_HAPUS', $diffTypes)) {
+            $kategoriPerubahan = 'PERUBAHAN_ITEM';
+        } else {
+            $kategoriPerubahan = 'KOMPREHENSIF';
+        }
+
+        $alasanEdit = !empty($data['alasan_edit']) ? trim($data['alasan_edit']) : 'Pembaruan Dokumen Penerimaan Barang';
+        $ringkasanPerubahan = implode("; ", $diffResult['summaryParts']);
+
+        DatTerimaRevisiLog::create([
+            'terima_id'           => $terima->terima_id,
+            'revisi_no'           => $revisiNo,
+            'revisi_tgl'          => now(),
+            'user_id'             => $user?->id,
+            'user_nama'           => $userName,
+            'user_role'           => $userRole,
+            'kategori_perubahan'  => $kategoriPerubahan,
+            'alasan_edit'         => $alasanEdit,
+            'ringkasan_perubahan' => $ringkasanPerubahan,
+            'data_sebelum_json'   => $beforeSnapshot,
+            'data_sesudah_json'   => $afterSnapshot,
+            'perubahan_json'      => $diffResult['diffs'],
+            'created_by'          => $userName,
+        ]);
+
+        $terima->update([
+            'is_ada_revisi'        => true,
+            'total_revisi_count'   => $nextRevNumber,
+            'terakhir_direvisi_at' => now(),
+            'terakhir_direvisi_by' => $userName,
+        ]);
+    }
+
+    /**
+     * Memperbarui dokumen penerimaan barang secara delta/partial di dalam transaksi database:
+     * 1. Validasi smart guard & deteksi perubahan nyata
+     * 2. Fast-path jika hanya field non-stok header yang berubah
+     * 3. Delta update per baris detail berdasarkan terimadtl_id (fallback barang_id|batch_no|grade_cd)
+     * 4. Recalculate status PO, sync QC, dan catat DatTerimaRevisiLog
+     */
     public function update(int $id, array $data): DatTerimaHdr
     {
         return DB::transaction(function () use ($id, $data) {
@@ -1149,49 +1469,43 @@ class TerimaBarangService
             // Ambil Snapshot SEBELUM pengubahan
             $beforeSnapshot = $this->buildTerimaSnapshot($terima);
 
-            // 1. Rollback stok lama untuk setiap item detail
-            foreach ($terima->details as $dtl) {
-                $oldNetto = max(0, (float) $dtl->terima_qty - (float) ($dtl->reject_qty ?? 0));
-                if ($oldNetto > 0) {
-                    $this->stokService->deductStock(
-                        $terima->gudang_id,
-                        $dtl->barang_id,
-                        $dtl->batch_no,
-                        $oldNetto,
-                        $terima->terima_no,
-                        "Penyesuaian (Rollback Edit) Dokumen Penerimaan {$terima->terima_no}",
-                        $dtl->grade_cd ?? 'A'
-                    );
+            // Jalur Cepat 1: Hanya field non-stok header yang berubah (suratjalan_no, tgl_batas_retur, tgl_jatuh_tempo, catatan_txt)
+            if ($this->isOnlyNonStockHeaderChanged($terima, $data)) {
+                $terima->update([
+                    'suratjalan_no'   => $data['suratjalan_no'] ?? null,
+                    'tgl_jatuh_tempo' => !empty($data['tgl_jatuh_tempo']) ? $data['tgl_jatuh_tempo'] : $terima->tgl_jatuh_tempo,
+                    'tgl_batas_retur' => array_key_exists('tgl_batas_retur', $data) ? (!empty($data['tgl_batas_retur']) ? $data['tgl_batas_retur'] : null) : $terima->tgl_batas_retur,
+                    'catatan_txt'     => $data['catatan_txt'] ?? null,
+                ]);
 
-                    // Kembalikan terima_qty di PO Detail jika terkait PO lama
-                    if (!empty($dtl->podtl_id)) {
-                        $poDtl = DatPoDtl::find($dtl->podtl_id);
-                        if ($poDtl) {
-                            $poDtl->terima_qty = max(0, (float) $poDtl->terima_qty - $oldNetto);
-                            $poDtl->save();
-                        }
-                    }
+                $this->recordTerimaRevisiLog($terima, $beforeSnapshot, $data);
 
-                    $returService = app(\App\Services\Gudang\ReturPembelianService::class);
-                    if (!empty($dtl->returdtl_id)) {
-                        $returService->rollbackReplaceFromReturDtl((int) $dtl->returdtl_id, (float) $oldNetto, (string) $terima->terima_no, auth()->user());
-                    } elseif (!empty($dtl->podtl_id)) {
-                        $returService->rollbackReplaceFromPoReceipt((int) $dtl->podtl_id, (float) $oldNetto, (string) $terima->terima_no, auth()->user());
-                    }
-                }
+                $result = $terima->fresh(['supplier', 'gudang', 'details.barang.satuanDasar', 'revisiLog']);
+                $result->was_recently_changed = true;
+                return $result;
             }
-
-            // Hapus detail lama
-            DatTerimaDtl::where('terima_id', $terima->terima_id)->delete();
 
             $items = $data['items'] ?? [];
             if (empty($items)) {
                 throw new Exception("Minimal harus ada 1 item barang yang diterima.");
             }
 
+            $oldGudangId = (int) $terima->gudang_id;
+            $oldSupplierId = (int) $terima->supplier_id;
+            $oldPoId = $terima->po_id ? (int) $terima->po_id : null;
+            $oldTerimaNo = trim((string) $terima->terima_no);
+            $oldTerimaTgl = $terima->terima_tgl ? $terima->terima_tgl->format('Y-m-d') : null;
+
             $gudangId = (int) ($data['gudang_id'] ?? $terima->gudang_id);
             $supplierId = (int) ($data['supplier_id'] ?? $terima->supplier_id);
             $poId = !empty($data['po_id']) ? (int) $data['po_id'] : null;
+            $newTerimaNo = !empty($data['terima_no']) ? trim((string) $data['terima_no']) : $oldTerimaNo;
+            $newTerimaTgl = !empty($data['terima_tgl']) ? date('Y-m-d', strtotime($data['terima_tgl'])) : $oldTerimaTgl;
+
+            $forceReprocessAllStock = ($oldGudangId !== $gudangId)
+                || ($oldTerimaTgl !== $newTerimaTgl)
+                || ($oldSupplierId !== $supplierId)
+                || ($oldTerimaNo !== $newTerimaNo);
 
             // Hitung akumulasi subtotal, diskon, potongan, dan PPN per item
             $subtotalNominal = 0;
@@ -1212,17 +1526,13 @@ class TerimaBarangService
                     continue;
                 }
 
-                // Kuantitas Netto bersih yang lolos & masuk gudang
                 $nettoQty = max(0, round($terimaQty - $rejectQty, 4));
-
                 $barangId = (int) $item['barang_id'];
                 $hargaNominal = (float) ($item['harga_nominal'] ?? 0);
                 $diskonPersen = (float) ($item['diskon_persen'] ?? 0);
                 $diskonNominalUnit = round($hargaNominal * ($diskonPersen / 100), 4);
-                $hargaSetelahDiskon = max(0, $hargaNominal - $diskonNominalUnit);
 
                 $potonganItem = max(0, (float) ($item['potongan_nominal'] ?? 0));
-                // Subtotal Netto = Nilai Fisik Barang (Netto Qty * Harga Satuan PO)
                 $subtotalNetto = round($nettoQty * $hargaNominal, 4);
                 $hargaNetto = $hargaNominal;
 
@@ -1248,8 +1558,14 @@ class TerimaBarangService
                 }
 
                 $batchNo = !empty($item['batch_no']) ? trim($item['batch_no']) : null;
-                if (empty($batchNo) && $terimaQty <= 0) {
-                    $batchNo = 'REJECT-' . date('Ymd');
+                if ($terimaQty > 0) {
+                    if (empty($batchNo) || str_ends_with($batchNo, '-')) {
+                        $barang = MstBarang::find($barangId);
+                        $barangNm = $barang?->barang_nm ?? "ID #{$barangId}";
+                        throw new Exception("Nomor batch dari faktur supplier untuk komoditas '{$barangNm}' wajib diisi lengkap.");
+                    }
+                } else {
+                    $batchNo = $batchNo ?: ('REJECT-' . date('Ymd'));
                 }
 
                 $barangObj = MstBarang::find($barangId);
@@ -1259,6 +1575,7 @@ class TerimaBarangService
                 }
 
                 $processedItems[] = [
+                    'terimadtl_id'     => !empty($item['terimadtl_id']) ? (int) $item['terimadtl_id'] : null,
                     'barang_id'        => $barangId,
                     'podtl_id'         => !empty($item['podtl_id']) ? (int) $item['podtl_id'] : null,
                     'qcdtl_id'         => !empty($item['qcdtl_id']) ? (int) $item['qcdtl_id'] : null,
@@ -1288,8 +1605,52 @@ class TerimaBarangService
                 throw new Exception('Minimal harus ada 1 barang dengan kuantitas terima lebih dari 0 yang valid.');
             }
 
-            $potonganGlobal = max(0, (float) ($data['potongan_nominal'] ?? 0));
-            $totalSemuaPotongan = $totalItemPotongan + $potonganGlobal;
+            // Cocokkan item baru terhadap detail lama (terimadtl_id -> fallback barang_id|batch_no|grade_cd)
+            $unmatchedExisting = $terima->details->keyBy('terimadtl_id');
+            $deltaPlan = [];
+
+            foreach ($processedItems as $row) {
+                $matchedOld = null;
+
+                if (!empty($row['terimadtl_id']) && $unmatchedExisting->has($row['terimadtl_id'])) {
+                    $matchedOld = $unmatchedExisting->pull($row['terimadtl_id']);
+                } else {
+                    $targetKey = $row['barang_id'] . '|' . trim((string) $row['batch_no']) . '|' . trim((string) $row['grade_cd']);
+                    foreach ($unmatchedExisting as $candidateId => $candidate) {
+                        $candidateKey = $candidate->barang_id . '|' . trim((string) $candidate->batch_no) . '|' . trim((string) $candidate->grade_cd);
+                        if ($candidateKey === $targetKey) {
+                            $matchedOld = $unmatchedExisting->pull($candidateId);
+                            break;
+                        }
+                    }
+                }
+
+                $isIdentical = !$forceReprocessAllStock
+                    && $matchedOld !== null
+                    && $this->isTerimaDetailIdentical($row, $matchedOld);
+
+                $deltaPlan[] = [
+                    'row'        => $row,
+                    'matchedOld' => $matchedOld,
+                    'identical'  => $isIdentical,
+                ];
+            }
+
+            $returService = app(\App\Services\Gudang\ReturPembelianService::class);
+            $hasReturDtlCol = Schema::hasColumn('dat_terima_dtl', 'returdtl_id');
+
+            // 1. Rollback & hapus item yang dihapus (tidak ada di payload baru)
+            foreach ($unmatchedExisting as $deletedDtl) {
+                $this->rollbackTerimaDetailStockAndRefs($deletedDtl, $oldGudangId, $oldTerimaNo, $returService);
+                $deletedDtl->delete();
+            }
+
+            // 2. Rollback stok & referensi lama hanya untuk item yang berubah (atau jika header stok berubah)
+            foreach ($deltaPlan as $entry) {
+                if (!$entry['identical'] && $entry['matchedOld'] !== null) {
+                    $this->rollbackTerimaDetailStockAndRefs($entry['matchedOld'], $oldGudangId, $oldTerimaNo, $returService);
+                }
+            }
 
             $headerPpnTipe = 'NON_PPN';
             if ($hasPpn && $hasNonPpn) {
@@ -1301,15 +1662,16 @@ class TerimaBarangService
             $dppNominal = $totalSubtotalBruto;
             $totalTagihan = round($totalSubtotalBruto, 2);
 
-            // Update Header
+            // 3. Update Header
             $updateHeaderPayload = [
-                'terima_no'        => !empty($data['terima_no']) ? trim($data['terima_no']) : $terima->terima_no,
+                'terima_no'        => $newTerimaNo,
                 'terima_tgl'       => $data['terima_tgl'] ?? $terima->terima_tgl,
                 'po_id'            => $poId,
                 'supplier_id'      => $supplierId,
                 'gudang_id'        => $gudangId,
                 'suratjalan_no'    => $data['suratjalan_no'] ?? null,
                 'tgl_jatuh_tempo'  => !empty($data['tgl_jatuh_tempo']) ? $data['tgl_jatuh_tempo'] : $terima->tgl_jatuh_tempo,
+                'tgl_batas_retur'  => array_key_exists('tgl_batas_retur', $data) ? (!empty($data['tgl_batas_retur']) ? $data['tgl_batas_retur'] : null) : $terima->tgl_batas_retur,
                 'catatan_txt'      => $data['catatan_txt'] ?? null,
                 'subtotal_nominal' => $totalSubtotalBruto,
                 'potongan_nominal' => 0,
@@ -1324,30 +1686,20 @@ class TerimaBarangService
             }
             $terima->update($updateHeaderPayload);
 
-            $hasReturDtlCol = Schema::hasColumn('dat_terima_dtl', 'returdtl_id');
-            $returService = app(\App\Services\Gudang\ReturPembelianService::class);
-
-            // Simpan detail baru & suntik stok baru
-            foreach ($processedItems as $row) {
-                $barangId = $row['barang_id'];
-                $batchNo = $row['batch_no'];
-
-                if ($row['terima_qty'] > 0) {
-                    if (empty($batchNo) || trim($batchNo) === '' || str_ends_with(trim($batchNo), '-')) {
-                        $barang = MstBarang::find($barangId);
-                        $barangNm = $barang?->barang_nm ?? "ID #{$barangId}";
-                        throw new Exception("Nomor batch dari faktur supplier untuk komoditas '{$barangNm}' wajib diisi lengkap.");
-                    }
-                } else {
-                    $batchNo = $batchNo ?: ('REJECT-' . date('Ymd'));
+            // 4. Simpan perubahan detail & suntik stok hanya untuk item yang berubah atau baru ditambahkan
+            foreach ($deltaPlan as $entry) {
+                if ($entry['identical']) {
+                    // Item identik: pertahankan DatTerimaDtl dan stoknya apa adanya
+                    continue;
                 }
 
+                $row = $entry['row'];
                 $dtlPayload = [
                     'terima_id'        => $terima->terima_id,
                     'podtl_id'         => $row['podtl_id'],
                     'qcdtl_id'         => $row['qcdtl_id'] ?? null,
-                    'barang_id'        => $barangId,
-                    'batch_no'         => $batchNo,
+                    'barang_id'        => $row['barang_id'],
+                    'batch_no'         => $row['batch_no'],
                     'expired_tgl'      => $row['expired_tgl'],
                     'terima_qty'       => $row['terima_qty'],
                     'reject_qty'       => $row['reject_qty'],
@@ -1369,15 +1721,21 @@ class TerimaBarangService
                 if ($hasReturDtlCol) {
                     $dtlPayload['returdtl_id'] = $row['returdtl_id'] ?? null;
                 }
-                $dtl = DatTerimaDtl::create($dtlPayload);
+
+                if ($entry['matchedOld'] !== null) {
+                    $dtl = $entry['matchedOld'];
+                    $dtl->update($dtlPayload);
+                } else {
+                    $dtl = DatTerimaDtl::create($dtlPayload);
+                }
 
                 // Suntik stok fisik & kartu stok HANYA jika kuantitas netto > 0
                 $nettoQtyRow = max(0, (float) $row['terima_qty'] - (float) ($row['reject_qty'] ?? 0));
                 if ($nettoQtyRow > 0) {
                     $this->stokService->addStock(
                         $gudangId,
-                        $barangId,
-                        $batchNo,
+                        $row['barang_id'],
+                        $row['batch_no'],
                         $nettoQtyRow,
                         $row['expired_tgl'],
                         $terima->terima_no,
@@ -1386,7 +1744,6 @@ class TerimaBarangService
                         $row['grade_cd'] ?: 'NON-GRADE'
                     );
 
-                    // Update terima_qty di PO Detail jika terkait PO
                     if (!empty($dtl->podtl_id)) {
                         $poDtl = DatPoDtl::find($dtl->podtl_id);
                         if ($poDtl) {
@@ -1404,7 +1761,7 @@ class TerimaBarangService
             }
 
             // Update status PO jika terkait
-            $affectedPoIds = array_filter(array_unique([$terima->po_id, $poId]));
+            $affectedPoIds = array_filter(array_unique([$oldPoId, $poId]));
             foreach ($affectedPoIds as $pId) {
                 $poHdr = DatPoHdr::with('details')->find($pId);
                 if ($poHdr) {
@@ -1441,56 +1798,8 @@ class TerimaBarangService
                 );
             }
 
-            // 3. Ambil Snapshot SESUDAH pengubahan & catat riwayat revisi (Audit Trail)
-            $terimaFresh = $terima->fresh(['supplier', 'gudang', 'details.barang.satuanDasar']);
-            $afterSnapshot = $this->buildTerimaSnapshot($terimaFresh);
-            $diffResult = $this->computeTerimaDiff($beforeSnapshot, $afterSnapshot);
-
-            $user = auth()->user();
-            $userName = $user ? $user->name : ($data['editor_nama'] ?? 'SYSTEM');
-            $userRole = $user ? ($user->role?->role_nm ?? ($user->isSuperAdmin() ? 'Super Administrator' : 'Staff Gudang')) : 'Petugas Gudang';
-
-            $nextRevNumber = (int) ($terima->total_revisi_count ?? 0) + 1;
-            $revisiNo = "REV-{$nextRevNumber}";
-
-            $diffTypes = collect($diffResult['diffs'])->pluck('tipe')->unique()->toArray();
-            if (count($diffTypes) === 1 && in_array('HEADER', $diffTypes)) {
-                $kategoriPerubahan = 'PERUBAHAN_HEADER';
-            } elseif (count($diffTypes) === 1 && in_array('ITEM_QTY', $diffTypes)) {
-                $kategoriPerubahan = 'PERUBAHAN_QTY';
-            } elseif (count($diffTypes) === 1 && in_array('ITEM_HARGA', $diffTypes)) {
-                $kategoriPerubahan = 'PERUBAHAN_HARGA';
-            } elseif (in_array('ITEM_TAMBAH', $diffTypes) || in_array('ITEM_HAPUS', $diffTypes)) {
-                $kategoriPerubahan = 'PERUBAHAN_ITEM';
-            } else {
-                $kategoriPerubahan = 'KOMPREHENSIF';
-            }
-
-            $alasanEdit = !empty($data['alasan_edit']) ? trim($data['alasan_edit']) : 'Pembaruan Dokumen Penerimaan Barang';
-            $ringkasanPerubahan = implode("; ", $diffResult['summaryParts']);
-
-            DatTerimaRevisiLog::create([
-                'terima_id'           => $terima->terima_id,
-                'revisi_no'           => $revisiNo,
-                'revisi_tgl'          => now(),
-                'user_id'             => $user?->id,
-                'user_nama'           => $userName,
-                'user_role'           => $userRole,
-                'kategori_perubahan'  => $kategoriPerubahan,
-                'alasan_edit'         => $alasanEdit,
-                'ringkasan_perubahan' => $ringkasanPerubahan,
-                'data_sebelum_json'   => $beforeSnapshot,
-                'data_sesudah_json'   => $afterSnapshot,
-                'perubahan_json'      => $diffResult['diffs'],
-                'created_by'          => $userName,
-            ]);
-
-            $terima->update([
-                'is_ada_revisi'        => true,
-                'total_revisi_count'   => $nextRevNumber,
-                'terakhir_direvisi_at' => now(),
-                'terakhir_direvisi_by' => $userName,
-            ]);
+            // Catat riwayat revisi (Audit Trail)
+            $this->recordTerimaRevisiLog($terima, $beforeSnapshot, $data);
 
             $result = $terima->fresh(['supplier', 'gudang', 'details.barang.satuanDasar', 'revisiLog']);
             $result->was_recently_changed = true;
@@ -1537,7 +1846,8 @@ class TerimaBarangService
                         $dtlNetto,
                         $terima->terima_no,
                         "Pembatalan Dokumen Penerimaan Barang No {$terima->terima_no}",
-                        $dtl->grade_cd ?? 'A'
+                        $dtl->grade_cd ?? 'A',
+                        false
                     );
 
                     // 2. Kembalikan terima_qty di PO Detail jika terkait PO

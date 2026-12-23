@@ -1622,3 +1622,46 @@
     white-space: nowrap;
     flex-shrink: 0;
 }
+
+/* --------------------------------------------------------------------------
+   Info Batas Retur Per Baris Item (.retur-policy-badge)
+   -------------------------------------------------------------------------- */
+.retur-policy-wrap {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.retur-policy-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+}
+
+.retur-policy-badge.is-ok {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+.retur-policy-badge.is-warn {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.retur-policy-badge.is-expired {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+    font-weight: 700;
+}

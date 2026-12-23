@@ -6,7 +6,10 @@ use App\Models\Keuangan\DatJurnalDtl;
 use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\Keuangan\MstCoa;
 use App\Models\User;
+use Carbon\Carbon;
+use DateTimeInterface;
 use Exception;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class JurnalService
@@ -228,10 +231,136 @@ class JurnalService
             });
         }
 
-        return $query->orderBy('tgl_jurnal', 'desc')
+        $paginator = $query->orderBy('tgl_jurnal', 'desc')
             ->orderBy('jurnal_id', 'desc')
             ->paginate($perPage)
             ->withQueryString();
+
+        $this->attachRevisionCounts($paginator->getCollection());
+
+        return $paginator;
+    }
+
+    /**
+     * Hitung total versi revisi per ref_no dalam 1 query batch agar bebas N+1.
+     */
+    protected function attachRevisionCounts(Collection $items): void
+    {
+        $refNos = $items
+            ->pluck('ref_no')
+            ->filter(fn ($ref) => $ref !== null && trim((string) $ref) !== '')
+            ->unique()
+            ->values()
+            ->all();
+
+        $countsByRef = [];
+        if (!empty($refNos)) {
+            $countsByRef = DatJurnalHdr::query()
+                ->select('ref_no', DB::raw('COUNT(*) as total_versions'))
+                ->whereIn('ref_no', $refNos)
+                ->groupBy('ref_no')
+                ->pluck('total_versions', 'ref_no')
+                ->all();
+        }
+
+        foreach ($items as $item) {
+            $ref = $item->ref_no;
+            $count = ($ref !== null && trim((string) $ref) !== '')
+                ? (int) ($countsByRef[$ref] ?? 1)
+                : 1;
+            $item->setAttribute('revision_count', $count);
+        }
+    }
+
+    /**
+     * Ambil seluruh versi riwayat revisi jurnal (aktif & diganti) berdasarkan ref_no secara kronologis.
+     */
+    public function getRevisionHistoryByRef(string $refNo): array
+    {
+        $cleanRef = trim($refNo);
+        if ($cleanRef === '') {
+            return [];
+        }
+
+        $versions = DatJurnalHdr::with(['details.coa'])
+            ->where('ref_no', $cleanRef)
+            ->orderBy('jurnal_id', 'asc')
+            ->get();
+
+        $history = [];
+        $prevTotalDebet = null;
+        $prevTotalKredit = null;
+
+        foreach ($versions as $index => $version) {
+            $revisiKe = $index + 1;
+            $totalDebet = (float) $version->total_debet;
+            $totalKredit = (float) $version->total_kredit;
+            $selisihDebet = ($prevTotalDebet !== null) ? round($totalDebet - $prevTotalDebet, 4) : null;
+            $selisihKredit = ($prevTotalKredit !== null) ? round($totalKredit - $prevTotalKredit, 4) : null;
+            $isDeleted = (bool) $version->deleted_st;
+
+            $tglCarbon = $this->parseDateSafely($version->tgl_jurnal);
+            $createdCarbon = $this->parseDateSafely($version->created_at);
+            // batalkanJurnal updates updated_at rather than deleted_at on soft-replaced headers.
+            $replacedCarbon = $isDeleted
+                ? $this->parseDateSafely($version->deleted_at ?? $version->updated_at)
+                : null;
+
+            $history[] = [
+                'jurnal_id'       => (int) $version->jurnal_id,
+                'jurnal_no'       => (string) $version->jurnal_no,
+                'revisi_ke'       => $revisiKe,
+                'tgl_jurnal'      => $tglCarbon ? $tglCarbon->format('Y-m-d') : null,
+                'tgl_jurnal_fmt'  => $tglCarbon ? $tglCarbon->format('d/m/Y') : '-',
+                'tipe_transaksi'  => (string) $version->tipe_transaksi,
+                'ref_no'          => (string) $version->ref_no,
+                'keterangan'      => (string) ($version->keterangan ?? ''),
+                'total_debet'     => $totalDebet,
+                'total_kredit'    => $totalKredit,
+                'prev_debet'      => $prevTotalDebet,
+                'selisih_debet'   => $selisihDebet,
+                'selisih_kredit'  => $selisihKredit,
+                'is_balanced'     => (bool) $version->is_balanced,
+                'is_active'       => !$isDeleted,
+                'deleted_st'      => $isDeleted,
+                'status_label'    => $isDeleted ? 'Diganti' : 'Aktif',
+                'created_by'      => $version->created_by ?: 'SYSTEM',
+                'created_at'      => $createdCarbon ? $createdCarbon->toIso8601String() : null,
+                'created_at_fmt'  => $createdCarbon ? $createdCarbon->format('d/m/Y H:i') : '-',
+                'deleted_by'      => $isDeleted ? ($version->deleted_by ?: ($version->updated_by ?: 'SYSTEM')) : null,
+                'replaced_at'     => $replacedCarbon ? $replacedCarbon->toIso8601String() : null,
+                'replaced_at_fmt' => $replacedCarbon ? $replacedCarbon->format('d/m/Y H:i') : null,
+                'details'         => $version->details->map(function ($dtl) {
+                    return [
+                        'jurnaldtl_id' => (int) $dtl->jurnaldtl_id,
+                        'coa_id'       => (int) $dtl->coa_id,
+                        'kode_akun'    => $dtl->coa?->kode_akun ?? '-',
+                        'nama_akun'    => $dtl->coa?->nama_akun ?? ('Akun #' . $dtl->coa_id),
+                        'debet'        => (float) $dtl->debet,
+                        'kredit'       => (float) $dtl->kredit,
+                        'keterangan'   => (string) ($dtl->keterangan ?? ''),
+                    ];
+                })->values()->all(),
+            ];
+
+            $prevTotalDebet = $totalDebet;
+            $prevTotalKredit = $totalKredit;
+        }
+
+        return $history;
+    }
+
+    protected function parseDateSafely(mixed $value): ?Carbon
+    {
+        if ($value instanceof DateTimeInterface) {
+            return Carbon::instance($value);
+        }
+
+        if (is_string($value) && trim($value) !== '') {
+            return Carbon::parse($value);
+        }
+
+        return null;
     }
 
     /**
@@ -270,8 +399,20 @@ class JurnalService
      */
     public function getById(int $id): DatJurnalHdr
     {
-        return DatJurnalHdr::with(['details.coa'])
+        $jurnal = DatJurnalHdr::with(['details.coa'])
             ->where('deleted_st', false)
             ->findOrFail($id);
+
+        $refNo = trim((string) ($jurnal->ref_no ?? ''));
+        if ($refNo !== '') {
+            $history = $this->getRevisionHistoryByRef($refNo);
+            $currentVersion = collect($history)->firstWhere('jurnal_id', (int) $jurnal->jurnal_id);
+
+            $jurnal->setAttribute('revision_history', $history);
+            $jurnal->setAttribute('revision_count', count($history));
+            $jurnal->setAttribute('revisi_ke', (int) ($currentVersion['revisi_ke'] ?? count($history)));
+        }
+
+        return $jurnal;
     }
 }

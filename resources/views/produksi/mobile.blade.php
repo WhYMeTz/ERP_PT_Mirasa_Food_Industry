@@ -168,6 +168,14 @@
                             <input type="number" step="0.01" min="0.01" name="output_items[0][qty_kg]" class="form-control mobile-qty-kg" placeholder="Kg" style="width: 100%; min-height: 42px; font-size: 0.92rem; font-weight: 700; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.35rem 0.55rem;">
                         </div>
                     </div>
+                    <div style="margin-top: 0.45rem;">
+                        <label style="display: block; font-size: 0.68rem; color: #64748b; margin-bottom: 0.15rem;">Grade Output</label>
+                        <select name="output_items[0][grade_cd]" class="form-control mobile-grade-select" style="width: 100%; min-height: 38px; font-size: 0.82rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.3rem 0.5rem; background: #ffffff; color: #0f172a;">
+                            <option value="RILIS" selected>RILIS (KW 1 / Normal)</option>
+                            <option value="KW2">KW 2 (Turun Mutu)</option>
+                            <option value="AFKIR">AFKIR (Reject)</option>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -291,6 +299,14 @@
                 <label style="display: block; font-size: 0.68rem; color: #64748b; margin-bottom: 0.15rem;">Berat (Kg) <span style="color: #dc2626;">*</span></label>
                 <input type="number" step="0.01" min="0.01" name="output_items[__IDX__][qty_kg]" class="form-control mobile-qty-kg" placeholder="Kg" style="width: 100%; min-height: 42px; font-size: 0.92rem; font-weight: 700; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.35rem 0.55rem;">
             </div>
+        </div>
+        <div style="margin-top: 0.45rem;">
+            <label style="display: block; font-size: 0.68rem; color: #64748b; margin-bottom: 0.15rem;">Grade Output</label>
+            <select name="output_items[__IDX__][grade_cd]" class="form-control mobile-grade-select" style="width: 100%; min-height: 38px; font-size: 0.82rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.3rem 0.5rem; background: #ffffff; color: #0f172a;">
+                <option value="RILIS" selected>RILIS (KW 1 / Normal)</option>
+                <option value="KW2">KW 2 (Turun Mutu)</option>
+                <option value="AFKIR">AFKIR (Reject)</option>
+            </select>
         </div>
     </div>
 </template>

@@ -121,6 +121,18 @@
             </div>
 
             <div>
+                <label style="display: block; font-size: 0.725rem; font-weight: 700; color: #64748b; margin-bottom: 0.25rem;">Lokasi Pabrik</label>
+                <select name="pabrik" class="co-form-control">
+                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi</option>
+                    @foreach(($entitasOptions ?? []) as $ent)
+                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                            {{ $ent['label'] }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
                 <label style="display: block; font-size: 0.725rem; font-weight: 700; color: #64748b; margin-bottom: 0.25rem;">Tanggal Kemas</label>
                 <input type="date" name="tgl_kemas" class="co-form-control" value="{{ $filters['tgl_kemas'] ?? '' }}">
             </div>
@@ -186,9 +198,24 @@
                     @endphp
                     <tr>
                         <td>
-                            <strong style="color: #0f172a; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85rem;">
-                                {{ $row->laporan_no }}
-                            </strong>
+                            @php
+                                $lkoEntCd = $row->packagingHdr
+                                    ? \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($row->packagingHdr)
+                                    : ($row->produksi
+                                        ? \App\Models\MasterData\MstGudang::resolveRecordFilterCode($row->produksi->lokasi_pabrik, $row->produksi->gudang)
+                                        : 'MFI');
+                                $lkoEntStyle = $lkoEntCd === 'BMB'
+                                    ? 'background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd;'
+                                    : ($lkoEntCd === 'MFI'
+                                        ? 'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;'
+                                        : 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;');
+                            @endphp
+                            <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                                <strong style="color: #0f172a; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85rem;">
+                                    {{ $row->laporan_no }}
+                                </strong>
+                                <span style="font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; font-weight: 800; {{ $lkoEntStyle }}">{{ $lkoEntCd }}</span>
+                            </div>
                             <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
                                 📅 {{ $row->tgl_kemas->format('d/m/Y') }}
                             </div>

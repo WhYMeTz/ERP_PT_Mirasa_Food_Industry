@@ -51,31 +51,43 @@
         </div>
     </div>
 
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT)                            --}}
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    <div class="show-header no-print">
-        <div>
-            <a href="{{ route('produksi.packaging.rekap') }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Rekapitulasi HPP Kemas</span>
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.packaging.rekap') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ route('produksi.packaging.rekap') }}">Rekapitulasi HPP Kemas</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">{{ $header->pack_no }}</span>
+    </nav>
+
+    {{-- 2. BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ route('produksi.packaging.rekap') }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Rekapitulasi HPP Kemas"
+               title="Kembali ke Rekapitulasi HPP Kemas">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $header->pack_no }}</h1>
+
+            <h1>{{ $header->pack_no }}</h1>
+
+            <div class="prd-header-pills">
                 @if ($header->status_cd === 'POSTED')
                     @if($header->isHppFinal())
-                        <span class="badge" style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700;">HPP Final</span>
+                        <span class="prd-pill prd-pill-emerald">HPP Final</span>
                         @if($header->jurnal_id && $header->jurnal)
-                            <a href="{{ route('keuangan.jurnal.index', ['search' => $header->jurnal->jurnal_no]) }}" style="background: #ecfdf5; border: 1.5px solid #a7f3d0; color: #065f46; font-size: 0.775rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat detail Jurnal Umum Akuntansi">
-                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>Jurnal: {{ $header->jurnal->jurnal_no }}</span>
+                            <a href="{{ route('keuangan.jurnal.index', ['search' => $header->jurnal->jurnal_no]) }}" class="prd-pill prd-pill-emerald" style="text-decoration: none;" title="Lihat detail Jurnal Umum Akuntansi">
+                                Jurnal: {{ $header->jurnal->jurnal_no }}
                             </a>
                         @endif
                     @else
-                        <span class="badge" style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-weight: 700;">Belum Final HPP (Estimasi)</span>
+                        <span class="prd-pill prd-pill-amber">Belum Final HPP (Estimasi)</span>
                     @endif
                 @else
-                    <span class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;">VOID (Dibatalkan)</span>
+                    <span class="prd-pill prd-pill-rose">VOID (Dibatalkan)</span>
                 @endif
             </div>
         </div>
@@ -191,7 +203,11 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                <strong style="color: #0f172a;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Ktn)
+                @if((float) $header->hasil_pcs_qty > 0)
+                    <strong style="color: #0f172a;">{{ number_format($header->hasil_pcs_qty, 0, ',', '.') }} Pcs</strong> ({{ number_format($header->isi_per_karton_pcs, 0) }} Pcs/Ktn)
+                @else
+                    Konversi Pcs belum diatur di Master Barang
+                @endif
             </div>
         </div>
 
@@ -229,7 +245,75 @@
                 </div>
             </div>
             <div class="executive-stat-subtext">
-                Setara <strong style="color: #0f172a;">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</strong> / Pcs Eceran
+                @if((float) $header->hasil_pcs_qty > 0 && (float) $header->hpp_per_pcs > 0)
+                    Setara <strong style="color: #0f172a;">Rp {{ number_format($header->hpp_per_pcs, 0, ',', '.') }}</strong> / Pcs Eceran
+                @else
+                    Satuan utama: Karton
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- PANEL ESTIMASI MARGIN VS HARGA JUAL MASTER (EARLY WARNING) --}}
+    @php
+        $hppKtnMargin = (float) ($header->hpp_per_karton ?? 0);
+        $hargaJualMaster = (float) ($header->barangJadi?->harga_jual ?? 0);
+        $estLabaKtn = ($hargaJualMaster > 0 && $hppKtnMargin > 0) ? ($hargaJualMaster - $hppKtnMargin) : null;
+        $estMarginPct = ($estLabaKtn !== null && $hargaJualMaster > 0) ? round(($estLabaKtn / $hargaJualMaster) * 100, 1) : null;
+
+        if ($hargaJualMaster <= 0) {
+            $marginStatusLabel = 'Atur Harga Jual di Master Barang';
+            $marginStatusStyle = 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;';
+        } elseif ($estMarginPct !== null && $estMarginPct < 0) {
+            $marginStatusLabel = 'Rugi — Harga Jual di Bawah HPP';
+            $marginStatusStyle = 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;';
+        } elseif ($estMarginPct !== null && $estMarginPct < 15) {
+            $marginStatusLabel = 'Margin Tipis — Pertimbangkan Naikkan Harga';
+            $marginStatusStyle = 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a;';
+        } else {
+            $marginStatusLabel = 'Profit Sehat';
+            $marginStatusStyle = 'background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;';
+        }
+    @endphp
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem 1.25rem; margin-bottom: 1.15rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="font-size: 0.78rem; font-weight: 800; color: #0f172a; letter-spacing: 0.01em;">
+                Analisis Margin vs Harga Jual Master
+            </div>
+            <div style="margin-top: 0.3rem;">
+                <span style="display: inline-block; padding: 2px 9px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; {{ $marginStatusStyle }}">
+                    {{ $marginStatusLabel }}
+                </span>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 1.75rem; flex-wrap: wrap;">
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">HPP / Karton</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;">
+                    Rp {{ number_format($hppKtnMargin, 0, ',', '.') }}
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Harga Jual Master</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: {{ $hargaJualMaster > 0 ? '#0f172a' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
+                    @if ($hargaJualMaster > 0)
+                        Rp {{ number_format($hargaJualMaster, 0, ',', '.') }}
+                    @else
+                        <span style="font-size: 0.78rem; font-weight: 600;">Belum Diatur di Master Barang</span>
+                    @endif
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Estimasi Laba / Karton</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: {{ $estLabaKtn === null ? '#94a3b8' : ($estLabaKtn >= 0 ? '#15803d' : '#b91c1c') }}; font-variant-numeric: tabular-nums;">
+                    {{ $estLabaKtn !== null ? 'Rp ' . number_format($estLabaKtn, 0, ',', '.') : '—' }}
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #64748b;">Margin Profit</div>
+                <div style="font-size: 0.95rem; font-weight: 800; color: {{ $estMarginPct === null ? '#94a3b8' : ($estMarginPct < 0 ? '#b91c1c' : ($estMarginPct < 15 ? '#b45309' : '#15803d')) }}; font-variant-numeric: tabular-nums;">
+                    {{ $estMarginPct !== null ? number_format((float) $estMarginPct, 1, ',', '.') . '%' : '—' }}
+                </div>
             </div>
         </div>
     </div>
@@ -667,18 +751,21 @@
                             @foreach($kemasanItems as $kem)
                                 @php
                                     $isLakban = str_contains(strtoupper($kem->barang?->barang_nm ?? ''), 'LAKBAN') || strtoupper($kem->kategori_bahan) === 'LAKBAN';
-                                    $bCdK = strtoupper($kem->barang?->barang_cd ?? '');
                                     $bNmK = strtoupper($kem->barang?->barang_nm ?? '');
+                                    $isSirkularIfmK = ($kem->barang?->isKartonBaru() || $kem->barang?->isKartonBekas())
+                                        || (str_contains($bNmK, 'IFM') && str_contains($bNmK, 'KARTON'));
+                                    $isRejectManualK = ($kem->barang?->isKartonRusak())
+                                        || str_contains($bNmK, 'REJECT') || str_contains($bNmK, 'MANUAL');
                                 @endphp
                                 <tr style="border-bottom: 1px solid #e2e8f0;">
                                     <td style="text-align: center; color: #64748b; font-weight: 600; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.5rem;">{{ $rowNo++ }}</td>
                                     <td style="font-weight: 600; color: #0f172a; border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem;">
                                         <span>{{ $kem->barang?->barang_nm }}</span>
-                                        @if($bCdK === 'KIF00G-BP1' || $bCdK === 'KIF00G-PUT' || (str_contains($bNmK, 'IFM') && str_contains($bNmK, 'KARTON')))
+                                        @if($isSirkularIfmK)
                                             <span style="display: inline-block; font-size: 0.68rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">
                                                 Sirkulasi 5x
                                             </span>
-                                        @elseif($bCdK === 'KMS-KTN-REJ' || str_contains($bNmK, 'REJECT') || str_contains($bNmK, 'MANUAL'))
+                                        @elseif($isRejectManualK)
                                             <span style="display: inline-block; font-size: 0.68rem; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">
                                                 Manual (Rp 0)
                                             </span>
@@ -689,6 +776,14 @@
                                     </td>
                                     <td style="border-right: 1px solid #e2e8f0; padding: 0.65rem 0.85rem; color: #334155;">
                                         {{ number_format($kem->qty_aktual, 2, ',', '.') }} {{ $kem->satuan_cd }}
+                                        @if((float) ($kem->qty_rusak ?? 0) > 0)
+                                            @php
+                                                $kemPakaiHpp = max(0, round((float) $kem->qty_aktual - (float) $kem->qty_rusak, 4));
+                                            @endphp
+                                            <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
+                                                Termasuk <strong style="color: #b91c1c;">{{ number_format((float) $kem->qty_rusak, fmod((float) $kem->qty_rusak, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ $kem->satuan_cd }} rusak</strong> ({{ number_format($kemPakaiHpp, fmod($kemPakaiHpp, 1) === 0.0 ? 0 : 2, ',', '.') }} jadi + {{ number_format((float) $kem->qty_rusak, fmod((float) $kem->qty_rusak, 1) === 0.0 ? 0 : 2, ',', '.') }} rusak)
+                                            </div>
+                                        @endif
                                         @if($isLakban && ($header->lakban_atas_gr > 0 || $header->lakban_bawah_gr > 0 || $header->lakban_jumlah_gr > 0))
                                             <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;">
                                                 Segel: Atas {{ number_format($header->lakban_atas_gr, 0) }}g &bull; Bawah {{ number_format($header->lakban_bawah_gr, 0) }}g &bull; Total {{ number_format($header->lakban_jumlah_gr, 0) }}g

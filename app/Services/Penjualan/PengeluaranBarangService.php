@@ -236,15 +236,15 @@ class PengeluaranBarangService
     /**
      * Mengambil rincian PO untuk form Surat Jalan (termasuk cek stok riil di Gudang FG).
      */
-    public function getSoDetailForShipping(int $soId): array
+    public function getSoDetailForShipping(int $soId, ?int $gudangId = null): array
     {
         $order = DatSoHdr::with(['customer', 'details.barang.satuanDasar'])
             ->where('deleted_st', false)
             ->findOrFail($soId);
 
-        $fgGudangIds = $this->getActiveWarehouseIds();
+        $fgGudangIds = $gudangId ? [$gudangId] : $this->getActiveWarehouseIds();
 
-        $gudangFgId = $fgGudangIds[0] ?? 1;
+        $gudangFgId = $gudangId ?: ($fgGudangIds[0] ?? 1);
 
         $items = [];
         foreach ($order->details as $dtl) {
@@ -303,7 +303,7 @@ class PengeluaranBarangService
 
         $suggestedSjNo = (!empty($order->surat_jalan_no) && !$isExistingSjUsed)
             ? $order->surat_jalan_no
-            : $this->codeGenerator->generateSuratJalanNo(now()->toDateString());
+            : $this->codeGenerator->generateSuratJalanNo(now()->toDateString(), null, $gudangFgId);
 
         return [
             'order'           => $order,
@@ -326,8 +326,12 @@ class PengeluaranBarangService
                 throw new Exception("Dokumen PO {$order->so_no} tidak dapat dikirim karena statusnya {$order->status_cd}.");
             }
 
-            $fgGudangIds = $this->getActiveWarehouseIds();
-            $gudangFgId = $fgGudangIds[0] ?? 1;
+            $gudangFgId = !empty($data['gudang_id'])
+                ? (int) $data['gudang_id']
+                : ($this->getActiveWarehouseIds()[0] ?? 1);
+            $fgGudangIds = !empty($data['gudang_id'])
+                ? [(int) $data['gudang_id']]
+                : $this->getActiveWarehouseIds();
             $tglKirim = $data['pengeluaran_tgl'] ?? now()->toDateString();
             
             // Validasi nomor Surat Jalan: jika input atau nomor SO sudah terpakai di DB (pengiriman parsial), buat nomor baru yang unik
@@ -335,12 +339,12 @@ class PengeluaranBarangService
             $isSubmittedUsed = $submittedSjNo && DatPengeluaranHdr::where('pengeluaran_no', $submittedSjNo)->exists();
             $isOrderSjUsed = !empty($order->surat_jalan_no) && DatPengeluaranHdr::where('pengeluaran_no', $order->surat_jalan_no)->exists();
 
-            if ($submittedSjNo && !$isSubmittedUsed) {
+            if ($submittedSjNo && !$isSubmittedUsed && $this->codeGenerator->matchesDocumentEntity($submittedSjNo, 'SJ', $gudangFgId)) {
                 $suratJalanNo = $submittedSjNo;
-            } elseif (!empty($order->surat_jalan_no) && !$isOrderSjUsed) {
+            } elseif (!empty($order->surat_jalan_no) && !$isOrderSjUsed && $this->codeGenerator->matchesDocumentEntity($order->surat_jalan_no, 'SJ', $gudangFgId)) {
                 $suratJalanNo = $order->surat_jalan_no;
             } else {
-                $suratJalanNo = $this->codeGenerator->generateSuratJalanNo($tglKirim);
+                $suratJalanNo = $this->codeGenerator->generateSuratJalanNo($tglKirim, null, $gudangFgId);
             }
 
             // Buat header pengeluaran
@@ -647,13 +651,18 @@ class PengeluaranBarangService
     public function createPengeluaranSample(array $data, ?string $userName = null): DatPengeluaranHdr
     {
         return DB::transaction(function () use ($data, $userName) {
-            $fgGudangIds = $this->getActiveWarehouseIds();
-            $gudangFgId = $fgGudangIds[0] ?? 1;
+            $gudangFgId = !empty($data['gudang_id'])
+                ? (int) $data['gudang_id']
+                : ($this->getActiveWarehouseIds()[0] ?? 1);
+            $fgGudangIds = !empty($data['gudang_id'])
+                ? [(int) $data['gudang_id']]
+                : $this->getActiveWarehouseIds();
             $tglKirim = $data['pengeluaran_tgl'] ?? now()->toDateString();
 
-            $suratJalanNo = !empty($data['pengeluaran_no'])
-                ? $data['pengeluaran_no']
-                : $this->codeGenerator->generateBuktiPengeluaranSampelNo($tglKirim);
+            $rawSampleNo = !empty($data['pengeluaran_no']) ? trim((string) $data['pengeluaran_no']) : null;
+            $suratJalanNo = ($rawSampleNo && $this->codeGenerator->matchesDocumentEntity($rawSampleNo, 'SMPL', $gudangFgId))
+                ? $rawSampleNo
+                : $this->codeGenerator->generateBuktiPengeluaranSampelNo($tglKirim, null, $gudangFgId);
 
             $penerimaNm = trim($data['penerima_nm'] ?? '');
             if (empty($penerimaNm)) {

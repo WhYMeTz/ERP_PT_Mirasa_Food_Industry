@@ -10,34 +10,181 @@
     let rowIndex = 0;
     let allowFifoOverride = false;
 
-    function showPemakaianNotice(message, type = 'error', targetEl = null) {
-        const banner = targetEl || document.getElementById('pemakaianValidationBanner');
-        if (!banner) return;
-        const styles = {
-            error: { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' },
-            warning: { bg: '#fffbeb', border: '#fde68a', color: '#92400e' },
-            info: { bg: '#f8fafc', border: '#cbd5e1', color: '#334155' },
-            success: { bg: '#ecfdf5', border: '#a7f3d0', color: '#065f46' }
-        };
-        const st = styles[type] || styles.error;
-        banner.style.display = 'block';
-        banner.style.background = st.bg;
-        banner.style.border = `1px solid ${st.border}`;
-        banner.style.color = st.color;
-        banner.style.borderRadius = '10px';
-        banner.style.padding = '0.75rem 1rem';
-        banner.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;">
-            <span style="font-size:0.825rem;font-weight:600;line-height:1.45;">${String(message).replace(/\n/g, '<br>')}</span>
-            <button type="button" onclick="this.closest('[id]').style.display='none'" style="background:none;border:none;color:${st.color};font-size:1.1rem;cursor:pointer;line-height:1;padding:0 2px;">&times;</button>
-        </div>`;
-        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    function getNoticeSvgIcon(type) {
+        if (type === 'success') {
+            return '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+        }
+        if (type === 'info') {
+            return '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+        }
+        return '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>';
     }
 
-    function clearPemakaianNotice() {
-        const banner = document.getElementById('pemakaianValidationBanner');
+    function showFallbackToast(title, message, type = 'error', items = []) {
+        let toast = document.getElementById('pkFallbackToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'pkFallbackToast';
+            toast.setAttribute('role', 'alert');
+            toast.style.cssText = 'position:fixed;top:16px;right:16px;z-index:9999;max-width:380px;padding:12px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;box-shadow:0 10px 25px rgba(15,23,42,0.12);font-size:0.8125rem;line-height:1.45;';
+            document.body.appendChild(toast);
+        }
+        const palette = {
+            error: { border: '#fecaca', bg: '#fef2f2', color: '#991b1b' },
+            warning: { border: '#fde68a', bg: '#fffbeb', color: '#92400e' },
+            info: { border: '#cbd5e1', bg: '#f8fafc', color: '#334155' },
+            success: { border: '#a7f3d0', bg: '#ecfdf5', color: '#065f46' }
+        }[type] || { border: '#fecaca', bg: '#fef2f2', color: '#991b1b' };
+
+        toast.style.borderColor = palette.border;
+        toast.style.background = palette.bg;
+        toast.style.color = palette.color;
+
+        const detailHtml = Array.isArray(items) && items.length > 0
+            ? `<ul style="margin:6px 0 0 16px;padding:0;">${items.map(item => `<li>${escapeHtmlSafe(String(item))}</li>`).join('')}</ul>`
+            : `<div>${escapeHtmlSafe(String(message || ''))}</div>`;
+
+        toast.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <div>
+                <div style="font-weight:700;margin-bottom:2px;">${escapeHtmlSafe(String(title || 'Informasi'))}</div>
+                ${detailHtml}
+            </div>
+            <button type="button" onclick="this.closest('#pkFallbackToast').style.display='none'" style="background:none;border:none;color:inherit;font-size:1rem;cursor:pointer;line-height:1;padding:0 2px;" aria-label="Tutup pemberitahuan">&times;</button>
+        </div>`;
+        toast.style.display = 'block';
+    }
+
+    function showPemakaianNotice(message, type = 'error', targetEl = null) {
+        const resolvedType = ['error', 'warning', 'info', 'success'].includes(type) ? type : 'error';
+        const titleMap = {
+            error: 'Validasi Pemakaian Bahan',
+            warning: 'Perhatian Pemakaian Bahan',
+            info: 'Informasi',
+            success: 'Berhasil'
+        };
+
+        if (!targetEl) {
+            const globalBanner = document.getElementById('pemakaianValidationBanner');
+            if (globalBanner) {
+                globalBanner.className = 'pk-validation-banner';
+                globalBanner.style.display = 'none';
+                globalBanner.innerHTML = '';
+            }
+            if (typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: resolvedType,
+                    title: titleMap[resolvedType] || 'Informasi',
+                    message: String(message),
+                    duration: resolvedType === 'error' ? 6500 : 4500
+                });
+            } else {
+                showFallbackToast(titleMap[resolvedType] || 'Informasi', String(message), resolvedType);
+            }
+            return;
+        }
+
+        targetEl.className = `pk-validation-banner${resolvedType !== 'error' ? ' is-' + resolvedType : ''}`;
+        targetEl.style.display = 'block';
+        targetEl.style.background = '';
+        targetEl.style.border = '';
+        targetEl.style.color = '';
+        targetEl.style.borderRadius = '';
+        targetEl.style.padding = '';
+        targetEl.innerHTML = `
+            <div class="pk-validation-banner-head">
+                <div class="pk-validation-banner-title">
+                    ${getNoticeSvgIcon(resolvedType)}
+                    <span>${escapeHtmlSafe(String(message)).replace(/\n/g, '<br>')}</span>
+                </div>
+                <button type="button" class="pk-validation-banner-close" onclick="this.closest('.pk-validation-banner').style.display='none'" aria-label="Tutup pemberitahuan">&times;</button>
+            </div>
+        `;
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearPemakaianNotice(targetEl = null) {
+        const banner = targetEl || document.getElementById('pemakaianValidationBanner');
         if (banner) {
+            banner.className = 'pk-validation-banner';
             banner.style.display = 'none';
             banner.innerHTML = '';
+        }
+    }
+
+    function clearFieldError(element) {
+        if (!element) return;
+        element.classList.remove('is-invalid', 'pk-input-error');
+        element.style.borderColor = '';
+        element.style.boxShadow = '';
+
+        if (element._comboboxInput) {
+            element._comboboxInput.classList.remove('is-invalid', 'pk-input-error');
+            element._comboboxInput.style.borderColor = '';
+            element._comboboxInput.style.boxShadow = '';
+        }
+
+        const anchor = element.closest('.pk-combobox-wrap') || element;
+        const next = anchor.nextElementSibling;
+        if (next && (next.classList.contains('pk-field-error-msg') || next.classList.contains('field-error-text'))) {
+            next.remove();
+        }
+    }
+
+    function applyFieldError(element, message, attachClearListeners = true) {
+        if (!element) return;
+        element.classList.add('is-invalid', 'pk-input-error');
+        if (element._comboboxInput) {
+            element._comboboxInput.classList.add('is-invalid', 'pk-input-error');
+        }
+
+        const anchor = element.closest('.pk-combobox-wrap') || element;
+        let msgEl = anchor.nextElementSibling;
+        if (!msgEl || (!msgEl.classList.contains('pk-field-error-msg') && !msgEl.classList.contains('field-error-text'))) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'pk-field-error-msg';
+            anchor.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = message;
+
+        if (attachClearListeners) {
+            const clearHandler = function () {
+                clearFieldError(element);
+                element.removeEventListener('input', clearHandler);
+                element.removeEventListener('change', clearHandler);
+            };
+            element.addEventListener('input', clearHandler);
+            element.addEventListener('change', clearHandler);
+        }
+    }
+
+    function clearAllPemakaianValidationErrors() {
+        clearPemakaianNotice();
+        document.querySelectorAll('#pemakaianForm .is-invalid, #pemakaianForm .pk-input-error').forEach(el => {
+            el.classList.remove('is-invalid', 'pk-input-error');
+            el.style.borderColor = '';
+            el.style.boxShadow = '';
+        });
+        document.querySelectorAll('#pemakaianForm .pk-field-error-msg, #pemakaianForm .field-error-text').forEach(el => el.remove());
+    }
+
+    function showPemakaianValidationErrorBanner(errors) {
+        const banner = document.getElementById('pemakaianValidationBanner');
+        if (banner) {
+            banner.className = 'pk-validation-banner';
+            banner.style.display = 'none';
+            banner.innerHTML = '';
+        }
+
+        const title = 'Terdapat ' + errors.length + ' data yang belum lengkap:';
+        if (typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: 'error',
+                title: title,
+                items: errors,
+                duration: 7000
+            });
+        } else {
+            showFallbackToast(title, '', 'error', errors);
         }
     }
 
@@ -93,10 +240,550 @@
         return el ? el.value : '';
     }
 
+    function isPackagingOption(opt) {
+        if (!opt || !opt.value) return false;
+        const valUpper = (opt.value || '').toUpperCase();
+        const groupLabelUpper = (opt.parentElement && opt.parentElement.tagName === 'OPTGROUP' ? opt.parentElement.label : '').toUpperCase();
+        return valUpper.includes('PACKAGING') || valUpper.includes('PENGEMASAN') || valUpper.includes('PACKING')
+            || groupLabelUpper.includes('PENGEMASAN') || groupLabelUpper.includes('FG');
+    }
+
     function isPackagingMode() {
         const tujuanInput = document.getElementById('tujuan_pemakaian');
-        const tujuanUpper = (tujuanInput ? tujuanInput.value : '').toUpperCase();
-        return tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+        if (!tujuanInput) return false;
+        if (tujuanInput.tagName === 'SELECT' && tujuanInput.selectedIndex >= 0) {
+            const opt = tujuanInput.options[tujuanInput.selectedIndex];
+            if (opt && typeof opt.dataset.isPackaging !== 'undefined') {
+                return opt.dataset.isPackaging === '1';
+            }
+            if (opt && opt.value) return isPackagingOption(opt);
+        }
+        const tujuanUpper = (tujuanInput.value || '').toUpperCase();
+        if (tujuanUpper) {
+            return tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+        }
+        return document.getElementById('btnModeFg')?.classList.contains('active') || false;
+    }
+
+    function syncSearchableSelect(selectElOrId) {
+        const selectEl = typeof selectElOrId === 'string'
+            ? document.getElementById(selectElOrId)
+            : selectElOrId;
+        if (selectEl && typeof selectEl._syncCombobox === 'function') {
+            selectEl._syncCombobox();
+        }
+    }
+
+    function closeAllSearchableComboboxes(exceptDropdown = null) {
+        document.querySelectorAll('.pk-combobox-dropdown.is-open').forEach(dd => {
+            if (dd !== exceptDropdown && typeof dd._closeOwner === 'function') {
+                dd._closeOwner(true);
+            }
+        });
+    }
+
+    function initSearchableSelect(selectElOrId, { placeholder = 'Ketik untuk mencari...', minDropdownWidth = 0 } = {}) {
+        const selectEl = typeof selectElOrId === 'string'
+            ? document.getElementById(selectElOrId)
+            : selectElOrId;
+        if (!selectEl || selectEl.tagName !== 'SELECT') return;
+        if (selectEl.dataset.comboboxReady === '1') {
+            syncSearchableSelect(selectEl);
+            return;
+        }
+        selectEl.dataset.comboboxReady = '1';
+
+        const wrap = document.createElement('div');
+        wrap.className = 'pk-combobox-wrap';
+        selectEl.parentNode.insertBefore(wrap, selectEl);
+        wrap.appendChild(selectEl);
+
+        selectEl.classList.add('pk-combobox-native-hidden');
+        selectEl.tabIndex = -1;
+        selectEl.setAttribute('aria-hidden', 'true');
+
+        const defaultOpt = selectEl.querySelector('option[value=""]');
+        const resolvedPlaceholder = (defaultOpt ? defaultOpt.textContent.trim() : '') || placeholder;
+
+        const isRequired = selectEl.required || selectEl.hasAttribute('required');
+        if (isRequired) {
+            selectEl.dataset.wasRequired = '1';
+            selectEl.required = false;
+        }
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'toolbar-input pk-combobox-input';
+        input.placeholder = resolvedPlaceholder;
+        if (isRequired) {
+            input.required = true;
+        }
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+
+        const chevronBtn = document.createElement('button');
+        chevronBtn.type = 'button';
+        chevronBtn.className = 'pk-combobox-chevron';
+        chevronBtn.tabIndex = -1;
+        chevronBtn.setAttribute('aria-label', 'Buka daftar pilihan');
+        chevronBtn.innerHTML = '<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>';
+
+        wrap.appendChild(input);
+        wrap.appendChild(chevronBtn);
+
+        const dropdown = document.createElement('div');
+        dropdown.className = 'pk-combobox-dropdown';
+        dropdown.setAttribute('role', 'listbox');
+        document.body.appendChild(dropdown);
+
+        let renderedItems = [];
+        let highlightedIdx = -1;
+
+        function getSelectedText() {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            if (!opt || opt.value === '' || opt.hidden || opt.disabled) return '';
+            return opt.textContent.trim();
+        }
+
+        function syncFromSelect() {
+            const curDefaultOpt = selectEl.querySelector('option[value=""]');
+            const nextPlaceholder = (curDefaultOpt ? curDefaultOpt.textContent.trim() : '') || placeholder;
+            if (nextPlaceholder) {
+                input.placeholder = nextPlaceholder;
+            }
+            if (!dropdown.classList.contains('is-open')) {
+                input.value = getSelectedText();
+            }
+            const hasErr = selectEl.classList.contains('is-invalid') || selectEl.classList.contains('pk-input-error');
+            input.classList.toggle('is-invalid', hasErr);
+            input.classList.toggle('pk-input-error', hasErr);
+            if (dropdown.classList.contains('is-open')) {
+                renderOptions(input.value === getSelectedText() ? '' : input.value);
+            }
+        }
+
+        function positionDropdown() {
+            const rect = input.getBoundingClientRect();
+            const viewportH = window.innerHeight;
+            const viewportW = window.innerWidth;
+            const desiredWidth = Math.max(rect.width, minDropdownWidth || 0);
+            const finalWidth = Math.min(desiredWidth, viewportW - 16);
+            let left = rect.left;
+            if (left + finalWidth > viewportW - 8) {
+                left = Math.max(8, viewportW - finalWidth - 8);
+            }
+
+            dropdown.style.width = finalWidth + 'px';
+            dropdown.style.left = left + 'px';
+
+            const spaceBelow = viewportH - rect.bottom - 8;
+            const spaceAbove = rect.top - 8;
+            const maxH = 280;
+            if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+                const availH = Math.min(maxH, spaceAbove);
+                dropdown.style.maxHeight = availH + 'px';
+                dropdown.style.top = 'auto';
+                dropdown.style.bottom = (viewportH - rect.top + 4) + 'px';
+            } else {
+                const availH = Math.min(maxH, Math.max(140, spaceBelow));
+                dropdown.style.maxHeight = availH + 'px';
+                dropdown.style.bottom = 'auto';
+                dropdown.style.top = (rect.bottom + 4) + 'px';
+            }
+        }
+
+        function highlightAt(idx) {
+            const optionEls = Array.from(dropdown.querySelectorAll('.pk-combobox-option'));
+            optionEls.forEach(el => el.classList.remove('is-highlighted'));
+            if (idx < 0 || idx >= optionEls.length) {
+                highlightedIdx = -1;
+                return;
+            }
+            highlightedIdx = idx;
+            const target = optionEls[idx];
+            target.classList.add('is-highlighted');
+            target.scrollIntoView({ block: 'nearest' });
+        }
+
+        function selectValue(val) {
+            selectEl.value = val;
+            input.value = getSelectedText();
+            selectEl.classList.remove('is-invalid', 'pk-input-error');
+            input.classList.remove('is-invalid', 'pk-input-error');
+            closeDropdown(true);
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function renderOptions(queryText) {
+            const tokens = (queryText || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+            const allOptions = Array.from(selectEl.options);
+            const currentVal = selectEl.value;
+
+            dropdown.innerHTML = '';
+            renderedItems = [];
+            let lastGroupLabel = null;
+
+            allOptions.forEach(opt => {
+                if (opt.hidden || opt.disabled) return;
+                if (opt.value === '' && tokens.length > 0) return;
+
+                const text = opt.textContent.trim();
+                const searchHaystack = (
+                    text + ' ' +
+                    (opt.dataset.nomor || '') + ' ' +
+                    (opt.dataset.nama || '')
+                ).toLowerCase();
+
+                if (tokens.length > 0 && !tokens.every(t => searchHaystack.includes(t))) {
+                    return;
+                }
+
+                const parentGroup = opt.parentElement && opt.parentElement.tagName === 'OPTGROUP'
+                    ? opt.parentElement
+                    : null;
+                if (parentGroup && !parentGroup.hidden && !parentGroup.disabled) {
+                    const gLabel = parentGroup.label || '';
+                    if (gLabel && gLabel !== lastGroupLabel) {
+                        const groupEl = document.createElement('div');
+                        groupEl.className = 'pk-combobox-group-label';
+                        groupEl.textContent = gLabel;
+                        dropdown.appendChild(groupEl);
+                        lastGroupLabel = gLabel;
+                    }
+                }
+
+                const itemEl = document.createElement('div');
+                itemEl.className = 'pk-combobox-option';
+                if (opt.value === '') itemEl.classList.add('is-placeholder');
+                if (opt.value === currentVal && currentVal !== '') itemEl.classList.add('is-selected');
+                itemEl.setAttribute('role', 'option');
+                itemEl.setAttribute('aria-selected', opt.value === currentVal ? 'true' : 'false');
+                itemEl.dataset.value = opt.value;
+                itemEl.textContent = text;
+
+                itemEl.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    selectValue(opt.value);
+                });
+
+                dropdown.appendChild(itemEl);
+                renderedItems.push({ opt, el: itemEl });
+            });
+
+            if (renderedItems.length === 0) {
+                const emptyEl = document.createElement('div');
+                emptyEl.className = 'pk-combobox-empty';
+                emptyEl.textContent = 'Tidak ada data yang cocok.';
+                dropdown.appendChild(emptyEl);
+                highlightedIdx = -1;
+            } else {
+                const selectedIdx = renderedItems.findIndex(x => x.opt.value === currentVal && currentVal !== '');
+                const firstNonPlaceholderIdx = renderedItems.findIndex(x => x.opt.value !== '');
+                const initIdx = selectedIdx >= 0 ? selectedIdx : (firstNonPlaceholderIdx >= 0 ? firstNonPlaceholderIdx : 0);
+                highlightAt(initIdx);
+            }
+        }
+
+        function openDropdown(showAll = false) {
+            closeAllSearchableComboboxes(dropdown);
+            renderOptions(showAll ? '' : input.value);
+            positionDropdown();
+            dropdown.classList.add('is-open');
+            input.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function closeDropdown(restoreText = true) {
+            dropdown.classList.remove('is-open');
+            input.classList.remove('is-open');
+            input.setAttribute('aria-expanded', 'false');
+            highlightedIdx = -1;
+            if (restoreText) {
+                input.value = getSelectedText();
+            }
+        }
+
+        dropdown._closeOwner = closeDropdown;
+        selectEl._syncCombobox = syncFromSelect;
+        selectEl._comboboxInput = input;
+
+        input.addEventListener('focus', () => {
+            openDropdown(true);
+            try { input.select(); } catch (e) {}
+        });
+
+        input.addEventListener('click', () => {
+            if (!dropdown.classList.contains('is-open')) {
+                openDropdown(true);
+                try { input.select(); } catch (e) {}
+            }
+        });
+
+        input.addEventListener('input', () => {
+            if (!dropdown.classList.contains('is-open')) {
+                openDropdown(false);
+            } else {
+                renderOptions(input.value);
+                positionDropdown();
+            }
+        });
+
+        input.addEventListener('keydown', (e) => {
+            const isOpen = dropdown.classList.contains('is-open');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openDropdown(true);
+                } else if (renderedItems.length > 0) {
+                    highlightAt((highlightedIdx + 1) % renderedItems.length);
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen) {
+                    openDropdown(true);
+                } else if (renderedItems.length > 0) {
+                    highlightAt((highlightedIdx - 1 + renderedItems.length) % renderedItems.length);
+                }
+            } else if (e.key === 'Enter') {
+                if (isOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (highlightedIdx >= 0 && renderedItems[highlightedIdx]) {
+                        selectValue(renderedItems[highlightedIdx].opt.value);
+                    } else if (renderedItems.length === 1) {
+                        selectValue(renderedItems[0].opt.value);
+                    }
+                }
+            } else if (e.key === 'Escape') {
+                if (isOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeDropdown(true);
+                }
+            } else if (e.key === 'Tab') {
+                closeDropdown(true);
+            }
+        });
+
+        chevronBtn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+        });
+
+        chevronBtn.addEventListener('click', () => {
+            if (dropdown.classList.contains('is-open')) {
+                closeDropdown(true);
+            } else {
+                input.focus();
+                openDropdown(true);
+            }
+        });
+
+        function onDocMouseDown(e) {
+            if (!document.body.contains(selectEl)) {
+                destroyCombobox();
+                return;
+            }
+            if (!wrap.contains(e.target) && !dropdown.contains(e.target)) {
+                if (dropdown.classList.contains('is-open')) {
+                    closeDropdown(true);
+                }
+            }
+        }
+
+        function onWinScroll(e) {
+            if (!document.body.contains(selectEl)) {
+                destroyCombobox();
+                return;
+            }
+            if (dropdown.classList.contains('is-open') && e.target !== dropdown && !dropdown.contains(e.target)) {
+                positionDropdown();
+            }
+        }
+
+        function onWinResize() {
+            if (!document.body.contains(selectEl)) {
+                destroyCombobox();
+                return;
+            }
+            if (dropdown.classList.contains('is-open')) {
+                positionDropdown();
+            }
+        }
+
+        function destroyCombobox() {
+            document.removeEventListener('mousedown', onDocMouseDown);
+            window.removeEventListener('scroll', onWinScroll, true);
+            window.removeEventListener('resize', onWinResize);
+            dropdown.remove();
+            delete selectEl._destroyCombobox;
+        }
+
+        selectEl._destroyCombobox = destroyCombobox;
+
+        document.addEventListener('mousedown', onDocMouseDown);
+        window.addEventListener('scroll', onWinScroll, true);
+        window.addEventListener('resize', onWinResize);
+
+        syncFromSelect();
+    }
+
+    function cleanupTableComboboxes(tbody) {
+        if (!tbody) return;
+        tbody.querySelectorAll('.barang-select').forEach(sel => {
+            if (typeof sel._destroyCombobox === 'function') {
+                sel._destroyCombobox();
+            }
+        });
+    }
+
+    function initRowBarangCombobox(tr) {
+        const barangSelect = tr?.querySelector('.barang-select');
+        if (!barangSelect) return;
+        initSearchableSelect(barangSelect, {
+            placeholder: isPackagingMode() ? '-- Pilih WIP / Kemasan / Bumbu --' : '-- Pilih Bahan Produksi --',
+            minDropdownWidth: 360
+        });
+    }
+
+    function filterTujuanLiniByMode(isPack) {
+        const tujuanSelect = document.getElementById('tujuan_pemakaian');
+        if (!tujuanSelect || tujuanSelect.tagName !== 'SELECT') return;
+
+        const activeMode = isPack ? 'FG' : 'WIP';
+        Array.from(tujuanSelect.querySelectorAll('option')).forEach(opt => {
+            if (!opt.value) {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+            const optMode = (opt.dataset.mode || (isPackagingOption(opt) ? 'FG' : 'WIP')).toUpperCase();
+            const isVisible = optMode === activeMode;
+            opt.hidden = !isVisible;
+            opt.disabled = !isVisible;
+        });
+
+        Array.from(tujuanSelect.querySelectorAll('optgroup')).forEach(group => {
+            const hasVisible = Array.from(group.querySelectorAll('option')).some(o => o.value !== '' && !o.hidden && !o.disabled);
+            group.hidden = !hasVisible;
+            group.disabled = !hasVisible;
+        });
+
+        syncSearchableSelect(tujuanSelect);
+    }
+
+    function syncModeSwitcherUI(isPack) {
+        const btnWip = document.getElementById('btnModeWip');
+        const btnFg = document.getElementById('btnModeFg');
+        if (btnWip) {
+            btnWip.classList.toggle('active', !isPack);
+            btnWip.setAttribute('aria-pressed', !isPack ? 'true' : 'false');
+        }
+        if (btnFg) {
+            btnFg.classList.toggle('active', isPack);
+            btnFg.setAttribute('aria-pressed', isPack ? 'true' : 'false');
+        }
+    }
+
+    function findFirstLiniOption(tujuanSelect, mode) {
+        if (!tujuanSelect) return null;
+        const optgroups = Array.from(tujuanSelect.querySelectorAll('optgroup'));
+        const targetGroup = optgroups.find(group => {
+            const lbl = (group.label || '').toUpperCase();
+            return mode === 'FG'
+                ? (lbl.includes('PENGEMASAN') || lbl.includes('FG'))
+                : lbl.includes('WIP');
+        });
+        if (targetGroup) {
+            const firstOpt = Array.from(targetGroup.querySelectorAll('option')).find(o => o.value !== '');
+            if (firstOpt) return firstOpt;
+        }
+        return Array.from(tujuanSelect.options).find(o => {
+            if (!o.value) return false;
+            return mode === 'FG' ? isPackagingOption(o) : !isPackagingOption(o);
+        }) || null;
+    }
+
+    function setPemakaianMode(mode) {
+        const tujuanSelect = document.getElementById('tujuan_pemakaian');
+        if (tujuanSelect) {
+            const currentlyPack = isPackagingMode();
+            if (mode === 'FG' && !currentlyPack) {
+                const firstFgOpt = findFirstLiniOption(tujuanSelect, 'FG');
+                if (firstFgOpt) {
+                    tujuanSelect.value = firstFgOpt.value;
+                }
+            } else if (mode === 'WIP' && (currentlyPack || !tujuanSelect.value)) {
+                const firstWipOpt = findFirstLiniOption(tujuanSelect, 'WIP');
+                if (firstWipOpt) {
+                    tujuanSelect.value = firstWipOpt.value;
+                }
+            }
+        }
+        updateSidebarInfo();
+        if (typeof triggerAutoSave === 'function') {
+            triggerAutoSave();
+        }
+    }
+    window.setPemakaianMode = setPemakaianMode;
+
+    function filterBomOptionsByContext({ autoSelectSingle = true } = {}) {
+        const bomSelect = document.getElementById('bom_select') || document.getElementById('bom_id');
+        if (!bomSelect) return;
+
+        const isPack = isPackagingMode();
+        const targetFgId = document.getElementById('target_barang_jadi_id')?.value || '';
+        const options = Array.from(bomSelect.options).filter(opt => opt.value !== '');
+        const hasFgBom = options.some(opt => (opt.dataset.jenisBom || '').toUpperCase() === 'FG');
+        const hasNonFgBom = options.some(opt => (opt.dataset.jenisBom || '').toUpperCase() !== 'FG');
+
+        const visibleOptions = [];
+        options.forEach(opt => {
+            const optBarangJadiId = opt.dataset.barangJadiId || '';
+            const optJenisBom = (opt.dataset.jenisBom || '').toUpperCase();
+            let isVisible = true;
+
+            if (isPack) {
+                if (targetFgId !== '') {
+                    isVisible = (optBarangJadiId === String(targetFgId));
+                } else if (hasFgBom) {
+                    isVisible = (optJenisBom === 'FG');
+                }
+            } else if (hasNonFgBom) {
+                isVisible = (optJenisBom !== 'FG');
+            }
+
+            opt.hidden = !isVisible;
+            opt.disabled = !isVisible;
+            if (isVisible) {
+                visibleOptions.push(opt);
+            }
+        });
+
+        const selectedOpt = bomSelect.options[bomSelect.selectedIndex];
+        if (bomSelect.value && selectedOpt && (selectedOpt.hidden || selectedOpt.disabled)) {
+            bomSelect.value = '';
+        }
+
+        if (isPack && targetFgId !== '' && autoSelectSingle && visibleOptions.length === 1) {
+            bomSelect.value = visibleOptions[0].value;
+        }
+        syncBomTargetUnitLabel();
+        syncSearchableSelect(bomSelect);
+    }
+
+    function syncBomTargetUnitLabel() {
+        const bomSelect = document.getElementById('bom_select') || document.getElementById('bom_id');
+        const unitLabel = document.getElementById('bomTargetUnitLabel');
+        if (!bomSelect || !unitLabel) return;
+
+        const selectedOpt = bomSelect.options[bomSelect.selectedIndex];
+        const unit = (selectedOpt && selectedOpt.value && selectedOpt.dataset.satuanTarget)
+            ? selectedOpt.dataset.satuanTarget
+            : 'Ktn';
+        unitLabel.textContent = unit;
     }
 
     function syncPackagingModeRows(isPack) {
@@ -127,6 +814,7 @@
             if (currentVal && !sel.querySelector(`option[value="${currentVal}"]`)) {
                 sel.value = '';
             }
+            syncSearchableSelect(sel);
         });
     }
 
@@ -150,16 +838,18 @@
         }
 
         const statusBadge = document.getElementById('pemakaianStatusBadge');
+        const bottomTitle = document.querySelector('.pk-bottom-title');
         const targetFgWrap = document.getElementById('targetFgWrapper');
         const targetFgSel = document.getElementById('target_barang_jadi_id');
         if (tujuanInput) {
-            const tujuanUpper = (tujuanInput.value || '').toUpperCase();
-            const isPack = tujuanUpper.includes('PACKAGING') || tujuanUpper.includes('PENGEMASAN') || tujuanUpper.includes('PACKING');
+            const isPack = isPackagingMode();
             if (statusBadge) {
                 statusBadge.textContent = isPack ? 'PROSES PACKAGING' : 'PROSES PRODUKSI';
-                statusBadge.style.background = isPack ? '#e0f2fe' : '#fef3c7';
-                statusBadge.style.color = isPack ? '#0369a1' : '#92400e';
-                statusBadge.style.borderColor = isPack ? '#bae6fd' : '#fde68a';
+            }
+            if (bottomTitle) {
+                bottomTitle.textContent = isPack
+                    ? 'Dokumen Pengeluaran Bahan & WIP Pengemasan (FG)'
+                    : 'Dokumen Pengeluaran Bahan Baku Produksi';
             }
             if (targetFgWrap) {
                 targetFgWrap.style.display = isPack ? 'flex' : 'none';
@@ -167,8 +857,12 @@
             if (targetFgSel) {
                 targetFgSel.required = isPack;
                 if (!isPack) targetFgSel.value = '';
+                syncSearchableSelect(targetFgSel);
             }
+            syncModeSwitcherUI(isPack);
+            filterTujuanLiniByMode(isPack);
             syncPackagingModeRows(isPack);
+            filterBomOptionsByContext({ autoSelectSingle: true });
         }
     }
     window.updateSidebarInfo = updateSidebarInfo;
@@ -181,7 +875,9 @@
         if (elPabrik) {
             elPabrik.value = pabrik;
         }
-        if (opt && opt.value && pabrik !== prevPabrik && typeof window.onLokasiPabrikChanged === 'function') {
+        const curPakaiNo = (document.getElementById('pakai_no')?.value || '').toUpperCase();
+        const needsCodeSync = opt && opt.value && (pabrik !== prevPabrik || !curPakaiNo.includes('/BPPB/' + pabrik.toUpperCase() + '/'));
+        if (needsCodeSync && typeof window.onLokasiPabrikChanged === 'function') {
             window.onLokasiPabrikChanged(pabrik);
         }
         updateSidebarInfo();
@@ -277,6 +973,7 @@
         if (currentVal && !barangSelect.value) {
             onBarangSelect(barangSelect);
         }
+        syncSearchableSelect(barangSelect);
     }
 
     // Nomor urut tabel
@@ -302,7 +999,8 @@
                             addRow();
                             const newRows = document.querySelectorAll('#itemsBody tr');
                             const lastRow = newRows[newRows.length - 1];
-                            lastRow.querySelector('.barang-select')?.focus();
+                            const barangSel = lastRow?.querySelector('.barang-select');
+                            (barangSel?._comboboxInput || barangSel)?.focus();
                         } else {
                             const nextRow = allRows[currentRowIdx + 1];
                             const targetClass = input.classList.contains('qty-input') ? '.qty-input' : '.harga-input';
@@ -315,7 +1013,80 @@
         });
     }
 
-    // Filter pill grade per baris (Semua / Grade A / Grade B)
+    function escapeHtmlGrade(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function resolveGradeMeta(gradeCd, gradeLabel, gradeTone) {
+        if (gradeLabel && gradeTone) {
+            const safeTone = ['a', 'b', 'reject', 'none'].includes(String(gradeTone)) ? String(gradeTone) : 'a';
+            const rawCode = String(gradeCd || '').trim().toUpperCase();
+            return { code: rawCode || 'NON-GRADE', label: String(gradeLabel), tone: safeTone };
+        }
+        const g = String(gradeCd || '').trim().toUpperCase();
+        if (!g || ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(g)) {
+            return { code: 'NON-GRADE', label: 'Non-Grade', tone: 'none' };
+        }
+        if (g === 'RILIS' || g === 'KW1' || g === 'KW 1') return { code: 'RILIS', label: 'Rilis', tone: 'a' };
+        if (g === 'KW2' || g === 'KW 2') return { code: 'KW2', label: 'KW 2', tone: 'b' };
+        if (g === 'HOLD') return { code: 'HOLD', label: 'Hold QC', tone: 'b' };
+        if (g === 'AFKIR' || g === 'REJECT' || g === 'R') return { code: g, label: 'Afkir', tone: 'reject' };
+        if (g === 'RETUR') return { code: 'RETUR', label: 'Retur', tone: 'b' };
+        if (g === 'A') return { code: 'A', label: 'Grade A', tone: 'a' };
+        if (g === 'B') return { code: 'B', label: 'Grade B', tone: 'b' };
+        return { code: g, label: g, tone: 'a' };
+    }
+
+    function renderGradePillHtml(gradeCd, gradeLabel, gradeTone, compact = false) {
+        const meta = resolveGradeMeta(gradeCd, gradeLabel, gradeTone);
+        const pad = compact ? '1px 5px; border-radius: 3px; font-size: 0.7rem;' : '1px 6px; border-radius: 4px; font-size: 0.725rem;';
+        const styles = {
+            a: 'background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700;',
+            b: 'background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700;',
+            reject: 'background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 700;',
+            none: 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600;',
+        };
+        const st = styles[meta.tone] || styles.a;
+        return `<span style="${st} padding: ${pad} white-space: nowrap;">${escapeHtmlGrade(meta.label)}</span>`;
+    }
+
+    function renderRowGradeFilterPills(row, batches, activeGrade = '') {
+        const group = row?.querySelector('.grade-pill-group');
+        if (!group) return;
+
+        const seen = new Map();
+        (batches || []).forEach(b => {
+            const meta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+            if (!seen.has(meta.code)) {
+                seen.set(meta.code, meta);
+            }
+        });
+
+        if (seen.size <= 1) {
+            group.innerHTML = '';
+            group.style.display = 'none';
+            return;
+        }
+
+        const normActive = activeGrade ? resolveGradeMeta(activeGrade).code : '';
+        const isAllActive = !normActive || !seen.has(normActive);
+        let html = `<button type="button" class="btn-chip ${isAllActive ? 'active' : ''}" data-grade="" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>`;
+        seen.forEach(meta => {
+            const toneCls = meta.tone === 'a' ? 'btn-chip-grade-a' : (meta.tone === 'b' ? 'btn-chip-grade-b' : '');
+            const activeCls = (!isAllActive && normActive === meta.code) ? 'active' : '';
+            html += `<button type="button" class="btn-chip ${toneCls} ${activeCls}" data-grade="${escapeHtmlGrade(meta.code)}" onclick="window.pemakaianApp.setRowGradeFilter(this, '${escapeHtmlGrade(meta.code)}')">${escapeHtmlGrade(meta.label)}</button>`;
+        });
+
+        group.innerHTML = html;
+        group.style.display = 'flex';
+    }
+
+    // Filter pill grade per baris (dinamis dari grade batch yang tersedia di database)
     function setRowGradeFilter(btn, grade) {
         const group = btn.closest('.grade-pill-group');
         if (group) {
@@ -360,12 +1131,8 @@
                 </select>
             </td>
             <td style="padding: 0.65rem 0.65rem; vertical-align: top;">
-                <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
-                    <button type="button" class="btn-chip active" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
-                </div>
-                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="A">
+                <div class="grade-pill-group" style="display: none; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;"></div>
+                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="">
                 <select name="items[${rowIndex}][batch_no]" class="form-control batch-select" required onchange="window.pemakaianApp.onBatchSelect(this)">
                     <option value="">-- Pilih Barang Dulu --</option>
@@ -393,6 +1160,7 @@
         `;
 
         tbody.appendChild(tr);
+        initRowBarangCombobox(tr);
         attachExcelKeyboardEvents(tr);
         rowIndex++;
         updateRowNumbers();
@@ -404,7 +1172,9 @@
     function removeRow(btn) {
         const tbody = document.getElementById('itemsBody');
         if (tbody.children.length > 1) {
-            btn.closest('tr').remove();
+            const tr = btn.closest('tr');
+            tr?.querySelector('.barang-select')?._destroyCombobox?.();
+            tr?.remove();
             updateRowNumbers();
             calculateGrandTotal();
             triggerAutoSave();
@@ -424,15 +1194,87 @@
                 clearFormDraft();
                 clearPemakaianNotice();
                 const tbody = document.getElementById('itemsBody');
+                cleanupTableComboboxes(tbody);
                 tbody.innerHTML = '';
                 rowIndex = 0;
-                addRow();
+                addRow('');
                 calculateGrandTotal();
                 const feedback = document.getElementById('resepFeedback');
                 if (feedback) feedback.style.display = 'none';
             },
             'Ya, Kosongkan'
         );
+    }
+
+    function hasFilledItemRows() {
+        const tbody = document.getElementById('itemsBody');
+        if (!tbody) return false;
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        if (rows.length === 0) return false;
+        if (rows.length > 1) return true;
+
+        const row = rows[0];
+        const barangVal = row.querySelector('.barang-select')?.value || '';
+        const batchVal = row.querySelector('.batch-select')?.value || '';
+        const qtyVal = (row.querySelector('.qty-input')?.value || '').trim();
+        return barangVal !== '' || batchVal !== '' || (qtyVal !== '' && parseFloat(qtyVal) > 0);
+    }
+
+    function openConfirmClearRowsModal() {
+        const tbody = document.getElementById('itemsBody');
+        if (!tbody) return;
+
+        if (!hasFilledItemRows()) {
+            clearPemakaianNotice();
+            if (tbody.children.length === 0) {
+                rowIndex = 0;
+                addRow('');
+                calculateGrandTotal();
+            }
+            const firstFocus = tbody.querySelector('.pk-combobox-input') || tbody.querySelector('.barang-select');
+            if (firstFocus) firstFocus.focus();
+            if (typeof window.showErpToast === 'function') {
+                window.showErpToast({
+                    type: 'info',
+                    title: 'Tabel Sudah Kosong',
+                    message: 'Saat ini hanya terdapat 1 baris kosong pada tabel pemakaian.',
+                    duration: 3000
+                });
+            }
+            return;
+        }
+
+        const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+        if (modal) {
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function closeConfirmClearRowsModal() {
+        const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+        if (modal) {
+            modal.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+    }
+
+    function executeClearAllRows() {
+        clearFormDraft();
+        clearPemakaianNotice();
+        const tbody = document.getElementById('itemsBody');
+        if (tbody) {
+            cleanupTableComboboxes(tbody);
+            tbody.innerHTML = '';
+            rowIndex = 0;
+            addRow('');
+            calculateGrandTotal();
+        }
+        const feedback = document.getElementById('resepFeedback');
+        if (feedback) feedback.style.display = 'none';
+        closeConfirmClearRowsModal();
+        const firstFocus = tbody?.querySelector('.pk-combobox-input') || tbody?.querySelector('.barang-select');
+        if (firstFocus) firstFocus.focus();
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -540,6 +1382,7 @@
             const gdgTujuanVal = document.getElementById('gudang_tujuan_id')?.value || '';
             const tglVal = document.getElementById('pakai_tgl')?.value || '';
             const tujuanVal = document.getElementById('tujuan_pemakaian')?.value || '';
+            const targetFgVal = document.getElementById('target_barang_jadi_id')?.value || '';
             const catVal = document.getElementById('catatan_txt')?.value || '';
             const bomVal = (document.getElementById('bom_select') || document.getElementById('bom_id'))?.value || '';
             const targetVal = document.getElementById('target_produksi_qty')?.value || '100';
@@ -551,6 +1394,7 @@
                 gudang_tujuan_id: gdgTujuanVal,
                 pakai_tgl: tglVal,
                 tujuan_pemakaian: tujuanVal,
+                target_barang_jadi_id: targetFgVal,
                 catatan_txt: catVal,
                 bom_id: bomVal,
                 target_produksi_qty: targetVal,
@@ -658,6 +1502,10 @@
                 const tujuan = document.getElementById('tujuan_pemakaian');
                 if (tujuan) tujuan.value = data.tujuan_pemakaian;
             }
+            if (data.target_barang_jadi_id) {
+                const targetFg = document.getElementById('target_barang_jadi_id');
+                if (targetFg) targetFg.value = data.target_barang_jadi_id;
+            }
             if (data.catatan_txt) {
                 const cat = document.getElementById('catatan_txt');
                 if (cat) cat.value = data.catatan_txt;
@@ -684,6 +1532,7 @@
 
             // Restore rincian baris barang
             const tbody = document.getElementById('itemsBody');
+            cleanupTableComboboxes(tbody);
             tbody.innerHTML = '';
             rowIndex = 0;
 
@@ -727,7 +1576,8 @@
         let batchOptions = '';
         if (batchesToShow.length === 0) {
             if (item.batch_no) {
-                batchOptions = `<option value="${item.batch_no}" selected>${item.batch_no} &middot; [Grade ${curGrade}]</option>`;
+                const exMeta = resolveGradeMeta(curGrade);
+                batchOptions = `<option value="${escapeHtmlGrade(item.batch_no)}" data-grade="${escapeHtmlGrade(exMeta.code)}" data-grade-label="${escapeHtmlGrade(exMeta.label)}" data-grade-tone="${exMeta.tone}" selected>${escapeHtmlGrade(item.batch_no)} &middot; [${escapeHtmlGrade(exMeta.label)}]</option>`;
             } else {
                 batchOptions = '<option value="">-- Pilih Barang Dulu --</option>';
             }
@@ -746,11 +1596,11 @@
                     firstAvailInBomRow = true;
                 }
 
-                const isSelected = (b.batch_no === item.batch_no && (b.grade_cd || 'A') === curGrade) ? 'selected' : '';
+                const isSelected = (b.batch_no === item.batch_no && resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone).code === resolveGradeMeta(curGrade).code) ? 'selected' : '';
                 const prefix = isFifoTop ? '[FIFO Tertua] ' : '';
-                const gCd = (b.grade_cd || 'A').toUpperCase();
-                const isNonG = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(gCd);
-                const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
+                const gMeta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+                const gCd = gMeta.code;
+                const gradeBadge = gMeta.label;
                 const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
                 const tglTerima = b.tgl_terima ? ` | Masuk: ${b.tgl_terima}` : '';
 
@@ -770,6 +1620,8 @@
                 batchOptions += `<option value="${b.batch_no}" 
                     data-stok-id="${b.stok_id || ''}" 
                     data-grade="${gCd}" 
+                    data-grade-label="${escapeHtmlGrade(gMeta.label)}"
+                    data-grade-tone="${gMeta.tone}"
                     data-sisa="${sisaFisik}" 
                     data-sisa-bebas="${sisaBebas}"
                     data-draft-qty="${draftQty}"
@@ -802,12 +1654,8 @@
                 </select>
             </td>
             <td style="padding: 0.65rem 0.65rem;">
-                <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
-                    <button type="button" class="btn-chip ${curGrade !== 'A' && curGrade !== 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
-                </div>
-                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${curGrade}">
+                <div class="grade-pill-group" style="display: none; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;"></div>
+                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${escapeHtmlGrade(resolveGradeMeta(curGrade).code)}">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="${item.stok_id || ''}">
                 <select name="items[${rowIndex}][batch_no]" class="form-control batch-select" required onchange="window.pemakaianApp.onBatchSelect(this)">
                     ${batchOptions}
@@ -835,6 +1683,7 @@
         `;
 
         tbody.appendChild(tr);
+        initRowBarangCombobox(tr);
         attachExcelKeyboardEvents(tr);
         rowIndex++;
         updateRowNumbers();
@@ -888,11 +1737,11 @@
                     firstAvailInBomRow = true;
                 }
 
-                const isSelected = (b.batch_no === item.batch_no && (b.grade_cd || 'A') === curGrade) ? 'selected' : '';
+                const isSelected = (b.batch_no === item.batch_no && resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone).code === resolveGradeMeta(curGrade).code) ? 'selected' : '';
                 const prefix = isFifoTop ? '[FIFO Tertua] ' : '';
-                const gCd = (b.grade_cd || 'A').toUpperCase();
-                const isNonG = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(gCd);
-                const gradeBadge = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
+                const gMeta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+                const gCd = gMeta.code;
+                const gradeBadge = gMeta.label;
                 const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
                 const tglTerima = b.tgl_terima ? ` | Masuk: ${b.tgl_terima}` : '';
 
@@ -912,6 +1761,8 @@
                 batchOptions += `<option value="${b.batch_no}" 
                     data-stok-id="${b.stok_id || ''}" 
                     data-grade="${gCd}" 
+                    data-grade-label="${escapeHtmlGrade(gMeta.label)}"
+                    data-grade-tone="${gMeta.tone}"
                     data-sisa="${sisaFisik}" 
                     data-sisa-bebas="${sisaBebas}"
                     data-draft-qty="${draftQty}"
@@ -928,14 +1779,7 @@
         }
 
         let badgeHtml = '';
-        const isCurNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(curGrade);
-        const gradeBadgeItem = (curGrade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade A (Super)</span>`
-            : ((curGrade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade B (Standar)</span>`
-                : (isCurNonGrade
-                    ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Non Grade</span>`
-                    : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; white-space: nowrap;">Grade ${curGrade}</span>`));
+        const gradeBadgeItem = renderGradePillHtml(curGrade, item.grade_label, item.grade_tone);
 
         if (item.is_allocated) {
             const badgeBg = item.is_split ? '#fef3c7' : '#ecfdf5';
@@ -973,12 +1817,8 @@
                 </select>
             </td>
             <td style="padding: 0.65rem 0.65rem;">
-                <div class="grade-pill-group" style="display: flex; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: nowrap;">
-                    <button type="button" class="btn-chip ${curGrade !== 'A' && curGrade !== 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, '')">Semua</button>
-                    <button type="button" class="btn-chip btn-chip-grade-a ${curGrade === 'A' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'A')">Grade A</button>
-                    <button type="button" class="btn-chip btn-chip-grade-b ${curGrade === 'B' ? 'active' : ''}" onclick="window.pemakaianApp.setRowGradeFilter(this, 'B')">Grade B</button>
-                </div>
-                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${item.grade_cd || 'A'}">
+                <div class="grade-pill-group" style="display: none; gap: 0.35rem; margin-bottom: 0.45rem; align-items: center; flex-wrap: wrap;"></div>
+                <input type="hidden" name="items[${rowIndex}][grade_cd]" class="grade-input" value="${escapeHtmlGrade(item.grade_cd || '')}">
                 <input type="hidden" name="items[${rowIndex}][stok_id]" class="stok-id-input" value="${item.stok_id || ''}">
                 <select name="items[${rowIndex}][batch_no]" class="form-control batch-select" required onchange="window.pemakaianApp.onBatchSelect(this)">
                     ${batchOptions}
@@ -1008,6 +1848,8 @@
         `;
 
         tbody.appendChild(tr);
+        renderRowGradeFilterPills(tr, tr._allBatches || [], curGrade);
+        initRowBarangCombobox(tr);
         attachExcelKeyboardEvents(tr);
         rowIndex++;
         updateRowNumbers();
@@ -1086,13 +1928,20 @@
                         return;
                     }
 
+                    const selectedBomOpt = bomSelect?.options?.[bomSelect.selectedIndex];
+                    const jenisBom = (selectedBomOpt?.dataset?.jenisBom || '').toUpperCase();
                     const tujuanInput = document.getElementById('tujuan_pemakaian');
                     if (tujuanInput && !tujuanInput.value) {
-                        tujuanInput.value = 'PRODUKSI BERKO';
-                        updateSidebarInfo();
+                        if (jenisBom === 'FG' && typeof setPemakaianMode === 'function') {
+                            setPemakaianMode('FG');
+                        } else {
+                            tujuanInput.value = 'PRODUKSI BERKO';
+                            updateSidebarInfo();
+                        }
                     }
 
                     const tbody = document.getElementById('itemsBody');
+                    cleanupTableComboboxes(tbody);
                     tbody.innerHTML = '';
                     rowIndex = 0;
 
@@ -1349,7 +2198,8 @@
             const isSelected = (idx === selectedIdx);
             const isTop = (idx === firstAvailableIdx);
             const prefix = isTop ? '[FIFO Tertua] ' : '';
-            const gCd = (b.grade_cd || 'A').toUpperCase();
+            const gMeta = resolveGradeMeta(b.grade_cd, b.grade_label, b.grade_tone);
+            const gCd = gMeta.code;
             const expInfo = b.expired_tgl ? ` | Exp: ${b.expired_tgl}` : '';
             
             const sisaFisik = parseFloat(b.sisa_qty || 0);
@@ -1364,8 +2214,7 @@
             const isFullyBooked = b.is_fully_booked || (sisaBebasServer <= 0.0001 && draftQty > 0) || isUsedUpInForm;
 
             let labelText = '';
-            const isNonG = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(gCd);
-            const gradeLabel = (gCd === 'A') ? 'Grade A' : ((gCd === 'B') ? 'Grade B' : (isNonG ? 'Non Grade' : `Grade ${gCd}`));
+            const gradeLabel = gMeta.label;
 
             if (isUsedUpInForm) {
                 labelText = `${b.batch_no} &middot; [${gradeLabel}] (HABIS - Dipakai di ${usedDetails || 'baris lain'})`;
@@ -1386,6 +2235,8 @@
             html += `<option value="${b.batch_no}" 
                 data-stok-id="${b.stok_id || ''}" 
                 data-grade="${gCd}" 
+                data-grade-label="${escapeHtmlGrade(gMeta.label)}"
+                data-grade-tone="${gMeta.tone}"
                 data-sisa="${sisaFisik}" 
                 data-sisa-bebas="${netSisaBebas}"
                 data-draft-qty="${draftQty}"
@@ -1443,11 +2294,11 @@
                     } else {
                         const activeGradeBtn = row.querySelector('.grade-pill-group .btn-chip.active');
                         if (activeGradeBtn) {
-                            if (activeGradeBtn.classList.contains('btn-chip-grade-a')) gradeFilter = 'A';
-                            else if (activeGradeBtn.classList.contains('btn-chip-grade-b')) gradeFilter = 'B';
+                            gradeFilter = activeGradeBtn.getAttribute('data-grade') || '';
                         }
                     }
 
+                    renderRowGradeFilterPills(row, row._allBatches, gradeFilter);
                     renderBatchOptionsInRow(row, gradeFilter, preferredBatchNo);
                 } else {
                     batchSelect.innerHTML = '<option value="">Gagal memuat batch</option>';
@@ -1611,21 +2462,16 @@
         const draftQty = parseFloat(selectedOpt.getAttribute('data-draft-qty') || 0);
         const draftDocs = selectedOpt.getAttribute('data-draft-docs') || '';
         const tglMasuk = selectedOpt.getAttribute('data-masuk') || '-';
-        const grade = (row.querySelector('.grade-input')?.value || selectedOpt.getAttribute('data-grade') || 'A').toUpperCase();
+        const grade = (row.querySelector('.grade-input')?.value || selectedOpt.getAttribute('data-grade') || '').toUpperCase();
+        const gradeLabelAttr = selectedOpt.getAttribute('data-grade-label') || '';
+        const gradeToneAttr = selectedOpt.getAttribute('data-grade-tone') || '';
         const satuanNm = row.querySelector('.row-satuan')?.textContent.trim() || '';
         const isFullyBooked = (selectedOpt.getAttribute('data-is-fully-booked') === '1') || (sisaBebas <= 0.0001 && draftQty > 0);
 
         // Perbarui Kolom Sisa di Gudang
         updateSisaStokCell(row, sisaBebas, sisa, draftQty, draftDocs, isFullyBooked, satuanNm);
 
-        const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(grade);
-        const gradeBadge = (grade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade A</span>`
-            : ((grade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade B</span>`
-                : (isNonGrade
-                    ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Non Grade</span>`
-                    : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade ${grade}</span>`));
+        const gradeBadge = renderGradePillHtml(grade, gradeLabelAttr, gradeToneAttr);
 
         const oldestInfo = findOldestAvailableBatch(row, grade) || findOldestAvailableBatch(row, null);
         const isSameBatch = selectedOpt && oldestInfo && (selectedOpt.value === oldestInfo.batch_no);
@@ -1802,16 +2648,10 @@
         const sisaBebas = selectedBatchOpt ? parseFloat(selectedBatchOpt.getAttribute('data-sisa-bebas') || sisaFisik) : Infinity;
         const draftQty = selectedBatchOpt ? parseFloat(selectedBatchOpt.getAttribute('data-draft-qty') || 0) : 0;
         const draftDocs = selectedBatchOpt ? selectedBatchOpt.getAttribute('data-draft-docs') || '' : '';
-        const grade = (selectedBatchOpt?.getAttribute('data-grade') || row.querySelector('.grade-input')?.value || 'A').toUpperCase();
-
-        const isNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE', 'NON'].includes(grade);
-        const gradeBadge = (grade === 'A')
-            ? `<span style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade A</span>`
-            : ((grade === 'B')
-                ? `<span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade B</span>`
-                : (isNonGrade
-                    ? `<span style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Non Grade</span>`
-                    : `<span style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 1px 6px; border-radius: 4px; font-size: 0.725rem; white-space: nowrap;">Grade ${grade}</span>`));
+        const grade = (selectedBatchOpt?.getAttribute('data-grade') || row.querySelector('.grade-input')?.value || '').toUpperCase();
+        const gradeLabelAttr = selectedBatchOpt?.getAttribute('data-grade-label') || '';
+        const gradeToneAttr = selectedBatchOpt?.getAttribute('data-grade-tone') || '';
+        const gradeBadge = renderGradePillHtml(grade, gradeLabelAttr, gradeToneAttr);
 
         const qtyWarning = row.querySelector('.qty-warning');
         const sisaBox = row.querySelector('.col-sisa-stok .sisa-box-wrapper');
@@ -1955,13 +2795,12 @@
         }
     }
 
-    // Kalkulasi total kuantitas seluruh baris
+    // Kalkulasi total kuantitas seluruh baris & rekap dinamis per grade
     function calculateGrandTotal() {
         let totalQty = 0;
         let totalNilai = 0;
         let activeItems = 0;
-        let totalGradeAQty = 0;
-        let totalGradeBQty = 0;
+        const gradeTotals = new Map();
 
         document.querySelectorAll('#itemsBody tr').forEach(row => {
             const barangSelect = row.querySelector('.barang-select');
@@ -1970,15 +2809,17 @@
             }
             const qty = parseFloat(row.querySelector('.qty-input')?.value || 0);
             const harga = parseFloat(row.querySelector('.harga-input')?.value || 0);
-            const grade = (row.querySelector('.grade-input')?.value || '').toUpperCase();
+            const selectedOpt = row.querySelector('.batch-select')?.selectedOptions[0];
+            const rawGrade = row.querySelector('.grade-input')?.value || selectedOpt?.getAttribute('data-grade') || '';
+            const meta = resolveGradeMeta(rawGrade, selectedOpt?.getAttribute('data-grade-label'), selectedOpt?.getAttribute('data-grade-tone'));
 
             totalQty += qty;
             totalNilai += (qty * harga);
 
-            if (grade === 'A') {
-                totalGradeAQty += qty;
-            } else if (grade === 'B') {
-                totalGradeBQty += qty;
+            if (qty > 0) {
+                const prev = gradeTotals.get(meta.code) || { label: meta.label, tone: meta.tone, qty: 0 };
+                prev.qty += qty;
+                gradeTotals.set(meta.code, prev);
             }
         });
 
@@ -1987,25 +2828,43 @@
         if (grandTotalQty) grandTotalQty.textContent = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         if (grandTotalNilai) grandTotalNilai.textContent = 'Rp ' + totalNilai.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-        const footGradeA = document.getElementById('footGradeAQty');
-        const footGradeB = document.getElementById('footGradeBQty');
-        if (footGradeA) footGradeA.textContent = totalGradeAQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        if (footGradeB) footGradeB.textContent = totalGradeBQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const footBreakdown = document.getElementById('footGradeBreakdown');
+        if (footBreakdown) {
+            if (gradeTotals.size === 0) {
+                footBreakdown.innerHTML = '';
+            } else {
+                const parts = [];
+                gradeTotals.forEach(entry => {
+                    const cls = entry.tone === 'a' ? 'pk-tfoot-grade-a' : (entry.tone === 'b' ? 'pk-tfoot-grade-b' : 'pk-tfoot-grade-none');
+                    parts.push(`<span class="${cls}">${escapeHtmlGrade(entry.label)}: <strong class="text-mono">${entry.qty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>`);
+                });
+                footBreakdown.innerHTML = parts.join('');
+            }
+        }
 
         const sideGrandTotal = document.getElementById('sideGrandTotal');
         const sideTotalQty = document.getElementById('sideTotalQty');
         const sideTotalQtyLarge = document.getElementById('sideTotalQtyLarge');
         const botBarTotalQty = document.getElementById('botBarTotalQty');
         const sideTotalItems = document.getElementById('sideTotalItems');
-        const sideGradeA = document.getElementById('sideGradeAQty');
-        const sideGradeB = document.getElementById('sideGradeBQty');
+        const sideBreakdown = document.getElementById('sideGradeBreakdown');
         if (sideGrandTotal) sideGrandTotal.textContent = 'Rp ' + totalNilai.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         if (sideTotalQty) sideTotalQty.textContent = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         if (sideTotalQtyLarge) sideTotalQtyLarge.textContent = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         if (botBarTotalQty) botBarTotalQty.textContent = totalQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
         if (sideTotalItems) sideTotalItems.textContent = activeItems;
-        if (sideGradeA) sideGradeA.textContent = totalGradeAQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
-        if (sideGradeB) sideGradeB.textContent = totalGradeBQty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
+        if (sideBreakdown) {
+            if (gradeTotals.size === 0) {
+                sideBreakdown.innerHTML = '<span style="font-size: 0.72rem; color: #94a3b8;">Belum ada alokasi</span>';
+            } else {
+                const parts = [];
+                gradeTotals.forEach(entry => {
+                    const cls = entry.tone === 'a' ? 'live-kpi-grade-a' : (entry.tone === 'b' ? 'live-kpi-grade-b' : 'live-kpi-grade-none');
+                    parts.push(`<div class="${cls}">${escapeHtmlGrade(entry.label)}: <strong class="text-mono">${entry.qty.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>`);
+                });
+                sideBreakdown.innerHTML = parts.join('');
+            }
+        }
     }
 
     // Auto-split batch saat kuantitas melebihi sisa fisik (mode: 'SAME_GRADE' atau 'CAMPUR')
@@ -2264,11 +3123,7 @@
 
         let html = '';
         violations.forEach((v, idx) => {
-            const gradeBadge = (v.grade === 'A')
-                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade A</span>`
-                : ((v.grade === 'B')
-                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade B</span>`
-                    : `Grade ${v.grade}`);
+            const gradeBadge = renderGradePillHtml(v.grade, '', '', true);
 
             const isFullyBooked = v.isFullyBooked || (v.sisaBatch <= 0.0001 && v.draftQty > 0);
             const isDraftConflict = (v.draftQty > 0);
@@ -2497,11 +3352,7 @@
 
         let html = '';
         violations.forEach((v, idx) => {
-            const gradeBadge = (v.grade === 'A')
-                ? `<span style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade A</span>`
-                : ((v.grade === 'B')
-                    ? `<span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">Grade B</span>`
-                    : `Grade ${v.grade}`);
+            const gradeBadge = renderGradePillHtml(v.grade, '', '', true);
 
             html += `
                 <tr style="border-bottom: 1px solid #e2e8f0; ${idx % 2 === 1 ? 'background:#fafafa;' : ''}">
@@ -2544,6 +3395,29 @@
         calculateGrandTotal();
     }
 
+    function syncFifoOverrideHiddenInput(reason) {
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
+            }
+        });
+
+        const form = document.getElementById('pemakaianForm');
+        if (!form) return;
+        let hidden = document.getElementById('fifo_override_reason');
+        if (!hidden) {
+            hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.id = 'fifo_override_reason';
+            hidden.name = 'fifo_override_reason';
+            form.appendChild(hidden);
+        }
+        hidden.value = reason || '';
+    }
+
     function proceedOverrideFifoSubmit() {
         if (isSubmitting) return;
 
@@ -2562,10 +3436,14 @@
         const errEl = document.getElementById('overrideReasonError');
         if (errEl) errEl.style.display = 'none';
 
+        syncFifoOverrideHiddenInput(reason);
+
         const catatanInput = document.getElementById('catatan_txt');
         if (catatanInput) {
             const prev = catatanInput.value.trim();
-            catatanInput.value = prev ? `${prev} [OVERRIDE FIFO: ${reason}]` : `[OVERRIDE FIFO: ${reason}]`;
+            if (!prev.includes(`[OVERRIDE FIFO: ${reason}]`)) {
+                catatanInput.value = prev ? `${prev} [OVERRIDE FIFO: ${reason}]` : `[OVERRIDE FIFO: ${reason}]`;
+            }
         }
 
         allowFifoOverride = true;
@@ -2573,7 +3451,16 @@
 
         // Jika memerlukan konfirmasi periode bulan sebelumnya, serahkan ke validasi form submit
         if (!previousMonthConfirmed) {
-            const form = document.getElementById('pemakaianForm');
+            document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
+            }
+        });
+
+        const form = document.getElementById('pemakaianForm');
             if (form) {
                 if (typeof form.requestSubmit === 'function') {
                     form.requestSubmit();
@@ -2664,55 +3551,128 @@
         checkScroll();
     }
 
-    // Validasi Terpadu Sebelum Submit Form (Mencegah submit jika ada pelanggaran stok, draft collision, atau batch kosong)
+    // Validasi Terpadu Sebelum Submit Form (Header + Baris Item + Stok/FIFO/Periode)
     function validateFormBeforeSubmit() {
-        clearPemakaianNotice();
+        normalizePakaiNoInputValue();
+        if (typeof refreshPakaiNoWarningUI === 'function') {
+            refreshPakaiNoWarningUI();
+        }
+        clearAllPemakaianValidationErrors();
+
+        const errors = [];
+        let firstErrorElement = null;
+
+        function markError(element, message) {
+            if (!element) {
+                errors.push(message);
+                return;
+            }
+            applyFieldError(element, message, true);
+            errors.push(message);
+            if (!firstErrorElement) {
+                firstErrorElement = element;
+            }
+        }
+
+        // 1. Validasi Header Wajib
+        const pakaiNoEl = document.getElementById('pakai_no');
+        if (!pakaiNoEl || !pakaiNoEl.value.trim()) {
+            markError(pakaiNoEl, 'Nomor BPPB wajib diisi.');
+        }
+
+        const pakaiTglEl = document.getElementById('pakai_tgl');
+        if (!pakaiTglEl || !pakaiTglEl.value) {
+            markError(pakaiTglEl, 'Tanggal Produksi wajib diisi.');
+        }
+
+        const shiftEl = document.getElementById('shift_cd');
+        if (!shiftEl || !shiftEl.value) {
+            markError(shiftEl, 'Shift produksi wajib dipilih.');
+        }
+
+        const gudangEl = document.getElementById('gudang_id');
+        if (gudangEl && !gudangEl.disabled && !gudangEl.value) {
+            markError(gudangEl.tagName === 'SELECT' ? gudangEl : null, 'Gudang Asal Barang wajib dipilih.');
+        }
+
+        const gudangTujuanEl = document.getElementById('gudang_tujuan_id');
+        if (!gudangTujuanEl || !gudangTujuanEl.value) {
+            markError(gudangTujuanEl, 'Pabrik Tujuan wajib dipilih.');
+        }
+
+        const tujuanEl = document.getElementById('tujuan_pemakaian');
+        if (!tujuanEl || !tujuanEl.value) {
+            markError(tujuanEl, 'Tujuan Lini Produksi wajib dipilih.');
+        }
+
+        if (isPackagingMode()) {
+            const targetFgEl = document.getElementById('target_barang_jadi_id');
+            if (!targetFgEl || !targetFgEl.value) {
+                markError(targetFgEl, 'Target Produk FG wajib dipilih untuk lini pengemasan.');
+            }
+        }
+
+        // 2. Validasi Baris Item
         const rows = document.querySelectorAll('#itemsBody tr');
         if (rows.length === 0) {
-            showPemakaianNotice('Minimal harus ada 1 baris bahan yang dikeluarkan.', 'error');
-            return false;
-        }
+            errors.push('Minimal harus ada 1 baris bahan yang dikeluarkan.');
+        } else {
+            const seenKeys = new Set();
 
-        let hasEmptyBatch = false;
-        let emptyBatchItemName = '';
-        let hasZeroQty = false;
+            rows.forEach((r, idx) => {
+                const rowNum = idx + 1;
+                const barangSelect = r.querySelector('.barang-select');
+                const batchSelect = r.querySelector('.batch-select');
+                const gradeInput = r.querySelector('.grade-input');
+                const qtyInput = r.querySelector('.qty-input');
 
-        rows.forEach(r => {
-            const barangSelect = r.querySelector('.barang-select');
-            const batchSelect = r.querySelector('.batch-select');
-            const qtyInput = r.querySelector('.qty-input');
-            const qty = parseFloat(qtyInput?.value || 0);
+                if (!barangSelect || !barangSelect.value) {
+                    markError(barangSelect, `Baris #${rowNum}: Nama bahan produksi wajib dipilih.`);
+                    return;
+                }
 
-            if (barangSelect && barangSelect.value) {
                 const barangNm = barangSelect.selectedOptions[0]?.textContent?.trim() || 'Barang';
                 if (!batchSelect || !batchSelect.value) {
-                    hasEmptyBatch = true;
-                    emptyBatchItemName = barangNm;
+                    markError(batchSelect, `Baris #${rowNum}: Batch & grade untuk "${barangNm}" wajib dipilih.`);
+                } else {
+                    const gradeCd = (gradeInput?.value || 'A').trim().toUpperCase();
+                    const compositeKey = `${barangSelect.value}|${batchSelect.value.trim().toUpperCase()}|${gradeCd}`;
+                    if (seenKeys.has(compositeKey)) {
+                        markError(batchSelect, `Baris #${rowNum}: Duplikat bahan "${barangNm}" (Batch ${batchSelect.value}, Grade ${gradeCd}). Harap gabungkan kuantitas ke satu baris saja.`);
+                    } else {
+                        seenKeys.add(compositeKey);
+                    }
                 }
-                if (qty <= 0) {
-                    hasZeroQty = true;
+
+                const qty = parseFloat(qtyInput?.value || 0);
+                if (!qtyInput || isNaN(qty) || qty <= 0) {
+                    markError(qtyInput, `Baris #${rowNum}: Qty keluar untuk "${barangNm}" harus lebih besar dari 0.`);
+                }
+            });
+        }
+
+        if (errors.length > 0) {
+            showPemakaianValidationErrorBanner(errors);
+            if (firstErrorElement) {
+                const focusTarget = firstErrorElement._comboboxInput || firstErrorElement;
+                focusTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                try {
+                    focusTarget.focus({ preventScroll: true });
+                } catch (err) {
+                    try { focusTarget.focus(); } catch (err2) {}
                 }
             }
-        });
-
-        if (hasEmptyBatch) {
-            showPemakaianNotice(`Bahan "${emptyBatchItemName}" belum memiliki batch yang valid (stok fisik di gudang kosong atau habis terikat draft lain). Harap pilih batch lain yang tersedia atau hapus baris ini terlebih dahulu.`, 'error');
             return false;
         }
 
-        if (hasZeroQty) {
-            showPemakaianNotice('Harap pastikan semua kuantitas pengeluaran bahan yang diisi lebih besar dari 0.', 'error');
-            return false;
-        }
-
-        // 1. Cek Pelanggaran Saldo Stok & Komitmen Draft (Hard Stop!)
+        // 3. Cek Pelanggaran Saldo Stok & Komitmen Draft (Hard Stop!)
         const stockViolations = checkStockLimitViolations();
         if (stockViolations.length > 0) {
             openWarningStockLimitModal(stockViolations);
             return false;
         }
 
-        // 2. Cek Pelanggaran Urutan FIFO
+        // 4. Cek Pelanggaran Urutan FIFO
         if (!allowFifoOverride) {
             const violations = checkFifoViolations();
             if (violations.length > 0) {
@@ -2844,15 +3804,56 @@
         if (modal) modal.style.display = 'none';
     }
 
+    function normalizeDocNoSequence(rawVal, baselineDocNo) {
+        const trimmed = String(rawVal ?? '').trim();
+        if (!trimmed) return trimmed;
+
+        const slashMatch = trimmed.match(/^(\d+)\/(.+)$/);
+        if (slashMatch) {
+            const digits = slashMatch[1];
+            const rest = slashMatch[2];
+            if (digits === '') return trimmed;
+            const num = parseInt(digits, 10);
+            if (isNaN(num) || num < 0) return trimmed;
+            const paddedSeq = String(num).padStart(3, '0');
+            return `${paddedSeq}/${rest}`;
+        }
+
+        if (/^\d+$/.test(trimmed)) {
+            const baselineTrimmed = String(baselineDocNo ?? '').trim();
+            const baselineMatch = baselineTrimmed.match(/^\d+\/(.+)$/);
+            if (baselineMatch && baselineMatch[1]) {
+                const num = parseInt(trimmed, 10);
+                if (!isNaN(num) && num >= 0) {
+                    const paddedSeq = String(num).padStart(3, '0');
+                    return `${paddedSeq}/${baselineMatch[1]}`;
+                }
+            }
+        }
+
+        return trimmed;
+    }
+
+    function normalizePakaiNoInputValue() {
+        const pakaiNoInput = document.getElementById('pakai_no');
+        if (!pakaiNoInput || pakaiNoInput.readOnly || pakaiNoInput.disabled) return;
+        const baselineNo = lastSystemSuggestedPakaiNo || window.originalPakaiNo || '';
+        const normalized = normalizeDocNoSequence(pakaiNoInput.value, baselineNo);
+        if (normalized !== pakaiNoInput.value) {
+            pakaiNoInput.value = normalized;
+        }
+    }
+
     function parsePakaiNoParts(val) {
         if (!val) return null;
-        const match = val.trim().match(/^(\d+)\/BPPB\/MFI\/(\d{1,2})\/(\d{2,4})$/i);
+        const match = val.trim().match(/^(\d+)\/BPPB\/([A-Z0-9_-]+)\/(\d{1,2})\/(\d{2,4})$/i);
         if (match) {
-            const rawYear = match[3];
+            const rawYear = match[4];
             const year2 = rawYear.length === 4 ? rawYear.slice(-2) : rawYear.padStart(2, '0');
             return {
                 seq: match[1],
-                month: match[2].padStart(2, '0'),
+                entity: match[2].toUpperCase(),
+                month: match[3].padStart(2, '0'),
                 year: year2,
             };
         }
@@ -2861,6 +3862,7 @@
 
     let lastSystemSuggestedPakaiNo = '';
     let previousMonthConfirmed = false;
+    let refreshPakaiNoWarningUI = null;
 
     function initCreatePakaiDateNumberSync() {
         const pakaiTglInput = document.getElementById('pakai_tgl');
@@ -2898,10 +3900,14 @@
             const suggestedParts = parsePakaiNoParts(lastSystemSuggestedPakaiNo);
             const currentServerYM = window.currentServerYearMonth || (new Date().toISOString().slice(0, 7));
 
+            const infoIconSvg = `<svg class="pk-no-help-icon" width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+            const checkIconSvg = `<svg class="pk-no-help-icon" width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+            const refreshIconSvg = `<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`;
+
             // Jika kosong
             if (!currentVal) {
                 pakaiNoHelp.style.display = 'block';
-                pakaiNoHelp.innerHTML = `<span style="color:#dc2626; font-size:0.725rem; font-weight:600;">Nomor BPPB wajib diisi!</span>`;
+                pakaiNoHelp.innerHTML = `<div class="pk-no-help-row pk-no-help-row--error">${infoIconSvg}<span class="pk-no-help-label">Nomor BPPB wajib diisi.</span></div>`;
                 pakaiNoInput.style.borderColor = '#ef4444';
                 pakaiNoInput.style.backgroundColor = '#fef2f2';
                 return;
@@ -2917,59 +3923,53 @@
                 if (isSeqChanged && isDifferentMonth) {
                     pakaiNoHelp.style.display = 'block';
                     pakaiNoHelp.innerHTML = `
-                        <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;">
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
-                            <span style="font-weight: 600;">Manual: <span style="font-family: monospace; color: #92400e;">${currentParts.seq}</span> | Periode: <strong>${monthName}</strong></span>
-                            <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan nomor urut ke rekomendasi sistem"><span>Reset</span> No</button>
-                            <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 2px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})"><span>Reset</span> Periode</button>
+                        <div class="pk-no-help-row">
+                            ${infoIconSvg}
+                            <span class="pk-no-help-label">Manual: <span class="pk-no-help-code">${currentParts.seq}</span> <span class="pk-no-help-muted">|</span> Periode: <strong style="color:#0f172a;">${monthName}</strong></span>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiNoToSuggested()" title="Kembalikan nomor urut ke rekomendasi sistem (${suggestedParts.seq})">${refreshIconSvg}<span>Pakai ${suggestedParts.seq}</span></button>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiTglToToday()" title="Kembalikan tanggal ke hari ini (${activeMonthName})">${refreshIconSvg}<span>Reset Periode</span></button>
                         </div>
                     `;
-                    pakaiNoInput.style.borderColor = '#f59e0b';
-                    pakaiNoInput.style.backgroundColor = '#fffbeb';
+                    pakaiNoInput.style.borderColor = '#94a3b8';
+                    pakaiNoInput.style.backgroundColor = '#ffffff';
                     return;
                 }
 
                 if (isSeqChanged) {
                     pakaiNoHelp.style.display = 'block';
                     pakaiNoHelp.innerHTML = `
-                        <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;" title="Nomor urut depan diubah manual menjadi ${currentParts.seq} (Rekomendasi sistem: ${suggestedParts.seq}). Konfirmasi akan diminta saat menyimpan.">
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
-                            <span style="font-weight: 600;">Manual: <span style="font-family: monospace; color: #92400e;">${currentParts.seq}</span> <span style="color: #64748b; font-weight: normal;">(Saran: <span style="font-family: monospace; color: #047857; font-weight: 700;">${suggestedParts.seq}</span>)</span></span>
-                            <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" title="Kembalikan nomor urut ke rekomendasi sistem">
-                                <span>Reset</span> Reset
-                            </button>
+                        <div class="pk-no-help-row" title="Nomor urut depan diubah manual menjadi ${currentParts.seq} (Rekomendasi sistem: ${suggestedParts.seq}). Konfirmasi akan diminta saat menyimpan.">
+                            ${infoIconSvg}
+                            <span class="pk-no-help-label">Manual: <span class="pk-no-help-code">${currentParts.seq}</span> <span class="pk-no-help-muted">(Saran: <span class="pk-no-help-code">${suggestedParts.seq}</span>)</span></span>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiNoToSuggested()" title="Kembalikan nomor urut ke rekomendasi sistem (${suggestedParts.seq})">${refreshIconSvg}<span>Pakai ${suggestedParts.seq}</span></button>
                         </div>
                     `;
-                    pakaiNoInput.style.borderColor = '#f59e0b';
-                    pakaiNoInput.style.backgroundColor = '#fffbeb';
+                    pakaiNoInput.style.borderColor = '#94a3b8';
+                    pakaiNoInput.style.backgroundColor = '#ffffff';
                     return;
                 }
 
                 if (isDifferentMonth) {
                     pakaiNoHelp.style.display = 'block';
                     pakaiNoHelp.innerHTML = `
-                        <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #b45309; line-height: 1.2;" title="Dokumen dialokasikan untuk periode ${monthName} (Bulan aktif saat ini: ${activeMonthName})">
-                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fef3c7; color: #b45309; font-size: 0.65rem; font-weight: 800; border: 1px solid #fcd34d;">!</span>
-                            <span style="font-weight: 600;">Periode: <strong>${monthName}</strong></span>
-                            <button type="button" onclick="window.resetPakaiTglToToday()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;" title="Kembalikan tanggal ke hari ini (${activeMonthName})">
-                                <span>Reset</span> Reset Periode
-                            </button>
+                        <div class="pk-no-help-row" title="Dokumen dialokasikan untuk periode ${monthName} (Bulan aktif saat ini: ${activeMonthName})">
+                            ${infoIconSvg}
+                            <span class="pk-no-help-label">Periode: <strong style="color:#0f172a;">${monthName}</strong></span>
+                            <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiTglToToday()" title="Kembalikan tanggal ke hari ini (${activeMonthName})">${refreshIconSvg}<span>Reset Periode</span></button>
                         </div>
                     `;
-                    pakaiNoInput.style.borderColor = '#f59e0b';
-                    pakaiNoInput.style.backgroundColor = '#fffbeb';
+                    pakaiNoInput.style.borderColor = '#94a3b8';
+                    pakaiNoInput.style.backgroundColor = '#ffffff';
                     return;
                 }
             } else if (currentVal !== lastSystemSuggestedPakaiNo) {
                 // Format manual non-standar
                 pakaiNoHelp.style.display = 'block';
                 pakaiNoHelp.innerHTML = `
-                    <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.725rem; color: #dc2626; line-height: 1.2;" title="Format BPPB manual di luar standar sistem (Saran sistem: ${lastSystemSuggestedPakaiNo})">
-                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fee2e2; color: #dc2626; font-size: 0.65rem; font-weight: 800; border: 1px solid #fca5a5;">!</span>
-                        <span style="font-weight: 600;">Format Manual (Saran: <span style="font-family: monospace;">${lastSystemSuggestedPakaiNo}</span>)</span>
-                        <button type="button" onclick="window.resetPakaiNoToSuggested()" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 7px; font-size: 0.675rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
-                            <span>Reset</span> Reset
-                        </button>
+                    <div class="pk-no-help-row pk-no-help-row--error" title="Format BPPB manual di luar standar sistem (Saran sistem: ${lastSystemSuggestedPakaiNo})">
+                        ${infoIconSvg}
+                        <span class="pk-no-help-label">Format Manual <span class="pk-no-help-muted">(Saran: <span class="pk-no-help-code">${lastSystemSuggestedPakaiNo}</span>)</span></span>
+                        <button type="button" class="pk-no-help-btn" onclick="window.resetPakaiNoToSuggested()" title="Kembalikan ke format standar sistem">${refreshIconSvg}<span>Reset</span></button>
                     </div>
                 `;
                 pakaiNoInput.style.borderColor = '#ef4444';
@@ -2985,9 +3985,9 @@
                 const reason = parts ? `bulan ${parts.month} tahun 20${parts.year}` : 'otomatis';
                 pakaiNoHelp.style.display = 'block';
                 pakaiNoHelp.innerHTML = `
-                    <div style="margin-top: 3px; display: inline-flex; align-items: center; gap: 4px; font-size: 0.725rem; color: #15803d; line-height: 1.2;" title="Nomor BPPB disesuaikan otomatis (${reason}): ${lastSystemSuggestedPakaiNo}">
-                        <span style="font-weight: 800;">OK</span>
-                        <span style="font-weight: 600;">Otomatis sistem</span>
+                    <div class="pk-no-help-row" title="Nomor BPPB disesuaikan otomatis (${reason}): ${lastSystemSuggestedPakaiNo}">
+                        ${checkIconSvg}
+                        <span class="pk-no-help-label">Otomatis sistem</span>
                     </div>
                 `;
             }
@@ -3093,10 +4093,13 @@
         ['change', 'blur'].forEach(evtName => {
             pakaiNoInput.addEventListener(evtName, function () {
                 previousMonthConfirmed = false;
+                normalizePakaiNoInputValue();
                 clearTimeout(pakaiNoDebounceTimer);
                 handlePakaiNoInputSync();
             });
         });
+
+        refreshPakaiNoWarningUI = checkAndRenderPakaiNoWarning;
 
         // 3. KETIKA TUJUAN PABRIK PRODUKSI DIPILIH (MFI vs BMB)
         window.onLokasiPabrikChanged = function (pabrikVal) {
@@ -3133,18 +4136,31 @@
         const summaryEl = document.getElementById('mwdSummaryText');
         if (!modal || !listEl) return;
 
+        const selectedTargetFgId = parseInt(document.getElementById('target_barang_jadi_id')?.value || '0', 10) || 0;
+        const sortedMatches = [...matches].sort((a, b) => {
+            if (!selectedTargetFgId) return 0;
+            const aMatch = Number(a.target_barang_jadi_id || 0) === selectedTargetFgId ? 1 : 0;
+            const bMatch = Number(b.target_barang_jadi_id || 0) === selectedTargetFgId ? 1 : 0;
+            return bMatch - aMatch;
+        });
+
         if (summaryEl) {
-            summaryEl.textContent = `Ditemukan ${matches.length} dokumen BPPB aktif dengan tanggal, shift, dan tujuan yang sama:`;
+            summaryEl.textContent = selectedTargetFgId > 0
+                ? `Ditemukan ${sortedMatches.length} dokumen BPPB aktif dengan tanggal, shift, tujuan, dan target produk FG yang sama:`
+                : `Ditemukan ${sortedMatches.length} dokumen BPPB aktif dengan tanggal, shift, dan tujuan yang sama:`;
         }
 
-        listEl.innerHTML = matches.map(m => {
-            const targetHtml = m.target_barang_nm
-                ? `<div style="font-size: 0.78rem; color: #0369a1; font-weight: 600; margin-top: 2px;">Produk FG: ${escapeHtmlSafe(m.target_barang_nm)}</div>`
+        listEl.innerHTML = sortedMatches.map(m => {
+            const targetFgLabel = m.target_fg_label || m.target_barang_nm || '';
+            const targetHtml = targetFgLabel
+                ? `<div style="font-size: 0.78rem; color: #334155; font-weight: 600; margin-top: 4px;">Target Produk FG: <span style="color: #0f172a;">${escapeHtmlSafe(targetFgLabel)}</span></div>`
                 : '';
+
+            const creatorName = m.creator_name || m.created_by || 'Sistem';
 
             const itemsHtml = (m.items || []).map(it => {
                 const qtyFmt = Number(it.qty || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
-                return `<span style="display: inline-block; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 6px; font-size: 0.74rem; color: #334155;">${escapeHtmlSafe(it.barang_nm)} <strong>${qtyFmt} ${escapeHtmlSafe(it.satuan)}</strong></span>`;
+                return `<span style="display: inline-block; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 7px; font-size: 0.74rem; color: #334155;">${escapeHtmlSafe(it.barang_nm)} <strong style="color: #0f172a;">${qtyFmt} ${escapeHtmlSafe(it.satuan)}</strong></span>`;
             }).join(' ');
 
             const extraCount = (m.total_items || 0) - (m.items || []).length;
@@ -3153,23 +4169,23 @@
                 : '';
 
             return `
-                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.75rem 0.9rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
                         <div>
-                            <a href="${escapeHtmlSafe(m.show_url)}" target="_blank" rel="noopener" style="font-family: monospace; font-weight: 800; font-size: 0.92rem; color: #0f172a; text-decoration: underline;">
+                            <a href="${escapeHtmlSafe(m.show_url)}" target="_blank" rel="noopener" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; font-size: 0.9rem; color: #0f172a; text-decoration: underline;">
                                 ${escapeHtmlSafe(m.pakai_no)}
                             </a>
-                            <span style="margin-left: 0.4rem; font-size: 0.72rem; font-weight: 700; color: #475569; background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">
+                            <span style="margin-left: 0.4rem; font-size: 0.72rem; font-weight: 600; color: #334155; background: #ffffff; border: 1px solid #e2e8f0; padding: 2px 6px; border-radius: 5px;">
                                 ${escapeHtmlSafe(m.status_label)}
                             </span>
                             ${targetHtml}
                         </div>
-                        <div style="text-align: right; font-size: 0.74rem; color: #64748b; white-space: nowrap;">
+                        <div style="text-align: right; font-size: 0.74rem; color: #64748b; white-space: nowrap; line-height: 1.4;">
                             <div>Shift ${escapeHtmlSafe(m.shift_cd)} &bull; ${escapeHtmlSafe(m.lokasi_pabrik)}</div>
-                            <div>Input ${escapeHtmlSafe(m.created_at)} oleh ${escapeHtmlSafe(m.created_by)}</div>
+                            <div>Input ${escapeHtmlSafe(m.created_at)} oleh ${escapeHtmlSafe(creatorName)}</div>
                         </div>
                     </div>
-                    <div style="margin-top: 0.45rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
+                    <div style="margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
                         ${itemsHtml} ${moreHtml}
                     </div>
                 </div>
@@ -3315,6 +4331,9 @@
         startDraftHeartbeat();
         touchDraftTimestamp();
         updateSidebarInfo();
+        initSearchableSelect('tujuan_pemakaian', { placeholder: '-- Pilih Lini Produksi --' });
+        initSearchableSelect('target_barang_jadi_id', { placeholder: '-- Pilih Target Produk FG --' });
+        initSearchableSelect('bom_select', { placeholder: '-- Pilih Formula Resep Standar --', minDropdownWidth: 380 });
         initFloatingWidget();
         initCreatePakaiDateNumberSync();
 
@@ -3326,7 +4345,16 @@
                 closePreviousMonthModal();
                 clearFormDraft();
                 setSubmittingState(true, 'Menyimpan BPPB...');
-                const form = document.getElementById('pemakaianForm');
+                document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
+            }
+        });
+
+        const form = document.getElementById('pemakaianForm');
                 if (form) {
                     form.submit();
                 }
@@ -3341,6 +4369,15 @@
             updateSidebarInfo();
             triggerAutoSave();
         });
+        document.getElementById('target_barang_jadi_id')?.addEventListener('change', () => {
+            filterBomOptionsByContext({ autoSelectSingle: true });
+            triggerAutoSave();
+        });
+        (document.getElementById('bom_select') || document.getElementById('bom_id'))?.addEventListener('change', () => {
+            syncBomTargetUnitLabel();
+            triggerAutoSave();
+        });
+        syncBomTargetUnitLabel();
         document.getElementById('gudang_tujuan_id')?.addEventListener('change', () => {
             updateSidebarInfo();
             triggerAutoSave();
@@ -3362,6 +4399,15 @@
         window.addEventListener('beforeunload', () => {
             if (!isDraftPurged) {
                 saveFormDraft();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('modalConfirmClearRowsPemakaian');
+                if (modal && modal.style.display === 'flex') {
+                    closeConfirmClearRowsModal();
+                }
             }
         });
 
@@ -3422,10 +4468,6 @@
                     return false;
                 }
                 if (!form) return;
-                if (!form.checkValidity()) {
-                    form.reportValidity();
-                    return;
-                }
                 if (!validateFormBeforeSubmit()) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -3471,6 +4513,9 @@
         clearFormDraft,
         closePreviousMonthModal,
         closeDuplicateWarningModal,
+        openConfirmClearRowsModal,
+        closeConfirmClearRowsModal,
+        executeClearAllRows,
         fillMaxQtyForRow,
         updateSisaStokCell,
         autoSplitFifoStrict,
@@ -3502,5 +4547,8 @@
     window.switchBomGradeToCampurAndReload = switchBomGradeToCampurAndReload;
     window.clearAndResetDraft = clearAndResetDraft;
     window.closePreviousMonthModal = closePreviousMonthModal;
+    window.openConfirmClearRowsModal = openConfirmClearRowsModal;
+    window.closeConfirmClearRowsModal = closeConfirmClearRowsModal;
+    window.executeClearAllRows = executeClearAllRows;
 
 })();

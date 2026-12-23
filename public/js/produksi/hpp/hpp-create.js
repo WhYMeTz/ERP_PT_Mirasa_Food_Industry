@@ -8,6 +8,8 @@ let currentProduksiData = null;
 let bppbOriginalItems = [];
 let bppbCurrentItems = [];
 let isBppbUnlocked = false;
+let activeAllocMode = 'auto_avg';
+let initialLoadedBiaya = null;
 
 const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
@@ -45,8 +47,18 @@ document.addEventListener('DOMContentLoaded', function () {
     if (selectedId) {
         const sel = document.getElementById('produksi_id');
         if (sel) {
-            sel.value = selectedId;
-            loadProduksiData(selectedId);
+            const targetStr = String(selectedId);
+            let matchedOpt = Array.from(sel.options).find(opt => String(opt.value) === targetStr);
+            if (!matchedOpt) {
+                matchedOpt = Array.from(sel.options).find(opt => {
+                    const ids = (opt.getAttribute('data-doc-ids') || '').split(',').map(s => s.trim()).filter(Boolean);
+                    return ids.includes(targetStr);
+                });
+            }
+            if (matchedOpt) {
+                sel.value = matchedOpt.value;
+            }
+            loadProduksiData(matchedOpt ? matchedOpt.value : selectedId);
         }
     } else {
         const sel = document.getElementById('produksi_id');
@@ -57,6 +69,145 @@ document.addEventListener('DOMContentLoaded', function () {
             calcAllHpp();
             fetchLiveJisdor(false);
         }
+    }
+
+    initConfirmJurnalHppWipModal();
+
+    function clearHppFieldError(el) {
+        if (!el) return;
+        const wrap = el.closest('.input-rp-wrap, .input-suffix-wrap');
+        if (wrap) wrap.classList.remove('po-input-error');
+        el.classList.remove('po-input-error');
+        const anchor = wrap || el;
+        const next = anchor.nextElementSibling;
+        if (next && next.classList.contains('po-field-error-msg')) {
+            next.remove();
+        }
+    }
+
+    function applyHppFieldError(el, msg) {
+        if (!el) return;
+        const wrap = el.closest('.input-rp-wrap, .input-suffix-wrap');
+        const anchor = wrap || el;
+        if (wrap) {
+            wrap.classList.add('po-input-error');
+        } else {
+            el.classList.add('po-input-error');
+        }
+        let msgEl = anchor.nextElementSibling;
+        if (!msgEl || !msgEl.classList.contains('po-field-error-msg')) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'po-field-error-msg';
+            anchor.insertAdjacentElement('afterend', msgEl);
+        }
+        msgEl.textContent = msg;
+        const clearHandler = function () {
+            clearHppFieldError(el);
+            el.removeEventListener('input', clearHandler);
+            el.removeEventListener('change', clearHandler);
+        };
+        el.addEventListener('input', clearHandler);
+        el.addEventListener('change', clearHandler);
+    }
+
+    const formHpp = document.getElementById('formHppProduksi');
+    if (formHpp) {
+        formHpp.addEventListener('submit', function (e) {
+            if (isHppWipSubmitting) {
+                e.preventDefault();
+                return;
+            }
+            if (isHppWipConfirmed) {
+                return;
+            }
+
+            e.preventDefault();
+
+            formHpp.querySelectorAll('.po-input-error').forEach(el => el.classList.remove('po-input-error'));
+            formHpp.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
+
+            const errors = [];
+            let firstErrEl = null;
+            const markErr = (el, msg) => {
+                if (el) {
+                    applyHppFieldError(el, msg);
+                    if (!firstErrEl) firstErrEl = el;
+                }
+                errors.push(msg);
+            };
+
+            const prodSel = document.getElementById('produksi_id');
+            if (prodSel && !prodSel.value) {
+                markErr(prodSel, 'Dokumen hasil produksi wajib dipilih.');
+            }
+
+            const cngEl = document.getElementById('cng_mmbtu');
+            if (cngEl && !cngEl.disabled && (String(cngEl.value || '').trim() === '' || (parseFloat(cngEl.value) || 0) <= 0)) {
+                markErr(cngEl, 'Nilai Energi Gas (MMBTU) wajib diisi.');
+            }
+
+            const tkOrgEl = document.getElementById('tk_langsung_org');
+            if (tkOrgEl && !tkOrgEl.disabled && (String(tkOrgEl.value || '').trim() === '' || (parseFloat(tkOrgEl.value) || 0) <= 0)) {
+                markErr(tkOrgEl, 'Jumlah Karyawan wajib diisi.');
+            }
+
+            const tkNilaiEl = document.getElementById('tk_langsung_nilai');
+            if (tkNilaiEl && !tkNilaiEl.disabled && (String(tkNilaiEl.value || '').trim() === '' || (parseFloat(tkNilaiEl.value) || 0) <= 0)) {
+                markErr(tkNilaiEl, 'Total Upah Tenaga Kerja wajib diisi.');
+            }
+
+            formHpp.querySelectorAll('[required]').forEach(el => {
+                if (['produksi_id', 'cng_mmbtu', 'tk_langsung_org', 'tk_langsung_nilai'].includes(el.id) || el.disabled || el.type === 'hidden') return;
+                if (!String(el.value || '').trim()) {
+                    const msg = el.tagName === 'SELECT' ? 'Pilihan ini wajib dipilih.' : 'Kolom ini wajib diisi.';
+                    markErr(el, msg);
+                }
+            });
+
+            if (errors.length > 0) {
+                const title = 'Terdapat ' + errors.length + ' data yang belum lengkap:';
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({ type: 'error', title: title, items: errors, duration: 7000 });
+                } else if (typeof window.showToast === 'function') {
+                    window.showToast('error', title + ' ' + errors.join(', '));
+                }
+                if (firstErrEl) {
+                    firstErrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => firstErrEl.focus(), 250);
+                }
+                return;
+            }
+
+            const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
+            const totalBiaya = getParsedTotalBiaya();
+            let autoBalanceInfo = null;
+
+            if (rows.length > 0 && totalBiaya > 0) {
+                let totalAlokasi = 0;
+                let hasUtamaRow = false;
+                rows.forEach(tr => {
+                    const qty = parseFloat(tr.getAttribute('data-qty-kg')) || 0;
+                    const outId = tr.getAttribute('data-output-id');
+                    const hpp = parseFloat(document.getElementById(`input_hpp_${outId}`)?.value) || 0;
+                    totalAlokasi += (qty * hpp);
+                    if (tr.getAttribute('data-is-kw2') !== '1') {
+                        hasUtamaRow = true;
+                    }
+                });
+
+                const selisih = Math.round(totalAlokasi - totalBiaya);
+                if (Math.abs(selisih) > 150) {
+                    autoBalanceInfo = {
+                        totalAlokasi: Math.round(totalAlokasi),
+                        totalBiaya: Math.round(totalBiaya),
+                        selisih: Math.abs(selisih),
+                        hasUtamaRow
+                    };
+                }
+            }
+
+            openConfirmJurnalHppWipModal(autoBalanceInfo);
+        });
     }
 });
 
@@ -86,6 +237,12 @@ function resetProduksiView() {
 
     const sameDayBox = document.getElementById('sameDayNoticeBox');
     if (sameDayBox) sameDayBox.style.display = 'none';
+
+    const cngHelperBox = document.getElementById('cngDailyShareHelper');
+    if (cngHelperBox) cngHelperBox.style.display = 'none';
+
+    const sharedRow = document.getElementById('tfootBppbSharedRow');
+    if (sharedRow) sharedRow.style.display = 'none';
 
     // Reset data text
     setTxt('pvProduksiNo', '-');
@@ -278,74 +435,69 @@ function loadProduksiData(produksiId) {
 }
 
 /**
- * Render notifikasi monitoring seluruh dokumen produksi pada tanggal yang sama.
- * Mencakup notifikasi multi-pabrik berbarengan (MFI & BMB) maupun operasional pabrik tunggal.
+ * Perbarui helper porsi Gas harian jika ada beberapa SPK pada tanggal yang sama
  */
 function renderSameDayNotice(data) {
-    const box = document.getElementById('sameDayNoticeBox');
-    const container = document.getElementById('sameDayListContainer');
-    const titleEl = document.getElementById('sameDayTitle');
-    const badgeEl = document.getElementById('sameDaySummaryBadge');
-
-    if (!box || !container) return;
-
-    const sameDaySpks = (data && Array.isArray(data.same_day_spks)) ? data.same_day_spks : [];
-    const currentId = data?.produksi_id;
     const tglStr = data?.produksi_tgl_fmt || '';
 
-    // Hanya tampilkan jika terdapat LEBIH DARI 1 dokumen produksi fisik pada tanggal tersebut
-    if (sameDaySpks.length <= 1) {
-        box.style.display = 'none';
-        return;
-    }
-
-    box.style.display = 'block';
-
-    if (titleEl) {
-        titleEl.textContent = `Dokumen Produksi Lain pada Tanggal ${tglStr}:`;
-    }
-    if (badgeEl) {
-        badgeEl.textContent = `${sameDaySpks.length} Dokumen Tercatat`;
-    }
-
-    let rowsHtml = '';
-    sameDaySpks.forEach(item => {
-        const isCurrent = (String(item.produksi_id) === String(currentId));
-        let statusBadge = '';
-        let actionBtn = '';
-
-        if (isCurrent) {
-            statusBadge = `<span style="background: #f0fdf4; color: #166534; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; border: 1px solid #bbf7d0;">Sedang Dihitung</span>`;
-        } else if (item.is_hpp_final) {
-            statusBadge = `<span style="background: #f8fafc; color: #475569; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; border: 1px solid #cbd5e1;">HPP Final (Rp ${Math.round(item.hpp_per_kg).toLocaleString('id-ID')}/kg)</span>`;
-            actionBtn = `<a href="/produksi/hpp/${item.produksi_id}" target="_blank" style="font-size: 0.72rem; color: #0284c7; text-decoration: none; margin-left: 0.5rem; font-weight: 700;">Lihat Lembar &rarr;</a>`;
+    const gasHelperBox = document.getElementById('cngDailyShareHelper');
+    const gasHelperText = document.getElementById('cngDailyShareText');
+    const gasPctBadge = document.getElementById('cngSharePctBadge');
+    if (gasHelperBox && gasHelperText) {
+        if ((data?.same_entity_count || 1) > 1) {
+            const pct = data.wip_daily_share_pct ?? 100;
+            const wipDoc = formatNum(data.total_wip_qty || 0);
+            const wipTot = formatNum(data.total_wip_entity || 0);
+            if (gasPctBadge) gasPctBadge.textContent = `Porsi WIP: ${pct}%`;
+            gasHelperText.innerHTML = `Gunakan jika meteran gas pabrik hanya dicatat 1 angka total untuk semua <strong>${data.same_entity_count} SPK</strong> tanggal ${tglStr} (${wipDoc} / ${wipTot} kg WIP).`;
+            const totalInp = document.getElementById('cngDailyTotalInput');
+            if (totalInp) totalInp.value = '';
+            previewDailyGasShare();
+            gasHelperBox.style.display = 'flex';
         } else {
-            statusBadge = `<span style="background: #fffbeb; color: #92400e; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; border: 1px solid #fde68a;">Belum Dihitung</span>`;
-            actionBtn = `<button type="button" onclick="switchSelectedSpk(${item.produksi_id})" style="font-size: 0.72rem; font-weight: 700; color: #0f172a; background: #ffffff; border: 1.5px solid #0f172a; padding: 3px 10px; border-radius: 6px; cursor: pointer; margin-left: 0.5rem;" title="Beralih ke dokumen ini untuk menghitung HPP">Hitung HPP Dokumen Ini &rarr;</button>`;
+            gasHelperBox.style.display = 'none';
         }
+    }
+}
 
-        const isBmbItem = ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR'].includes(String(item.lokasi_pabrik || '').toUpperCase());
-        const pabrikBadge = isBmbItem
-            ? `<span style="font-size: 0.65rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 1px 6px; border-radius: 3px; font-weight: 800;">BMB</span>`
-            : `<span style="font-size: 0.65rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; font-weight: 700;">MFI</span>`;
+function previewDailyGasShare() {
+    const totalVal = parseFloat(document.getElementById('cngDailyTotalInput')?.value) || 0;
+    const unit = document.getElementById('cngDailyUnitSelect')?.value || 'nm3';
+    const sharePct = parseFloat(currentProduksiData?.wip_daily_share_pct) || 100;
+    const previewEl = document.getElementById('cngDailySharePreview');
+    if (!previewEl) return;
 
-        rowsHtml += `
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: ${isCurrent ? '#f0fdf4' : '#ffffff'}; padding: 0.45rem 0.75rem; border-radius: 6px; border: 1px solid ${isCurrent ? '#86efac' : '#e2e8f0'}; font-size: 0.775rem;">
-                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                    ${pabrikBadge}
-                    <strong style="color: #0f172a;">Shift ${item.shift_cd || 'A'} &bull; ${item.lini_produksi || 'Lini Manual'}</strong>
-                    <span style="color: #64748b; font-family: monospace;">(${item.produksi_no || '-'})</span>
-                    <span style="color: #0f172a; font-weight: 700;">${(item.total_wip_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg WIP</span>
-                </div>
-                <div style="display: flex; align-items: center; white-space: nowrap;">
-                    ${statusBadge}
-                    ${actionBtn}
-                </div>
-            </div>
-        `;
-    });
+    const porsi = totalVal * (sharePct / 100);
+    if (unit === 'mmbtu') {
+        previewEl.innerHTML = `&rarr; Porsi: <strong>${porsi.toFixed(4)} MMBTU</strong>`;
+    } else {
+        previewEl.innerHTML = `&rarr; Porsi: <strong>${porsi.toFixed(3)} Nm&sup3;</strong>`;
+    }
+}
 
-    container.innerHTML = rowsHtml;
+function applyDailyGasShare() {
+    if (!currentProduksiData) return;
+    const totalVal = parseFloat(document.getElementById('cngDailyTotalInput')?.value);
+    if (isNaN(totalVal) || totalVal < 0) return;
+
+    const unit = document.getElementById('cngDailyUnitSelect')?.value || 'nm3';
+    const sharePct = parseFloat(currentProduksiData.wip_daily_share_pct) || 100;
+
+    if (unit === 'mmbtu') {
+        const allocatedMmbtu = Math.round((totalVal * (sharePct / 100)) * 10000) / 10000;
+        const mmbtuEl = document.getElementById('cng_mmbtu');
+        if (mmbtuEl) {
+            mmbtuEl.value = allocatedMmbtu;
+            if (typeof calcNm3FromMmbtu === 'function') calcNm3FromMmbtu();
+        }
+    } else {
+        const allocatedNm3 = Math.round((totalVal * (sharePct / 100)) * 1000) / 1000;
+        const nm3El = document.getElementById('cng_nm3');
+        if (nm3El) {
+            nm3El.value = allocatedNm3;
+            if (typeof calcMmbtuFromNm3 === 'function') calcMmbtuFromNm3();
+        }
+    }
 }
 
 /**
@@ -421,9 +573,10 @@ function renderPreviewFisik(data) {
 
     if (data.is_konsolidasi_harian && Array.isArray(data.dokumen_list)) {
         const docNos = data.dokumen_list.map(d => d.produksi_no).join(', ');
+        const uniqueShifts = [...new Set(data.dokumen_list.map(d => `Shift ${d.shift_cd || 'A'}`))].join(', ');
         setTxt('pvProduksiNo', docNos || data.produksi_no || '-');
-        setTxt('pvLokasiPabrik', `${data.entitas_nm || 'Pabrik'} (${data.dokumen_list.length} Shift/Dokumen)`);
-        setTxt('pvShiftLini', 'Konsolidasi Seluruh Shift Entitas');
+        setTxt('pvLokasiPabrik', data.entitas_nm || 'PT Mirasa Food Industry');
+        setTxt('pvShiftLini', `Konsolidasi ${data.dokumen_list.length} SPK (${uniqueShifts})`);
         setTxt('pvBppb', data.pemakaian_bppb?.pakai_no || '-');
     } else {
         setTxt('pvProduksiNo', data.produksi_no || '-');
@@ -438,7 +591,16 @@ function renderPreviewFisik(data) {
 
     setTxt('pvSingkongQty', `${formatNum(data.singkong_qty)} kg`);
     setTxt('pvWipQty', `${formatNum(data.total_wip_qty)} kg`);
-    setTxt('pvRendemen', `${formatNum(data.rendemen_persen)} %`);
+
+    const rendemenEl = document.getElementById('pvRendemen');
+    const rendVal = parseFloat(data.rendemen_persen) || 0;
+    if (rendemenEl) {
+        if (rendVal > 100) {
+            rendemenEl.innerHTML = `<span style="color: #b45309;">${formatNum(rendVal)} %</span> <span style="display: inline-block; font-size: 0.68rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">Cek BPPB Singkong</span>`;
+        } else {
+            rendemenEl.textContent = `${formatNum(rendVal)} %`;
+        }
+    }
 }
 
 /**
@@ -474,6 +636,10 @@ function renderDokumenSpkTable(dokumenList) {
             ? `<span style="font-size: 0.65rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px; font-weight: 700;">BMB</span>`
             : `<span style="font-size: 0.65rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 2px 6px; border-radius: 4px; font-weight: 700;">MFI</span>`;
 
+        const sharedBppbSub = item.is_shared_bppb
+            ? `<div style="font-size: 0.69rem; color: #0369a1; font-family: sans-serif; margin-top: 2px;">Berbagi BPPB &bull; porsi ${(item.bppb_share_pct ?? item.proporsi_persen ?? 0)}%</div>`
+            : '';
+
         html += `
             <tr style="border-bottom: 1px solid #f1f5f9;">
                 <td style="padding: 0.55rem 0.6rem; font-weight: 700; font-family: monospace; color: #0f172a;">
@@ -485,14 +651,15 @@ function renderDokumenSpkTable(dokumenList) {
                 </td>
                 <td style="padding: 0.55rem 0.6rem; font-family: monospace; color: #334155;">
                     ${item.pakai_no || '-'}
+                    ${sharedBppbSub}
                 </td>
-                <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 600; color: #0f172a;">
-                    Rp ${(item.bppb_nilai || 0).toLocaleString('id-ID')}
+                <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums;">
+                    Rp ${Math.round(item.bppb_nilai || 0).toLocaleString('id-ID')}
                 </td>
-                <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 700; color: #0f172a;">
+                <td style="padding: 0.55rem 0.6rem; text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                     ${(item.wip_qty || 0).toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg
                 </td>
-                <td style="padding: 0.55rem 0.6rem; text-align: center; font-weight: 700; color: #0f172a;">
+                <td style="padding: 0.55rem 0.6rem; text-align: center; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                     ${item.proporsi_persen || 0}%
                 </td>
             </tr>
@@ -505,8 +672,8 @@ function renderDokumenSpkTable(dokumenList) {
         tfoot.innerHTML = `
             <tr>
                 <td colspan="3" style="padding: 0.6rem; text-align: right; font-weight: 800; color: #1e293b;">TOTAL KONSOLIDASI HARIAN:</td>
-                <td style="padding: 0.6rem; text-align: right; font-weight: 800; color: #0f172a;">Rp ${totalBppb.toLocaleString('id-ID')}</td>
-                <td style="padding: 0.6rem; text-align: right; font-weight: 900; color: #0f172a;">${totalWip.toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg</td>
+                <td style="padding: 0.6rem; text-align: right; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;">Rp ${Math.round(totalBppb).toLocaleString('id-ID')}</td>
+                <td style="padding: 0.6rem; text-align: right; font-weight: 900; color: #0f172a; font-variant-numeric: tabular-nums;">${totalWip.toLocaleString('id-ID', { minimumFractionDigits: 1 })} kg</td>
                 <td style="padding: 0.6rem; text-align: center; font-weight: 800; color: #0f172a;">100%</td>
             </tr>
         `;
@@ -563,8 +730,10 @@ function updateCngSplitInputs(forceProportional = false) {
                     <span style="font-size: 0.7rem; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; font-weight: 700;">
                         ${isBmb ? 'BMB' : 'MFI'}
                     </span>
-                    <strong style="font-size: 0.775rem; color: #0f172a;">${item.pabrik_nm}</strong>
-                    <span style="font-size: 0.7rem; color: #64748b;">(${item.proporsi_persen}%)</span>
+                    <div>
+                        <strong style="font-size: 0.775rem; color: #0f172a;">Shift ${item.shift_cd || 'A'} &bull; ${item.lini_produksi || 'Lini Manual'}</strong>
+                        <div style="font-size: 0.69rem; color: #64748b;">${item.produksi_no || ''} &bull; Proporsi ${item.proporsi_persen}%</div>
+                    </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.35rem;">
                     <input type="number" step="any" min="0" 
@@ -634,29 +803,58 @@ function validateCngSplitSum() {
 /**
  * Render tabel rincian bahan yang digunakan dari dokumen pengeluaran gudang (BPPB)
  */
+function toggleBppbDetailTable() {
+    const col = document.getElementById('bppbDetailCollapse');
+    const btn = document.getElementById('btnToggleBppbTable');
+    if (!col) return;
+    const isHidden = col.style.display === 'none' || col.style.display === '';
+    col.style.display = isHidden ? 'block' : 'none';
+    if (btn) btn.textContent = isHidden ? 'Sembunyikan Rincian' : 'Lihat Rincian Item';
+}
+
 function renderPemakaianBahan(items, bppbHdr) {
     // Info Header BPPB
     const metaDoc = document.getElementById('bppbMetaDocHpp');
+    const sharedLine = document.getElementById('bppbSharedNoteLine');
+    const collapseBox = document.getElementById('bppbDetailCollapse');
+    const toggleBtn = document.getElementById('btnToggleBppbTable');
+
+    if (collapseBox) collapseBox.style.display = 'none';
+    if (toggleBtn) toggleBtn.textContent = 'Lihat Rincian Item';
+
+    const isShared = Boolean(currentProduksiData?.is_shared_bppb);
+    const activeTotal = isShared
+        ? (currentProduksiData?.total_bahan_nilai ?? bppbHdr?.share_nilai ?? 0)
+        : (bppbHdr?.total_nilai ?? 0);
+
     if (bppbHdr) {
-        setTxt('lblBppbNo', bppbHdr.pakai_no || '-');
+        const docRaw = bppbHdr.pakai_raw || bppbHdr.pakai_no || '-';
+        setTxt('lblBppbNo', docRaw);
         setTxt('lblBppbTgl', bppbHdr.pakai_tgl || '-');
         setTxt('lblBppbGudang', bppbHdr.gudang_nm || '-');
-        setTxt('lblBppbTotal', `Rp ${formatRp(bppbHdr.total_nilai || 0)}`);
-        const badgeVal = document.getElementById('badgeTotalBahanNilaiHpp');
-        if (badgeVal) badgeVal.textContent = `Total: Rp ${formatRp(bppbHdr.total_nilai || 0)}`;
+        setTxt('lblBppbTotal', `Rp ${formatRp(activeTotal)}`);
         if (metaDoc) {
-            metaDoc.innerHTML = `&bull; <strong>[${bppbHdr.pakai_no || '-'}]</strong> &bull; ${bppbHdr.gudang_nm || 'Gudang Bahan'} &bull; ${bppbHdr.pakai_tgl || '-'}`;
+            metaDoc.textContent = `${bppbHdr.gudang_nm || 'Gudang Bahan'} • Tanggal ${bppbHdr.pakai_tgl || '-'}`;
+        }
+        if (sharedLine) {
+            if (isShared) {
+                const pct = currentProduksiData?.bppb_share_pct ?? 100;
+                const fullBppb = currentProduksiData?.bppb_full_nilai ?? bppbHdr.total_nilai ?? 0;
+                const wipDoc = formatNum(currentProduksiData?.total_wip_qty || 0);
+                const wipTot = formatNum(currentProduksiData?.total_wip_entity || 0);
+                sharedLine.innerHTML = `Porsi <strong>${pct}%</strong> dari total BPPB ${docRaw} (Rp ${formatRp(fullBppb)}) sesuai hasil WIP ${wipDoc} / ${wipTot} kg agar biaya tidak terhitung ganda.`;
+                sharedLine.style.display = 'block';
+            } else {
+                sharedLine.style.display = 'none';
+            }
         }
     } else {
         setTxt('lblBppbNo', '-');
         setTxt('lblBppbTgl', '-');
         setTxt('lblBppbGudang', '-');
         setTxt('lblBppbTotal', 'Rp 0');
-        const badgeVal = document.getElementById('badgeTotalBahanNilaiHpp');
-        if (badgeVal) badgeVal.textContent = 'Total: Rp 0';
-        if (metaDoc) {
-            metaDoc.innerHTML = '';
-        }
+        if (metaDoc) metaDoc.textContent = '-';
+        if (sharedLine) sharedLine.style.display = 'none';
     }
 
     bppbOriginalItems = JSON.parse(JSON.stringify(items || []));
@@ -764,9 +962,7 @@ function renderPemakaianTableOnly() {
                 ? `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-right: 6px; flex-shrink: 0;">BMB</span>`
                 : `<span style="display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; margin-right: 6px; flex-shrink: 0;">MFI</span>`
         ) : '';
-        const spkSubtitle = (isMultiDoc && item.produksi_no)
-            ? `<div style="font-size: 0.72rem; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin-top: 3px; font-weight: 500;">Ref SPK: ${item.produksi_no}</div>`
-            : '';
+        const spkSubtitle = '';
 
         const rowBg = (idx % 2 === 1) ? '#f8fafc' : '#ffffff';
         const tr = document.createElement('tr');
@@ -800,7 +996,16 @@ function renderPemakaianTableOnly() {
         tbody.appendChild(tr);
     });
 
-    if (badgeTotalVal) badgeTotalVal.textContent = `Total: Rp ${formatRp(subtotalBahan)}`;
+    const isShared = Boolean(currentProduksiData?.is_shared_bppb);
+    const activeTotal = isShared
+        ? (currentProduksiData?.total_bahan_nilai ?? subtotalBahan)
+        : subtotalBahan;
+
+    if (badgeTotalVal) {
+        badgeTotalVal.textContent = isShared
+            ? `Porsi SPK: Rp ${formatRp(activeTotal)}`
+            : `Total: Rp ${formatRp(subtotalBahan)}`;
+    }
 
     if (tfoot) {
         tfoot.style.display = 'table-footer-group';
@@ -808,6 +1013,27 @@ function renderPemakaianTableOnly() {
         if (footVal) footVal.textContent = `Rp ${formatRp(subtotalBahan)}`;
         const footQty = document.getElementById('tfootTotalBppbQty');
         if (footQty) footQty.textContent = `${formatNum(totalQtyBahan)} KG`;
+
+        const sharedRow = document.getElementById('tfootBppbSharedRow');
+        const sharedDesc = document.getElementById('lblSharedBppbDesc');
+        const sharedVal = document.getElementById('lblSharedBppbVal');
+        if (sharedRow) {
+            if (isShared) {
+                sharedRow.style.display = 'table-row';
+                if (sharedDesc) {
+                    const pct = currentProduksiData?.bppb_share_pct ?? 100;
+                    const rawNo = currentProduksiData?.pakai_raw_no || 'BPPB';
+                    const wipDoc = formatNum(currentProduksiData?.total_wip_qty || 0);
+                    const wipTot = formatNum(currentProduksiData?.total_wip_entity || 0);
+                    sharedDesc.textContent = `Porsi Biaya Bahan SPK Ini (${pct}% dari BPPB ${rawNo}, sesuai bobot WIP ${wipDoc} / ${wipTot} kg):`;
+                }
+                if (sharedVal) {
+                    sharedVal.textContent = `Rp ${formatRp(activeTotal)}`;
+                }
+            } else {
+                sharedRow.style.display = 'none';
+            }
+        }
     }
 }
 
@@ -858,23 +1084,49 @@ function syncBppbToHiddenInputsAndSummary() {
         }
     });
 
-    // Update Hidden Inputs
-    setVal('singkong_nilai', sSingkong);
-    setVal('minyak_nilai', sMinyak);
-    setVal('bumbu_nilai', sBumbu);
-    setVal('karton_baru_nilai', sKartonBaru);
-    setVal('karton_bekas_nilai', sKartonBekas);
-    setVal('plastik_hd_nilai', sPlastikHd);
-    setVal('lakban_besar_nilai', sLakbanBesar);
-    setVal('lakban_kecil_nilai', sLakbanKecil);
-    setVal('tali_rafia_nilai', sTaliRafia);
+    const totalFullBppb = totalBahan;
 
-    // Update Table Foot
-    setTxt('lblSubtotalPemakaian', `Rp ${formatRp(totalBahan)}`);
+    // Jika BPPB dipakai bersama lintas SPK & tidak diubah manual, pakai alokasi eksak dari backend
+    const allocCats = (!isAnyModified && currentProduksiData?.is_shared_bppb)
+        ? currentProduksiData?.bppb_allocated_categories
+        : null;
 
-    // Update Summary Cards
-    const totalUtama = sSingkong + sMinyak + sBumbu;
-    const totalKemasan = sKartonBaru + sKartonBekas + sPlastikHd + sLakbanBesar + sLakbanKecil + sTaliRafia;
+    if (allocCats) {
+        setVal('singkong_nilai', allocCats.singkong_nilai || 0);
+        setVal('minyak_nilai', allocCats.minyak_nilai || 0);
+        setVal('bumbu_nilai', allocCats.bumbu_nilai || 0);
+        setVal('karton_baru_nilai', allocCats.karton_baru_nilai || 0);
+        setVal('karton_bekas_nilai', allocCats.karton_bekas_nilai || 0);
+        setVal('plastik_hd_nilai', allocCats.plastik_hd_nilai || 0);
+        setVal('lakban_besar_nilai', allocCats.lakban_besar_nilai || 0);
+        setVal('lakban_kecil_nilai', allocCats.lakban_kecil_nilai || 0);
+        setVal('tali_rafia_nilai', allocCats.tali_rafia_nilai || 0);
+        totalBahan = parseFloat(allocCats.total_bahan_nilai || 0);
+    } else {
+        // Update Hidden Inputs
+        setVal('singkong_nilai', sSingkong);
+        setVal('minyak_nilai', sMinyak);
+        setVal('bumbu_nilai', sBumbu);
+        setVal('karton_baru_nilai', sKartonBaru);
+        setVal('karton_bekas_nilai', sKartonBekas);
+        setVal('plastik_hd_nilai', sPlastikHd);
+        setVal('lakban_besar_nilai', sLakbanBesar);
+        setVal('lakban_kecil_nilai', sLakbanKecil);
+        setVal('tali_rafia_nilai', sTaliRafia);
+    }
+
+    // Update Table Foot (lblSubtotalPemakaian = nilai BPPB utuh, lblSharedBppbVal = porsi SPK)
+    setTxt('lblSubtotalPemakaian', `Rp ${formatRp(totalFullBppb)}`);
+    setTxt('lblSharedBppbVal', `Rp ${formatRp(totalBahan)}`);
+
+    // Update Summary Cards (sesuai porsi SPK ini bila BPPB dibagi)
+    const totalUtama = allocCats
+        ? (parseFloat(allocCats.singkong_nilai || 0) + parseFloat(allocCats.minyak_nilai || 0) + parseFloat(allocCats.bumbu_nilai || 0))
+        : (sSingkong + sMinyak + sBumbu);
+    const totalKemasan = allocCats
+        ? (parseFloat(allocCats.karton_baru_nilai || 0) + parseFloat(allocCats.karton_bekas_nilai || 0) + parseFloat(allocCats.plastik_hd_nilai || 0) + parseFloat(allocCats.lakban_besar_nilai || 0) + parseFloat(allocCats.lakban_kecil_nilai || 0) + parseFloat(allocCats.tali_rafia_nilai || 0))
+        : (sKartonBaru + sKartonBekas + sPlastikHd + sLakbanBesar + sLakbanKecil + sTaliRafia);
+
     setTxt('dispSumBahanUtama', `Rp ${formatRp(totalUtama)}`);
     setTxt('dispSumKemasan', `Rp ${formatRp(totalKemasan)}`);
     setTxt('dispSumTotalBahan', `Rp ${formatRp(totalBahan)}`);
@@ -884,6 +1136,9 @@ function syncBppbToHiddenInputsAndSummary() {
         if (isAnyModified) {
             stEl.className = 'bppb-breakdown-status status-modified';
             stEl.textContent = '✎ Disesuaikan Manual';
+        } else if (allocCats && currentProduksiData?.is_shared_bppb) {
+            stEl.className = 'bppb-breakdown-status';
+            stEl.textContent = `✓ Porsi ${currentProduksiData.bppb_share_pct}% BPPB Gudang`;
         } else {
             stEl.className = 'bppb-breakdown-status';
             stEl.textContent = '✓ Sesuai BPPB Gudang';
@@ -991,15 +1246,25 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
         return;
     }
 
-    // Jika belum difinalisasi oleh Finance, hitung rata-rata segar dari total bahan terbaru agar selalu 100% balance
-    const isAlreadyFinalized = currentProduksiData && (
-        parseFloat(currentProduksiData.cng_nilai || 0) > 0 || 
+    // Jika belum difinalisasi oleh Finance, hitung rata-rata segar dari total biaya terbaru agar selalu 100% balance
+    const isAlreadyFinalized = Boolean(currentProduksiData && (
+        currentProduksiData.hpp_finalized_at ||
+        parseFloat(currentProduksiData.cng_nilai || 0) > 0 ||
         parseFloat(currentProduksiData.tk_total_nilai || 0) > 0
-    );
+    ));
 
+    const currentTotalBiaya = getParsedTotalBiaya() || parseFloat(currentProduksiData?.total_bahan_nilai || currentProduksiData?.total_biaya_produksi || 0);
     const freshAvgHpp = (currentProduksiData && parseFloat(currentProduksiData.total_wip_qty || 0) > 0)
-        ? Math.round(((parseFloat(currentProduksiData.total_bahan_nilai || currentProduksiData.total_biaya_produksi || 0)) / parseFloat(currentProduksiData.total_wip_qty)) * 100) / 100
+        ? Math.round((currentTotalBiaya / parseFloat(currentProduksiData.total_wip_qty)) * 100) / 100
         : defaultHppPerKg;
+
+    let sumSavedAlloc = 0;
+    outputs.forEach(it => {
+        sumSavedAlloc += (parseFloat(it.qty_kg || 0) * parseFloat(it.hpp_satuan || 0));
+    });
+    const isSavedBalanced = isAlreadyFinalized && currentTotalBiaya > 0 && Math.abs(sumSavedAlloc - currentTotalBiaya) <= 150;
+    activeAllocMode = isSavedBalanced ? 'preserve' : 'auto_avg';
+    initialLoadedBiaya = currentTotalBiaya;
 
     // Urutkan selalu Produk Utama paling atas (Tier 1), disusul Berko (Tier 2), Lengket (Tier 3), Afval/Remahan (Tier 4)
     outputs.sort((a, b) => {
@@ -1039,8 +1304,8 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
                       bCdUpper.includes('BRK') || bCdUpper.includes('LGT') || bCdUpper.includes('RMH') ||
                       kUpper.includes('BERKO') || kUpper.includes('LENGKET') || kUpper.includes('REMAHAN');
 
-        let itemHpp = isAlreadyFinalized && item.hpp_satuan > 0 ? item.hpp_satuan : freshAvgHpp;
-        if (!isAlreadyFinalized && isAfkir) {
+        let itemHpp = isSavedBalanced && item.hpp_satuan > 0 ? item.hpp_satuan : freshAvgHpp;
+        if (!isSavedBalanced && isAfkir) {
             itemHpp = 0; // Barang langsung afkir otomatis HPP Rp 0
         }
         const itemNilai = Math.round(item.qty_kg * itemHpp);
@@ -1064,6 +1329,7 @@ function renderAllocationTable(outputs, defaultHppPerKg) {
         tr.setAttribute('data-qty-kg', item.qty_kg);
         tr.setAttribute('data-grade', isHold ? 'HOLD' : (isKw2 ? 'KW2' : 'KW1'));
         tr.setAttribute('data-is-kw2', isKw2 ? '1' : '0');
+        tr.setAttribute('data-is-pure-afkir', isAfkir ? '1' : '0');
 
         tr.innerHTML = `
             <td>${idx + 1}</td>
@@ -1474,7 +1740,34 @@ function calcAllHpp() {
     document.getElementById('statRendemenMeta').textContent = `Rendemen: ${formatNum(rendemenPersen)}%`;
     document.getElementById('statHppRataRata').textContent = `Rp ${formatRp(Math.round(hppRataRata))}/kg`;
 
-    // 6. Recalculate Table Alokasi
+    // 6. Sinkronkan ulang alokasi baris secara otomatis saat komponen biaya berubah
+    const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
+    if (rows.length > 0 && totalBiayaProduksi > 0) {
+        if (activeAllocMode === 'preserve' && initialLoadedBiaya !== null && Math.abs(totalBiayaProduksi - initialLoadedBiaya) > 1) {
+            const firstHpp = parseFloat(document.getElementById(`input_hpp_${rows[0].getAttribute('data-output-id')}`)?.value) || 0;
+            const hasDiff = rows.some(r => {
+                const h = parseFloat(document.getElementById(`input_hpp_${r.getAttribute('data-output-id')}`)?.value) || 0;
+                return Math.abs(h - firstHpp) > 1;
+            });
+            const hasUtama = rows.some(r => r.getAttribute('data-is-kw2') !== '1');
+            activeAllocMode = (hasDiff && hasUtama) ? 'sisa' : 'auto_avg';
+        }
+
+        if (activeAllocMode === 'auto_avg') {
+            resetModeBagiRata(true);
+            updateMultiplierPreview();
+            return;
+        } else if (activeAllocMode === 'rasio') {
+            applyRasioProdukUtama(true);
+            updateMultiplierPreview();
+            return;
+        } else if (activeAllocMode === 'sisa') {
+            applyMetodePakaiSisa(true);
+            updateMultiplierPreview();
+            return;
+        }
+    }
+
     recalcAllocationTotals(totalBiayaProduksi);
     updateMultiplierPreview();
 }
@@ -1483,6 +1776,7 @@ function calcAllHpp() {
  * Event Listener saat input HPP pada salah satu baris produk berubah
  */
 function onOutputHppChange(outputId) {
+    activeAllocMode = 'manual';
     const input = document.getElementById(`input_hpp_${outputId}`);
     const tr = input?.closest('tr');
     if (!tr) return;
@@ -1563,23 +1857,36 @@ function recalcAllocationTotals(targetTotalBiaya) {
 /**
  * Mode 1: Bagi Rata Sesuai Berat (Weighted Average)
  */
-function resetModeBagiRata() {
+function resetModeBagiRata(isAutoSync = false) {
+    if (!isAutoSync) activeAllocMode = 'auto_avg';
     const totalBiaya = getParsedTotalBiaya();
-    const totalWipKg = currentProduksiData ? parseFloat(currentProduksiData.total_wip_qty || 0) : 0;
-    if (totalWipKg <= 0) return;
+    const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
+    if (rows.length === 0) return;
 
-    const avgHpp = Math.round((totalBiaya / totalWipKg) * 100) / 100;
-    const rows = document.querySelectorAll('#allocationTableBody tr[data-output-id]');
+    let eligibleWipKg = 0;
+    rows.forEach(tr => {
+        if (tr.getAttribute('data-is-pure-afkir') !== '1') {
+            eligibleWipKg += (parseFloat(tr.getAttribute('data-qty-kg')) || 0);
+        }
+    });
+    if (eligibleWipKg <= 0) {
+        eligibleWipKg = currentProduksiData ? parseFloat(currentProduksiData.total_wip_qty || 0) : 0;
+    }
+    if (eligibleWipKg <= 0) return;
+
+    const avgHpp = Math.round((totalBiaya / eligibleWipKg) * 100) / 100;
 
     rows.forEach(tr => {
         const outId = tr.getAttribute('data-output-id');
         const input = document.getElementById(`input_hpp_${outId}`);
         const qty = parseFloat(tr.getAttribute('data-qty-kg')) || 0;
+        const isPureAfkir = tr.getAttribute('data-is-pure-afkir') === '1';
+        const rowHpp = isPureAfkir ? 0 : avgHpp;
 
         if (input) {
-            input.value = avgHpp;
+            input.value = rowHpp;
             const lbl = document.getElementById(`lbl_nilai_${outId}`);
-            if (lbl) lbl.textContent = `Rp ${formatRp(Math.round(qty * avgHpp))}`;
+            if (lbl) lbl.textContent = `Rp ${formatRp(Math.round(qty * rowHpp))}`;
         }
     });
 
@@ -1661,11 +1968,14 @@ function applyMetodeKaliDuaSetengah() {
  * Metode 3: Alokasi Pakai Sisa ke Produk Utama (Residual Costing)
  * Produk utama diambilkan dari sisa total biaya shift setelah penentuan HPP produk KW 2
  */
-function applyMetodePakaiSisa() {
+function applyMetodePakaiSisa(isAutoSync = false) {
+    if (!isAutoSync) activeAllocMode = 'sisa';
     const totalBiaya = getParsedTotalBiaya();
     const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
     if (rows.length === 0 || totalBiaya <= 0) {
-        alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        if (!isAutoSync) {
+            alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        }
         return;
     }
 
@@ -1758,11 +2068,14 @@ function applyMultiplierToSingleRow(outputId, factor = 2.5) {
  * Terapkan Rasio Mutu: HPP Produk Utama = (factor) × HPP Produk Sampingan (KW 2 / Berko / Lengket / Remahan)
  * Menghitung secara proporsional berbobot sehingga total alokasi 100% klop (Balance) dengan Total Biaya Shift
  */
-function applyRasioProdukUtama() {
+function applyRasioProdukUtama(isAutoSync = false) {
+    if (!isAutoSync) activeAllocMode = 'rasio';
     const totalBiaya = getParsedTotalBiaya();
     const rows = Array.from(document.querySelectorAll('#allocationTableBody tr[data-output-id]'));
     if (rows.length === 0 || totalBiaya <= 0) {
-        alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        if (!isAutoSync) {
+            alert('Total Biaya Produksi masih Rp 0. Masukkan nilai pemakaian bahan / SPK terlebih dahulu.');
+        }
         return;
     }
 
@@ -1778,11 +2091,11 @@ function applyRasioProdukUtama() {
         const outId = tr.getAttribute('data-output-id');
         const input = document.getElementById(`input_hpp_${outId}`);
 
-        const isAfkir = grade.includes('AFKIR') || text.includes('AFKIR');
+        const isAfkir = tr.getAttribute('data-is-pure-afkir') === '1';
         const isBerkoLengket = grade.includes('LENGKET') || text.includes('LENGKET') || grade.includes('LGT');
         const isRemahan = grade.includes('REMAHAN') || text.includes('REMAHAN') || grade.includes('RMH');
         const isBerkoBiasa = (grade.includes('BERKO') || text.includes('BERKO') || grade.includes('BRK')) && !isBerkoLengket;
-        const isKw2 = isAfkir || isBerkoLengket || isRemahan || isBerkoBiasa || grade.includes('KW2') || grade.includes('BS');
+        const isKw2 = isAfkir || tr.getAttribute('data-is-kw2') === '1' || isBerkoLengket || isRemahan || isBerkoBiasa || grade.includes('KW2') || grade.includes('BS');
 
         classifiedItems.push({
             tr,
@@ -1801,12 +2114,17 @@ function applyRasioProdukUtama() {
     const kw2Items = classifiedItems.filter(it => it.isKw2);
 
     if (utamaItems.length === 0) {
-        alert('Tidak ditemukan baris Produk Utama pada tabel alokasi.');
+        if (!isAutoSync) {
+            alert('Tidak ditemukan baris Produk Utama pada tabel alokasi.');
+        } else {
+            resetModeBagiRata(true);
+        }
         return;
     }
 
     const isTargetedKw2 = (it) => {
         if (it.isAfkir) return false;
+        if (targetSelect.startsWith('out_')) return `out_${it.outId}` === targetSelect;
         if (targetSelect === 'berko_only') return it.isBerkoBiasa;
         if (targetSelect === 'lengket_only') return it.isBerkoLengket;
         if (targetSelect === 'remahan_only') return it.isRemahan;
@@ -2117,6 +2435,7 @@ function applyModalDiferensiasiToTable() {
     }
 
     recalcAllocationTotals(totalBiaya);
+    activeAllocMode = 'sisa';
     closeModalMetodeAlokasi();
 }
 
@@ -2308,4 +2627,237 @@ function saveNewTarifCngStandar() {
             alertBox.textContent = 'Terjadi kesalahan sistem: ' + err.message;
         }
     });
+}
+
+let isHppWipConfirmed = false;
+let isHppWipSubmitting = false;
+let pendingHppWipAutoBalance = null;
+
+function escapeHtmlHppModal(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatRpModal(num) {
+    const val = Math.round(parseFloat(num) || 0);
+    return 'Rp ' + val.toLocaleString('id-ID');
+}
+
+function initConfirmJurnalHppWipModal() {
+    const modal = document.getElementById('modalConfirmJurnalHppWip');
+    const btnClose = document.getElementById('btnCloseModalHppWip');
+    const btnCancel = document.getElementById('btnCancelModalHppWip');
+    const btnConfirm = document.getElementById('btnConfirmModalHppWip');
+
+    if (!modal) return;
+
+    if (btnClose) btnClose.addEventListener('click', closeConfirmJurnalHppWipModal);
+    if (btnCancel) btnCancel.addEventListener('click', closeConfirmJurnalHppWipModal);
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal && !isHppWipSubmitting) {
+            closeConfirmJurnalHppWipModal();
+        }
+    });
+
+    if (btnConfirm) {
+        btnConfirm.addEventListener('click', function () {
+            if (isHppWipSubmitting) return;
+            isHppWipSubmitting = true;
+            btnConfirm.disabled = true;
+            if (btnCancel) btnCancel.disabled = true;
+            if (btnClose) btnClose.disabled = true;
+            btnConfirm.innerHTML = '<span>Menyimpan...</span>';
+
+            if (pendingHppWipAutoBalance) {
+                if (pendingHppWipAutoBalance.hasUtamaRow) {
+                    applyMetodePakaiSisa(true);
+                } else {
+                    resetModeBagiRata(true);
+                }
+            }
+
+            isHppWipConfirmed = true;
+            const formHpp = document.getElementById('formHppProduksi');
+            if (formHpp) {
+                formHpp.submit();
+            }
+        });
+    }
+}
+
+function closeConfirmJurnalHppWipModal() {
+    if (isHppWipSubmitting) return;
+    const modal = document.getElementById('modalConfirmJurnalHppWip');
+    if (modal) modal.style.display = 'none';
+}
+
+function openConfirmJurnalHppWipModal(autoBalanceInfo) {
+    const modal = document.getElementById('modalConfirmJurnalHppWip');
+    if (!modal) return;
+
+    pendingHppWipAutoBalance = autoBalanceInfo || null;
+
+    const singkong = Math.round((parseFloat(document.getElementById('singkong_nilai')?.value) || 0) * 100) / 100;
+    const minyak = parseFloat(document.getElementById('minyak_nilai')?.value) || 0;
+    const bumbu = parseFloat(document.getElementById('bumbu_nilai')?.value) || 0;
+    const kemasan = (parseFloat(document.getElementById('karton_baru_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('karton_bekas_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('plastik_hd_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('lakban_besar_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('lakban_kecil_nilai')?.value) || 0) +
+                    (parseFloat(document.getElementById('tali_rafia_nilai')?.value) || 0);
+    const penolong = Math.round((minyak + bumbu + kemasan) * 100) / 100;
+    const cng = Math.round((parseFloat(document.getElementById('cng_nilai')?.value) || 0) * 100) / 100;
+    const tk = Math.round((parseFloat(document.getElementById('tk_total_nilai')?.value) || 0) * 100) / 100;
+
+    const totalBiayaJurnal = Math.round((singkong + penolong + cng + tk) * 100) / 100;
+
+    const produksiNo = currentProduksiData?.produksi_no || document.getElementById('pvProduksiNo')?.textContent || '-';
+    const tanggal = currentProduksiData?.produksi_tgl_fmt || document.getElementById('pvTgl')?.textContent || '-';
+    const entitasCd = currentProduksiData?.entitas_cd || currentProduksiData?.lokasi_pabrik || 'MFI';
+    const totalWipKg = parseFloat(currentProduksiData?.total_wip_qty || 0) || 0;
+    const totalKgStr = totalWipKg.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const spkCount = currentProduksiData?.dokumen_count || 1;
+    const spkListStr = (Array.isArray(currentProduksiData?.dokumen_list) && currentProduksiData.dokumen_list.length > 0)
+        ? currentProduksiData.dokumen_list.map(d => d.produksi_no).filter(Boolean).join(', ')
+        : produksiNo;
+    const shiftListStr = (Array.isArray(currentProduksiData?.dokumen_list) && currentProduksiData.dokumen_list.length > 0)
+        ? [...new Set(currentProduksiData.dokumen_list.map(d => d.shift_cd).filter(Boolean))].join(', ') || '-'
+        : (currentProduksiData?.shift_cd || '-');
+    const liniListStr = (Array.isArray(currentProduksiData?.dokumen_list) && currentProduksiData.dokumen_list.length > 0)
+        ? [...new Set(currentProduksiData.dokumen_list.map(d => d.lini_produksi).filter(Boolean))].join(', ') || 'Produksi WIP'
+        : (currentProduksiData?.lini_produksi || 'Produksi WIP');
+    const tplKet = (window.appConfig && window.appConfig.jurnalTemplateKet)
+        || 'Biaya Produksi & HPP WIP {entitas} ({tgl}) - {jml_spk} SPK ({total_kg} kg WIP) [{no_spk}]';
+    const replacements = {
+        tgl: tanggal,
+        shift: shiftListStr,
+        total_kg: totalKgStr,
+        lini: liniListStr,
+        entitas: entitasCd,
+        jml_spk: String(spkCount),
+        no_spk: spkListStr
+    };
+    let keteranganJurnal = tplKet;
+    Object.entries(replacements).forEach(([k, v]) => {
+        keteranganJurnal = keteranganJurnal.replaceAll(`{${k}}`, v);
+    });
+
+    const elNo = document.getElementById('modalWipProduksiNo');
+    const elTgl = document.getElementById('modalWipTanggal');
+    const elTotal = document.getElementById('modalWipTotalBiaya');
+    const elKetJurnal = document.getElementById('modalWipKeteranganJurnal');
+    if (elNo) elNo.textContent = produksiNo;
+    if (elTgl) elTgl.textContent = tanggal;
+    if (elTotal) elTotal.textContent = formatRpModal(totalBiayaJurnal);
+    if (elKetJurnal) elKetJurnal.textContent = keteranganJurnal;
+
+    const warnBox = document.getElementById('modalWipAutoBalanceWarning');
+    if (warnBox) {
+        if (autoBalanceInfo) {
+            warnBox.textContent = `Perhatian: Total alokasi HPP WIP (${formatRpModal(autoBalanceInfo.totalAlokasi)}) belum seimbang dengan Total Biaya Produksi (${formatRpModal(autoBalanceInfo.totalBiaya)}, selisih ${formatRpModal(autoBalanceInfo.selisih)}). Jika Anda melanjutkan, sistem akan menyeimbangkan sisa biaya secara otomatis sebelum menyimpan.`;
+            warnBox.style.display = 'block';
+        } else {
+            warnBox.style.display = 'none';
+            warnBox.textContent = '';
+        }
+    }
+
+    const coaMap = window.hppJurnalCoaMap || (window.appConfig && window.appConfig.jurnalCoaMap) || {};
+    const getCoa = (key, fallbackKode) => {
+        const item = coaMap[key] || {};
+        return {
+            kode: item.kode || fallbackKode,
+            nama: item.nama || fallbackKode
+        };
+    };
+
+    const entries = [];
+    if (totalBiayaJurnal > 0) {
+        const cWip = getCoa('HPP_WIP_AKUN_WIP', '1151');
+        entries.push({ kode: cWip.kode, nama: cWip.nama, keterangan: keteranganJurnal, debet: totalBiayaJurnal, kredit: 0 });
+    }
+    if (singkong > 0) {
+        const cBahan = getCoa('HPP_WIP_AKUN_BAHAN', '1150');
+        entries.push({ kode: cBahan.kode, nama: cBahan.nama, keterangan: keteranganJurnal, debet: 0, kredit: singkong });
+    }
+    if (penolong > 0) {
+        const cPenolong = getCoa('HPP_WIP_AKUN_PENOLONG', '1150');
+        entries.push({ kode: cPenolong.kode, nama: cPenolong.nama, keterangan: keteranganJurnal, debet: 0, kredit: penolong });
+    }
+    if (cng > 0) {
+        const cGas = getCoa('HPP_WIP_AKUN_GAS', '2100');
+        entries.push({ kode: cGas.kode, nama: cGas.nama, keterangan: keteranganJurnal, debet: 0, kredit: cng });
+    }
+    if (tk > 0) {
+        const cTk = getCoa('HPP_WIP_AKUN_TENAGA_KERJA', '2102');
+        entries.push({ kode: cTk.kode, nama: cTk.nama, keterangan: keteranganJurnal, debet: 0, kredit: tk });
+    }
+
+    const tbody = document.getElementById('modalWipJurnalBody');
+    let totalDebet = 0;
+    let totalKredit = 0;
+
+    if (tbody) {
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 1rem;">Belum ada komponen biaya produksi bernilai lebih dari Rp 0.</td></tr>';
+        } else {
+            tbody.innerHTML = entries.map(row => {
+                totalDebet += row.debet;
+                totalKredit += row.kredit;
+                return `
+                    <tr>
+                        <td class="hpp-modal-coa-code">${escapeHtmlHppModal(row.kode)}</td>
+                        <td>${escapeHtmlHppModal(row.nama)}</td>
+                        <td class="hpp-modal-ket-cell">${escapeHtmlHppModal(row.keterangan)}</td>
+                        <td class="text-right">${row.debet > 0 ? escapeHtmlHppModal(formatRpModal(row.debet)) : '-'}</td>
+                        <td class="text-right">${row.kredit > 0 ? escapeHtmlHppModal(formatRpModal(row.kredit)) : '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const elDebet = document.getElementById('modalWipTotalDebet');
+    const elKredit = document.getElementById('modalWipTotalKredit');
+    const elBadge = document.getElementById('modalWipBalanceBadge');
+    if (elDebet) elDebet.textContent = formatRpModal(totalDebet);
+    if (elKredit) elKredit.textContent = formatRpModal(totalKredit);
+    if (elBadge) {
+        const isBalanced = Math.abs(totalDebet - totalKredit) < 0.01;
+        elBadge.textContent = isBalanced ? 'Balanced' : 'Unbalanced';
+        elBadge.classList.toggle('is-unbalanced', !isBalanced);
+    }
+
+    const notes = [];
+    const overheadNilai = currentProduksiData ? (parseFloat(currentProduksiData.total_overhead_nilai) || 0) : 0;
+    if (overheadNilai > 0) {
+        notes.push(`Komponen overhead produksi sebesar ${formatRpModal(overheadNilai)} tercatat pada alokasi HPP fisik sesuai ProduksiService::saveHppCalculation().`);
+    }
+    if (currentProduksiData && currentProduksiData.is_konsolidasi_harian) {
+        notes.push('Dokumen ini merupakan konsolidasi harian. Jurnal HPP_WIP akan digabung dalam satu jurnal harian per tanggal dan entitas pabrik.');
+    }
+    const catatanHpp = (document.getElementById('catatan_hpp')?.value || '').trim();
+    if (catatanHpp !== '') {
+        notes.push(`Catatan dokumen: ${catatanHpp}`);
+    }
+
+    const notesBox = document.getElementById('modalWipNotesBox');
+    const notesList = document.getElementById('modalWipNotesList');
+    if (notesBox && notesList) {
+        if (notes.length > 0) {
+            notesList.innerHTML = notes.map(n => `<li>${escapeHtmlHppModal(n)}</li>`).join('');
+            notesBox.style.display = 'block';
+        } else {
+            notesList.innerHTML = '';
+            notesBox.style.display = 'none';
+        }
+    }
+
+    modal.style.display = 'flex';
 }

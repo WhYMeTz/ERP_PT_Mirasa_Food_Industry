@@ -3,6 +3,7 @@
 namespace App\Services\Produksi;
 
 use App\Models\MasterData\MstBarang;
+use App\Models\MasterData\MstGudang;
 use App\Models\Produksi\DatLaporanKemasOperator;
 use App\Models\Produksi\DatProduksiDtl;
 use App\Models\User;
@@ -44,7 +45,7 @@ class LaporanKemasOperatorService
         $query = DatLaporanKemasOperator::with([
             'barangJadi.satuanDasar',
             'wipBarang.satuanDasar',
-            'produksi',
+            'produksi.gudang',
             'karyawan',
             'bumbuBarang',
             'plastikBarang',
@@ -54,8 +55,19 @@ class LaporanKemasOperatorService
             'kartonRejectBarang',
             'lakbanBarang',
             'kemasanLainBarang',
-            'packagingHdr',
+            'packagingHdr.gudang',
         ])->where('deleted_st', false);
+
+        if (!empty($filters['pabrik']) && strtoupper((string) $filters['pabrik']) !== 'ALL') {
+            $pabrikCd = MstGudang::normalizeFilterCode((string) $filters['pabrik']);
+            $query->where(function ($q) use ($pabrikCd) {
+                $q->whereHas('packagingHdr', fn ($pq) => MstGudang::applyPackagingEntityScope($pq, $pabrikCd))
+                  ->orWhereHas('produksi', fn ($prq) => MstGudang::applyProduksiEntityScope($prq, $pabrikCd));
+                if ($pabrikCd === 'MFI') {
+                    $q->orWhere(fn ($sq) => $sq->whereNull('pack_id')->whereNull('produksi_id'));
+                }
+            });
+        }
 
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
@@ -99,6 +111,17 @@ class LaporanKemasOperatorService
     {
         $query = DatLaporanKemasOperator::where('deleted_st', false);
 
+        if (!empty($filters['pabrik']) && strtoupper((string) $filters['pabrik']) !== 'ALL') {
+            $pabrikCd = MstGudang::normalizeFilterCode((string) $filters['pabrik']);
+            $query->where(function ($q) use ($pabrikCd) {
+                $q->whereHas('packagingHdr', fn ($pq) => MstGudang::applyPackagingEntityScope($pq, $pabrikCd))
+                  ->orWhereHas('produksi', fn ($prq) => MstGudang::applyProduksiEntityScope($prq, $pabrikCd));
+                if ($pabrikCd === 'MFI') {
+                    $q->orWhere(fn ($sq) => $sq->whereNull('pack_id')->whereNull('produksi_id'));
+                }
+            });
+        }
+
         if (!empty($filters['tgl_kemas'])) {
             $query->whereDate('tgl_kemas', $filters['tgl_kemas']);
         }
@@ -129,6 +152,7 @@ class LaporanKemasOperatorService
         return DatLaporanKemasOperator::with([
             'barangJadi.satuanDasar',
             'wipBarang.satuanDasar',
+            'produksi.gudang',
             'produksi.details.barang.satuanDasar',
             'karyawan',
             'bumbuBarang.satuanDasar',
@@ -156,6 +180,7 @@ class LaporanKemasOperatorService
         return DatLaporanKemasOperator::with([
             'barangJadi.satuanDasar',
             'wipBarang.satuanDasar',
+            'produksi.gudang',
             'produksi.details.barang.satuanDasar',
             'karyawan',
             'bumbuBarang.satuanDasar',
@@ -260,13 +285,13 @@ class LaporanKemasOperatorService
             $kartonRejectBarangId = !empty($payload['karton_reject_barang_id']) ? (int) $payload['karton_reject_barang_id'] : null;
 
             if ($kartonPuteranQty > 0 && empty($kartonPuteranBarangId)) {
-                $kartonPuteranBarangId = MstBarang::where('barang_cd', 'KIF00G-PUT')->value('barang_id');
+                $kartonPuteranBarangId = MstBarang::findBySirkularRole('KARTON_BEKAS')?->barang_id;
             }
             if ($kartonBaruQty > 0 && empty($kartonBaruBarangId)) {
-                $kartonBaruBarangId = MstBarang::where('barang_cd', 'KIF00G-BP1')->value('barang_id');
+                $kartonBaruBarangId = MstBarang::findBySirkularRole('KARTON_BARU', 'KIF00G-BP1')?->barang_id;
             }
             if ($kartonRejectQty > 0 && empty($kartonRejectBarangId)) {
-                $kartonRejectBarangId = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->value('barang_id');
+                $kartonRejectBarangId = MstBarang::findBySirkularRole('KARTON_RUSAK', 'KMS-KTN-REJ')?->barang_id;
             }
 
             $kartonTotalQty = (float) ($payload['karton_qty'] ?? 0);
@@ -277,6 +302,9 @@ class LaporanKemasOperatorService
             $primaryKartonId = !empty($payload['karton_barang_id']) 
                 ? (int) $payload['karton_barang_id'] 
                 : ($kartonPuteranBarangId ?: ($kartonBaruBarangId ?: ($kartonRejectBarangId ?: null)));
+
+            $fgMaster = \App\Models\MasterData\MstBarang::with('satuanDasar')->find((int) $payload['barang_jadi_id']);
+            $masterSatuan = strtoupper((string) ($fgMaster?->satuanDasar?->satuan_cd ?: ($fgMaster?->satuanDasar?->satuan_nm ?: ($payload['satuan_hasil'] ?? 'KARTON'))));
 
             $laporan = DatLaporanKemasOperator::create([
                 'laporan_no'             => $laporanNo,
@@ -296,7 +324,7 @@ class LaporanKemasOperatorService
                 'hasil_karton_qty'       => (float) ($payload['hasil_karton_qty'] ?? 0),
                 'hasil_pack_qty'         => (float) ($payload['hasil_pack_qty'] ?? 0),
                 'tarik_pack_lalu_qty'    => (float) ($payload['tarik_pack_lalu_qty'] ?? 0),
-                'satuan_hasil'           => $payload['satuan_hasil'] ?? 'KARTON',
+                'satuan_hasil'           => $masterSatuan,
                 'bumbu_barang_id'        => !empty($payload['bumbu_barang_id']) ? $payload['bumbu_barang_id'] : null,
                 'bumbu_qty_kg'           => (float) ($payload['bumbu_qty_kg'] ?? 0),
                 'plastik_barang_id'      => !empty($payload['plastik_barang_id']) ? $payload['plastik_barang_id'] : null,

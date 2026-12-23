@@ -29,6 +29,10 @@ class UserController extends Controller
         $userList = $this->userService->getAllPaginated($perPage, $search, $role);
         $karyawanList = $this->karyawanService->getAllActive();
         $gudangList = MstGudang::active()->orderBy('gudang_nm')->get();
+        $liniList = \App\Models\MasterData\MstLiniProduksi::where('deleted_st', false)
+            ->where('active_st', true)
+            ->orderBy('lini_id')
+            ->get();
         $roleList = $this->userService->getAvailableRoles();
         $allRoles = $roleService->getAllRoles();
         $matrix = $permissionService->getPermissionMatrix();
@@ -43,7 +47,7 @@ class UserController extends Controller
         }
 
         return view('master_data.user.index', compact(
-            'userList', 'karyawanList', 'gudangList', 'roleList', 'allRoles', 'search', 'role',
+            'userList', 'karyawanList', 'gudangList', 'liniList', 'roleList', 'allRoles', 'search', 'role',
             'matrix', 'modules'
         ));
     }

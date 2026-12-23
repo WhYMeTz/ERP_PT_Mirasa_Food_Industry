@@ -2,10 +2,129 @@
 
 namespace App\Services\Common;
 
+use App\Models\MasterData\MstGudang;
 use Illuminate\Support\Facades\DB;
 
 class CodeGeneratorService
 {
+    /**
+     * Resolusi kode entitas dokumen secara dinamis dari Master Perusahaan (mst_gudang).
+     * Menerima instance MstGudang, gudang_id (int/numeric), atau string lokasi_pabrik/kode entitas.
+     */
+    public function resolveDocumentEntityCode(string|int|MstGudang|null $entityOrGudang = null): string
+    {
+        if ($entityOrGudang instanceof MstGudang) {
+            if ($entityOrGudang->deleted_st && empty($entityOrGudang->entity_cd) && str_starts_with(strtoupper((string) $entityOrGudang->gudang_cd), 'GDG-')) {
+                return 'MFI';
+            }
+            return MstGudang::resolveEntityFilterCode($entityOrGudang);
+        }
+
+        if (is_int($entityOrGudang) || (is_string($entityOrGudang) && ctype_digit(trim($entityOrGudang)))) {
+            $gid = (int) $entityOrGudang;
+            if ($gid > 0) {
+                $gudang = MstGudang::find($gid);
+                if ($gudang) {
+                    return $this->resolveDocumentEntityCode($gudang);
+                }
+            }
+            return 'MFI';
+        }
+
+        $raw = strtoupper(trim((string) $entityOrGudang));
+        $clean = preg_replace('/[^A-Z0-9\-]/', '', $raw) ?: '';
+        if ($clean === '' || $clean === 'ALL') {
+            return 'MFI';
+        }
+
+        $matchedGudang = MstGudang::whereRaw('UPPER(TRIM(gudang_cd)) = ?', [$clean])->first();
+        if ($matchedGudang) {
+            return $this->resolveDocumentEntityCode($matchedGudang);
+        }
+
+        return MstGudang::normalizeFilterCode($clean);
+    }
+
+    /**
+     * Pastikan nomor kandidat selaras dengan kode entitas aktual dokumen (jika format standar {seq}/{TYPE}/{ENT}/{mm}/{yy}).
+     * Mengembalikan false bila nomor pratinjau masih memuat kode entitas lain (misal pratinjau awal MFI tetapi disimpan ke CVB).
+     */
+    public function matchesDocumentEntity(?string $docNo, string $expectedDocType, string|int|MstGudang|null $entityOrGudang = null): bool
+    {
+        $trimmed = trim((string) $docNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        $expectedEnt = $this->resolveDocumentEntityCode($entityOrGudang);
+        $pattern = '/^\d+\/' . preg_quote($expectedDocType, '/') . '\/([A-Z0-9\-]+)\/\d{2}\/\d{2}$/i';
+        if (preg_match($pattern, $trimmed, $m)) {
+            return strtoupper($m[1]) === strtoupper($expectedEnt);
+        }
+        return true;
+    }
+
+    /**
+     * Generator generik nomor dokumen korporat berformat {seq:3}/{DOC_TYPE}/{ENTITAS}/{mm}/{yy}
+     * dengan urutan bulanan mandiri per entitas dari Master Perusahaan.
+     */
+    protected function generateCorporateDocNo(
+        string $table,
+        string $column,
+        string $docType,
+        ?string $date = null,
+        ?string $pkColumn = null,
+        ?int $excludeId = null,
+        string|int|MstGudang|null $entityOrGudang = null,
+        array $legacyLikesAndRegexes = []
+    ): string {
+        $timestamp = strtotime($date ?: date('Y-m-d')) ?: time();
+        $month = date('m', $timestamp);
+        $year = date('y', $timestamp);
+        $entCode = $this->resolveDocumentEntityCode($entityOrGudang);
+        $suffix = "/{$docType}/{$entCode}/{$month}/{$year}";
+
+        $query = DB::table($table)->where(function ($q) use ($column, $suffix, $legacyLikesAndRegexes) {
+            $q->where($column, 'LIKE', '%' . $suffix);
+            foreach ($legacyLikesAndRegexes as $leg) {
+                if (!empty($leg['like'])) {
+                    $q->orWhere($column, 'LIKE', $leg['like']);
+                }
+            }
+        });
+
+        if ($pkColumn && $excludeId) {
+            $query->where($pkColumn, '!=', $excludeId);
+        }
+
+        $existing = $query->pluck($column);
+        $maxNumber = 0;
+        $primaryRegex = '/^(\d+)\/' . preg_quote($docType, '/') . '\/' . preg_quote($entCode, '/') . '\/' . $month . '\/' . $year . '$/i';
+
+        foreach ($existing as $val) {
+            $str = trim((string) $val);
+            if (preg_match($primaryRegex, $str, $m)) {
+                $maxNumber = max($maxNumber, (int) $m[1]);
+                continue;
+            }
+            foreach ($legacyLikesAndRegexes as $leg) {
+                if (!empty($leg['regex']) && preg_match($leg['regex'], $str, $lm)) {
+                    $maxNumber = max($maxNumber, (int) $lm[1]);
+                }
+            }
+        }
+
+        do {
+            $maxNumber++;
+            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
+            $checkQuery = DB::table($table)->where($column, $generated);
+            if ($pkColumn && $excludeId) {
+                $checkQuery->where($pkColumn, '!=', $excludeId);
+            }
+            $exists = $checkQuery->exists();
+        } while ($exists);
+
+        return $generated;
+    }
     /**
      * Kata-kata umum (legalitas/awalan) yang diabaikan saat membuat singkatan nama.
      */
@@ -424,92 +543,17 @@ class CodeGeneratorService
      * @param int|null $excludePoId ID PO yang dikecualikan (berguna saat edit dokumen)
      * @return string
      */
-    public function generatePoNo(?string $date = null, ?int $excludePoId = null): string
+    public function generatePoNo(?string $date = null, ?int $excludePoId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/PO/MFI/{$month}/{$year}";
-
-        // Cari nomor PO yang berakhiran format resmi pada bulan & tahun ini
-        $query = DB::table('dat_po_hdr')
-            ->where('po_no', 'LIKE', '%' . $suffix);
-
-        if ($excludePoId) {
-            $query->where('po_id', '!=', $excludePoId);
-        }
-
-        $existing = $query->pluck('po_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/PO\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $poNo) {
-            if (preg_match($regex, trim((string) $poNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_po_hdr')->where('po_no', $generated);
-            if ($excludePoId) {
-                $checkQuery->where('po_id', '!=', $excludePoId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_po_hdr', 'po_no', 'PO', $date, 'po_id', $excludePoId, $entity);
     }
 
     /**
-     * Generate Nomor Penerimaan Barang Resmi (Goods Receipt Note) (format: {seq}/GRN/MFI/{month}/{year})
-     * Contoh: 001/GRN/MFI/10/26
+     * Generate Nomor Penerimaan Barang Resmi (Goods Receipt Note) (format: {seq}/GRN/{ENT}/{month}/{year})
      */
-    public function generateTerimaNo(?string $date = null, ?int $excludeTerimaId = null): string
+    public function generateTerimaNo(?string $date = null, ?int $excludeTerimaId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/GRN/MFI/{$month}/{$year}";
-
-        // Cari nomor GRN yang berakhiran format resmi pada bulan & tahun ini
-        $query = DB::table('dat_terima_hdr')
-            ->where('terima_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeTerimaId) {
-            $query->where('terima_id', '!=', $excludeTerimaId);
-        }
-
-        $existing = $query->pluck('terima_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/GRN\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $terimaNo) {
-            if (preg_match($regex, trim((string) $terimaNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_terima_hdr')->where('terima_no', $generated);
-            if ($excludeTerimaId) {
-                $checkQuery->where('terima_id', '!=', $excludeTerimaId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_terima_hdr', 'terima_no', 'GRN', $date, 'terima_id', $excludeTerimaId, $entity);
     }
 
     /**
@@ -658,47 +702,9 @@ class CodeGeneratorService
      * @param int|null $excludePakaiId ID Pemakaian yang dikecualikan (berguna saat edit dokumen)
      * @return string
      */
-    public function generatePakaiNo(?string $date = null, ?int $excludePakaiId = null, ?string $lokasiPabrik = null): string
+    public function generatePakaiNo(?string $date = null, ?int $excludePakaiId = null, string|int|MstGudang|null $lokasiPabrik = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $pabrikCd = in_array(strtoupper(trim((string)$lokasiPabrik)), ['BMB', 'CV-BMB', 'TIMUR', 'BAHTERA']) ? 'BMB' : 'MFI';
-        $suffix = "/BPPB/{$pabrikCd}/{$month}/{$year}";
-
-        // Cari nomor BPPB yang berakhiran format resmi pada bulan & tahun ini
-        $query = DB::table('dat_pakai_hdr')
-            ->where('pakai_no', 'LIKE', '%' . $suffix);
-
-        if ($excludePakaiId) {
-            $query->where('pakai_id', '!=', $excludePakaiId);
-        }
-
-        $existing = $query->pluck('pakai_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/BPPB\/' . $pabrikCd . '\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $pakaiNo) {
-            if (preg_match($regex, trim((string) $pakaiNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_pakai_hdr')->where('pakai_no', $generated);
-            if ($excludePakaiId) {
-                $checkQuery->where('pakai_id', '!=', $excludePakaiId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_pakai_hdr', 'pakai_no', 'BPPB', $date, 'pakai_id', $excludePakaiId, $lokasiPabrik);
     }
 
     /**
@@ -712,123 +718,43 @@ class CodeGeneratorService
     }
 
     /**
-     * Generate Nomor Dokumen Hasil Produksi Standar (format: {seq:3}/PRD-{B|T}/MFI/{month}/{year})
-     * Contoh: 001/PRD-B/MFI/11/26 (Pabrik Barat), 001/PRD-T/MFI/11/26 (Pabrik Timur)
+     * Generate Nomor Dokumen Hasil Produksi Standar (format: {seq:3}/PRD/{ENT}/{month}/{year})
      */
-    public function generateProduksiNo(?string $date = null, ?int $excludeProduksiId = null, string $lokasiPabrik = 'MFI'): string
+    public function generateProduksiNo(?string $date = null, ?int $excludeProduksiId = null, string|int|MstGudang|null $lokasiPabrik = 'MFI'): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
+        $timestamp = strtotime($date ?: date('Y-m-d')) ?: time();
         $month = date('m', $timestamp);
         $year = date('y', $timestamp);
+        $entCode = $this->resolveDocumentEntityCode($lokasiPabrik);
 
-        $lokasiNorm = strtoupper(trim((string)$lokasiPabrik));
-        $isBmb = in_array($lokasiNorm, ['BMB', 'CV-BMB', 'BAHTERA', 'TIMUR']);
-        $entitasCode = $isBmb ? 'BMB' : 'MFI';
-
-        // Format Standar Korporat: {seq:3}/PRD/{MFI|BMB}/{mm}/{yy}
-        $suffix = "/PRD/{$entitasCode}/{$month}/{$year}";
-
-        $query = DB::table('dat_produksi_hdr')
-            ->where(function ($q) use ($month, $year, $isBmb) {
-                if ($isBmb) {
-                    $q->where('produksi_no', 'LIKE', "%/PRD/BMB/{$month}/{$year}")
-                      ->orWhere('produksi_no', 'LIKE', "%/PRD-T/MFI/{$month}/{$year}");
-                } else {
-                    $q->where('produksi_no', 'LIKE', "%/PRD/MFI/{$month}/{$year}")
-                      ->orWhere('produksi_no', 'LIKE', "%/PRD-B/MFI/{$month}/{$year}");
-                }
-            });
-
-        if ($excludeProduksiId) {
-            $query->where('produksi_id', '!=', $excludeProduksiId);
+        $legacy = [];
+        if ($entCode === 'BMB') {
+            $legacy[] = [
+                'like'  => "%/PRD-T/MFI/{$month}/{$year}",
+                'regex' => '/^(\d+)\/PRD-T\/MFI\/' . $month . '\/' . $year . '$/i',
+            ];
+        } elseif ($entCode === 'MFI') {
+            $legacy[] = [
+                'like'  => "%/PRD-B/MFI/{$month}/{$year}",
+                'regex' => '/^(\d+)\/PRD-B\/MFI\/' . $month . '\/' . $year . '$/i',
+            ];
         }
 
-        $existing = $query->pluck('produksi_no');
-
-        $maxNumber = 0;
-        $regexPrimary = '/^(\d+)\/PRD\/' . preg_quote($entitasCode, '/') . '\/' . $month . '\/' . $year . '$/i';
-        $regexLegacy = $isBmb
-            ? '/^(\d+)\/PRD-T\/MFI\/' . $month . '\/' . $year . '$/i'
-            : '/^(\d+)\/PRD-B\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $prodNo) {
-            $prodNoStr = trim((string) $prodNo);
-            if (preg_match($regexPrimary, $prodNoStr, $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            } elseif (preg_match($regexLegacy, $prodNoStr, $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_produksi_hdr')->where('produksi_no', $generated);
-            if ($excludeProduksiId) {
-                $checkQuery->where('produksi_id', '!=', $excludeProduksiId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_produksi_hdr', 'produksi_no', 'PRD', $date, 'produksi_id', $excludeProduksiId, $entCode, $legacy);
     }
 
     /**
-     * Generate Nomor Dokumen Pengemasan Barang Jadi (Packaging) Standar PT Mirasa Food Industry:
-     * Format Standar Korporat: {seq:3}/PCK/MFI/{month}/{year}
-     * Contoh: 001/PCK/MFI/11/26
+     * Generate Nomor Dokumen Pengemasan Barang Jadi (Packaging): {seq:3}/PCK/{ENT}/{month}/{year}
      */
-    public function generatePackagingNo(?string $date = null, ?int $excludePackId = null): string
+    public function generatePackagingNo(?string $date = null, ?int $excludePackId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/PCK/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_packaging_hdr')
-            ->where('pack_no', 'LIKE', '%' . $suffix);
-
-        if ($excludePackId) {
-            $query->where('pack_id', '!=', $excludePackId);
-        }
-
-        $existing = $query->pluck('pack_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/PCK\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $packNo) {
-            if (preg_match($regex, trim((string) $packNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_packaging_hdr')->where('pack_no', $generated);
-            if ($excludePackId) {
-                $checkQuery->where('pack_id', '!=', $excludePackId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_packaging_hdr', 'pack_no', 'PCK', $date, 'pack_id', $excludePackId, $entity);
     }
 
     /**
      * Alias untuk generateProduksiNo
      */
-    public function generateKodeProduksi(?string $date = null, string $lokasiPabrik = 'BARAT'): string
+    public function generateKodeProduksi(?string $date = null, string|int|MstGudang|null $lokasiPabrik = 'BARAT'): string
     {
         return $this->generateProduksiNo($date, null, $lokasiPabrik);
     }
@@ -849,227 +775,41 @@ class CodeGeneratorService
      * Contoh: 001/RET/MFI/12/26
      * Reset nomor urut ke 001 setiap awal bulan baru berdasarkan tanggal dokumen.
      */
-    public function generateReturNo(?string $date = null, ?int $excludeReturId = null): string
+    public function generateReturNo(?string $date = null, ?int $excludeReturId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?: date('Y-m-d')) ?: time();
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/RET/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_retur_hdr')
-            ->where('retur_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeReturId) {
-            $query->where('retur_id', '!=', $excludeReturId);
-        }
-
-        $existing = $query->pluck('retur_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/RET\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $returNo) {
-            if (preg_match($regex, trim((string) $returNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_retur_hdr')->where('retur_no', $generated);
-            if ($excludeReturId) {
-                $checkQuery->where('retur_id', '!=', $excludeReturId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_retur_hdr', 'retur_no', 'RET', $date, 'retur_id', $excludeReturId, $entity);
     }
 
     /**
-     * Generate Nomor Dokumen Inspeksi QC Masuk (format: 001/QC/MFI/MM/YY)
-     * Contoh: 001/QC/MFI/10/26
-     * Reset nomor urut ke 001 setiap awal bulan baru secara otomatis.
+     * Generate Nomor Dokumen Inspeksi QC Masuk (format: {seq:3}/QC/{ENT}/{mm}/{yy})
      */
-    public function generateQcNo(?string $date = null, ?int $excludeQcId = null): string
+    public function generateQcNo(?string $date = null, ?int $excludeQcId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/QC/MFI/{$month}/{$year}";
-
-        // Cari nomor QC yang berakhiran format resmi pada bulan & tahun ini
-        $query = DB::table('dat_qc_inbound_hdr')
-            ->where('qc_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeQcId) {
-            $query->where('qc_id', '!=', $excludeQcId);
-        }
-
-        $existing = $query->pluck('qc_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/QC\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $qcNo) {
-            if (preg_match($regex, trim((string) $qcNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        $nextNumber = $maxNumber + 1;
-        return sprintf('%03d', $nextNumber) . $suffix;
+        return $this->generateCorporateDocNo('dat_qc_inbound_hdr', 'qc_no', 'QC', $date, 'qc_id', $excludeQcId, $entity);
     }
 
     /**
-     * Generate Nomor Dokumen PO Penjualan / Sales Order Resmi PT Mirasa (format: {seq:3}/SO/MFI/{mm}/{yy})
-     * Contoh: 001/SO/MFI/11/26
-     * Reset ke urutan 001 pada setiap awal bulan baru secara otomatis.
-     *
-     * @param string|null $date Tanggal SO (opsional, default: hari ini)
-     * @param int|null $excludeSoId ID SO yang dikecualikan (berguna saat edit dokumen)
-     * @return string
+     * Generate Nomor Dokumen PO Penjualan / Sales Order Resmi (format: {seq:3}/SO/{ENT}/{mm}/{yy})
      */
-    public function generateSoNo(?string $date = null, ?int $excludeSoId = null): string
+    public function generateSoNo(?string $date = null, ?int $excludeSoId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/SO/MFI/{$month}/{$year}";
-
-        // Cari nomor SO yang berakhiran format resmi pada bulan & tahun ini
-        $query = DB::table('dat_so_hdr')
-            ->where('so_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeSoId) {
-            $query->where('so_id', '!=', $excludeSoId);
-        }
-
-        $existing = $query->pluck('so_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/SO\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $soNo) {
-            if (preg_match($regex, trim((string) $soNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_so_hdr')->where('so_no', $generated);
-            if ($excludeSoId) {
-                $checkQuery->where('so_id', '!=', $excludeSoId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_so_hdr', 'so_no', 'SO', $date, 'so_id', $excludeSoId, $entity);
     }
 
     /**
-     * Generate Nomor Dokumen Penjualan Langsung / Tunai Resmi PT Mirasa (format: {seq:3}/PJL/MFI/{mm}/{yy})
-     * Contoh: 001/PJL/MFI/11/26
-     * Memiliki seri terpisah dari PO Distributor ({seq:3}/SO/MFI/{mm}/{yy}) dengan reset bulanan otomatis.
+     * Generate Nomor Dokumen Penjualan Langsung / Tunai Resmi (format: {seq:3}/PJL/{ENT}/{mm}/{yy})
      */
-    public function generateDirectSaleNo(?string $date = null, ?int $excludeSoId = null): string
+    public function generateDirectSaleNo(?string $date = null, ?int $excludeSoId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/PJL/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_so_hdr')
-            ->where('so_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeSoId) {
-            $query->where('so_id', '!=', $excludeSoId);
-        }
-
-        $existing = $query->pluck('so_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/PJL\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $soNo) {
-            if (preg_match($regex, trim((string) $soNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_so_hdr')->where('so_no', $generated);
-            if ($excludeSoId) {
-                $checkQuery->where('so_id', '!=', $excludeSoId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_so_hdr', 'so_no', 'PJL', $date, 'so_id', $excludeSoId, $entity);
     }
 
     /**
-     * Generate Nomor Transaksi Penjualan Bahan Penolong & Bumbu
-     * Format: {seq:3}/JBP/MFI/{mm}/{yy}
-     * Contoh: 001/JBP/MFI/11/26
-     * Memiliki seri terpisah dari PO Distributor dan Penjualan Langsung dengan reset bulanan otomatis.
+     * Generate Nomor Transaksi Penjualan Bahan Penolong & Bumbu (format: {seq:3}/JBP/{ENT}/{mm}/{yy})
      */
-    public function generatePenjualanBahanPenolongNo(?string $date = null, ?int $excludeSoId = null): string
+    public function generatePenjualanBahanPenolongNo(?string $date = null, ?int $excludeSoId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/JBP/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_so_hdr')
-            ->where('so_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeSoId) {
-            $query->where('so_id', '!=', $excludeSoId);
-        }
-
-        $existing = $query->pluck('so_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/JBP\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $soNo) {
-            if (preg_match($regex, trim((string) $soNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_so_hdr')->where('so_no', $generated);
-            if ($excludeSoId) {
-                $checkQuery->where('so_id', '!=', $excludeSoId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_so_hdr', 'so_no', 'JBP', $date, 'so_id', $excludeSoId, $entity);
     }
 
     /**
@@ -1086,26 +826,30 @@ class CodeGeneratorService
      * Contoh: 01/MFI/09/26 (Semarang) atau 01/MFI-CKL/09/26 (Cikokol Tangerang)
      * Reset ke urutan 01 pada setiap awal bulan baru secara otomatis per plant/kode.
      */
-    public function generateFakturMfiNo(?string $date = null, string $plantCode = 'MFI'): string
+    public function generateFakturMfiNo(?string $date = null, string|int|MstGudang|null $plantCode = 'MFI'): string
     {
-        $plantCode = strtoupper(trim($plantCode));
-        if ($plantCode === 'CKL' || $plantCode === 'MFI_CKL' || str_contains($plantCode, 'CKL')) {
-            $plantCode = 'MFI-CKL';
+        if (is_string($plantCode)) {
+            $raw = strtoupper(trim($plantCode));
+            if ($raw === 'CKL' || $raw === 'MFI_CKL' || str_contains($raw, 'CKL')) {
+                $resolvedPlant = 'MFI-CKL';
+            } else {
+                $resolvedPlant = $this->resolveDocumentEntityCode($plantCode);
+            }
         } else {
-            $plantCode = 'MFI';
+            $resolvedPlant = $this->resolveDocumentEntityCode($plantCode);
         }
 
         $timestamp = strtotime($date ?? date('Y-m-d'));
         $month = date('m', $timestamp);
         $year = date('y', $timestamp);
-        $suffix = "/{$plantCode}/{$month}/{$year}";
+        $suffix = "/{$resolvedPlant}/{$month}/{$year}";
 
         $existing = DB::table('dat_so_hdr')
             ->where('faktur_no', 'LIKE', '%' . $suffix)
             ->pluck('faktur_no');
 
         $maxNumber = 0;
-        $regex = '/^(\d+)\/' . preg_quote($plantCode, '/') . '\/' . $month . '\/' . $year . '$/';
+        $regex = '/^(\d+)\/' . preg_quote($resolvedPlant, '/') . '\/' . $month . '\/' . $year . '$/i';
         foreach ($existing as $fNo) {
             if (preg_match($regex, trim($fNo), $matches)) {
                 $num = (int) $matches[1];
@@ -1157,11 +901,12 @@ class CodeGeneratorService
      * Format: MFI + YYMM + XXX (3 digit nomor urut, reset bulanan)
      * Contoh: MFI2610001 (atau MFI261001)
      */
-    public function generateFakturModernTradeNo(?string $date = null): string
+    public function generateFakturModernTradeNo(?string $date = null, string|int|MstGudang|null $entity = null): string
     {
         $timestamp = strtotime($date ?? date('Y-m-d'));
         $ym = date('ym', $timestamp);
-        $prefix = "MFI{$ym}";
+        $entCode = $this->resolveDocumentEntityCode($entity);
+        $prefix = "{$entCode}{$ym}";
 
         $existing = DB::table('dat_so_hdr')
             ->where('faktur_no', 'LIKE', $prefix . '%')
@@ -1193,43 +938,37 @@ class CodeGeneratorService
      * 3. IDM_ALFA (Modern Trade: Alfamart, Alfamidi, Indomaret, DC):
      *    - Format: MFIYYMMXX (contoh: MFI261001, MFI261002, MFI261003)
      */
-    public function generateFakturByKlasifikasi(?string $klasifikasi = null, ?string $plantOrWilayah = null, bool $isPpn = false, ?string $date = null): string
+    public function generateFakturByKlasifikasi(?string $klasifikasi = null, ?string $plantOrWilayah = null, bool $isPpn = false, ?string $date = null, string|int|MstGudang|null $entity = null): string
     {
         $klasifikasi = strtoupper(trim((string) $klasifikasi));
+        $entCode = $this->resolveDocumentEntityCode($entity);
 
         if ($klasifikasi === 'IFM') {
             $plantUpper = strtoupper(trim((string) $plantOrWilayah));
             $plantCode = (str_contains($plantUpper, 'CKL') || str_contains($plantUpper, 'CIKOKOL') || str_contains($plantUpper, 'TANGERANG'))
-                ? 'MFI-CKL'
-                : 'MFI';
+                ? ($entCode === 'MFI' ? 'MFI-CKL' : "{$entCode}-CKL")
+                : $entCode;
             return $this->generateFakturMfiNo($date, $plantCode);
         }
 
         if (in_array($klasifikasi, ['IDM', 'MIDI_ALFA', 'ALFA_MIDI', 'IDM_ALFA'])) {
-            return $this->generateFakturModernTradeNo($date);
+            return $this->generateFakturModernTradeNo($date, $entCode);
         }
 
-        // Default: Standar Penjualan Mirasa (PM.A jika PPN, PM.B jika Non-PPN)
         return $this->generateFakturManualNo($date, $isPpn);
     }
 
     /**
-     * Generate Nomor Surat Jalan Pengiriman Resmi PT Mirasa (format: {seq:3}/SJ/MFI/{mm}/{yy})
-     * Contoh: 001/SJ/MFI/11/26
-     * Reset ke urutan 001 pada setiap awal bulan baru secara otomatis.
-     *
-     * @param string|null $date Tanggal Surat Jalan / Pengiriman (opsional, default: hari ini)
-     * @param int|null $excludeSjId ID Pengeluaran yang dikecualikan (berguna saat edit)
-     * @return string
+     * Generate Nomor Surat Jalan Pengiriman Resmi (format: {seq:3}/SJ/{ENT}/{mm}/{yy})
      */
-    public function generateSuratJalanNo(?string $date = null, ?int $excludeSjId = null): string
+    public function generateSuratJalanNo(?string $date = null, ?int $excludeSjId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
+        $timestamp = strtotime($date ?: date('Y-m-d')) ?: time();
         $month = date('m', $timestamp);
         $year = date('y', $timestamp);
-        $suffix = "/SJ/MFI/{$month}/{$year}";
+        $entCode = $this->resolveDocumentEntityCode($entity);
+        $suffix = "/SJ/{$entCode}/{$month}/{$year}";
 
-        // Cek nomor SJ pada tabel dat_pengeluaran_hdr maupun dat_so_hdr (kolom surat_jalan_no)
         $queryPengeluaran = DB::table('dat_pengeluaran_hdr')
             ->where('pengeluaran_no', 'LIKE', '%' . $suffix);
 
@@ -1246,7 +985,7 @@ class CodeGeneratorService
         $allExisting = $existingPengeluaran->concat($existingSo);
 
         $maxNumber = 0;
-        $regex = '/^(\d+)\/SJ\/MFI\/' . $month . '\/' . $year . '$/i';
+        $regex = '/^(\d+)\/SJ\/' . preg_quote($entCode, '/') . '\/' . $month . '\/' . $year . '$/i';
 
         foreach ($allExisting as $sjNo) {
             if (preg_match($regex, trim((string) $sjNo), $matches)) {
@@ -1269,104 +1008,30 @@ class CodeGeneratorService
     }
 
     /**
-     * Generate Nomor Dokumen Bukti Pengeluaran Sampel & Promosi Resmi PT Mirasa
-     * Format: {seq}/SMPL/MFI/{mm}/{yy}
-     * Contoh: 001/SMPL/MFI/11/26
+     * Generate Nomor Dokumen Bukti Pengeluaran Sampel & Promosi (format: {seq:3}/SMPL/{ENT}/{mm}/{yy})
      */
-    public function generateBuktiPengeluaranSampelNo(?string $date = null, ?int $excludeId = null): string
+    public function generateBuktiPengeluaranSampelNo(?string $date = null, ?int $excludeId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/SMPL/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_pengeluaran_hdr')
-            ->where('pengeluaran_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeId) {
-            $query->where('pengeluaran_id', '!=', $excludeId);
-        }
-
-        $allExisting = $query->pluck('pengeluaran_no');
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/SMPL\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($allExisting as $no) {
-            if (preg_match($regex, trim((string) $no), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $exists = DB::table('dat_pengeluaran_hdr')->where('pengeluaran_no', $generated)->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_pengeluaran_hdr', 'pengeluaran_no', 'SMPL', $date, 'pengeluaran_id', $excludeId, $entity);
     }
 
     /**
-     * Generate Nomor Dokumen Retur PO Penjualan Resmi PT Mirasa
-     * Format Standar Korporat: {seq:3}/RET/MFI/{mm}/{yy}
-     * Contoh: 001/RET/MFI/11/26
-     * Reset ke urutan 001 pada setiap awal bulan baru secara otomatis.
+     * Generate Nomor Dokumen Retur PO Penjualan (format: {seq:3}/RET/{ENT}/{mm}/{yy})
      */
-    public function generateSoReturNo(?string $date = null, ?int $excludeReturId = null): string
+    public function generateSoReturNo(?string $date = null, ?int $excludeReturId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/RET/MFI/{$month}/{$year}";
-
-        // Cari nomor retur yang berakhiran format resmi pada bulan & tahun ini
-        $query = DB::table('dat_so_retur_hdr')
-            ->where('retur_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeReturId) {
-            $query->where('retur_id', '!=', $excludeReturId);
-        }
-
-        $existing = $query->pluck('retur_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/RET\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $returNo) {
-            if (preg_match($regex, trim((string) $returNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_so_retur_hdr')->where('retur_no', $generated);
-            if ($excludeReturId) {
-                $checkQuery->where('retur_id', '!=', $excludeReturId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_so_retur_hdr', 'retur_no', 'RET', $date, 'retur_id', $excludeReturId, $entity);
     }
 
     /**
-     * Generate Nomor Berita Acara Pemusnahan Produk Jadi Retur Resmi PT Mirasa
-     * Format Standar Korporat: {seq:3}/BAP/MFI/{mm}/{yy}
-     * Contoh: 001/BAP/MFI/11/26
+     * Generate Nomor Berita Acara Pemusnahan Produk Jadi Retur (format: {seq:3}/BAP/{ENT}/{mm}/{yy})
      */
-    public function generateBapScrapNo(?string $date = null, ?string $returNo = null): string
+    public function generateBapScrapNo(?string $date = null, ?string $returNo = null, string|int|MstGudang|null $entity = null): string
     {
+        $entCode = $this->resolveDocumentEntityCode($entity);
         if (!empty($returNo)) {
-            if (preg_match('/^(\d+)\/RET\/MFI\/(\d{2})\/(\d{2})$/i', trim($returNo), $m)) {
-                return "{$m[1]}/BAP/MFI/{$m[2]}/{$m[3]}";
+            if (preg_match('/^(\d+)\/RET\/([A-Z0-9\-]+)\/(\d{2})\/(\d{2})$/i', trim($returNo), $m)) {
+                return "{$m[1]}/BAP/" . strtoupper($m[2]) . "/{$m[3]}/{$m[4]}";
             }
             return "BAP/" . preg_replace('/[^A-Za-z0-9\/\-]/', '', $returNo);
         }
@@ -1374,235 +1039,47 @@ class CodeGeneratorService
         $timestamp = strtotime($date ?? date('Y-m-d'));
         $month = date('m', $timestamp);
         $year = date('y', $timestamp);
-        return "001/BAP/MFI/{$month}/{$year}";
+        return "001/BAP/{$entCode}/{$month}/{$year}";
     }
 
     /**
-     * Generate Nomor Dokumen Penerimaan Karton Balikan Resmi PT Mirasa
-     * Format Standar Korporat: {seq}/PKB/MFI/{mm}/{yy}
-     * Contoh: 001/PKB/MFI/11/26
+     * Generate Nomor Dokumen Penerimaan Karton Balikan (format: {seq:3}/PKB/{ENT}/{mm}/{yy})
      */
-    public function generateKartonBalikanNo(?string $date = null, ?int $excludeId = null): string
+    public function generateKartonBalikanNo(?string $date = null, ?int $excludeId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/PKB/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_kemasan_sirkular_hdr')
-            ->where('sirkular_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeId) {
-            $query->where('kemasan_sirkular_id', '!=', $excludeId);
-        }
-
-        $existing = $query->pluck('sirkular_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/PKB\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $no) {
-            if (preg_match($regex, trim((string) $no), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_kemasan_sirkular_hdr')->where('sirkular_no', $generated);
-            if ($excludeId) {
-                $checkQuery->where('kemasan_sirkular_id', '!=', $excludeId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_kemasan_sirkular_hdr', 'sirkular_no', 'PKB', $date, 'kemasan_sirkular_id', $excludeId, $entity);
     }
 
     /**
-     * Generate Nomor Berita Acara Adjustment HPP Resmi PT Mirasa
-     * Format Standar Korporat: {seq:3}/BA/MFI/{mm}/{yy}
-     * Contoh: 001/BA/MFI/11/26
+     * Generate Nomor Berita Acara Adjustment HPP (format: {seq:3}/BA/{ENT}/{mm}/{yy})
      */
-    public function generateBeritaAcaraHppNo(?string $date = null, ?int $excludeAdjId = null): string
+    public function generateBeritaAcaraHppNo(?string $date = null, ?int $excludeAdjId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/BA/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_produksi_adjustment_log')
-            ->where('adj_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeAdjId) {
-            $query->where('adj_id', '!=', $excludeAdjId);
-        }
-
-        $existing = $query->pluck('adj_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/BA\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $no) {
-            if (preg_match($regex, trim((string) $no), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_produksi_adjustment_log')->where('adj_no', $generated);
-            if ($excludeAdjId) {
-                $checkQuery->where('adj_id', '!=', $excludeAdjId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_produksi_adjustment_log', 'adj_no', 'BA', $date, 'adj_id', $excludeAdjId, $entity);
     }
 
     /**
-     * Generate Nomor Berita Acara Adjustment Packaging Resmi PT Mirasa
-     * Format Standar Korporat: {seq:3}/BA-PCK/MFI/{mm}/{yy}
-     * Contoh: 001/BA-PCK/MFI/11/26
+     * Generate Nomor Berita Acara Adjustment Packaging (format: {seq:3}/BA-PCK/{ENT}/{mm}/{yy})
      */
-    public function generateBeritaAcaraPackagingNo(?string $date = null, ?int $excludeAdjId = null): string
+    public function generateBeritaAcaraPackagingNo(?string $date = null, ?int $excludeAdjId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/BA-PCK/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_packaging_adjustment_log')
-            ->where('adj_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeAdjId) {
-            $query->where('adj_id', '!=', $excludeAdjId);
-        }
-
-        $existing = $query->pluck('adj_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/BA-PCK\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $no) {
-            if (preg_match($regex, trim((string) $no), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_packaging_adjustment_log')->where('adj_no', $generated);
-            if ($excludeAdjId) {
-                $checkQuery->where('adj_id', '!=', $excludeAdjId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_packaging_adjustment_log', 'adj_no', 'BA-PCK', $date, 'adj_id', $excludeAdjId, $entity);
     }
 
     /**
-     * Generate Nomor Bukti Transfer Antar-Gudang Resmi (format: {seq:3}/TRF/MFI/{mm}/{yy})
-     * Contoh: 001/TRF/MFI/12/26
+     * Generate Nomor Bukti Transfer Antar-Gudang (format: {seq:3}/TRF/{ENT}/{mm}/{yy})
      */
-    public function generateTransferNo(?string $date = null, ?int $excludeTransferId = null): string
+    public function generateTransferNo(?string $date = null, ?int $excludeTransferId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/TRF/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_transfer_hdr')
-            ->where('transfer_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeTransferId) {
-            $query->where('transfer_id', '!=', $excludeTransferId);
-        }
-
-        $existing = $query->pluck('transfer_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/TRF\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $transferNo) {
-            if (preg_match($regex, trim((string) $transferNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_transfer_hdr')->where('transfer_no', $generated);
-            if ($excludeTransferId) {
-                $checkQuery->where('transfer_id', '!=', $excludeTransferId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_transfer_hdr', 'transfer_no', 'TRF', $date, 'transfer_id', $excludeTransferId, $entity);
     }
 
     /**
-     * Generate Nomor Dokumen Stok Opname / Adjustment Resmi (format: {seq:3}/ADJ/MFI/{mm}/{yy})
-     * Contoh: 001/ADJ/MFI/12/26
+     * Generate Nomor Dokumen Stok Opname / Adjustment (format: {seq:3}/ADJ/{ENT}/{mm}/{yy})
      */
-    public function generateAdjustmentNo(?string $date = null, ?int $excludeAdjId = null): string
+    public function generateAdjustmentNo(?string $date = null, ?int $excludeAdjId = null, string|int|MstGudang|null $entity = null): string
     {
-        $timestamp = strtotime($date ?? date('Y-m-d'));
-        $month = date('m', $timestamp);
-        $year = date('y', $timestamp);
-        $suffix = "/ADJ/MFI/{$month}/{$year}";
-
-        $query = DB::table('dat_adjustment_hdr')
-            ->where('adj_no', 'LIKE', '%' . $suffix);
-
-        if ($excludeAdjId) {
-            $query->where('adj_id', '!=', $excludeAdjId);
-        }
-
-        $existing = $query->pluck('adj_no');
-
-        $maxNumber = 0;
-        $regex = '/^(\d+)\/ADJ\/MFI\/' . $month . '\/' . $year . '$/i';
-
-        foreach ($existing as $adjNo) {
-            if (preg_match($regex, trim((string) $adjNo), $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
-            }
-        }
-
-        do {
-            $maxNumber++;
-            $generated = str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT) . $suffix;
-            $checkQuery = DB::table('dat_adjustment_hdr')->where('adj_no', $generated);
-            if ($excludeAdjId) {
-                $checkQuery->where('adj_id', '!=', $excludeAdjId);
-            }
-            $exists = $checkQuery->exists();
-        } while ($exists);
-
-        return $generated;
+        return $this->generateCorporateDocNo('dat_adjustment_hdr', 'adj_no', 'ADJ', $date, 'adj_id', $excludeAdjId, $entity);
     }
 }
 

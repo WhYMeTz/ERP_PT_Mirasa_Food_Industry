@@ -25,12 +25,14 @@ function initTabs() {
 
             tabBtns.forEach(function (b) {
                 b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
             });
             tabContents.forEach(function (c) {
                 c.classList.remove('active');
             });
 
             this.classList.add('active');
+            this.setAttribute('aria-selected', 'true');
             const targetEl = document.getElementById(targetId);
             if (targetEl) {
                 targetEl.classList.add('active');
@@ -43,7 +45,7 @@ function initTabs() {
  * Visual Active Styling untuk Kartu Radio Preset.
  */
 function initPresetCardStyles() {
-    const radioGroups = ['preset_hpp', 'preset_fg', 'preset_ap', 'preset_gas'];
+    const radioGroups = ['preset_hpp', 'preset_fg', 'preset_ap', 'preset_gas', 'preset_bkk', 'preset_bkm'];
 
     radioGroups.forEach(function (groupName) {
         const radios = document.querySelectorAll('input[name="' + groupName + '"]');
@@ -104,7 +106,10 @@ function initLivePresetsAndTyping() {
                 tgl: '10/12/2026',
                 shift: 'A',
                 total_kg: '300,00',
-                lini: 'PRODUKSI IFM'
+                lini: 'PRODUKSI IFM',
+                entitas: 'MFI',
+                jml_spk: '2',
+                no_spk: 'SPK-261210-001, SPK-261210-002'
             }
         },
         {
@@ -117,7 +122,11 @@ function initLivePresetsAndTyping() {
                 barang_jadi: 'Keripik Singkong Balado 250gr',
                 hasil_karton: '150',
                 hasil_pcs: '6.000',
-                batch_no: 'BCH-202612-01'
+                batch_no: 'BCH-202612-01',
+                no_pack: 'PCK-261210-001',
+                no_spk: 'PCK-261210-001',
+                entitas: 'MFI',
+                jml_dok: '2'
             }
         },
         {
@@ -145,6 +154,34 @@ function initLivePresetsAndTyping() {
                 no_faktur: 'CNG-202612-01',
                 supplier: 'PT Gas Energi Nusantara'
             }
+        },
+        {
+            inputId: 'setting_BKK_TEMPLATE_KET',
+            previewId: 'preview_BKK_TEMPLATE_KET',
+            customBoxId: 'customBox_BKK_OPERASIONAL',
+            radioName: 'preset_bkk',
+            alwaysVisible: true,
+            mock: {
+                uraian: 'Fotocopy',
+                kategori: 'Perlengkapan & ATK Pabrik',
+                penerima: 'Toko Fotocopy Jaya',
+                no_bkk: 'BKK-202612-0001',
+                kas_bank: 'Kas Tunai Kantor Pabrik'
+            }
+        },
+        {
+            inputId: 'setting_BKM_TEMPLATE_KET',
+            previewId: 'preview_BKM_TEMPLATE_KET',
+            customBoxId: 'customBox_BKM_KASIR',
+            radioName: 'preset_bkm',
+            alwaysVisible: true,
+            mock: {
+                uraian: 'Setoran Tunai',
+                kategori: 'Penjualan Tunai Pabrik',
+                penyetor: 'Kasir Pabrik',
+                no_bkm: 'BKM-202612-0001',
+                kas_bank: 'Kas Penjualan A'
+            }
         }
     ];
 
@@ -165,6 +202,37 @@ function initLivePresetsAndTyping() {
             previewEl.textContent = text.trim() || '(Keterangan jurnal kosong)';
         };
 
+        const syncRadioToInputValue = function () {
+            if (!inputEl || !radios.length) {
+                return;
+            }
+            const currentVal = inputEl.value;
+            let matchedRadio = null;
+            let customRadio = null;
+
+            radios.forEach(function (r) {
+                if (r.value === 'CUSTOM') {
+                    customRadio = r;
+                } else if (r.value === currentVal) {
+                    matchedRadio = r;
+                }
+            });
+
+            const targetRadio = matchedRadio || customRadio;
+            if (!targetRadio) {
+                return;
+            }
+
+            radios.forEach(function (r) {
+                const isTarget = r === targetRadio;
+                r.checked = isTarget;
+                const cardLabel = r.closest('.preset-card-item');
+                if (cardLabel) {
+                    cardLabel.classList.toggle('selected', isTarget);
+                }
+            });
+        };
+
         radios.forEach(function (radio) {
             radio.addEventListener('change', function () {
                 if (this.value === 'CUSTOM') {
@@ -176,7 +244,7 @@ function initLivePresetsAndTyping() {
                         renderPreview();
                     }
                 } else {
-                    if (customBoxEl) {
+                    if (customBoxEl && !cfg.alwaysVisible) {
                         customBoxEl.style.display = 'none';
                     }
                     if (inputEl) {
@@ -188,9 +256,15 @@ function initLivePresetsAndTyping() {
         });
 
         if (inputEl) {
-            inputEl.addEventListener('input', renderPreview);
+            const onFieldChange = function () {
+                if (cfg.alwaysVisible) {
+                    syncRadioToInputValue();
+                }
+                renderPreview();
+            };
+            inputEl.addEventListener('input', onFieldChange);
             inputEl.addEventListener('keyup', renderPreview);
-            inputEl.addEventListener('change', renderPreview);
+            inputEl.addEventListener('change', onFieldChange);
             renderPreview();
         }
     });

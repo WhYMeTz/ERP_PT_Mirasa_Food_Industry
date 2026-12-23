@@ -42,13 +42,15 @@ class PemakaianController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
-        $perPage = (int) $request->input('per_page', 20);
+        $requestedPerPage = (int) $request->input('per_page', 15);
+        $perPage = in_array($requestedPerPage, [10, 15, 25, 50, 100], true) ? $requestedPerPage : 15;
         $search = $request->input('search');
         $viewType = $request->input('view', 'header'); // Default 'header' (1 baris per dokumen BPPB), atau 'item' (Excel Grid rincian per bahan)
         $tujuan = $request->input('tujuan');
         $kategori = $request->input('kategori');
-        $startDate = $request->input('start_date');
-        $endDate = $request->input('end_date');
+        $status = $request->input('status');
+        $startDate = $request->input('start_date') ?? $request->input('date_from');
+        $endDate = $request->input('end_date') ?? $request->input('date_to');
 
         $user = Auth::user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
@@ -70,12 +72,12 @@ class PemakaianController extends Controller
         }
 
         if ($viewType === 'header') {
-            $dataList = $this->pemakaianService->getAllPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate);
+            $dataList = $this->pemakaianService->getAllPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $status, $kategori);
         } else {
-            $dataList = $this->pemakaianService->getBarangKeluarListPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $kategori);
+            $dataList = $this->pemakaianService->getBarangKeluarListPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $kategori, $status);
         }
 
-        $ringkasan = $this->pemakaianService->getRingkasanPengeluaran($effectiveGudang, $tujuan, $startDate, $endDate);
+        $ringkasan = $this->pemakaianService->getRingkasanPengeluaran($effectiveGudang, $tujuan, $startDate, $endDate, $status);
 
         // 4 Metrik Operasional Harian
         $today = now()->toDateString();
@@ -102,20 +104,13 @@ class PemakaianController extends Controller
             'total_biaya'  => (float) ($ringkasan['grand_total_nilai'] ?? 0),
         ];
 
-        // Ambil daftar tujuan murni dari Master Lini Produksi aktif + historis transaksi
-        $activeLini = MstLiniProduksi::where('deleted_st', false)
+        // Ambil daftar tujuan murni dari Master Lini Produksi aktif
+        $tujuanOptions = MstLiniProduksi::where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('lini_id', 'asc')
             ->pluck('lini_nm')
+            ->values()
             ->toArray();
-
-        $historicalTujuan = DatPakaiHdr::where('deleted_st', false)
-            ->whereNotNull('tujuan_pemakaian')
-            ->distinct()
-            ->pluck('tujuan_pemakaian')
-            ->toArray();
-
-        $tujuanOptions = array_values(array_unique(array_merge($activeLini, $historicalTujuan)));
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -129,7 +124,7 @@ class PemakaianController extends Controller
 
         return view('gudang.pemakaian.index', compact(
             'dataList', 'gudangList', 'search', 'gudangId', 'viewType',
-            'tujuan', 'kategori', 'startDate', 'endDate', 'ringkasan', 'tujuanOptions', 'kpiCounts'
+            'tujuan', 'kategori', 'status', 'perPage', 'startDate', 'endDate', 'ringkasan', 'tujuanOptions', 'kpiCounts'
         ));
     }
 
@@ -333,28 +328,28 @@ class PemakaianController extends Controller
     {
         $validated = $request->validate([
             'pakai_no'         => ['nullable', 'string', 'max:100', \Illuminate\Validation\Rule::unique('dat_pakai_hdr', 'pakai_no')->ignore($id, 'pakai_id')],
-            'pakai_tgl'        => 'required|date',
-            'shift_cd'         => 'nullable|string|in:A,B,a,b',
-            'gudang_id'        => 'required|exists:mst_gudang,gudang_id',
-            'gudang_tujuan_id' => 'required|exists:mst_gudang,gudang_id',
-            'lokasi_pabrik'         => 'nullable|string|max:20',
+            'pakai_tgl'        => ['required', 'date'],
+            'shift_cd'         => ['nullable', 'string', 'in:A,B,a,b'],
+            'gudang_id'        => ['required', 'exists:mst_gudang,gudang_id'],
+            'gudang_tujuan_id' => ['required', 'exists:mst_gudang,gudang_id'],
+            'lokasi_pabrik'    => ['nullable', 'string', 'max:20'],
+            'produksi_id'      => ['nullable', 'exists:dat_produksi_hdr,produksi_id'],
             'target_barang_jadi_id' => [
-                \Illuminate\Validation\Rule::requiredIf(function () use ($request) {
-                    $t = strtoupper((string) $request->input('tujuan_pemakaian', ''));
-                    return str_contains($t, 'PACKAGING') || str_contains($t, 'PENGEMASAN') || str_contains($t, 'PACKING');
-                }),
+                \Illuminate\Validation\Rule::requiredIf(fn () => MstLiniProduksi::isPackagingTujuanName((string) $request->input('tujuan_pemakaian', ''))),
                 'nullable',
                 'exists:mst_barang,barang_id',
             ],
-            'tujuan_pemakaian'      => 'required|string|max:100',
-            'catatan_txt'      => 'nullable|string',
-            'items'            => 'required|array|min:1',
-            'items.*.barang_id'=> 'required|exists:mst_barang,barang_id',
-            'items.*.batch_no' => 'required|string|max:100',
-            'items.*.qty_keluar' => 'required|numeric|min:0.01',
-            'items.*.grade_cd' => 'nullable|string|max:20',
-            'items.*.harga_satuan' => 'nullable|numeric|min:0',
-            'items.*.keterangan_txt' => 'nullable|string|max:255',
+            'tujuan_pemakaian'       => ['required', 'string', 'max:150'],
+            'catatan_txt'            => ['nullable', 'string', 'max:1000'],
+            'fifo_override_reason'   => ['nullable', 'string', 'max:500'],
+            'items'                  => ['required', 'array', 'min:1'],
+            'items.*.barang_id'      => ['required', 'exists:mst_barang,barang_id'],
+            'items.*.batch_no'       => ['required', 'string', 'max:100'],
+            'items.*.grade_cd'       => ['nullable', 'string', 'max:20'],
+            'items.*.stok_id'        => ['nullable', 'integer'],
+            'items.*.qty_keluar'     => ['required', 'numeric', 'min:0.0001'],
+            'items.*.harga_satuan'   => ['nullable', 'numeric', 'min:0'],
+            'items.*.keterangan_txt' => ['nullable', 'string', 'max:255'],
         ]);
 
         try {
@@ -459,35 +454,147 @@ class PemakaianController extends Controller
         $pakai = $this->pemakaianService->getById($id);
 
         if (request()->wantsJson() || request()->ajax()) {
-            $pakai->load(['gudang', 'gudangTujuan', 'details.barang.satuanDasar', 'details.barang.jenisBarang', 'produksi', 'packaging']);
+            $pakai->loadMissing([
+                'gudang',
+                'gudangTujuan',
+                'details.barang.satuanDasar',
+                'details.barang.jenisBarang',
+                'creator',
+                'updater',
+                'poster',
+                'produksi.details.barang',
+                'produksiTerkait.details.barang',
+                'packaging.barangJadi',
+                'targetBarangJadi',
+                'revisiLogs.user',
+            ]);
+
+            $linkedProduksi = $pakai->produksi ?? $pakai->produksiTerkait;
+            $targetFgLabel = $pakai->targetBarangJadi
+                ? trim($pakai->targetBarangJadi->barang_nm . ($pakai->targetBarangJadi->barang_cd ? ' (' . $pakai->targetBarangJadi->barang_cd . ')' : ''))
+                : null;
+
+            $produksiDocs = collect([$pakai->produksi, $pakai->produksiTerkait])
+                ->filter()
+                ->unique('produksi_id')
+                ->values();
+
+            $produksiOutputs = $produksiDocs->map(function ($prod) {
+                $details = ($prod->details ?? collect())->map(function ($dtl) {
+                    return [
+                        'barang_nm'         => $dtl->barang?->barang_nm ?? '-',
+                        'barang_cd'         => $dtl->barang?->barang_cd ?? '-',
+                        'kategori_output'   => $dtl->kategori_output ?? '-',
+                        'batch_no'          => $dtl->batch_no ?? '-',
+                        'grade_cd'          => $dtl->grade_cd ?? '-',
+                        'qty_kg'            => (float) ($dtl->qty_kg ?? 0),
+                        'qty_hasil'         => (float) ($dtl->qty_hasil ?? 0),
+                        'satuan_cd'         => $dtl->satuan_cd ?? 'Kg',
+                        'verif_status'      => $dtl->verif_status ?? 'PENDING',
+                        'qty_terima_gudang' => $dtl->qty_terima_gudang !== null ? (float) $dtl->qty_terima_gudang : null,
+                        'selisih_qty'       => $dtl->selisih_qty !== null ? (float) $dtl->selisih_qty : null,
+                    ];
+                })->values()->all();
+
+                return [
+                    'produksi_id'     => $prod->produksi_id,
+                    'produksi_no'     => $prod->produksi_no,
+                    'produksi_url'    => route('produksi.show', $prod->produksi_id),
+                    'status_cd'       => $prod->status_cd ?? '-',
+                    'total_wip_qty'   => (float) ($prod->total_wip_qty ?? 0),
+                    'rendemen_persen' => (float) ($prod->rendemen_persen ?? 0),
+                    'batch_wip_no'    => $prod->batch_wip_no ?? '-',
+                    'details'         => $details,
+                ];
+            })->values()->all();
+
+            $packagingOutput = null;
+            if ($pakai->packaging) {
+                $pack = $pakai->packaging;
+                $packagingOutput = [
+                    'pack_id'           => $pack->pack_id,
+                    'pack_no'           => $pack->pack_no,
+                    'pack_url'          => route('produksi.packaging.show', $pack->pack_id),
+                    'status_cd'         => $pack->status_cd ?? '-',
+                    'barang_nm'         => $pack->barangJadi?->barang_nm ?? ($pakai->targetBarangJadi?->barang_nm ?? '-'),
+                    'barang_cd'         => $pack->barangJadi?->barang_cd ?? ($pakai->targetBarangJadi?->barang_cd ?? '-'),
+                    'target_karton_qty' => (float) ($pack->target_karton_qty ?? 0),
+                    'hasil_karton_qty'  => (float) ($pack->hasil_karton_qty ?? 0),
+                    'hasil_pack_qty'    => (float) ($pack->hasil_pack_qty ?? 0),
+                    'hasil_pcs_qty'     => (float) ($pack->hasil_pcs_qty ?? 0),
+                    'satuan_hasil'      => $pack->satuan_hasil ?? 'Karton',
+                    'batch_no'          => $pack->batch_no ?? '-',
+                    'verif_status'      => $pack->verif_status ?? 'PENDING',
+                    'qty_terima_gudang' => $pack->qty_terima_gudang !== null ? (float) $pack->qty_terima_gudang : null,
+                    'selisih_karton'    => $pack->selisih_karton !== null ? (float) $pack->selisih_karton : null,
+                ];
+            }
+
+            $totalOutputCount = collect($produksiOutputs)->sum(fn($p) => max(1, count($p['details']))) + ($packagingOutput ? 1 : 0);
+
             return response()->json([
                 'status' => 'success',
                 'data'   => [
-                    'pakai_id'            => $pakai->pakai_id,
-                    'pakai_no'            => $pakai->pakai_no,
-                    'pakai_tgl'           => $pakai->pakai_tgl,
-                    'shift_cd'            => $pakai->shift_cd,
-                    'gudang_id'           => $pakai->gudang_id,
-                    'tujuan_pemakaian'    => $pakai->tujuan_pemakaian,
-                    'catatan_txt'         => $pakai->catatan_txt,
-                    'status_st'           => $pakai->status_st,
-                    'is_selesai_produksi' => $pakai->isSelesaiProduksi(),
-                    'status_label'        => $pakai->status_label,
-                    'created_dt'          => $pakai->created_dt,
-                    'created_by'          => $pakai->creator_name,
-                    'creator_name'        => $pakai->creator_name,
-                    'gudang'              => [
+                    'pakai_id'             => $pakai->pakai_id,
+                    'pakai_no'             => $pakai->pakai_no,
+                    'pakai_tgl'            => $pakai->pakai_tgl,
+                    'shift_cd'             => $pakai->shift_cd,
+                    'gudang_id'            => $pakai->gudang_id,
+                    'tujuan_pemakaian'     => $pakai->tujuan_pemakaian,
+                    'catatan_txt'          => $pakai->catatan_txt,
+                    'catatan_clean'        => $pakai->catatan_clean,
+                    'fifo_override_reason' => $pakai->fifo_override_reason,
+                    'status_st'            => $pakai->status_st,
+                    'is_selesai_produksi'  => $pakai->isSelesaiProduksi(),
+                    'status_label'         => $pakai->status_label,
+                    'created_dt'           => $pakai->created_dt ?? $pakai->created_at,
+                    'created_by'           => $pakai->creator_name,
+                    'creator_name'         => $pakai->creator_name,
+                    'updated_dt'           => $pakai->updated_dt ?? $pakai->updated_at,
+                    'updater_name'         => $pakai->updater_name,
+                    'posted_at'            => $pakai->posted_at,
+                    'poster_name'          => $pakai->poster_name,
+                    'version_no'           => (int) ($pakai->version_no ?? 1),
+                    'revisi_count'         => $pakai->revisiLogs->count(),
+                    'revisi_logs'          => $pakai->revisiLogs->map(function ($log) {
+                        $tgl = $log->revisi_tgl ?? $log->created_at;
+                        $userName = $log->verifikator_nama
+                            ?: ($log->user?->name ?? $log->pembuat_nama ?? 'Sistem');
+
+                        return [
+                            'revisi_id'          => $log->revisi_id,
+                            'revisi_no'          => $log->revisi_no ?? '-',
+                            'revisi_tgl'         => $tgl ? $tgl->format('d/m/Y H:i') . ' WIB' : '-',
+                            'user_nama'          => $userName,
+                            'pembuat_nama'       => $log->pembuat_nama ?? '-',
+                            'verifikator_nama'   => $log->verifikator_nama ?? $userName,
+                            'kategori_kesalahan' => $log->kategori_kesalahan ?? 'REVISI',
+                            'catatan_koreksi'    => $log->catatan_koreksi ?? '',
+                            'perubahan_json'     => is_array($log->perubahan_json) ? $log->perubahan_json : [],
+                        ];
+                    })->values(),
+                    'produksi_no'          => $linkedProduksi?->produksi_no,
+                    'produksi_url'         => $linkedProduksi ? route('produksi.show', $linkedProduksi->produksi_id) : null,
+                    'packaging_no'         => $pakai->packaging?->pack_no,
+                    'packaging_url'        => $pakai->packaging ? route('produksi.packaging.show', $pakai->packaging->pack_id) : null,
+                    'target_fg_label'      => $targetFgLabel,
+                    'output_audit'         => [
+                        'produksi_outputs'   => $produksiOutputs,
+                        'packaging_output'   => $packagingOutput,
+                        'total_output_count' => $totalOutputCount,
+                    ],
+                    'gudang'               => [
                         'gudang_id' => $pakai->gudang?->gudang_id,
                         'gudang_nm' => $pakai->gudang?->gudang_nm ?? '-',
                         'gudang_cd' => $pakai->gudang?->gudang_cd ?? 'GUDANG',
                         'lokasi'    => $pakai->gudang?->lokasi ?? '-',
                     ],
-                    'gudang_tujuan'       => $pakai->gudangTujuan ? [
+                    'gudang_tujuan'        => $pakai->gudangTujuan ? [
                         'gudang_id' => $pakai->gudangTujuan->gudang_id,
                         'gudang_nm' => $pakai->gudangTujuan->gudang_nm,
                         'gudang_cd' => $pakai->gudangTujuan->gudang_cd,
                     ] : null,
-                    'details'             => $pakai->details->map(function ($d) {
+                    'details'              => $pakai->details->map(function ($d) use ($pakai) {
                         return [
                             'pakaidtl_id'    => $d->pakaidtl_id,
                             'barang_id'      => $d->barang_id,
@@ -495,6 +602,11 @@ class PemakaianController extends Controller
                             'grade_cd'       => $d->grade_cd,
                             'qty_keluar'     => (float) $d->qty_keluar,
                             'keterangan_txt' => $d->keterangan_txt,
+                            'ledger_url'     => route('gudang.stok.ledger', [
+                                'barang_id' => $d->barang_id,
+                                'gudang_id' => $pakai->gudang_id,
+                                'search'    => $d->batch_no,
+                            ]),
                             'barang'         => [
                                 'barang_id'    => $d->barang?->barang_id,
                                 'barang_nm'    => $d->barang?->barang_nm ?? '-',
@@ -514,7 +626,6 @@ class PemakaianController extends Controller
             ]);
         }
 
-        $pakai->load(['revisiLogs']);
         return view('gudang.pemakaian.show', compact('pakai'));
     }
 
@@ -538,38 +649,30 @@ class PemakaianController extends Controller
             ], 403);
         }
 
-        $draftAllocations = DatPakaiDtl::where('barang_id', $barangId)
-            ->whereHas('header', function ($q) use ($gudangId, $excludePakaiId) {
-                $q->where('gudang_id', $gudangId)
-                  ->where('status_st', 'DRAFT')
-                  ->where('deleted_st', false);
-                if ($excludePakaiId > 0) {
-                    $q->where('pakai_id', '!=', $excludePakaiId);
-                }
-            })
-            ->with('header:pakai_id,pakai_no')
-            ->get()
-            ->groupBy(function ($d) {
-                return trim($d->batch_no) . '_' . strtoupper(trim($d->grade_cd ?: 'A'));
-            });
-
         $batches = DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
             ->where('sisa_qty', '>', 0)
             ->where('deleted_st', false)
+            ->whereRaw("UPPER(COALESCE(status_batch, 'RELEASED')) = 'RELEASED'")
+            ->where(function ($q) {
+                $q->whereNull('expired_tgl')
+                  ->orWhereDate('expired_tgl', '>=', now()->toDateString());
+            })
             ->when($request->filled('grade_cd'), function ($q) use ($request) {
                 $q->where('grade_cd', strtoupper(trim($request->input('grade_cd'))));
             })
+            ->orderByRaw('expired_tgl ASC NULLS LAST')
             ->orderBy('created_at', 'asc')
             ->orderBy('stok_id', 'asc')
             ->get(['stok_id', 'batch_no', 'grade_cd', 'sisa_qty', 'harga_satuan', 'expired_tgl', 'created_at']);
 
-        $firstAvailableFound = false;
-        $formattedBatches = $batches->values()->map(function ($b) use ($draftAllocations, &$firstAvailableFound) {
-            $gradeCd = strtoupper(trim($b->grade_cd ?: 'A'));
-            $lookupKey = trim($b->batch_no) . '_' . $gradeCd;
-            $group = $draftAllocations->get($lookupKey);
+        $barang = \App\Models\MasterData\MstBarang::with('jenisBarang')->find($barangId);
 
+        $firstAvailableFound = false;
+        $formattedBatches = $batches->values()->map(function ($b) use (&$firstAvailableFound, $barang) {
+            $rawGrade = $b->grade_cd ?: ($barang?->getDefaultGrade() ?? 'NON-GRADE');
+            $badge = \App\Models\MasterData\MstBarang::resolveGradeBadge($rawGrade);
+            $gradeCd = $badge['code'];
             $sisaFisik = (float) $b->sisa_qty;
             // Dokumen pemakaian DRAFT kini langsung memotong stok fisik real-time
             $draftQty = 0.0;
@@ -587,6 +690,8 @@ class PemakaianController extends Controller
                 'stok_id'        => $b->stok_id,
                 'batch_no'       => $b->batch_no,
                 'grade_cd'       => $gradeCd,
+                'grade_label'    => $badge['label'],
+                'grade_tone'     => $badge['tone'],
                 'sisa_qty'       => $sisaFisik,
                 'draft_qty'      => $draftQty,
                 'draft_doc_nos'  => $draftDocNos,
@@ -600,9 +705,20 @@ class PemakaianController extends Controller
             ];
         });
 
+        $availableGrades = $formattedBatches
+            ->unique('grade_cd')
+            ->values()
+            ->map(fn($b) => [
+                'code'  => $b['grade_cd'],
+                'label' => $b['grade_label'],
+                'tone'  => $b['grade_tone'],
+            ])
+            ->all();
+
         return response()->json([
-            'status'  => 'success',
-            'batches' => $formattedBatches,
+            'status'           => 'success',
+            'batches'          => $formattedBatches,
+            'available_grades' => $availableGrades,
         ]);
     }
 
@@ -658,8 +774,9 @@ class PemakaianController extends Controller
         $search    = $request->input('search');
         $tujuan    = $request->input('tujuan');
         $kategori  = $request->input('kategori');
-        $startDate = $request->input('start_date');
-        $endDate   = $request->input('end_date');
+        $status    = $request->input('status');
+        $startDate = $request->input('start_date') ?? $request->input('date_from');
+        $endDate   = $request->input('end_date') ?? $request->input('date_to');
         $gudangId  = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
 
         $user = Auth::user();
@@ -671,53 +788,15 @@ class PemakaianController extends Controller
             $effectiveGudang = ($user && $user->isSuperAdmin()) ? null : $allowedGudangIds;
         }
 
-        $query = DatPakaiDtl::with(['header.gudang', 'barang.jenisBarang', 'barang.satuanDasar'])
-            ->whereHas('header', function ($q) use ($effectiveGudang, $tujuan, $startDate, $endDate) {
-                $q->where('deleted_st', false);
-                if (is_array($effectiveGudang)) {
-                    $q->whereIn('gudang_id', $effectiveGudang);
-                } elseif ($effectiveGudang !== null) {
-                    $q->where('gudang_id', $effectiveGudang);
-                }
-                if (!empty($tujuan)) {
-                    $q->where('tujuan_pemakaian', $tujuan);
-                }
-                if (!empty($startDate)) {
-                    $q->whereDate('pakai_tgl', '>=', $startDate);
-                }
-                if (!empty($endDate)) {
-                    $q->whereDate('pakai_tgl', '<=', $endDate);
-                }
-            });
-
-        if (!empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('batch_no', 'ILIKE', "%{$search}%")
-                  ->orWhere('keterangan_txt', 'ILIKE', "%{$search}%")
-                  ->orWhereHas('barang', fn($bq) => $bq->where('barang_nm', 'ILIKE', "%{$search}%")->orWhere('barang_cd', 'ILIKE', "%{$search}%"));
-            });
-        }
-
-        $items = $query->orderBy('pakaidtl_id', 'desc')->get();
-
-        if ($items->isNotEmpty()) {
-            $gudangIds = $items->pluck('header.gudang_id')->filter()->unique()->toArray();
-            $barangIds = $items->pluck('barang_id')->filter()->unique()->toArray();
-
-            $totalStokMap = DatStokBatch::whereIn('gudang_id', $gudangIds)
-                ->whereIn('barang_id', $barangIds)
-                ->where('deleted_st', false)
-                ->selectRaw('gudang_id, barang_id, SUM(sisa_qty) as total_sisa')
-                ->groupBy('gudang_id', 'barang_id')
-                ->get()
-                ->keyBy(fn($r) => $r->gudang_id . '_' . $r->barang_id);
-
-            foreach ($items as $dtl) {
-                $gId = $dtl->header?->gudang_id;
-                $bId = $dtl->barang_id;
-                $dtl->sisa_gudang_qty = (float) ($totalStokMap->get($gId . '_' . $bId)?->total_sisa ?? 0);
-            }
-        }
+        $items = $this->pemakaianService->getBarangKeluarExportItems(
+            $search,
+            $effectiveGudang,
+            $tujuan,
+            $startDate,
+            $endDate,
+            $kategori,
+            $status
+        );
 
         $gudangNm = $gudangId ? MstGudang::find($gudangId)?->gudang_nm : null;
 
@@ -780,8 +859,10 @@ class PemakaianController extends Controller
     {
         $search    = $request->input('search');
         $tujuan    = $request->input('tujuan');
-        $startDate = $request->input('start_date');
-        $endDate   = $request->input('end_date');
+        $kategori  = $request->input('kategori');
+        $status    = $request->input('status');
+        $startDate = $request->input('start_date') ?? $request->input('date_from');
+        $endDate   = $request->input('end_date') ?? $request->input('date_to');
         $gudangId  = $request->input('gudang_id') ? (int) $request->input('gudang_id') : null;
 
         $user = Auth::user();
@@ -793,53 +874,15 @@ class PemakaianController extends Controller
             $effectiveGudang = ($user && $user->isSuperAdmin()) ? null : $allowedGudangIds;
         }
 
-        $query = DatPakaiDtl::with(['header.gudang', 'barang.jenisBarang', 'barang.satuanDasar'])
-            ->whereHas('header', function ($q) use ($effectiveGudang, $tujuan, $startDate, $endDate) {
-                $q->where('deleted_st', false);
-                if (is_array($effectiveGudang)) {
-                    $q->whereIn('gudang_id', $effectiveGudang);
-                } elseif ($effectiveGudang !== null) {
-                    $q->where('gudang_id', $effectiveGudang);
-                }
-                if (!empty($tujuan)) {
-                    $q->where('tujuan_pemakaian', $tujuan);
-                }
-                if (!empty($startDate)) {
-                    $q->whereDate('pakai_tgl', '>=', $startDate);
-                }
-                if (!empty($endDate)) {
-                    $q->whereDate('pakai_tgl', '<=', $endDate);
-                }
-            });
-
-        if (!empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('batch_no', 'ILIKE', "%{$search}%")
-                  ->orWhere('keterangan_txt', 'ILIKE', "%{$search}%")
-                  ->orWhereHas('barang', fn($bq) => $bq->where('barang_nm', 'ILIKE', "%{$search}%")->orWhere('barang_cd', 'ILIKE', "%{$search}%"));
-            });
-        }
-
-        $items = $query->orderBy('pakaidtl_id', 'desc')->get();
-
-        if ($items->isNotEmpty()) {
-            $gudangIds = $items->pluck('header.gudang_id')->filter()->unique()->toArray();
-            $barangIds = $items->pluck('barang_id')->filter()->unique()->toArray();
-
-            $totalStokMap = DatStokBatch::whereIn('gudang_id', $gudangIds)
-                ->whereIn('barang_id', $barangIds)
-                ->where('deleted_st', false)
-                ->selectRaw('gudang_id, barang_id, SUM(sisa_qty) as total_sisa')
-                ->groupBy('gudang_id', 'barang_id')
-                ->get()
-                ->keyBy(fn($r) => $r->gudang_id . '_' . $r->barang_id);
-
-            foreach ($items as $dtl) {
-                $gId = $dtl->header?->gudang_id;
-                $bId = $dtl->barang_id;
-                $dtl->sisa_gudang_qty = (float) ($totalStokMap->get($gId . '_' . $bId)?->total_sisa ?? 0);
-            }
-        }
+        $items = $this->pemakaianService->getBarangKeluarExportItems(
+            $search,
+            $effectiveGudang,
+            $tujuan,
+            $startDate,
+            $endDate,
+            $kategori,
+            $status
+        );
 
         $gudangNm  = $gudangId ? MstGudang::find($gudangId)?->gudang_nm : null;
         $printedBy = Auth::user()?->karyawan?->karyawan_nm ?? (Auth::user()?->nama_lengkap ?? 'Staff Gudang');
@@ -927,6 +970,7 @@ class PemakaianController extends Controller
 
         $query = DatPakaiHdr::query()
             ->with([
+                'creator:id,name',
                 'targetBarangJadi:barang_id,barang_nm,barang_cd',
                 'details.barang.satuanDasar',
             ])
@@ -959,20 +1003,25 @@ class PemakaianController extends Controller
             'exists'  => $matches->isNotEmpty(),
             'count'   => $matches->count(),
             'matches' => $matches->map(function (DatPakaiHdr $hdr) {
+                $targetFgLabel = $hdr->targetBarangJadi?->barang_nm;
+
                 return [
-                    'pakai_id'         => $hdr->pakai_id,
-                    'pakai_no'         => $hdr->pakai_no,
-                    'pakai_tgl'        => $hdr->pakai_tgl ? $hdr->pakai_tgl->format('d/m/Y') : '-',
-                    'shift_cd'         => $hdr->shift_cd ?: '-',
-                    'lokasi_pabrik'    => $hdr->lokasi_pabrik ?: '-',
-                    'tujuan_pemakaian' => $hdr->tujuan_pemakaian ?: '-',
-                    'target_barang_nm' => $hdr->targetBarangJadi?->barang_nm,
-                    'status_label'     => $hdr->status_label,
-                    'created_by'       => $hdr->created_by ?: '-',
-                    'created_at'       => $hdr->created_at ? $hdr->created_at->format('H:i') : '-',
-                    'show_url'         => route('gudang.pemakaian.show', $hdr->pakai_id),
-                    'total_items'      => $hdr->details->count(),
-                    'items'            => $hdr->details->take(4)->map(function ($d) {
+                    'pakai_id'              => $hdr->pakai_id,
+                    'pakai_no'              => $hdr->pakai_no,
+                    'pakai_tgl'             => $hdr->pakai_tgl ? $hdr->pakai_tgl->format('d/m/Y') : '-',
+                    'shift_cd'              => $hdr->shift_cd ?: '-',
+                    'lokasi_pabrik'         => $hdr->lokasi_pabrik ?: '-',
+                    'tujuan_pemakaian'      => $hdr->tujuan_pemakaian ?: '-',
+                    'target_barang_jadi_id' => $hdr->target_barang_jadi_id,
+                    'target_barang_nm'      => $targetFgLabel,
+                    'target_fg_label'       => $targetFgLabel,
+                    'status_label'          => $hdr->status_label,
+                    'created_by'            => $hdr->created_by ?: '-',
+                    'creator_name'          => $hdr->creator?->name ?? 'Sistem',
+                    'created_at'            => $hdr->created_at ? $hdr->created_at->format('H:i') : '-',
+                    'show_url'              => route('gudang.pemakaian.show', $hdr->pakai_id),
+                    'total_items'           => $hdr->details->count(),
+                    'items'                 => $hdr->details->take(4)->map(function ($d) {
                         return [
                             'barang_nm' => $d->barang?->barang_nm ?? '-',
                             'qty'       => (float) $d->qty_keluar,

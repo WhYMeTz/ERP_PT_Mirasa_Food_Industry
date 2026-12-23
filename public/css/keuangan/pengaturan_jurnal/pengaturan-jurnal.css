@@ -111,6 +111,11 @@
     transform: translateY(1px);
 }
 
+.header-action-btn:focus-visible {
+    outline: 2px solid var(--pj-slate-900);
+    outline-offset: 2px;
+}
+
 .header-action-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -126,12 +131,10 @@
     border-top: 1px solid var(--pj-border);
 }
 
-/* ==========================================================================
-   TABS SWITCHER - 5 TABS
-   ========================================================================== */
+/* Tabs Switcher: reflow across desktop, tablet, and phone without clipping */
 .settings-tabs {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
     margin-bottom: 1.25rem;
     background: var(--pj-surface-alt);
@@ -142,24 +145,14 @@
     box-sizing: border-box;
 }
 
-@media (max-width: 1180px) {
-    .settings-tabs {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 720px) {
-    .settings-tabs {
-        grid-template-columns: 1fr;
-    }
-}
-
 .tab-btn {
+    flex: 1 1 180px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.7rem 0.9rem;
+    padding: 0.65rem 0.9rem;
     font-size: 0.84rem;
     font-weight: 600;
     color: var(--pj-slate-600);
@@ -167,10 +160,25 @@
     border: 1px solid transparent;
     border-radius: 7px;
     cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: all 0.15s ease;
+    text-align: center;
+    line-height: 1.25;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+@media (max-width: 960px) {
+    .tab-btn {
+        flex: 1 1 calc(50% - 0.4rem);
+        justify-content: flex-start;
+        text-align: left;
+    }
+}
+
+@media (max-width: 640px) {
+    .tab-btn {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+        text-align: left;
+    }
 }
 
 .tab-btn svg {
@@ -180,6 +188,11 @@
 .tab-btn:hover {
     color: var(--pj-slate-900);
     background: rgba(255, 255, 255, 0.7);
+}
+
+.tab-btn:focus-visible {
+    outline: 2px solid var(--pj-slate-900);
+    outline-offset: 2px;
 }
 
 .tab-btn.active {
@@ -197,6 +210,19 @@
 .tab-content.active {
     display: block;
     animation: tabFadeIn 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tab-content.active {
+        animation: none;
+    }
+    .tab-btn,
+    .header-action-btn,
+    .quick-chip-btn,
+    .btn-pick-coa,
+    .preset-card-item {
+        transition: none;
+    }
 }
 
 @keyframes tabFadeIn {
@@ -559,6 +585,25 @@
     border-color: var(--pj-slate-900);
 }
 
+.btn-tax-link:focus-visible {
+    outline: 2px solid var(--pj-slate-900);
+    outline-offset: 2px;
+}
+
+.rule-coa-action .btn-tax-link {
+    width: 100%;
+    min-height: 40px;
+    justify-content: space-between;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    box-sizing: border-box;
+    line-height: 1.3;
+}
+
+.rule-coa-action .btn-tax-link svg {
+    flex-shrink: 0;
+}
+
 /* ==========================================================================
    RIGHT CARD: FORMAT KETERANGAN & VOUCHER SLIP
    ========================================================================== */
@@ -674,25 +719,42 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.35rem;
 }
 
 .quick-chip-btn {
     background: #ffffff;
     border: 1px solid var(--pj-border-strong);
     color: var(--pj-slate-700);
-    padding: 0.18rem 0.5rem;
-    font-size: 0.71rem;
+    padding: 0.3rem 0.6rem;
+    min-height: 32px;
+    font-size: 0.73rem;
     font-weight: 600;
     border-radius: 5px;
     cursor: pointer;
-    transition: all 0.12s ease;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .quick-chip-btn:hover {
     background: var(--pj-slate-900);
     border-color: var(--pj-slate-900);
     color: #ffffff;
+}
+
+.quick-chip-btn:focus-visible {
+    outline: 2px solid var(--pj-slate-900);
+    outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+    .quick-chips-group {
+        gap: 0.45rem;
+    }
+    .quick-chip-btn {
+        min-height: 44px;
+        padding: 0.45rem 0.75rem;
+        font-size: 0.78rem;
+    }
 }
 
 .template-text-field {

@@ -18,6 +18,7 @@ use App\Http\Controllers\MasterData\GudangController;
 use App\Http\Controllers\MasterData\JenisBarangController;
 use App\Http\Controllers\MasterData\JenisSupplierController;
 use App\Http\Controllers\MasterData\KaryawanController;
+use App\Http\Controllers\MasterData\KategoriPenerimaanController;
 use App\Http\Controllers\MasterData\KategoriPengeluaranController;
 use App\Http\Controllers\MasterData\LiniProduksiController;
 use App\Http\Controllers\MasterData\MesinController;
@@ -167,6 +168,12 @@ Route::middleware('auth')->group(function () {
     Route::resource('master-kategori-pengeluaran', KategoriPengeluaranController::class)
         ->names('master.kategori_pengeluaran');
 
+    // Master Kategori Kas Masuk / Penerimaan
+    Route::patch('master-kategori-penerimaan/{id}/toggle-status', [KategoriPenerimaanController::class, 'toggleStatus'])
+        ->name('master.kategori_penerimaan.toggle_status');
+    Route::resource('master-kategori-penerimaan', KategoriPenerimaanController::class)
+        ->names('master.kategori_penerimaan');
+
     // Master Standar Tarif Produksi & FOH Pabrik
     Route::get('master-tarif-produksi/api-rates', [TarifProduksiController::class, 'apiRates'])
         ->name('master.tarif_produksi.api-rates');
@@ -208,6 +215,8 @@ Route::middleware('auth')->group(function () {
     Route::get('master-customer/export', [CustomerImportExportController::class, 'export']);
     Route::get('master-customer/template', [CustomerImportExportController::class, 'template']);
     Route::post('master-customer/import', [CustomerImportExportController::class, 'import']);
+    Route::get('master-customer/{id}/preview-faktur', [CustomerController::class, 'previewFaktur'])->name('master.customer.preview-faktur');
+    Route::get('master-customer/{id}/preview-surat-jalan', [CustomerController::class, 'previewSuratJalan'])->name('master.customer.preview-surat-jalan');
     Route::resource('master-customer', CustomerController::class)->names('master.customer');
     
 
@@ -306,11 +315,25 @@ Route::middleware('auth')->group(function () {
         Route::get('po/approval-center/hpp/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'show'])
             ->name('po.approval_center.hpp_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/hpp/{id}/export-pdf', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'exportPdf'])
+            ->name('po.approval_center.hpp_export_pdf')
+            ->whereNumber('id');
         Route::get('po/approval-center/hpp/fg/{id}', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'showFg'])
             ->name('po.approval_center.hpp_fg_show')
             ->whereNumber('id');
+        Route::get('po/approval-center/hpp/fg/{id}/export-pdf', [\App\Http\Controllers\Gudang\ApprovalHppController::class, 'exportFgPdf'])
+            ->name('po.approval_center.hpp_fg_export_pdf')
+            ->whereNumber('id');
         Route::get('po/approval-center/laporan-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveIndex'])
             ->name('po.approval_center.laporan_penjualan');
+        Route::get('po/approval-center/retur-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturIndex'])
+            ->name('po.approval_center.retur_penjualan');
+        Route::get('po/approval-center/retur-penjualan/{id}', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturShow'])
+            ->name('po.approval_center.retur_penjualan_show')
+            ->whereNumber('id');
+        Route::post('po/approval-center/retur-penjualan/{id}/review', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'reviewRetur'])
+            ->name('po.approval_center.retur_penjualan_review')
+            ->whereNumber('id');
         // PO Penjualan (Sales Order): Verifikasi Khusus Eksekutif / Atasan
         Route::get('po/approval-center/so', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'index'])
             ->name('po.approval_center.so');
@@ -443,6 +466,9 @@ Route::middleware('auth')->group(function () {
         Route::post('kemasan-sirkular/{id}/void', [\App\Http\Controllers\Gudang\KemasanSirkularController::class, 'void'])
             ->name('kemasan-sirkular.void')
             ->middleware('role:terima_create,gudang');
+        Route::get('kemasan-sirkular/{id}/pdf', [\App\Http\Controllers\Gudang\KemasanSirkularController::class, 'exportPdf'])
+            ->name('kemasan-sirkular.pdf')
+            ->middleware('role:terima_view,gudang');
         Route::resource('kemasan-sirkular', \App\Http\Controllers\Gudang\KemasanSirkularController::class)
             ->except(['edit', 'update', 'destroy'])
             ->middleware('role:terima_view,gudang');
@@ -624,6 +650,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/hpp/store', [ProduksiController::class, 'storeHpp'])->name('hpp.store')->middleware('role:produksi_create');
         Route::get('/hpp/{id}', [ProduksiController::class, 'showHpp'])->name('hpp.show')->whereNumber('id');
         Route::get('/hpp/{id}/terpadu', [ProduksiController::class, 'showHppTerpadu'])->name('hpp.terpadu')->whereNumber('id');
+        Route::post('/hpp/{id}/restore-initial', [ProduksiController::class, 'restoreInitial'])->name('hpp.restore-initial')->middleware('role:produksi_create')->whereNumber('id');
 
         Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('role:produksi_create');
         Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('role:produksi_create');
@@ -644,6 +671,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/assign-batch', [ProduksiController::class, 'assignBatch'])->name('assign-batch')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/{id}/verifikasi-semua', [ProduksiController::class, 'verifikasiSemua'])->name('verifikasi-semua')->whereNumber('id');
         Route::post('/{id}/verifikasi-item/{outputId}', [ProduksiController::class, 'verifikasiItem'])->name('verifikasi-item')->whereNumber('id')->whereNumber('outputId');
+        Route::post('/{id}/koreksi-grade/{outputId}', [ProduksiController::class, 'koreksiGradeOutput'])->name('koreksi-grade')->whereNumber('id')->whereNumber('outputId');
         Route::get('/{id}/adjust', [ProduksiController::class, 'adjustPage'])->name('adjust')->middleware('role:produksi_create')->whereNumber('id');
         Route::post('/{id}/adjust-hpp', [ProduksiController::class, 'adjustHpp'])->name('adjust-hpp')->middleware('role:produksi_create')->whereNumber('id');
         Route::get('/{id}/cetak-stiker', [ProduksiController::class, 'cetakStiker'])->name('cetak-stiker')->whereNumber('id');
@@ -651,12 +679,15 @@ Route::middleware('auth')->group(function () {
 
         // Pengemasan Barang Jadi & HPP (Packaging)
         Route::get('/packaging/hpp/create', [PackagingController::class, 'createHpp'])->name('packaging.hpp.create')->middleware('role:produksi_create');
+        Route::get('/packaging/hpp/daily-data', [PackagingController::class, 'getDailyPackagingDataForHpp'])->name('packaging.hpp.daily-data');
         Route::get('/packaging/hpp/packaging-data/{id}', [PackagingController::class, 'getPackagingDataForHpp'])->name('packaging.hpp.packaging-data');
         Route::post('/packaging/hpp/store', [PackagingController::class, 'storeHpp'])->name('packaging.hpp.store')->middleware('role:produksi_create');
         Route::get('/packaging/ajax-bom-preview', [PackagingController::class, 'ajaxBomPreview'])->name('packaging.ajax-bom-preview');
         Route::get('/packaging/ajax-produksi-details', [PackagingController::class, 'ajaxProduksiDetails'])->name('packaging.ajax-produksi-details');
         Route::get('/packaging/ajax-pakai-details', [PackagingController::class, 'ajaxPakaiDetails'])->name('packaging.ajax-pakai-details');
         Route::get('/packaging', [PackagingController::class, 'index'])->name('packaging.index');
+        Route::get('/packaging/floor-stock/ledger', [PackagingController::class, 'floorStockLedger'])->name('packaging.floor-stock-ledger');
+        Route::post('/packaging/floor-stock/dispose', [PackagingController::class, 'disposeMaterialBuffer'])->name('packaging.floor-stock.dispose');
         Route::get('/packaging/export-excel', [PackagingController::class, 'exportExcel'])->name('packaging.export-excel');
         Route::get('/packaging/download-template', [PackagingController::class, 'downloadTemplate'])->name('packaging.download-template');
         Route::post('/packaging/import-excel', [PackagingController::class, 'importExcel'])->name('packaging.import-excel')->middleware('role:produksi_create');
@@ -814,14 +845,9 @@ Route::middleware('auth')->group(function () {
         Route::post('kas-keluar', [KasKeluarController::class, 'store'])->name('kas_keluar.store')->middleware('role:bayar_hutang_create');
         Route::get('kas-keluar/{id}', [KasKeluarController::class, 'show'])->name('kas_keluar.show')->middleware('role:bayar_hutang_view,bayar_hutang_create');
         Route::post('kas-keluar/{id}/void', [KasKeluarController::class, 'void'])->name('kas_keluar.void')->middleware('role:bayar_hutang_void');
-        Route::post('kas-keluar/{id}/verifikasi-jurnal', [VerifikasiJurnalController::class, 'verifikasiBkk'])->name('kas_keluar.verifikasi_jurnal')->middleware('role:jurnal_create,coa_manage');
 
-        // 2c. Verifikasi Jurnal Kas Keluar (BKK Operasional) & Kas Masuk (BKM) ke Jurnal Umum
+        // 2c. Verifikasi Jurnal Faktur Pembelian & Penjualan ke Jurnal Umum
         Route::get('verifikasi-jurnal', [VerifikasiJurnalController::class, 'index'])->name('verifikasi_jurnal.index')->middleware('role:jurnal_view,jurnal_create');
-        Route::post('verifikasi-jurnal/bkk/{id}', [VerifikasiJurnalController::class, 'verifikasiBkk'])->name('verifikasi_jurnal.bkk')->middleware('role:jurnal_create,coa_manage');
-        Route::post('verifikasi-jurnal/bkm/{id}', [VerifikasiJurnalController::class, 'verifikasiBkm'])->name('verifikasi_jurnal.bkm')->middleware('role:jurnal_create,coa_manage');
-        Route::post('verifikasi-jurnal/batch-proses', [VerifikasiJurnalController::class, 'batchProses'])->name('verifikasi_jurnal.batch_proses')->middleware('role:jurnal_create,coa_manage');
-        Route::post('verifikasi-jurnal/bkm/batch-proses', [VerifikasiJurnalController::class, 'batchProsesBkm'])->name('verifikasi_jurnal.batch_proses_bkm')->middleware('role:jurnal_create,coa_manage');
         Route::get('verifikasi-jurnal/faktur/{id}/preview', [VerifikasiJurnalController::class, 'previewFaktur'])->name('verifikasi_jurnal.faktur_preview')->middleware('role:jurnal_view,jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/faktur/{id}', [VerifikasiJurnalController::class, 'verifikasiFaktur'])->name('verifikasi_jurnal.faktur')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/faktur-batch', [VerifikasiJurnalController::class, 'verifikasiFakturBatch'])->name('verifikasi_jurnal.faktur.batch')->middleware('role:jurnal_create,coa_manage');

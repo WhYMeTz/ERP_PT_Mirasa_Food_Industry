@@ -23,16 +23,14 @@ class StorePemakaianRequest extends FormRequest
             'lokasi_pabrik'    => ['nullable', 'string', 'max:20'],
             'produksi_id'            => ['nullable', 'exists:dat_produksi_hdr,produksi_id'],
             'target_barang_jadi_id'  => [
-                Rule::requiredIf(function () {
-                    $t = strtoupper((string) $this->input('tujuan_pemakaian', ''));
-                    return str_contains($t, 'PACKAGING') || str_contains($t, 'PENGEMASAN') || str_contains($t, 'PACKING');
-                }),
+                Rule::requiredIf(fn () => \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName((string) $this->input('tujuan_pemakaian', ''))),
                 'nullable',
                 'exists:mst_barang,barang_id',
             ],
             'tujuan_pemakaian'       => ['required', 'string', 'max:150'],
-            'catatan_txt'      => ['nullable', 'string', 'max:1000'],
-            'items'            => ['required', 'array', 'min:1'],
+            'catatan_txt'            => ['nullable', 'string', 'max:1000'],
+            'fifo_override_reason'   => ['nullable', 'string', 'max:500'],
+            'items'                  => ['required', 'array', 'min:1'],
             'items.*.barang_id'=> ['required', 'exists:mst_barang,barang_id'],
             'items.*.batch_no' => ['required', 'string', 'max:100'],
             'items.*.grade_cd' => ['nullable', 'string', 'max:20'],

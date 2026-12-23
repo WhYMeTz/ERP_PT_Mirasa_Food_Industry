@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-restore-initial.css') }}?v={{ filemtime(public_path('css/produksi/produksi-restore-initial.css')) }}">
 @endpush
 
 @section('content')
@@ -25,46 +26,68 @@
         </div>
     </div>
 
-    {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
-    <div class="show-header no-print">
-        <div>
-            <a href="{{ route('produksi.rekap', ['tahun' => Carbon\Carbon::parse($produksi->produksi_tgl)->year, 'bulan' => Carbon\Carbon::parse($produksi->produksi_tgl)->month]) }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Buku Rekap Bulanan</span>
+    @php
+        $rekapHppBackUrl = route('produksi.rekap', [
+            'tahun' => Carbon\Carbon::parse($produksi->produksi_tgl)->year,
+            'bulan' => Carbon\Carbon::parse($produksi->produksi_tgl)->month,
+        ]);
+    @endphp
+
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.rekap') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ $rekapHppBackUrl }}">Buku Rekapitulasi HPP</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">{{ $produksi->produksi_no }}</span>
+    </nav>
+
+    {{-- 2. BARIS HEADER NAVIGASI & AKSI (NO-PRINT) --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ $rekapHppBackUrl }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Buku Rekap Bulanan"
+               title="Kembali ke Buku Rekap Bulanan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $produksi->produksi_no }}</h1>
+
+            <h1>{{ $produksi->produksi_no }}</h1>
+
+            <div class="prd-header-pills">
                 @if($produksi->jurnal_id && $produksi->jurnal)
-                    <a href="{{ route('keuangan.jurnal.index', ['search' => $produksi->jurnal->jurnal_no]) }}" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;" title="Lihat detail Jurnal Umum Akuntansi">
-                        <span>Jurnal: {{ $produksi->jurnal->jurnal_no }}</span>
+                    <a href="{{ route('keuangan.jurnal.index', ['search' => $produksi->jurnal->jurnal_no]) }}" class="prd-pill prd-pill-emerald" style="text-decoration: none;" title="Lihat detail Jurnal Umum Akuntansi">
+                        Jurnal: {{ $produksi->jurnal->jurnal_no }}
                     </a>
                 @elseif($produksi->is_hpp_final)
-                    <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.04em;">HPP FINAL</span>
+                    <span class="prd-pill prd-pill-emerald">HPP FINAL</span>
                 @else
-                    <span style="background: #fefce8; border: 1px solid #fde047; color: #a16207; font-size: 0.725rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.04em;">DRAFT ESTIMASI</span>
+                    <span class="prd-pill prd-pill-amber">DRAFT ESTIMASI</span>
                 @endif
             </div>
         </div>
 
         <div class="show-actions">
             @if(!$produksi->is_hpp_final)
-                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $produksi->produksi_id]) }}" class="btn-print-doc" style="background: #0f172a; color: #fff; text-decoration: none; border-color: #0f172a; font-weight: 600;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <a href="{{ route('produksi.hpp.create', ['produksi_id' => $produksi->produksi_id]) }}" class="prd-btn-outline" style="background: #0f172a; color: #fff; border-color: #0f172a;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span>Kalkulasi HPP</span>
                 </a>
             @endif
             @if(Auth::user()?->canCreateProduksi() && (in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']) || empty($produksi->batch_wip_no)))
-                <button type="button" onclick="openModalAssignBatch()" class="btn-print-doc" style="background: #0f172a; color: #fff; text-decoration: none; border-color: #0f172a; font-weight: 600;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                <button type="button" onclick="openModalAssignBatch()" class="prd-btn-outline" style="background: #0f172a; color: #fff; border-color: #0f172a;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                     <span>Beri Nomor Batch</span>
                 </button>
             @endif
-            <a href="{{ route('produksi.hpp.terpadu', $produksi->produksi_id) }}" class="btn-print-doc" style="text-decoration: none;" title="Lihat alur HPP terpadu dari bahan baku hingga barang jadi (FG)">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <a href="{{ route('produksi.hpp.terpadu', $produksi->produksi_id) }}" class="prd-btn-outline" title="Lihat alur HPP terpadu dari bahan baku hingga barang jadi (FG)">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Rincian HPP Terpadu</span>
             </a>
-            <button type="button" onclick="window.print()" class="btn-print-doc">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <button type="button" onclick="window.print()" class="prd-btn-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Lembar HPP</span>
             </button>
         </div>
@@ -178,7 +201,13 @@
                             }
                         }
                     @endphp
-                    <a href="{{ route('produksi.hpp.show', $pItem->produksi_id) }}" 
+                    @php
+                        $pItemFinal = (bool) $pItem->is_hpp_final;
+                        $cardHref = $pItemFinal
+                            ? route('produksi.hpp.show', $pItem->produksi_id)
+                            : route('produksi.hpp.create', ['produksi_id' => $pItem->produksi_id]);
+                    @endphp
+                    <a href="{{ $cardHref }}" 
                        class="line-split-tab-card {{ $isActive ? 'active' : '' }} {{ $isIfmTab ? 'tab-lini-ifm' : 'tab-lini-manual' }}">
                         <div class="tab-card-top">
                             <div class="tab-card-title-group">
@@ -187,6 +216,8 @@
                             </div>
                             @if($isActive)
                                 <span class="tab-card-active-pill">Sedang Ditampilkan</span>
+                            @elseif(!$pItemFinal)
+                                <span class="tab-card-switch-hint" style="color: #92400e;">Hitung HPP &rarr;</span>
                             @else
                                 <span class="tab-card-switch-hint">Beralih ke Lini Ini &rarr;</span>
                             @endif
@@ -197,9 +228,10 @@
                             <span class="meta-qty">{{ number_format($pItem->total_wip_qty, 0, ',', '.') }} kg WIP</span>
                             <span class="meta-sep">&bull;</span>
                             <span class="meta-hpp">
-                                HPP Rp {{ number_format($pItem->hpp_per_kg, 0, ',', '.') }}/kg
-                                @if(!$pItem->is_hpp_final)
-                                    <span style="font-size: 0.72rem; color: #b45309; font-weight: 600;">(Estimasi)</span>
+                                @if($pItemFinal)
+                                    HPP Rp {{ number_format($pItem->hpp_per_kg, 0, ',', '.') }}/kg
+                                @else
+                                    <span style="font-size: 0.72rem; color: #b45309; font-weight: 700;">Belum Dihitung HPP</span>
                                 @endif
                             </span>
                         </div>
@@ -678,8 +710,8 @@
                             <td style="padding: 0.75rem 1rem; text-align: center; color: #475569; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 100.0%
                             </td>
-                            <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.92rem; font-family: monospace; white-space: nowrap; font-variant-numeric: tabular-nums;">
-                                Rp {{ number_format($produksi->hpp_per_kg, 2, ',', '.') }}
+                            <td style="padding: 0.75rem 1rem; text-align: right; color: #94a3b8; font-size: 0.92rem; white-space: nowrap;">
+                                -
                             </td>
                             <td style="padding: 0.75rem 1rem; text-align: right; color: #0f172a; font-size: 0.95rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                 Rp {{ $fmtRpExact($sumOutputNilai > 0 ? $sumOutputNilai : (float) $produksi->total_biaya_produksi) }}
@@ -1087,9 +1119,45 @@
                         </span>
                     @endif
                 </div>
-                <span style="font-size: 0.775rem; color: #64748b; font-weight: 500;">
-                    Catatan audit revisi nilai kalkulasi biaya produksi harian
-                </span>
+                <div class="audit-pane-header-actions">
+                    <span class="audit-pane-header-hint">
+                        Catatan audit revisi nilai kalkulasi biaya produksi harian
+                    </span>
+                    @if($visibleAdjCount > 0 && Auth::user()?->canCreateProduksi())
+                        @php
+                            $canRestoreHpp = !empty($restoreInitialInfo['can_restore']);
+                            $restoreEntCd = \App\Models\MasterData\MstGudang::resolveRecordFilterCode($produksi->lokasi_pabrik, $produksi->gudang);
+                            $restoreMetaStr = implode(' • ', array_filter([
+                                $restoreEntCd,
+                                $produksi->produksi_tgl ? Carbon\Carbon::parse($produksi->produksi_tgl)->format('d/m/Y') : '',
+                                $produksi->shift_cd ? 'Shift ' . $produksi->shift_cd : '',
+                            ]));
+                            $restoreCurrBiaya = 'Rp ' . number_format((float) ($restoreInitialInfo['current_total_biaya'] ?? $produksi->total_biaya_produksi), 0, ',', '.');
+                            $restoreBaseBiaya = 'Rp ' . number_format((float) ($restoreInitialInfo['baseline_total_biaya'] ?? 0), 0, ',', '.');
+                            $restoreCurrHpp = 'Rp ' . number_format((float) ($restoreInitialInfo['current_hpp_per_kg'] ?? $produksi->hpp_per_kg), 2, ',', '.');
+                            $restoreBaseHpp = 'Rp ' . number_format((float) ($restoreInitialInfo['baseline_hpp_per_kg'] ?? 0), 2, ',', '.');
+                        @endphp
+                        @if($canRestoreHpp)
+                            <button type="button"
+                                    class="btn-audit-restore no-print"
+                                    data-restore-initial-trigger
+                                    data-restore-url="{{ route('produksi.hpp.restore-initial', $produksi->produksi_id) }}"
+                                    data-spk-no="{{ $produksi->produksi_no }}"
+                                    data-spk-meta="{{ $restoreMetaStr }}"
+                                    data-current-biaya="{{ $restoreCurrBiaya }}"
+                                    data-baseline-biaya="{{ $restoreBaseBiaya }}"
+                                    data-current-hpp="{{ $restoreCurrHpp }}"
+                                    data-baseline-hpp="{{ $restoreBaseHpp }}"
+                                    data-return-tab="audit"
+                                    title="Kembalikan komponen biaya, HPP WIP, Stok Batch, dan Jurnal Umum ke data awal">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                <span>Kembalikan ke Data Awal</span>
+                            </button>
+                        @else
+                            <span class="badge-restore-initial-done no-print">Kondisi Sesuai Data Awal</span>
+                        @endif
+                    @endif
+                </div>
             </div>
 
             <div style="overflow-x: auto;">
@@ -1285,6 +1353,9 @@
 </div>
 
 @include('produksi.partials.modal-assign-batch')
+@if(Auth::user()?->canCreateProduksi())
+    @include('produksi.partials.modal-restore-initial')
+@endif
 @endsection
 
 @push('scripts')
@@ -1297,5 +1368,8 @@
         };
     </script>
     <script src="{{ asset('js/produksi/produksi-show.js') }}?v={{ filemtime(public_path('js/produksi/produksi-show.js')) }}"></script>
+    @if(Auth::user()?->canCreateProduksi())
+        <script src="{{ asset('js/produksi/produksi-restore-initial.js') }}?v={{ filemtime(public_path('js/produksi/produksi-restore-initial.js')) }}"></script>
+    @endif
 @endpush
 

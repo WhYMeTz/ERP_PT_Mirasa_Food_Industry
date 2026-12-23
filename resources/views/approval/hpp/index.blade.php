@@ -934,7 +934,16 @@
     <div class="macos-content-section">
         <div class="your-file-toolbar" style="margin-bottom: 0.85rem;">
             <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Rekapitulasi HPP Terpadu</div>
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Rekapitulasi HPP Terpadu</div>
+                    @if (($reworkCount ?? 0) > 0)
+                        <a href="{{ route('gudang.po.approval_center.hasil_produksi', ['pabrik' => $pabrik, 'tab' => 'rework']) }}"
+                           style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; text-decoration: none;"
+                           title="Lihat aktivitas sortir ulang KW 2 terpisah dari HPP masak dapur">
+                            {{ $reworkCount }} Dok Sortir Ulang (KW 2) &rarr;
+                        </a>
+                    @endif
+                </div>
             </div>
 
             <form method="GET" action="{{ route('gudang.po.approval_center.hpp') }}" class="file-toolbar-right-actions" style="margin: 0;">
@@ -1005,6 +1014,13 @@
                             <td class="num-col">
                                 <div style="font-weight: 700; color: #0f172a;">{{ number_format($row['total_wip_qty'], 2, ',', '.') }} Kg</div>
                                 <div style="font-size: 0.7rem; color: #94a3b8;">Rendemen {{ number_format($rVal, 2, ',', '.') }}%</div>
+                                @if (($row['kw2_kg'] ?? 0) > 0)
+                                    <div style="margin-top: 2px;">
+                                        <span style="display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.67rem; font-weight: 700; background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">
+                                            KW 2: {{ number_format($row['kw2_kg'], 2, ',', '.') }} Kg
+                                        </span>
+                                    </div>
+                                @endif
                             </td>
                             <td class="num-col">
                                 @if($row['is_hpp_final'])

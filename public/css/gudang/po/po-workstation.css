@@ -867,7 +867,7 @@ body, .po-workstation-wrapper, .po-toolbar-card, .po-workstation-table, .excel-g
 }
 
 .mcpm-header {
-    background: #f8fafc;
+    background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     padding: 1.1rem 1.35rem;
     display: flex;
@@ -887,7 +887,7 @@ body, .po-workstation-wrapper, .po-toolbar-card, .po-workstation-table, .excel-g
     width: 38px;
     height: 38px;
     border-radius: 10px;
-    background: #ffffff;
+    background: #f8fafc;
     border: 1px solid #e2e8f0;
     display: flex;
     align-items: center;
@@ -1259,4 +1259,92 @@ body, .po-workstation-wrapper, .po-toolbar-card, .po-workstation-table, .excel-g
     text-align: center;
     font-size: 0.785rem;
     color: #64748b;
+}
+
+/* =========================================================================
+ * INLINE HELPER NOMOR PO (MONOKROMATIK BERSIH)
+ * ========================================================================= */
+.po-no-help-text {
+    display: block;
+    font-size: 0.725rem;
+    color: #475569;
+    margin-top: 4px;
+    line-height: 1.35;
+    text-align: left;
+    word-break: break-word;
+}
+
+.po-no-help-row {
+    margin-top: 4px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.725rem;
+    color: #475569;
+    line-height: 1.3;
+}
+
+.po-no-help-row--error {
+    color: #dc2626;
+}
+
+.po-no-help-icon {
+    width: 13px;
+    height: 13px;
+    color: #64748b;
+    flex-shrink: 0;
+}
+
+.po-no-help-row--error .po-no-help-icon {
+    color: #dc2626;
+}
+
+.po-no-help-label {
+    font-weight: 500;
+    color: #475569;
+}
+
+.po-no-help-row--error .po-no-help-label {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.po-no-help-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.po-no-help-muted {
+    color: #64748b;
+    font-weight: 400;
+}
+
+.po-no-help-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 0.675rem;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.po-no-help-btn:hover {
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+.po-no-help-btn svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
 }

@@ -136,19 +136,17 @@
                     {{-- 5. Gudang Asal Pengambilan Bahan Kemasan --}}
                     <div class="form-group" style="margin-bottom: 0;">
                         <label class="form-label" for="gudang_asal_id">Gudang Asal Bahan Kemasan <span class="req">*</span></label>
-                        <select id="gudang_asal_id" name="gudang_asal_id" required class="form-control" onchange="onGudangAsalChange()">
+                        <select id="gudang_asal_id" name="gudang_asal_id" required class="form-control" onchange="window.__gudangAsalManual=true; onGudangAsalChange()">
                             <option value="">-- Pilih Gudang Asal Kemasan --</option>
                             @foreach($gudangList as $g)
                                 @php
-                                    $isDefaultAsal = (
-                                        str_contains(strtoupper($g->gudang_nm), 'KEMASAN') ||
-                                        str_contains(strtoupper($g->gudang_cd), 'BB') ||
-                                        $g->tipe_gudang_cd === 'BB'
-                                    );
-                                    $isSelectedAsal = old('gudang_asal_id') ? (old('gudang_asal_id') == $g->gudang_id) : $isDefaultAsal;
+                                    $gEntCd = \App\Models\MasterData\MstGudang::resolveEntityFilterCode($g);
+                                    $isSelectedAsal = old('gudang_asal_id')
+                                        ? ((string) old('gudang_asal_id') === (string) $g->gudang_id)
+                                        : ((string) ($defaultGudangId ?? '') === (string) $g->gudang_id);
                                 @endphp
-                                <option value="{{ $g->gudang_id }}" {{ $isSelectedAsal ? 'selected' : '' }}>
-                                    {{ $g->gudang_nm }} ({{ $g->tipe_gudang_cd ?? 'Gudang' }})
+                                <option value="{{ $g->gudang_id }}" data-entity-cd="{{ $gEntCd }}" {{ $isSelectedAsal ? 'selected' : '' }}>
+                                    {{ $g->gudang_nm }} ({{ $gEntCd }})
                                 </option>
                             @endforeach
                         </select>
@@ -158,15 +156,17 @@
                     {{-- 6. Gudang Tujuan Simpan FG --}}
                     <div class="form-group" style="margin-bottom: 0;">
                         <label class="form-label" for="gudang_id">Gudang Tujuan Simpan FG <span class="req">*</span></label>
-                        <select id="gudang_id" name="gudang_id" required class="form-control">
+                        <select id="gudang_id" name="gudang_id" required class="form-control" onchange="onGudangTujuanChange()">
                             <option value="">-- Pilih Lokasi Gudang FG --</option>
                             @foreach($gudangList as $g)
                                 @php
-                                    $isDefaultFg = ($g->gudang_cd === 'GDG-FG' || $g->tipe_gudang_cd === 'FG');
-                                    $isSelected = old('gudang_id') ? (old('gudang_id') == $g->gudang_id) : $isDefaultFg;
+                                    $gEntCd = \App\Models\MasterData\MstGudang::resolveEntityFilterCode($g);
+                                    $isSelected = old('gudang_id')
+                                        ? ((string) old('gudang_id') === (string) $g->gudang_id)
+                                        : ((string) ($defaultGudangId ?? '') === (string) $g->gudang_id);
                                 @endphp
-                                <option value="{{ $g->gudang_id }}" {{ $isSelected ? 'selected' : '' }}>
-                                    {{ $g->gudang_nm }} ({{ $g->tipe_gudang_cd ?? 'Gudang' }})
+                                <option value="{{ $g->gudang_id }}" data-entity-cd="{{ $gEntCd }}" {{ $isSelected ? 'selected' : '' }}>
+                                    {{ $g->gudang_nm }} ({{ $gEntCd }})
                                 </option>
                             @endforeach
                         </select>
@@ -185,7 +185,7 @@
                             Referensi BPPB Lini Packaging (Gudang)
                         </label>
                         <span style="font-size: 0.72rem; color: #64748b;">
-                            1 BPPB Lini Packaging boleh dipakai beberapa produk FG &bull; Roll/Lakban/Bumbu bersisa bersifat <em>Floor Stock</em>
+                            1 BPPB Lini Packaging boleh dipakai beberapa produk FG &bull; Roll/Lakban/Bumbu bersisa otomatis tercatat sebagai <em>Sisa Bahan Ruang Kemas</em>
                         </span>
                     </div>
                     <input type="hidden" name="pakai_id" id="packaging_pakai_id" value="{{ old('pakai_id') }}">
@@ -230,7 +230,7 @@
                             <select id="barang_jadi_id" name="barang_jadi_id" class="form-control" required style="font-weight: 600;" onchange="onTargetProductChange(this)">
                                 <option value="">-- Pilih Produk Jadi (FG) --</option>
                                 @foreach ($barangJadiList as $b)
-                                    <option value="{{ $b->barang_id }}" data-nama="{{ $b->barang_nm }}" {{ (old('barang_jadi_id', $selectedLaporan?->barang_jadi_id) == $b->barang_id) ? 'selected' : '' }}>
+                                    <option value="{{ $b->barang_id }}" data-nama="{{ $b->barang_nm }}" data-konversi="{{ (float) ($b->konversi_qty ?? 0) }}" {{ (old('barang_jadi_id', $selectedLaporan?->barang_jadi_id) == $b->barang_id) ? 'selected' : '' }}>
                                         {{ $b->barang_nm }} ({{ $b->barang_cd }})
                                     </option>
                                 @endforeach
@@ -277,7 +277,7 @@
                                 </div>
                                 <div class="isi-karton-tag" style="margin-top: 0.35rem;">
                                     <span>Isi:</span>
-                                    <input type="number" step="1" min="1" id="isi_per_karton_pcs" name="isi_per_karton_pcs" value="{{ old('isi_per_karton_pcs', 20) }}" style="width: 44px; font-size: 0.75rem; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-weight: 700; background: #ffffff;" title="Isi bungkus (pcs) per karton/dus">
+                                    <input type="number" step="1" min="1" id="isi_per_karton_pcs" name="isi_per_karton_pcs" value="{{ old('isi_per_karton_pcs', '') }}" placeholder="-" style="width: 44px; font-size: 0.75rem; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: center; font-weight: 700; background: #ffffff;" title="Isi bungkus (pcs) per karton/dus">
                                     <span id="lblSatuanIsi">Pcs / Karton</span>
                                 </div>
                             </div>
@@ -530,7 +530,10 @@
                                 <th style="min-width: 220px;">Nama Barang / Material Kemasan</th>
                                 <th style="width: 175px; text-align: center;">Sisa di Gudang</th>
                                 <th style="min-width: 215px; width: 225px;">Kuantitas Terpakai</th>
-                                <th style="width: 130px;">Rusak / Afkir</th>
+                                <th style="width: 145px;">
+                                    Rusak / Afkir
+                                    <div style="font-size: 0.62rem; font-weight: 500; color: #64748b; text-transform: none; margin-top: 1px;">Ikut potong stok &amp; HPP</div>
+                                </th>
                                 <th style="width: 240px;">Keterangan &amp; Kontrol Cepat</th>
                                 <th style="width: 45px; text-align: center;">Aksi</th>
                             </tr>
@@ -607,11 +610,11 @@
                             <tr>
                                 <td style="text-align: center; color: #94a3b8; font-weight: 700;">2</td>
                                 <td>
-                                    <span class="cat-badge-web cat-karton-web">Dus Puteran</span>
+                                    <span class="cat-badge-web cat-karton-web">Dus Bekas</span>
                                 </td>
                                 <td>
                                     <div style="font-weight: 600; color: #065f46; font-size: 0.85rem;">
-                                        Karton Polos IFM (Puteran)
+                                        {{ $kartonPuteran?->barang_nm ?? 'KARTON POLOS IFM (BEKAS)' }}
                                     </div>
                                     <div id="info_batch_puteran" class="batch-stock-card {{ $stokKartonPuteran > 0 ? 'stock-available' : 'stock-empty' }}">
                                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -651,8 +654,8 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <button type="button" class="btn-fifo-sm" onclick="autoAllocateKartonFifo()" title="Gunakan stok Puteran dulu sampai habis (FIFO)">
-                                        <span>Gunakan Puteran Dulu (FIFO)</span>
+                                    <button type="button" class="btn-fifo-sm" onclick="autoAllocateKartonFifo()" title="Gunakan stok Dus Bekas dulu sampai habis (FIFO)">
+                                        <span>Gunakan Dus Bekas Dulu (FIFO)</span>
                                     </button>
                                 </td>
                                 <td style="text-align: center; color: #cbd5e1;">&bull;</td>
@@ -713,8 +716,11 @@
                                         </select>
                                     </div>
                                 </td>
-                                <td style="color: #94a3b8; font-size: 0.75rem; text-align: center;">
-                                    -
+                                <td>
+                                    <div class="input-group-web">
+                                        <input type="number" step="any" min="0" id="karton_baru_rusak_lembar" name="karton_baru_rusak_lembar" class="form-control" placeholder="0" value="{{ old('karton_baru_rusak_lembar', 0) }}" style="border-color: #fca5a5;">
+                                        <span class="input-group-addon" style="color: #dc2626; font-size: 0.75rem; padding: 0 0.4rem;">Lbr</span>
+                                    </div>
                                 </td>
                                 <td>
                                     <span style="font-size: 0.75rem; color: #64748b;">
@@ -878,8 +884,11 @@
                                         </select>
                                     </div>
                                 </td>
-                                <td style="color: #94a3b8; font-size: 0.75rem; text-align: center;">
-                                    -
+                                <td>
+                                    <div class="input-group-web">
+                                        <input type="number" step="any" min="0" id="expired_rusak_qty" name="expired_rusak_qty" class="form-control" placeholder="0" value="{{ old('expired_rusak_qty', 0) }}" style="border-color: #fca5a5;">
+                                        <span class="input-group-addon" style="color: #dc2626; font-size: 0.75rem; padding: 0 0.4rem;">Lbr</span>
+                                    </div>
                                 </td>
                                 <td>
                                     <span style="font-size: 0.75rem; color: #64748b;">Label stiker / cetak tanggal kedaluwarsa.</span>
@@ -976,6 +985,8 @@
                     batch: @json($batchStr),
                     barang_nm: @json($barangNm),
                     prod_no: @json($prodNo),
+                    entity_cd: @json($wip->entity_cd ?? 'MFI'),
+                    gudang_id: {{ $wip->target_gudang_id ?? 'null' }},
                     qty: {{ $qtyKg }},
                     hpp: {{ $hppKg }},
                     is_berbumbu: {{ $isBerbumbu ? 1 : 0 }},
@@ -1009,15 +1020,17 @@
             if (opt && opt.value) {
                 const b = opt.getAttribute('data-batch') || '-';
                 const s = opt.getAttribute('data-stok') || '0';
-                const rawQty = opt.getAttribute('data-raw-stok') || s;
+                const rawAttr = opt.getAttribute('data-raw-stok');
                 const satuan = opt.getAttribute('data-satuan-nm') || '';
                 const gudangNm = opt.getAttribute('data-gudang-nm') || '';
 
                 if (txtB) txtB.textContent = b;
                 if (txtS) txtS.textContent = s;
 
-                // Cek ketersediaan stok numerik
-                const numericStok = parseFloat(String(rawQty).replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+                // Cek ketersediaan stok numerik (prioritaskan data-raw-stok numerik murni; fallback format ID)
+                const numericStok = (rawAttr !== null && rawAttr !== '')
+                    ? (Number(rawAttr) || 0)
+                    : (parseFloat(String(s).replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')) || 0);
                 const formattedStok = numericStok.toLocaleString('id-ID');
 
                 if (box) {
@@ -1227,6 +1240,52 @@
         }
         window.onGudangAsalChange = onGudangAsalChange;
         window.syncGudangAsalDisplay = onGudangAsalChange;
+
+        function onGudangTujuanChange() {
+            const gdgSel = document.getElementById('gudang_id');
+            const asalSel = document.getElementById('gudang_asal_id');
+            if (gdgSel && asalSel && !window.__gudangAsalManual && gdgSel.value) {
+                if (Array.from(asalSel.options).some(o => String(o.value) === String(gdgSel.value))) {
+                    asalSel.value = gdgSel.value;
+                    onGudangAsalChange();
+                }
+            }
+            if (typeof matchPackagingBppb === 'function') {
+                matchPackagingBppb();
+            }
+            const fgEl = document.getElementById('barang_jadi_id');
+            if (fgEl && fgEl.value && typeof window.checkBufferStatus === 'function') {
+                window.checkBufferStatus(fgEl.value);
+            }
+        }
+        window.onGudangTujuanChange = onGudangTujuanChange;
+
+        function syncGudangFromSpk(targetGudangId, entityCd) {
+            if (!targetGudangId) return;
+            const gdgSel = document.getElementById('gudang_id');
+            const asalSel = document.getElementById('gudang_asal_id');
+            const targetStr = String(targetGudangId);
+
+            if (gdgSel && Array.from(gdgSel.options).some(o => String(o.value) === targetStr) && String(gdgSel.value) !== targetStr) {
+                gdgSel.value = targetStr;
+                gdgSel.style.transition = 'border-color 0.25s, box-shadow 0.25s';
+                gdgSel.style.borderColor = '#0284c7';
+                gdgSel.style.boxShadow = '0 0 0 3px rgba(2, 132, 199, 0.2)';
+                setTimeout(() => { gdgSel.style.borderColor = ''; gdgSel.style.boxShadow = ''; }, 1400);
+            }
+            if (asalSel && !window.__gudangAsalManual && Array.from(asalSel.options).some(o => String(o.value) === targetStr) && String(asalSel.value) !== targetStr) {
+                asalSel.value = targetStr;
+                onGudangAsalChange();
+            }
+            if (typeof matchPackagingBppb === 'function') {
+                matchPackagingBppb();
+            }
+            const fgEl = document.getElementById('barang_jadi_id');
+            if (fgEl && fgEl.value && typeof window.checkBufferStatus === 'function') {
+                window.checkBufferStatus(fgEl.value);
+            }
+        }
+        window.syncGudangFromSpk = syncGudangFromSpk;
 
         // Shortcut Halus dari Card 3 untuk Mengarahkan Fokus ke Pilihan Gudang Asal di Card 1
         function focusGudangAsal() {
@@ -1582,9 +1641,12 @@
                     ? (parseInt(defaultOutputId) === parseInt(w.output_id) ? 'selected' : '')
                     : (idx === 0 ? 'selected' : '');
                 const fifoPrefix = w.is_fifo ? '⭐ [FIFO Prioritas] ' : '';
+                const entPrefix = w.entity_cd ? `[${w.entity_cd}] ` : '';
                 html += `<option value="${w.output_id}" 
                             data-produksi-id="${w.produksi_id}" 
                             data-barang-id="${w.barang_id}" 
+                            data-entity-cd="${w.entity_cd || ''}" 
+                            data-gudang-id="${w.gudang_id || ''}" 
                             data-batch="${w.batch}" 
                             data-barang-nama="${w.barang_nm}" 
                             data-qty="${w.qty}" 
@@ -1595,7 +1657,7 @@
                             data-oldest-batch="${w.oldest_batch}" 
                             data-oldest-qty="${w.oldest_qty}" 
                             ${isSelected}>
-                            ${fifoPrefix}Batch: ${w.batch} • [${w.prod_no}] (Sisa: ${w.qty.toLocaleString('id-ID')} Kg)
+                            ${fifoPrefix}${entPrefix}Batch: ${w.batch} • [${w.prod_no}] (Sisa: ${w.qty.toLocaleString('id-ID')} Kg)
                         </option>`;
             });
             batchSel.innerHTML = html;
@@ -1646,7 +1708,7 @@
                 if (prodIdInp) prodIdInp.value = prodId;
                 if (batchNoInp) batchNoInp.value = batch;
 
-                // Jika row 0, sinkronkan juga hidden utama untuk backwards compatibility
+                // Jika row 0, sinkronkan juga hidden utama & lokasi gudang dari SPK produksi asal
                 if (rowId === 'wip_row_0') {
                     const hProd = document.getElementById('hidden_produksi_id');
                     const hWip = document.getElementById('hidden_wip_barang_id');
@@ -1654,6 +1716,10 @@
                     if (hProd) hProd.value = prodId;
                     if (hWip) hWip.value = barangId;
                     if (hBatch) hBatch.value = batch;
+
+                    if (opt.dataset.gudangId && typeof window.syncGudangFromSpk === 'function') {
+                        window.syncGudangFromSpk(opt.dataset.gudangId, opt.dataset.entityCd || '');
+                    }
                 }
 
                 // Tampilkan sisa di gudang
@@ -1818,7 +1884,11 @@
                         </select>
                     </div>
                 </td>
-                <td style="text-align: center; color: #94a3b8; font-size: 0.75rem;">-</td>
+                <td>
+                    <div class="input-group-web">
+                        <input type="number" step="any" min="0" name="kemasan_tambahan[${kemasanTambahanIndex}][qty_rusak]" class="form-control" placeholder="0" style="border-color: #fca5a5;">
+                    </div>
+                </td>
                 <td>
                     <span style="font-size: 0.725rem; color: #64748b;">Kemasan tambahan / penolong.</span>
                 </td>
@@ -1982,7 +2052,8 @@
             }
 
             try {
-                const url = `{{ route('produksi.packaging.ajax-match-bppb') }}?tanggal=${encodeURIComponent(tgl)}&shift=${encodeURIComponent(shift)}&barang_jadi_id=${encodeURIComponent(fgId)}`;
+                const gudangId = document.getElementById('gudang_id')?.value || '';
+                const url = `{{ route('produksi.packaging.ajax-match-bppb') }}?tanggal=${encodeURIComponent(tgl)}&shift=${encodeURIComponent(shift)}&barang_jadi_id=${encodeURIComponent(fgId)}&gudang_id=${encodeURIComponent(gudangId)}`;
                 const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 const json = await res.json();
                 const list = Array.isArray(json.matched) ? json.matched : [];
@@ -1992,7 +2063,7 @@
                     card.style.background = '#fffbeb';
                     card.style.borderColor = '#fde68a';
                     card.style.color = '#92400e';
-                    card.innerHTML = `Belum ada BPPB Lini Packaging dari Gudang untuk <strong>${tgl}</strong> (Shift ${shift || '-'}). Pengemasan tetap dapat dicatat (menggunakan stok gudang/floor stock), atau minta Admin Gudang membuat BPPB Lini Packaging terlebih dahulu.`;
+                    card.innerHTML = `Belum ada BPPB Lini Packaging dari Gudang untuk <strong>${tgl}</strong> (Shift ${shift || '-'}). Pengemasan tetap dapat dicatat (menggunakan stok gudang/sisa bahan ruang kemas), atau minta Admin Gudang membuat BPPB Lini Packaging terlebih dahulu.`;
                     return;
                 }
 

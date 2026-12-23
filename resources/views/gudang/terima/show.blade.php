@@ -1023,6 +1023,20 @@
 
                     <div class="inspector-kv-row">
                         <span class="inspector-kv-label">
+                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Jatuh Tempo Retur</span>
+                        </span>
+                        <span class="inspector-kv-val">
+                            @if ($terima->tgl_batas_retur)
+                                {{ \Carbon\Carbon::parse($terima->tgl_batas_retur)->format('d F Y') }}
+                            @else
+                                <span style="color: var(--po-slate-400);">Tanpa Batas Tanggal</span>
+                            @endif
+                        </span>
+                    </div>
+
+                    <div class="inspector-kv-row">
+                        <span class="inspector-kv-label">
                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                             <span>Referensi PO</span>
                         </span>

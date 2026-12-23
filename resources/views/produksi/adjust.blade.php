@@ -3,28 +3,105 @@
 @section('title', 'Adjustment HPP - ' . $produksi->produksi_no)
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-adjust.css') }}?v={{ filemtime(public_path('css/produksi/produksi-adjust.css')) }}">
 @endpush
 
 @section('content')
 @php
     $isIfm = str_contains(strtoupper($produksi->lini_produksi ?? ''), 'IFM') || str_contains(strtoupper($produksi->lini_produksi ?? ''), 'IFL');
-    $minyakQtyAwal = (float) ($produksi->minyak_sawit_qty + $produksi->minyak_kelapa_qty);
+
+    // Fallback kuantitas & satuan fisik dari detail BPPB (100% seragam dengan Lembar HPP Produksi)
+    $resolvedSingkongQty = (float) ($produksi->singkong_qty ?? 0);
+    $resolvedMinyakQty = (float) (($produksi->minyak_sawit_qty ?? 0) + ($produksi->minyak_kelapa_qty ?? 0));
+    $resolvedMinyakUnit = 'Kg';
+    $resolvedBumbuQty = (float) ($produksi->bumbu_qty ?? 0);
+    $resolvedPlastikHdQty = (float) ($produksi->plastik_hd_qty ?? 0);
+    $resolvedPlastikHdUnit = 'Kg';
+    $resolvedLakbanBesarQty = (float) ($produksi->lakban_besar_qty ?? 0);
+    $resolvedLakbanKecilQty = (float) ($produksi->lakban_kecil_qty ?? 0);
+    $resolvedTaliRafiaQty = (float) ($produksi->tali_rafia_qty ?? 0);
+
+    if ($produksi->pemakaianBahan && $produksi->pemakaianBahan->details) {
+        $bppbMinyak = 0;
+        $bppbBumbu = 0;
+        $bppbPlastik = 0;
+        $bppbLakbanBesar = 0;
+        $bppbLakbanKecil = 0;
+        $bppbRafia = 0;
+
+        foreach ($produksi->pemakaianBahan->details as $pDtl) {
+            $pNmUp = strtoupper((string) ($pDtl->barang?->barang_nm ?? ''));
+            $pQtyVal = (float) ($pDtl->qty_keluar ?? 0);
+            $pSatCd = (string) ($pDtl->barang?->satuan?->satuan_cd ?? $pDtl->barang?->satuanDasar?->satuan_cd ?? $pDtl->satuan_cd ?? '');
+            $pSatLabel = $pSatCd !== '' ? ucfirst(strtolower($pSatCd)) : '';
+
+            if (str_contains($pNmUp, 'MINYAK')) {
+                $bppbMinyak += $pQtyVal;
+                if ($pSatLabel !== '') $resolvedMinyakUnit = $pSatLabel;
+            } elseif (str_contains($pNmUp, 'PLASTIK')) {
+                $bppbPlastik += $pQtyVal;
+                if ($pSatLabel !== '') $resolvedPlastikHdUnit = $pSatLabel;
+            } elseif (str_contains($pNmUp, 'BUMBU') || str_contains($pNmUp, 'PERENYAH') || str_contains($pNmUp, 'GARAM') || str_contains($pNmUp, 'MSG')) {
+                $bppbBumbu += $pQtyVal;
+            } elseif (str_contains($pNmUp, 'LAKBAN') && str_contains($pNmUp, 'KECIL')) {
+                $bppbLakbanKecil += $pQtyVal;
+            } elseif (str_contains($pNmUp, 'LAKBAN')) {
+                $bppbLakbanBesar += $pQtyVal;
+            } elseif (str_contains($pNmUp, 'RAFIA')) {
+                $bppbRafia += $pQtyVal;
+            }
+        }
+
+        if ($resolvedMinyakQty <= 0 && $bppbMinyak > 0) $resolvedMinyakQty = $bppbMinyak;
+        if ($resolvedBumbuQty <= 0 && $bppbBumbu > 0) $resolvedBumbuQty = $bppbBumbu;
+        if ($resolvedPlastikHdQty <= 0 && $bppbPlastik > 0) $resolvedPlastikHdQty = $bppbPlastik;
+        if ($resolvedLakbanBesarQty <= 0 && $bppbLakbanBesar > 0) $resolvedLakbanBesarQty = $bppbLakbanBesar;
+        if ($resolvedLakbanKecilQty <= 0 && $bppbLakbanKecil > 0) $resolvedLakbanKecilQty = $bppbLakbanKecil;
+        if ($resolvedTaliRafiaQty <= 0 && $bppbRafia > 0) $resolvedTaliRafiaQty = $bppbRafia;
+    }
+
+    $minyakQtyAwal = $resolvedMinyakQty;
+
+    // 100% dinamis dari data aktual dokumen produksi (tanpa harga fallback hardcode)
     $unitPrices = [
-        'singkong_qty' => (float) $produksi->singkong_qty > 0 ? round((float) $produksi->singkong_nilai / (float) $produksi->singkong_qty, 2) : 4500,
-        'minyak_qty' => $minyakQtyAwal > 0 ? round((float) $produksi->minyak_nilai / $minyakQtyAwal, 2) : 17500,
-        'bumbu_qty' => (float) $produksi->bumbu_qty > 0 ? round((float) $produksi->bumbu_nilai / (float) $produksi->bumbu_qty, 2) : 35000,
-        'karton_baru_qty' => (float) $produksi->karton_baru_qty > 0 ? round((float) $produksi->karton_baru_nilai / (float) $produksi->karton_baru_qty, 2) : 10000,
-        'karton_bekas_qty' => (float) $produksi->karton_bekas_qty > 0 ? round((float) $produksi->karton_bekas_nilai / (float) $produksi->karton_bekas_qty, 2) : 5000,
-        'plastik_hd_qty' => (float) $produksi->plastik_hd_qty > 0 ? round((float) $produksi->plastik_hd_nilai / (float) $produksi->plastik_hd_qty, 2) : 29400,
-        'lakban_besar_qty' => (float) $produksi->lakban_besar_qty > 0 ? round((float) $produksi->lakban_besar_nilai / (float) $produksi->lakban_besar_qty, 2) : 15000,
-        'lakban_kecil_qty' => (float) $produksi->lakban_kecil_qty > 0 ? round((float) $produksi->lakban_kecil_nilai / (float) $produksi->lakban_kecil_qty, 2) : 6140,
-        'tali_rafia_qty' => (float) $produksi->tali_rafia_qty > 0 ? round((float) $produksi->tali_rafia_nilai / (float) $produksi->tali_rafia_qty, 2) : 10000,
-        'tk_jumlah_org' => (int) $produksi->tk_jumlah_org > 0 ? round((float) $produksi->tk_total_nilai / (int) $produksi->tk_jumlah_org, 2) : 150000,
-        'cng_mmbtu' => (float) $produksi->cng_mmbtu > 0 ? round((float) $produksi->cng_nilai / (float) $produksi->cng_mmbtu, 2) : 450000,
-        'sarung_tangan_plastik_qty' => (float) $produksi->sarung_tangan_plastik_qty > 0 ? round((float) $produksi->sarung_tangan_plastik_nilai / (float) $produksi->sarung_tangan_plastik_qty, 2) : 25000,
-        'sarung_tangan_kain_qty' => (float) $produksi->sarung_tangan_kain_qty > 0 ? round((float) $produksi->sarung_tangan_kain_nilai / (float) $produksi->sarung_tangan_kain_qty, 2) : 5000,
+        'singkong_qty' => $resolvedSingkongQty > 0 ? round((float) $produksi->singkong_nilai / $resolvedSingkongQty, 2) : 0,
+        'minyak_qty' => $minyakQtyAwal > 0 ? round((float) $produksi->minyak_nilai / $minyakQtyAwal, 2) : 0,
+        'bumbu_qty' => $resolvedBumbuQty > 0 ? round((float) $produksi->bumbu_nilai / $resolvedBumbuQty, 2) : 0,
+        'karton_baru_qty' => (float) $produksi->karton_baru_qty > 0 ? round((float) $produksi->karton_baru_nilai / (float) $produksi->karton_baru_qty, 2) : 0,
+        'karton_bekas_qty' => (float) $produksi->karton_bekas_qty > 0 ? round((float) $produksi->karton_bekas_nilai / (float) $produksi->karton_bekas_qty, 2) : 0,
+        'plastik_hd_qty' => $resolvedPlastikHdQty > 0 ? round((float) $produksi->plastik_hd_nilai / $resolvedPlastikHdQty, 2) : 0,
+        'lakban_besar_qty' => $resolvedLakbanBesarQty > 0 ? round((float) $produksi->lakban_besar_nilai / $resolvedLakbanBesarQty, 2) : 0,
+        'lakban_kecil_qty' => $resolvedLakbanKecilQty > 0 ? round((float) $produksi->lakban_kecil_nilai / $resolvedLakbanKecilQty, 2) : 0,
+        'tali_rafia_qty' => $resolvedTaliRafiaQty > 0 ? round((float) $produksi->tali_rafia_nilai / $resolvedTaliRafiaQty, 2) : 0,
+        'tk_jumlah_org' => (int) $produksi->tk_jumlah_org > 0 ? round((float) $produksi->tk_total_nilai / (int) $produksi->tk_jumlah_org, 2) : 0,
+        'cng_mmbtu' => (float) $produksi->cng_mmbtu > 0 ? round((float) $produksi->cng_nilai / (float) $produksi->cng_mmbtu, 2) : 0,
+        'sarung_tangan_plastik_qty' => (float) $produksi->sarung_tangan_plastik_qty > 0 ? round((float) $produksi->sarung_tangan_plastik_nilai / (float) $produksi->sarung_tangan_plastik_qty, 2) : 0,
+        'sarung_tangan_kain_qty' => (float) $produksi->sarung_tangan_kain_qty > 0 ? round((float) $produksi->sarung_tangan_kain_nilai / (float) $produksi->sarung_tangan_kain_qty, 2) : 0,
     ];
+
+    // Lookup SSOT Master Barang untuk label SKU Kemasan Sirkular (nol hardcode)
+    $mstKartonBaru = \App\Models\MasterData\MstBarang::findBySirkularRole('KARTON_BARU');
+    $mstKartonBekas = \App\Models\MasterData\MstBarang::findBySirkularRole('KARTON_BEKAS');
+    $mstKartonRusak = \App\Models\MasterData\MstBarang::findBySirkularRole('KARTON_RUSAK');
+
+    // Komponen aktual yang terpakai di Lembar HPP dokumen ini
+    $hasSingkong = ((float) ($produksi->singkong_qty ?? 0) > 0) || ((float) ($produksi->singkong_nilai ?? 0) > 0);
+    $hasMinyak = ($minyakQtyAwal > 0) || ((float) ($produksi->minyak_nilai ?? 0) > 0);
+    $hasBumbu = ((float) ($produksi->bumbu_qty ?? 0) > 0) || ((float) ($produksi->bumbu_nilai ?? 0) > 0);
+    $hasKartonBaru = ((float) ($produksi->karton_baru_qty ?? 0) > 0) || ((float) ($produksi->karton_baru_nilai ?? 0) > 0);
+    $hasKartonBekas = ((float) ($produksi->karton_bekas_qty ?? 0) > 0) || ((float) ($produksi->karton_bekas_nilai ?? 0) > 0);
+    $hasPlastikHd = ((float) ($produksi->plastik_hd_qty ?? 0) > 0) || ((float) ($produksi->plastik_hd_nilai ?? 0) > 0);
+    $hasLakbanBesar = ((float) ($produksi->lakban_besar_qty ?? 0) > 0) || ((float) ($produksi->lakban_besar_nilai ?? 0) > 0);
+    $hasLakbanKecil = ((float) ($produksi->lakban_kecil_qty ?? 0) > 0) || ((float) ($produksi->lakban_kecil_nilai ?? 0) > 0);
+    $hasTaliRafia = ((float) ($produksi->tali_rafia_qty ?? 0) > 0) || ((float) ($produksi->tali_rafia_nilai ?? 0) > 0);
+
+    $activeBblCount = ($hasSingkong ? 1 : 0) + ($hasMinyak ? 1 : 0) + ($hasBumbu ? 1 : 0);
+    $activeKmsCount = ($hasKartonBaru ? 1 : 0) + ($hasKartonBekas ? 1 : 0) + ($hasPlastikHd ? 1 : 0) + ($hasLakbanBesar ? 1 : 0) + ($hasLakbanKecil ? 1 : 0) + ($hasTaliRafia ? 1 : 0);
+    $activeEngCount = 1;
+    $activeTotalCount = $activeBblCount + $activeKmsCount + $activeEngCount;
+    $hiddenZeroCount = (3 - $activeBblCount) + (6 - $activeKmsCount);
+
     $totalFohAwal = (float) (
         ($produksi->pemeliharaan_mesin_nilai ?? 0) +
         ($produksi->qc_pengawasan_nilai ?? 0) +
@@ -38,21 +115,35 @@
     );
 @endphp
 <div class="adjust-container">
-    {{-- 1. BREADCRUMBS & TOP HEADER --}}
-    <div class="adjust-header">
+    {{-- 1. BREADCRUMB & TOP HEADER (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.rekap') }}">Rekap HPP Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ route('produksi.hpp.show', $produksi->produksi_id) }}">{{ $produksi->produksi_no }}</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">Adjustment HPP</span>
+    </nav>
+
+    <div class="prd-header-bar">
         <div>
-            <a href="{{ route('produksi.hpp.show', $produksi->produksi_id) }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Lembar HPP Produksi</span>
-            </a>
-            <div class="adjust-title-wrap">
-                <h1 class="adjust-title">Adjustment HPP</h1>
-                <span class="badge" style="background: #f1f5f9; color: #0f172a; font-weight: 700; border: 1px solid #cbd5e1;">{{ $produksi->produksi_no }}</span>
-                <span class="badge-version">v{{ $produksi->version_no ?? 1 }}</span>
+            <div class="prd-header-title">
+                <a href="{{ route('produksi.rekap') }}"
+                   class="prd-back-link"
+                   aria-label="Kembali ke Rekap HPP Produksi"
+                   title="Kembali ke Rekap HPP Produksi">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                </a>
+                <h1>Adjustment HPP</h1>
+                <div class="prd-header-pills">
+                    <span class="prd-pill prd-pill-neutral" style="font-family: monospace;">{{ $produksi->produksi_no }}</span>
+                    <span class="prd-pill prd-pill-neutral">v{{ $produksi->version_no ?? 1 }}</span>
+                </div>
             </div>
         </div>
         <div class="adjust-header-actions">
-            <button type="button" onclick="resetAllAdjFields()" class="btn-cancel-doc" title="Reset seluruh 11 nilai input ke kondisi awal dokumen">
+            <button type="button" onclick="resetAllAdjFields()" class="prd-btn-outline" title="Reset seluruh 11 nilai input ke kondisi awal dokumen">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>Reset Nilai ke Awal</span>
             </button>
@@ -333,16 +424,25 @@
         <div class="adjust-table-card">
             <div class="adjust-table-card-header">
                 <div>
-                    <h2 class="adjust-card-title">Lembar Kerja Komponen Biaya Pabrik (11 Komponen)</h2>
-                    <div class="adjust-card-subtitle">Ubah nilai kuantitas maupun nominal rupiah di bawah ini untuk melihat simulasi dampak selisih HPP secara langsung.</div>
+                    <h2 class="adjust-card-title">Lembar Kerja Komponen Biaya Produksi ({{ $activeTotalCount }} Komponen Aktif)</h2>
+                    <div class="adjust-card-subtitle">Menampilkan komponen biaya aktual pada Lembar HPP dokumen ini untuk koreksi kuantitas maupun nominal rupiah.</div>
                 </div>
 
-                {{-- NAVIGASI TAB KATEGORI BIAYA --}}
+                {{-- NAVIGASI TAB KATEGORI BIAYA (DINAMIS) --}}
                 <div class="adj-nav-tabs">
-                    <button type="button" class="adj-nav-btn active" onclick="filterAdjCategory('all', this)">Semua Komponen (11)</button>
-                    <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('BBL', this)">Bahan Baku (3)</button>
-                    <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('KEMASAN', this)">Kemasan &amp; Packing (6)</button>
-                    <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('ENERGI', this)">Tenaga Kerja &amp; Energi (2)</button>
+                    <button type="button" class="adj-nav-btn active" onclick="filterAdjCategory('all', this)">Semua ({{ $activeTotalCount }})</button>
+                    @if($activeBblCount > 0)
+                        <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('BBL', this)">Bahan Baku ({{ $activeBblCount }})</button>
+                    @endif
+                    @if($activeKmsCount > 0)
+                        <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('KEMASAN', this)">Kemasan ({{ $activeKmsCount }})</button>
+                    @endif
+                    <button type="button" class="adj-nav-btn" onclick="filterAdjCategory('ENERGI', this)">Tenaga Kerja ({{ $activeEngCount }})</button>
+                    @if($hiddenZeroCount > 0)
+                        <button type="button" id="btnToggleZeroComp" class="adj-nav-btn" onclick="toggleZeroComponents(this)" style="border: 1px dashed #cbd5e1;">
+                            + Komponen Lain ({{ $hiddenZeroCount }})
+                        </button>
+                    @endif
                 </div>
             </div>
 
@@ -360,18 +460,18 @@
                 </thead>
                 <tbody>
                     {{-- GRUP 1: BAHAN BAKU LANGSUNG (BBL) --}}
-                    <tr class="adj-group-row" data-group-header="BBL">
+                    <tr class="adj-group-row" data-group-header="BBL" @if($activeBblCount === 0) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td colspan="6">
                             <div class="adj-group-header-flex">
                                 <div class="adj-group-header-left">
                                     <span class="adj-group-num">1</span>
                                     <span class="adj-group-name">BIAYA BAHAN BAKU LANGSUNG (BBL)</span>
                                 </div>
-                                <span class="adj-group-badge">3 Komponen Biaya</span>
+                                <span class="adj-group-badge">{{ $activeBblCount }} Komponen Aktif</span>
                             </div>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="BBL">
+                    <tr class="adj-item-row" data-group="BBL" @if(!$hasSingkong) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Singkong Mentah Basah</div>
                             <div class="adj-item-code">BBL-01 &bull; Singkong Grade A/B</div>
@@ -430,7 +530,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="BBL">
+                    <tr class="adj-item-row" data-group="BBL" @if(!$hasMinyak) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Minyak Goreng</div>
                             <div class="adj-item-code">BBL-02 &bull; Sawit &amp; Minyak Kelapa</div>
@@ -457,13 +557,13 @@
                         </td>
                         <td>
                             <div class="adj-qty-cell">
-                                <span class="adj-qty-initial">Awal: {{ number_format((float) ($produksi->minyak_sawit_qty + $produksi->minyak_kelapa_qty), 2, ',', '.') }} Kg &bull; @ Rp {{ number_format($unitPrices['minyak_qty'], 0, ',', '.') }}/Kg</span>
+                                <span class="adj-qty-initial">Awal: {{ number_format($resolvedMinyakQty, 2, ',', '.') }} {{ $resolvedMinyakUnit }} &bull; @ Rp {{ number_format($unitPrices['minyak_qty'], 0, ',', '.') }}/{{ $resolvedMinyakUnit }}</span>
                                 <div class="adj-qty-input-wrap">
-                                    <input type="number" step="0.01" min="0" name="minyak_qty" id="input_adj_minyak_qty" data-key="minyak_qty" value="{{ round((float) ($produksi->minyak_sawit_qty + $produksi->minyak_kelapa_qty), 2) }}" class="adj-calc-qty-input" title="Koreksi kuantitas pemakaian minyak goreng">
-                                    <span class="adj-qty-suffix">Kg</span>
+                                    <input type="number" step="0.01" min="0" name="minyak_qty" id="input_adj_minyak_qty" data-key="minyak_qty" value="{{ round($resolvedMinyakQty, 2) }}" class="adj-calc-qty-input" title="Koreksi kuantitas pemakaian minyak goreng">
+                                    <span class="adj-qty-suffix">{{ $resolvedMinyakUnit }}</span>
                                 </div>
                                 <div class="adj-qty-delta-row">
-                                    <span id="badge_delta_qty_minyak_qty" class="adj-variance-badge adj-variance-zero" style="font-size: 0.7rem;">0 Kg</span>
+                                    <span id="badge_delta_qty_minyak_qty" class="adj-variance-badge adj-variance-zero" style="font-size: 0.7rem;">0 {{ $resolvedMinyakUnit }}</span>
                                     <button type="button" id="btn_reset_qty_minyak_qty" onclick="resetAdjQtyField('minyak_qty')" class="btn-adj-reset" title="Kembalikan kuantitas ke awal" style="display: none;">
                                         <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                     </button>
@@ -484,7 +584,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="BBL">
+                    <tr class="adj-item-row" data-group="BBL" @if(!$hasBumbu) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Bumbu Masak &amp; Perenyah</div>
                             <div class="adj-item-code">BBL-03 &bull; Racik Bumbu &amp; Garam</div>
@@ -555,21 +655,21 @@
                     </tr>
 
                     {{-- GRUP 2: KEMASAN & PACKING (KMS) --}}
-                    <tr class="adj-group-row" data-group-header="KEMASAN">
+                    <tr class="adj-group-row" data-group-header="KEMASAN" @if($activeKmsCount === 0) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td colspan="6">
                             <div class="adj-group-header-flex">
                                 <div class="adj-group-header-left">
                                     <span class="adj-group-num">2</span>
                                     <span class="adj-group-name">BIAYA KEMASAN &amp; PACKING</span>
                                 </div>
-                                <span class="adj-group-badge">6 Komponen Biaya</span>
+                                <span class="adj-group-badge">{{ $activeKmsCount }} Komponen Aktif</span>
                             </div>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="KEMASAN">
+                    <tr class="adj-item-row" data-group="KEMASAN" @if(!$hasKartonBaru) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
-                            <div class="adj-item-title">{{ $isIfm ? 'Karton Box Baru IFM' : 'Karton Box Baru' }}</div>
-                            <div class="adj-item-code">KIF00G-BP1 &bull; {{ $isIfm ? 'Box Luar Baru (Tarif 1/5 Siklus)' : 'Box Cetak Baru' }}</div>
+                            <div class="adj-item-title">{{ $mstKartonBaru?->barang_nm ?? 'Karton Box Baru' }}</div>
+                            <div class="adj-item-code">{{ $mstKartonBaru?->barang_cd ?? 'KMS-01' }} &bull; {{ $isIfm ? 'Box Luar Baru (Tarif 1/5 Siklus)' : 'Box Cetak Baru' }}</div>
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.3rem;">
                                 @if(!empty($produksi->bahan_baku_batch_map['karton_baru']))
                                     <span class="adj-batch-pill" title="No. Batch Pemakaian Karton Baru">
@@ -620,10 +720,10 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="KEMASAN">
+                    <tr class="adj-item-row" data-group="KEMASAN" @if(!$hasKartonBekas) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
-                            <div class="adj-item-title">{{ $isIfm ? 'Karton Puteran IFM' : 'Karton Reject / Rusak (Ex-IFM)' }}</div>
-                            <div class="adj-item-code">{{ $isIfm ? 'KIF00G-PUT • Beban Lunas saat Baru (Rp 0)' : 'KMS-KTN-REJ • Beban Lunas di IFM (Rp 0)' }}</div>
+                            <div class="adj-item-title">{{ $isIfm ? ($mstKartonBekas?->barang_nm ?? 'Karton Bekas IFM') : ($mstKartonRusak?->barang_nm ?? 'Karton Rusak / Afkir') }}</div>
+                            <div class="adj-item-code">{{ $isIfm ? ($mstKartonBekas?->barang_cd ?? 'KMS-02') . ' • Beban Lunas saat Baru (Rp 0)' : ($mstKartonRusak?->barang_cd ?? 'KMS-02') . ' • Beban Lunas (Rp 0)' }}</div>
                             <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.3rem;">
                                 @if(!empty($produksi->bahan_baku_batch_map['karton_bekas']))
                                     <span class="adj-batch-pill" title="No. Batch Pemakaian Karton Bekas">
@@ -674,7 +774,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="KEMASAN">
+                    <tr class="adj-item-row" data-group="KEMASAN" @if(!$hasPlastikHd) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Plastik HD / Inner Bag</div>
                             <div class="adj-item-code">KMS-03 &bull; Plastik Pelindung Dalam</div>
@@ -701,13 +801,13 @@
                         </td>
                         <td>
                             <div class="adj-qty-cell">
-                                <span class="adj-qty-initial">Awal: {{ number_format((float) ($produksi->plastik_hd_qty ?? 0), 2, ',', '.') }} Roll &bull; @ Rp {{ number_format($unitPrices['plastik_hd_qty'], 0, ',', '.') }}/Roll</span>
+                                <span class="adj-qty-initial">Awal: {{ number_format($resolvedPlastikHdQty, 2, ',', '.') }} {{ $resolvedPlastikHdUnit }} &bull; @ Rp {{ number_format($unitPrices['plastik_hd_qty'], 0, ',', '.') }}/{{ $resolvedPlastikHdUnit }}</span>
                                 <div class="adj-qty-input-wrap">
-                                    <input type="number" step="0.01" min="0" name="plastik_hd_qty" id="input_adj_plastik_hd_qty" data-key="plastik_hd_qty" value="{{ round((float) ($produksi->plastik_hd_qty ?? 0), 2) }}" class="adj-calc-qty-input" title="Koreksi kuantitas plastik HD">
-                                    <span class="adj-qty-suffix">Roll</span>
+                                    <input type="number" step="0.01" min="0" name="plastik_hd_qty" id="input_adj_plastik_hd_qty" data-key="plastik_hd_qty" value="{{ round($resolvedPlastikHdQty, 2) }}" class="adj-calc-qty-input" title="Koreksi kuantitas plastik HD">
+                                    <span class="adj-qty-suffix">{{ $resolvedPlastikHdUnit }}</span>
                                 </div>
                                 <div class="adj-qty-delta-row">
-                                    <span id="badge_delta_qty_plastik_hd_qty" class="adj-variance-badge adj-variance-zero" style="font-size: 0.7rem;">0 Roll</span>
+                                    <span id="badge_delta_qty_plastik_hd_qty" class="adj-variance-badge adj-variance-zero" style="font-size: 0.7rem;">0 {{ $resolvedPlastikHdUnit }}</span>
                                     <button type="button" id="btn_reset_qty_plastik_hd_qty" onclick="resetAdjQtyField('plastik_hd_qty')" class="btn-adj-reset" title="Kembalikan kuantitas ke awal" style="display: none;">
                                         <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                     </button>
@@ -728,7 +828,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="KEMASAN">
+                    <tr class="adj-item-row" data-group="KEMASAN" @if(!$hasLakbanBesar) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Lakban Besar</div>
                             <div class="adj-item-code">KMS-04 &bull; Lakban 2 Inch Box</div>
@@ -782,7 +882,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="KEMASAN">
+                    <tr class="adj-item-row" data-group="KEMASAN" @if(!$hasLakbanKecil) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Lakban Kecil</div>
                             <div class="adj-item-code">KMS-05 &bull; Lakban Seal Plastik</div>
@@ -836,7 +936,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="KEMASAN">
+                    <tr class="adj-item-row" data-group="KEMASAN" @if(!$hasTaliRafia) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td>
                             <div class="adj-item-title">Tali Rafia / Strapping</div>
                             <div class="adj-item-code">KMS-06 &bull; Pengikat Pallet &amp; Box</div>
@@ -890,7 +990,7 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-group-subtotal-row" data-group-subtotal="KEMASAN">
+                    <tr class="adj-group-subtotal-row" data-group-subtotal="KEMASAN" @if($activeKmsCount === 0) data-zero-component="true" data-hidden-initial="true" style="display: none;" @endif>
                         <td colspan="2">
                             <span class="adj-subtotal-label">Subtotal Biaya Kemasan &amp; Packing (KMS)</span>
                         </td>
@@ -906,15 +1006,15 @@
                         <td></td>
                     </tr>
 
-                    {{-- GRUP 3: TENAGA KERJA & ENERGI (ENG) --}}
+                    {{-- GRUP 3: TENAGA KERJA LANGSUNG (BTKL) --}}
                     <tr class="adj-group-row" data-group-header="ENERGI">
                         <td colspan="6">
                             <div class="adj-group-header-flex">
                                 <div class="adj-group-header-left">
                                     <span class="adj-group-num">3</span>
-                                    <span class="adj-group-name">TENAGA KERJA LANGSUNG &amp; ENERGI</span>
+                                    <span class="adj-group-name">BIAYA TENAGA KERJA LANGSUNG (BTKL)</span>
                                 </div>
-                                <span class="adj-group-badge">3 Komponen Biaya</span>
+                                <span class="adj-group-badge">{{ $activeEngCount }} Komponen Aktif</span>
                             </div>
                         </td>
                     </tr>
@@ -952,40 +1052,9 @@
                             </button>
                         </td>
                     </tr>
-                    <tr class="adj-item-row" data-group="ENERGI">
-                        <td>
-                            <div class="adj-item-title">Gas Alam Terkompresi (CNG)</div>
-                            <div class="adj-item-code">NRG-01 &bull; Bahan Bakar Penggorengan</div>
-                        </td>
-                        <td>
-                            <div class="adj-qty-cell">
-                                <span class="adj-qty-initial">Awal: {{ number_format((float) $produksi->cng_mmbtu, 4, ',', '.') }} MMBTU &bull; @ Rp {{ number_format($unitPrices['cng_mmbtu'], 0, ',', '.') }}/MMBTU</span>
-                                <div class="adj-qty-input-wrap">
-                                    <input type="number" step="0.0001" min="0" name="cng_mmbtu" id="input_adj_cng_mmbtu" data-key="cng_mmbtu" value="{{ round((float) $produksi->cng_mmbtu, 4) }}" class="adj-calc-qty-input" title="Koreksi konsumsi gas CNG">
-                                    <span class="adj-qty-suffix">MMBTU</span>
-                                </div>
-                                <div class="adj-qty-delta-row">
-                                    <span id="badge_delta_qty_cng_mmbtu" class="adj-variance-badge adj-variance-zero" style="font-size: 0.7rem;">0 MMBTU</span>
-                                    <button type="button" id="btn_reset_qty_cng_mmbtu" onclick="resetAdjQtyField('cng_mmbtu')" class="btn-adj-reset" title="Kembalikan konsumsi CNG ke awal" style="display: none;">
-                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="adj-item-current">Rp {{ number_format(round((float) $produksi->cng_nilai), 0, ',', '.') }}</td>
-                        <td>
-                            <div class="adj-input-wrap">
-                                <span class="adj-input-prefix">Rp</span>
-                                <input type="number" step="1" min="0" name="cng_nilai" id="input_adj_cng_nilai" data-key="cng_nilai" value="{{ round((float) $produksi->cng_nilai) }}" class="adj-calc-input">
-                            </div>
-                        </td>
-                        <td><span id="badge_delta_cng_nilai" class="adj-variance-badge adj-variance-zero">Rp 0</span></td>
-                        <td style="text-align: center;">
-                            <button type="button" id="btn_reset_cng_nilai" onclick="resetAdjField('cng_nilai')" class="btn-adj-reset" title="Kembalikan ke nilai awal" style="display: none;">
-                                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                            </button>
-                        </td>
-                    </tr>
+                    {{-- Gas Alam (CNG) dikelola terpisah di Monitoring / Adjust CNG Harian (hidden agar nilai tetap terjaga saat submit) --}}
+                    <input type="hidden" name="cng_mmbtu" id="input_adj_cng_mmbtu" data-key="cng_mmbtu" value="{{ round((float) $produksi->cng_mmbtu, 4) }}">
+                    <input type="hidden" name="cng_nilai" id="input_adj_cng_nilai" data-key="cng_nilai" value="{{ round((float) $produksi->cng_nilai) }}" class="adj-calc-input">
                     {{-- 3. Listrik & Air + Telp (Sementara di-hidden/dialokasikan via Utilitas Bulanan) --}}
                     <tr class="adj-item-row" data-group="ENERGI" data-hidden-initial="true" style="display: none;">
                         <td>
@@ -1014,13 +1083,13 @@
                     </tr>
                     <tr class="adj-group-subtotal-row" data-group-subtotal="ENERGI">
                         <td colspan="2">
-                            <span class="adj-subtotal-label">Subtotal Tenaga Kerja &amp; Energi (NRG)</span>
+                            <span class="adj-subtotal-label">Subtotal Tenaga Kerja Langsung (BTKL)</span>
                         </td>
                         <td class="adj-subtotal-awal">
-                            Rp {{ number_format((float) ($produksi->tk_total_nilai + $produksi->cng_nilai + $produksi->listrik_air_telp_nilai), 0, ',', '.') }}
+                            Rp {{ number_format((float) $produksi->tk_total_nilai, 0, ',', '.') }}
                         </td>
                         <td class="adj-subtotal-new">
-                            <span id="subtotal_eng_text">Rp {{ number_format((float) ($produksi->tk_total_nilai + $produksi->cng_nilai + $produksi->listrik_air_telp_nilai), 0, ',', '.') }}</span>
+                            <span id="subtotal_eng_text">Rp {{ number_format((float) $produksi->tk_total_nilai, 0, ',', '.') }}</span>
                         </td>
                         <td style="text-align: right;">
                             <span id="subtotal_eng_delta" class="adj-variance-badge adj-variance-zero">Rp 0</span>
@@ -1043,7 +1112,7 @@
                 <tfoot>
                     <tr class="adj-tfoot-total-row">
                         <td colspan="2">
-                            <div class="adj-tfoot-title">TOTAL BIAYA PRODUKSI PABRIK (11 KOMPONEN LANGSUNG)</div>
+                            <div class="adj-tfoot-title">TOTAL BIAYA PRODUKSI PABRIK</div>
                             <div class="adj-tfoot-hpp-box">
                                 <span>Estimasi HPP Baru:</span>
                                 <strong id="simulasiHppBaruText" class="adj-tfoot-hpp-val">Rp {{ number_format((float) $produksi->hpp_per_kg, 2, ',', '.') }}</strong>
@@ -1306,14 +1375,14 @@
             hppAwal: {{ (float) $produksi->hpp_per_kg }},
             singkongQtyAwal: {{ (float) ($produksi->singkong_qty ?? 0) }},
             kulitanQtyAwal: {{ (float) ($produksi->kulitan_qty ?? 0) }},
-            minyakQtyAwal: {{ (float) ($produksi->minyak_sawit_qty + $produksi->minyak_kelapa_qty) }},
-            bumbuQtyAwal: {{ (float) ($produksi->bumbu_qty ?? 0) }},
+            minyakQtyAwal: {{ $resolvedMinyakQty }},
+            bumbuQtyAwal: {{ $resolvedBumbuQty }},
             kartonBaruQtyAwal: {{ (float) ($produksi->karton_baru_qty ?? 0) }},
             kartonBekasQtyAwal: {{ (float) ($produksi->karton_bekas_qty ?? 0) }},
-            plastikHdQtyAwal: {{ (float) ($produksi->plastik_hd_qty ?? 0) }},
-            lakbanBesarQtyAwal: {{ (float) ($produksi->lakban_besar_qty ?? 0) }},
-            lakbanKecilQtyAwal: {{ (float) ($produksi->lakban_kecil_qty ?? 0) }},
-            taliRafiaQtyAwal: {{ (float) ($produksi->tali_rafia_qty ?? 0) }},
+            plastikHdQtyAwal: {{ $resolvedPlastikHdQty }},
+            lakbanBesarQtyAwal: {{ $resolvedLakbanBesarQty }},
+            lakbanKecilQtyAwal: {{ $resolvedLakbanKecilQty }},
+            taliRafiaQtyAwal: {{ $resolvedTaliRafiaQty }},
             cngMmbtuAwal: {{ (float) ($produksi->cng_mmbtu ?? 0) }},
             tkJumlahOrgAwal: {{ (int) ($produksi->tk_jumlah_org ?? 0) }},
             sarungTanganPlastikQtyAwal: {{ (float) ($produksi->sarung_tangan_plastik_qty ?? 0) }},
@@ -1352,4 +1421,21 @@
         };
     </script>
     <script src="{{ asset('js/produksi/produksi-adjust.js') }}?v={{ filemtime(public_path('js/produksi/produksi-adjust.js')) }}"></script>
+    <script>
+        window.toggleZeroComponents = function (btn) {
+            const showing = btn.dataset.showing === '1';
+            const nextState = !showing;
+            btn.dataset.showing = nextState ? '1' : '0';
+            document.querySelectorAll('tr[data-zero-component="true"]').forEach(tr => {
+                if (nextState) {
+                    tr.removeAttribute('data-hidden-initial');
+                    tr.style.display = '';
+                } else {
+                    tr.setAttribute('data-hidden-initial', 'true');
+                    tr.style.display = 'none';
+                }
+            });
+            btn.textContent = nextState ? 'Sembunyikan Komponen 0' : '+ Komponen Lain ({{ $hiddenZeroCount }})';
+        };
+    </script>
 @endpush

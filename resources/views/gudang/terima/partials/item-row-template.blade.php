@@ -20,7 +20,7 @@
             <div class="row-retur-replace-badge" style="display: none; margin-top: 3px;"></div>
         </td>
         <td>
-            <input type="text" name="items[__INDEX__][batch_no]" id="batch___INDEX__" value="" placeholder="Contoh: BC-... (ketik nomor batch faktur)" class="form-control item-batch" style="font-family: monospace; font-weight: 700; color: #0284c7; width: 100%;" required>
+            <input type="text" name="items[__INDEX__][batch_no]" id="batch___INDEX__" value="" placeholder="Contoh: BC-... (ketik nomor batch faktur)" class="form-control item-batch terima-batch-input" required>
         </td>
         <td>
             <input type="date" name="items[__INDEX__][expired_tgl]" class="form-control" style="font-size: 0.8rem;">

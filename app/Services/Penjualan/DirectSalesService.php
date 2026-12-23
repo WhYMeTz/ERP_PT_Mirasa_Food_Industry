@@ -233,13 +233,13 @@ class DirectSalesService
     public function createDirectSale(array $data, ?string $userName = null): DatSoHdr
     {
         return DB::transaction(function () use ($data, $userName) {
-            $soTgl = $data['tgl_transaksi'] ?? now()->toDateString();
-            $soNo = $this->codeGenerator->generateDirectSaleNo($soTgl);
-            $suratJalanNo = $this->codeGenerator->generateSuratJalanNo($soTgl);
-            $fakturNo = $this->codeGenerator->generateFakturNo($soTgl);
-
-            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : (MstGudang::where('gudang_cd', 'MFI-PST')->value('gudang_id') ?? 1);
+            $gudangId = !empty($data['gudang_id']) ? (int) $data['gudang_id'] : MstGudang::resolveDefaultGudangId(auth()->user());
             $gudang = MstGudang::findOrFail($gudangId);
+
+            $soTgl = $data['tgl_transaksi'] ?? now()->toDateString();
+            $soNo = $this->codeGenerator->generateDirectSaleNo($soTgl, null, $gudang);
+            $suratJalanNo = $this->codeGenerator->generateSuratJalanNo($soTgl, null, $gudang);
+            $fakturNo = $this->codeGenerator->generateFakturNo($soTgl);
 
             $kategori = strtoupper(trim($data['kategori_penjualan'] ?? 'UMUM'));
 

@@ -92,13 +92,10 @@ class PenjualanBahanPenolongController extends Controller
             ->orderBy('customer_nm')
             ->get();
 
-        $gudangList = MstGudang::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('gudang_id')
-            ->get();
+        $gudangList = request()->user()?->getAllowedGudangList()
+            ?? MstGudang::where('deleted_st', false)->where('active_st', true)->orderBy('gudang_id')->get();
 
-        // Default ke Gudang MFI-CBG (3) atau MFI (1)
-        $defaultGudangId = $gudangList->firstWhere('gudang_cd', 'MFI-CBG')?->gudang_id ?? ($gudangList->firstWhere('gudang_cd', 'MFI')?->gudang_id ?? 3);
+        $defaultGudangId = MstGudang::resolveDefaultGudangId(request()->user(), $gudangList);
         $items = $this->service->getReadyToSellItems($defaultGudangId);
 
         return view('penjualan.bahan_penolong.create', compact(

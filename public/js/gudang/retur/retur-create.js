@@ -18,6 +18,8 @@
     let currentPphJenis = '';
     let currentPoData = null;
     let currentLoadedGrnNo = '';
+    let currentLoadedGrnTerimaTglIso = '';
+    let currentLoadedGrnBatasReturIso = '';
     let currentBillingStatus = null;
     let isConfirmedSubmit = false;
     let isRestoringDraft = false;
@@ -58,6 +60,109 @@
 
     function formatRupiah(nominal) {
         return 'Rp ' + Math.round(parseFloat(nominal || 0)).toLocaleString('id-ID');
+    }
+
+    function parseIsoDateUtcMs(isoStr) {
+        if (!isoStr || typeof isoStr !== 'string') return null;
+        const clean = isoStr.trim().slice(0, 10);
+        const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (match) {
+            return Date.UTC(parseInt(match[1], 10), parseInt(match[2], 10) - 1, parseInt(match[3], 10));
+        }
+        const idMatch = isoStr.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (idMatch) {
+            return Date.UTC(parseInt(idMatch[3], 10), parseInt(idMatch[2], 10) - 1, parseInt(idMatch[1], 10));
+        }
+        return null;
+    }
+
+    function formatUtcMsToId(ms) {
+        if (ms === null || ms === undefined || isNaN(ms)) return '-';
+        const d = new Date(ms);
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const yyyy = d.getUTCFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function evaluateRowReturnPolicy(tr) {
+        if (!tr || tr.dataset.infoRow === '1') {
+            return { valid: true };
+        }
+
+        const rowId = tr.id.replace('row_', '');
+        const policyWrap = document.getElementById(`policy_info_${rowId}`);
+        const barangInput = tr.querySelector(`input[type="hidden"][name="items[${rowId}][barang_id]"]`)
+            || tr.querySelector(`select[name="items[${rowId}][barang_id]"]`);
+        const barangId = barangInput ? parseInt(barangInput.value, 10) : 0;
+
+        if (!barangId) {
+            if (policyWrap) policyWrap.innerHTML = '';
+            return { valid: true };
+        }
+
+        const terimaTglRaw = tr.dataset.batchTerimaTgl || tr.dataset.terimaTgl || currentLoadedGrnTerimaTglIso || '';
+        const batasReturRaw = tr.dataset.batchBatasRetur || tr.dataset.batasRetur || currentLoadedGrnBatasReturIso || '';
+        const returTglRaw = document.getElementById('retur_tgl')?.value || '';
+
+        const terimaMs = parseIsoDateUtcMs(terimaTglRaw);
+        const batasMs = parseIsoDateUtcMs(batasReturRaw);
+        const returMs = parseIsoDateUtcMs(returTglRaw);
+
+        if (terimaMs !== null && returMs !== null && returMs < terimaMs) {
+            const terimaIdStr = formatUtcMsToId(terimaMs);
+            if (policyWrap) {
+                policyWrap.innerHTML = `<span class="retur-policy-badge is-expired">Tanggal retur &lt; tanggal terima (${escapeHtml(terimaIdStr)})</span>`;
+            }
+            return {
+                valid: false,
+                code: 'DATE_BEFORE_GRN',
+                reason: `tanggal retur lebih awal dari tanggal terima (${terimaIdStr})`,
+                targetEl: document.getElementById('retur_tgl')
+            };
+        }
+
+        if (batasMs !== null) {
+            const batasIdStr = formatUtcMsToId(batasMs);
+            if (returMs !== null) {
+                if (returMs > batasMs) {
+                    if (policyWrap) {
+                        policyWrap.innerHTML = `<span class="retur-policy-badge is-expired">Lewat Jatuh Tempo Retur (Batas: ${escapeHtml(batasIdStr)})</span>`;
+                    }
+                    return {
+                        valid: false,
+                        code: 'EXPIRED_RETURN_WINDOW',
+                        reason: `sudah melewati jatuh tempo retur s/d ${batasIdStr}`,
+                        targetEl: document.getElementById('retur_tgl')
+                    };
+                }
+
+                const sisaHari = Math.round((batasMs - returMs) / 86400000);
+                if (policyWrap) {
+                    policyWrap.innerHTML = `<span class="retur-policy-badge is-ok">Jatuh Tempo Retur: s/d ${escapeHtml(batasIdStr)} (Sisa ${sisaHari} hari)</span>`;
+                }
+                return { valid: true };
+            }
+
+            if (policyWrap) {
+                policyWrap.innerHTML = `<span class="retur-policy-badge is-ok">Jatuh Tempo Retur: s/d ${escapeHtml(batasIdStr)}</span>`;
+            }
+            return { valid: true };
+        }
+
+        if (policyWrap) {
+            policyWrap.innerHTML = '<span class="retur-policy-badge">Tanpa batas jatuh tempo retur</span>';
+        }
+
+        return { valid: true };
+    }
+
+    function evaluateAllRowReturnPolicies() {
+        const tbody = document.getElementById('itemTableBody');
+        if (!tbody) return;
+        tbody.querySelectorAll('tr').forEach(function (tr) {
+            evaluateRowReturnPolicy(tr);
+        });
     }
 
     function formatQtyDisplay(val) {
@@ -653,6 +758,12 @@
             });
         }
 
+        const returTglEl = document.getElementById('retur_tgl');
+        if (returTglEl) {
+            returTglEl.addEventListener('change', evaluateAllRowReturnPolicies);
+            returTglEl.addEventListener('input', evaluateAllRowReturnPolicies);
+        }
+
         const creditNoteLabel = document.getElementById('pillTindakanCredit')
             || document.getElementById('tindakanCreditNoteLabel');
         if (creditNoteLabel) {
@@ -768,6 +879,13 @@
                 const maxVal = qtyEl && qtyEl.max ? parseFloat(qtyEl.max) : null;
 
                 const ctx = getRowQuotaContext(rowId);
+                const policyResult = evaluateRowReturnPolicy(tr);
+                if (!policyResult.valid) {
+                    const invalidTarget = policyResult.targetEl || tr.querySelector('.item-barang-search') || batchEl;
+                    markInvalid(invalidTarget);
+                    if (!firstInvalidEl) firstInvalidEl = invalidTarget;
+                    errors.push(`Baris ${rowNum}: ${policyResult.reason}.`);
+                }
 
                 if (!barangVal) {
                     const searchDisplay = tr.querySelector('.item-barang-search') || tr.querySelector('.barang-select');
@@ -1153,6 +1271,8 @@
                 if (res.status === 'success' && res.data) {
                     const grnData = res.data;
                     currentLoadedGrnNo = grnData.terima_no || '';
+                    currentLoadedGrnTerimaTglIso = grnData.terima_tgl_iso || '';
+                    currentLoadedGrnBatasReturIso = grnData.tgl_batas_retur || '';
 
                     const sjInput = document.getElementById('suratjalan_supplier_no');
                     if (sjInput) {
@@ -1242,6 +1362,8 @@
 
         if (!terimaId) {
             currentLoadedGrnNo = '';
+        currentLoadedGrnTerimaTglIso = '';
+        currentLoadedGrnBatasReturIso = '';
             updateBillingStatusUI(currentPoData ? (currentPoData.billing_status || null) : null);
             if (currentPoData && Array.isArray(currentPoData.grns) && currentPoData.grns.length > 1) {
                 renderSelectGrnPromptRow();
@@ -1264,6 +1386,8 @@
 
         if (!terimaId) {
             currentLoadedGrnNo = '';
+        currentLoadedGrnTerimaTglIso = '';
+        currentLoadedGrnBatasReturIso = '';
             setDocumentLockState(false);
             syncNonPoUiControls();
             const sjInput = document.getElementById('suratjalan_supplier_no');
@@ -1342,6 +1466,8 @@
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
         tr.dataset.lockedGrn = '1';
+        tr.dataset.terimaTgl = grnItem.terima_tgl || currentLoadedGrnTerimaTglIso || '';
+        tr.dataset.batasRetur = grnItem.tgl_batas_retur || currentLoadedGrnBatasReturIso || '';
         tr.innerHTML = `
             <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
                 ${tbody.children.length + 1}
@@ -1360,6 +1486,7 @@
                     </span>
                     ${gradeBadgeHtml}
                 </div>
+                <div id="policy_info_${rowId}" class="retur-policy-wrap"></div>
             </td>
             <td>
                 <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" data-grn-max="${docMax}" data-doc-masuk="${terimaQty}" data-doc-type="GRN" data-satuan="${escapeHtml(satuanText)}" onchange="onBatchSelected(${rowId})" required>
@@ -1418,6 +1545,7 @@
                 batchSelect.innerHTML = '<option value="">-- Batch tidak tersedia --</option>';
             }
         }
+        evaluateRowReturnPolicy(tr);
     }
 
     window.onToggleSupplierStockOnly = function () {
@@ -1455,6 +1583,8 @@
             }
             currentPoData = null;
             currentLoadedGrnNo = '';
+        currentLoadedGrnTerimaTglIso = '';
+        currentLoadedGrnBatasReturIso = '';
             if (grnGroup) grnGroup.style.display = 'none';
             if (terimaSelect) terimaSelect.innerHTML = '<option value="">-- Semua GRN pada PO ini --</option>';
             const nonPoGrnVal = document.getElementById('nonPoGrnSelect')?.value || '';
@@ -1602,6 +1732,8 @@
         if (!poId) {
             currentPoData = null;
             currentLoadedGrnNo = '';
+        currentLoadedGrnTerimaTglIso = '';
+        currentLoadedGrnBatasReturIso = '';
             setDocumentLockState(false);
             const sjInput = document.getElementById('suratjalan_supplier_no');
             if (sjInput) {
@@ -1765,6 +1897,8 @@
         const tr = document.createElement('tr');
         tr.id = `row_${rowId}`;
         tr.dataset.lockedPo = '1';
+        tr.dataset.terimaTgl = poItem.terima_tgl || '';
+        tr.dataset.batasRetur = poItem.tgl_batas_retur || '';
         tr.innerHTML = `
             <td style="text-align: center; color: #64748b; font-size: 0.775rem; font-weight: 700; background: #f8fafc;">
                 ${tbody.children.length + 1}
@@ -1784,6 +1918,7 @@
                         Terkunci dari PO (Diterima: ${formatQtyDisplay(poMasuk)} | Sisa Retur: ${formatQtyDisplay(poMax)} ${escapeHtml(satuanText)})
                     </span>
                 </div>
+                <div id="policy_info_${rowId}" class="retur-policy-wrap"></div>
             </td>
             <td>
                 <select name="items[${rowId}][batch_no]" id="batch_select_${rowId}" class="form-control batch-select" data-row-id="${rowId}" data-po-max="${poMax}" data-doc-masuk="${poMasuk}" data-doc-type="PO" data-satuan="${escapeHtml(satuanText)}" onchange="onBatchSelected(${rowId})" required>
@@ -1813,6 +1948,7 @@
 
         tbody.appendChild(tr);
         updateBatchDropdownForRow(rowId, poItem.batches);
+        evaluateRowReturnPolicy(tr);
     }
 
     function fetchSupplierSummaryForGudang() {
@@ -2186,6 +2322,7 @@
 
         updateBatchDropdownForRow(rowId);
         calculateSubtotal(rowId);
+        evaluateRowReturnPolicy(row);
         renderDynamicReasonChips();
         scheduleDraftSave();
     }
@@ -2342,6 +2479,7 @@
                     <div class="row-barang-hint" style="font-size: 0.68rem; margin-top: 2px; color: #64748b; ${initialCode ? 'display: block;' : 'display: none;'}">
                         ${initialCode ? `<span style="font-family: monospace; font-weight: 600; color: #0284c7;">${escapeHtml(initialCode)}</span>` : ''}
                     </div>
+                    <div id="policy_info_${rowId}" class="retur-policy-wrap"></div>
                 </div>
             </td>
             <td>
@@ -2373,6 +2511,7 @@
         tbody.appendChild(tr);
         initBarangCombobox(tr, rowId);
         updateBatchDropdownForRow(rowId, preselectBatchNo ? [preselectBatchNo] : [], preselectGradeCd || '');
+        evaluateRowReturnPolicy(tr);
         updateTotals();
         renderDynamicReasonChips();
 
@@ -2848,6 +2987,8 @@
 
             currentPoData = null;
             currentLoadedGrnNo = '';
+        currentLoadedGrnTerimaTglIso = '';
+        currentLoadedGrnBatasReturIso = '';
             syncTaxInputs(0, 0, '');
             updateBillingStatusUI(null);
 
@@ -3046,13 +3187,26 @@
                 autoSelectedGrade = gradeCd;
             }
 
+            let batasReturLabel = '';
+            if (b.tgl_batas_retur) {
+                const bMs = parseIsoDateUtcMs(b.tgl_batas_retur);
+                const rMs = parseIsoDateUtcMs(document.getElementById('retur_tgl')?.value || '');
+                if (bMs !== null) {
+                    if (rMs !== null && rMs > bMs) {
+                        batasReturLabel = ' [Lewat Batas Retur]';
+                    } else {
+                        batasReturLabel = ` [Batas Retur: ${formatUtcMsToId(bMs)}]`;
+                    }
+                }
+            }
+
             let optionLabel = '';
             if (poMax !== null) {
                 const effectiveOptMax = Math.min(stokBatch, poMax);
-                optionLabel = `${escapeHtml(b.batch_no)}${gradeLabel} [Bisa Retur: ${formatQtyDisplay(effectiveOptMax)}${satuanPart} | Stok Gudang: ${stokFmt}${satuanPart}]${exp}`;
+                optionLabel = `${escapeHtml(b.batch_no)}${gradeLabel} [Bisa Retur: ${formatQtyDisplay(effectiveOptMax)}${satuanPart} | Stok Gudang: ${stokFmt}${satuanPart}]${exp}${batasReturLabel}`;
             } else {
                 const refGrn = b.terima_no ? escapeHtml(b.terima_no) : (isSupMatch ? 'Stok Supplier' : 'Non-PO');
-                optionLabel = `${escapeHtml(b.batch_no)}${gradeLabel} [${refGrn} &bull; Stok Gudang: ${stokFmt}${satuanPart}]${exp}`;
+                optionLabel = `${escapeHtml(b.batch_no)}${gradeLabel} [${refGrn} &bull; Stok Gudang: ${stokFmt}${satuanPart}]${exp}${batasReturLabel}`;
             }
 
             batchSelect.innerHTML += `
@@ -3061,6 +3215,8 @@
                         data-harga="${hargaBeli}"
                         data-exp="${b.expired_tgl || '-'}"
                         data-terima-no="${escapeHtml(b.terima_no || '')}"
+                        data-terima-tgl-iso="${escapeHtml(b.terima_tgl_iso || '')}"
+                        data-tgl-batas-retur="${escapeHtml(b.tgl_batas_retur || '')}"
                         data-grade="${escapeHtml(gradeCd)}"
                         data-satuan="${satuanEsc}"
                         ${isPreferred || isSupMatch ? 'style="font-weight: 700; color: #0f172a;"' : ''}>
@@ -3128,7 +3284,14 @@
             const sisa = parseFloat(selectedOpt.getAttribute('data-sisa') || 0);
             const harga = parseFloat(selectedOpt.getAttribute('data-harga') || 0);
             const terimaNo = selectedOpt.getAttribute('data-terima-no') || '';
+            const batchTerimaTglIso = selectedOpt.getAttribute('data-terima-tgl-iso') || '';
+            const batchBatasReturIso = selectedOpt.getAttribute('data-tgl-batas-retur') || '';
             const gradeCd = selectedOpt.getAttribute('data-grade') || '';
+            const trRow = document.getElementById(`row_${rowId}`);
+            if (trRow) {
+                trRow.dataset.batchTerimaTgl = batchTerimaTglIso;
+                trRow.dataset.batchBatasRetur = batchBatasReturIso;
+            }
             const effectiveMax = (docMax !== null && !isNaN(docMax)) ? Math.min(sisa, docMax) : sisa;
 
             if (gradeInput) {
@@ -3164,7 +3327,14 @@
                 }
             }
             calculateSubtotal(rowId);
+            evaluateRowReturnPolicy(document.getElementById(`row_${rowId}`));
         } else {
+            const trRow = document.getElementById(`row_${rowId}`);
+            if (trRow) {
+                trRow.dataset.batchTerimaTgl = '';
+                trRow.dataset.batchBatasRetur = '';
+                evaluateRowReturnPolicy(trRow);
+            }
             if (gradeInput) {
                 gradeInput.value = '';
             }

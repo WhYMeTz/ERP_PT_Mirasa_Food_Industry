@@ -3,6 +3,7 @@
 @section('title', 'Bukti Serah Terima Pengemasan FG - ' . $header->pack_no)
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-show.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-show.css')) }}">
     <style>
         .pkg-print-only { display: none; }
@@ -72,9 +73,7 @@
     @php
         $printStatusLabel = $header->status_cd === 'VOID'
             ? 'DIBATALKAN (VOID)'
-            : (($header->verif_status ?? '') === 'REVISI'
-                ? 'PERLU CEK ULANG'
-                : ($header->status_cd === 'PENDING_VERIF' ? 'MENUNGGU GUDANG FG' : 'TERVERIFIKASI GUDANG FG'));
+            : ($header->status_cd === 'PENDING_VERIF' ? 'MENUNGGU GUDANG FG' : 'TERVERIFIKASI GUDANG FG');
         $printSelisihKtn = $header->qty_terima_gudang !== null ? (float) ($header->selisih_karton ?? 0) : null;
         $printLeaderName = $header->karyawan?->karyawan_nm ?: ($header->operator_nama ?: ($header->created_by ?: 'Operator Kemas'));
     @endphp
@@ -135,7 +134,7 @@
             </tr>
             <tr>
                 <td class="pm-lbl">Gudang Tujuan FG</td>
-                <td class="pm-val"><strong>{{ $header->gudang?->gudang_nm ?? 'Gudang FG' }}</strong></td>
+                <td class="pm-val"><strong>{{ $header->gudang?->gudang_nm ?? 'Gudang' }}</strong></td>
                 <td class="pm-lbl">Dokumen BPPB / SPK</td>
                 <td class="pm-val">
                     {{ $header->pemakaianBahan?->pakai_no ?: '-' }}
@@ -163,7 +162,7 @@
                         <div>Operasional: {{ $cleanCatatan }}</div>
                     @endif
                     @if(!empty($header->verif_catatan))
-                        <div><strong>Catatan Gudang FG:</strong> {{ $header->verif_catatan }}</div>
+                        <div><strong>Catatan Gudang:</strong> {{ $header->verif_catatan }}</div>
                     @endif
                 </td>
             </tr>
@@ -275,7 +274,7 @@
                 <td>
                     <div class="pkg-ttd-box">
                         <div style="font-size: 7.5pt; color: #334155;">Diterima &amp; Diverifikasi oleh:</div>
-                        <div style="font-size: 8.5pt; font-weight: bold; color: #000000; margin-top: 2px;">Petugas Gudang FG</div>
+                        <div style="font-size: 8.5pt; font-weight: bold; color: #000000; margin-top: 2px;">Petugas Gudang</div>
                         <div style="height: 46px;"></div>
                         <div style="border-bottom: 1px solid #475569; width: 85%; margin: 0 auto;"></div>
                         <div style="font-size: 7.5pt; color: #334155; margin-top: 4px;">{{ $header->verif_by ?: '( ....................................... )' }}</div>
@@ -304,47 +303,66 @@
     {{-- ═════════════════════════════════════════════════════════════════ --}}
     <div class="pkg-web-view no-print">
 
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    {{-- BARIS HEADER NAVIGASI & AKSI (NO-PRINT)                            --}}
-    {{-- ═════════════════════════════════════════════════════════════════ --}}
-    <div class="show-header no-print">
-        <div>
-            <a href="{{ route('produksi.packaging.index') }}" class="btn-back-link">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>Kembali ke Riwayat Pengemasan</span>
+    @php
+        $showEntCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($header);
+    @endphp
+
+    {{-- 1. BREADCRUMB (STANDAR HALAMAN DETAIL ERP) --}}
+    <nav class="prd-breadcrumb no-print" aria-label="Breadcrumb">
+        <a href="{{ route('produksi.index') }}">Produksi</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <a href="{{ route('produksi.packaging.index') }}">Riwayat Pengemasan</a>
+        <span class="prd-breadcrumb-sep">/</span>
+        <span class="prd-breadcrumb-current">{{ $header->pack_no }}</span>
+    </nav>
+
+    {{-- 2. HEADER BAR (TOMBOL KEMBALI BULAT + NOMOR DOKUMEN + PILLS + AKSI) --}}
+    <div class="prd-header-bar no-print">
+        <div class="prd-header-title">
+            <a href="{{ route('produksi.packaging.index') }}"
+               class="prd-back-link"
+               aria-label="Kembali ke Riwayat Pengemasan"
+               title="Kembali ke Riwayat Pengemasan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
             </a>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0;">{{ $header->pack_no }}</h1>
+
+            <h1>{{ $header->pack_no }}</h1>
+
+            <div class="prd-header-pills">
                 @if ($header->status_cd === 'VOID')
-                    <span class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 700;">VOID (Dibatalkan)</span>
-                @elseif (($header->verif_status ?? '') === 'REVISI')
-                    <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-weight: 700;">Perlu Cek Ulang (Revisi Gudang)</span>
+                    <span class="prd-pill prd-pill-rose">VOID (Dibatalkan)</span>
                 @elseif ($header->status_cd === 'PENDING_VERIF')
-                    <span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 700;">Menunggu Verifikasi Gudang FG</span>
+                    <span class="prd-pill prd-pill-sky">Menunggu Verifikasi Gudang</span>
                 @else
-                    <span class="badge" style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem;">
+                    <span class="prd-pill prd-pill-emerald" style="gap: 0.25rem;">
                         <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span>Terverifikasi Gudang FG</span>
+                        <span>Terverifikasi Gudang</span>
                     </span>
                 @endif
+
+                <span class="prd-pill prd-pill-neutral" title="{{ $header->gudang?->gudang_nm ?? $showEntCd }}">{{ $showEntCd }}</span>
+
                 @if($header->shift)
-                    <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-weight: 700;">Shift {{ $header->shift }}</span>
+                    <span class="prd-pill prd-pill-neutral">Shift {{ $header->shift }}</span>
                 @endif
-                <span style="font-size: 0.75rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0.2rem 0.6rem; border-radius: 9999px;">
+
+                <span class="prd-pill prd-pill-neutral">
                     {{ $header->gudang?->gudang_nm ?? 'Gudang Barang Jadi' }}
                 </span>
             </div>
         </div>
 
         <div class="show-actions">
-            <button type="button" onclick="window.print()" class="btn-print-doc">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <button type="button" onclick="window.print()" class="prd-btn-outline">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Bukti Serah Terima</span>
             </button>
 
             @if($header->status_cd !== 'VOID' && Auth::user()->canCreatePackaging())
-                <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="btn btn-danger" style="font-size: 0.82rem; padding: 0.48rem 1.05rem; font-weight: 600; border-radius: 9999px; display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="prd-btn-outline prd-btn-danger-outline">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Batalkan (Void)</span>
                 </button>
             @endif
@@ -354,9 +372,9 @@
     {{-- BANNER STATUS VERIFIKASI GUDANG FG (NO-PRINT) --}}
     @if($header->status_cd !== 'VOID')
         @if($header->isPendingVerif())
-            <div class="no-print" style="margin-bottom: 1rem; padding: 0.9rem 1.15rem; border-radius: 10px; border: 1px solid {{ $header->isRevisi() ? '#fcd34d' : '#bfdbfe' }}; background: {{ $header->isRevisi() ? '#fffbeb' : '#eff6ff' }}; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                <div style="font-size: 0.84rem; color: {{ $header->isRevisi() ? '#92400e' : '#1e40af' }}; line-height: 1.5;">
-                    <strong>{{ $header->isRevisi() ? 'Diminta Cek Ulang oleh Gudang FG' : 'Menunggu Verifikasi Fisik Gudang FG' }}</strong>
+            <div class="no-print" style="margin-bottom: 1rem; padding: 0.9rem 1.15rem; border-radius: 10px; border: 1px solid #bfdbfe; background: #eff6ff; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <div style="font-size: 0.84rem; color: #1e40af; line-height: 1.5;">
+                    <strong>Menunggu Verifikasi Fisik Gudang</strong>
                     &bull; Stok Barang Jadi (FG) belum masuk ke persediaan gudang sebelum diverifikasi.
                     @if(!empty($header->verif_catatan))
                         <div style="margin-top: 0.25rem;"><strong>Catatan Gudang:</strong> {{ $header->verif_catatan }} <span style="opacity: 0.75;">({{ $header->verif_by }})</span></div>
@@ -364,7 +382,7 @@
                 </div>
                 @if(Auth::user()?->canVerifyProduksi())
                     <button type="button" onclick="openModalVerifPackaging()" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; font-size: 0.82rem; padding: 0.5rem 1rem; border-radius: 8px; white-space: nowrap;">
-                        Verifikasi Penerimaan Gudang FG
+                        Verifikasi Penerimaan Gudang
                     </button>
                 @endif
             </div>
@@ -783,7 +801,7 @@
                                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
                                     <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                                         <span style="font-size: 0.72rem; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
-                                            Terverifikasi Gudang FG
+                                            Terverifikasi Gudang
                                         </span>
                                         @if(!empty($header->verif_catatan))
                                             <span><strong style="color: #0f172a;">Catatan Gudang:</strong> {{ $header->verif_catatan }}</span>
@@ -1015,6 +1033,14 @@
                             </td>
                             <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                 {{ number_format($kem->qty_aktual, 2, ',', '.') }}
+                                @if((float) ($kem->qty_rusak ?? 0) > 0)
+                                    @php
+                                        $kemPakaiJadi = max(0, round((float) $kem->qty_aktual - (float) $kem->qty_rusak, 4));
+                                    @endphp
+                                    <div style="font-size: 0.68rem; font-weight: 500; color: #64748b; margin-top: 1px;">
+                                        {{ number_format($kemPakaiJadi, fmod($kemPakaiJadi, 1) === 0.0 ? 0 : 2, ',', '.') }} jadi + {{ number_format((float) $kem->qty_rusak, fmod((float) $kem->qty_rusak, 1) === 0.0 ? 0 : 2, ',', '.') }} rusak
+                                    </div>
+                                @endif
                             </td>
                             <td style="text-align: right; font-weight: 700; color: {{ $kemSisa > 0 ? '#0369a1' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
                                 {{ number_format($kemSisa, 2, ',', '.') }}
@@ -1023,7 +1049,10 @@
                                 {{ $kem->satuan_cd }}
                             </td>
                             <td style="text-align: right; font-variant-numeric: tabular-nums;">
-                                @if($isPlastik && $plastikAfkir > 0)
+                                @php $kemRusakDb = (float) ($kem->qty_rusak ?? 0); @endphp
+                                @if($kemRusakDb > 0)
+                                    <span style="color: #b91c1c; font-weight: 700;">{{ number_format($kemRusakDb, fmod($kemRusakDb, 1) === 0.0 ? 0 : 2, ',', '.') }} {{ strtolower((string) $kem->satuan_cd) }}</span>
+                                @elseif($isPlastik && $plastikAfkir > 0)
                                     <span style="color: #b91c1c; font-weight: 700;">{{ number_format($plastikAfkir, 0) }} pcs</span>
                                 @elseif(($isDusPuteran || $isDusBaru) && $dusAfkir > 0)
                                     <span style="color: #b91c1c; font-weight: 700;">{{ number_format($dusAfkir, 0) }} lbr</span>
@@ -1107,7 +1136,7 @@
     <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 470px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden;">
         <div style="padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
             <div>
-                <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a;">Verifikasi Penerimaan Gudang FG</h3>
+                <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a;">Verifikasi Penerimaan Gudang</h3>
                 <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">{{ $header->pack_no }} &bull; {{ $header->barangJadi?->barang_nm ?? '-' }}</div>
             </div>
             <button type="button" onclick="closeModalVerifPackaging()" style="background: none; border: none; font-size: 1.25rem; color: #64748b; cursor: pointer;">&times;</button>
@@ -1119,13 +1148,18 @@
             {{-- STEP 1: INPUT QTY TERIMA, BATCH & CATATAN --}}
             @php
                 $packDateCarbon = $header->pack_tgl ? \Carbon\Carbon::parse($header->pack_tgl) : now();
+                $prodDateCarbon = $header->produksi?->produksi_tgl
+                    ? \Carbon\Carbon::parse($header->produksi->produksi_tgl)
+                    : $packDateCarbon;
                 $rawBatch = trim((string) ($header->batch_no ?? ''));
                 $defaultVerifBatch = ($rawBatch !== '' && !preg_match('/^\d{6}$/', $rawBatch))
                     ? $rawBatch
                     : $packDateCarbon->format('d m Y');
                 $defaultVerifExp = $header->expired_tgl
                     ? \Carbon\Carbon::parse($header->expired_tgl)->format('Y-m-d')
-                    : $packDateCarbon->copy()->addMonths(6)->format('Y-m-d');
+                    : ($header->produksi?->exp_date
+                        ? \Carbon\Carbon::parse($header->produksi->exp_date)->format('Y-m-d')
+                        : $prodDateCarbon->copy()->addMonths(6)->format('Y-m-d'));
             @endphp
             <div id="verifPackStep1">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
@@ -1177,16 +1211,11 @@
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
-                    @if($header->isRevisi())
-                        <button type="button" onclick="goVerifPackStep2('PENDING')" class="btn btn-secondary" style="font-size: 0.78rem; font-weight: 700; margin-right: auto;">
-                            Batalkan Cek Ulang
-                        </button>
-                    @endif
                     <button type="button" onclick="closeModalVerifPackaging()" class="btn btn-secondary" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; font-size: 0.8rem; font-weight: 600;">
                         Batal
                     </button>
                     <button type="button" onclick="goVerifPackStep2('VERIFIED')" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.82rem; font-weight: 700;">
-                        Verifikasi &amp; Masuk Stok FG
+                        Verifikasi &amp; Masuk Stok
                     </button>
                 </div>
             </div>
@@ -1265,11 +1294,9 @@
                 qtyInput?.focus();
                 return;
             }
-            if ((aksi === 'REVISI' || (aksi === 'VERIFIED' && Math.abs(diff) > 0.0001)) && catatan === '') {
+            if (aksi === 'VERIFIED' && Math.abs(diff) > 0.0001 && catatan === '') {
                 if (errEl) {
-                    errEl.textContent = aksi === 'REVISI'
-                        ? 'Catatan gudang wajib diisi saat meminta cek ulang.'
-                        : 'Catatan gudang wajib diisi karena terdapat selisih jumlah karton.';
+                    errEl.textContent = 'Catatan gudang wajib diisi karena terdapat selisih jumlah karton.';
                     errEl.style.display = 'block';
                 }
                 catInput?.focus();
@@ -1284,34 +1311,7 @@
             const qEl = document.getElementById('verifPackConfirmQuestion');
             const btnFinal = document.getElementById('btnVerifPackFinalSubmit');
 
-            if (aksi === 'REVISI') {
-                if (box) {
-                    box.innerHTML = `
-                        <div style="display:flex;justify-content:space-between;padding-bottom:0.35rem;margin-bottom:0.35rem;border-bottom:1px dashed #cbd5e1;">
-                            <span style="color:#64748b;">Aksi</span>
-                            <strong style="color:#b91c1c;">Minta Cek Ulang (Revisi)</strong>
-                        </div>
-                        <div style="color:#64748b;">Catatan ke Operator:</div>
-                        <div style="color:#0f172a;font-weight:600;margin-top:2px;">${esc(catatan)}</div>
-                    `;
-                }
-                if (qEl) qEl.textContent = 'Stok FG belum akan ditambahkan sampai dokumen diverifikasi ulang. Lanjutkan?';
-                if (btnFinal) {
-                    btnFinal.textContent = 'Ya, Minta Cek Ulang';
-                    btnFinal.style.background = '#b91c1c';
-                    btnFinal.style.borderColor = '#b91c1c';
-                }
-            } else if (aksi === 'PENDING') {
-                if (box) {
-                    box.innerHTML = `<div>Status dokumen akan dikembalikan ke <strong>Menunggu Verifikasi Gudang</strong>.</div>`;
-                }
-                if (qEl) qEl.textContent = 'Lanjutkan membatalkan status cek ulang?';
-                if (btnFinal) {
-                    btnFinal.textContent = 'Ya, Batalkan Cek Ulang';
-                    btnFinal.style.background = '#0f172a';
-                    btnFinal.style.borderColor = '#0f172a';
-                }
-            } else {
+            {
                 const gudangSel = document.getElementById('verifPackGudangId');
                 const gudangVal = (gudangSel?.value || '').trim();
                 const gudangLabel = gudangSel?.options?.[gudangSel.selectedIndex]?.text || '-';
@@ -1362,8 +1362,8 @@
                     `;
                 }
                 if (qEl) qEl.textContent = Math.abs(diff) > 0.0001
-                    ? 'Stok Gudang FG akan bertambah sesuai Qty Terima dan selisih otomatis tercatat ke Portal Atasan. Yakin lanjutkan?'
-                    : 'Stok Gudang FG akan bertambah dan status BPPB terkait otomatis selesai. Yakin lanjutkan?';
+                    ? 'Stok Gudang akan bertambah sesuai Qty Terima dan selisih otomatis tercatat ke Portal Atasan. Yakin lanjutkan?'
+                    : 'Stok Gudang akan bertambah dan status BPPB terkait otomatis selesai. Yakin lanjutkan?';
                 if (btnFinal) {
                     btnFinal.textContent = 'Ya, Verifikasi & Masuk Stok';
                     btnFinal.style.background = '#0f172a';

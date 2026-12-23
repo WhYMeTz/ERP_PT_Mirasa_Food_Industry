@@ -148,7 +148,9 @@ class DatQcInboundHdr extends Model
 
     public function terima(): HasOne
     {
-        return $this->hasOne(DatTerimaHdr::class, 'qc_id', 'qc_id');
+        return $this->hasOne(DatTerimaHdr::class, 'qc_id', 'qc_id')
+            ->where('deleted_st', false)
+            ->latest('terima_id');
     }
 
     public function terimas(): HasMany

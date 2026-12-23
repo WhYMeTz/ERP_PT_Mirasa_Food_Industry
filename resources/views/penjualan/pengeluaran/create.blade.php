@@ -81,19 +81,34 @@
                 </div>
 
                 <div class="sj-card-body">
-                    <div class="sj-form-group">
-                        <label for="soSelect" class="sj-form-label">
-                            <span>Pilih PO Penjualan <span class="req">*</span></span>
-                            <span style="font-size: 0.725rem; color: #64748b; font-weight: 600;">Status: Approved / Partial</span>
-                        </label>
-                        <select name="so_id" id="soSelect" required class="sj-form-select" style="font-weight: 600;">
-                            <option value="">-- Pilih Dokumen PO Penjualan --</option>
-                            @foreach ($readyOrders as $ro)
-                                <option value="{{ $ro->so_id }}" {{ (old('so_id', $selectedSoId) == $ro->so_id) ? 'selected' : '' }}>
-                                    {{ $ro->so_no }} — {{ $ro->customer?->customer_nm }} (Tgl: {{ \Carbon\Carbon::parse($ro->so_tgl)->format('d/m/Y') }})
-                                </option>
-                            @endforeach
-                        </select>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
+                        <div>
+                            <label for="gudang_id" class="sj-form-label">
+                                <span>Gudang Asal <span class="req">*</span></span>
+                            </label>
+                            <select name="gudang_id" id="gudang_id" required class="sj-form-select" style="font-weight: 600;">
+                                @foreach (($gudangList ?? []) as $gdg)
+                                    <option value="{{ $gdg->gudang_id }}" {{ (int) old('gudang_id', $defaultGudangId ?? 0) === (int) $gdg->gudang_id ? 'selected' : '' }}>
+                                        {{ $gdg->display_name ?? $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="soSelect" class="sj-form-label">
+                                <span>Pilih PO Penjualan <span class="req">*</span></span>
+                                <span style="font-size: 0.7rem; color: #64748b; font-weight: 600;">Approved / Partial</span>
+                            </label>
+                            <select name="so_id" id="soSelect" required class="sj-form-select" style="font-weight: 600;">
+                                <option value="">-- Pilih Dokumen PO Penjualan --</option>
+                                @foreach ($readyOrders as $ro)
+                                    <option value="{{ $ro->so_id }}" {{ (old('so_id', $selectedSoId) == $ro->so_id) ? 'selected' : '' }}>
+                                        {{ $ro->so_no }} — {{ $ro->customer?->customer_nm }} (Tgl: {{ \Carbon\Carbon::parse($ro->so_tgl)->format('d/m/Y') }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
                     {{-- Customer Info Preview Box --}}
@@ -247,12 +262,10 @@
             }
         @endphp
 
-        @if ($allZeroStock)
-            <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 0.85rem 1.15rem; border-radius: 4px; margin-bottom: 1.25rem; font-size: 0.825rem; color: #991b1b; line-height: 1.5;">
-                <strong>Perhatian Gudang:</strong> Stok fisik untuk seluruh barang dalam pesanan ini masih <strong>0 (Belum Tersedia)</strong> di gudang.
-                Pengeluaran fisik barang belum dapat diproses sampai barang selesai dikemas di modul <strong>Produksi &rarr; Pengemasan</strong>.
-            </div>
-        @endif
+        <div id="zeroStockBanner" style="display: {{ $allZeroStock ? 'block' : 'none' }}; background: #fef2f2; border-left: 4px solid #dc2626; padding: 0.85rem 1.15rem; border-radius: 4px; margin-bottom: 1.25rem; font-size: 0.825rem; color: #991b1b; line-height: 1.5;">
+            <strong>Perhatian Gudang:</strong> Stok fisik untuk seluruh barang dalam pesanan ini masih <strong>0 (Belum Tersedia)</strong> di gudang.
+            Pengeluaran fisik barang belum dapat diproses sampai barang selesai dikemas di modul <strong>Produksi &rarr; Pengemasan</strong>.
+        </div>
 
         {{-- KARTU 3: TABEL RINCIAN PRODUK YANG DIKELUARKAN (FEFO) --}}
         <div class="sj-card">
@@ -274,11 +287,11 @@
                         <tr>
                             <th style="width: 45px; text-align: center;">No.</th>
                             <th>Nama Produk Hasil Produksi</th>
-                            <th style="min-width: 260px;">Alokasi Batch Produksi (FEFO) <span class="req">*</span></th>
-                            <th style="text-align: right; width: 110px;">Qty Pesan</th>
-                            <th style="text-align: right; width: 110px;">Sisa Pesan</th>
-                            <th style="text-align: center; width: 140px;">Stok Gudang</th>
-                            <th style="text-align: right; width: 140px;">Qty Kirim Hari Ini <span class="req">*</span></th>
+                            <th style="min-width: 310px;">Alokasi Batch Produksi (FEFO) <span class="req">*</span></th>
+                            <th style="text-align: right; width: 105px; white-space: nowrap;">Qty Pesan</th>
+                            <th style="text-align: right; width: 95px; white-space: nowrap;">Sisa Pesan</th>
+                            <th style="text-align: center; width: 135px; white-space: nowrap;">Stok Gudang</th>
+                            <th style="text-align: right; width: 155px; white-space: nowrap;">Qty Kirim Hari Ini <span class="req">*</span></th>
                         </tr>
                     </thead>
                     <tbody id="itemsTableBody">
@@ -309,17 +322,7 @@
                                         <div style="font-size: 0.725rem; color: #64748b; font-family: monospace;">Kode: {{ $item['barang_cd'] }}</div>
                                     </td>
                                     <td>
-                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                                            <div class="batch-alloc-summary" style="flex: 1; min-width: 0;"></div>
-                                            @if (count($batches) >= 2)
-                                                <button type="button"
-                                                        class="btn-atur-batch"
-                                                        onclick="window.openBatchAllocator(this)"
-                                                        style="height: 30px; padding: 0 10px; font-size: 0.74rem; font-weight: 600; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; white-space: nowrap; cursor: pointer;">
-                                                    Atur Batch
-                                                </button>
-                                            @endif
-                                        </div>
+                                        <div class="batch-alloc-summary"></div>
                                     </td>
                                     <td style="text-align: right; color: #475569; font-weight: 600;">
                                         {{ number_format($item['pesan_qty'], 0, ',', '.') }} {{ $item['satuan_nm'] }}

@@ -9,8 +9,6 @@ use App\Models\Gudang\DatStokBatch;
 use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Keuangan\DatHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
-use App\Models\Keuangan\DatKasKeluarHdr;
-use App\Models\Keuangan\DatKasMasukHdr;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoHdr;
 use App\Models\Penjualan\DatSoReturDtl;
@@ -262,16 +260,6 @@ class SidebarBadgeService
             ->whereNotNull('terima_id')
             ->pluck('terima_id');
 
-        $bkkDraftJurnal = DatKasKeluarHdr::where('deleted_st', false)
-            ->where('status_cd', 'DRAFT')
-            ->whereNull('jurnal_id')
-            ->count();
-
-        $bkmDraftJurnal = DatKasMasukHdr::where('deleted_st', false)
-            ->where('status_cd', 'DRAFT')
-            ->whereNull('jurnal_id')
-            ->count();
-
         $fakturDraftJurnal = DatHutangHdr::where('deleted_st', false)
             ->where('status_cd', 'DRAFT')
             ->whereNull('jurnal_id')
@@ -349,7 +337,7 @@ class SidebarBadgeService
                       ->orWhereHas('order', fn ($soQ) => $soQ->regularSoOnly());
                 })
                 ->count(),
-            'total_pending_jurnal' => $bkkDraftJurnal + $bkmDraftJurnal + $fakturDraftJurnal,
+            'total_pending_jurnal' => $fakturDraftJurnal,
         ];
     }
 }

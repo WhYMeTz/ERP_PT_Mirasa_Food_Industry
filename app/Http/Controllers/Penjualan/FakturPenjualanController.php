@@ -212,50 +212,30 @@ class FakturPenjualanController extends Controller
             $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
         }
 
-        $tipeParam = $request->query('tipe');
-        $isPpn = $tipeParam === 'ppn' || ($tipeParam !== 'non_ppn' && (
-            $faktur->ppn_tipe === 'PPN_11' ||
-            $faktur->ppn_nominal > 0 ||
-            str_contains(strtoupper($faktur->faktur_no ?? ''), 'PM.A')
-        ));
+        $baseIsPpn = ((float) ($faktur->ppn_nominal ?? 0) > 0)
+            || in_array(strtoupper((string) ($faktur->ppn_tipe ?? '')), ['PPN_11', 'PPN_12'], true);
 
-        $viewName = $isPpn ? 'penjualan.so.pdf_faktur_ppn' : 'penjualan.so.pdf_faktur_non_ppn';
+        $targetCust = $faktur->customer ?? ($order->customer ?? null);
+        $layout = \App\Models\MasterData\MstCustomer::resolveFakturLayoutFor($targetCust, $baseIsPpn, $request->query('tipe'));
 
         // Berikan $order dan $faktur agar template yang ada maupun yang baru dapat membaca data secara kompatibel
-        $pdf = Pdf::loadView($viewName, [
+        $pdf = Pdf::loadView($layout['view'], [
             'faktur'     => $faktur,
             'order'      => $order ?? $faktur, // Fallback ke objek faktur jika order relasi dipanggil langsung
             'logoBase64' => $logoBase64,
             'printedAt'  => now()->translatedFormat('d F Y H:i'),
             'printedBy'  => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? 'Administrator'),
-            'isPpn'      => $isPpn,
+            'isPpn'      => $layout['is_ppn'],
         ]);
 
-        $targetCust = $faktur->customer ?? ($order->customer ?? null);
-        $custNmUpper = strtoupper($targetCust?->customer_nm ?? '');
-        $custCdUpper = strtoupper($targetCust?->customer_cd ?? '');
-        $custKlasifikasi = strtoupper($targetCust?->klasifikasi ?? '');
-        $isIfm = $custKlasifikasi === 'IFM'
-            || str_contains($custNmUpper, 'INDOFOOD')
-            || str_contains($custNmUpper, 'IFM')
-            || str_contains($custNmUpper, 'FORTUNA')
-            || str_contains($custCdUpper, 'IFM')
-            || str_contains($custCdUpper, 'INDOFOOD');
-        $isSales = $custKlasifikasi === 'SALES' || str_contains($custNmUpper, '(SALES)');
-
-        if (($isPpn && !$isIfm) || $isSales) {
-            // Ukuran Continuous Form 9.5 x 5.5 inch (bagi 2): 684pt x 396pt
-            $pdf->setPaper([0, 0, 684, 396]);
-        } elseif ($isPpn && $isIfm) {
-            // Ukuran Executive Portrait (18.41 cm x 26.67 cm / 7.25 x 10.5 inch): 522pt x 756pt
-            $pdf->setPaper([0, 0, 522, 756]);
+        if (is_array($layout['paper'])) {
+            $pdf->setPaper($layout['paper']);
         } else {
-            $pdf->setPaper('a4', 'portrait');
+            $pdf->setPaper($layout['paper'], $layout['orientation'] ?? 'portrait');
         }
 
         $cleanFakturNo = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace('/', '-', $faktur->faktur_no));
-        $prefix = $isPpn ? 'FAKTUR_PPN-' : 'FAKTUR_NON_PPN-';
-        $fileName = $prefix . $cleanFakturNo . '.pdf';
+        $fileName = $layout['prefix'] . $cleanFakturNo . '.pdf';
 
         return $pdf->stream($fileName);
     }

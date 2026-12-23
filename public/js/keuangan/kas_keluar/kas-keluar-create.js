@@ -18,7 +18,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnClearKategori = document.getElementById('btnClearKategori');
     const kategoriDropdown = document.getElementById('kategoriDropdown');
     const kategoriSuggestionsList = document.getElementById('kategoriSuggestionsList');
-    const liveKategoriCoa = document.getElementById('liveKategoriCoa');
+    const selectCoaBkk = document.getElementById('coa_id_bkk');
+    const coaSourceBadgeBkk = document.getElementById('coaSourceBadgeBkk');
+    const coaHintBkk = document.getElementById('coaHintBkk');
     const badgeKategori = document.getElementById('kategoriSelectedBadge');
 
     const kategoriMasterList = (window.appConfig && window.appConfig.kategoriMasterList) 
@@ -307,21 +309,64 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    function findKategoriById(id) {
+        if (!id) return null;
+        return kategoriMasterList.find(k => String(k.kategori_id) === String(id)) || null;
+    }
+
+    function setCoaSelectValue(coaId) {
+        if (!selectCoaBkk) return;
+        const targetVal = coaId ? String(coaId) : '';
+        if (targetVal === '') {
+            selectCoaBkk.value = '';
+            return;
+        }
+        const hasOption = Array.from(selectCoaBkk.options).some(opt => opt.value === targetVal);
+        selectCoaBkk.value = hasOption ? targetVal : '';
+    }
+
+    function syncCoaStatusUi(kat) {
+        if (!selectCoaBkk) return;
+        const selectedVal = selectCoaBkk.value || '';
+        const defaultCoaId = (kat && kat.coa_id_default && kat.coa_default && !kat.coa_default.deleted_st)
+            ? String(kat.coa_id_default)
+            : (kat && kat.coa_id_default ? String(kat.coa_id_default) : '');
+
+        if (coaSourceBadgeBkk) {
+            if (selectedVal !== '' && selectedVal !== defaultCoaId) {
+                coaSourceBadgeBkk.textContent = 'Dipilih Manual';
+                coaSourceBadgeBkk.classList.add('is-override');
+            } else if (selectedVal !== '' && selectedVal === defaultCoaId) {
+                coaSourceBadgeBkk.textContent = 'Default Kategori';
+                coaSourceBadgeBkk.classList.remove('is-override');
+            } else {
+                coaSourceBadgeBkk.textContent = 'Auto Sistem';
+                coaSourceBadgeBkk.classList.remove('is-override');
+            }
+        }
+
+        if (coaHintBkk) {
+            if (selectedVal !== '' && selectedVal !== defaultCoaId) {
+                coaHintBkk.textContent = 'Akun COA diganti khusus untuk transaksi ini';
+            } else if (kat && !defaultCoaId && selectedVal === '') {
+                coaHintBkk.textContent = 'Kategori belum punya COA default, pilih akun di atas atau ikuti sistem';
+            } else {
+                coaHintBkk.textContent = 'Otomatis dari kategori, dapat diganti per transaksi';
+            }
+        }
+    }
+
     function selectKategoriItem(kat) {
         if (!inputKategori) return;
         inputKategori.value = kat.nama_kategori;
         if (hiddenKategoriId) hiddenKategoriId.value = kat.kategori_id;
         if (hiddenKategoriKode) hiddenKategoriKode.value = kat.kode_kategori;
 
-        if (liveKategoriCoa) {
-            if (kat.coa_default && kat.coa_default.kode_akun) {
-                liveKategoriCoa.textContent = `${kat.coa_default.kode_akun} - ${kat.coa_default.nama_akun}`;
-            } else if (kat.coa_id_default) {
-                liveKategoriCoa.textContent = `COA Default #${kat.coa_id_default}`;
-            } else {
-                liveKategoriCoa.textContent = 'Auto Jurnal Akuntansi';
-            }
-        }
+        const defaultCoaId = (kat.coa_id_default && (!kat.coa_default || !kat.coa_default.deleted_st))
+            ? kat.coa_id_default
+            : '';
+        setCoaSelectValue(defaultCoaId);
+        syncCoaStatusUi(kat);
 
         setKategoriBadge(true);
         if (btnClearKategori) btnClearKategori.style.display = 'inline-flex';
@@ -332,10 +377,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (inputKategori) inputKategori.value = '';
         if (hiddenKategoriId) hiddenKategoriId.value = '';
         if (hiddenKategoriKode) hiddenKategoriKode.value = '';
-        if (liveKategoriCoa) liveKategoriCoa.textContent = 'Pilih Kategori';
+        setCoaSelectValue('');
+        syncCoaStatusUi(null);
         setKategoriBadge(false);
         if (btnClearKategori) btnClearKategori.style.display = 'none';
-        openKategoriDropdown();
+        openKategoriDropdown(true);
         if (inputKategori) inputKategori.focus();
     }
 
@@ -393,9 +439,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function openKategoriDropdown() {
+    function openKategoriDropdown(showAll = false) {
         if (!kategoriDropdown) return;
-        renderKategoriSuggestions(inputKategori ? inputKategori.value : '');
+        const query = showAll ? '' : (inputKategori ? inputKategori.value : '');
+        renderKategoriSuggestions(query);
         kategoriDropdown.style.display = 'block';
     }
 
@@ -406,7 +453,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (inputKategori) {
         inputKategori.addEventListener('focus', function () {
-            openKategoriDropdown();
+            const selected = findKategoriById(hiddenKategoriId ? hiddenKategoriId.value : '');
+            const isExactSelected = Boolean(selected && selected.nama_kategori === this.value);
+            openKategoriDropdown(isExactSelected);
         });
 
         inputKategori.addEventListener('input', function () {
@@ -420,12 +469,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // Jika user menghapus atau mengubah teks yang tidak cocok dengan yang tersimpan
             if (hiddenKategoriId && hiddenKategoriId.value) {
-                const match = kategoriMasterList.find(k => k.kategori_id == hiddenKategoriId.value);
+                const match = findKategoriById(hiddenKategoriId.value);
                 if (!match || match.nama_kategori !== val) {
                     hiddenKategoriId.value = '';
                     hiddenKategoriKode.value = '';
-                    if (liveKategoriCoa) liveKategoriCoa.textContent = 'Pilih Kategori';
                     setKategoriBadge(false);
+                    syncCoaStatusUi(null);
                 }
             }
         });
@@ -444,10 +493,19 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    if (selectCoaBkk) {
+        selectCoaBkk.addEventListener('change', function () {
+            const currentKat = findKategoriById(hiddenKategoriId ? hiddenKategoriId.value : '');
+            syncCoaStatusUi(currentKat);
+        });
+    }
+
     // Set initial state jika kategori sudah terpilih
-    if (hiddenKategoriId && hiddenKategoriId.value) {
+    const initialKatBkk = findKategoriById(hiddenKategoriId ? hiddenKategoriId.value : '');
+    if (initialKatBkk) {
         setKategoriBadge(true);
     }
+    syncCoaStatusUi(initialKatBkk);
 
     // --------------------------------------------------------------------------
     // 4. KALKULATOR DIRECT NOMINAL & ROW MANAGEMENT (DUAL-COLUMN CLEAN FOCUS)

@@ -52,7 +52,7 @@
                     <div class="utilitas-card">
                         <div class="utilitas-card-header">
                             <label class="utilitas-card-title" for="chk_adjust_listrik" style="cursor:pointer; margin:0; display:flex; align-items:center; gap:0.5rem;">
-                                <input type="checkbox" name="adjust_listrik" id="chk_adjust_listrik" value="1" checked onchange="toggleListrikSection()" style="width:16px; height:16px; accent-color:#0284c7; cursor:pointer;">
+                                <input type="checkbox" name="adjust_listrik" id="chk_adjust_listrik" value="1" checked onchange="toggleListrikSection()" style="width:16px; height:16px; accent-color:#0f172a; cursor:pointer;">
                                 <span>1. Beban Listrik &amp; Air (PLN / PDAM)</span>
                             </label>
                             <span class="utilitas-badge-pill">Otomatis Tiap Hari</span>
@@ -105,7 +105,7 @@
                     <div class="utilitas-card">
                         <div class="utilitas-card-header">
                             <label class="utilitas-card-title" for="chk_adjust_cng" style="cursor:pointer; margin:0; display:flex; align-items:center; gap:0.5rem;">
-                                <input type="checkbox" name="adjust_cng" id="chk_adjust_cng" value="1" onchange="toggleCngSection()" style="width:16px; height:16px; accent-color:#d97706; cursor:pointer;">
+                                <input type="checkbox" name="adjust_cng" id="chk_adjust_cng" value="1" onchange="toggleCngSection()" style="width:16px; height:16px; accent-color:#0f172a; cursor:pointer;">
                                 <span>2. Beban Gas Alam / CNG (Boiler &amp; Fryer)</span>
                             </label>
                             <span class="utilitas-badge-pill">Otomatis Tiap Hari</span>
@@ -162,13 +162,13 @@
                         </div>
                         <div class="summary-strip-tile">
                             <span class="summary-tile-label">Estimasi Total Listrik</span>
-                            <span class="summary-tile-val" id="kpi_summary_listrik" style="color:#0284c7;">
+                            <span class="summary-tile-val" id="kpi_summary_listrik" style="color:#0f172a;">
                                 Rp {{ number_format($modalTot['total_wip_qty'] * 223.80, 0, ',', '.') }}
                             </span>
                         </div>
                         <div class="summary-strip-tile">
                             <span class="summary-tile-label">Estimasi Total Gas</span>
-                            <span class="summary-tile-val" id="kpi_summary_cng" style="color:#059669;">
+                            <span class="summary-tile-val" id="kpi_summary_cng" style="color:#0f172a;">
                                 Rp {{ number_format($modalTot['cng_mmbtu'] * 232500, 0, ',', '.') }}
                             </span>
                         </div>
@@ -189,8 +189,8 @@
                                         <th>Tanggal</th>
                                         <th style="text-align:right;">Output WIP</th>
                                         <th style="text-align:right; color:#64748b;">Listrik Lama</th>
-                                        <th style="text-align:right; color:#0284c7;">Listrik Baru</th>
-                                        <th style="text-align:right; color:#059669;">Gas CNG Baru</th>
+                                        <th style="text-align:right; color:#0f172a;">Listrik Baru</th>
+                                        <th style="text-align:right; color:#0f172a;">Gas CNG Baru</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -207,10 +207,10 @@
                                             <td style="text-align:right; color:#64748b;">
                                                 Rp {{ number_format($sd['listrik_air_telp_nilai'], 0, ',', '.') }}
                                             </td>
-                                            <td style="text-align:right; font-weight:800; color:#0284c7;" class="cell-new-listrik">
+                                            <td style="text-align:right; font-weight:700; color:#0f172a;" class="cell-new-listrik">
                                                 Rp -
                                             </td>
-                                            <td style="text-align:right; font-weight:800; color:#059669;" class="cell-new-cng">
+                                            <td style="text-align:right; font-weight:700; color:#0f172a;" class="cell-new-cng">
                                                 Rp -
                                             </td>
                                         </tr>

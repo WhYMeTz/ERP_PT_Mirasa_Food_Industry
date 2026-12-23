@@ -15,7 +15,12 @@ class StorePoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'po_no'               => 'nullable|string|max:50|unique:dat_po_hdr,po_no',
+            'po_no'               => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('dat_po_hdr', 'po_no')->where(fn ($q) => $q->where('deleted_st', false)->where('status_cd', '!=', 'CANCELLED')),
+            ],
             'po_tgl'              => 'required|date',
             'tgl_estimasi_datang' => 'nullable|date',
             'supplier_id'         => 'nullable|integer|exists:mst_supplier,supplier_id',

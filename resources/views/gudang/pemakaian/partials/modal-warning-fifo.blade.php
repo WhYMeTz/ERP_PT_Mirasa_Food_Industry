@@ -1,19 +1,19 @@
 {{-- MODAL PERINGATAN FIFO: MEMILIH BATCH LEBIH BARU PADAHAL ADA BATCH LEBIH LAMA --}}
 <div id="modalWarningFifo" class="pk-modal-overlay">
-    <div class="pk-modal-box is-warning" style="max-width: 620px;">
-        <div class="pk-modal-head is-warning">
+    <div class="pk-modal-box" style="max-width: 620px;" role="dialog" aria-modal="true" aria-labelledby="fifoModalTitle">
+        <div class="pk-modal-head">
             <div class="pk-modal-head-left">
-                <div class="pk-modal-head-icon is-warning">
+                <div class="pk-modal-head-icon">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                     </svg>
                 </div>
                 <div>
-                    <h3 class="pk-modal-head-title">Peringatan Urutan FIFO (First-In First-Out)</h3>
-                    <div class="pk-modal-head-sub">Terdapat Pemilihan Batch Baru Padahal Masih Ada Batch Terlama</div>
+                    <h3 id="fifoModalTitle" class="pk-modal-head-title">Peringatan Urutan FIFO (First-In First-Out)</h3>
+                    <div class="pk-modal-head-sub">Terdapat pemilihan batch baru padahal masih tersedia batch terlama</div>
                 </div>
             </div>
-            <button type="button" onclick="closeWarningFifoModal()" class="pk-modal-close-btn" title="Tutup">&times;</button>
+            <button type="button" onclick="closeWarningFifoModal()" class="pk-modal-close-btn" title="Tutup" aria-label="Tutup">&times;</button>
         </div>
 
         <div class="pk-modal-body-pad">
@@ -21,13 +21,13 @@
                 Sistem mendeteksi Anda memilih <strong>batch yang lebih baru</strong> pada bahan berikut, padahal masih tersedia <strong>batch paling lama</strong> yang seharusnya diprioritaskan untuk diproduksi:
             </p>
 
-            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 1rem; max-height: 240px; overflow-y: auto;">
+            <div class="pk-modal-table-card">
                 <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
-                    <thead style="background: #f1f5f9; color: #475569; font-weight: 700; border-bottom: 1px solid #cbd5e1;">
+                    <thead style="background: #f1f5f9; color: #334155; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
                         <tr>
-                            <th style="padding: 0.5rem 0.65rem;">Nama Bahan &amp; Grade</th>
-                            <th style="padding: 0.5rem 0.65rem; color: #b45309;">Batch Dipilih (Baru)</th>
-                            <th style="padding: 0.5rem 0.65rem; color: #059669;">Batch Tertua (Harus Dipakai)</th>
+                            <th style="padding: 0.55rem 0.65rem;">Nama Bahan &amp; Grade</th>
+                            <th style="padding: 0.55rem 0.65rem;">Batch Dipilih (Baru)</th>
+                            <th style="padding: 0.55rem 0.65rem;">Batch Tertua (Harus Dipakai)</th>
                         </tr>
                     </thead>
                     <tbody id="fifoWarningListBody">
@@ -36,12 +36,13 @@
                 </table>
             </div>
 
-            <div class="pk-modal-warn-box">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 2px;" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            <div class="pk-modal-note-box">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 2px; color: #0f172a;" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
                 <div>
-                    <strong>Risiko Mutu Operasional:</strong> Bahan baku singkong dan bahan pangan memiliki masa simpan terbatas. Melompati batch tertua dapat menyebabkan <strong>bahan lama mengendap, susut, atau membusuk</strong> di bak/gudang penampungan.
+                    <strong class="pk-modal-note-title">Risiko Mutu Operasional</strong>
+                    Bahan baku singkong dan bahan pangan memiliki masa simpan terbatas. Melompati batch tertua dapat menyebabkan <strong>bahan lama mengendap, susut, atau membusuk</strong> di bak/gudang penampungan.
                 </div>
             </div>
 
@@ -54,7 +55,7 @@
             </div>
 
             <div class="pk-modal-footer-actions">
-                <button type="button" onclick="applyFixAllToOldestBatch()" class="btn-modal-emerald">
+                <button type="button" onclick="applyFixAllToOldestBatch()" class="btn-modal-secondary">
                     <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                     </svg>
@@ -65,7 +66,7 @@
                     <button type="button" onclick="closeWarningFifoModal()" class="btn-modal-outline">
                         Batal &amp; Cek Ulang
                     </button>
-                    <button type="button" onclick="proceedOverrideFifoSubmit()" class="btn-modal-amber">
+                    <button type="button" onclick="proceedOverrideFifoSubmit()" class="btn-modal-dark">
                         Tetap Simpan (Override FIFO)
                     </button>
                 </div>

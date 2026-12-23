@@ -123,8 +123,9 @@
                         <thead>
                             <tr>
                                 <th style="width: 35px; text-align: center;">No</th>
-                                <th style="min-width: 260px;">Bahan Penolong / Bumbu / Kemasan</th>
-                                <th style="width: 160px; text-align: center;">Ketersediaan Stok</th>
+                                <th style="min-width: 240px;">Bahan Penolong / Bumbu / Kemasan</th>
+                                <th style="min-width: 250px;">Pilihan Batch (FIFO / FEFO)</th>
+                                <th style="width: 155px; text-align: center;">Ketersediaan Stok</th>
                                 <th style="width: 100px; text-align: center;">Qty</th>
                                 <th style="width: 80px; text-align: center;">Satuan</th>
                                 <th style="width: 135px; text-align: right;">Harga Satuan (Rp)</th>
@@ -153,8 +154,11 @@
                                             </option>
                                         @endforeach
                                     </select>
+                                </td>
+                                <td>
                                     <input type="hidden" name="items[0][batch_no]" class="batch-input" value="">
                                     <div class="bp-batch-inline-wrap" style="display: none;"></div>
+                                    <div class="bp-batch-empty-hint" style="font-size: 0.75rem; color: #94a3b8;">Pilih bahan terlebih dahulu</div>
                                 </td>
                                 <td style="text-align: center;">
                                     <div class="stock-info">-</div>
@@ -303,8 +307,11 @@
                     </option>
                 @endforeach
             </select>
+        </td>
+        <td>
             <input type="hidden" name="items[__INDEX__][batch_no]" class="batch-input" value="">
             <div class="bp-batch-inline-wrap" style="display: none;"></div>
+            <div class="bp-batch-empty-hint" style="font-size: 0.75rem; color: #94a3b8;">Pilih bahan terlebih dahulu</div>
         </td>
         <td style="text-align: center;">
             <div class="stock-info">-</div>

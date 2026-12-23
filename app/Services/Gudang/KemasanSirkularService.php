@@ -27,7 +27,7 @@ class KemasanSirkularService
      */
     public function getAllPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        $query = DatKemasanSirkularHdr::with(['customer', 'pengeluaran', 'gudang', 'details.barangAsal', 'details.barangMulus', 'details.barangBmg', 'details.barangRusak'])
+        $query = DatKemasanSirkularHdr::with(['customer', 'pengeluaran', 'pengeluarans', 'gudang', 'details.barangAsal', 'details.barangMulus', 'details.barangBmg', 'details.barangRusak'])
             ->where('deleted_st', false);
 
         if (!empty($filters['search'])) {
@@ -67,6 +67,7 @@ class KemasanSirkularService
         return DatKemasanSirkularHdr::with([
             'customer',
             'pengeluaran.details.barang',
+            'pengeluarans.details.barang',
             'gudang',
             'details.barangAsal',
             'details.barangMulus',
@@ -84,17 +85,87 @@ class KemasanSirkularService
     }
 
     /**
-     * Mengambil daftar surat jalan pengeluaran yang relevan untuk dropdown referensi.
+     * Mengambil daftar surat jalan pengeluaran yang relevan (belum ditarik balikannya) untuk pilihan single/multi-DO.
      */
-    public function getAvailablePengeluaranList()
+    public function getAvailablePengeluaranList(?int $customerId = null)
     {
-        return DatPengeluaranHdr::with(['customer', 'details.barang'])
+        $usedSingleIds = DatKemasanSirkularHdr::where('deleted_st', false)
+            ->where('status_cd', '!=', 'VOID')
+            ->whereNotNull('pengeluaran_id')
+            ->pluck('pengeluaran_id')
+            ->toArray();
+
+        $usedPivotIds = DB::table('dat_kemasan_sirkular_do as d')
+            ->join('dat_kemasan_sirkular_hdr as h', 'h.kemasan_sirkular_id', '=', 'd.kemasan_sirkular_id')
+            ->where('h.deleted_st', false)
+            ->where('h.status_cd', '!=', 'VOID')
+            ->pluck('d.pengeluaran_id')
+            ->toArray();
+
+        $usedIds = array_values(array_unique(array_merge($usedSingleIds, $usedPivotIds)));
+
+        $query = DatPengeluaranHdr::with(['customer', 'details.barang'])
             ->where('deleted_st', false)
-            ->where('status_cd', 'DELIVERED')
-            ->whereDoesntHave('kemasanSirkular')
-            ->orderBy('pengeluaran_tgl', 'desc')
-            ->limit(50)
+            ->whereIn('status_cd', ['TERKIRIM', 'SAMPAI_TUJUAN', 'DELIVERED']);
+
+        if (!empty($usedIds)) {
+            $query->whereNotIn('pengeluaran_id', $usedIds);
+        }
+
+        if ($customerId) {
+            $query->where('customer_id', $customerId);
+        }
+
+        return $query->orderBy('pengeluaran_tgl', 'desc')
+            ->limit(100)
             ->get();
+    }
+
+    /**
+     * Rekap Penerimaan Karton Balikan per Customer (100% dinamis dari transaksi PKB aktif, tanpa customer retail non-sirkular).
+     */
+    public function getSaldoKartonPerCustomer(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = DB::table('dat_kemasan_sirkular_hdr as h')
+            ->join('mst_customer as c', 'c.customer_id', '=', 'h.customer_id')
+            ->where('h.deleted_st', false)
+            ->where('h.status_cd', '!=', 'VOID')
+            ->whereNotNull('h.customer_id');
+
+        if (!empty($filters['search'])) {
+            $s = trim($filters['search']);
+            $query->where(function ($q) use ($s) {
+                $q->where('c.customer_nm', 'ILIKE', "%{$s}%")
+                  ->orWhere('c.customer_cd', 'ILIKE', "%{$s}%")
+                  ->orWhere('h.sirkular_no', 'ILIKE', "%{$s}%")
+                  ->orWhere('h.surat_jalan_customer_no', 'ILIKE', "%{$s}%");
+            });
+        }
+        if (!empty($filters['customer_id'])) {
+            $query->where('h.customer_id', $filters['customer_id']);
+        }
+        if (!empty($filters['tgl_mulai'])) {
+            $query->whereDate('h.sirkular_tgl', '>=', $filters['tgl_mulai']);
+        }
+        if (!empty($filters['tgl_selesai'])) {
+            $query->whereDate('h.sirkular_tgl', '<=', $filters['tgl_selesai']);
+        }
+
+        return $query->groupBy('c.customer_id', 'c.customer_cd', 'c.customer_nm')
+            ->selectRaw('
+                c.customer_id,
+                c.customer_cd,
+                c.customer_nm,
+                COUNT(h.kemasan_sirkular_id) as total_balikan_doc,
+                COALESCE(SUM(h.total_kirim_qty), 0) as total_kirim_qty,
+                COALESCE(SUM(h.total_kembali_qty), 0) as total_kembali_qty,
+                COALESCE(SUM(h.total_mulus_qty + h.total_bmg_qty), 0) as total_layak_qty,
+                COALESCE(SUM(h.total_rusak_qty + h.total_afkir_siklus_qty), 0) as total_rusak_qty,
+                COALESCE(SUM(h.total_selisih_qty), 0) as total_selisih_qty,
+                MAX(h.sirkular_tgl) as last_balikan_tgl
+            ')
+            ->orderByDesc('total_kembali_qty')
+            ->paginate($perPage, ['*'], 'rekap_page');
     }
 
     /**
@@ -108,13 +179,29 @@ class KemasanSirkularService
             $sirkularNo = !empty($data['sirkular_no']) ? trim($data['sirkular_no']) : $this->generateSirkularNo($tgl);
 
             $gudangId = (int) $data['gudang_id'];
-            $pengeluaranId = !empty($data['pengeluaran_id']) ? (int) $data['pengeluaran_id'] : null;
+
+            // Fleksibel: dukung 0 DO (akumulatif), 1 DO, atau Multi-DO sekaligus
+            $pengeluaranIds = collect($data['pengeluaran_ids'] ?? [])
+                ->filter(fn ($v) => !empty($v))
+                ->map(fn ($v) => (int) $v)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (empty($pengeluaranIds) && !empty($data['pengeluaran_id'])) {
+                $pengeluaranIds = [(int) $data['pengeluaran_id']];
+            }
+
+            $pengeluaranId = $pengeluaranIds[0] ?? null;
             $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : null;
 
-            // Jika pengeluaran_id ada tapi customer_id kosong, ambil dari pengeluaran
-            if ($pengeluaranId && !$customerId) {
-                $pengeluaran = DatPengeluaranHdr::find($pengeluaranId);
-                $customerId = $pengeluaran?->customer_id;
+            $selectedPengeluarans = !empty($pengeluaranIds)
+                ? DatPengeluaranHdr::whereIn('pengeluaran_id', $pengeluaranIds)->get()
+                : collect();
+
+            // Jika pengeluaran ada tapi customer_id kosong, ambil dari pengeluaran pertama
+            if ($selectedPengeluarans->isNotEmpty() && !$customerId) {
+                $customerId = $selectedPengeluarans->first()?->customer_id;
             }
 
             $totalKirim = 0;
@@ -131,11 +218,11 @@ class KemasanSirkularService
                 throw new Exception("Rincian kemasan yang diterima tidak boleh kosong.");
             }
 
-            // SKU Default Kemasan Sirkular IFM
-            $defaultBarangAsal = MstBarang::where('barang_cd', 'KIF00G-BP1')->first();
-            $defaultBarangMulus = MstBarang::where('barang_cd', 'KIF00G-PUT')->first();
-            $defaultBarangBmg = MstBarang::where('barang_cd', 'KIF00G-BMG')->first();
-            $defaultBarangRusak = MstBarang::where('barang_cd', 'KMS-KTN-REJ')->first();
+            // SKU Kemasan Sirkular dari Master Barang (100% SSOT berdasarkan peran sirkular)
+            $defaultBarangAsal = MstBarang::findBySirkularRole('KARTON_BARU');
+            $defaultBarangMulus = MstBarang::findBySirkularRole('KARTON_BEKAS');
+            $defaultBarangBmg = MstBarang::findBySirkularRole('KARTON_BMG') ?? $defaultBarangMulus;
+            $defaultBarangRusak = MstBarang::findBySirkularRole('KARTON_RUSAK');
 
             $header = DatKemasanSirkularHdr::create([
                 'sirkular_no'              => $sirkularNo,
@@ -152,6 +239,17 @@ class KemasanSirkularService
                 'created_by'               => $user,
                 'updated_by'               => $user,
             ]);
+
+            // Simpan relasi Multi-DO ke tabel pivot jika ada DO yang dipilih
+            if ($selectedPengeluarans->isNotEmpty()) {
+                $pivotData = [];
+                foreach ($selectedPengeluarans as $pHdr) {
+                    $pivotData[$pHdr->pengeluaran_id] = [
+                        'kirim_qty' => (float) ($pHdr->total_qty ?? 0),
+                    ];
+                }
+                $header->pengeluarans()->sync($pivotData);
+            }
 
             $dateSuffix = Carbon::parse($tgl)->format('ymd');
 
@@ -174,7 +272,7 @@ class KemasanSirkularService
 
                 $seqStr = str_pad((string)($idx + 1), 2, '0', STR_PAD_LEFT);
                 $batchBaru = $baruQty > 0 ? "BARU-{$dateSuffix}-{$seqStr}" : null;
-                $batchMulus = $mulusQty > 0 ? "PUT-{$dateSuffix}-{$seqStr}" : null;
+                $batchMulus = $mulusQty > 0 ? "BKS-{$dateSuffix}-{$seqStr}" : null;
                 $batchBmg = $bmgQty > 0 ? "BMG-{$dateSuffix}-{$seqStr}" : null;
                 $batchRusak = $rusakQty > 0 ? "REJ-{$dateSuffix}-{$seqStr}" : null;
                 $batchAfkir5x = $afkirSiklusQty > 0 ? "AFK-{$dateSuffix}-{$seqStr}" : null;
@@ -202,9 +300,9 @@ class KemasanSirkularService
                     'updated_by'          => $user,
                 ]);
 
-                // MUTASI FISIK 1: Tambah Stok Karton Masih Baru ke Gudang (Harga Baru Rp 8.741)
+                // MUTASI FISIK 1: Tambah Stok Karton Masih Baru ke Gudang (harga dari Master Barang)
                 if ($baruQty > 0 && $barangAsalId) {
-                    $hargaBaru = (float) ($defaultBarangAsal?->harga_beli_standar ?? 8741.00);
+                    $hargaBaru = (float) ($defaultBarangAsal?->harga_beli_standar ?? 0.00);
                     $this->stokService->addStock(
                         gudangId: $gudangId,
                         barangId: $barangAsalId,
@@ -218,7 +316,7 @@ class KemasanSirkularService
                     );
                 }
 
-                // MUTASI FISIK 2: Tambah Stok Karton Puteran Layak (Putaran 1 s/d 4)
+                // MUTASI FISIK 2: Tambah Stok Karton Bekas Layak Pakai
                 if ($mulusQty > 0 && $barangMulusId) {
                     $hargaStandar = (float) ($defaultBarangMulus?->harga_beli_standar ?? 0.00);
                     $this->stokService->addStock(
@@ -228,7 +326,7 @@ class KemasanSirkularService
                         qty: $mulusQty,
                         expiredTgl: null,
                         dokumenNo: $sirkularNo,
-                        keterangan: "Balikan Kemasan Puteran Layak Pakai (Doc: {$sirkularNo})",
+                        keterangan: "Balikan Kemasan Bekas Layak Pakai (Doc: {$sirkularNo})",
                         hargaSatuan: $hargaStandar,
                         gradeCd: 'A'
                     );

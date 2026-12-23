@@ -61,7 +61,12 @@ class PackagingExport
         $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(11);
 
         $metaText = "Dicetak Oleh: {$this->printedBy} | Tanggal Cetak: {$this->printedAt}";
-        if (!empty($this->filters['pack_tgl'])) {
+        if (!empty($this->filters['entitas_label'])) {
+            $metaText .= ' | Lokasi: ' . $this->filters['entitas_label'];
+        }
+        if (!empty($this->filters['tgl_dari']) || !empty($this->filters['tgl_sampai'])) {
+            $metaText .= ' | Periode: ' . ($this->filters['tgl_dari'] ?: '-') . ' s/d ' . ($this->filters['tgl_sampai'] ?: '-');
+        } elseif (!empty($this->filters['pack_tgl'])) {
             $metaText .= ' | Tanggal: ' . $this->filters['pack_tgl'];
         }
         if (!empty($this->filters['status_cd'])) {
@@ -138,7 +143,9 @@ class PackagingExport
             $sheet->setCellValue('C' . $rowNum, $row->pack_no ?? '-');
             $sheet->setCellValue('D' . $rowNum, $row->shift ?: '-');
             $sheet->setCellValue('E' . $rowNum, $row->batch_no ?: '-');
-            $sheet->setCellValue('F' . $rowNum, $row->gudang?->gudang_nm ?? 'Gudang FG');
+            $entCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($row);
+            $gudangNm = $row->gudang?->gudang_nm ?? 'Gudang FG';
+            $sheet->setCellValue('F' . $rowNum, str_contains(strtoupper($gudangNm), "({$entCd})") ? $gudangNm : "{$gudangNm} ({$entCd})");
             $sheet->setCellValue('G' . $rowNum, $row->barangJadi?->barang_cd ?? '-');
             $sheet->setCellValue('H' . $rowNum, $row->barangJadi?->barang_nm ?? '-');
             $sheet->setCellValue('I' . $rowNum, $wipKg);

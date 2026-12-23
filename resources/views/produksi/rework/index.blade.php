@@ -17,7 +17,7 @@
             Sortir Ulang &amp; Rework
         </h1>
         <p style="font-size: 0.8125rem; color: #64748b; margin: 0.35rem 0 0 0; line-height: 1.45;">
-            Monitoring antrean barang retur dan hold QC, pembongkaran menjadi curah siap kemas ulang (Kg), serta pemulihan karton puteran IFM.
+            Monitoring antrean barang retur dan hold QC, pembongkaran menjadi curah siap kemas ulang (Kg), serta pemulihan karton bekas IFM.
         </p>
     </div>
 
@@ -43,53 +43,71 @@
     </div>
 @endif
 
-{{-- 4 KARTU METRIK RINGKASAN (MONOKROM OBSIDIAN SLATE) --}}
-<div class="retur-metrics-grid">
-    <div class="retur-metric-card">
-        <div class="retur-metric-header">
-            <span class="retur-metric-title">Antrean Retur / Hold</span>
-            <div class="retur-metric-icon">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+{{-- 4 KARTU METRIK RINGKASAN (100% STANDAR PEMAKAIAN BAHAN / HASIL PRODUKSI) --}}
+<div class="rwk-metrics-grid">
+    <div class="rwk-metric-card">
+        <div class="rwk-metric-top">
+            <div class="rwk-metric-header-left">
+                <span class="rwk-metric-icon">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                </span>
+                <span class="rwk-metric-label">Antrean Retur / Hold</span>
             </div>
+            <span class="rwk-metric-dots">&bull;&bull;&bull;</span>
         </div>
-        <div class="retur-metric-val">
+        <div class="rwk-metric-value">
             {{ number_format($kpi['queue_count'], 0, ',', '.') }}
-            <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Batch ({{ number_format($kpi['queue_qty'], 0, ',', '.') }} unit)</span>
+            <span class="rwk-metric-unit">Batch ({{ number_format($kpi['queue_qty'], 0, ',', '.') }} unit)</span>
         </div>
-        <div class="retur-metric-subtext">Menunggu dibongkar &amp; ditimbang ulang</div>
+        <div class="rwk-metric-footer">Menunggu dibongkar &amp; ditimbang ulang</div>
     </div>
 
-    <div class="retur-metric-card">
-        <div class="retur-metric-header">
-            <span class="retur-metric-title">Total Dokumen Rework</span>
-            <div class="retur-metric-icon">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    <div class="rwk-metric-card">
+        <div class="rwk-metric-top">
+            <div class="rwk-metric-header-left">
+                <span class="rwk-metric-icon">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </span>
+                <span class="rwk-metric-label">Total Dokumen Rework</span>
             </div>
+            <span class="rwk-metric-dots">&bull;&bull;&bull;</span>
         </div>
-        <div class="retur-metric-val">{{ number_format($kpi['total_docs'], 0, ',', '.') }}</div>
-        <div class="retur-metric-subtext">Berita acara sortir ulang tercatat</div>
+        <div class="rwk-metric-value">{{ number_format($kpi['total_docs'], 0, ',', '.') }}</div>
+        <div class="rwk-metric-footer">Berita acara sortir ulang tercatat</div>
     </div>
 
-    <div class="retur-metric-card">
-        <div class="retur-metric-header">
-            <span class="retur-metric-title">Curah Layak Olah</span>
-            <div class="retur-metric-icon">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+    <div class="rwk-metric-card">
+        <div class="rwk-metric-top">
+            <div class="rwk-metric-header-left">
+                <span class="rwk-metric-icon">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                </span>
+                <span class="rwk-metric-label">Curah Layak Olah</span>
             </div>
+            <span class="rwk-metric-dots">&bull;&bull;&bull;</span>
         </div>
-        <div class="retur-metric-val">{{ number_format($kpi['total_curah_kg'], 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Kg</span></div>
-        <div class="retur-metric-subtext">Masuk stok WIP batch RWK siap kemas</div>
+        <div class="rwk-metric-value">
+            {{ number_format($kpi['total_curah_kg'], 2, ',', '.') }}
+            <span class="rwk-metric-unit">Kg</span>
+        </div>
+        <div class="rwk-metric-footer">Masuk stok WIP batch RWK siap kemas</div>
     </div>
 
-    <div class="retur-metric-card">
-        <div class="retur-metric-header">
-            <span class="retur-metric-title">Total Afkir &amp; Remahan</span>
-            <div class="retur-metric-icon">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
+    <div class="rwk-metric-card">
+        <div class="rwk-metric-top">
+            <div class="rwk-metric-header-left">
+                <span class="rwk-metric-icon">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
+                </span>
+                <span class="rwk-metric-label">Total Afkir &amp; Remahan</span>
             </div>
+            <span class="rwk-metric-dots">&bull;&bull;&bull;</span>
         </div>
-        <div class="retur-metric-val">{{ number_format($kpi['total_afkir_kg'], 2, ',', '.') }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Kg</span></div>
-        <div class="retur-metric-subtext">Afkir lengket, remahan &amp; susut sortir</div>
+        <div class="rwk-metric-value">
+            {{ number_format($kpi['total_afkir_kg'], 2, ',', '.') }}
+            <span class="rwk-metric-unit">Kg</span>
+        </div>
+        <div class="rwk-metric-footer">Afkir lengket, remahan &amp; susut sortir</div>
     </div>
 </div>
 

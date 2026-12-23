@@ -66,21 +66,29 @@ class PengeluaranBarangController extends Controller
     public function create(Request $request): View
     {
         $readyOrders = $this->pengeluaranService->getReadyToShipOrders();
+        $gudangList = $request->user()?->getAllowedGudangList()
+            ?? \App\Models\MasterData\MstGudang::active()->orderBy('gudang_id')->get();
+        $defaultGudangId = $request->filled('gudang_id')
+            ? (int) $request->input('gudang_id')
+            : \App\Models\MasterData\MstGudang::resolveDefaultGudangId($request->user(), $gudangList);
+
         $selectedSoId = $request->input('so_id') ? (int) $request->input('so_id') : null;
         $prefilledData = null;
 
         if ($selectedSoId) {
             try {
-                $prefilledData = $this->pengeluaranService->getSoDetailForShipping($selectedSoId);
+                $prefilledData = $this->pengeluaranService->getSoDetailForShipping($selectedSoId, $defaultGudangId);
             } catch (Exception $e) {
                 $selectedSoId = null;
             }
         }
 
-        $defaultSjNo = $prefilledData['suggested_sj_no'] ?? $this->codeGenerator->generateSuratJalanNo(now()->toDateString());
+        $defaultSjNo = $prefilledData['suggested_sj_no'] ?? $this->codeGenerator->generateSuratJalanNo(now()->toDateString(), null, $defaultGudangId);
 
         return view('penjualan.pengeluaran.create', compact(
             'readyOrders',
+            'gudangList',
+            'defaultGudangId',
             'selectedSoId',
             'prefilledData',
             'defaultSjNo'
@@ -90,10 +98,11 @@ class PengeluaranBarangController extends Controller
     /**
      * AJAX: Ambil rincian data PO & stok fisik Gudang FG untuk form Surat Jalan.
      */
-    public function ajaxSoDetail(int $id): JsonResponse
+    public function ajaxSoDetail(Request $request, int $id): JsonResponse
     {
         try {
-            $data = $this->pengeluaranService->getSoDetailForShipping($id);
+            $gudangId = $request->filled('gudang_id') ? (int) $request->input('gudang_id') : null;
+            $data = $this->pengeluaranService->getSoDetailForShipping($id, $gudangId);
 
             return response()->json([
                 'success' => true,
@@ -254,76 +263,29 @@ class PengeluaranBarangController extends Controller
             return $pdf->stream('BUKTI_PENGELUARAN_SAMPEL-' . $cleanSjNo . '.pdf');
         }
 
-        $tipeParam = $request->query('tipe');
-        $custNmUpper = strtoupper($pengeluaran->customer?->customer_nm ?? '');
-        $custCdUpper = strtoupper($pengeluaran->customer?->customer_cd ?? '');
-        $klasifikasi = $pengeluaran->customer?->klasifikasi;
+        $baseIsPpn = $order && (
+            ((float) ($order->ppn_nominal ?? 0) > 0)
+            || in_array(strtoupper((string) ($order->ppn_tipe ?? '')), ['PPN_11', 'PPN_12'], true)
+        );
+        $layout = \App\Models\MasterData\MstCustomer::resolveSuratJalanLayoutFor(
+            $pengeluaran->customer ?? $order?->customer,
+            $baseIsPpn,
+            $request->query('tipe')
+        );
 
-        // 1. Deteksi Khusus IFM (Indofood)
-        $isIfm = $tipeParam === 'ifm' || ($tipeParam !== 'ppn' && $tipeParam !== 'non_ppn' && $tipeParam !== 'alfa' && $tipeParam !== 'midi' && $tipeParam !== 'idm' && (
-            $klasifikasi === 'IFM' ||
-            str_contains($custNmUpper, 'INDOFOOD') ||
-            str_contains($custNmUpper, 'IFM') ||
-            str_contains($custNmUpper, 'FORTUNA') ||
-            str_contains($custCdUpper, 'IFM')
-        ));
-
-        // 2. Deteksi Khusus ALFA & MIDI (Alfamart & Alfamidi - Layout Sama Sesuai Standar Mirasa)
-        $isAlfaMidi = $tipeParam === 'alfa' || $tipeParam === 'midi' || ($tipeParam !== 'ppn' && $tipeParam !== 'non_ppn' && $tipeParam !== 'ifm' && $tipeParam !== 'idm' && (
-            $klasifikasi === 'MIDI_ALFA' ||
-            str_contains($custCdUpper, 'ALFA') ||
-            str_contains($custCdUpper, 'MIDI') ||
-            str_contains($custNmUpper, 'ALFA') ||
-            str_contains($custNmUpper, 'SUMBER ALFARIA') ||
-            str_contains($custNmUpper, 'MIDI') ||
-            str_contains($custNmUpper, 'MIDI UTAMA')
-        ));
-
-        // 3. Deteksi Khusus IDM (Indomaret)
-        $isIdm = $tipeParam === 'idm' || ($tipeParam !== 'ppn' && $tipeParam !== 'non_ppn' && $tipeParam !== 'ifm' && $tipeParam !== 'alfa' && $tipeParam !== 'midi' && (
-            $klasifikasi === 'IDM' ||
-            str_contains($custCdUpper, 'IDM') ||
-            str_contains($custCdUpper, 'DC-YOGYA') ||
-            str_contains($custNmUpper, 'INDOMARET')
-        ));
-
-        if ($isIfm) {
-            $viewName = 'penjualan.so.pdf_surat_jalan_ifm';
-            $prefix = 'SURAT_JALAN_IFM-';
-            $isPpn = false;
-        } elseif ($isAlfaMidi) {
-            $viewName = 'penjualan.so.pdf_surat_jalan_alfa';
-            $prefix = (str_contains($custCdUpper, 'MIDI') || str_contains($custNmUpper, 'MIDI')) ? 'SURAT_JALAN_MIDI-' : 'SURAT_JALAN_ALFA-';
-            $isPpn = false;
-        } elseif ($isIdm) {
-            $viewName = 'penjualan.so.pdf_surat_jalan_idm';
-            $prefix = 'SURAT_JALAN_IDM-';
-            $isPpn = false;
-        } else {
-            $fakturUpper = strtoupper($order?->faktur_no ?? '');
-            $isPpn = $tipeParam === 'ppn' || ($tipeParam !== 'non_ppn' && (
-                str_contains($fakturUpper, 'PM.A') ||
-                ($order && $order->ppn_nominal > 0) ||
-                ($order && $order->ppn_tipe === 'PPN_11')
-            ));
-
-            $viewName = $isPpn ? 'penjualan.so.pdf_surat_jalan_ppn' : 'penjualan.so.pdf_surat_jalan_non_ppn';
-            $prefix = $isPpn ? 'SURAT_JALAN_PPN-' : 'SURAT_JALAN_NON_PPN-';
-        }
-
-        $pdf = Pdf::loadView($viewName, [
+        $pdf = Pdf::loadView($layout['view'], [
             'order'        => $order,
             'pengeluaran'  => $pengeluaran,
             'logoBase64'   => $logoBase64,
             'printedAt'    => now()->translatedFormat('d F Y H:i'),
             'printedBy'    => auth()->user()?->karyawan?->karyawan_nm ?? (auth()->user()?->nama_lengkap ?? 'Administrator'),
-            'isPpn'        => $isPpn,
+            'isPpn'        => $layout['is_ppn'],
         ]);
 
-        $pdf->setPaper('a4', 'portrait');
+        $pdf->setPaper($layout['paper'], $layout['orientation']);
 
         $cleanSjNo = preg_replace('/[^A-Za-z0-9\-]/', '', $pengeluaran->pengeluaran_no);
-        $fileName = $prefix . $cleanSjNo . '.pdf';
+        $fileName = $layout['prefix'] . $cleanSjNo . '.pdf';
 
         return $pdf->stream($fileName);
     }

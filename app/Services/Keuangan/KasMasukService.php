@@ -7,16 +7,25 @@ use App\Models\Keuangan\DatKasMasukHdr;
 use App\Models\Keuangan\DatKasMutasi;
 use App\Models\Keuangan\MstCoa;
 use App\Models\Keuangan\MstKasBank;
+use App\Models\Keuangan\MstKategoriPenerimaan;
 use App\Models\User;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class KasMasukService
 {
+    protected JurnalService $jurnalService;
+    protected PengaturanJurnalService $pengaturanJurnalService;
+
     public function __construct(
-        protected JurnalService $jurnalService
-    ) {}
+        JurnalService $jurnalService,
+        ?PengaturanJurnalService $pengaturanJurnalService = null
+    ) {
+        $this->jurnalService = $jurnalService;
+        $this->pengaturanJurnalService = $pengaturanJurnalService ?? app(PengaturanJurnalService::class);
+    }
 
     /**
      * Generate Nomor Bukti Kas Masuk (BKM): BKM-YYYYMM-XXXX
@@ -45,7 +54,7 @@ class KasMasukService
      */
     public function getKasMasukListPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        $query = DatKasMasukHdr::with(['kasBank.coa', 'customer', 'details', 'jurnal', 'coa'])
+        $query = DatKasMasukHdr::with(['kasBank.coa', 'customer', 'karyawan', 'details', 'jurnal', 'coa', 'kategoriPenerimaan.coaDefault'])
             ->where('deleted_st', false);
 
         if (!empty($filters['search'])) {
@@ -70,7 +79,13 @@ class KasMasukService
         }
 
         if (!empty($filters['kategori'])) {
-            $query->where('kategori_penerimaan', $filters['kategori']);
+            $katFilter = trim((string) $filters['kategori']);
+            $query->where(function ($q) use ($katFilter) {
+                $q->where('kategori_penerimaan', $katFilter);
+                if (ctype_digit($katFilter)) {
+                    $q->orWhere('kategori_penerimaan_id', (int) $katFilter);
+                }
+            });
         }
 
         if (!empty($filters['metode_terima'])) {
@@ -155,29 +170,27 @@ class KasMasukService
      */
     public function getById(int $id): DatKasMasukHdr
     {
-        return DatKasMasukHdr::with(['kasBank.coa', 'customer', 'details', 'jurnal.details.coa', 'coa'])
+        return DatKasMasukHdr::with(['kasBank.coa', 'customer', 'karyawan', 'details', 'jurnal.details.coa', 'coa', 'kategoriPenerimaan.coaDefault'])
             ->where('deleted_st', false)
             ->findOrFail($id);
     }
 
     /**
-     * Simpan Transaksi Bukti Kas Masuk (BKM) - Tahap 1: Kasir
-     * - Status dokumen = 'DRAFT', jurnal_id = null
-     * - Saldo kas/bank fisik bertambah dan mutasi kas (DatKasMutasi) tercatat
+     * Simpan Transaksi Bukti Kas Masuk (BKM) dengan auto-jurnal langsung saat simpan.
+     * - Resolve kategori penerimaan & COA kredit default dari Master Kategori Penerimaan (atau override COA akuntansi).
+     * - Saldo kas/bank fisik bertambah, mutasi kas tercatat, dan Jurnal Umum GL langsung diterbitkan (POSTED).
      */
     public function storeKasMasuk(array $payload, User $user): DatKasMasukHdr
     {
         return DB::transaction(function () use ($payload, $user) {
             $kasBankId = (int) $payload['kas_bank_id'];
-            $tglTerima = $payload['tgl_terima'] ?? now()->toDateString();
-            $kategori  = $payload['kategori_penerimaan'] ?? 'PENDAPATAN_LAIN';
+            $tglTerima = Carbon::parse($payload['tgl_terima'] ?? now()->toDateString())->toDateString();
             $items     = $payload['items'] ?? [];
 
             if (empty($items)) {
                 throw new Exception("Minimal harus ada 1 baris rincian penerimaan kas.");
             }
 
-            // Hitung total terima dari rincian
             $totalTerima = 0;
             foreach ($items as $item) {
                 $nom = (float) ($item['nominal'] ?? 0);
@@ -191,34 +204,108 @@ class KasMasukService
                 throw new Exception("Total nominal penerimaan harus lebih besar dari Rp 0.");
             }
 
-            // Lock rekening bank tujuan
-            $kasBank = MstKasBank::where('deleted_st', false)
+            // Resolve Master Kategori Penerimaan dan Akun COA Kredit
+            $kategoriId  = !empty($payload['kategori_penerimaan_id']) ? (int) $payload['kategori_penerimaan_id'] : null;
+            $kategoriCd  = !empty($payload['kategori_penerimaan']) ? trim((string) $payload['kategori_penerimaan']) : null;
+            $kategoriObj = null;
+
+            if ($kategoriId) {
+                $kategoriObj = MstKategoriPenerimaan::with('coaDefault')
+                    ->where('deleted_st', false)
+                    ->find($kategoriId);
+
+                if (!$kategoriObj) {
+                    throw new Exception("Kategori penerimaan yang dipilih tidak ditemukan di Master Data.");
+                }
+
+                $kategoriCd = $kategoriObj->kode_kategori;
+            } elseif ($kategoriCd) {
+                $kategoriObj = MstKategoriPenerimaan::with('coaDefault')
+                    ->where('deleted_st', false)
+                    ->where('kode_kategori', $kategoriCd)
+                    ->first();
+
+                if ($kategoriObj) {
+                    $kategoriId = $kategoriObj->kategori_id;
+                    $kategoriCd = $kategoriObj->kode_kategori;
+                }
+            } else {
+                throw new Exception("Kategori penerimaan kas wajib dipilih.");
+            }
+
+            $overrideCoaId = !empty($payload['coa_id']) ? (int) $payload['coa_id'] : null;
+            $resolvedCoaId = $overrideCoaId ?: ($kategoriObj?->coa_id_default ? (int) $kategoriObj->coa_id_default : null);
+
+            // Fallback khusus untuk pelunasan piutang dari modul Penjualan (Faktur / SO)
+            if (!$resolvedCoaId && $kategoriCd === 'PELUNASAN_PIUTANG') {
+                $resolvedCoaId = $this->pengaturanJurnalService->getCoaId('PIUTANG_USAHA');
+                if (!$resolvedCoaId) {
+                    $kodePiutang = $this->pengaturanJurnalService->getCoaKode('PIUTANG_USAHA', '1120');
+                    $resolvedCoaId = MstCoa::where('deleted_st', false)
+                        ->where('kode_akun', $kodePiutang)
+                        ->value('coa_id');
+                }
+            }
+
+            // Fallback default COA Kredit BKM dari Pengaturan Jurnal (selain PELUNASAN_PIUTANG)
+            if (!$resolvedCoaId && $kategoriCd !== 'PELUNASAN_PIUTANG') {
+                $resolvedCoaId = $this->resolveFallbackKreditCoaId();
+            }
+
+            if (!$resolvedCoaId) {
+                $namaKat = $kategoriObj?->nama_kategori ?? $kategoriCd;
+                throw new Exception("Kategori penerimaan '{$namaKat}' belum memiliki pemetaan Akun COA default. Lengkapi di Master Kategori Penerimaan atau Pemetaan Akun Jurnal terlebih dahulu.");
+            }
+
+            $coaLawan = MstCoa::where('deleted_st', false)->find($resolvedCoaId);
+            if (!$coaLawan) {
+                throw new Exception("Akun COA kredit penerimaan (ID: {$resolvedCoaId}) tidak ditemukan di Master Data COA.");
+            }
+
+            $kasBank = MstKasBank::with('coa')
+                ->where('deleted_st', false)
                 ->where('active_st', true)
                 ->lockForUpdate()
                 ->findOrFail($kasBankId);
 
+            $kasBankCoa = $this->resolveKasBankCoa($kasBank);
+
+            if (!$kasBankCoa) {
+                $kasBankKodeAkun = $kasBank->getCoaKodeAkun();
+                throw new Exception("Akun COA untuk rekening kas/bank '{$kasBank->nama_akun}' (kode {$kasBankKodeAkun}) belum terpetakan di Master Data.");
+            }
+
             $bkmNo = !empty($payload['bkm_no']) ? trim($payload['bkm_no']) : $this->generateBkmNo($tglTerima);
 
-            // 1. Buat Header BKM dengan status DRAFT (Menunggu Verifikasi Jurnal oleh Akuntansi)
+            // Penyetor hanya boleh tertaut ke satu master (karyawan atau customer), atau null untuk pihak luar/manual.
+            $karyawanId = !empty($payload['karyawan_id']) ? (int) $payload['karyawan_id'] : null;
+            $customerId = !empty($payload['customer_id']) ? (int) $payload['customer_id'] : null;
+            if ($karyawanId !== null) {
+                $customerId = null;
+            } elseif ($customerId !== null) {
+                $karyawanId = null;
+            }
+
             $bkm = DatKasMasukHdr::create([
-                'bkm_no'              => $bkmNo,
-                'tgl_terima'          => $tglTerima,
-                'kas_bank_id'         => $kasBank->kas_bank_id,
-                'coa_id'              => null,
-                'kategori_penerimaan' => $kategori,
-                'customer_id'         => !empty($payload['customer_id']) ? $payload['customer_id'] : null,
-                'penyetor_nama'       => !empty($payload['penyetor_nama']) ? trim($payload['penyetor_nama']) : null,
-                'metode_terima'       => $payload['metode_terima'] ?? 'TRANSFER',
-                'no_referensi_bank'   => !empty($payload['no_referensi_bank']) ? trim($payload['no_referensi_bank']) : null,
-                'total_terima'        => $totalTerima,
-                'catatan'             => !empty($payload['catatan']) ? trim($payload['catatan']) : null,
-                'status_cd'           => 'DRAFT',
-                'jurnal_id'           => null,
-                'created_by'          => $user->name ?? 'SYSTEM',
-                'updated_by'          => $user->name ?? 'SYSTEM',
+                'bkm_no'                 => $bkmNo,
+                'tgl_terima'             => $tglTerima,
+                'kas_bank_id'            => $kasBank->kas_bank_id,
+                'coa_id'                 => $coaLawan->coa_id,
+                'kategori_penerimaan_id' => $kategoriId,
+                'kategori_penerimaan'    => $kategoriCd,
+                'customer_id'            => $customerId,
+                'karyawan_id'            => $karyawanId,
+                'penyetor_nama'          => !empty($payload['penyetor_nama']) ? trim($payload['penyetor_nama']) : null,
+                'metode_terima'          => $payload['metode_terima'] ?? 'TRANSFER',
+                'no_referensi_bank'      => !empty($payload['no_referensi_bank']) ? trim($payload['no_referensi_bank']) : null,
+                'total_terima'           => $totalTerima,
+                'catatan'                => !empty($payload['catatan']) ? trim($payload['catatan']) : null,
+                'status_cd'              => 'POSTED',
+                'jurnal_id'              => null,
+                'created_by'             => $user->name ?? 'SYSTEM',
+                'updated_by'             => $user->name ?? 'SYSTEM',
             ]);
 
-            // 2. Buat Rincian Item BKM
             foreach ($items as $item) {
                 DatKasMasukDtl::create([
                     'bkm_id'       => $bkm->bkm_id,
@@ -234,7 +321,6 @@ class KasMasukService
                 ]);
             }
 
-            // 3. Tambah Saldo Berjalan Rekening Kas & Bank (Penerimaan Fisik Langsung Masuk)
             $saldoSebelum = (float) $kasBank->saldo_berjalan;
             $saldoSesudah = $saldoSebelum + $totalTerima;
 
@@ -243,8 +329,8 @@ class KasMasukService
                 'updated_by'     => $user->name ?? 'SYSTEM',
             ]);
 
-            // 4. Catat Buku Mutasi Kas & Bank Masuk
             $namaAkun = $kasBank->nama_akun ?? 'Kas/Bank';
+            $labelKategori = $kategoriObj?->nama_kategori ?? $kategoriCd;
             DatKasMutasi::create([
                 'kas_bank_id'     => $kasBank->kas_bank_id,
                 'tgl_mutasi'      => $tglTerima,
@@ -255,9 +341,61 @@ class KasMasukService
                 'jenis_transaksi' => 'PENERIMAAN_KAS',
                 'ref_no'          => $bkm->bkm_no,
                 'ref_id'          => $bkm->bkm_id,
-                'keterangan'      => "Penerimaan Kas/Bank ({$bkm->bkm_no}) - " . ($payload['penyetor_nama'] ?? $kategori) . " via {$namaAkun}",
+                'keterangan'      => "Penerimaan Kas/Bank ({$bkm->bkm_no}) - " . ($payload['penyetor_nama'] ?? $labelKategori) . " via {$namaAkun}",
                 'created_by'      => $user->name ?? 'SYSTEM',
                 'updated_by'      => $user->name ?? 'SYSTEM',
+            ]);
+
+            // Auto-jurnal GL mengikuti template BKM_TEMPLATE_KET (Header, Debet, dan Kredit identik)
+            $penyetor = $bkm->penyetor_nama ?: 'Penyetor';
+            $keteranganFinal = trim((string) ($payload['keterangan_jurnal'] ?? ''));
+            if ($keteranganFinal === '') {
+                $itemUraians = array_map(
+                    static fn (array $item): string => trim((string) ($item['uraian'] ?? '')),
+                    $items
+                );
+                $uraianUtama = $this->buildGabunganUraian($itemUraians, 'Penerimaan Kas/Bank');
+                $keteranganFinal = $this->formatKeteranganBkm(
+                    $uraianUtama,
+                    $labelKategori,
+                    $penyetor,
+                    $bkm->bkm_no,
+                    $namaAkun
+                );
+            }
+
+            $entries = $this->pengaturanJurnalService->orderEntries('BKM_KASIR', [
+                'BKM_AKUN_KAS_DEFAULT' => [
+                    'coa_id'     => $kasBankCoa->coa_id,
+                    'kode_akun'  => $kasBankCoa->kode_akun,
+                    'debet'      => $totalTerima,
+                    'kredit'     => 0,
+                    'keterangan' => $keteranganFinal,
+                ],
+                'BKM_AKUN_KREDIT_DEFAULT' => [
+                    'coa_id'     => $coaLawan->coa_id,
+                    'kode_akun'  => $coaLawan->kode_akun,
+                    'debet'      => 0,
+                    'kredit'     => $totalTerima,
+                    'keterangan' => $keteranganFinal,
+                ],
+            ]);
+
+            $jurnal = $this->jurnalService->catatJurnal(
+                'KAS_MASUK',
+                $tglTerima,
+                $bkm->bkm_no,
+                $bkm->bkm_id,
+                $keteranganFinal,
+                $entries,
+                $user
+            );
+
+            $bkm->update([
+                'coa_id'     => $coaLawan->coa_id,
+                'jurnal_id'  => $jurnal->jurnal_id,
+                'status_cd'  => 'POSTED',
+                'updated_by' => $user->name ?? 'SYSTEM',
             ]);
 
             return $bkm;
@@ -275,13 +413,13 @@ class KasMasukService
      */
     public function verifikasiDanTerbitkanJurnal(
         int $bkmId,
-        int $coaId,
+        ?int $coaId,
         ?string $tglJurnal = null,
         ?User $user = null,
         ?string $keteranganJurnal = null
     ): DatKasMasukHdr {
         return DB::transaction(function () use ($bkmId, $coaId, $tglJurnal, $user, $keteranganJurnal) {
-            $bkm = DatKasMasukHdr::with(['kasBank', 'details'])
+            $bkm = DatKasMasukHdr::with(['kasBank.coa', 'kategoriPenerimaan', 'details'])
                 ->where('deleted_st', false)
                 ->lockForUpdate()
                 ->findOrFail($bkmId);
@@ -294,49 +432,75 @@ class KasMasukService
                 throw new Exception("BKM {$bkm->bkm_no} sudah diverifikasi dan Jurnal Umum telah terbit.");
             }
 
-            $coaLawan = MstCoa::where('deleted_st', false)->findOrFail($coaId);
-            $kasBank = $bkm->kasBank;
+            $resolvedCoaId = ($coaId && $coaId > 0)
+                ? $coaId
+                : ($bkm->coa_id
+                    ? (int) $bkm->coa_id
+                    : ($bkm->kategoriPenerimaan?->coa_id_default ? (int) $bkm->kategoriPenerimaan->coa_id_default : null));
 
-            // Cari COA Debet untuk Kas/Bank tujuan
-            $kasBankCoaId = $kasBank?->coa_id;
-            if (!$kasBankCoaId && $kasBank) {
-                $kasCoa = MstCoa::where('kode_akun', $kasBank->kode_akun)->first()
-                    ?? MstCoa::where('kode_akun', '1100')->first();
-                $kasBankCoaId = $kasCoa?->coa_id;
+            if (!$resolvedCoaId && $bkm->kategori_penerimaan === 'PELUNASAN_PIUTANG') {
+                $resolvedCoaId = $this->pengaturanJurnalService->getCoaId('PIUTANG_USAHA');
+                if (!$resolvedCoaId) {
+                    $kodePiutang = $this->pengaturanJurnalService->getCoaKode('PIUTANG_USAHA', '1120');
+                    $resolvedCoaId = MstCoa::where('deleted_st', false)
+                        ->where('kode_akun', $kodePiutang)
+                        ->value('coa_id');
+                }
             }
 
-            if (!$kasBankCoaId) {
+            if (!$resolvedCoaId && $bkm->kategori_penerimaan !== 'PELUNASAN_PIUTANG') {
+                $resolvedCoaId = $this->resolveFallbackKreditCoaId();
+            }
+
+            if (!$resolvedCoaId) {
+                throw new Exception("Akun COA kredit untuk BKM {$bkm->bkm_no} belum ditentukan.");
+            }
+
+            $coaLawan = MstCoa::where('deleted_st', false)->findOrFail($resolvedCoaId);
+            $kasBank = $bkm->kasBank;
+            $kasBankCoa = $this->resolveKasBankCoa($kasBank);
+
+            if (!$kasBankCoa) {
                 throw new Exception("Akun COA untuk rekening kas/bank '{$kasBank?->nama_akun}' belum terpetakan di Master Data.");
             }
 
             $tanggalPosting = $tglJurnal ?: $bkm->tgl_terima->toDateString();
             $penyetor = $bkm->penyetor_nama ?: 'Penyetor';
+            $labelKategori = $bkm->kategoriPenerimaan?->nama_kategori ?: ($bkm->kategori_penerimaan ?: '');
+            $namaAkun = $kasBank?->nama_akun ?: 'Kas/Bank';
 
-            // Sinkronisasi Keterangan Jurnal (Debet & Kredit wajib identik)
-            $keteranganFinal = trim($keteranganJurnal ?? '');
-            if (empty($keteranganFinal)) {
-                $uraianUtama = $bkm->details->first()?->uraian ?: 'Penerimaan Kas/Bank';
-                $keteranganFinal = "BKM {$bkm->bkm_no} - {$uraianUtama} ({$penyetor})";
+            // Sinkronisasi Keterangan Jurnal (Header, Debet & Kredit wajib identik)
+            $keteranganFinal = trim((string) ($keteranganJurnal ?? ''));
+            if ($keteranganFinal === '') {
+                $itemUraians = $bkm->details->pluck('uraian')->all();
+                $uraianUtama = $this->buildGabunganUraian($itemUraians, 'Penerimaan Kas/Bank');
+                $keteranganFinal = $this->formatKeteranganBkm(
+                    $uraianUtama,
+                    $labelKategori,
+                    $penyetor,
+                    $bkm->bkm_no,
+                    $namaAkun
+                );
             }
 
             $nominal = (float) $bkm->total_terima;
 
-            // Susun baris Jurnal Umum (Debet: Kas/Bank, Kredit: Akun Lawan)
-            // Keseimbangan terjamin: total Debet == total Kredit = $nominal (Selisih 0)
-            $entries = [
-                [
-                    'coa_id'     => $kasBankCoaId,
+            $entries = $this->pengaturanJurnalService->orderEntries('BKM_KASIR', [
+                'BKM_AKUN_KAS_DEFAULT' => [
+                    'coa_id'     => $kasBankCoa->coa_id,
+                    'kode_akun'  => $kasBankCoa->kode_akun,
                     'debet'      => $nominal,
                     'kredit'     => 0,
                     'keterangan' => $keteranganFinal,
                 ],
-                [
+                'BKM_AKUN_KREDIT_DEFAULT' => [
                     'coa_id'     => $coaLawan->coa_id,
+                    'kode_akun'  => $coaLawan->kode_akun,
                     'debet'      => 0,
                     'kredit'     => $nominal,
                     'keterangan' => $keteranganFinal,
                 ],
-            ];
+            ]);
 
             $jurnal = $this->jurnalService->catatJurnal(
                 'KAS_MASUK',
@@ -417,5 +581,117 @@ class KasMasukService
 
             return $bkm;
         });
+    }
+
+    /**
+     * Resolve COA Kas/Bank untuk BKM dengan fallback BKM_AKUN_KAS_DEFAULT.
+     */
+    protected function resolveKasBankCoa(?MstKasBank $kasBank): ?MstCoa
+    {
+        if ($kasBank) {
+            if ($kasBank->coa && !$kasBank->coa->deleted_st) {
+                return $kasBank->coa;
+            }
+
+            if (!empty($kasBank->coa_id)) {
+                $byId = MstCoa::where('deleted_st', false)->find((int) $kasBank->coa_id);
+                if ($byId) {
+                    return $byId;
+                }
+            }
+
+            $kodeKas = trim($kasBank->getCoaKodeAkun());
+            if ($kodeKas !== '') {
+                $byKode = MstCoa::where('deleted_st', false)->where('kode_akun', $kodeKas)->first();
+                if ($byKode) {
+                    return $byKode;
+                }
+            }
+        }
+
+        $fallbackCoaId = $this->pengaturanJurnalService->getCoaId('BKM_AKUN_KAS_DEFAULT');
+        if ($fallbackCoaId) {
+            $fallbackCoa = MstCoa::where('deleted_st', false)->find($fallbackCoaId);
+            if ($fallbackCoa) {
+                return $fallbackCoa;
+            }
+        }
+
+        $fallbackKode = $this->pengaturanJurnalService->getCoaKode('BKM_AKUN_KAS_DEFAULT', '1103');
+        return MstCoa::where('deleted_st', false)->where('kode_akun', $fallbackKode)->first()
+            ?? MstCoa::where('deleted_st', false)->where('kode_akun', '1100')->first();
+    }
+
+    /**
+     * Resolve COA Kredit lawan fallback dari pemetaan BKM_AKUN_KREDIT_DEFAULT.
+     */
+    protected function resolveFallbackKreditCoaId(): ?int
+    {
+        $coaId = $this->pengaturanJurnalService->getCoaId('BKM_AKUN_KREDIT_DEFAULT');
+        if ($coaId) {
+            $exists = MstCoa::where('deleted_st', false)->where('coa_id', $coaId)->value('coa_id');
+            if ($exists) {
+                return (int) $exists;
+            }
+        }
+
+        $kode = $this->pengaturanJurnalService->getCoaKode('BKM_AKUN_KREDIT_DEFAULT', '6114');
+        $resolved = MstCoa::where('deleted_st', false)->where('kode_akun', $kode)->value('coa_id')
+            ?? MstCoa::where('deleted_st', false)->where('kode_akun', '4100')->value('coa_id');
+
+        return $resolved ? (int) $resolved : null;
+    }
+
+    /**
+     * Format keterangan jurnal BKM berdasarkan template BKM_TEMPLATE_KET.
+     */
+    protected function formatKeteranganBkm(
+        string $uraian,
+        string $kategori,
+        string $penyetor,
+        string $noBkm,
+        string $kasBank
+    ): string {
+        $rendered = trim($this->pengaturanJurnalService->renderTemplate(
+            'BKM_TEMPLATE_KET',
+            '{uraian}',
+            [
+                'uraian'   => trim($uraian),
+                'kategori' => trim($kategori),
+                'penyetor' => trim($penyetor),
+                'no_bkm'   => trim($noBkm),
+                'kas_bank' => trim($kasBank),
+            ]
+        ));
+
+        if ($rendered === '') {
+            $rendered = trim($uraian) !== '' ? trim($uraian) : "BKM {$noBkm}";
+        }
+
+        // Batasi 255 karakter agar aman untuk kolom dat_jurnal_dtl.keterangan (varchar 255).
+        if (mb_strlen($rendered) > 255) {
+            return rtrim(mb_substr($rendered, 0, 252)) . '...';
+        }
+
+        return $rendered;
+    }
+
+    /**
+     * Gabungkan uraian item BKM (untuk 1 item mengembalikan teks persis sama).
+     *
+     * @param array<int, mixed> $uraians
+     */
+    protected function buildGabunganUraian(array $uraians, string $fallback): string
+    {
+        $clean = array_values(array_unique(array_filter(array_map(
+            static fn ($u): string => trim((string) $u),
+            $uraians
+        ), static fn (string $u): bool => $u !== '')));
+
+        if (empty($clean)) {
+            return $fallback;
+        }
+
+        return implode(', ', $clean);
     }
 }

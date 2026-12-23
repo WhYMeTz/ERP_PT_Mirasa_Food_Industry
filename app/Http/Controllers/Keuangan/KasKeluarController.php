@@ -92,6 +92,11 @@ class KasKeluarController extends Controller
             ->orderBy('nama_akun', 'asc')
             ->get();
 
+        // Seluruh akun COA aktif (urut kode_akun) untuk pilihan/override Akun COA Beban di form BKK
+        $coaList = MstCoa::active()
+            ->orderBy('kode_akun', 'asc')
+            ->get();
+
         // Akun-akun beban operasional resmi perusahaan (6xxx dan penyusutan 5301)
         $expenseCoas = MstCoa::where('deleted_st', false)
             ->where('active_st', true)
@@ -132,6 +137,7 @@ class KasKeluarController extends Controller
 
         return view('keuangan.kas_keluar.create', compact(
             'kasBanks',
+            'coaList',
             'expenseCoas',
             'karyawanList',
             'kategoriMasterList',
@@ -178,7 +184,7 @@ class KasKeluarController extends Controller
             'bkk_no'               => 'nullable|string|max:100',
             'tgl_keluar'           => 'required|date',
             'kas_bank_id'          => 'required|exists:mst_kas_bank,kas_bank_id',
-            'coa_id'               => 'nullable|exists:mst_coa,coa_id',
+            'coa_id'               => 'nullable|integer|exists:mst_coa,coa_id',
             'pemohon_karyawan_id'  => 'nullable|exists:mst_karyawan,karyawan_id',
             'departemen_pemohon'   => 'nullable|string|max:50',
             'tipe_penerima'        => 'required|in:KARYAWAN,PIHAK_KETIGA',
@@ -198,6 +204,7 @@ class KasKeluarController extends Controller
         ], [
             'penerima_nama.required' => 'Nama penerima / pihak yang dibayar wajib diisi.',
             'kas_bank_id.required'   => 'Pilih akun kas atau rekening bank sumber dana.',
+            'coa_id.exists'          => 'Akun COA beban yang dipilih tidak ditemukan di Master Data COA.',
             'items.required'         => 'Minimal harus ada 1 rincian pengeluaran.',
             'items.*.uraian.required'=> 'Uraian pengeluaran wajib diisi.',
             'tipe_penerima.required' => 'Pilih tipe penerima dana (Karyawan / Pihak Ketiga).',
@@ -208,7 +215,7 @@ class KasKeluarController extends Controller
             $bkk = $this->kasKeluarService->storeKasKeluar($request->all(), $user);
 
             return redirect()->route('keuangan.kas_keluar.show', $bkk->bkk_id)
-                ->with('success', "Kas Keluar {$bkk->bkk_no} berhasil dicatat! Saldo kas/bank telah terpotong dan dokumen masuk ke antrean verifikasi Jurnal Umum Akuntansi.");
+                ->with('success', "Kas Keluar {$bkk->bkk_no} berhasil dicatat. Saldo kas/bank terpotong dan Jurnal Umum GL otomatis diterbitkan (POSTED).");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()

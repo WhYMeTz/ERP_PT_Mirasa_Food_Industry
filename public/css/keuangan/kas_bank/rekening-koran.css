@@ -1,397 +1,509 @@
-/**
- * ERP PT Mirasa Food Industry - Modul Rekening Koran Bank Resmi
- * Stylesheet Spesifik: Format Cetak Bank Statement & Antislop Compliance
- */
+/* Stylesheet halaman Rekening Koran Bank dan cetak A4 resmi */
 
-/* ========================================================
-   1. PAGE CONTAINER & BREADCRUMB HEADER
-   ======================================================== */
+:root {
+    --rk-bg-surface: #ffffff;
+    --rk-bg-subtle: #f8fafc;
+    --rk-bg-muted: #f1f5f9;
+    --rk-bg-hover: #fafafa;
+
+    --rk-text-primary: #0f172a;
+    --rk-text-secondary: #334155;
+    --rk-text-label: #475569;
+    --rk-text-muted: #64748b;
+    --rk-text-decorative: #94a3b8;
+
+    --rk-border-subtle: #f1f5f9;
+    --rk-border-card: #e2e8f0;
+    --rk-border-input: #cbd5e1;
+
+    --rk-primary: #0f172a;
+    --rk-primary-hover: #1e293b;
+
+    --rk-emerald: #059669;
+    --rk-emerald-text: #047857;
+    --rk-emerald-bg: #ecfdf5;
+    --rk-emerald-border: #a7f3d0;
+
+    --rk-sky: #0284c7;
+    --rk-sky-text: #0369a1;
+    --rk-sky-bg: #f0f9ff;
+    --rk-sky-border: #bae6fd;
+
+    --rk-amber-text: #b45309;
+    --rk-amber-bg: #fffbeb;
+    --rk-amber-border: #fde68a;
+
+    --rk-rose: #dc2626;
+    --rk-rose-text: #b91c1c;
+    --rk-rose-bg: #fee2e2;
+    --rk-rose-border: #fecaca;
+}
+
 .rk-page-container {
-    padding: 0.5rem 0 3rem 0;
-    max-width: 1280px;
-    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 2.5rem;
+    color: var(--rk-text-primary);
 }
 
-.rk-header-section {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 1.25rem;
-    flex-wrap: wrap;
-    gap: 1rem;
+.font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
 }
 
+.text-right {
+    text-align: right;
+}
+
+.rk-page-container a[href],
+.rk-page-container button:not(:disabled) {
+    cursor: pointer;
+}
+
+.rk-page-container a:focus-visible,
+.rk-page-container button:focus-visible,
+.rk-page-container input:focus-visible {
+    outline: 2px solid var(--rk-primary);
+    outline-offset: 2px;
+}
+
+/* Breadcrumb and top header */
 .rk-breadcrumb {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.45rem;
-    font-size: 0.775rem;
-    color: #64748b;
-    margin-bottom: 0.35rem;
+    font-size: 0.8125rem;
+    color: var(--rk-text-label);
+    margin-bottom: 0.75rem;
 }
 
 .rk-breadcrumb a {
-    color: #0284c7;
+    color: var(--rk-text-label);
     text-decoration: none;
-    font-weight: 600;
+    transition: color 0.15s ease;
 }
 
 .rk-breadcrumb a:hover {
-    text-decoration: underline;
+    color: var(--rk-text-primary);
 }
 
 .rk-breadcrumb-sep {
-    color: #cbd5e1;
+    color: var(--rk-text-decorative);
+}
+
+.rk-breadcrumb-current {
+    color: var(--rk-text-primary);
+    font-weight: 600;
+}
+
+.rk-top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.rk-kicker {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--rk-text-muted);
+    margin-bottom: 0.25rem;
 }
 
 .rk-page-title {
-    font-size: 1.35rem;
-    font-weight: 800;
-    color: #0f172a;
+    font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.625rem);
+    font-weight: 700;
+    color: var(--rk-text-primary);
     margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
 }
 
 .rk-page-subtitle {
     font-size: 0.8125rem;
-    color: #64748b;
-    margin: 0.25rem 0 0 0;
+    color: var(--rk-text-muted);
+    margin: 0.35rem 0 0;
+    line-height: 1.45;
 }
 
-/* ========================================================
-   2. BANK ACCOUNT SELECTOR GRID (EXECUTIVE CARDS)
-   ======================================================== */
+.rk-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.btn-pill-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 36px;
+    padding: 0.5rem 1.05rem;
+    background: var(--rk-bg-surface);
+    color: var(--rk-text-secondary);
+    border: 1px solid var(--rk-border-card);
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-pill-outline:hover {
+    background: var(--rk-bg-subtle);
+    border-color: var(--rk-border-input);
+    color: var(--rk-text-primary);
+}
+
+.btn-pill-dark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 36px;
+    padding: 0.5rem 1.2rem;
+    background: var(--rk-primary);
+    color: #ffffff;
+    border: 1px solid var(--rk-primary);
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-pill-dark:hover {
+    background: var(--rk-primary-hover);
+    border-color: var(--rk-primary-hover);
+    color: #ffffff;
+}
+
+/* Account switcher cards */
 .rk-bank-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 1rem;
     margin-bottom: 1.25rem;
 }
 
 .rk-bank-card {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
+    background: var(--rk-bg-surface);
+    border: 1px solid var(--rk-border-card);
+    border-radius: 14px;
+    padding: 1.1rem 1.25rem;
     text-decoration: none;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    position: relative;
-    overflow: hidden;
+    min-width: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .rk-bank-card:hover {
-    border-color: #0284c7;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08);
-    transform: translateY(-1px);
+    border-color: var(--rk-border-input);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.06);
 }
 
 .rk-bank-card.active {
-    border: 2px solid #0284c7;
-    background: #f0f9ff;
-    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.12);
+    border: 2px solid var(--rk-primary);
+    background: var(--rk-bg-subtle);
 }
 
 .rk-bank-card-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
+    gap: 0.5rem;
     margin-bottom: 0.75rem;
 }
 
-.rk-bank-logo-tag {
-    font-size: 0.7rem;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 4px;
-    letter-spacing: 0.04em;
+.rk-bank-type-tag {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
     text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
-.tag-bca {
-    background: #00529c;
+.rk-bank-type-tag.is-bank {
+    background: var(--rk-sky-bg);
+    color: var(--rk-sky-text);
+    border: 1px solid var(--rk-sky-border);
+}
+
+.rk-bank-type-tag.is-kas {
+    background: var(--rk-amber-bg);
+    color: var(--rk-amber-text);
+    border: 1px solid var(--rk-amber-border);
+}
+
+.rk-bank-card-tags {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.rk-active-marker {
+    font-size: 0.6875rem;
+    font-weight: 700;
     color: #ffffff;
-}
-
-.tag-mandiri {
-    background: #003868;
-    color: #ffd100;
-}
-
-.tag-kas {
-    background: #059669;
-    color: #ffffff;
-}
-
-.tag-default {
-    background: #334155;
-    color: #ffffff;
+    background: var(--rk-primary);
+    padding: 0.18rem 0.5rem;
+    border-radius: 9999px;
 }
 
 .rk-card-coa-pill {
     font-size: 0.7rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-weight: 800;
-    color: #64748b;
-    background: #f1f5f9;
-    padding: 2px 6px;
-    border-radius: 4px;
-    border: 1px solid #e2e8f0;
-}
-
-.rk-bank-card.active .rk-card-coa-pill {
-    background: #e0f2fe;
-    color: #0369a1;
-    border-color: #bae6fd;
+    font-weight: 700;
+    color: var(--rk-emerald-text);
+    background: var(--rk-emerald-bg);
+    border: 1px solid var(--rk-emerald-border);
+    padding: 0.18rem 0.45rem;
+    border-radius: 5px;
 }
 
 .rk-bank-card-name {
-    font-size: 0.925rem;
-    font-weight: 800;
-    color: #0f172a;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--rk-text-primary);
     line-height: 1.3;
     margin-bottom: 0.25rem;
 }
 
 .rk-bank-card-norek {
     font-size: 0.775rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    color: #64748b;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
+    color: var(--rk-text-label);
+}
+
+.rk-bank-card-coa-name {
+    font-size: 0.75rem;
+    color: var(--rk-text-muted);
+    margin-top: 0.2rem;
 }
 
 .rk-bank-card-balance {
     margin-top: 0.85rem;
     padding-top: 0.75rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--rk-border-card);
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-}
-
-.rk-bank-card.active .rk-bank-card-balance {
-    border-top-color: #bae6fd;
+    gap: 0.5rem;
 }
 
 .rk-balance-lbl {
+    display: block;
     font-size: 0.6875rem;
     text-transform: uppercase;
-    font-weight: 800;
-    color: #64748b;
-    letter-spacing: 0.03em;
+    font-weight: 700;
+    color: var(--rk-text-muted);
+    letter-spacing: 0.04em;
+    margin-bottom: 0.15rem;
 }
 
 .rk-balance-val {
-    font-size: 1.1rem;
-    font-weight: 800;
-    color: #0f172a;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--rk-text-primary);
 }
 
-.rk-bank-card.active .rk-balance-val {
-    color: #0369a1;
+.rk-card-action-hint {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--rk-text-label);
 }
 
-.rk-active-marker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.6875rem;
-    font-weight: 800;
-    color: #0284c7;
-    background: #e0f2fe;
-    padding: 2px 6px;
-    border-radius: 4px;
+.rk-bank-card.active .rk-card-action-hint {
+    color: var(--rk-text-primary);
 }
 
-/* ========================================================
-   3. UNIFIED FILTER TOOLBAR
-   ======================================================== */
+/* Filter toolbar */
 .rk-filter-card {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 0.75rem 1.25rem;
+    background: var(--rk-bg-surface);
+    border: 1px solid var(--rk-border-card);
+    border-radius: 14px;
+    padding: 0.95rem 1.25rem;
     margin-bottom: 1.5rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 1rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+}
+
+.rk-preset-section {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.rk-filter-heading {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--rk-text-label);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
 .rk-preset-group {
     display: inline-flex;
-    align-items: center;
-    background: #f1f5f9;
-    padding: 3px;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    gap: 3px;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    background: var(--rk-bg-subtle);
+    padding: 0.25rem;
+    border-radius: 9999px;
+    border: 1px solid var(--rk-border-subtle);
 }
 
 .rk-preset-btn {
-    padding: 0.4rem 0.75rem;
+    padding: 0.38rem 0.85rem;
     font-size: 0.775rem;
-    font-weight: 700;
-    color: #475569;
+    font-weight: 600;
+    color: var(--rk-text-label);
     text-decoration: none;
-    border-radius: 4px;
-    transition: all 0.15s ease;
+    border-radius: 9999px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
 }
 
 .rk-preset-btn:hover {
-    color: #0f172a;
-    background: rgba(255, 255, 255, 0.6);
+    color: var(--rk-text-primary);
+    background: rgba(255, 255, 255, 0.8);
 }
 
 .rk-preset-btn.active {
-    background: #ffffff;
-    color: #0f172a;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    background: var(--rk-primary);
+    color: #ffffff;
 }
 
 .rk-filter-actions {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.55rem;
     flex-wrap: wrap;
 }
 
-.filter-custom-form {
+.rk-custom-form {
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    flex-wrap: wrap;
 }
 
-.filter-input-date {
+.rk-date-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--rk-text-label);
+}
+
+.rk-input-date {
     height: 36px;
     padding: 0 0.65rem;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 6px;
+    border: 1px solid var(--rk-border-input);
+    border-radius: 8px;
     font-size: 0.8125rem;
-    color: #0f172a;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    background: #ffffff;
-    transition: border-color 0.15s ease;
+    color: var(--rk-text-primary);
+    background: var(--rk-bg-surface);
 }
 
-.filter-input-date:focus {
-    outline: none;
-    border-color: #0284c7;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+.rk-input-date:focus {
+    border-color: var(--rk-primary);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
 }
 
-.btn-filter-action {
+.btn-rk-action {
     height: 36px;
-    padding: 0 0.85rem;
+    padding: 0 0.9rem;
     font-size: 0.8125rem;
-    font-weight: 700;
-    border-radius: 6px;
+    font-weight: 600;
+    border-radius: 8px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.4rem;
-    cursor: pointer;
     text-decoration: none;
-    transition: all 0.15s ease;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.btn-filter-primary {
-    background: #0284c7;
+.btn-rk-dark {
+    background: var(--rk-primary);
     color: #ffffff;
-    border: 1.5px solid #0284c7;
+    border: 1px solid var(--rk-primary);
 }
 
-.btn-filter-primary:hover {
-    background: #0369a1;
-    border-color: #0369a1;
+.btn-rk-dark:hover {
+    background: var(--rk-primary-hover);
+    border-color: var(--rk-primary-hover);
 }
 
-.btn-filter-secondary {
-    background: #ffffff;
-    color: #334155;
-    border: 1.5px solid #cbd5e1;
+.btn-rk-outline {
+    background: var(--rk-bg-surface);
+    color: var(--rk-text-secondary);
+    border: 1px solid var(--rk-border-input);
 }
 
-.btn-filter-secondary:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
-    color: #0f172a;
+.btn-rk-outline:hover {
+    background: var(--rk-bg-subtle);
+    color: var(--rk-text-primary);
 }
 
-.btn-filter-print {
-    background: #166534;
-    color: #ffffff;
-    border: 1.5px solid #166534;
-}
-
-.btn-filter-print:hover {
-    background: #14532d;
-    border-color: #14532d;
-}
-
-/* ========================================================
-   4. LEMBAR RESMI REKENING KORAN (STATEMENT PAPER CANVAS)
-   ======================================================== */
+/* Official statement paper sheet */
 .rk-sheet {
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 10px;
-    padding: 2.25rem 2.5rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    margin-bottom: 2rem;
+    background: var(--rk-bg-surface);
+    border: 1px solid var(--rk-border-card);
+    border-radius: 16px;
+    padding: 2rem 2.25rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-/* Kop Surat Bank Statement */
 .rk-header-top {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     padding-bottom: 1.25rem;
-    border-bottom: 2.5px solid #0f172a;
+    border-bottom: 2px solid var(--rk-text-primary);
     margin-bottom: 1.5rem;
     flex-wrap: wrap;
     gap: 1rem;
 }
 
-.rk-company-block {
-    display: flex;
-    flex-direction: column;
-}
-
 .rk-company-title {
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: #0f172a;
-    letter-spacing: 0.04em;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--rk-text-primary);
+    letter-spacing: 0.03em;
     text-transform: uppercase;
     margin: 0;
 }
 
 .rk-company-subtitle {
     font-size: 0.775rem;
-    font-weight: 700;
-    color: #475569;
+    font-weight: 600;
+    color: var(--rk-text-label);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
     margin-top: 2px;
 }
 
 .rk-company-address {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--rk-text-muted);
     margin-top: 0.35rem;
-    line-height: 1.4;
+    line-height: 1.45;
 }
 
 .rk-statement-badge-box {
@@ -402,18 +514,18 @@
 }
 
 .rk-bank-brand-title {
-    font-size: 1.15rem;
-    font-weight: 900;
-    letter-spacing: 0.04em;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: #0f172a;
+    color: var(--rk-text-primary);
 }
 
 .rk-statement-subtitle {
-    font-size: 0.75rem;
-    font-weight: 800;
-    color: #64748b;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--rk-text-muted);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     margin-top: 2px;
 }
@@ -421,32 +533,44 @@
 .rk-bank-account-pill {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.4rem;
     margin-top: 0.45rem;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    padding: 3px 8px;
-    border-radius: 4px;
+    background: var(--rk-bg-subtle);
+    border: 1px solid var(--rk-border-card);
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
     font-size: 0.75rem;
+    color: var(--rk-text-secondary);
+}
+
+.rk-pill-sep {
+    color: var(--rk-border-input);
+}
+
+.rk-pill-coa {
+    color: var(--rk-emerald-text);
     font-weight: 700;
 }
 
-/* 6-Column Metadata Grid */
+/* Metadata grid */
 .rk-meta-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    background: #f8fafc;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    background: var(--rk-bg-subtle);
+    border: 1px solid var(--rk-border-card);
+    border-radius: 10px;
     overflow: hidden;
     margin-bottom: 1.5rem;
 }
 
 .rk-meta-item {
-    padding: 0.75rem 0.95rem;
-    border-right: 1px solid #cbd5e1;
+    padding: 0.75rem 0.9rem;
+    border-right: 1px solid var(--rk-border-card);
     display: flex;
     flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
 }
 
 .rk-meta-item:last-child {
@@ -455,100 +579,91 @@
 
 .rk-meta-label {
     font-size: 0.675rem;
-    font-weight: 800;
-    color: #64748b;
+    font-weight: 700;
+    color: var(--rk-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    margin-bottom: 3px;
 }
 
 .rk-meta-val {
-    font-weight: 800;
-    color: #0f172a;
+    font-weight: 700;
+    color: var(--rk-text-primary);
     font-size: 0.8125rem;
     line-height: 1.3;
+    word-break: break-word;
 }
 
-/* 4-Card Statement Summary */
+/* Statement summary bar */
 .rk-summary-bar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1rem;
-    margin-bottom: 1.75rem;
+    margin-bottom: 1.5rem;
 }
 
 .rk-summary-card {
-    border-radius: 8px;
+    border-radius: 12px;
     padding: 1rem 1.15rem;
-    border: 1.5px solid #cbd5e1;
-    background: #ffffff;
+    border: 1px solid var(--rk-border-card);
+    background: var(--rk-bg-surface);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    min-width: 0;
 }
 
-.rk-card-saldo-awal {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-}
-
-.rk-card-kredit {
-    background: #f0fdf4;
-    border-color: #bbf7d0;
-}
-
-.rk-card-debet {
-    background: #fef2f2;
-    border-color: #fecaca;
-}
-
-.rk-card-saldo-akhir {
-    background: #f0f9ff;
-    border-color: #bae6fd;
+.rk-summary-card--ending {
+    border-color: var(--rk-primary);
+    background: var(--rk-bg-subtle);
 }
 
 .rk-sum-label {
-    font-size: 0.7rem;
-    font-weight: 800;
+    font-size: 0.6875rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 0.25rem;
+    letter-spacing: 0.05em;
+    color: var(--rk-text-muted);
+    margin-bottom: 0.3rem;
 }
-
-.rk-card-saldo-awal .rk-sum-label { color: #475569; }
-.rk-card-kredit .rk-sum-label { color: #166534; }
-.rk-card-debet .rk-sum-label { color: #991b1b; }
-.rk-card-saldo-akhir .rk-sum-label { color: #0369a1; }
 
 .rk-sum-amount {
-    font-size: 1.25rem;
-    font-weight: 900;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-    margin: 0.2rem 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--rk-text-primary);
+    margin: 0.15rem 0 0.45rem;
+    line-height: 1.2;
 }
 
-.rk-card-saldo-awal .rk-sum-amount { color: #0f172a; }
-.rk-card-kredit .rk-sum-amount { color: #15803d; }
-.rk-card-debet .rk-sum-amount { color: #b91c1c; }
-.rk-card-saldo-akhir .rk-sum-amount { color: #0284c7; }
+.rk-sum-emerald { color: var(--rk-emerald-text); }
+.rk-sum-rose { color: var(--rk-rose-text); }
 
 .rk-sum-count {
-    font-size: 0.725rem;
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--rk-text-muted);
 }
 
-.rk-card-saldo-awal .rk-sum-count { color: #64748b; }
-.rk-card-kredit .rk-sum-count { color: #166534; }
-.rk-card-debet .rk-sum-count { color: #991b1b; }
-.rk-card-saldo-akhir .rk-sum-count { color: #0369a1; }
+.rk-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
 
-/* Tabel Mutasi Rekening Koran */
+.rk-dot-slate { background: var(--rk-text-muted); }
+.rk-dot-emerald { background: var(--rk-emerald); }
+.rk-dot-rose { background: var(--rk-rose); }
+.rk-dot-sky { background: var(--rk-sky); }
+
+/* Statement table */
 .rk-table-wrapper {
     overflow-x: auto;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    background: #ffffff;
+    border: 1px solid var(--rk-border-card);
+    border-radius: 12px;
+    background: var(--rk-bg-surface);
     margin-bottom: 2rem;
 }
 
@@ -556,39 +671,110 @@
     width: 100%;
     border-collapse: collapse;
     font-size: 0.8125rem;
-    color: #0f172a;
+    color: var(--rk-text-primary);
 }
 
 .rk-table thead th {
-    background: #1e293b;
-    color: #ffffff;
-    padding: 0.65rem 0.85rem;
-    font-weight: 800;
-    font-size: 0.725rem;
+    background: var(--rk-bg-subtle);
+    color: var(--rk-text-label);
+    padding: 0.75rem 0.85rem;
+    font-weight: 700;
+    font-size: 0.6875rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border: 1px solid #1e293b;
-    vertical-align: middle;
+    letter-spacing: 0.05em;
+    border-bottom: 1.5px solid var(--rk-border-card);
+    white-space: nowrap;
 }
 
 .rk-table tbody td {
-    padding: 0.65rem 0.85rem;
-    border: 1px solid #e2e8f0;
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--rk-border-subtle);
     vertical-align: middle;
-    line-height: 1.35;
+    line-height: 1.4;
 }
 
-.rk-table tbody tr:nth-child(even) {
-    background: #f8fafc;
+.rk-table tbody tr:hover td {
+    background: var(--rk-bg-hover);
 }
 
-.rk-table tbody tr:hover {
-    background: #f1f5f9;
+.col-rk-date { width: 110px; }
+.col-rk-ref { width: 145px; }
+.col-rk-type { width: 130px; }
+.col-rk-amt { width: 145px; }
+.col-rk-bal { width: 155px; }
+
+.rk-row-opening-balance td {
+    background: var(--rk-bg-subtle);
+    font-weight: 600;
 }
 
-.rk-row-opening-balance {
-    background: #f1f5f9 !important;
+.rk-opening-desc {
+    color: var(--rk-text-label);
+    font-style: italic;
+}
+
+.rk-muted {
+    color: var(--rk-text-muted);
+}
+
+.rk-date-main {
+    font-weight: 600;
+    color: var(--rk-text-primary);
+}
+
+.rk-date-sub {
+    font-size: 0.7rem;
+    color: var(--rk-text-muted);
+}
+
+.rk-ref-code {
     font-weight: 700;
+    font-size: 0.78rem;
+    color: var(--rk-sky-text);
+}
+
+.rk-type-pill {
+    display: inline-block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 0.2rem 0.5rem;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.rk-type-neutral {
+    background: var(--rk-bg-muted);
+    color: var(--rk-text-secondary);
+    border: 1px solid var(--rk-border-card);
+}
+
+.rk-type-emerald {
+    background: var(--rk-emerald-bg);
+    color: var(--rk-emerald-text);
+    border: 1px solid var(--rk-emerald-border);
+}
+
+.rk-type-rose {
+    background: var(--rk-rose-bg);
+    color: var(--rk-rose-text);
+    border: 1px solid var(--rk-rose-border);
+}
+
+.rk-type-sky {
+    background: var(--rk-sky-bg);
+    color: var(--rk-sky-text);
+    border: 1px solid var(--rk-sky-border);
+}
+
+.rk-desc-main {
+    font-weight: 500;
+    color: var(--rk-text-primary);
+}
+
+.rk-desc-sub {
+    font-size: 0.72rem;
+    color: var(--rk-text-muted);
+    margin-top: 2px;
 }
 
 .rk-num {
@@ -599,72 +785,174 @@
 }
 
 .rk-debet {
-    color: #dc2626;
+    color: var(--rk-rose-text);
     font-weight: 700;
 }
 
 .rk-kredit {
-    color: #16a34a;
+    color: var(--rk-emerald-text);
     font-weight: 700;
 }
 
 .rk-running-balance {
-    color: #0f172a;
-    font-weight: 800;
+    color: var(--rk-text-primary);
+    font-weight: 700;
 }
 
-/* Footer Total Baris */
+.rk-empty-row {
+    text-align: center;
+    padding: 2.5rem 1rem !important;
+    color: var(--rk-text-muted);
+}
+
 .rk-total-row td {
-    background: #e2e8f0 !important;
-    border-top: 2px solid #0f172a !important;
-    border-bottom: 3px double #0f172a !important;
-    font-weight: 900;
+    background: var(--rk-bg-subtle);
+    border-top: 2px solid var(--rk-text-primary);
+    border-bottom: none;
+    font-weight: 700;
     font-size: 0.875rem;
-    padding: 0.75rem 0.85rem;
+    padding: 0.85rem;
 }
 
-/* Kolom Tanda Tangan Otorisasi */
+.rk-total-label {
+    text-align: right;
+    padding-right: 1.25rem;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    color: var(--rk-text-primary);
+}
+
+.rk-total-ending {
+    color: var(--rk-text-primary);
+    font-size: 0.9375rem;
+}
+
+/* Signature block */
 .rk-signature-grid {
-    margin-top: 3.5rem;
+    margin-top: 2.5rem;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
     text-align: center;
     font-size: 0.8125rem;
 }
 
 .rk-sign-card {
-    border: 1px dashed #cbd5e1;
-    border-radius: 6px;
-    padding: 1rem 1.25rem 1.25rem 1.25rem;
-    background: #ffffff;
+    border: 1px dashed var(--rk-border-input);
+    border-radius: 10px;
+    padding: 1rem 1.25rem 1.25rem;
+    background: var(--rk-bg-surface);
 }
 
 .rk-sign-role {
-    font-size: 0.75rem;
-    font-weight: 800;
-    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--rk-text-label);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    margin-bottom: 4.5rem;
+    margin-bottom: 4rem;
 }
 
 .rk-sign-line {
-    border-top: 1.5px solid #0f172a;
-    padding-top: 0.35rem;
-    font-weight: 800;
-    color: #0f172a;
+    border-top: 1px solid var(--rk-text-primary);
+    padding-top: 0.4rem;
+    font-weight: 700;
+    color: var(--rk-text-primary);
 }
 
 .rk-sign-date {
-    font-size: 0.7rem;
-    color: #64748b;
+    font-size: 0.75rem;
+    color: var(--rk-text-muted);
     margin-top: 2px;
 }
 
-/* ========================================================
-   5. PRINT STYLESHEET (A4 RESMI BANK STATEMENT)
-   ======================================================== */
+/* Empty statement card */
+.rk-empty-card {
+    background: var(--rk-bg-surface);
+    border: 1px solid var(--rk-border-card);
+    border-radius: 16px;
+    padding: 3rem 1.5rem;
+    text-align: center;
+}
+
+.rk-empty-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--rk-text-primary);
+    margin-bottom: 0.35rem;
+}
+
+.rk-empty-text {
+    font-size: 0.84375rem;
+    color: var(--rk-text-label);
+    margin: 0 auto 1.25rem;
+    max-width: 440px;
+}
+
+/* Tablet breakpoint */
+@media (max-width: 1120px) {
+    .rk-meta-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .rk-meta-item {
+        border-bottom: 1px solid var(--rk-border-card);
+    }
+
+    .rk-summary-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Mobile breakpoint */
+@media (max-width: 640px) {
+    .rk-top-header {
+        align-items: stretch;
+    }
+
+    .rk-header-actions {
+        width: 100%;
+    }
+
+    .btn-pill-outline,
+    .btn-pill-dark {
+        flex: 1 1 auto;
+        min-height: 44px;
+    }
+
+    .rk-sheet {
+        padding: 1.25rem 1rem;
+    }
+
+    .rk-statement-badge-box {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .rk-meta-grid,
+    .rk-summary-bar,
+    .rk-signature-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .rk-meta-item {
+        border-right: none;
+    }
+
+    .rk-filter-actions,
+    .rk-custom-form {
+        width: 100%;
+    }
+
+    .rk-input-date,
+    .btn-rk-action {
+        min-height: 44px;
+        flex: 1 1 auto;
+    }
+}
+
+/* Official A4 print layout */
 @media print {
     @page {
         size: A4 portrait;
@@ -680,11 +968,19 @@
     .no-print,
     .app-header,
     .app-sidebar,
+    header,
+    aside,
+    footer,
+    .rk-breadcrumb,
+    .rk-top-header,
     .rk-bank-grid,
-    .rk-filter-card,
-    .rk-header-section,
-    .btn {
+    .rk-filter-card {
         display: none !important;
+    }
+
+    main {
+        padding: 0 !important;
+        margin: 0 !important;
     }
 
     .rk-page-container {
@@ -698,6 +994,7 @@
         box-shadow: none !important;
         padding: 0 !important;
         margin: 0 !important;
+        border-radius: 0 !important;
     }
 
     .rk-header-top {
@@ -715,23 +1012,32 @@
     }
 
     .rk-meta-grid {
+        grid-template-columns: repeat(6, 1fr) !important;
         border: 1pt solid #000000 !important;
+        border-radius: 0 !important;
         background: #ffffff !important;
         margin-bottom: 10px !important;
     }
 
     .rk-meta-item {
         border-right: 1pt solid #000000 !important;
+        border-bottom: none !important;
         padding: 4px 6px !important;
     }
 
+    .rk-meta-item:last-child {
+        border-right: none !important;
+    }
+
     .rk-summary-bar {
+        grid-template-columns: repeat(4, 1fr) !important;
         gap: 6px !important;
         margin-bottom: 10px !important;
     }
 
     .rk-summary-card {
         border: 1pt solid #000000 !important;
+        border-radius: 0 !important;
         background: #ffffff !important;
         padding: 6px !important;
     }
@@ -743,7 +1049,8 @@
 
     .rk-table-wrapper {
         border: 1pt solid #000000 !important;
-        margin-bottom: 15px !important;
+        border-radius: 0 !important;
+        margin-bottom: 14px !important;
     }
 
     .rk-table {
@@ -764,12 +1071,6 @@
         padding: 3.5px 5px !important;
     }
 
-    .rk-row-opening-balance {
-        background: #f1f5f9 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-
     .rk-total-row td {
         border-top: 1.5pt solid #000000 !important;
         border-bottom: 3pt double #000000 !important;
@@ -780,17 +1081,19 @@
     }
 
     .rk-signature-grid {
-        margin-top: 25px !important;
-        gap: 15px !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        margin-top: 22px !important;
+        gap: 14px !important;
     }
 
     .rk-sign-card {
         border: 0.5pt solid #64748b !important;
+        border-radius: 0 !important;
         padding: 6px !important;
     }
 
     .rk-sign-role {
-        margin-bottom: 45px !important;
+        margin-bottom: 42px !important;
         font-size: 7.5pt !important;
     }
 
@@ -800,24 +1103,12 @@
     }
 }
 
-/* Responsive */
-@media (max-width: 992px) {
-    .rk-meta-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-    .rk-summary-bar {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 640px) {
-    .rk-meta-grid {
-        grid-template-columns: 1fr;
-    }
-    .rk-summary-bar {
-        grid-template-columns: 1fr;
-    }
-    .rk-signature-grid {
-        grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

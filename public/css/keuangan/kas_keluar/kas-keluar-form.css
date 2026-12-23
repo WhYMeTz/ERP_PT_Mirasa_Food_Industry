@@ -223,7 +223,7 @@
    -------------------------------------------------------------------------- */
 .parameter-grid {
     display: grid;
-    grid-template-columns: 1fr 1.05fr 1.25fr 1.2fr;
+    grid-template-columns: 1fr 1.2fr 1.15fr 1.15fr;
     gap: 1.25rem;
     align-items: start;
 }
@@ -262,6 +262,53 @@
     color: #0f172a;
     font-weight: 700;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.coa-override-subrow {
+    margin-top: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.form-sub-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #334155;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.coa-source-tag {
+    font-size: 0.675rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    white-space: nowrap;
+}
+
+.coa-source-tag.is-override {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+.form-control-coa {
+    height: 36px;
+    font-size: 0.8rem;
+    padding: 0.3rem 0.65rem;
+    cursor: pointer;
+}
+
+.coa-field-hint {
+    font-size: 0.715rem;
+    color: #475569;
+    line-height: 1.35;
 }
 
 .ref-input-subrow {
@@ -308,6 +355,10 @@
     background: #ffffff;
     color: #0f172a;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+select.form-control {
+    cursor: pointer;
 }
 
 .form-control:focus,
@@ -1055,6 +1106,11 @@
 
     .bkk-details-grid .detail-field:last-child {
         grid-column: span 2;
+    }
+
+    .form-control-coa {
+        min-height: 44px;
+        font-size: 0.85rem;
     }
 }
 

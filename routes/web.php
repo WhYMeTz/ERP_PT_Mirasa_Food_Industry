@@ -18,6 +18,7 @@ use App\Http\Controllers\MasterData\GudangController;
 use App\Http\Controllers\MasterData\JenisBarangController;
 use App\Http\Controllers\MasterData\JenisSupplierController;
 use App\Http\Controllers\MasterData\KaryawanController;
+use App\Http\Controllers\MasterData\KategoriPenerimaanController;
 use App\Http\Controllers\MasterData\KategoriPengeluaranController;
 use App\Http\Controllers\MasterData\LiniProduksiController;
 use App\Http\Controllers\MasterData\MesinController;
@@ -166,6 +167,12 @@ Route::middleware('auth')->group(function () {
         ->name('master.kategori_pengeluaran.toggle_status');
     Route::resource('master-kategori-pengeluaran', KategoriPengeluaranController::class)
         ->names('master.kategori_pengeluaran');
+
+    // Master Kategori Kas Masuk / Penerimaan
+    Route::patch('master-kategori-penerimaan/{id}/toggle-status', [KategoriPenerimaanController::class, 'toggleStatus'])
+        ->name('master.kategori_penerimaan.toggle_status');
+    Route::resource('master-kategori-penerimaan', KategoriPenerimaanController::class)
+        ->names('master.kategori_penerimaan');
 
     // Master Standar Tarif Produksi & FOH Pabrik
     Route::get('master-tarif-produksi/api-rates', [TarifProduksiController::class, 'apiRates'])
@@ -838,14 +845,9 @@ Route::middleware('auth')->group(function () {
         Route::post('kas-keluar', [KasKeluarController::class, 'store'])->name('kas_keluar.store')->middleware('role:bayar_hutang_create');
         Route::get('kas-keluar/{id}', [KasKeluarController::class, 'show'])->name('kas_keluar.show')->middleware('role:bayar_hutang_view,bayar_hutang_create');
         Route::post('kas-keluar/{id}/void', [KasKeluarController::class, 'void'])->name('kas_keluar.void')->middleware('role:bayar_hutang_void');
-        Route::post('kas-keluar/{id}/verifikasi-jurnal', [VerifikasiJurnalController::class, 'verifikasiBkk'])->name('kas_keluar.verifikasi_jurnal')->middleware('role:jurnal_create,coa_manage');
 
-        // 2c. Verifikasi Jurnal Kas Keluar (BKK Operasional) & Kas Masuk (BKM) ke Jurnal Umum
+        // 2c. Verifikasi Jurnal Faktur Pembelian & Penjualan ke Jurnal Umum
         Route::get('verifikasi-jurnal', [VerifikasiJurnalController::class, 'index'])->name('verifikasi_jurnal.index')->middleware('role:jurnal_view,jurnal_create');
-        Route::post('verifikasi-jurnal/bkk/{id}', [VerifikasiJurnalController::class, 'verifikasiBkk'])->name('verifikasi_jurnal.bkk')->middleware('role:jurnal_create,coa_manage');
-        Route::post('verifikasi-jurnal/bkm/{id}', [VerifikasiJurnalController::class, 'verifikasiBkm'])->name('verifikasi_jurnal.bkm')->middleware('role:jurnal_create,coa_manage');
-        Route::post('verifikasi-jurnal/batch-proses', [VerifikasiJurnalController::class, 'batchProses'])->name('verifikasi_jurnal.batch_proses')->middleware('role:jurnal_create,coa_manage');
-        Route::post('verifikasi-jurnal/bkm/batch-proses', [VerifikasiJurnalController::class, 'batchProsesBkm'])->name('verifikasi_jurnal.batch_proses_bkm')->middleware('role:jurnal_create,coa_manage');
         Route::get('verifikasi-jurnal/faktur/{id}/preview', [VerifikasiJurnalController::class, 'previewFaktur'])->name('verifikasi_jurnal.faktur_preview')->middleware('role:jurnal_view,jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/faktur/{id}', [VerifikasiJurnalController::class, 'verifikasiFaktur'])->name('verifikasi_jurnal.faktur')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/faktur-batch', [VerifikasiJurnalController::class, 'verifikasiFakturBatch'])->name('verifikasi_jurnal.faktur.batch')->middleware('role:jurnal_create,coa_manage');

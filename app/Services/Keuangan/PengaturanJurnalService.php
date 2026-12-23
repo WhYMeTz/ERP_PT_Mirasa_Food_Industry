@@ -17,6 +17,14 @@ class PengaturanJurnalService
     protected const CACHE_TTL = 3600; // 1 jam
 
     /**
+     * Alias statis/instance untuk memastikan seluruh pemetaan default jurnal tersedia di database.
+     */
+    public static function seedDefaults(): void
+    {
+        app(self::class)->ensureDefaultMappings();
+    }
+
+    /**
      * Pastikan seluruh kunci pemetaan jurnal default tersedia di database secara idempoten.
      */
     public function ensureDefaultMappings(): void
@@ -387,6 +395,64 @@ class PengaturanJurnalService
                 'tipe_nilai'           => 'COA',
                 'kode_akun_candidates' => ['1121', '2101', '2100'],
                 'urutan'               => 1,
+            ],
+
+            // BUKTI KAS KELUAR OPERASIONAL (BKK)
+            [
+                'grup'                 => 'BKK_OPERASIONAL',
+                'kunci'                => 'BKK_AKUN_BEBAN_DEFAULT',
+                'label'                => 'Akun Beban Default / Fallback (Debet)',
+                'deskripsi'            => 'Akun beban cadangan (debet) bila kategori pengeluaran BKK belum memiliki COA beban default.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['6108', '6110'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'BKK_OPERASIONAL',
+                'kunci'                => 'BKK_AKUN_KAS_DEFAULT',
+                'label'                => 'Akun Kas / Bank Default (Kredit)',
+                'deskripsi'            => 'Akun kas/bank cadangan (kredit) bila sumber kas/bank pada transaksi BKK belum terpetakan ke COA.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1104', '1100'],
+                'urutan'               => 2,
+            ],
+            [
+                'grup'       => 'BKK_OPERASIONAL',
+                'kunci'      => 'BKK_TEMPLATE_KET',
+                'label'      => 'Template Keterangan Jurnal BKK',
+                'deskripsi'  => 'Format keterangan baris jurnal BKK (Debet & Kredit). Variabel: {uraian}, {kategori}, {penerima}, {no_bkk}, {kas_bank}.',
+                'tipe_nilai' => 'TEXT',
+                'nilai_text' => '{uraian}',
+                'urutan'     => 3,
+            ],
+
+            // BUKTI KAS MASUK KASIR (BKM)
+            [
+                'grup'                 => 'BKM_KASIR',
+                'kunci'                => 'BKM_AKUN_KAS_DEFAULT',
+                'label'                => 'Akun Kas / Bank Default (Debet)',
+                'deskripsi'            => 'Akun kas/bank cadangan (debet) bila rekening kas/bank tujuan BKM belum terpetakan ke COA.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['1103', '1100'],
+                'urutan'               => 1,
+            ],
+            [
+                'grup'                 => 'BKM_KASIR',
+                'kunci'                => 'BKM_AKUN_KREDIT_DEFAULT',
+                'label'                => 'Akun Lawan Default / Fallback (Kredit)',
+                'deskripsi'            => 'Akun lawan cadangan (kredit) bila kategori penerimaan BKM (selain Pelunasan Piutang) belum memiliki COA default.',
+                'tipe_nilai'           => 'COA',
+                'kode_akun_candidates' => ['6114', '4100'],
+                'urutan'               => 2,
+            ],
+            [
+                'grup'       => 'BKM_KASIR',
+                'kunci'      => 'BKM_TEMPLATE_KET',
+                'label'      => 'Template Keterangan Jurnal BKM',
+                'deskripsi'  => 'Format keterangan baris jurnal BKM (Debet & Kredit). Variabel: {uraian}, {kategori}, {penyetor}, {no_bkm}, {kas_bank}.',
+                'tipe_nilai' => 'TEXT',
+                'nilai_text' => '{uraian}',
+                'urutan'     => 3,
             ],
         ];
     }

@@ -34,36 +34,48 @@
         </div>
 
         {{-- TAB SWITCHER --}}
-        <div class="settings-tabs" role="tablist">
-            <button type="button" class="tab-btn active" data-tab="tab-hpp">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="settings-tabs" role="tablist" aria-label="Kategori Pemetaan Akun Jurnal">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-hpp" data-tab="tab-hpp">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
                 </svg>
                 <span>1. Produksi &amp; HPP WIP</span>
             </button>
-            <button type="button" class="tab-btn" data-tab="tab-hpp-fg">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-hpp-fg" data-tab="tab-hpp-fg">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                 </svg>
                 <span>2. Pengemasan &amp; HPP FG</span>
             </button>
-            <button type="button" class="tab-btn" data-tab="tab-pembelian">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pembelian" data-tab="tab-pembelian">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
                 <span>3. Pembelian (GRN)</span>
             </button>
-            <button type="button" class="tab-btn" data-tab="tab-gas">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-gas" data-tab="tab-gas">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                 </svg>
                 <span>4. Tagihan Gas (CNG)</span>
             </button>
-            <button type="button" class="tab-btn" data-tab="tab-penjualan">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-penjualan" data-tab="tab-penjualan">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                 </svg>
                 <span>5. Penjualan &amp; Piutang</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-bkk" data-tab="tab-bkk">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19V5m0 0l-5 5m5-5l5 5M5 19h14"/>
+                </svg>
+                <span>6. Kas Keluar (BKK)</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-bkm" data-tab="tab-bkm">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m0 0l-5-5m5 5l5-5M5 19h14"/>
+                </svg>
+                <span>7. Kas Masuk (BKM)</span>
             </button>
         </div>
 
@@ -1074,6 +1086,384 @@
                         <div class="voucher-card-footer">
                             <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
                             <span>Akun Kas/Bank sesuai metode bayar</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- TAB 6: BUKTI KAS KELUAR OPERASIONAL (BKK) --}}
+        @php
+            $bkkSettings = $settingsGrouped->get('BKK_OPERASIONAL', collect())->keyBy('kunci');
+            $bkkTemplateVal = old('settings.BKK_TEMPLATE_KET', $bkkSettings['BKK_TEMPLATE_KET']->nilai_text ?? '{uraian}');
+            $bkkPresetSimple = '{uraian}';
+            $bkkPresetWithPenerima = '{uraian} - {penerima}';
+            $bkkPresetFull = 'BKK {no_bkk}: {uraian} - {penerima}';
+            $isBkkCustom = ($bkkTemplateVal !== $bkkPresetSimple && $bkkTemplateVal !== $bkkPresetWithPenerima && $bkkTemplateVal !== $bkkPresetFull);
+
+            $bkkDefs = [
+                'BKK_AKUN_BEBAN_DEFAULT' => [
+                    'kunci' => 'BKK_AKUN_BEBAN_DEFAULT',
+                    'nama' => 'Akun Beban',
+                    'desc' => 'Otomatis dari COA default Master Kategori Pengeluaran dan dapat diganti langsung di form BKK',
+                    'posisi' => 'DEBET',
+                    'master_route' => route('master.kategori_pengeluaran.index'),
+                    'master_label' => 'Mengikuti Kategori / Pilihan Form BKK',
+                    'master_title' => 'Kelola pemetaan COA di Master Kategori Pengeluaran',
+                    'slip_label' => 'Akun Beban (Kategori / Form BKK)',
+                    'default_urutan' => 1,
+                ],
+                'BKK_AKUN_KAS_DEFAULT' => [
+                    'kunci' => 'BKK_AKUN_KAS_DEFAULT',
+                    'nama' => 'Akun Kas / Bank',
+                    'desc' => 'Otomatis mengikuti akun COA dari sumber Kas / Bank yang dipilih pada transaksi BKK',
+                    'posisi' => 'KREDIT',
+                    'master_route' => route('keuangan.kas_bank.index'),
+                    'master_label' => 'Mengikuti Master Kas & Bank',
+                    'master_title' => 'Kelola pemetaan COA rekening di Master Kas & Bank',
+                    'slip_label' => 'Akun Kas / Bank (Master Kas & Bank)',
+                    'default_urutan' => 2,
+                ],
+            ];
+
+            $bkkRows = collect($bkkDefs)->map(function ($def, $kunci) use ($bkkSettings) {
+                $setting = $bkkSettings[$kunci] ?? null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $def['setting'] = $setting;
+                $def['coa_id'] = $selectedCoaId;
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
+                return $def;
+            })->sortBy('urutan')->values();
+        @endphp
+        <div class="tab-content" id="tab-bkk" role="tabpanel">
+            <div class="workbench-dual-container">
+                <div class="rules-card-container">
+                    <div class="rules-card-header">
+                        <div>
+                            <div class="rules-header-title">
+                                <h2>Aturan Akun Bukti Kas Keluar (BKK)</h2>
+                            </div>
+                            <div class="rules-header-desc">Akun Debet dan Kredit BKK ditentukan otomatis dari Master Kategori Pengeluaran (atau pilihan COA di form BKK) serta Master Kas &amp; Bank.</div>
+                        </div>
+                        <span class="rules-counter-badge">{{ $bkkRows->count() }} Komponen</span>
+                    </div>
+
+                    <div class="rules-rows-wrap" id="wrap_rules_BKK_OPERASIONAL">
+                        @foreach($bkkRows as $idx => $r)
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
+                            <div class="rule-reorder-col">
+                                <span class="row-seq-badge">#{{ $idx + 1 }}</span>
+                                <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
+                            </div>
+
+                            <div class="rule-meta-info">
+                                <span class="rule-comp-title">{{ $r['nama'] }}</span>
+                                <span class="rule-comp-desc">{{ $r['desc'] }}</span>
+                            </div>
+
+                            <div class="rule-pos-col">
+                                <span class="rule-side-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span>
+                            </div>
+
+                            <div class="rule-coa-action">
+                                <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
+                                <a href="{{ $r['master_route'] }}" target="_blank" rel="noopener" class="btn-tax-link" title="{{ $r['master_title'] }}">
+                                    <span>{{ $r['master_label'] }}</span>
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                </a>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="simulator-card-container">
+                    <div class="format-box-wrap">
+                        <div class="format-box-header">
+                            <span class="format-box-title">Template Keterangan Jurnal BKK</span>
+                            <span class="format-box-sub">Debet &amp; Kredit Identik</span>
+                        </div>
+
+                        <div class="preset-options-list">
+                            <label class="preset-card-item {{ (!$isBkkCustom && $bkkTemplateVal === $bkkPresetSimple) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkk" value="{{ $bkkPresetSimple }}" {{ (!$isBkkCustom && $bkkTemplateVal === $bkkPresetSimple) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Ringkas (Uraian Saja)</div>
+                                    <div class="preset-item-desc">Menampilkan uraian item pengeluaran langsung, identik di baris Debet dan Kredit.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isBkkCustom && $bkkTemplateVal === $bkkPresetWithPenerima) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkk" value="{{ $bkkPresetWithPenerima }}" {{ (!$isBkkCustom && $bkkTemplateVal === $bkkPresetWithPenerima) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Uraian &amp; Penerima</div>
+                                    <div class="preset-item-desc">Uraian pengeluaran diikuti nama penerima dana.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isBkkCustom && $bkkTemplateVal === $bkkPresetFull) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkk" value="{{ $bkkPresetFull }}" {{ (!$isBkkCustom && $bkkTemplateVal === $bkkPresetFull) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Lengkap (Dengan No BKK)</div>
+                                    <div class="preset-item-desc">Nomor BKK, uraian pengeluaran, dan penerima dana.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ $isBkkCustom ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkk" value="CUSTOM" {{ $isBkkCustom ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Kustom Manual</div>
+                                    <div class="preset-item-desc">Susun format bebas dengan tombol variabel cepat di bawah.</div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="custom-input-wrap" id="customBox_BKK_OPERASIONAL">
+                            <div class="custom-input-top">
+                                <label for="setting_BKK_TEMPLATE_KET" class="custom-input-heading">Variabel Cepat:</label>
+                                <div class="quick-chips-group">
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKK_TEMPLATE_KET" data-tag="{uraian}">+ Uraian</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKK_TEMPLATE_KET" data-tag="{kategori}">+ Kategori</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKK_TEMPLATE_KET" data-tag="{penerima}">+ Penerima</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKK_TEMPLATE_KET" data-tag="{no_bkk}">+ No BKK</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKK_TEMPLATE_KET" data-tag="{kas_bank}">+ Kas/Bank</button>
+                                </div>
+                            </div>
+                            <input type="text" name="settings[BKK_TEMPLATE_KET]" id="setting_BKK_TEMPLATE_KET" class="template-text-field" value="{{ $bkkTemplateVal }}" placeholder="Contoh: {uraian}">
+                        </div>
+                    </div>
+
+                    <div class="voucher-slip-card">
+                        <div class="voucher-card-top">
+                            <div class="voucher-top-left">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="voucher-top-heading">Simulasi Posisi Jurnal BKK Operasional</span>
+                            </div>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
+                        </div>
+
+                        <div class="voucher-card-inner">
+                            <div class="voucher-narasi-container">
+                                <div class="voucher-narasi-caption">Keterangan Baris Jurnal (Debet &amp; Kredit):</div>
+                                <div class="voucher-narasi-value" id="preview_BKK_TEMPLATE_KET">-</div>
+                            </div>
+
+                            <table class="voucher-ledger-table" id="slip_table_BKK_OPERASIONAL">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
+                                        <th style="width: 22%;">Posisi</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($bkkRows as $r)
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
+                                        <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
+                                        <td class="slip-coa-text"><span class="slip-coa-code">AUTO</span> &middot; <span>{{ $r['slip_label'] }}</span></td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="voucher-card-footer">
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
+                            <span>Baris Debet &amp; Kredit memakai template yang sama</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- TAB 7: BUKTI KAS MASUK KASIR (BKM) --}}
+        @php
+            $bkmSettings = $settingsGrouped->get('BKM_KASIR', collect())->keyBy('kunci');
+            $bkmTemplateVal = old('settings.BKM_TEMPLATE_KET', $bkmSettings['BKM_TEMPLATE_KET']->nilai_text ?? '{uraian}');
+            $bkmPresetSimple = '{uraian}';
+            $bkmPresetWithPenyetor = '{uraian} - {penyetor}';
+            $bkmPresetFull = 'BKM {no_bkm} - {uraian} ({penyetor})';
+            $isBkmCustom = ($bkmTemplateVal !== $bkmPresetSimple && $bkmTemplateVal !== $bkmPresetWithPenyetor && $bkmTemplateVal !== $bkmPresetFull);
+
+            $bkmDefs = [
+                'BKM_AKUN_KAS_DEFAULT' => [
+                    'kunci' => 'BKM_AKUN_KAS_DEFAULT',
+                    'nama' => 'Akun Kas / Bank',
+                    'desc' => 'Otomatis mengikuti akun COA dari rekening Kas / Bank tujuan yang dipilih pada transaksi BKM',
+                    'posisi' => 'DEBET',
+                    'master_route' => route('keuangan.kas_bank.index'),
+                    'master_label' => 'Mengikuti Master Kas & Bank',
+                    'master_title' => 'Kelola pemetaan COA rekening di Master Kas & Bank',
+                    'slip_label' => 'Akun Kas / Bank (Master Kas & Bank)',
+                    'default_urutan' => 1,
+                ],
+                'BKM_AKUN_KREDIT_DEFAULT' => [
+                    'kunci' => 'BKM_AKUN_KREDIT_DEFAULT',
+                    'nama' => 'Akun Lawan / Pendapatan',
+                    'desc' => 'Otomatis dari COA default Master Kategori Penerimaan dan dapat diganti langsung di form BKM',
+                    'posisi' => 'KREDIT',
+                    'master_route' => route('master.kategori_penerimaan.index'),
+                    'master_label' => 'Mengikuti Kategori / Pilihan Form BKM',
+                    'master_title' => 'Kelola pemetaan COA di Master Kategori Penerimaan',
+                    'slip_label' => 'Akun Lawan / Pendapatan (Kategori / Form BKM)',
+                    'default_urutan' => 2,
+                ],
+            ];
+
+            $bkmRows = collect($bkmDefs)->map(function ($def, $kunci) use ($bkmSettings) {
+                $setting = $bkmSettings[$kunci] ?? null;
+                $selectedCoaId = old('settings.' . $kunci, $setting?->nilai_coa_id);
+                $def['setting'] = $setting;
+                $def['coa_id'] = $selectedCoaId;
+                $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
+                return $def;
+            })->sortBy('urutan')->values();
+        @endphp
+        <div class="tab-content" id="tab-bkm" role="tabpanel">
+            <div class="workbench-dual-container">
+                <div class="rules-card-container">
+                    <div class="rules-card-header">
+                        <div>
+                            <div class="rules-header-title">
+                                <h2>Aturan Akun Bukti Kas Masuk (BKM)</h2>
+                            </div>
+                            <div class="rules-header-desc">Akun Debet dan Kredit BKM ditentukan otomatis dari Master Kas &amp; Bank serta Master Kategori Penerimaan (atau pilihan COA di form BKM).</div>
+                        </div>
+                        <span class="rules-counter-badge">{{ $bkmRows->count() }} Komponen</span>
+                    </div>
+
+                    <div class="rules-rows-wrap" id="wrap_rules_BKM_KASIR">
+                        @foreach($bkmRows as $idx => $r)
+                        <div class="rule-row-box" data-kunci="{{ $r['kunci'] }}">
+                            <div class="rule-reorder-col">
+                                <span class="row-seq-badge">#{{ $idx + 1 }}</span>
+                                <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
+                            </div>
+
+                            <div class="rule-meta-info">
+                                <span class="rule-comp-title">{{ $r['nama'] }}</span>
+                                <span class="rule-comp-desc">{{ $r['desc'] }}</span>
+                            </div>
+
+                            <div class="rule-pos-col">
+                                <span class="rule-side-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span>
+                            </div>
+
+                            <div class="rule-coa-action">
+                                <input type="hidden" name="settings[{{ $r['kunci'] }}]" id="input_{{ $r['kunci'] }}" value="{{ $r['coa_id'] }}">
+                                <a href="{{ $r['master_route'] }}" target="_blank" rel="noopener" class="btn-tax-link" title="{{ $r['master_title'] }}">
+                                    <span>{{ $r['master_label'] }}</span>
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                </a>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="simulator-card-container">
+                    <div class="format-box-wrap">
+                        <div class="format-box-header">
+                            <span class="format-box-title">Template Keterangan Jurnal BKM</span>
+                            <span class="format-box-sub">Header, Debet &amp; Kredit Identik</span>
+                        </div>
+
+                        <div class="preset-options-list">
+                            <label class="preset-card-item {{ (!$isBkmCustom && $bkmTemplateVal === $bkmPresetSimple) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkm" value="{{ $bkmPresetSimple }}" {{ (!$isBkmCustom && $bkmTemplateVal === $bkmPresetSimple) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Ringkas (Uraian Saja)</div>
+                                    <div class="preset-item-desc">Menampilkan uraian penerimaan langsung, identik di header, Debet, dan Kredit.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isBkmCustom && $bkmTemplateVal === $bkmPresetWithPenyetor) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkm" value="{{ $bkmPresetWithPenyetor }}" {{ (!$isBkmCustom && $bkmTemplateVal === $bkmPresetWithPenyetor) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Uraian &amp; Penyetor</div>
+                                    <div class="preset-item-desc">Uraian penerimaan diikuti nama penyetor.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isBkmCustom && $bkmTemplateVal === $bkmPresetFull) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkm" value="{{ $bkmPresetFull }}" {{ (!$isBkmCustom && $bkmTemplateVal === $bkmPresetFull) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Lengkap (Dengan No BKM)</div>
+                                    <div class="preset-item-desc">Nomor BKM, uraian penerimaan, dan nama penyetor.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ $isBkmCustom ? 'selected' : '' }}">
+                                <input type="radio" name="preset_bkm" value="CUSTOM" {{ $isBkmCustom ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Kustom Manual</div>
+                                    <div class="preset-item-desc">Susun format bebas dengan tombol variabel cepat di bawah.</div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="custom-input-wrap" id="customBox_BKM_KASIR">
+                            <div class="custom-input-top">
+                                <label for="setting_BKM_TEMPLATE_KET" class="custom-input-heading">Variabel Cepat:</label>
+                                <div class="quick-chips-group">
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKM_TEMPLATE_KET" data-tag="{uraian}">+ Uraian</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKM_TEMPLATE_KET" data-tag="{kategori}">+ Kategori</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKM_TEMPLATE_KET" data-tag="{penyetor}">+ Penyetor</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKM_TEMPLATE_KET" data-tag="{no_bkm}">+ No BKM</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_BKM_TEMPLATE_KET" data-tag="{kas_bank}">+ Kas/Bank</button>
+                                </div>
+                            </div>
+                            <input type="text" name="settings[BKM_TEMPLATE_KET]" id="setting_BKM_TEMPLATE_KET" class="template-text-field" value="{{ $bkmTemplateVal }}" placeholder="Contoh: {uraian}">
+                        </div>
+                    </div>
+
+                    <div class="voucher-slip-card">
+                        <div class="voucher-card-top">
+                            <div class="voucher-top-left">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="voucher-top-heading">Simulasi Posisi Jurnal BKM Kasir</span>
+                            </div>
+                            <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
+                        </div>
+
+                        <div class="voucher-card-inner">
+                            <div class="voucher-narasi-container">
+                                <div class="voucher-narasi-caption">Keterangan Baris Jurnal (Header, Debet &amp; Kredit):</div>
+                                <div class="voucher-narasi-value" id="preview_BKM_TEMPLATE_KET">-</div>
+                            </div>
+
+                            <table class="voucher-ledger-table" id="slip_table_BKM_KASIR">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 28px;" aria-label="Urutan"></th>
+                                        <th style="width: 22%;">Posisi</th>
+                                        <th style="width: calc(78% - 28px);">Rekening Akun Buku Besar</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($bkmRows as $r)
+                                    <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
+                                        <td class="slip-drag-col">
+                                            <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
+                                        </td>
+                                        <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
+                                        <td class="slip-coa-text"><span class="slip-coa-code">AUTO</span> &middot; <span>{{ $r['slip_label'] }}</span></td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="voucher-card-footer">
+                            <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
+                            <span>Header, Debet &amp; Kredit memakai keterangan identik</span>
                         </div>
                     </div>
                 </div>

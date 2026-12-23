@@ -2,14 +2,19 @@
 
 namespace App\Services\Penjualan;
 
+use App\Models\Gudang\DatStokBatch;
+use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\MasterData\MstCustomer;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
 use App\Models\Penjualan\DatSoReturDtl;
 use App\Models\Penjualan\DatSoReturHdr;
+use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\StokService;
+use App\Services\Keuangan\JurnalService;
+use App\Services\Keuangan\PengaturanJurnalService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -21,8 +26,20 @@ class SoService
 {
     public function __construct(
         protected CodeGeneratorService $codeGenerator,
-        protected StokService $stokService
+        protected StokService $stokService,
+        protected ?JurnalService $jurnalService = null,
+        protected ?PengaturanJurnalService $pengaturanJurnalService = null
     ) {}
+
+    protected function getJurnalService(): JurnalService
+    {
+        return $this->jurnalService ?? app(JurnalService::class);
+    }
+
+    protected function getPengaturanJurnalService(): PengaturanJurnalService
+    {
+        return $this->pengaturanJurnalService ?? app(PengaturanJurnalService::class);
+    }
 
     /**
      * Mengambil daftar PO Penjualan dengan pagination, pencarian, dan filter bertingkat.
@@ -1311,6 +1328,22 @@ class SoService
 
                     $remainingCredit = round($remainingCredit - $deductAmt, 2);
                 }
+
+                // Terbitkan Jurnal Umum RETUR_PENJUALAN jika faktur asal sudah diposting ke GL
+                $journaledFaktur = $activeFaktursForCredit->first(fn ($fk) => $fk->jurnal_id !== null);
+                if ($journaledFaktur) {
+                    $actorUser = $user instanceof User ? $user : auth()->user();
+                    $pengaturan = $this->getPengaturanJurnalService();
+                    $creditCoaKode = $pengaturan->getCoaKode('PIUTANG_USAHA', '1120');
+                    $this->catatJurnalReturPenjualan(
+                        retur: $returHdr->loadMissing(['details', 'order', 'customer']),
+                        fakturAsal: $journaledFaktur,
+                        tglJurnal: $tglRetur,
+                        creditCoaKode: $creditCoaKode,
+                        creditKeterangan: "Potong Piutang Retur {$returNo} - " . ($header->customer?->customer_nm ?? 'Customer'),
+                        user: $actorUser
+                    );
+                }
             }
 
             // 2. TUKAR_GULING: Kurangi kirim_qty di SO Detail & buka kembali SO ke PARTIAL agar masuk antrean Pengeluaran Barang
@@ -1391,7 +1424,8 @@ class SoService
                         qty: $qtyMasuk,
                         dokumenNo: $retur->retur_no,
                         keterangan: "Pembatalan Retur Penjualan {$retur->retur_no}: {$reason}",
-                        gradeCd: $targetGradeCd
+                        gradeCd: $targetGradeCd,
+                        validateBatchStatus: false
                     );
                 }
             }
@@ -1458,6 +1492,14 @@ class SoService
                 'updated_by'  => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
                 'version_no'  => $retur->version_no + 1,
             ]);
+
+            // Batalkan jurnal umum RETUR_PENJUALAN jika ada jurnal aktif untuk retur ini
+            $hasActiveJurnal = DatJurnalHdr::where('ref_no', $retur->retur_no)
+                ->where('deleted_st', false)
+                ->exists();
+            if ($hasActiveJurnal) {
+                $this->getJurnalService()->batalkanJurnal($retur->retur_no, auth()->user());
+            }
 
             Log::info("Dokumen Retur Penjualan {$retur->retur_no} telah dibatalkan (VOID) oleh " . ($userName ?? 'System'));
 
@@ -1567,10 +1609,152 @@ class SoService
                 'version_no'           => ($retur->version_no ?? 1) + 1,
             ]);
 
+            // Terbitkan Jurnal Umum RETUR_PENJUALAN jika faktur asal sudah berjurnal
+            $journaledFaktur = DatFakturHdr::where('so_id', $retur->so_id)
+                ->where('deleted_st', false)
+                ->whereNotIn('status_pembayaran', ['BATAL'])
+                ->whereNotNull('jurnal_id')
+                ->orderByDesc('faktur_id')
+                ->first();
+
+            if ($journaledFaktur) {
+                $actorUser = $user instanceof User ? $user : auth()->user();
+                $this->catatJurnalReturPenjualan(
+                    retur: $retur->loadMissing(['details', 'order', 'customer']),
+                    fakturAsal: $journaledFaktur,
+                    tglJurnal: $tglBayar,
+                    creditCoaKode: $kasBank->getCoaKodeAkun(),
+                    creditKeterangan: $ketMutasi,
+                    user: $actorUser
+                );
+            }
+
             Log::info("Refund Retur Penjualan {$retur->retur_no} sebesar Rp {$nominal} berhasil dicairkan melalui {$kasBank->nama_akun} oleh {$userName}");
 
             return $retur->fresh(['customer', 'order', 'refundKasBank']);
         });
+    }
+
+    /**
+     * Terbitkan Jurnal Umum RETUR_PENJUALAN (Potong Tagihan atau Refund Tunai).
+     */
+    protected function catatJurnalReturPenjualan(
+        DatSoReturHdr $retur,
+        DatFakturHdr $fakturAsal,
+        string $tglJurnal,
+        string $creditCoaKode,
+        string $creditKeterangan,
+        ?User $user = null
+    ): ?DatJurnalHdr {
+        $totalNilai = round((float) $retur->total_nilai, 2);
+        if ($totalNilai <= 0.0001) {
+            return null;
+        }
+
+        $alreadyJournaled = DatJurnalHdr::where('ref_no', $retur->retur_no)
+            ->where('deleted_st', false)
+            ->exists();
+        if ($alreadyJournaled) {
+            return null;
+        }
+
+        $ppnPersen = (float) ($fakturAsal->ppn_persen ?? 0);
+        $hasPpn = $ppnPersen > 0.0001 && (float) ($fakturAsal->ppn_nominal ?? 0) > 0.0001;
+
+        if ($hasPpn) {
+            $dppRetur = round($totalNilai / (1 + ($ppnPersen / 100)), 2);
+            $ppnRetur = round($totalNilai - $dppRetur, 2);
+        } else {
+            $dppRetur = $totalNilai;
+            $ppnRetur = 0.0;
+        }
+
+        $pengaturan = $this->getPengaturanJurnalService();
+        $custNm = $retur->customer?->customer_nm ?? 'Customer';
+        $soNo = $retur->order?->so_no ?? '-';
+        $keterangan = "Retur Penjualan {$retur->retur_no} (SO: {$soNo}) - {$custNm}";
+
+        $entries = [
+            [
+                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_RETUR', '4101'),
+                'debet'      => $dppRetur,
+                'kredit'     => 0.0,
+                'keterangan' => $keterangan,
+            ],
+        ];
+
+        if ($ppnRetur > 0.0001) {
+            $entries[] = [
+                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PPN_KELUARAN', '2201'),
+                'debet'      => $ppnRetur,
+                'kredit'     => 0.0,
+                'keterangan' => "PPN Keluaran Retur - {$keterangan}",
+            ];
+        }
+
+        $entries[] = [
+            'kode_akun'  => $creditCoaKode,
+            'debet'      => 0.0,
+            'kredit'     => $totalNilai,
+            'keterangan' => $creditKeterangan,
+        ];
+
+        $hppKembali = $this->calculateHppReturMasukPersediaan($retur);
+        if ($hppKembali > 0.0001) {
+            $entries[] = [
+                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PERSEDIAAN_FG', '1152'),
+                'debet'      => $hppKembali,
+                'kredit'     => 0.0,
+                'keterangan' => "Persediaan FG Masuk Retur - {$keterangan}",
+            ];
+            $entries[] = [
+                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_HPP', '5000'),
+                'debet'      => 0.0,
+                'kredit'     => $hppKembali,
+                'keterangan' => "Pembalikan HPP Retur - {$keterangan}",
+            ];
+        }
+
+        return $this->getJurnalService()->catatJurnal(
+            tipeTransaksi: 'RETUR_PENJUALAN',
+            tglJurnal: $tglJurnal,
+            refNo: $retur->retur_no,
+            refId: $retur->retur_id,
+            keterangan: $keterangan,
+            entries: $entries,
+            user: $user
+        );
+    }
+
+    /**
+     * Hitung total HPP barang retur yang masuk kembali ke persediaan (MASUK_PERSEDIAAN).
+     */
+    protected function calculateHppReturMasukPersediaan(DatSoReturHdr $retur): float
+    {
+        $totalHpp = 0.0;
+        foreach ($retur->details as $dtl) {
+            $qtyMasuk = (float) ($dtl->qty_masuk_persediaan ?? 0);
+            if ($qtyMasuk <= 0.0001 || strtoupper((string) $dtl->perlakuan_cd) === 'DIMUSNAHKAN') {
+                continue;
+            }
+
+            $baseQuery = DatStokBatch::where('barang_id', $dtl->barang_id)
+                ->where('batch_no', $dtl->batch_no)
+                ->where('deleted_st', false);
+
+            $batch = (clone $baseQuery)
+                ->where('gudang_id', $retur->gudang_id)
+                ->whereRaw("COALESCE(grade_cd, '') != 'RETUR'")
+                ->first()
+                ?? (clone $baseQuery)->where('gudang_id', $retur->gudang_id)->first()
+                ?? $baseQuery->first();
+
+            if ($batch && (float) $batch->harga_satuan > 0) {
+                $totalHpp += $qtyMasuk * (float) $batch->harga_satuan;
+            }
+        }
+
+        return round($totalHpp, 2);
     }
 
     /**
@@ -2139,6 +2323,22 @@ class SoService
                         'version_no'        => ($fk->version_no ?? 1) + 1,
                     ]);
                     $remainingCredit = round($remainingCredit - $deductAmt, 2);
+                }
+
+                // Terbitkan Jurnal Umum RETUR_PENJUALAN jika faktur asal sudah diposting ke GL
+                $journaledFaktur = $activeFaktursForCredit->first(fn ($fk) => $fk->jurnal_id !== null);
+                if ($journaledFaktur) {
+                    $actorUser = $user instanceof User ? $user : auth()->user();
+                    $pengaturan = $this->getPengaturanJurnalService();
+                    $creditCoaKode = $pengaturan->getCoaKode('PIUTANG_USAHA', '1120');
+                    $this->catatJurnalReturPenjualan(
+                        retur: $returHdr->loadMissing(['details', 'order', 'customer']),
+                        fakturAsal: $journaledFaktur,
+                        tglJurnal: $tglRetur,
+                        creditCoaKode: $creditCoaKode,
+                        creditKeterangan: "Potong Piutang Retur {$returNo} - " . ($header->customer?->customer_nm ?? 'Customer'),
+                        user: $actorUser
+                    );
                 }
             }
 

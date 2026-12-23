@@ -26,8 +26,6 @@
 
 <div class="kb-page-container">
     <nav class="kb-breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ url('/') }}">Beranda</a>
-        <span class="kb-breadcrumb-sep" aria-hidden="true">/</span>
         <a href="{{ route('keuangan.kas_bank.index') }}">Master Kas &amp; Bank</a>
         <span class="kb-breadcrumb-sep" aria-hidden="true">/</span>
         <span class="kb-breadcrumb-current">Buku Mutasi</span>

@@ -28,7 +28,14 @@
             <div class="vj-title-row">
                 <h1 class="vj-title">Verifikasi Jurnal</h1>
                 @if ($isPenjualanTab)
-                    <span class="vj-badge-neutral">Menunggu Integrasi Penjualan</span>
+                    @if ($pendingPenjualanCount > 0)
+                        <span class="vj-pending-pill">
+                            <span class="vj-status-dot-solid" aria-hidden="true"></span>
+                            {{ number_format($pendingPenjualanCount, 0, ',', '.') }} Menunggu Verifikasi
+                        </span>
+                    @else
+                        <span class="vj-badge-live">Semua Faktur Penjualan Telah Dijurnal</span>
+                    @endif
                 @elseif ($pendingPembelianCount > 0)
                     <span class="vj-pending-pill">
                         <span class="vj-status-dot-solid" aria-hidden="true"></span>
@@ -130,7 +137,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 <span>Faktur Penjualan</span>
-                <span class="vj-tab-badge vj-badge-zero">
+                <span class="vj-tab-badge {{ $pendingPenjualanCount > 0 ? 'vj-badge-faktur' : 'vj-badge-zero' }}">
                     {{ number_format($pendingPenjualanCount, 0, ',', '.') }}
                 </span>
             </a>
@@ -451,52 +458,305 @@
             @endif
         </div>
     @else
-        <div class="vj-table-card">
-            <div class="vj-empty-state vj-sales-empty">
-                <div class="vj-empty-icon-wrap vj-empty-icon-neutral" aria-hidden="true">
-                    <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        <section class="vj-metrics-grid" aria-label="Ringkasan Antrean Faktur Penjualan">
+            <div class="vj-metric-card">
+                <div class="vj-metric-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
                     </svg>
                 </div>
+                <div class="vj-metric-info">
+                    <span class="vj-metric-label">Antrean Verifikasi</span>
+                    <span class="vj-metric-val">
+                        {{ number_format($pendingPenjualanCount, 0, ',', '.') }} Dokumen
+                    </span>
+                    <span class="vj-metric-desc">Faktur Penjualan belum terposting ke jurnal</span>
+                </div>
+            </div>
 
-                <span class="vj-badge-neutral vj-sales-pill">Siap Integrasi Jurnal Penjualan</span>
+            <div class="vj-metric-card">
+                <div class="vj-metric-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div class="vj-metric-info">
+                    <span class="vj-metric-label">Total Nilai Faktur Penjualan</span>
+                    <span class="vj-metric-val">
+                        Rp {{ number_format($summaryMetricsPenjualan['total_nominal'] ?? 0, 0, ',', '.') }}
+                    </span>
+                    <span class="vj-metric-desc">Akumulasi piutang penjualan menunggu verifikasi</span>
+                </div>
+            </div>
 
-                <h2 class="vj-empty-title">Verifikasi Jurnal Faktur Penjualan Siap Digunakan</h2>
-                <p class="vj-empty-text">
-                    Antrean verifikasi jurnal untuk Faktur Penjualan akan tampil secara otomatis di tab ini setelah integrasi pencatatan jurnal pada modul Penjualan diaktifkan.
-                </p>
+            <div class="vj-metric-card">
+                <div class="vj-metric-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div class="vj-metric-info">
+                    <span class="vj-metric-label">Customer Terlibat</span>
+                    <span class="vj-metric-val">
+                        {{ number_format($summaryMetricsPenjualan['total_customer'] ?? 0, 0, ',', '.') }} Customer
+                    </span>
+                    <span class="vj-metric-desc">Pelanggan pada antrean faktur penjualan</span>
+                </div>
+            </div>
+        </section>
 
-                <div class="vj-sales-info-grid">
-                    <div class="vj-sales-info-item">
-                        <span class="vj-sales-info-label">Alur Faktur Penjualan</span>
-                        <p class="vj-sales-info-desc">
-                            Faktur Penjualan yang menunggu verifikasi akuntansi akan tampil dengan pratinjau ayat jurnal, penyesuaian akun COA, dan posting masal.
-                        </p>
+        <div class="vj-filter-card">
+            <form method="GET" action="{{ route('keuangan.verifikasi_jurnal.index') }}" id="vjFilterForm" class="vj-filter-form">
+                <input type="hidden" name="tab" value="penjualan">
+                <input type="hidden" name="per_page" value="{{ $perPage }}">
+                <div class="vj-filter-grid">
+                    <div class="vj-filter-field vj-filter-search">
+                        <label for="filterSearch" class="vj-filter-label">
+                            Cari No. Faktur / Customer / No. SO / Surat Jalan
+                        </label>
+                        <div class="vj-input-with-icon">
+                            <svg class="vj-input-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input type="text"
+                                   id="filterSearch"
+                                   name="search"
+                                   value="{{ $filters['search'] }}"
+                                   placeholder="Ketik no. faktur, customer, SO, surat jalan..."
+                                   class="vj-filter-input">
+                        </div>
                     </div>
-                    <div class="vj-sales-info-item">
-                        <span class="vj-sales-info-label">BKK &amp; BKM Terbit Otomatis</span>
-                        <p class="vj-sales-info-desc">
-                            Transaksi Kas Keluar (BKK Operasional) dan Kas Masuk (BKM Kasir) menerbitkan jurnal otomatis saat disimpan sehingga tidak masuk antrean verifikasi.
-                        </p>
+
+                    <div class="vj-filter-field vj-field-date">
+                        <label for="filterStartDate" class="vj-filter-label">Tgl Mulai</label>
+                        <input type="date"
+                               id="filterStartDate"
+                               name="start_date"
+                               value="{{ $filters['start_date'] }}"
+                               class="vj-filter-input">
+                    </div>
+
+                    <div class="vj-filter-field vj-field-date">
+                        <label for="filterEndDate" class="vj-filter-label">Tgl Selesai</label>
+                        <input type="date"
+                               id="filterEndDate"
+                               name="end_date"
+                               value="{{ $filters['end_date'] }}"
+                               class="vj-filter-input">
+                    </div>
+
+                    <div class="vj-filter-actions">
+                        <button type="submit" class="vj-btn-filter">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <span>Cari</span>
+                        </button>
+                        @if ($hasActiveFilters)
+                            <a href="{{ route('keuangan.verifikasi_jurnal.index', ['tab' => 'penjualan']) }}" class="vj-btn-reset" title="Hapus Filter">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                                <span>Reset</span>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        @if ($fakturPenjualanList->count() > 0)
+            <div class="vj-batch-toolbar">
+                <div class="vj-batch-left">
+                    <label class="vj-checkbox-container" title="Pilih seluruh Faktur Penjualan pada halaman ini">
+                        <input type="checkbox" id="checkAllPenjualan" class="vj-checkbox" onchange="toggleSelectAllPenjualan(this)">
+                        <span class="vj-checkbox-mark"></span>
+                        <span class="vj-checkbox-text">Pilih Semua Faktur</span>
+                    </label>
+                    <div class="vj-batch-indicators">
+                        <span id="selectedCountBadgePenjualan" class="vj-batch-badge">0 Faktur Terpilih</span>
+                        <span id="selectedTotalBadgePenjualan" class="vj-batch-total vj-hidden">(Rp 0)</span>
                     </div>
                 </div>
 
-                <div class="vj-empty-actions">
-                    <a href="{{ route('keuangan.verifikasi_jurnal.index', ['tab' => 'pembelian']) }}" class="vj-btn vj-btn-primary">
-                        <span>Lihat Antrean Faktur Pembelian</span>
-                    </a>
-                    @if (Auth::user()->canAccessFaktur())
-                        <a href="{{ route('penjualan.faktur.index') }}" class="vj-btn vj-btn-secondary">
-                            <span>Daftar Faktur Penjualan</span>
-                        </a>
-                    @endif
-                    @if (Auth::user()->canAccessJurnal())
-                        <a href="{{ route('keuangan.jurnal.index') }}" class="vj-btn vj-btn-secondary">
-                            <span>Buka Jurnal Umum</span>
-                        </a>
+                <div class="vj-batch-right">
+                    @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                        <button type="button"
+                                id="btnBatchVerifyPenjualan"
+                                class="vj-btn-batch-primary"
+                                disabled
+                                onclick="openBatchConfirmModalPenjualan()">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Posting Jurnal Terpilih</span>
+                        </button>
                     @endif
                 </div>
             </div>
+        @endif
+
+        <div class="vj-table-card">
+            @if ($fakturPenjualanList->count() > 0)
+                <div class="vj-table-scroll">
+                    <table class="vj-table" id="vjPenjualanTable">
+                        <thead>
+                            <tr>
+                                <th class="vj-col-doc">No. Faktur &amp; Tgl</th>
+                                <th class="vj-col-supplier">Customer &amp; No. SO</th>
+                                <th class="vj-col-supplier-doc">Surat Jalan &amp; Pajak</th>
+                                <th class="text-right vj-col-amount">Nilai DPP / PPN / Tagihan</th>
+                                <th class="text-center vj-col-act">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($fakturPenjualanList as $fp)
+                                @php
+                                    $menuPenjualanId = 'menu-penjualan-' . $fp->faktur_id;
+                                @endphp
+                                <tr class="vj-table-row"
+                                    data-faktur-id="{{ $fp->faktur_id }}"
+                                    data-faktur-no="{{ $fp->faktur_no }}"
+                                    data-nominal="{{ (float) $fp->total_tagihan }}">
+                                    <td>
+                                        <div class="vj-col-bkk">
+                                            <div class="vj-bkk-select-wrap">
+                                                <label class="vj-checkbox-container" title="Pilih Faktur {{ $fp->faktur_no }}">
+                                                    <input type="checkbox"
+                                                           class="vj-checkbox vj-row-check-penjualan"
+                                                           value="{{ $fp->faktur_id }}"
+                                                           aria-label="Pilih Faktur {{ $fp->faktur_no }}"
+                                                           onchange="onRowCheckboxChangePenjualan()">
+                                                    <span class="vj-checkbox-mark"></span>
+                                                </label>
+                                                <div class="vj-bkk-info">
+                                                    <a href="{{ route('penjualan.faktur.show', $fp->faktur_id) }}" class="vj-bkk-no" title="Lihat detail faktur penjualan">
+                                                        {{ $fp->faktur_no }}
+                                                    </a>
+                                                    <span class="vj-bkk-date">
+                                                        {{ \Carbon\Carbon::parse($fp->faktur_tgl)->format('d M Y') }}
+                                                        @if ($fp->tgl_jatuh_tempo)
+                                                            &bull; Tempo: {{ \Carbon\Carbon::parse($fp->tgl_jatuh_tempo)->format('d/m/Y') }}
+                                                        @endif
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="vj-entity-name">{{ $fp->customer?->customer_nm ?? 'Pelanggan' }}</div>
+                                        <div class="vj-doc-date">
+                                            SO: <strong>{{ $fp->order?->so_no ?: '-' }}</strong>
+                                            @if (!empty($fp->customer_po_no))
+                                                &bull; PO: {{ $fp->customer_po_no }}
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="vj-faktur-doc-stack">
+                                            <div class="vj-faktur-doc-item">
+                                                <span class="vj-faktur-doc-label">SJ:</span>
+                                                <span>{{ $fp->pengeluaran?->pengeluaran_no ?: '-' }}</span>
+                                            </div>
+                                            <div class="vj-faktur-doc-item">
+                                                <span class="vj-faktur-doc-label">Pajak:</span>
+                                                <span>{{ $fp->ppn_tipe === 'PPN_11' ? 'PPN 11%' : 'Non-PPN' }}</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-right">
+                                        <strong class="vj-amount-cell">Rp {{ number_format(round($fp->total_tagihan), 0, ',', '.') }}</strong>
+                                        <div class="vj-doc-date">
+                                            DPP: Rp {{ number_format(round($fp->dpp_nominal), 0, ',', '.') }}
+                                            @if ((float) $fp->ppn_nominal > 0)
+                                                &bull; PPN: Rp {{ number_format(round($fp->ppn_nominal), 0, ',', '.') }}
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="vj-col-actions">
+                                            <button type="button"
+                                                    class="btn-action-trigger"
+                                                    aria-haspopup="true"
+                                                    aria-label="Menu aksi {{ $fp->faktur_no }}"
+                                                    onclick="toggleSmartActionDropdown(this, event, '{{ $menuPenjualanId }}')">
+                                                <span>Aksi</span>
+                                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </button>
+
+                                            <div id="{{ $menuPenjualanId }}" class="action-dropdown-menu" role="menu">
+                                                @if (Auth::user()->canCreateJurnal() || Auth::user()->canManageCoa())
+                                                    <button type="button" class="action-dropdown-item" role="menuitem" onclick="openPenjualanPreviewModal({{ $fp->faktur_id }})">
+                                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                        </svg>
+                                                        <span>Preview &amp; Verifikasi Jurnal</span>
+                                                    </button>
+                                                @endif
+
+                                                <a href="{{ route('penjualan.faktur.show', $fp->faktur_id) }}" class="action-dropdown-item" role="menuitem">
+                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                    </svg>
+                                                    <span>Lihat Faktur</span>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                @include('keuangan.verifikasi_jurnal.partials.pagination-modern', ['paginator' => $fakturPenjualanList, 'perPage' => $perPage])
+            @else
+                <div class="vj-empty-state">
+                    <div class="vj-empty-icon-wrap {{ $hasActiveFilters ? 'vj-empty-icon-neutral' : '' }}" aria-hidden="true">
+                        @if ($hasActiveFilters)
+                            <svg width="26" height="26" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        @else
+                            <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                        @endif
+                    </div>
+
+                    @if ($hasActiveFilters)
+                        <h2 class="vj-empty-title">Tidak Ada Faktur Penjualan yang Cocok</h2>
+                        <p class="vj-empty-text">
+                            Pencarian atau rentang tanggal yang dipilih tidak menemukan Faktur Penjualan pada antrean saat ini.
+                        </p>
+                        <div class="vj-empty-actions">
+                            <a href="{{ route('keuangan.verifikasi_jurnal.index', ['tab' => 'penjualan']) }}" class="vj-btn vj-btn-primary">
+                                <span>Reset Filter</span>
+                            </a>
+                        </div>
+                    @else
+                        <h2 class="vj-empty-title">Semua Faktur Penjualan Sudah Diverifikasi</h2>
+                        <p class="vj-empty-text">
+                            Tidak ada antrean Faktur Penjualan yang menunggu verifikasi jurnal umum.
+                        </p>
+                        <div class="vj-empty-actions">
+                            @if (Auth::user()->canAccessFaktur())
+                                <a href="{{ route('penjualan.faktur.index') }}" class="vj-btn vj-btn-secondary">
+                                    <span>Lihat Daftar Faktur Penjualan</span>
+                                </a>
+                            @endif
+                            @if (Auth::user()->canAccessJurnal())
+                                <a href="{{ route('keuangan.jurnal.index') }}" class="vj-btn vj-btn-secondary">
+                                    <span>Buka Jurnal Umum</span>
+                                </a>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            @endif
         </div>
     @endif
 </div>
@@ -505,6 +765,8 @@
 
 @include('keuangan.verifikasi_jurnal.partials.modal-preview-faktur')
 @include('keuangan.verifikasi_jurnal.partials.modal-confirm-batch-faktur')
+@include('keuangan.verifikasi_jurnal.partials.modal-preview-penjualan')
+@include('keuangan.verifikasi_jurnal.partials.modal-confirm-batch-penjualan')
 @endsection
 
 @push('scripts')
@@ -514,6 +776,9 @@
             batchFakturUrl: @json(route('keuangan.verifikasi_jurnal.faktur.batch')),
             fakturPreviewBaseUrl: @json(url('keuangan/verifikasi-jurnal/faktur')),
             fakturVerifyBaseUrl: @json(url('keuangan/verifikasi-jurnal/faktur')),
+            batchPenjualanUrl: @json(route('keuangan.verifikasi_jurnal.penjualan.batch')),
+            penjualanPreviewBaseUrl: @json(url('keuangan/verifikasi-jurnal/penjualan')),
+            penjualanVerifyBaseUrl: @json(url('keuangan/verifikasi-jurnal/penjualan')),
             csrfToken: @json(csrf_token()),
             allCoas: @json($allCoas->map(fn($c) => ['coa_id' => $c->coa_id, 'kode_akun' => $c->kode_akun, 'nama_akun' => $c->nama_akun])->values())
         };

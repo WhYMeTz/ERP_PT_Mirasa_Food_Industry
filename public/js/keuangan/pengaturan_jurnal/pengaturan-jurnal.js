@@ -45,7 +45,7 @@ function initTabs() {
  * Visual Active Styling untuk Kartu Radio Preset.
  */
 function initPresetCardStyles() {
-    const radioGroups = ['preset_hpp', 'preset_fg', 'preset_ap', 'preset_gas', 'preset_bkk', 'preset_bkm'];
+    const radioGroups = ['preset_hpp', 'preset_fg', 'preset_ap', 'preset_gas', 'preset_penjualan', 'preset_bkk', 'preset_bkm'];
 
     radioGroups.forEach(function (groupName) {
         const radios = document.querySelectorAll('input[name="' + groupName + '"]');
@@ -153,6 +153,19 @@ function initLivePresetsAndTyping() {
                 pabrik: 'MFI',
                 no_faktur: 'CNG-202612-01',
                 supplier: 'PT Gas Energi Nusantara'
+            }
+        },
+        {
+            inputId: 'setting_PENJUALAN_TEMPLATE_KET',
+            previewId: 'preview_PENJUALAN_TEMPLATE_KET',
+            customBoxId: 'customBox_PENJUALAN',
+            radioName: 'preset_penjualan',
+            mock: {
+                no_faktur: 'FJ-202612-0001',
+                customer: 'Toko Sumber Rejeki Jaya',
+                no_so: 'SO-202612-0012',
+                tgl_faktur: '23/12/2026',
+                periode: '2026-12'
             }
         },
         {

@@ -851,6 +851,9 @@ Route::middleware('auth')->group(function () {
         Route::get('verifikasi-jurnal/faktur/{id}/preview', [VerifikasiJurnalController::class, 'previewFaktur'])->name('verifikasi_jurnal.faktur_preview')->middleware('role:jurnal_view,jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/faktur/{id}', [VerifikasiJurnalController::class, 'verifikasiFaktur'])->name('verifikasi_jurnal.faktur')->middleware('role:jurnal_create,coa_manage');
         Route::post('verifikasi-jurnal/faktur-batch', [VerifikasiJurnalController::class, 'verifikasiFakturBatch'])->name('verifikasi_jurnal.faktur.batch')->middleware('role:jurnal_create,coa_manage');
+        Route::get('verifikasi-jurnal/penjualan/{id}/preview', [VerifikasiJurnalController::class, 'previewPenjualan'])->name('verifikasi_jurnal.penjualan_preview')->middleware('role:jurnal_view,jurnal_create,coa_manage');
+        Route::post('verifikasi-jurnal/penjualan/{id}', [VerifikasiJurnalController::class, 'verifikasiPenjualan'])->name('verifikasi_jurnal.penjualan')->middleware('role:jurnal_create,coa_manage');
+        Route::post('verifikasi-jurnal/penjualan-batch', [VerifikasiJurnalController::class, 'verifikasiPenjualanBatch'])->name('verifikasi_jurnal.penjualan.batch')->middleware('role:jurnal_create,coa_manage');
 
         // 3. Kas & Rekening Bank
         Route::get('kas-bank/rekening-koran', [KasBankController::class, 'rekeningKoran'])->name('kas_bank.rekening_koran')->middleware('role:kas_bank_view');

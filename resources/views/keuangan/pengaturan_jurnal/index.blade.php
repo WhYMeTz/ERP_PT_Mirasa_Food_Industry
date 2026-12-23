@@ -969,17 +969,82 @@
              ================================================================== --}}
         @php
             $salesSettings = $settingsGrouped->get('PENJUALAN', collect())->keyBy('kunci');
+            $salesTemplateVal = old('settings.PENJUALAN_TEMPLATE_KET', $salesSettings['PENJUALAN_TEMPLATE_KET']->nilai_text ?? '{no_faktur} - {customer}');
+            $salesPresetStandard = '{no_faktur} - {customer}';
+            $salesPresetWithSo = '{no_faktur} ({no_so}) - {customer}';
+            $salesPresetFull = 'Penjualan {no_faktur} - {customer} [{tgl_faktur}]';
+            $isSalesCustom = ($salesTemplateVal !== $salesPresetStandard && $salesTemplateVal !== $salesPresetWithSo && $salesTemplateVal !== $salesPresetFull);
 
             $salesDefs = [
                 'PIUTANG_USAHA' => [
                     'kunci' => 'PIUTANG_USAHA',
                     'nama' => 'Piutang Usaha / Dagang Pelanggan',
-                    'desc' => 'Akun piutang usaha yang dikreditkan saat mencatat pelunasan pembayaran piutang',
-                    'posisi' => 'KREDIT',
+                    'desc' => 'Akun piutang usaha yang didebetkan saat faktur penjualan terbit dan dikreditkan saat pelunasan',
+                    'posisi' => 'DEBET',
                     'picker_title' => 'Piutang Usaha / Dagang Pelanggan',
                     'fallback_code' => '1120',
-                    'fallback_nama' => 'Piutang Usaha / Dagang',
+                    'fallback_nama' => 'Piutang Dagang',
                     'default_urutan' => 1,
+                ],
+                'PENJUALAN_AKUN_DISKON' => [
+                    'kunci' => 'PENJUALAN_AKUN_DISKON',
+                    'nama' => 'Potongan / Diskon Penjualan',
+                    'desc' => 'Akun pengurang pendapatan atas diskon atau potongan penjualan pada faktur pelanggan',
+                    'posisi' => 'DEBET',
+                    'picker_title' => 'Potongan / Diskon Penjualan',
+                    'fallback_code' => '4101',
+                    'fallback_nama' => 'Potongan / Diskon Penjualan',
+                    'default_urutan' => 2,
+                ],
+                'PENJUALAN_AKUN_PENDAPATAN' => [
+                    'kunci' => 'PENJUALAN_AKUN_PENDAPATAN',
+                    'nama' => 'Pendapatan Penjualan',
+                    'desc' => 'Pengakuan pendapatan penjualan barang jadi dari faktur penjualan pelanggan',
+                    'posisi' => 'KREDIT',
+                    'picker_title' => 'Pendapatan Penjualan',
+                    'fallback_code' => '4100',
+                    'fallback_nama' => 'Pendapatan Usaha',
+                    'default_urutan' => 3,
+                ],
+                'PENJUALAN_AKUN_PPN_KELUARAN' => [
+                    'kunci' => 'PENJUALAN_AKUN_PPN_KELUARAN',
+                    'nama' => 'PPN Keluaran 11%',
+                    'desc' => 'Kewajiban pajak pertambahan nilai (PPN Keluaran) yang dipungut pada faktur penjualan',
+                    'posisi' => 'KREDIT',
+                    'picker_title' => 'PPN Keluaran 11%',
+                    'fallback_code' => '2201',
+                    'fallback_nama' => 'PPN Keluaran',
+                    'default_urutan' => 4,
+                ],
+                'PENJUALAN_AKUN_HPP' => [
+                    'kunci' => 'PENJUALAN_AKUN_HPP',
+                    'nama' => 'Harga Pokok Penjualan (HPP)',
+                    'desc' => 'Pengakuan beban pokok penjualan saat barang jadi dikirim ke pelanggan',
+                    'posisi' => 'DEBET',
+                    'picker_title' => 'Harga Pokok Penjualan (HPP)',
+                    'fallback_code' => '5000',
+                    'fallback_nama' => 'HPP',
+                    'default_urutan' => 5,
+                ],
+                'PENJUALAN_AKUN_PERSEDIAAN_FG' => [
+                    'kunci' => 'PENJUALAN_AKUN_PERSEDIAAN_FG',
+                    'nama' => 'Persediaan Barang Jadi Keluar',
+                    'desc' => 'Pengurangan nilai persediaan barang jadi (FG) dari gudang saat penjualan terealisasi',
+                    'posisi' => 'KREDIT',
+                    'picker_title' => 'Persediaan Barang Jadi Keluar (FG)',
+                    'fallback_code' => '1152',
+                    'fallback_nama' => 'Persediaan FG',
+                    'default_urutan' => 6,
+                ],
+                'PENJUALAN_AKUN_RETUR' => [
+                    'kunci' => 'PENJUALAN_AKUN_RETUR',
+                    'nama' => 'Retur Penjualan',
+                    'desc' => 'Akun pencatatan pengembalian barang atau retur penjualan dari pelanggan',
+                    'posisi' => 'DEBET',
+                    'picker_title' => 'Retur Penjualan',
+                    'fallback_code' => '4101',
+                    'fallback_nama' => 'Retur Penjualan',
+                    'default_urutan' => 7,
                 ],
             ];
 
@@ -995,15 +1060,15 @@
                 return $def;
             })->sortBy('urutan')->values();
         @endphp
-        <div class="tab-content" id="tab-penjualan">
+        <div class="tab-content" id="tab-penjualan" role="tabpanel">
             <div class="workbench-dual-container">
                 <div class="rules-card-container">
                     <div class="rules-card-header">
                         <div>
                             <div class="rules-header-title">
-                                <h2>Aturan Akun Penjualan &amp; Piutang</h2>
+                                <h2>Aturan Akun Jurnal Penjualan</h2>
                             </div>
-                            <div class="rules-header-desc">Pemetaan akun piutang usaha untuk pencatatan pelunasan tagihan pelanggan.</div>
+                            <div class="rules-header-desc">Pemetaan rekening akun COA untuk posting jurnal otomatis faktur penjualan, HPP barang jadi, retur, dan pelunasan piutang.</div>
                         </div>
                         <span class="rules-counter-badge">{{ $salesRows->count() }} Komponen</span>
                     </div>
@@ -1044,19 +1109,74 @@
                 </div>
 
                 <div class="simulator-card-container">
+                    <div class="format-box-wrap">
+                        <div class="format-box-header">
+                            <span class="format-box-title">Template Keterangan Jurnal Penjualan</span>
+                            <span class="format-box-sub">Template Otomatis</span>
+                        </div>
+
+                        <div class="preset-options-list">
+                            <label class="preset-card-item {{ (!$isSalesCustom && $salesTemplateVal === $salesPresetStandard) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_penjualan" value="{{ $salesPresetStandard }}" {{ (!$isSalesCustom && $salesTemplateVal === $salesPresetStandard) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Standar (Faktur &amp; Customer)</div>
+                                    <div class="preset-item-desc">Nomor faktur penjualan diikuti nama customer.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isSalesCustom && $salesTemplateVal === $salesPresetWithSo) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_penjualan" value="{{ $salesPresetWithSo }}" {{ (!$isSalesCustom && $salesTemplateVal === $salesPresetWithSo) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Dengan Nomor SO</div>
+                                    <div class="preset-item-desc">Nomor faktur, referensi nomor Sales Order, dan nama customer.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ (!$isSalesCustom && $salesTemplateVal === $salesPresetFull) ? 'selected' : '' }}">
+                                <input type="radio" name="preset_penjualan" value="{{ $salesPresetFull }}" {{ (!$isSalesCustom && $salesTemplateVal === $salesPresetFull) ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Format Lengkap (Dengan Tanggal Faktur)</div>
+                                    <div class="preset-item-desc">Nomor faktur, nama customer, dan tanggal penerbitan faktur.</div>
+                                </div>
+                            </label>
+
+                            <label class="preset-card-item {{ $isSalesCustom ? 'selected' : '' }}">
+                                <input type="radio" name="preset_penjualan" value="CUSTOM" {{ $isSalesCustom ? 'checked' : '' }}>
+                                <div>
+                                    <div class="preset-item-title">Kustom Manual</div>
+                                    <div class="preset-item-desc">Susun format bebas dengan tombol variabel cepat di bawah.</div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="custom-input-wrap" id="customBox_PENJUALAN" style="{{ $isSalesCustom ? '' : 'display: none;' }}">
+                            <div class="custom-input-top">
+                                <label for="setting_PENJUALAN_TEMPLATE_KET" class="custom-input-heading">Variabel Cepat:</label>
+                                <div class="quick-chips-group">
+                                    <button type="button" class="quick-chip-btn" data-target="setting_PENJUALAN_TEMPLATE_KET" data-tag="{no_faktur}">+ No Faktur</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_PENJUALAN_TEMPLATE_KET" data-tag="{customer}">+ Customer</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_PENJUALAN_TEMPLATE_KET" data-tag="{no_so}">+ No SO</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_PENJUALAN_TEMPLATE_KET" data-tag="{tgl_faktur}">+ Tgl Faktur</button>
+                                    <button type="button" class="quick-chip-btn" data-target="setting_PENJUALAN_TEMPLATE_KET" data-tag="{periode}">+ Periode</button>
+                                </div>
+                            </div>
+                            <input type="text" name="settings[PENJUALAN_TEMPLATE_KET]" id="setting_PENJUALAN_TEMPLATE_KET" class="template-text-field" value="{{ $salesTemplateVal }}" placeholder="Contoh: {no_faktur} - {customer}">
+                        </div>
+                    </div>
+
                     <div class="voucher-slip-card">
                         <div class="voucher-card-top">
                             <div class="voucher-top-left">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span class="voucher-top-heading">Simulasi Posisi Jurnal Pelunasan Piutang</span>
+                                <span class="voucher-top-heading">Simulasi Slip Jurnal Penjualan</span>
                             </div>
                             <span class="voucher-live-dot"><span class="live-dot-indicator"></span>LIVE UPDATE</span>
                         </div>
 
                         <div class="voucher-card-inner">
                             <div class="voucher-narasi-container">
-                                <div class="voucher-narasi-caption">Contoh Narasi Jurnal:</div>
-                                <div class="voucher-narasi-value">Pelunasan Piutang Pelanggan - Faktur Penjualan</div>
+                                <div class="voucher-narasi-caption">Keterangan Narasi Jurnal:</div>
+                                <div class="voucher-narasi-value" id="preview_PENJUALAN_TEMPLATE_KET">-</div>
                             </div>
 
                             <table class="voucher-ledger-table" id="slip_table_PENJUALAN">
@@ -1085,7 +1205,7 @@
 
                         <div class="voucher-card-footer">
                             <span>Geser baris slip untuk mengatur urutan baris jurnal</span>
-                            <span>Akun Kas/Bank sesuai metode bayar</span>
+                            <span>Piutang Usaha tetap dipakai untuk pelunasan piutang</span>
                         </div>
                     </div>
                 </div>

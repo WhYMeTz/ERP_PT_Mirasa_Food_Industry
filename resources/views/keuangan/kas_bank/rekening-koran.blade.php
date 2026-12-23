@@ -9,8 +9,6 @@
 @section('content')
 <div class="rk-page-container">
     <nav class="rk-breadcrumb no-print" aria-label="Breadcrumb">
-        <a href="{{ url('/') }}">Beranda</a>
-        <span class="rk-breadcrumb-sep" aria-hidden="true">/</span>
         <a href="{{ route('keuangan.kas_bank.index') }}">Master Kas &amp; Bank</a>
         <span class="rk-breadcrumb-sep" aria-hidden="true">/</span>
         <span class="rk-breadcrumb-current">Rekening Koran</span>

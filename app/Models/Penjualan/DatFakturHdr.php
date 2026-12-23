@@ -2,6 +2,7 @@
 
 namespace App\Models\Penjualan;
 
+use App\Models\Keuangan\DatJurnalHdr;
 use App\Models\MasterData\MstCustomer;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +38,8 @@ class DatFakturHdr extends Model
         'total_dibayar',
         'sisa_piutang',
         'status_pembayaran',
+        'jurnal_id',
+        'jurnal_status',
         'catatan_txt',
         'tgl_macet',
         'alasan_macet',
@@ -90,6 +93,11 @@ class DatFakturHdr extends Model
     public function bayarPiutangDetails(): HasMany
     {
         return $this->hasMany(\App\Models\Keuangan\DatBayarPiutangDtl::class, 'faktur_id', 'faktur_id');
+    }
+
+    public function jurnal(): BelongsTo
+    {
+        return $this->belongsTo(DatJurnalHdr::class, 'jurnal_id', 'jurnal_id');
     }
 
     public function scopeActive(Builder $query): Builder

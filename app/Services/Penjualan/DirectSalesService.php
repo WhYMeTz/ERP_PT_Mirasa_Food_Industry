@@ -3,6 +3,8 @@
 namespace App\Services\Penjualan;
 
 use App\Models\Gudang\DatStokBatch;
+use App\Models\Keuangan\DatKasMutasi;
+use App\Models\Keuangan\MstKasBank;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstCustomer;
 use App\Models\MasterData\MstGudang;
@@ -571,6 +573,66 @@ class DirectSalesService
                     'total_nominal'      => $pItem['subtotal_tagihan'],
                     'catatan_txt'        => $pItem['catatan_txt'],
                 ]);
+            }
+
+            // 6. TAHAP 4: Catat Mutasi Kas/Bank Masuk & Tambah Saldo Berjalan jika ada akun Kas/Bank
+            if ($totalTagihan > 0) {
+                $kasBank = null;
+                if (!empty($data['kas_bank_id'])) {
+                    $kasBank = MstKasBank::where('deleted_st', false)
+                        ->where('active_st', true)
+                        ->lockForUpdate()
+                        ->findOrFail((int) $data['kas_bank_id']);
+                } else {
+                    $preferTipe = in_array($metodeBayar, ['TRANSFER', 'QRIS'], true) ? 'BANK' : 'KAS';
+                    $kasBank = MstKasBank::where('deleted_st', false)
+                        ->where('active_st', true)
+                        ->where('tipe_akun', $preferTipe)
+                        ->orderBy('kas_bank_id')
+                        ->lockForUpdate()
+                        ->first()
+                        ?? MstKasBank::where('deleted_st', false)
+                            ->where('active_st', true)
+                            ->orderBy('kas_bank_id')
+                            ->lockForUpdate()
+                            ->first();
+                }
+
+                if ($kasBank) {
+                    $alreadyMutated = DatKasMutasi::where('jenis_transaksi', 'PENJUALAN_LANGSUNG')
+                        ->where('ref_no', $faktur->faktur_no)
+                        ->where('deleted_st', false)
+                        ->exists();
+
+                    if (!$alreadyMutated) {
+                        $saldoSebelum = round((float) $kasBank->saldo_berjalan, 2);
+                        $saldoSesudah = round($saldoSebelum + $totalTagihan, 2);
+                        $actorName = $userName ?? auth()->user()?->nama_lengkap ?? auth()->user()?->name ?? 'Kasir';
+
+                        $kasBank->update([
+                            'saldo_berjalan' => $saldoSesudah,
+                            'updated_by'     => $actorName,
+                            'version_no'     => ($kasBank->version_no ?? 1) + 1,
+                        ]);
+
+                        DatKasMutasi::create([
+                            'kas_bank_id'     => $kasBank->kas_bank_id,
+                            'tgl_mutasi'      => $soTgl,
+                            'tipe_mutasi'     => 'MASUK',
+                            'nominal'         => $totalTagihan,
+                            'saldo_sebelum'   => $saldoSebelum,
+                            'saldo_sesudah'   => $saldoSesudah,
+                            'jenis_transaksi' => 'PENJUALAN_LANGSUNG',
+                            'ref_no'          => $faktur->faktur_no,
+                            'ref_id'          => $faktur->faktur_id,
+                            'keterangan'      => "Penjualan Langsung {$soNo} / Faktur {$faktur->faktur_no} ({$metodeBayar}) - {$namaPembeli}",
+                            'created_by'      => $actorName,
+                            'active_st'       => true,
+                            'deleted_st'      => false,
+                            'version_no'      => 1,
+                        ]);
+                    }
+                }
             }
 
             return $order->load(['customer', 'details.barang.satuanDasar', 'pengeluaran', 'faktur']);

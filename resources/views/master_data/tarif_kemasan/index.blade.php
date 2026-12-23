@@ -145,7 +145,7 @@
             <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari nama komponen atau kode acuan..." class="form-control" style="padding: 0.45rem 0.75rem; font-size: 0.825rem;">
             <button type="submit" class="btn btn-secondary" style="font-size: 0.825rem; padding: 0.45rem 0.85rem;">Cari</button>
             @if(!empty($search))
-                <a href="{{ route('master.tarif_kemasan.index', ['kategori' => $kategori]) }}" class="btn btn-secondary" style="font-size: 0.825rem; padding: 0.45rem 0.65rem;" title="Reset">&times;</a>
+                <x-btn-reset :href="route('master.tarif_kemasan.index', ['kategori' => $kategori])" title="Reset Filter" />
             @endif
         </form>
         <span style="color: #64748b; font-size: 0.825rem;">Total Data Tampil: <strong>{{ $tarifs->count() }} Komponen</strong></span>

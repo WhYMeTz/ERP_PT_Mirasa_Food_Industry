@@ -170,7 +170,7 @@
 
                 <button type="submit" class="btn btn-secondary btn-sm" style="padding: 0.45rem 0.85rem;">Filter</button>
                 @if(request()->hasAny(['search', 'sifat', 'status']))
-                    <a href="{{ route('master.pajak.index') }}" class="btn btn-secondary btn-sm" title="Reset Filter" style="padding: 0.45rem 0.65rem;">Reset</a>
+                    <x-btn-reset :href="route('master.pajak.index')" title="Reset Filter" />
                 @endif
             </form>
 

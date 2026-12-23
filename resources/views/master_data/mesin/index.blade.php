@@ -129,7 +129,7 @@
             <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kode, nama, proses..." class="form-control" style="padding: 0.45rem 0.75rem; font-size: 0.85rem;">
             <button type="submit" class="btn btn-secondary btn-sm" style="font-weight: 600;">Cari</button>
             @if(!empty($search))
-                <a href="{{ route('master.mesin.index', ['kategori' => $kategori]) }}" class="btn btn-secondary btn-sm" title="Reset Pencarian">&times;</a>
+                <x-btn-reset :href="route('master.mesin.index', ['kategori' => $kategori])" title="Reset Pencarian" />
             @endif
         </form>
     </div>

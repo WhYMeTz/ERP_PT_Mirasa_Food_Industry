@@ -235,26 +235,36 @@
 .brg-status-pills {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.15rem;
     background: #f8fafc;
-    padding: 0.25rem;
+    padding: 0.22rem;
     border-radius: 9999px;
     border: 1px solid #f1f5f9;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.brg-status-pills::-webkit-scrollbar {
+    display: none;
 }
 
 .brg-status-tab {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.4rem 0.9rem;
+    gap: 0.28rem;
+    padding: 0.36rem 0.62rem;
     border-radius: 9999px;
-    font-size: 0.775rem;
+    font-size: 0.74rem;
     font-weight: 600;
     color: #64748b;
     text-decoration: none;
     transition: all 0.15s ease;
     border: 1px solid transparent;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .brg-status-tab:hover {
@@ -270,8 +280,8 @@
 }
 
 .brg-status-tab .badge-count {
-    font-size: 0.7rem;
-    padding: 1px 6px;
+    font-size: 0.675rem;
+    padding: 1px 5px;
     border-radius: 9999px;
     background: #e2e8f0;
     color: #334155;
@@ -372,6 +382,7 @@
     text-decoration: none;
     display: inline-flex;
     align-items: center;
+    gap: 0.35rem;
     transition: all 0.15s ease;
 }
 

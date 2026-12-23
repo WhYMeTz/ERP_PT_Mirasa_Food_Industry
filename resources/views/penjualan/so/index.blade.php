@@ -191,7 +191,7 @@
                        style="width: auto; min-width: 140px;"
                        title="Tanggal PO Sampai">
 
-                <a href="{{ route('penjualan.so.index') }}" id="btnSoResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
+                <x-btn-reset :href="route('penjualan.so.index')" id="btnSoResetFilter" />
             </form>
         </div>
 

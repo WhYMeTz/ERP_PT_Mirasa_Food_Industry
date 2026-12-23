@@ -152,7 +152,7 @@
                 <button type="submit" class="btn-filter">Cari</button>
 
                 @if(request()->hasAny(['search', 'status']) && (request('search') != '' || request('status', 'SEMUA') != 'SEMUA'))
-                    <a href="{{ route('master.kategori_penerimaan.index') }}" class="btn-reset">Reset</a>
+                    <x-btn-reset :href="route('master.kategori_penerimaan.index')" />
                 @endif
             </form>
 

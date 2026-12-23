@@ -154,10 +154,7 @@
                 <input type="date" id="sjAntreanDateFilter" class="sj-date-input"
                        title="Filter Tanggal PO" aria-label="Filter Tanggal PO">
 
-                <button type="button" id="btnResetAntreanFilter" class="btn-sj-reset">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Reset</span>
-                </button>
+                <x-btn-reset id="btnResetAntreanFilter" />
             </div>
 
             {{-- Row 2B: Search & Filter Bar untuk Tab Riwayat Pengeluaran (Smart Live Search) --}}
@@ -182,10 +179,7 @@
                 <input type="date" name="date" id="date" value="{{ $date ?? '' }}"
                        title="Tanggal Pengeluaran" aria-label="Tanggal Pengeluaran" class="sj-date-input">
 
-                <button type="button" id="btnResetSjFilter" class="btn-sj-reset">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Reset</span>
-                </button>
+                <x-btn-reset id="btnResetSjFilter" />
             </form>
         </div>
 

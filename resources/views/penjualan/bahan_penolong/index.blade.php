@@ -148,7 +148,7 @@
                        style="min-width: 145px; max-width: 165px;"
                        title="Sampai Tanggal">
 
-                <a href="{{ route('penjualan.bahan-penolong.index') }}" id="btnBpResetFilter" class="btn-po-reset" title="Reset Semua Filter">Reset</a>
+                <x-btn-reset :href="route('penjualan.bahan-penolong.index')" id="btnBpResetFilter" />
 
                 <div class="po-total-badge" id="bpTotalCountBadge">
                     Total Transaksi: <strong>{{ $sales->total() }}</strong> data

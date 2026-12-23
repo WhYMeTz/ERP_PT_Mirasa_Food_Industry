@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\MasterData;
 
+use App\Exports\Produksi\LiniProduksiExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MasterData\StoreLiniProduksiRequest;
 use App\Http\Requests\MasterData\UpdateLiniProduksiRequest;
@@ -10,6 +11,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class LiniProduksiController extends Controller
 {
@@ -25,20 +28,61 @@ class LiniProduksiController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
-        $perPage = (int) $request->input('per_page', 15);
+        $requestedPerPage = (int) $request->input('per_page', 15);
+        $perPage = in_array($requestedPerPage, [10, 15, 25, 50, 100], true) ? $requestedPerPage : 15;
         $search = $request->input('search');
+        $kategori = $request->input('kategori');
+        $status = $request->input('status');
 
-        $liniList = $this->liniService->getAllPaginated($perPage, $search);
+        $liniList = $this->liniService->getAllPaginated($perPage, $search, $kategori, $status);
+        $kpiStats = $this->liniService->getKpiStats();
 
         if ($request->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Data master lini produksi berhasil diambil.',
                 'data'    => $liniList,
+                'kpi'     => $kpiStats,
             ]);
         }
 
-        return view('master_data.lini_produksi.index', compact('liniList', 'search'));
+        return view('master_data.lini_produksi.index', compact('liniList', 'search', 'kategori', 'status', 'perPage', 'kpiStats'));
+    }
+
+    /**
+     * Export data master lini produksi ke format Excel (.xlsx) sesuai filter aktif.
+     */
+    public function exportExcel(Request $request): BinaryFileResponse
+    {
+        $items = $this->liniService->getAllForExport(
+            $request->input('search'),
+            $request->input('kategori'),
+            $request->input('status')
+        );
+
+        $rows = [];
+        foreach ($items as $idx => $item) {
+            $katUpper = strtoupper((string) $item->kategori_lini);
+            $katLabel = str_contains($katUpper, 'WIP')
+                ? 'Work In Progress (WIP)'
+                : ((str_contains($katUpper, 'FG') || str_contains($katUpper, 'FINISH'))
+                    ? 'Finish Good (FG)'
+                    : ($item->kategori_lini ?: '-'));
+
+            $rows[] = [
+                $idx + 1,
+                $item->lini_cd,
+                $item->lini_nm,
+                $katLabel,
+                $item->tipe_batch === 'IFM' ? 'Shift & Karton (IFM)' : 'Standar Tanggal',
+                $item->keterangan ?: '-',
+                $item->active_st ? 'Aktif' : 'Nonaktif',
+            ];
+        }
+
+        $filename = 'Master_Lini_Produksi_' . now()->format('Ymd_His') . '.xlsx';
+
+        return Excel::download(new LiniProduksiExport($rows), $filename);
     }
 
     /**

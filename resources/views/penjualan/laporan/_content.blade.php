@@ -73,71 +73,88 @@
             </select>
 
             @if ($channel !== 'ALL' || $dateInfo['preset'] === 'custom')
-                <a href="{{ route($baseRoute, ['tab' => $activeTab]) }}" class="btn-lap-reset">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Reset Cakupan</span>
-                </a>
+                <x-btn-reset :href="route($baseRoute, ['tab' => $activeTab])" label="Reset Cakupan" title="Reset Cakupan Laporan" />
             @endif
         </div>
 
         <span class="lap-scope-hint">Menyaring KPI, grafik &amp; tabel sekaligus</span>
     </form>
 
-    {{-- 4 KARTU METRIK OPERASIONAL (MONOKROM OBSIDIAN SLATE) --}}
-    <div class="laporan-metrics-grid">
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Total Nilai Omzet</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    {{-- 4 KARTU METRIK OPERASIONAL (STANDAR MONOKROM OBSIDIAN SLATE) --}}
+    <div class="po-metrics-grid so-metrics-grid-4">
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">Total Nilai Omzet</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
-            <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['total_transaksi'], 0, ',', '.') }} transaksi penjualan sah</span>
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer">
+                <strong>{{ number_format($metrics['total_transaksi'], 0, ',', '.') }}</strong> transaksi penjualan sah
             </div>
         </div>
 
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">PO Langganan (B2B)</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">PO Langganan (B2B)</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($metrics['po_omzet'], 0, ',', '.') }}</div>
-            <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['po_count'], 0, ',', '.') }} pesanan PO</span>
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($metrics['po_omzet'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                <span><strong>{{ number_format($metrics['po_count'], 0, ',', '.') }}</strong> pesanan PO</span>
                 <span style="font-weight: 700; color: #0f172a;">{{ $metrics['po_pct'] }}%</span>
             </div>
         </div>
 
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Langsung &amp; Bahan Penolong</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">Langsung &amp; Bahan Penolong</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($nonPoOmzet, 0, ',', '.') }}</div>
-            <div class="laporan-metric-subtext">
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($nonPoOmzet, 0, ',', '.') }}</div>
+            <div class="po-metric-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
                 <span>{{ number_format($metrics['direct_count'], 0, ',', '.') }} Langsung &bull; {{ number_format($metrics['bp_count'] ?? 0, 0, ',', '.') }} Bumbu/BP</span>
                 <span style="font-weight: 700; color: #0f172a;">{{ $nonPoPct }}%</span>
             </div>
         </div>
 
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Volume &amp; Sisa Piutang</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">Volume &amp; Sisa Piutang</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">
+            <div class="po-metric-value" style="font-size: 1.375rem;">
                 {{ number_format($metrics['total_qty'], 0, ',', '.') }}
                 <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Unit</span>
             </div>
-            <div class="laporan-metric-subtext">
+            <div class="po-metric-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
                 <span>Sisa Piutang:</span>
                 <span style="font-weight: 700; color: {{ $metrics['total_piutang'] > 0 ? '#b45309' : '#047857' }};">
                     Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}
@@ -289,10 +306,7 @@
                     </select>
                 @endif
 
-                <button type="button" id="btnResetLapTableFilter" class="btn-lap-reset">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Reset</span>
-                </button>
+                <x-btn-reset id="btnResetLapTableFilter" />
             </form>
         </div>
 

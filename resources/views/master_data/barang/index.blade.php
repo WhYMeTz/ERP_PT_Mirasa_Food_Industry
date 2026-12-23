@@ -163,7 +163,10 @@
                 </div>
             </div>
 
-            <form action="{{ route('master.barang.index') }}" method="GET" class="brg-filter-form">
+            <form action="{{ route('master.barang.index') }}" method="GET" id="brgFilterForm" class="brg-filter-form">
+                @if(!empty($currentJenisId))
+                    <input type="hidden" name="jenis_barang_id" value="{{ $currentJenisId }}">
+                @endif
                 @if(($perPage ?? 15) != 15)
                     <input type="hidden" name="per_page" value="{{ $perPage }}">
                 @endif
@@ -175,28 +178,15 @@
                         </svg>
                     </span>
                     <input type="text"
+                           id="brgSmartSearchInput"
                            name="search"
                            value="{{ $search ?? '' }}"
                            placeholder="Cari kode atau nama barang..."
+                           autocomplete="off"
                            class="brg-search-input">
                 </div>
 
-                <select name="jenis_barang_id" class="brg-select-control" onchange="this.form.submit()" aria-label="Filter Jenis Barang">
-                    <option value="">Semua Jenis Barang</option>
-                    @foreach($jenisBarangList as $j)
-                        <option value="{{ $j->jenis_barang_id }}" {{ (int) $currentJenisId === (int) $j->jenis_barang_id ? 'selected' : '' }}>
-                            {{ $j->jenis_barang_nm }} ({{ $j->jenis_barang_cd }})
-                        </option>
-                    @endforeach
-                </select>
-
-                <button type="submit" class="btn-brg-filter">Cari</button>
-
-                @if($hasActiveFilter)
-                    <a href="{{ route('master.barang.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : []) }}" class="btn-brg-reset" title="Reset Filter">
-                        Reset
-                    </a>
-                @endif
+                <x-btn-reset :href="route('master.barang.index', ($perPage ?? 15) != 15 ? ['per_page' => $perPage] : [])" title="Reset Filter" />
 
                 <div class="brg-total-badge">
                     Total Data: <strong>{{ number_format($barangs->total(), 0, ',', '.') }}</strong> barang

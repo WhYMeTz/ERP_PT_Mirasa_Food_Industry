@@ -55,7 +55,7 @@
                 <button type="submit" class="btn-bom-filter">Cari</button>
 
                 @if (!empty($search))
-                    <a href="{{ route('master.resep.index') }}" class="btn-bom-reset">Reset</a>
+                    <x-btn-reset :href="route('master.resep.index')" />
                 @endif
 
                 <div class="bom-total-badge">

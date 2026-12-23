@@ -84,7 +84,7 @@
                 @endforeach
             </select>
 
-            <a href="{{ route('master.customer.index') }}" class="cust-btn-reset" title="Reset Semua Filter">Reset</a>
+            <x-btn-reset :href="route('master.customer.index')" />
         </form>
     </div>
 

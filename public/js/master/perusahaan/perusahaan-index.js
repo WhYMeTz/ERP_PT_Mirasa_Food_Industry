@@ -146,6 +146,26 @@ function openDeletePerusahaanModal(id, kode, nama) {
     }
 }
 
+// Smart Live Search (tanpa tombol Cari — auto-submit dengan debounce)
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('perusahaanSmartSearchInput');
+    const filterForm = document.getElementById('perusahaanFilterForm');
+    if (searchInput && filterForm) {
+        let timer = null;
+        searchInput.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                filterForm.submit();
+            }, 400);
+        });
+        if (searchInput.value.trim() !== '') {
+            const len = searchInput.value.length;
+            searchInput.focus();
+            searchInput.setSelectionRange(len, len);
+        }
+    }
+});
+
 // Expose fungsi ke window
 window.toggleSmartActionDropdown = toggleSmartActionDropdown;
 window.closeAllActionDropdowns = closeAllActionDropdowns;

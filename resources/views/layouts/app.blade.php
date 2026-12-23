@@ -64,6 +64,38 @@
             justify-content: space-between;
         }
 
+        /* Standar Global Tombol Reset Filter ERP (SSOT: <x-btn-reset />) */
+        .btn-erp-reset {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            height: 38px;
+            padding: 0 0.85rem;
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            line-height: 1;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .btn-erp-reset:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        .btn-erp-reset svg {
+            flex-shrink: 0;
+        }
+
         .alert-success {
             background-color: #ecfdf5;
             color: #065f46;

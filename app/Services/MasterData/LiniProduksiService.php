@@ -11,17 +11,89 @@ use Illuminate\Support\Facades\DB;
 class LiniProduksiService
 {
     /**
-     * Mengambil daftar master lini produksi dengan pagination dan filter pencarian.
+     * Mengambil daftar master lini produksi dengan pagination, pencarian, kategori, dan status.
      */
-    public function getAllPaginated(int $perPage = 15, ?string $search = null): LengthAwarePaginator
-    {
+    public function getAllPaginated(
+        int $perPage = 15,
+        ?string $search = null,
+        ?string $kategori = null,
+        ?string $status = null
+    ): LengthAwarePaginator {
         $query = MstLiniProduksi::where('deleted_st', false);
 
         if (!empty($search)) {
             $query->search($search);
         }
 
+        if ($kategori === 'WIP') {
+            $query->where('kategori_lini', 'ILIKE', '%WIP%');
+        } elseif ($kategori === 'FG') {
+            $query->where(function ($q) {
+                $q->where('kategori_lini', 'ILIKE', '%FG%')
+                  ->orWhere('kategori_lini', 'ILIKE', '%FINISH%');
+            });
+        }
+
+        if ($status === 'active') {
+            $query->where('active_st', true);
+        } elseif ($status === 'inactive') {
+            $query->where('active_st', false);
+        }
+
         return $query->orderByDesc('active_st')->orderBy('lini_id', 'asc')->paginate($perPage);
+    }
+
+    /**
+     * Mengambil seluruh data lini produksi sesuai filter untuk Export Excel.
+     */
+    public function getAllForExport(
+        ?string $search = null,
+        ?string $kategori = null,
+        ?string $status = null
+    ): Collection {
+        $query = MstLiniProduksi::where('deleted_st', false);
+
+        if (!empty($search)) {
+            $query->search($search);
+        }
+
+        if ($kategori === 'WIP') {
+            $query->where('kategori_lini', 'ILIKE', '%WIP%');
+        } elseif ($kategori === 'FG') {
+            $query->where(function ($q) {
+                $q->where('kategori_lini', 'ILIKE', '%FG%')
+                  ->orWhere('kategori_lini', 'ILIKE', '%FINISH%');
+            });
+        }
+
+        if ($status === 'active') {
+            $query->where('active_st', true);
+        } elseif ($status === 'inactive') {
+            $query->where('active_st', false);
+        }
+
+        return $query->orderByDesc('active_st')->orderBy('lini_id', 'asc')->get();
+    }
+
+    /**
+     * Menghitung ringkasan KPI riil dari master lini produksi (SSOT database).
+     */
+    public function getKpiStats(): array
+    {
+        $all = MstLiniProduksi::where('deleted_st', false)
+            ->select(['active_st', 'kategori_lini'])
+            ->get();
+
+        $total = $all->count();
+        $active = $all->where('active_st', true)->count();
+        $inactive = $total - $active;
+        $wip = $all->filter(fn ($row) => str_contains(strtoupper((string) $row->kategori_lini), 'WIP'))->count();
+        $fg = $all->filter(function ($row) {
+            $k = strtoupper((string) $row->kategori_lini);
+            return str_contains($k, 'FG') || str_contains($k, 'FINISH');
+        })->count();
+
+        return compact('total', 'active', 'inactive', 'wip', 'fg');
     }
 
     /**

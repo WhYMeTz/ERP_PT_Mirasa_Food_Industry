@@ -242,25 +242,13 @@ class SoService
             $isIfm = false;
             $calculated = $this->calculateOrderTotals($data['items'] ?? [], (float) ($data['potongan_nominal'] ?? 0));
 
-            $klasifikasi = null;
-            $wilayah = null;
+            $klasifikasi = 'MANUAL';
+            $seriesCd = null;
             if ($custId) {
                 $cust = \App\Models\MasterData\MstCustomer::find($custId);
                 if ($cust) {
-                    $klasifikasi = $cust->klasifikasi;
-                    $wilayah = $cust->wilayah ?: ($cust->alamat_txt ?: $cust->customer_nm);
-
-                    if (empty($klasifikasi)) {
-                        $nmUpper = strtoupper($cust->customer_nm);
-                        $cdUpper = strtoupper($cust->customer_cd);
-                        if (str_contains($nmUpper, 'INDOFOOD') || str_contains($nmUpper, 'IFM') || str_contains($nmUpper, 'FORTUNA') || str_contains($cdUpper, 'IFM') || str_contains($cdUpper, 'INDOFOOD')) {
-                            $klasifikasi = 'IFM';
-                        } elseif (str_contains($nmUpper, 'ALFA') || str_contains($nmUpper, 'INDOMARET') || str_contains($nmUpper, 'MIDI') || str_contains($cdUpper, 'IDM') || str_contains($cdUpper, 'ALFA')) {
-                            $klasifikasi = 'IDM_ALFA';
-                        } else {
-                            $klasifikasi = 'MANUAL';
-                        }
-                    }
+                    $klasifikasi = $cust->klasifikasi ?: 'MANUAL';
+                    $seriesCd = $cust->faktur_series_cd ?: null;
                 }
             }
 
@@ -275,7 +263,7 @@ class SoService
             // Generate Faktur & Surat Jalan awal
             $fakturNo = !empty($data['faktur_no']) 
                 ? $data['faktur_no'] 
-                : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $soTgl, $soGudangId);
+                : $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $seriesCd, $isPpn, $soTgl, $soGudangId);
             $rawSjNo = !empty($data['surat_jalan_no']) ? trim((string) $data['surat_jalan_no']) : null;
             $suratJalanNo = ($rawSjNo && $this->codeGenerator->matchesDocumentEntity($rawSjNo, 'SJ', $soGudangId))
                 ? $rawSjNo

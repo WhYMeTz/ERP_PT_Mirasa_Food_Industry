@@ -181,9 +181,7 @@
                                         'TOKO_MITRA'            => 'Toko / Mitra',
                                         default                 => 'Manual',
                                     };
-                                    $katStyleShow = $klasifikasi === 'IFM'
-                                        ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                        : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                                    $katStyleShow = 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                                 @endphp
                                 <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; margin-left: 0.4rem; {{ $katStyleShow }}">
                                     {{ $katLabelShow }}

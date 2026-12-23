@@ -41,7 +41,7 @@ class FakturPenjualanController extends Controller
 
         $metrics = $this->fakturService->getMetrics();
         $requestedTab = $request->input('tab');
-        if (in_array($requestedTab, ['belum_lunas', 'semua'], true)) {
+        if (in_array($requestedTab, ['belum_lunas', 'tak_tertagih', 'semua'], true)) {
             $tab = $requestedTab;
         } elseif (!empty($status)) {
             $tab = 'semua';
@@ -49,7 +49,11 @@ class FakturPenjualanController extends Controller
             $tab = ($metrics['count_belum_lunas'] ?? 0) > 0 ? 'belum_lunas' : 'semua';
         }
 
-        $effectiveStatus = $tab === 'belum_lunas' ? 'BELUM_LUNAS' : $status;
+        $effectiveStatus = match ($tab) {
+            'belum_lunas'  => 'BELUM_LUNAS',
+            'tak_tertagih' => 'TAK_TERTAGIH',
+            default        => $status,
+        };
 
         $fakturList = $this->fakturService->getAllPaginated(
             perPage: $perPage,

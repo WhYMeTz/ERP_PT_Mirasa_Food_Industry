@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/po/po-index.css') }}?v={{ file_exists(public_path('css/gudang/po/po-index.css')) ? filemtime(public_path('css/gudang/po/po-index.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/penjualan/so/so-index.css') }}?v={{ file_exists(public_path('css/penjualan/so/so-index.css')) ? filemtime(public_path('css/penjualan/so/so-index.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/faktur/faktur-index.css') }}?v={{ filemtime(public_path('css/penjualan/faktur/faktur-index.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/faktur/faktur-form.css') }}">
 @endpush
@@ -22,62 +23,71 @@
         </div>
     </div>
 
-    {{-- 4 KARTU METRIK KEUANGAN & PIUTANG (MONOKROM OBSIDIAN SLATE) --}}
-    <div class="fk-metrics-grid">
+    {{-- 4 KARTU KPI STANDAR MONOKROM OBSIDIAN SLATE (SELARAS PENJUALAN LANGSUNG & PO PENJUALAN) --}}
+    <div class="po-metrics-grid so-metrics-grid-4" style="margin-bottom: 1.5rem;">
         {{-- KARTU 1: TOTAL FAKTUR --}}
-        <div class="fk-metric-card">
-            <div class="fk-metric-header">
-                <span class="fk-metric-title">Total Dokumen Faktur</span>
-                <div class="fk-metric-icon" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </span>
+                    <span class="po-metric-label">Total Dokumen Faktur</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="fk-metric-val">{{ number_format($metrics['total_dokumen'], 0, ',', '.') }}</div>
-            <div class="fk-metric-subtext">Akumulasi faktur komersial diterbitkan</div>
+            <div class="po-metric-value">{{ number_format($metrics['total_dokumen'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer">Akumulasi faktur komersial diterbitkan</div>
         </div>
 
         {{-- KARTU 2: TOTAL OMZET PENJUALAN --}}
-        <div class="fk-metric-card">
-            <div class="fk-metric-header">
-                <span class="fk-metric-title">Total Tagihan (Omzet)</span>
-                <div class="fk-metric-icon" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                    <span class="po-metric-label">Total Tagihan (Omzet)</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="fk-metric-val">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
-            <div class="fk-metric-subtext">Nilai bruto piutang penjualan</div>
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer">Nilai bruto piutang penjualan</div>
         </div>
 
         {{-- KARTU 3: SISA PIUTANG AKTIF (KLIK BUKA TAB MENUNGGU PELUNASAN) --}}
-        <div class="fk-metric-card" onclick="switchFakturTab('belum_lunas')" style="cursor: pointer;" title="Klik untuk melihat daftar faktur yang belum lunas">
-            <div class="fk-metric-header">
-                <span class="fk-metric-title">Sisa Piutang Berjalan</span>
-                <div class="fk-metric-icon" style="background: #f1f5f9; color: #334155;">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="po-metric-card" onclick="switchFakturTab('belum_lunas')" style="cursor: pointer;" title="Klik untuk melihat daftar faktur yang belum lunas">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                    <span class="po-metric-label">Sisa Piutang Berjalan</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="fk-metric-val" style="color: #0f172a;">Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}</div>
-            <div class="fk-metric-subtext">Tagihan belum lunas &bull; Klik buka tab</div>
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer">Tagihan belum lunas &bull; Klik buka tab</div>
         </div>
 
-        {{-- KARTU 4: FAKTUR BELUM LUNAS (HIGHLIGHT AMBER SAAT > 0, SELARAS PENGELUARAN BARANG) --}}
-        @php $hasUnpaid = ($metrics['count_belum_lunas'] ?? 0) > 0; @endphp
-        <div class="fk-metric-card" onclick="switchFakturTab('belum_lunas')"
-             style="cursor: pointer; {{ $hasUnpaid ? 'border-color: #f59e0b; background: #fffbeb;' : '' }}"
-             title="Klik untuk membuka Tab Menunggu Pelunasan">
-            <div class="fk-metric-header">
-                <span class="fk-metric-title" style="{{ $hasUnpaid ? 'color: #92400e;' : '' }}">Menunggu Pelunasan</span>
-                <div class="fk-metric-icon" style="{{ $hasUnpaid ? 'background: #fef3c7; color: #b45309;' : 'background: #f1f5f9; color: #334155;' }}">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        {{-- KARTU 4: FAKTUR BELUM LUNAS --}}
+        <div class="po-metric-card" onclick="switchFakturTab('belum_lunas')" style="cursor: pointer;" title="Klik untuk membuka Tab Menunggu Pelunasan">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                    <span class="po-metric-label">Menunggu Pelunasan</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="fk-metric-val" style="{{ $hasUnpaid ? 'color: #b45309;' : '' }}">
+            <div class="po-metric-value">
                 {{ number_format($metrics['count_belum_lunas'], 0, ',', '.') }}
-                <span style="font-size: 0.85rem; font-weight: 600; color: {{ $hasUnpaid ? '#92400e' : '#64748b' }};">Faktur</span>
+                <span style="font-size: 0.9rem; font-weight: 600; color: #64748b;">Faktur</span>
             </div>
-            <div class="fk-metric-subtext" style="{{ $hasUnpaid ? 'color: #92400e;' : '' }}">
+            <div class="po-metric-footer">
                 @if (($metrics['count_overdue'] ?? 0) > 0)
-                    <strong style="color: #dc2626;">{{ number_format($metrics['count_overdue'], 0, ',', '.') }} lewat jatuh tempo</strong> &bull;
+                    <strong style="color: #0f172a;">{{ number_format($metrics['count_overdue'], 0, ',', '.') }} lewat jatuh tempo</strong> &bull;
                 @endif
                 {{ number_format($metrics['count_lunas'], 0, ',', '.') }} Faktur telah lunas
             </div>
@@ -99,6 +109,14 @@
                         @if (($metrics['count_belum_lunas'] ?? 0) > 0)
                             <span class="fk-tab-badge">{{ number_format($metrics['count_belum_lunas'], 0, ',', '.') }}</span>
                         @endif
+                    </button>
+
+                    <button type="button"
+                            id="fkTabBtnTakTertagih"
+                            onclick="switchFakturTab('tak_tertagih')"
+                            class="fk-switcher-tab {{ $activeTab === 'tak_tertagih' ? 'active' : '' }}">
+                        <span>Tak Tertagih</span>
+                        <span class="fk-tab-badge">{{ number_format($metrics['count_tak_tertagih'] ?? 0, 0, ',', '.') }}</span>
                     </button>
 
                     <button type="button"
@@ -136,7 +154,7 @@
                            title="Sampai Tanggal Faktur" aria-label="Sampai Tanggal Faktur" value="{{ $dateTo }}">
                 </div>
 
-                <div id="fkStatusFilterWrap" style="{{ $activeTab === 'belum_lunas' ? 'display: none;' : '' }}">
+                <div id="fkStatusFilterWrap" style="{{ $activeTab !== 'semua' ? 'display: none;' : '' }}">
                     <select id="status" name="status" class="fk-select-control" aria-label="Status Pembayaran">
                         <option value="">Semua Status</option>
                         <option value="BELUM_LUNAS" {{ $status === 'BELUM_LUNAS' ? 'selected' : '' }}>Belum Lunas</option>

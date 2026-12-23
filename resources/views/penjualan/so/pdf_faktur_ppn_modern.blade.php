@@ -293,7 +293,9 @@
     $sopir = ($order->supir_nm ?? null) ?: (($order->pengeluaran ?? null)?->first()?->supir_nm ?? (($faktur->pengeluaran ?? null)?->supir_nm ?? ''));
 
     // Rekapitulasi Komersial & Pajak
-    $diskon = (float) ($faktur?->diskon_nominal ?? ($order->diskon_total ?? 0));
+    $diskon = $faktur
+        ? ((float) ($faktur->total_diskon ?? 0) + (float) ($faktur->total_potongan ?? 0))
+        : ((float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0));
     $dpp = (float) ($faktur?->dpp_nominal ?? ($order->dpp_nominal ?? 0));
     $ppn = (float) ($faktur?->ppn_nominal ?? ($order->ppn_nominal ?? 0));
     $grandTotal = (float) ($faktur?->total_tagihan ?? ($order->total_tagihan ?? ($dpp + $ppn - $diskon)));

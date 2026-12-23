@@ -32,15 +32,33 @@ class MstCustomer extends Model
     public const FAKTUR_LAYOUT_IFM = 'IFM';
     public const FAKTUR_LAYOUT_MODERN = 'MODERN_TRADE';
     public const FAKTUR_LAYOUT_SALES = 'SALES';
+    public const FAKTUR_LAYOUT_UMUM = 'UMUM';
+    /** @deprecated Gunakan FAKTUR_LAYOUT_UMUM (status PPN/Non-PPN mengikuti PO). */
     public const FAKTUR_LAYOUT_PPN = 'PPN_UMUM';
+    /** @deprecated Gunakan FAKTUR_LAYOUT_UMUM (status PPN/Non-PPN mengikuti PO). */
     public const FAKTUR_LAYOUT_NON_PPN = 'NON_PPN';
 
     public const SJ_LAYOUT_AUTO = 'AUTO';
     public const SJ_LAYOUT_IFM = 'IFM';
     public const SJ_LAYOUT_ALFA = 'ALFA';
     public const SJ_LAYOUT_IDM = 'IDM';
+    public const SJ_LAYOUT_SALES = 'SALES';
+    public const SJ_LAYOUT_UMUM = 'UMUM';
+    /** @deprecated Gunakan SJ_LAYOUT_UMUM / SJ_LAYOUT_SALES (pajak mengikuti PO). */
     public const SJ_LAYOUT_PPN = 'PPN_UMUM';
+    /** @deprecated Gunakan SJ_LAYOUT_UMUM / SJ_LAYOUT_SALES (pajak mengikuti PO). */
     public const SJ_LAYOUT_NON_PPN = 'NON_PPN';
+    /** @deprecated Gunakan SJ_LAYOUT_SALES (pajak mengikuti PO). */
+    public const SJ_LAYOUT_SALES_NON_PPN = 'SALES_NON_PPN';
+
+    public const FAKTUR_FORMAT_MFI = 'MFI';
+    public const FAKTUR_FORMAT_MFI_CKL = 'MFI_CKL';
+    public const FAKTUR_FORMAT_MODERN = 'MODERN_TRADE';
+    public const FAKTUR_FORMAT_PM = 'PM';
+    /** @deprecated Gunakan FAKTUR_FORMAT_PM (PM.A / PM.B otomatis mengikuti status pajak PO). */
+    public const FAKTUR_FORMAT_PM_A = 'PM_A';
+    /** @deprecated Gunakan FAKTUR_FORMAT_PM (PM.A / PM.B otomatis mengikuti status pajak PO). */
+    public const FAKTUR_FORMAT_PM_B = 'PM_B';
 
     protected $fillable = [
         'customer_cd',
@@ -53,6 +71,7 @@ class MstCustomer extends Model
         'default_ppn',
         'faktur_layout_cd',
         'surat_jalan_layout_cd',
+        'faktur_series_cd',
         'kontak_no',
         'fax_no',
         'alamat_txt',
@@ -170,11 +189,10 @@ class MstCustomer extends Model
     public static function getFakturLayoutOptions(bool $includeAuto = false): array
     {
         $options = [
-            self::FAKTUR_LAYOUT_IFM     => 'Faktur PPN IFM (Indofood)',
-            self::FAKTUR_LAYOUT_MODERN  => 'Faktur Modern Trade (Alfa / Midi / IDM)',
-            self::FAKTUR_LAYOUT_SALES   => 'Faktur Khusus Sales',
-            self::FAKTUR_LAYOUT_PPN     => 'Faktur PPN Umum (PM.A)',
-            self::FAKTUR_LAYOUT_NON_PPN => 'Faktur Non-PPN (PM.B)',
+            self::FAKTUR_LAYOUT_IFM    => 'Faktur IFM (Indofood)',
+            self::FAKTUR_LAYOUT_MODERN => 'Faktur Modern Trade (Alfa / Midi / IDM)',
+            self::FAKTUR_LAYOUT_SALES  => 'Faktur Sales (PPN / Non-PPN)',
+            self::FAKTUR_LAYOUT_UMUM   => 'Faktur Umum (PM.A / PM.B)',
         ];
 
         if ($includeAuto) {
@@ -192,30 +210,39 @@ class MstCustomer extends Model
     public static function getFakturLayoutShortLabels(): array
     {
         return [
-            self::FAKTUR_LAYOUT_IFM     => 'Faktur IFM (Pabrik)',
-            self::FAKTUR_LAYOUT_MODERN  => 'Faktur Modern Trade',
-            self::FAKTUR_LAYOUT_SALES   => 'Faktur Sales',
-            self::FAKTUR_LAYOUT_PPN     => 'Faktur PPN (PM.A)',
-            self::FAKTUR_LAYOUT_NON_PPN => 'Faktur Non-PPN (PM.B)',
+            self::FAKTUR_LAYOUT_IFM    => 'Faktur IFM',
+            self::FAKTUR_LAYOUT_MODERN => 'Faktur Modern Trade',
+            self::FAKTUR_LAYOUT_SALES  => 'Faktur Sales',
+            self::FAKTUR_LAYOUT_UMUM   => 'Faktur Umum (PM.A / PM.B)',
         ];
     }
 
     /**
+     * Apakah layout faktur customer mendukung pratinjau ganda PPN (PM.A) & Non-PPN (PM.B)?
+     */
+    public function supportsDualTaxPreview(): bool
+    {
+        return in_array($this->resolveEffectiveFakturLayoutCd(), [
+            self::FAKTUR_LAYOUT_UMUM,
+            self::FAKTUR_LAYOUT_SALES,
+        ], true);
+    }
+
+    /**
      * Menentukan kode layout faktur efektif yang berlaku pada customer ini.
-     * Prioritas 1: Override eksplisit mst_customer.faktur_layout_cd (bukan AUTO/kosong).
-     * Prioritas 2: Aturan otomatis berdasarkan klasifikasi + default_ppn.
+     * Nilai lama PPN_UMUM / NON_PPN dinormalisasi ke UMUM (pajak mengikuti PO).
      */
     public function resolveEffectiveFakturLayoutCd(?bool $isPpnOverride = null): string
     {
         $explicit = strtoupper(trim((string) ($this->faktur_layout_cd ?? '')));
+        if (in_array($explicit, [self::FAKTUR_LAYOUT_PPN, self::FAKTUR_LAYOUT_NON_PPN], true)) {
+            return self::FAKTUR_LAYOUT_UMUM;
+        }
         if ($explicit !== '' && $explicit !== self::FAKTUR_LAYOUT_AUTO && array_key_exists($explicit, self::getFakturLayoutOptions())) {
             return $explicit;
         }
 
         $klasifikasi = strtoupper(trim((string) ($this->klasifikasi ?? self::KLASIFIKASI_MANUAL)));
-        $isPpn = $isPpnOverride !== null
-            ? $isPpnOverride
-            : in_array(strtoupper(trim((string) ($this->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true);
 
         if ($klasifikasi === self::KLASIFIKASI_SALES) {
             return self::FAKTUR_LAYOUT_SALES;
@@ -227,7 +254,7 @@ class MstCustomer extends Model
             return self::FAKTUR_LAYOUT_MODERN;
         }
 
-        return $isPpn ? self::FAKTUR_LAYOUT_PPN : self::FAKTUR_LAYOUT_NON_PPN;
+        return self::FAKTUR_LAYOUT_UMUM;
     }
 
     /**
@@ -236,6 +263,9 @@ class MstCustomer extends Model
     public function hasCustomFakturLayout(): bool
     {
         $explicit = strtoupper(trim((string) ($this->faktur_layout_cd ?? '')));
+        if (in_array($explicit, [self::FAKTUR_LAYOUT_PPN, self::FAKTUR_LAYOUT_NON_PPN], true)) {
+            return true;
+        }
         return $explicit !== '' && $explicit !== self::FAKTUR_LAYOUT_AUTO && array_key_exists($explicit, self::getFakturLayoutOptions());
     }
 
@@ -245,7 +275,7 @@ class MstCustomer extends Model
     public function getEffectiveFakturLayoutLabel(): string
     {
         $cd = $this->resolveEffectiveFakturLayoutCd();
-        return self::getFakturLayoutShortLabels()[$cd] ?? 'Faktur Non-PPN (PM.B)';
+        return self::getFakturLayoutShortLabels()[$cd] ?? 'Faktur Umum (PM.A / PM.B)';
     }
 
     /**
@@ -262,9 +292,13 @@ class MstCustomer extends Model
             $isPpn = false;
         }
 
-        // Jika customer memiliki override layout faktur eksplisit (dan tidak ada ?tipe= override dari tombol cetak)
+        // Normalisasi layout eksplisit (nilai lama PPN_UMUM / NON_PPN diperlakukan sebagai UMUM agar ikut pajak PO)
         $explicitLayout = strtoupper(trim((string) ($customer?->faktur_layout_cd ?? '')));
-        if ($override === '' && $explicitLayout !== '' && $explicitLayout !== self::FAKTUR_LAYOUT_AUTO) {
+        if (in_array($explicitLayout, [self::FAKTUR_LAYOUT_PPN, self::FAKTUR_LAYOUT_NON_PPN], true)) {
+            $explicitLayout = self::FAKTUR_LAYOUT_UMUM;
+        }
+
+        if ($explicitLayout !== '' && $explicitLayout !== self::FAKTUR_LAYOUT_AUTO) {
             return match ($explicitLayout) {
                 self::FAKTUR_LAYOUT_SALES => [
                     'view'        => 'penjualan.so.pdf_faktur_ppn_sales',
@@ -287,24 +321,25 @@ class MstCustomer extends Model
                     'prefix'      => 'FAKTUR_PPN-',
                     'is_ppn'      => true,
                 ],
-                self::FAKTUR_LAYOUT_PPN => [
-                    'view'        => 'penjualan.so.pdf_faktur_ppn',
-                    'paper'       => [0, 0, 684, 396],
-                    'orientation' => null,
-                    'prefix'      => 'FAKTUR_PPN-',
-                    'is_ppn'      => true,
-                ],
-                self::FAKTUR_LAYOUT_NON_PPN => [
-                    'view'        => 'penjualan.so.pdf_faktur_non_ppn',
-                    'paper'       => 'a4',
-                    'orientation' => 'portrait',
-                    'prefix'      => 'FAKTUR_NON_PPN-',
-                    'is_ppn'      => false,
-                ],
+                self::FAKTUR_LAYOUT_UMUM => $isPpn
+                    ? [
+                        'view'        => 'penjualan.so.pdf_faktur_ppn',
+                        'paper'       => [0, 0, 684, 396],
+                        'orientation' => null,
+                        'prefix'      => 'FAKTUR_PPN-',
+                        'is_ppn'      => true,
+                    ]
+                    : [
+                        'view'        => 'penjualan.so.pdf_faktur_non_ppn',
+                        'paper'       => [0, 0, 684, 396],
+                        'orientation' => null,
+                        'prefix'      => 'FAKTUR_NON_PPN-',
+                        'is_ppn'      => false,
+                    ],
                 default => [
                     'view'        => 'penjualan.so.pdf_faktur_non_ppn',
-                    'paper'       => 'a4',
-                    'orientation' => 'portrait',
+                    'paper'       => [0, 0, 684, 396],
+                    'orientation' => null,
                     'prefix'      => 'FAKTUR_NON_PPN-',
                     'is_ppn'      => false,
                 ],
@@ -355,11 +390,56 @@ class MstCustomer extends Model
 
         return [
             'view'        => 'penjualan.so.pdf_faktur_non_ppn',
-            'paper'       => 'a4',
-            'orientation' => 'portrait',
+            'paper'       => [0, 0, 684, 396],
+            'orientation' => null,
             'prefix'      => 'FAKTUR_NON_PPN-',
             'is_ppn'      => false,
         ];
+    }
+
+    /**
+     * Daftar opsi resmi Format Nomor Faktur (Single Source of Truth).
+     * Disimpan eksplisit pada kolom mst_customer.faktur_series_cd.
+     *
+     * @return array<string, string>
+     */
+    public static function getFakturFormatOptions(): array
+    {
+        return [
+            self::FAKTUR_FORMAT_MFI     => 'Faktur Pabrik Standar (01/MFI/MM/YY)',
+            self::FAKTUR_FORMAT_MFI_CKL => 'Faktur Pabrik Cikokol (01/MFI-CKL/MM/YY)',
+            self::FAKTUR_FORMAT_MODERN  => 'Faktur Modern Trade (MFIYYMM01)',
+            self::FAKTUR_FORMAT_PM      => 'Faktur Manual (PM.A jika PPN / PM.B jika Non-PPN)',
+        ];
+    }
+
+    /**
+     * Menentukan kode Format Nomor Faktur efektif customer (SSOT).
+     * Nilai lama PM_A / PM_B dinormalisasi ke PM agar otomatis mengikuti pajak PO.
+     */
+    public function resolveEffectiveFakturFormatCd(): string
+    {
+        $raw = strtoupper(trim((string) ($this->faktur_series_cd ?? '')));
+        if ($raw === 'CKL') {
+            return self::FAKTUR_FORMAT_MFI_CKL;
+        }
+        if (in_array($raw, [self::FAKTUR_FORMAT_PM_A, self::FAKTUR_FORMAT_PM_B], true)) {
+            return self::FAKTUR_FORMAT_PM;
+        }
+        if ($raw !== '' && array_key_exists($raw, self::getFakturFormatOptions())) {
+            return $raw;
+        }
+
+        $klasifikasi = strtoupper(trim((string) ($this->klasifikasi ?? self::KLASIFIKASI_MANUAL)));
+
+        if ($klasifikasi === self::KLASIFIKASI_IFM) {
+            return self::FAKTUR_FORMAT_MFI;
+        }
+        if (in_array($klasifikasi, [self::KLASIFIKASI_MIDI_ALFA, self::KLASIFIKASI_IDM_ALFA, self::KLASIFIKASI_IDM], true)) {
+            return self::FAKTUR_FORMAT_MODERN;
+        }
+
+        return self::FAKTUR_FORMAT_PM;
     }
 
     /**
@@ -370,11 +450,11 @@ class MstCustomer extends Model
     public static function getSuratJalanLayoutOptions(bool $includeAuto = false): array
     {
         $options = [
-            self::SJ_LAYOUT_IFM     => 'Surat Jalan IFM (Indofood)',
-            self::SJ_LAYOUT_ALFA    => 'Surat Jalan Alfa / Alfamidi',
-            self::SJ_LAYOUT_IDM     => 'Surat Jalan IDM (Indomaret)',
-            self::SJ_LAYOUT_PPN     => 'Surat Jalan PPN Umum',
-            self::SJ_LAYOUT_NON_PPN => 'Surat Jalan Non-PPN',
+            self::SJ_LAYOUT_IFM   => 'Surat Jalan IFM (Indofood)',
+            self::SJ_LAYOUT_ALFA  => 'Surat Jalan Alfa / Alfamidi',
+            self::SJ_LAYOUT_IDM   => 'Surat Jalan IDM (Indomaret)',
+            self::SJ_LAYOUT_SALES => 'Surat Jalan Sales (PM.A / PM.B)',
+            self::SJ_LAYOUT_UMUM  => 'Surat Jalan Umum (PM.A / PM.B)',
         ];
 
         if ($includeAuto) {
@@ -392,28 +472,43 @@ class MstCustomer extends Model
     public static function getSuratJalanLayoutShortLabels(): array
     {
         return [
-            self::SJ_LAYOUT_IFM     => 'SJ IFM',
-            self::SJ_LAYOUT_ALFA    => 'SJ Alfa / Midi',
-            self::SJ_LAYOUT_IDM     => 'SJ IDM',
-            self::SJ_LAYOUT_PPN     => 'SJ PPN',
-            self::SJ_LAYOUT_NON_PPN => 'SJ Non-PPN',
+            self::SJ_LAYOUT_IFM   => 'SJ IFM',
+            self::SJ_LAYOUT_ALFA  => 'SJ Alfa / Midi',
+            self::SJ_LAYOUT_IDM   => 'SJ IDM',
+            self::SJ_LAYOUT_SALES => 'SJ Sales (PM.A / PM.B)',
+            self::SJ_LAYOUT_UMUM  => 'SJ Umum (PM.A / PM.B)',
         ];
     }
 
     /**
+     * Apakah layout Surat Jalan customer mendukung pratinjau ganda PPN (PM.A) & Non-PPN (PM.B)?
+     */
+    public function supportsDualTaxSjPreview(): bool
+    {
+        return in_array($this->resolveEffectiveSuratJalanLayoutCd(), [
+            self::SJ_LAYOUT_SALES,
+            self::SJ_LAYOUT_UMUM,
+        ], true);
+    }
+
+    /**
      * Menentukan kode layout Surat Jalan efektif yang berlaku pada customer ini.
+     * Nilai lama PPN_UMUM / NON_PPN / SALES_NON_PPN dinormalisasi ke UMUM atau SALES.
      */
     public function resolveEffectiveSuratJalanLayoutCd(?bool $isPpnOverride = null): string
     {
         $explicit = strtoupper(trim((string) ($this->surat_jalan_layout_cd ?? '')));
+        $klasifikasi = strtoupper(trim((string) ($this->klasifikasi ?? self::KLASIFIKASI_MANUAL)));
+
+        if ($explicit === self::SJ_LAYOUT_SALES_NON_PPN) {
+            return self::SJ_LAYOUT_SALES;
+        }
+        if (in_array($explicit, [self::SJ_LAYOUT_PPN, self::SJ_LAYOUT_NON_PPN], true)) {
+            return $klasifikasi === self::KLASIFIKASI_SALES ? self::SJ_LAYOUT_SALES : self::SJ_LAYOUT_UMUM;
+        }
         if ($explicit !== '' && $explicit !== self::SJ_LAYOUT_AUTO && array_key_exists($explicit, self::getSuratJalanLayoutOptions())) {
             return $explicit;
         }
-
-        $klasifikasi = strtoupper(trim((string) ($this->klasifikasi ?? self::KLASIFIKASI_MANUAL)));
-        $isPpn = $isPpnOverride !== null
-            ? $isPpnOverride
-            : in_array(strtoupper(trim((string) ($this->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true);
 
         if ($klasifikasi === self::KLASIFIKASI_IFM) {
             return self::SJ_LAYOUT_IFM;
@@ -424,72 +519,112 @@ class MstCustomer extends Model
         if ($klasifikasi === self::KLASIFIKASI_IDM) {
             return self::SJ_LAYOUT_IDM;
         }
+        if ($klasifikasi === self::KLASIFIKASI_SALES) {
+            return self::SJ_LAYOUT_SALES;
+        }
 
-        return $isPpn ? self::SJ_LAYOUT_PPN : self::SJ_LAYOUT_NON_PPN;
+        return self::SJ_LAYOUT_UMUM;
     }
 
     public function hasCustomSuratJalanLayout(): bool
     {
         $explicit = strtoupper(trim((string) ($this->surat_jalan_layout_cd ?? '')));
+        if (in_array($explicit, [self::SJ_LAYOUT_PPN, self::SJ_LAYOUT_NON_PPN, self::SJ_LAYOUT_SALES_NON_PPN], true)) {
+            return true;
+        }
         return $explicit !== '' && $explicit !== self::SJ_LAYOUT_AUTO && array_key_exists($explicit, self::getSuratJalanLayoutOptions());
     }
 
     public function getEffectiveSuratJalanLayoutLabel(): string
     {
         $cd = $this->resolveEffectiveSuratJalanLayoutCd();
-        return self::getSuratJalanLayoutShortLabels()[$cd] ?? 'SJ Non-PPN';
+        return self::getSuratJalanLayoutShortLabels()[$cd] ?? 'SJ Umum (PM.A / PM.B)';
     }
 
     /**
      * Pemetaan terpusat layout PDF Surat Jalan berdasarkan override surat_jalan_layout_cd / klasifikasi customer + status PPN.
      *
-     * @return array{view: string, paper: string, orientation: string, prefix: string, is_ppn: bool}
+     * @return array{view: string, paper: string|array<int, int>, orientation: string|null, prefix: string, is_ppn: bool}
      */
     public static function resolveSuratJalanLayoutFor(?self $customer, bool $isPpn, ?string $tipeOverride = null): array
     {
         $override = strtolower(trim((string) ($tipeOverride ?? '')));
+        if ($override === 'ppn') {
+            $isPpn = true;
+        } elseif ($override === 'non_ppn') {
+            $isPpn = false;
+        }
 
-        if ($override === '') {
-            $explicitSj = strtoupper(trim((string) ($customer?->surat_jalan_layout_cd ?? '')));
-            if ($explicitSj !== '' && $explicitSj !== self::SJ_LAYOUT_AUTO) {
-                return match ($explicitSj) {
-                    self::SJ_LAYOUT_IFM => [
-                        'view'        => 'penjualan.so.pdf_surat_jalan_ifm',
-                        'paper'       => 'a4',
-                        'orientation' => 'portrait',
-                        'prefix'      => 'SURAT_JALAN_IFM-',
+        $klasifikasi = strtoupper(trim((string) ($customer?->klasifikasi ?? self::KLASIFIKASI_MANUAL)));
+        $explicitSj = strtoupper(trim((string) ($customer?->surat_jalan_layout_cd ?? '')));
+
+        if ($explicitSj === self::SJ_LAYOUT_SALES_NON_PPN) {
+            $explicitSj = self::SJ_LAYOUT_SALES;
+        } elseif (in_array($explicitSj, [self::SJ_LAYOUT_PPN, self::SJ_LAYOUT_NON_PPN], true)) {
+            $explicitSj = $klasifikasi === self::KLASIFIKASI_SALES ? self::SJ_LAYOUT_SALES : self::SJ_LAYOUT_UMUM;
+        }
+
+        if ($explicitSj !== '' && $explicitSj !== self::SJ_LAYOUT_AUTO) {
+            return match ($explicitSj) {
+                self::SJ_LAYOUT_IFM => [
+                    'view'        => 'penjualan.so.pdf_surat_jalan_ifm',
+                    'paper'       => 'a4',
+                    'orientation' => 'portrait',
+                    'prefix'      => 'SURAT_JALAN_IFM-',
+                    'is_ppn'      => false,
+                ],
+                self::SJ_LAYOUT_ALFA => [
+                    'view'        => 'penjualan.so.pdf_surat_jalan_alfa',
+                    'paper'       => 'a4',
+                    'orientation' => 'portrait',
+                    'prefix'      => 'SURAT_JALAN_ALFA-',
+                    'is_ppn'      => false,
+                ],
+                self::SJ_LAYOUT_IDM => [
+                    'view'        => 'penjualan.so.pdf_surat_jalan_idm',
+                    'paper'       => 'a4',
+                    'orientation' => 'portrait',
+                    'prefix'      => 'SURAT_JALAN_IDM-',
+                    'is_ppn'      => false,
+                ],
+                self::SJ_LAYOUT_SALES => $isPpn
+                    ? [
+                        'view'        => 'penjualan.so.pdf_surat_jalan_sales_ppn',
+                        'paper'       => [0, 0, 684, 396],
+                        'orientation' => null,
+                        'prefix'      => 'SURAT_JALAN_SALES_PM_A-',
+                        'is_ppn'      => true,
+                    ]
+                    : [
+                        'view'        => 'penjualan.so.pdf_surat_jalan_sales',
+                        'paper'       => [0, 0, 684, 396],
+                        'orientation' => null,
+                        'prefix'      => 'SURAT_JALAN_SALES_PM_B-',
                         'is_ppn'      => false,
                     ],
-                    self::SJ_LAYOUT_ALFA => [
-                        'view'        => 'penjualan.so.pdf_surat_jalan_alfa',
-                        'paper'       => 'a4',
-                        'orientation' => 'portrait',
-                        'prefix'      => 'SURAT_JALAN_ALFA-',
-                        'is_ppn'      => false,
-                    ],
-                    self::SJ_LAYOUT_IDM => [
-                        'view'        => 'penjualan.so.pdf_surat_jalan_idm',
-                        'paper'       => 'a4',
-                        'orientation' => 'portrait',
-                        'prefix'      => 'SURAT_JALAN_IDM-',
-                        'is_ppn'      => false,
-                    ],
-                    self::SJ_LAYOUT_PPN => [
+                self::SJ_LAYOUT_UMUM => $isPpn
+                    ? [
                         'view'        => 'penjualan.so.pdf_surat_jalan_ppn',
                         'paper'       => 'a4',
                         'orientation' => 'portrait',
                         'prefix'      => 'SURAT_JALAN_PPN-',
                         'is_ppn'      => true,
-                    ],
-                    default => [
+                    ]
+                    : [
                         'view'        => 'penjualan.so.pdf_surat_jalan_non_ppn',
                         'paper'       => 'a4',
                         'orientation' => 'portrait',
                         'prefix'      => 'SURAT_JALAN_NON_PPN-',
                         'is_ppn'      => false,
                     ],
-                };
-            }
+                default => [
+                    'view'        => $isPpn ? 'penjualan.so.pdf_surat_jalan_ppn' : 'penjualan.so.pdf_surat_jalan_non_ppn',
+                    'paper'       => 'a4',
+                    'orientation' => 'portrait',
+                    'prefix'      => $isPpn ? 'SURAT_JALAN_PPN-' : 'SURAT_JALAN_NON_PPN-',
+                    'is_ppn'      => $isPpn,
+                ],
+            };
         }
 
         if ($override === 'ifm') {

@@ -297,6 +297,15 @@ document.addEventListener('DOMContentLoaded', function () {
                     </td>
                 </tr>
             `;
+            const emptySubmitBtn = document.getElementById('btnSubmitSj');
+            if (emptySubmitBtn) {
+                emptySubmitBtn.disabled = true;
+                emptySubmitBtn.style.background = '#e2e8f0';
+                emptySubmitBtn.style.borderColor = '#cbd5e1';
+                emptySubmitBtn.style.color = '#94a3b8';
+                emptySubmitBtn.style.cursor = 'not-allowed';
+                emptySubmitBtn.innerHTML = '<span>Stok Belum Tersedia di Gudang</span>';
+            }
             calculateTotalQty();
             syncSubmissionInputs();
             return;
@@ -785,9 +794,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 'MANUAL': 'Manual'
                             };
                             custBadge.textContent = labelMap[k] || k;
-                            custBadge.style.cssText = k === 'IFM'
-                                ? 'display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                : 'display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                            custBadge.style.cssText = 'display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                         }
 
                         if (order) {

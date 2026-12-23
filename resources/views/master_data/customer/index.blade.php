@@ -118,33 +118,34 @@
                             </div>
                         </td>
 
-                        {{-- 2. Template Dokumen (Faktur & Surat Jalan — 2 baris rapi, klik langsung pratinjau) --}}
+                        {{-- 2. Template Dokumen (Faktur & Surat Jalan — klik langsung buka modal pratinjau PDF) --}}
                         <td style="padding: 0.85rem 0.85rem; white-space: nowrap;">
+                            @php
+                                $fakturPreviewTitle = 'Pratinjau ' . $item->getEffectiveFakturLayoutLabel() . ': ' . $item->customer_nm;
+                                $sjPreviewTitle = 'Pratinjau ' . $item->getEffectiveSuratJalanLayoutLabel() . ': ' . $item->customer_nm;
+                                $isDualTaxFaktur = $item->supportsDualTaxPreview();
+                                $isDualTaxSj = $item->supportsDualTaxSjPreview();
+                                $defaultTaxMode = in_array(strtoupper(trim((string) ($item->default_ppn ?? ''))), ['PPN_11', 'PPN_12'], true) ? 'ppn' : 'non_ppn';
+                            @endphp
                             <div class="cust-doc-row">
                                 <span class="cust-doc-key">Faktur</span>
                                 <a href="{{ route('master.customer.preview-faktur', $item->customer_id) }}"
-                                   target="_blank"
+                                   onclick="event.preventDefault(); openCustomerDocPdfModal(this.href, {{ json_encode($fakturPreviewTitle) }}, {{ json_encode(['dualTax' => $isDualTaxFaktur, 'defaultTipe' => $defaultTaxMode]) }});"
                                    class="cust-doc-link"
-                                   title="Klik untuk pratinjau PDF Faktur">
+                                   title="{{ $isDualTaxFaktur ? 'Klik untuk pratinjau PDF Faktur (PM.A & PM.B)' : 'Klik untuk pratinjau PDF Faktur' }}">
                                     <span>{{ $item->getEffectiveFakturLayoutLabel() }}</span>
-                                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 </a>
-                                @if($item->hasCustomFakturLayout())
-                                    <span style="font-size: 0.62rem; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #f1f5f9; color: #475569;">Custom</span>
-                                @endif
                             </div>
                             <div class="cust-doc-row" style="margin-top: 2px;">
                                 <span class="cust-doc-key">Surat Jalan</span>
                                 <a href="{{ route('master.customer.preview-surat-jalan', $item->customer_id) }}"
-                                   target="_blank"
+                                   onclick="event.preventDefault(); openCustomerDocPdfModal(this.href, {{ json_encode($sjPreviewTitle) }}, {{ json_encode(['dualTax' => $isDualTaxSj, 'defaultTipe' => $defaultTaxMode]) }});"
                                    class="cust-doc-link"
-                                   title="Klik untuk pratinjau PDF Surat Jalan">
+                                   title="{{ $isDualTaxSj ? 'Klik untuk pratinjau PDF Surat Jalan (PM.A & PM.B)' : 'Klik untuk pratinjau PDF Surat Jalan' }}">
                                     <span>{{ $item->getEffectiveSuratJalanLayoutLabel() }}</span>
-                                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                    <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 </a>
-                                @if($item->hasCustomSuratJalanLayout())
-                                    <span style="font-size: 0.62rem; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #f1f5f9; color: #475569;">Custom</span>
-                                @endif
                             </div>
                         </td>
 
@@ -188,15 +189,13 @@
 
                                 <div id="action-menu-{{ $item->customer_id }}" class="action-dropdown-menu">
                                     <a href="{{ route('master.customer.preview-faktur', $item->customer_id) }}"
-                                       target="_blank"
-                                       onclick="closeAllActionDropdowns()"
+                                       onclick="event.preventDefault(); closeAllActionDropdowns(); openCustomerDocPdfModal(this.href, {{ json_encode($fakturPreviewTitle) }});"
                                        class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         <span>Lihat Layout Faktur (PDF)</span>
                                     </a>
                                     <a href="{{ route('master.customer.preview-surat-jalan', $item->customer_id) }}"
-                                       target="_blank"
-                                       onclick="closeAllActionDropdowns()"
+                                       onclick="event.preventDefault(); closeAllActionDropdowns(); openCustomerDocPdfModal(this.href, {{ json_encode($sjPreviewTitle) }});"
                                        class="action-dropdown-item">
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                         <span>Lihat Layout Surat Jalan (PDF)</span>
@@ -205,7 +204,7 @@
                                         <div class="action-dropdown-divider"></div>
                                         <button type="button" 
                                             class="action-dropdown-item" 
-                                            onclick="closeAllActionDropdowns(); editCustomer({{ $item->customer_id }}, {{ json_encode($item->customer_cd) }}, {{ json_encode($item->customer_nm) }}, {{ json_encode($item->kontak_no ?? '') }}, {{ json_encode($item->alamat_txt ?? '') }}, {{ json_encode($item->klasifikasi ?? 'MANUAL') }}, {{ json_encode($item->wilayah ?? '') }}, {{ json_encode($item->kode_pelanggan ?? '') }}, {{ json_encode($item->top_txt ?? '') }}, {{ json_encode($item->default_ppn ?? 'NON_PPN') }}, {{ json_encode($item->fax_no ?? '') }}, {{ json_encode($item->resolveHargaTier()) }}, {{ json_encode($item->faktur_layout_cd ?: 'AUTO') }}, {{ json_encode($item->surat_jalan_layout_cd ?: 'AUTO') }})">
+                                            onclick="closeAllActionDropdowns(); editCustomer({{ $item->customer_id }}, {{ json_encode($item->customer_cd) }}, {{ json_encode($item->customer_nm) }}, {{ json_encode($item->kontak_no ?? '') }}, {{ json_encode($item->alamat_txt ?? '') }}, {{ json_encode($item->klasifikasi ?? 'MANUAL') }}, {{ json_encode($item->wilayah ?? '') }}, {{ json_encode($item->kode_pelanggan ?? '') }}, {{ json_encode($item->top_txt ?? '') }}, {{ json_encode($item->default_ppn ?? 'NON_PPN') }}, {{ json_encode($item->fax_no ?? '') }}, {{ json_encode($item->resolveHargaTier()) }}, {{ json_encode($item->resolveEffectiveFakturLayoutCd()) }}, {{ json_encode($item->resolveEffectiveSuratJalanLayoutCd()) }}, {{ json_encode($item->resolveEffectiveFakturFormatCd()) }})">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                             <span>Edit Data Customer</span>
                                         </button>
@@ -249,6 +248,7 @@
 @include('master_data.customer.partials.modal-create')
 @include('master_data.customer.partials.modal-edit')
 @include('master_data.customer.partials.modal-delete')
+@include('master_data.customer.partials.modal-preview-dokumen')
 
 @push('scripts')
 <script>

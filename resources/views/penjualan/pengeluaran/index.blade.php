@@ -3,13 +3,15 @@
 @section('title', 'Pengeluaran Barang - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-index.css') }}?v={{ file_exists(public_path('css/gudang/po/po-index.css')) ? filemtime(public_path('css/gudang/po/po-index.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/penjualan/so/so-index.css') }}?v={{ file_exists(public_path('css/penjualan/so/so-index.css')) ? filemtime(public_path('css/penjualan/so/so-index.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/pengeluaran/pengeluaran-index.css') }}?v={{ filemtime(public_path('css/penjualan/pengeluaran/pengeluaran-index.css')) }}">
 @endpush
 
 @section('content')
 <div class="sj-index-container">
 
-    {{-- HEADER & TOMBOL AKSI UTAMA --}}
+    {{-- HEADER HALAMAN --}}
     <div class="sj-header-row">
         <div>
             <div style="font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.25rem;">Komersial &amp; Penjualan</div>
@@ -18,75 +20,80 @@
                 Monitoring fisik pengeluaran barang, alokasi batch FEFO, dan penerbitan Surat Jalan resmi.
             </p>
         </div>
-
-        <div class="sj-header-buttons">
-            <a href="{{ route('penjualan.pengeluaran.create-sample') }}" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; font-weight: 600; padding: 0.5rem 1.1rem; border-radius: 9999px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; text-decoration: none;">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>Pengeluaran Sampel</span>
-            </a>
-        </div>
     </div>
 
-    {{-- 4 KARTU METRIK OPERASIONAL --}}
-    <div class="sj-metrics-grid">
+    {{-- 4 KARTU KPI STANDAR MONOKROM OBSIDIAN SLATE (SELARAS PENJUALAN LANGSUNG & PO PENJUALAN) --}}
+    <div class="po-metrics-grid so-metrics-grid-4" style="margin-bottom: 1.5rem;">
         {{-- KARTU 1: ANTREAN PENGELUARAN (FG) --}}
-        <div class="sj-metric-card clickable {{ ($metrics['ready_orders_count'] ?? 0) > 0 ? 'queue-highlight' : '' }}" onclick="switchSjTab('antrean')" title="Klik untuk membuka Antrean Pengeluaran">
-            <div class="sj-metric-header">
-                <span class="sj-metric-title">Antrean Pengeluaran</span>
-                <div class="sj-metric-icon">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        <div class="po-metric-card" onclick="switchSjTab('antrean')" style="cursor: pointer;" title="Klik untuk membuka Antrean Pengeluaran">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    </span>
+                    <span class="po-metric-label">Antrean Pengeluaran</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="sj-metric-val">
+            <div class="po-metric-value">
                 {{ number_format($metrics['ready_orders_count'] ?? 0, 0, ',', '.') }}
-                <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">PO</span>
+                <span style="font-size: 0.9rem; font-weight: 600; color: #64748b;">PO</span>
             </div>
-            <div class="sj-metric-subtext">Menunggu pengeluaran fisik &bull; Klik buka tab</div>
+            <div class="po-metric-footer">Menunggu pengeluaran fisik &bull; Klik buka tab</div>
         </div>
 
         {{-- KARTU 2: PENGIRIMAN HARI INI --}}
-        <div class="sj-metric-card">
-            <div class="sj-metric-header">
-                <span class="sj-metric-title">Pengiriman Hari Ini</span>
-                <div class="sj-metric-icon">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </span>
+                    <span class="po-metric-label">Pengiriman Hari Ini</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="sj-metric-val">
+            <div class="po-metric-value">
                 {{ number_format($metrics['kirim_hari_ini'] ?? 0, 0, ',', '.') }}
-                <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">SJ</span>
+                <span style="font-size: 0.9rem; font-weight: 600; color: #64748b;">SJ</span>
             </div>
-            <div class="sj-metric-subtext">Truk diberangkatkan hari ini</div>
+            <div class="po-metric-footer">Truk diberangkatkan hari ini</div>
         </div>
 
         {{-- KARTU 3: FISIK KELUAR HARI INI --}}
-        <div class="sj-metric-card">
-            <div class="sj-metric-header">
-                <span class="sj-metric-title">Fisik Keluar Hari Ini</span>
-                <div class="sj-metric-icon">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                    </span>
+                    <span class="po-metric-label">Fisik Keluar Hari Ini</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="sj-metric-val">
+            <div class="po-metric-value">
                 {{ number_format($metrics['qty_hari_ini'] ?? 0, 0, ',', '.') }}
-                <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Karton</span>
+                <span style="font-size: 0.9rem; font-weight: 600; color: #64748b;">Karton</span>
             </div>
-            <div class="sj-metric-subtext">Volume produk keluar hari ini</div>
+            <div class="po-metric-footer">Volume produk keluar hari ini</div>
         </div>
 
         {{-- KARTU 4: TOTAL PENGELUARAN BULAN INI --}}
-        <div class="sj-metric-card">
-            <div class="sj-metric-header">
-                <span class="sj-metric-title">Total Keluar Bulan Ini</span>
-                <div class="sj-metric-icon">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    </span>
+                    <span class="po-metric-label">Total Keluar Bulan Ini</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="sj-metric-val">
+            <div class="po-metric-value">
                 {{ number_format($metrics['qty_bulan_ini'] ?? 0, 0, ',', '.') }}
-                <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Karton</span>
+                <span style="font-size: 0.9rem; font-weight: 600; color: #64748b;">Karton</span>
             </div>
-            <div class="sj-metric-subtext">{{ now()->locale('id')->translatedFormat('F Y') }} &bull; {{ number_format($metrics['sj_bulan_ini'] ?? 0, 0, ',', '.') }} Surat Jalan</div>
+            <div class="po-metric-footer">{{ now()->locale('id')->translatedFormat('F Y') }} &bull; {{ number_format($metrics['sj_bulan_ini'] ?? 0, 0, ',', '.') }} Surat Jalan</div>
         </div>
     </div>
 
@@ -127,15 +134,30 @@
                 </div>
             </div>
 
-            {{-- Row 2A: Search Bar untuk Tab Antrean Pengeluaran --}}
+            {{-- Row 2A: Search & Filter Bar untuk Tab Antrean Pengeluaran --}}
             <div id="sjAntreanSearchBar" class="sj-filter-bar" style="{{ $activeTab === 'antrean' ? '' : 'display: none;' }}">
-                <div class="sj-search-wrapper" style="max-width: 420px;">
+                <div class="sj-search-wrapper">
                     <span class="sj-search-icon">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </span>
                     <input type="text" id="sjAntreanSearchInput" class="sj-search-input" autocomplete="off"
                            placeholder="Cari No. PO, Customer, atau Produk...">
                 </div>
+
+                <select id="sjAntreanStockFilter" class="sj-select-control" aria-label="Filter Kesiapan Stok">
+                    <option value="">Semua Kesiapan Stok</option>
+                    <option value="READY">Siap Kirim</option>
+                    <option value="PARTIAL">Stok Sebagian</option>
+                    <option value="EMPTY">Menunggu Produksi</option>
+                </select>
+
+                <input type="date" id="sjAntreanDateFilter" class="sj-date-input"
+                       title="Filter Tanggal PO" aria-label="Filter Tanggal PO">
+
+                <button type="button" id="btnResetAntreanFilter" class="btn-sj-reset">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Reset</span>
+                </button>
             </div>
 
             {{-- Row 2B: Search & Filter Bar untuk Tab Riwayat Pengeluaran (Smart Live Search) --}}
@@ -271,9 +293,7 @@
                                                 'TOKO_MITRA'            => 'Toko / Mitra',
                                                 default                 => 'Manual',
                                             };
-                                            $katBadgeStyle = $klasifikasi === 'IFM'
-                                                ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                                : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                                            $katBadgeStyle = 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                                         @endphp
                                         <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; white-space: nowrap; {{ $katBadgeStyle }}">
                                             {{ $katLabel }}
@@ -461,15 +481,15 @@
                                     'TOKO_MITRA'            => 'Toko / Mitra',
                                     default                 => 'Manual',
                                 };
-                                $badgeStyle = $klasifikasi === 'IFM'
-                                    ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                    : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                                $badgeStyle = 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                                 $totalKarton = (float) $ro->details->sum('pesan_qty');
                                 $kirimQty = (float) $ro->details->sum('kirim_qty');
                                 $sisaKarton = max(0, $totalKarton - $kirimQty);
                                 $stockSt = $ro->stock_status ?? 'EMPTY';
                             @endphp
-                            <tr>
+                            <tr class="sj-antrean-row"
+                                data-stock-status="{{ $stockSt }}"
+                                data-so-tgl="{{ \Carbon\Carbon::parse($ro->so_tgl)->format('Y-m-d') }}">
                                 <td>
                                     <span style="font-weight: 700; color: #0f172a; font-family: monospace; font-size: 0.85rem;">
                                         {{ $ro->so_no }}
@@ -628,6 +648,30 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Empty State Hasil Filter Antrean --}}
+            <div id="sjAntreanNoMatch" style="display: none; text-align: center; padding: 2.25rem 1rem; color: #64748b; border-top: 1px solid #f1f5f9;">
+                <div style="font-weight: 600; color: #475569; margin-bottom: 0.25rem;">Tidak ada antrean yang cocok dengan filter</div>
+                <div style="font-size: 0.775rem; color: #94a3b8;">Ubah kata kunci pencarian, kesiapan stok, atau klik tombol Reset.</div>
+            </div>
+
+            {{-- Footer Pagination Standar ERP (100% Identik pagination-modern.blade.php) --}}
+            <div id="sjAntreanPaginationBar" class="pj-pagination-container" style="{{ $antreanCount > 0 ? '' : 'display: none;' }}">
+                <div class="pj-pagination-info">
+                    <span id="sjAntreanPageInfo">
+                        Menampilkan <strong>{{ $antreanCount > 0 ? 1 : 0 }}</strong> &ndash; <strong>{{ min($antreanCount, 15) }}</strong> dari <strong>{{ number_format($antreanCount, 0, ',', '.') }}</strong> antrean
+                    </span>
+                    <div class="pj-per-page-selector">
+                        <span>Baris:</span>
+                        <select id="sjAntreanPerPage" class="pj-per-page-control" aria-label="Jumlah baris per halaman">
+                            @foreach ([10, 15, 25, 50, 100] as $size)
+                                <option value="{{ $size }}" {{ $size === 15 ? 'selected' : '' }}>{{ $size }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div id="sjAntreanPageButtons" class="pj-pagination-nav"></div>
             </div>
         </div>
     </div>

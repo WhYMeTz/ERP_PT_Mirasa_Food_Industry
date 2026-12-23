@@ -54,8 +54,9 @@
             $sub = (float) ($it->subtotal_netto ?? ($it->subtotal_nominal ?? ($it->subtotal_tagihan ?? ($q * $h))));
             $subtotal += $sub;
         }
-        $diskonTotal = (float) ($faktur?->diskon_nominal ?? ($order->diskon_total ?? 0))
-            + (float) ($faktur?->potongan_nominal ?? ($order->potongan_nominal ?? 0));
+        $diskonTotal = $faktur
+            ? ((float) ($faktur->total_diskon ?? 0) + (float) ($faktur->total_potongan ?? 0))
+            : ((float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0));
         $potonganPersen = $subtotal > 0 && $diskonTotal > 0 ? round(($diskonTotal / $subtotal) * 100, 2) : 0;
         $grandTotal = (float) ($faktur?->total_tagihan ?? ($order->total_tagihan ?? max(0, $subtotal - $diskonTotal)));
     @endphp
@@ -63,7 +64,7 @@
     <style>
         @page {
             size: 9.5in 5.5in;
-            margin: 3mm 7mm 3mm 7mm;
+            margin: 3mm 7mm 2mm 7mm;
         }
         * {
             box-sizing: border-box;
@@ -93,26 +94,28 @@
             border-right: 1px solid #000;
         }
         .kop-info-td {
-            width: 65%;
+            width: 59%;
             border-right: 1px solid #000;
             padding: 3px 6px;
             vertical-align: middle;
         }
         .kop-company {
-            font-family: "Times New Roman", Times, serif;
-            font-size: 13pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: 11.5pt;
             font-weight: bold;
             font-style: italic;
-            margin-bottom: 1px;
+            letter-spacing: 0.3px;
+            margin-bottom: 2px;
         }
         .kop-addr {
-            font-family: "Courier New", Courier, monospace;
-            font-size: 7.5pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: 7.2pt;
             font-weight: bold;
-            line-height: 1.25;
+            letter-spacing: 0.15px;
+            line-height: 1.3;
         }
         .kop-meta-td {
-            width: 28%;
+            width: 34%;
             padding: 2px 5px;
             vertical-align: middle;
         }
@@ -134,22 +137,21 @@
             margin-bottom: 6px;
         }
         .doc-box-table {
-            width: 72%;
-            margin-left: 12.5%;
+            width: 100%;
             border-collapse: collapse;
             table-layout: fixed;
-            margin-top: 10px;
+            margin-top: 0;
         }
         .doc-box-table td {
             border: 1px solid #000;
             padding: 2.5px 6px;
-            font-family: "Courier New", Courier, monospace;
-            font-size: 8.5pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: 9.5pt;
             font-weight: bold;
         }
         .date-line {
-            font-family: "Times New Roman", Times, serif;
-            font-size: 8.5pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: 9.5pt;
             margin-bottom: 3px;
             padding-left: 2px;
         }
@@ -160,9 +162,9 @@
         }
         .sales-box-table td {
             border: 1px solid #000;
-            padding: 2px 5px;
-            font-size: 8pt;
-            font-family: "Times New Roman", Times, serif;
+            padding: 1.5px 5px;
+            font-size: 9pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
         }
 
         /* 3. TABEL ITEM */
@@ -177,18 +179,19 @@
             background-color: #e0ffff;
             text-align: center;
             vertical-align: middle;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
             font-weight: bold;
-            font-size: 8pt;
-            padding: 2.5px 3px;
+            font-size: 8.5pt;
+            padding: 2px 3px;
         }
         .item-table tbody tr.item-row td {
             border-left: 1px solid #000;
             border-right: 1px solid #000;
             border-top: none;
             border-bottom: none;
-            padding: 1.5px 5px;
+            padding: 0.5px 5px;
             font-size: 8pt;
-            height: 14px;
+            height: 12px;
             vertical-align: middle;
         }
         .item-table tbody tr.last-item-row td {
@@ -201,26 +204,39 @@
             border-collapse: collapse;
             table-layout: fixed;
         }
-        .pay-title-box {
+        .pay-box-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .pay-title-td {
             border-left: 1px solid #000;
             border-right: 1px solid #000;
             border-bottom: 1px solid #000;
             text-align: center;
-            font-family: "Times New Roman", Times, serif;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
             font-size: 8pt;
-            padding: 1.5px 4px;
+            padding: 1px 4px;
         }
-        .pay-lines {
+        .pay-lines-td {
+            border-left: 1px solid #000;
+            border-right: 1px solid #000;
+            border-bottom: 1px solid #000;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
             font-size: 8pt;
-            padding: 2px 2px 4px 2px;
-            line-height: 1.45;
+            padding: 1.5px 4px 2px 4px;
+            line-height: 1.3;
         }
-        .paid-box {
+        .paid-box-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 5px;
+        }
+        .paid-box-td {
             border: 1.5px solid #000;
-            padding: 2px 6px 5px 6px;
-            width: 92%;
+            padding: 2px 5px 3px 5px;
+            font-family: Arial, Helvetica, sans-serif;
             font-size: 8pt;
-            line-height: 1.6;
+            line-height: 1.4;
         }
         .summary-table {
             width: 100%;
@@ -232,6 +248,13 @@
             font-size: 8pt;
             vertical-align: middle;
         }
+        .potongan-box-td {
+            border-left: 1px solid #000;
+            border-right: 1px solid #000;
+            border-bottom: 1px solid #000;
+            padding: 1.5px 6px !important;
+            text-align: right;
+        }
         .total-box-td {
             border: 1.5px solid #000;
             font-weight: bold;
@@ -240,12 +263,13 @@
         .sig-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 2px;
+            table-layout: fixed;
+            margin-top: 1px;
         }
         .sig-table td {
             text-align: center;
-            font-family: "Times New Roman", Times, serif;
-            font-size: 8pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: 8.5pt;
             vertical-align: top;
         }
     </style>
@@ -257,19 +281,19 @@
     <tr>
         <td class="kop-logo-td" style="width: 7%;">
             @if(!empty($logoBase64))
-                <img src="{{ $logoBase64 }}" style="max-height: 44px; width: auto;" alt="Logo PT Mirasa">
+                <img src="{{ $logoBase64 }}" style="max-height: 40px; width: auto;" alt="Logo PT Mirasa">
             @elseif(file_exists(public_path('images/logo.png')))
-                <img src="{{ public_path('images/logo.png') }}" style="max-height: 44px; width: auto;" alt="Logo PT Mirasa">
+                <img src="{{ public_path('images/logo.png') }}" style="max-height: 40px; width: auto;" alt="Logo PT Mirasa">
             @endif
         </td>
-        <td class="kop-info-td" style="width: 65%;">
+        <td class="kop-info-td" style="width: 59%;">
             <div class="kop-company">PT. MIRASA FOOD INDUSTRY</div>
             <div class="kop-addr">
                 Jl.Munggur No.2 Kalangan Ambartawang Mungkid Magelang<br>
                 Telp. 0293-3280554, 3280556 Fax. 0293-782614
             </div>
         </td>
-        <td class="kop-meta-td">
+        <td class="kop-meta-td" style="width: 34%;">
             <table class="kop-meta-inner">
                 <tr>
                     <td style="width: 38%;">No. Doc</td>
@@ -295,51 +319,59 @@
 {{-- 2. NOMOR FAKTUR / PO & INFO SALESMAN --}}
 <table class="header-info-table">
     <colgroup>
-        <col style="width: 72%;">
-        <col style="width: 28%;">
+        <col style="width: 7%;">
+        <col style="width: 49.67%;">
+        <col style="width: 9.33%;">
+        <col style="width: 34%;">
     </colgroup>
     <tr>
-        <td style="width: 72%; vertical-align: top; padding: 0;">
+        <td style="width: 7%; padding: 0;">&nbsp;</td>
+        <td style="width: 49.67%; vertical-align: top; padding: 0;">
+            <div class="date-line">&nbsp;</div>
             <table class="doc-box-table">
                 <colgroup>
-                    <col style="width: 44%;">
-                    <col style="width: 56%;">
+                    <col style="width: 39%;">
+                    <col style="width: 23.4%;">
+                    <col style="width: 37.6%;">
                 </colgroup>
                 <tr>
-                    <td style="width: 44%; border-right: none;">NOMOR FAKTUR &nbsp;&nbsp;:</td>
-                    <td style="width: 56%; text-align: center;">{{ $fakturNo }}</td>
+                    <td style="width: 39%; border-right: none; padding-right: 0;">NOMOR FAKTUR</td>
+                    <td style="width: 23.4%; border-left: none; padding-left: 0; text-align: left;">:</td>
+                    <td style="width: 37.6%; text-align: center;">{{ $fakturNo }}</td>
                 </tr>
                 <tr>
-                    <td style="width: 44%; border-right: none;">NOMOR PO &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:</td>
-                    <td style="width: 56%; text-align: center;">{{ $poNo }}</td>
+                    <td style="width: 39%; border-right: none; padding-right: 0;">NOMOR PO</td>
+                    <td style="width: 23.4%; border-left: none; padding-left: 0; text-align: left;">:</td>
+                    <td style="width: 37.6%; text-align: center;">{{ $poNo }}</td>
                 </tr>
             </table>
         </td>
-        <td style="width: 28%; vertical-align: top; padding: 0;">
+        <td style="width: 9.33%; padding: 0;">&nbsp;</td>
+        <td style="width: 34%; vertical-align: top; padding: 0;">
             <div class="date-line">
                 <table style="width: 100%; border-collapse: collapse;">
                     <tr>
-                        <td style="width: 36%; padding: 0; text-align: left;">Magelang,</td>
-                        <td style="width: 64%; padding: 0; text-align: center; font-family: 'Courier New', Courier, monospace; font-weight: bold;">{{ $tanggalFormat }}</td>
+                        <td style="width: 38.24%; padding: 0; text-align: left;">Magelang,</td>
+                        <td style="width: 61.76%; padding: 0; text-align: center; font-weight: bold;">{{ $tanggalFormat }}</td>
                     </tr>
                 </table>
             </div>
             <table class="sales-box-table">
                 <colgroup>
-                    <col style="width: 36%;">
-                    <col style="width: 64%;">
+                    <col style="width: 38.24%;">
+                    <col style="width: 61.76%;">
                 </colgroup>
                 <tr>
-                    <td style="width: 36%;">RUTE</td>
-                    <td style="width: 64%; text-align: center;">{{ $rute }}</td>
+                    <td style="width: 38.24%;">RUTE</td>
+                    <td style="width: 61.76%; text-align: center;">{{ $rute }}</td>
                 </tr>
                 <tr>
-                    <td style="width: 36%;">SALESMAN</td>
-                    <td style="width: 64%; text-align: center;">{{ $salesman }}</td>
+                    <td style="width: 38.24%;">SALESMAN</td>
+                    <td style="width: 61.76%; text-align: center;">{{ $salesman }}</td>
                 </tr>
                 <tr>
-                    <td style="width: 36%;">SOPIR</td>
-                    <td style="width: 64%; text-align: center;">{{ $sopir }}</td>
+                    <td style="width: 38.24%;">SOPIR</td>
+                    <td style="width: 61.76%; text-align: center;">{{ $sopir }}</td>
                 </tr>
             </table>
         </td>
@@ -349,25 +381,25 @@
 {{-- 3. TABEL RINCIAN BARANG --}}
 <table class="item-table">
     <colgroup>
-        <col style="width: 5.5%;">
-        <col style="width: 35.5%;">
-        <col style="width: 8%;">
         <col style="width: 7%;">
-        <col style="width: 10%;">
+        <col style="width: 31%;">
+        <col style="width: 9.33%;">
+        <col style="width: 9.33%;">
+        <col style="width: 9.34%;">
         <col style="width: 13%;">
         <col style="width: 21%;">
     </colgroup>
     <thead>
         <tr>
-            <th rowspan="2" style="width: 5.5%;">No.</th>
-            <th rowspan="2" style="width: 35.5%;">NAMA BARANG</th>
-            <th colspan="3" style="width: 25%;">BANYAKNYA</th>
+            <th rowspan="2" style="width: 7%;">No.</th>
+            <th rowspan="2" style="width: 31%;">NAMA BARANG</th>
+            <th colspan="3" style="width: 28%;">BANYAKNYA</th>
             <th rowspan="2" style="width: 13%;">HARGA</th>
             <th rowspan="2" style="width: 21%;">JUMLAH ( Rp )</th>
         </tr>
         <tr>
-            <th colspan="2" style="width: 15%;">JUMLAH</th>
-            <th style="width: 10%;">BKS</th>
+            <th colspan="2" style="width: 18.66%;">JUMLAH</th>
+            <th style="width: 9.34%;">BKS</th>
         </tr>
     </thead>
     <tbody>
@@ -411,13 +443,13 @@
                 }
             @endphp
             <tr class="item-row {{ $isLast ? 'last-item-row' : '' }}">
-                <td style="text-align: center;">{{ $i + 1 }}</td>
-                <td style="font-family: 'Times New Roman', Times, serif;">{{ $barangNm }}</td>
-                <td style="text-align: center; font-weight: bold;">{{ $kartonFormatted }}</td>
-                <td style="text-align: center;">&nbsp;</td>
-                <td style="text-align: center; font-weight: bold;">{{ $bksFormatted }}</td>
-                <td style="text-align: center; font-weight: bold;">{{ $hargaFormatted }}</td>
-                <td style="text-align: right; font-weight: bold;">{{ $lineTotalFormatted }}</td>
+                <td style="width: 7%; text-align: center;">{{ $i + 1 }}</td>
+                <td style="width: 31%; font-family: 'Times New Roman', Times, serif;">{{ $barangNm }}</td>
+                <td style="width: 9.33%; text-align: center; font-weight: bold;">{{ $kartonFormatted }}</td>
+                <td style="width: 9.33%; text-align: center;">&nbsp;</td>
+                <td style="width: 9.34%; text-align: center; font-weight: bold;">{{ $bksFormatted }}</td>
+                <td style="width: 13%; text-align: center; font-weight: bold;">{{ $hargaFormatted }}</td>
+                <td style="width: 21%; text-align: right; font-weight: bold;">{{ $lineTotalFormatted }}</td>
             </tr>
         @endfor
     </tbody>
@@ -426,44 +458,65 @@
 {{-- 4. FOOTER PEMBAYARAN, POTONGAN, TOTAL & TANDA TANGAN --}}
 <table class="footer-grid">
     <colgroup>
-        <col style="width: 41%;">
-        <col style="width: 59%;">
+        <col style="width: 38%;">
+        <col style="width: 62%;">
     </colgroup>
     <tr>
-        <td style="vertical-align: top; padding: 0;">
-            <div class="pay-title-box">Sistem Pembayaran</div>
-            <div class="pay-lines">
-                Cash :<br>
-                BG &nbsp;&nbsp;&nbsp;:
-            </div>
-            <div class="paid-box">
-                Jmh. Dibayar :<br>
-                <span style="padding-left: 42px;">Rp.</span>
-            </div>
+        <td style="width: 38%; vertical-align: top; padding: 0;">
+            <table class="pay-box-table">
+                <tr>
+                    <td class="pay-title-td">Sistem Pembayaran</td>
+                </tr>
+                <tr>
+                    <td class="pay-lines-td">
+                        <table style="border-collapse: collapse;">
+                            <tr>
+                                <td style="padding: 0 4px 1px 0; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif; font-size: 8pt;">Cash</td>
+                                <td style="padding: 0 0 1px 0; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif; font-size: 8pt;">:</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 0 4px 0 0; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif; font-size: 8pt;">BG</td>
+                                <td style="padding: 0; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif; font-size: 8pt;">:</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+            <table class="paid-box-table">
+                <tr>
+                    <td class="paid-box-td">
+                        Jmh. Dibayar &nbsp;:<br>
+                        <span style="display: inline-block; padding-left: 56px; padding-top: 3px; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif;">Rp.</span>
+                    </td>
+                </tr>
+            </table>
         </td>
-        <td style="vertical-align: top; padding: 0;">
+        <td style="width: 62%; vertical-align: top; padding: 0;">
             <table class="summary-table">
                 <colgroup>
-                    <col style="width: 42%;">
-                    <col style="width: 22%;">
-                    <col style="width: 36%;">
+                    <col style="width: 15.05%;">
+                    <col style="width: 30.11%;">
+                    <col style="width: 20.97%;">
+                    <col style="width: 33.87%;">
                 </colgroup>
                 <tr>
-                    <td style="padding-left: 38px; font-weight: bold;">Potongan retur</td>
-                    <td style="text-align: center; font-weight: bold;">
+                    <td style="width: 15.05%;">&nbsp;</td>
+                    <td style="width: 30.11%; padding-left: 2px; font-weight: bold; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif;">Potongan retur</td>
+                    <td style="width: 20.97%; text-align: right; padding-right: 5px; font-weight: bold;">
                         {{ $potonganPersen > 0 ? ($potonganPersen == floor($potonganPersen) ? number_format($potonganPersen, 0) : $potonganPersen) . '%' : '' }}
                     </td>
-                    <td style="text-align: right;">
+                    <td style="width: 33.87%;" class="potongan-box-td">
                         {{ $diskonTotal > 0 ? number_format($diskonTotal, 0, ',', '.') : '-' }}
                     </td>
                 </tr>
                 <tr>
-                    <td style="padding-left: 38px; font-weight: bold;">TOTAL</td>
-                    <td>&nbsp;</td>
-                    <td class="total-box-td">
+                    <td style="width: 15.05%;">&nbsp;</td>
+                    <td style="width: 30.11%; padding-left: 2px; font-weight: bold; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif;">TOTAL</td>
+                    <td style="width: 20.97%;">&nbsp;</td>
+                    <td style="width: 33.87%;" class="total-box-td">
                         <table style="width: 100%; border-collapse: collapse;">
                             <tr>
-                                <td style="padding: 0; text-align: left; font-weight: bold;">Rp</td>
+                                <td style="padding: 0; text-align: left; font-weight: bold; font-family: 'Bookman Old Style', 'DejaVu Serif', Georgia, serif;">Rp</td>
                                 <td style="padding: 0; text-align: right; font-weight: bold;">{{ number_format($grandTotal, 0, ',', '.') }}</td>
                             </tr>
                         </table>
@@ -473,15 +526,19 @@
 
             <table class="sig-table">
                 <colgroup>
-                    <col style="width: 58%;">
-                    <col style="width: 42%;">
+                    <col style="width: 15.05%;">
+                    <col style="width: 30.11%;">
+                    <col style="width: 20.97%;">
+                    <col style="width: 33.87%;">
                 </colgroup>
                 <tr>
-                    <td>
+                    <td style="width: 15.05%;">&nbsp;</td>
+                    <td style="width: 30.11%;">
                         Diterima,<br><br><br>
                         ( &nbsp;.................&nbsp; )
                     </td>
-                    <td>
+                    <td style="width: 20.97%;">&nbsp;</td>
+                    <td style="width: 33.87%;">
                         Hormat kami,<br><br><br>
                         ( &nbsp;.................&nbsp; )
                     </td>

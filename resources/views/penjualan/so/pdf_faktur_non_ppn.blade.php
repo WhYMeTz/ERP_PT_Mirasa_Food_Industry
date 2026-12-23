@@ -10,405 +10,592 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Faktur Penjualan (Non-PPN) - {{ $order->faktur_no ?: $order->so_no }}</title>
+    @php
+        $faktur = $faktur ?? null;
+        $order = $order ?? $faktur;
+
+        // Gabungkan baris barang yang sama & harga sama (beda batch gudang tampil 1 baris)
+        $rawItems = isset($faktur) && $faktur->details && $faktur->details->isNotEmpty()
+            ? $faktur->details
+            : ($order->details ?? collect());
+
+        $mergedItems = [];
+        foreach ($rawItems as $rawDtl) {
+            $gKey = ($rawDtl->barang_id ?? ($rawDtl->barang_nm ?? '')) . '::' . (string) ((float) ($rawDtl->harga_satuan ?? 0));
+            $q = (float) ($rawDtl->qty ?? ($rawDtl->pesan_qty ?? 0));
+            $h = (float) ($rawDtl->harga_satuan ?? 0);
+            $sub = (float) ($rawDtl->subtotal ?? ($rawDtl->subtotal_netto ?? ($q * $h)));
+            if (isset($mergedItems[$gKey])) {
+                $mergedItems[$gKey]->qty = (float) $mergedItems[$gKey]->qty + $q;
+                $mergedItems[$gKey]->pesan_qty = (float) $mergedItems[$gKey]->pesan_qty + $q;
+                $mergedItems[$gKey]->subtotal = (float) $mergedItems[$gKey]->subtotal + $sub;
+                $mergedItems[$gKey]->subtotal_netto = (float) $mergedItems[$gKey]->subtotal_netto + $sub;
+            } else {
+                $clone = clone $rawDtl;
+                $clone->qty = $q;
+                $clone->pesan_qty = $q;
+                $clone->subtotal = $sub;
+                $clone->subtotal_netto = $sub;
+                $mergedItems[$gKey] = $clone;
+            }
+        }
+        $items = collect(array_values($mergedItems));
+
+        $fakturNo = preg_replace('/-\d+$/', '', $faktur?->faktur_no ?? ($order->faktur_no ?: '-'));
+        $poNo = $order->customer_po_no ?: ($order->so_no ?: '-');
+
+        $fakturTgl = $faktur?->faktur_tgl
+            ? \Carbon\Carbon::parse($faktur->faktur_tgl)
+            : ($order->so_tgl ? \Carbon\Carbon::parse($order->so_tgl) : now());
+        $tanggalFormat = $fakturTgl->format('j-M-Y');
+
+        $cust = $faktur?->customer ?? ($order->customer ?? null);
+        $isWalkInDirectSale = strtoupper(trim((string) ($cust?->customer_cd ?? ''))) === 'CUST-UMUM'
+            && !empty(trim((string) ($order->supir_nm ?? '')));
+        $customerNm = strtoupper($isWalkInDirectSale ? trim((string) $order->supir_nm) : ($cust?->customer_nm ?: 'PELANGGAN UMUM'));
+        $kotaWilayah = strtoupper($cust?->wilayah ?: ($cust?->kota ?: ($cust?->alamat_txt ? explode("\n", $cust->alamat_txt)[0] : '-')));
+        $sjObj = $faktur?->pengeluaran ?? ($order->pengeluaran?->where('status_cd', '!=', 'BATAL')->first() ?? null);
+        $sopir = $isWalkInDirectSale ? '' : strtoupper(trim(($order->supir_nm ?? null) ?: ($sjObj?->supir_nm ?? '')));
+
+        // Rekapitulasi Non-PPN (tanpa baris DPP & PPN)
+        $subtotal = 0;
+        foreach ($items as $it) {
+            $q = (float) ($it->qty ?? ($it->kirim_qty ?? ($it->pesan_qty ?? 0)));
+            $h = (float) ($it->harga_satuan ?? 0);
+            $subtotal += (float) ($it->subtotal_netto ?? ($it->subtotal_nominal ?? ($it->subtotal_tagihan ?? ($q * $h))));
+        }
+        $diskon = $faktur
+            ? ((float) ($faktur->total_diskon ?? 0) + (float) ($faktur->total_potongan ?? 0))
+            : ((float) ($order->diskon_total ?? 0) + (float) ($order->potongan_nominal ?? 0));
+        $grandTotal = (float) ($faktur?->total_tagihan ?? ($order->total_tagihan ?? max(0, $subtotal - $diskon)));
+
+        // Pengaturan mode otomatis (prioritas kenyamanan baca):
+        // - <= 4 item: layout lega persis Excel
+        // - 5..7 item: jarak vertikal sedikit dirapikan (font tetap lega & jelas) agar muat 1 halaman
+        // - > 7 item: pecah otomatis 7 item/halaman dengan kop & header berulang
+        $itemsPerPage = 7;
+        $isCompact = $items->count() > 4;
+        $pages = $items->isEmpty() ? collect([collect()]) : $items->chunk($itemsPerPage)->values();
+        $totalPages = $pages->count();
+
+        $totalIkat = 0;
+        $totalPack = 0;
+        $totalKarton = 0;
+        $totalBall = 0;
+        $globalRowIdx = 0;
+    @endphp
+    <title>FAKTUR PENJUALAN NON-PPN - {{ $fakturNo }}</title>
     <style>
         @page {
-            size: a4 portrait;
-            margin: 8mm 10mm 10mm 10mm;
+            size: 9.5in 5.5in;
+            margin: {{ $isCompact ? '2mm 6.5mm 2mm 6.5mm' : '3mm 7mm 3mm 7mm' }};
+        }
+        * {
+            box-sizing: border-box;
         }
         body {
-            font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 8pt;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: {{ $isCompact ? '8pt' : '8.5pt' }};
             color: #000000;
-            line-height: 1.25;
+            line-height: {{ $isCompact ? '1.18' : '1.25' }};
             margin: 0;
             padding: 0;
         }
+        .page-break {
+            page-break-after: always;
+        }
 
-        /* Kop Surat Perusahaan */
-        .kop-table {
+        table.master-grid {
             width: 100%;
-            border-bottom: 2px solid #000000;
-            padding-bottom: 4px;
-            margin-bottom: 6px;
             border-collapse: collapse;
+            table-layout: fixed;
         }
-        .kop-logo {
-            width: 52px;
-            vertical-align: middle;
+
+        /* 1. KOP SURAT */
+        .kop-logo-td {
+            border: 1px solid #000;
             text-align: center;
+            vertical-align: middle;
+            padding: {{ $isCompact ? '1px' : '2px' }};
         }
-        .kop-text {
-            padding-left: 8px;
+        .kop-info-td {
+            border: 1px solid #000;
+            padding: {{ $isCompact ? '2px 5px' : '3px 6px' }};
             vertical-align: middle;
         }
         .kop-company {
-            font-size: 11pt;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: {{ $isCompact ? '10.5pt' : '11.5pt' }};
             font-weight: bold;
-            color: #000000;
-            letter-spacing: 0.5px;
             font-style: italic;
+            letter-spacing: 0.3px;
+            margin-bottom: 1px;
         }
         .kop-sub {
-            font-size: 7.5pt;
-            color: #000000;
-            margin-top: 1px;
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: {{ $isCompact ? '6.9pt' : '7.4pt' }};
+            font-weight: bold;
+            line-height: {{ $isCompact ? '1.2' : '1.3' }};
         }
-        .doc-control-box {
-            width: 170px;
-            border: 1px solid #000000;
-            border-collapse: collapse;
-            font-size: 7pt;
-        }
-        .doc-control-box td {
-            padding: 1px 4px;
-            border: 1px solid #000000;
+        .kop-meta-td {
+            border: 1px solid #000;
+            padding: {{ $isCompact ? '1px 0' : '2px 0' }};
+            vertical-align: middle;
+            font-size: {{ $isCompact ? '6.8pt' : '7.2pt' }};
         }
 
-        /* Meta Header Table */
-        .meta-header-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 6px;
+        /* 2. TANGGAL (TANPA TEKS JUDUL DI KIRI SESUAI EXCEL PM.B) */
+        .date-magelang {
+            font-family: "Bookman Old Style", "DejaVu Serif", Georgia, serif;
+            font-size: {{ $isCompact ? '9pt' : '10pt' }};
+            vertical-align: bottom;
+            padding: {{ $isCompact ? '1px 0 0 2px' : '2px 0 0 2px' }};
+            white-space: nowrap;
         }
-        .meta-header-table td {
-            vertical-align: top;
+        .date-val {
+            font-size: {{ $isCompact ? '9pt' : '10pt' }};
+            font-weight: bold;
+            text-align: right;
+            vertical-align: bottom;
+            padding: {{ $isCompact ? '1px 4px 0 0' : '2px 4px 0 0' }};
+            white-space: nowrap;
         }
 
-        .title-faktur {
-            font-size: 13pt;
+        /* 3. NOMOR FAKTUR / PO & KEPADA YTH */
+        .faktur-po-label {
+            font-family: Arial, Helvetica, sans-serif;
+            font-weight: bold;
+            font-size: {{ $isCompact ? '8pt' : '8.8pt' }};
+            white-space: nowrap;
+            vertical-align: middle;
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
+        }
+        .faktur-po-box {
+            border: 1.5px solid #000;
             font-weight: bold;
             text-align: center;
-            letter-spacing: 1px;
-            margin: 2px 0 4px 0;
-            text-decoration: underline;
+            vertical-align: middle;
+            font-size: {{ $isCompact ? '8pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
         }
-
-        .faktur-no-box {
-            border: 1.5px solid #000000;
-            border-collapse: collapse;
-            width: 95%;
-            font-size: 8pt;
-        }
-        .faktur-no-box td {
-            padding: 3px 6px;
-            border: 1px solid #000000;
-        }
-
-        .customer-box {
-            border: 1.5px solid #000000;
-            padding: 4px 6px;
-            font-size: 7.5pt;
-            min-height: 54px;
-        }
-
-        /* Items Data Table (Format Non-PPN Mirasa) */
-        table.data-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 3px;
-            margin-bottom: 6px;
-        }
-        table.data-table th {
-            background-color: #ffffff;
-            color: #000000;
+        .cust-box-top {
+            border-top: 1.5px solid #000;
+            border-left: 1.5px solid #000;
+            border-right: 1.5px solid #000;
             font-weight: bold;
-            text-align: center;
-            padding: 4px 3px;
-            font-size: 7.5pt;
-            border: 1.5px solid #000000;
+            font-size: {{ $isCompact ? '7.8pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '1px 5px 0 5px' : '2px 5px 1px 5px' }};
+        }
+        .cust-box-name {
+            border-left: 1.5px solid #000;
+            border-right: 1.5px solid #000;
+            font-weight: bold;
+            color: #0000cc;
+            font-size: {{ $isCompact ? '8.2pt' : '9.2pt' }};
+            padding: {{ $isCompact ? '0 5px' : '1px 5px' }};
             text-transform: uppercase;
         }
-        table.data-table td {
-            padding: 3px 4px;
-            border: 1px solid #000000;
-            vertical-align: middle;
-            font-size: 7.5pt;
+        .cust-box-city {
+            border-left: 1.5px solid #000;
+            border-right: 1.5px solid #000;
+            font-size: {{ $isCompact ? '7.8pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '0 5px 1px 5px' : '1px 5px 2px 5px' }};
+            text-transform: uppercase;
         }
-
-        /* Bottom Section: Payment & Commercial Calculations */
-        .bottom-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 4px;
-        }
-        .bottom-table td {
-            vertical-align: top;
-        }
-
-        .payment-info-box {
-            border: 1px solid #000000;
-            padding: 4px 6px;
-            font-size: 7pt;
-            background: #ffffff;
-            margin-top: 4px;
-            line-height: 1.35;
-        }
-
-        .calc-table {
-            width: 100%;
-            border-collapse: collapse;
-            border: 1.5px solid #000000;
-            font-size: 8pt;
-        }
-        .calc-table td {
-            padding: 3px 6px;
-            border: 1px solid #000000;
-        }
-        .calc-table .label-col {
+        .sopir-box-lbl {
+            border: 1.5px solid #000;
             font-weight: bold;
-            width: 48%;
-            background: #ffffff;
+            font-size: {{ $isCompact ? '7.8pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '1px 5px' : '2px 5px' }};
+            text-transform: uppercase;
         }
-        .calc-table .val-col {
-            text-align: right;
+        .sopir-box-val {
+            border-top: 1.5px solid #000;
+            border-bottom: 1.5px solid #000;
+            border-right: 1.5px solid #000;
             font-weight: bold;
-            font-family: monospace;
-            font-size: 8.5pt;
-        }
-        .calc-table .grand-total-row td {
-            background: #ffffff;
-            font-size: 9pt;
-            font-weight: bold;
-            border-top: 1.5px solid #000000;
-        }
-
-        /* Tanda Tangan */
-        .ttd-box {
+            font-size: {{ $isCompact ? '7.8pt' : '8.8pt' }};
             text-align: center;
-            margin-top: 6px;
-            font-size: 7.5pt;
+            padding: {{ $isCompact ? '1px 5px' : '2px 5px' }};
+            text-transform: uppercase;
         }
-        .ttd-space {
-            height: 42px;
+
+        /* 4. TABEL BARANG */
+        .tbl-header-cell {
+            background-color: #e0ffff;
+            border: 1px solid #000;
+            font-weight: bold;
+            text-align: center;
+            vertical-align: middle;
+            font-size: {{ $isCompact ? '8pt' : '8.5pt' }};
+            padding: {{ $isCompact ? '2px 2px' : '2.5px 3px' }};
+        }
+        .tbl-data-cell {
+            border: 1px solid #000;
+            padding: {{ $isCompact ? '1.5px 4px' : '2px 5px' }};
+            font-size: {{ $isCompact ? '8pt' : '8.5pt' }};
+            vertical-align: middle;
+            height: {{ $isCompact ? '15px' : '18px' }};
+        }
+        .tbl-data-center {
+            text-align: center;
+        }
+        .tbl-data-right {
+            text-align: right;
+        }
+        .tbl-qty-total {
+            border: 1px solid #000;
+            font-weight: bold;
+            text-align: center;
+            font-size: {{ $isCompact ? '8.2pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '1.5px 3px' : '2px 4px' }};
+            height: {{ $isCompact ? '15px' : '18px' }};
+        }
+
+        /* 5. SISTEM PEMBAYARAN & SUMMARY */
+        .pay-header {
+            border: 1px solid #000;
+            font-weight: bold;
+            text-align: center;
+            font-size: {{ $isCompact ? '7.8pt' : '8.5pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
+        }
+        .pay-label {
+            border: 1px solid #000;
+            font-weight: bold;
+            font-size: {{ $isCompact ? '7.8pt' : '8.5pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
+        }
+        .pay-blank {
+            border: 1px solid #000;
+            padding: {{ $isCompact ? '1px 4px' : '2px 4px' }};
+        }
+        .sum-label {
+            border: 1px solid #000;
+            font-weight: bold;
+            font-size: {{ $isCompact ? '7.8pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 5px' }};
+        }
+        .sum-val {
+            border: 1px solid #000;
+            font-weight: bold;
+            font-size: {{ $isCompact ? '7.8pt' : '8.8pt' }};
+            padding: {{ $isCompact ? '1px 4px' : '2px 5px' }};
+            text-align: right;
+        }
+
+        /* 6. NB & TANDA TANGAN */
+        .nb-box {
+            border: 1px solid #000;
+            padding: {{ $isCompact ? '3px 6px' : '5px 8px' }};
+        }
+        .nb-title {
+            font-weight: bold;
+            text-decoration: underline;
+            font-size: {{ $isCompact ? '7.4pt' : '8.2pt' }};
+            white-space: nowrap;
+            vertical-align: middle;
+            padding-right: 10px;
+        }
+        .nb-text {
+            font-weight: bold;
+            font-style: italic;
+            font-size: {{ $isCompact ? '7.4pt' : '8.2pt' }};
+            line-height: {{ $isCompact ? '1.25' : '1.4' }};
+            vertical-align: middle;
+        }
+        .sig-title {
+            font-size: {{ $isCompact ? '8pt' : '8.8pt' }};
+            text-align: center;
+            vertical-align: bottom;
+            padding-bottom: 1px;
+        }
+        .sig-line {
+            font-size: {{ $isCompact ? '8pt' : '8.8pt' }};
+            text-align: center;
+            vertical-align: bottom;
+            padding-bottom: 2px;
         }
     </style>
 </head>
 <body>
-    {{-- Kop Surat Perusahaan (ISO Non-PPN Mirasa) --}}
-    <table class="kop-table">
-        <tr>
+
+@foreach($pages as $pageIdx => $pageItems)
+    @php
+        $pageNo = $pageIdx + 1;
+        $isLastPage = ($pageNo === $totalPages);
+        $pageValues = $pageItems->values();
+        $minRowsOnPage = ($totalPages === 1) ? 3 : $pageValues->count();
+        $rowsToRender = max($minRowsOnPage, $pageValues->count());
+    @endphp
+<div class="{{ !$isLastPage ? 'page-break' : '' }}">
+<table class="master-grid">
+    <colgroup>
+        <col style="width: 7.0%;">
+        <col style="width: 25.5%;">
+        <col style="width: 10.0%;">
+        <col style="width: 8.0%;">
+        <col style="width: 10.0%;">
+        <col style="width: 9.5%;">
+        <col style="width: 14.0%;">
+        <col style="width: 16.0%;">
+    </colgroup>
+
+    <tr style="height: 0; line-height: 0;">
+        <th style="width: 7.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 25.5%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 10.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 8.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 10.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 9.5%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 14.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+        <th style="width: 16.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+    </tr>
+
+    {{-- 1. KOP SURAT --}}
+    <tr>
+        <td class="kop-logo-td">
             @if(!empty($logoBase64))
-                <td class="kop-logo">
-                    <img src="{{ $logoBase64 }}" alt="Logo PT Mirasa" style="width: 44px; height: 44px;">
-                </td>
+                <img src="{{ $logoBase64 }}" style="max-height: {{ $isCompact ? '36px' : '44px' }}; width: auto;" alt="Logo PT Mirasa">
+            @elseif(file_exists(public_path('images/logo.png')))
+                <img src="{{ public_path('images/logo.png') }}" style="max-height: {{ $isCompact ? '36px' : '44px' }}; width: auto;" alt="Logo PT Mirasa">
             @endif
-            <td class="kop-text">
-                <div class="kop-company">PT. MIRASA FOOD INDUSTRY</div>
-                <div class="kop-sub">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang.</div>
-                <div class="kop-sub">Telp. 0293-3288554, 3288556 Fax. 0293-782614</div>
-            </td>
-            <td style="width: 175px; text-align: right; vertical-align: top;">
-                {{-- Box Kendali Mutu ISO NON-PPN Faktur: MFI/OMS/7.0.2.0.3 --}}
-                <table class="doc-control-box" align="right">
+        </td>
+        <td colspan="5" class="kop-info-td">
+            <div class="kop-company">PT. MIRASA FOOD INDUSTRY</div>
+            <div class="kop-sub">JL. Munggur No. 2, Ambartawang, Mungkid, Magelang.</div>
+            <div class="kop-sub">Telp. 0293-3280554, 3280556 Fax. 0293-782614</div>
+        </td>
+        <td colspan="2" class="kop-meta-td">
+            <table style="width: 100%; border-collapse: collapse; font-size: {{ $isCompact ? '6.8pt' : '7.2pt' }};">
+                <tr>
+                    <td style="width: 46.7%; padding: 0.5px 0 0.5px 6px;">No. Doc</td>
+                    <td style="padding: 0.5px 4px 0.5px 0;">: MFI/QMS/F.8.2.0.3</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.5px 0 0.5px 6px;">No. Rev</td>
+                    <td style="padding: 0.5px 4px 0.5px 0;">: 0</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.5px 0 0.5px 6px;">Tgl. Terbit</td>
+                    <td style="padding: 0.5px 4px 0.5px 0;">: 01-07-2022</td>
+                </tr>
+                <tr>
+                    <td style="padding: 0.5px 0 0.5px 6px;">Halaman</td>
+                    <td style="padding: 0.5px 4px 0.5px 0;">: {{ $totalPages > 1 ? "{$pageNo} / {$totalPages}" : '1' }}</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+
+    {{-- 2. BARIS TANGGAL (KOLOM KIRI KOSONG, TANPA JUDUL FAKTUR PENJUALAN) --}}
+    <tr>
+        <td colspan="6" style="border: none; height: {{ $isCompact ? '13px' : '22px' }};">&nbsp;</td>
+        <td class="date-magelang">Magelang,</td>
+        <td class="date-val">{{ $tanggalFormat }}</td>
+    </tr>
+
+    <tr style="height: {{ $isCompact ? '3px' : '8px' }}; line-height: {{ $isCompact ? '3px' : '8px' }};"><td colspan="8" style="border: none; font-size: 1pt; padding: 0;">&nbsp;</td></tr>
+
+    {{-- 3. METADATA: NOMOR FAKTUR / PO (KIRI) & KEPADA YTH / SOPIR (KANAN) --}}
+    <tr>
+        <td colspan="6" rowspan="4" style="border: none; vertical-align: middle; padding: 0;">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <colgroup>
+                    <col style="width: 10.0%;">
+                    <col style="width: 36.43%;">
+                    <col style="width: 40.0%;">
+                    <col style="width: 13.57%;">
+                </colgroup>
+                <tr style="height: 0; line-height: 0;">
+                    <th style="width: 10.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+                    <th style="width: 36.43%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+                    <th style="width: 40.0%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+                    <th style="width: 13.57%; height: 0; padding: 0; border: none; font-size: 0; line-height: 0;"></th>
+                </tr>
+                <tr>
+                    <td style="border: none;">&nbsp;</td>
+                    <td class="faktur-po-label">NOMOR FAKTUR</td>
+                    <td class="faktur-po-box">{{ $fakturNo }}</td>
+                    <td style="border: none;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td style="border: none;">&nbsp;</td>
+                    <td class="faktur-po-label">NOMOR PO</td>
+                    <td class="faktur-po-box">{{ $poNo }}</td>
+                    <td style="border: none;">&nbsp;</td>
+                </tr>
+            </table>
+        </td>
+        <td colspan="2" class="cust-box-top">Kepada Yth.</td>
+    </tr>
+    <tr>
+        <td colspan="2" class="cust-box-name">{{ $customerNm }}</td>
+    </tr>
+    <tr>
+        <td colspan="2" class="cust-box-city">{{ $kotaWilayah }}</td>
+    </tr>
+    <tr>
+        <td class="sopir-box-lbl">SOPIR</td>
+        <td class="sopir-box-val">{{ $sopir }}</td>
+    </tr>
+
+    <tr style="height: {{ $isCompact ? '5px' : '16px' }}; line-height: {{ $isCompact ? '5px' : '16px' }};"><td colspan="8" style="border: none; font-size: 1pt; padding: 0;">&nbsp;</td></tr>
+
+    {{-- 4. HEADER TABEL BARANG --}}
+    <tr>
+        <th rowspan="2" class="tbl-header-cell">No.</th>
+        <th rowspan="2" class="tbl-header-cell">NAMA BARANG</th>
+        <th colspan="4" class="tbl-header-cell">BANYAKNYA</th>
+        <th rowspan="2" class="tbl-header-cell">HARGA</th>
+        <th rowspan="2" class="tbl-header-cell">JUMLAH<br>( Rp )</th>
+    </tr>
+    <tr>
+        <th class="tbl-header-cell">IKAT</th>
+        <th class="tbl-header-cell">PACK</th>
+        <th class="tbl-header-cell">KARTON</th>
+        <th class="tbl-header-cell">BALL</th>
+    </tr>
+
+    {{-- 5. BARIS ITEM BARANG --}}
+    @for($i = 0; $i < $rowsToRender; $i++)
+        @php
+            $dtl = $pageValues->get($i);
+            $hasItem = $dtl !== null;
+            $ikat = 0;
+            $pack = 0;
+            $karton = 0;
+            $ball = 0;
+            $harga = 0;
+            $subTotal = 0;
+            $barangNm = '';
+            $displayNo = '';
+
+            if ($hasItem) {
+                $globalRowIdx++;
+                $displayNo = $globalRowIdx;
+                $qty = (float) ($dtl->qty ?? ($dtl->kirim_qty ?? ($dtl->pesan_qty ?? 0)));
+                $harga = (float) ($dtl->harga_satuan ?? 0);
+                $subTotal = (float) ($dtl->subtotal_netto ?? ($dtl->subtotal_nominal ?? ($dtl->subtotal_tagihan ?? ($qty * $harga))));
+                $satuan = strtoupper(trim($dtl->satuan ?? ($dtl->satuan_cd ?? 'KARTON')));
+                $barangNm = strtoupper($dtl->barang?->barang_nm ?? ($dtl->barang_nm ?? '-'));
+
+                if ($satuan === 'IKAT') {
+                    $ikat = $qty;
+                } elseif (in_array($satuan, ['PACK', 'PCK', 'BUNGKUS', 'BKS', 'PCS'], true)) {
+                    $pack = $qty;
+                } elseif (in_array($satuan, ['BALL', 'BAL'], true)) {
+                    $ball = $qty;
+                } else {
+                    $karton = $qty;
+                }
+
+                $totalIkat += $ikat;
+                $totalPack += $pack;
+                $totalKarton += $karton;
+                $totalBall += $ball;
+            }
+        @endphp
+        <tr>
+            <td class="tbl-data-cell tbl-data-center" style="font-weight: bold;">{{ $displayNo }}</td>
+            <td class="tbl-data-cell" style="font-weight: bold;">{{ $barangNm }}</td>
+            <td class="tbl-data-cell tbl-data-center" style="font-weight: bold;">{{ $ikat > 0 ? number_format($ikat, 0, ',', '.') : '' }}</td>
+            <td class="tbl-data-cell tbl-data-center" style="font-weight: bold;">{{ $pack > 0 ? number_format($pack, 0, ',', '.') : '' }}</td>
+            <td class="tbl-data-cell tbl-data-center" style="font-weight: bold;">{{ $karton > 0 ? number_format($karton, 0, ',', '.') : '' }}</td>
+            <td class="tbl-data-cell tbl-data-center" style="font-weight: bold;">{{ $ball > 0 ? number_format($ball, 0, ',', '.') : '' }}</td>
+            <td class="tbl-data-cell tbl-data-right" style="font-weight: bold;">{{ $hasItem ? number_format($harga, 0, ',', '.') : '' }}</td>
+            <td class="tbl-data-cell" style="padding: {{ $isCompact ? '1px 4px' : '2px 5px' }};">
+                <table style="width: 100%; border-collapse: collapse;">
                     <tr>
-                        <td style="width: 60px;">No. Dok</td>
-                        <td>: MFI/OMS/7.0.2.0.3</td>
-                    </tr>
-                    <tr>
-                        <td>No. Rev</td>
-                        <td>: 0</td>
-                    </tr>
-                    <tr>
-                        <td>Tgl. Terbit</td>
-                        <td>: 01-07-2022</td>
-                    </tr>
-                    <tr>
-                        <td>Halaman</td>
-                        <td>: 1</td>
+                        <td style="border: none; padding: 0; font-weight: bold; font-size: {{ $isCompact ? '8pt' : '8.5pt' }}; text-align: left; width: 22%;">Rp</td>
+                        <td style="border: none; padding: 0; font-weight: bold; font-size: {{ $isCompact ? '8pt' : '8.5pt' }}; text-align: right; width: 78%;">{{ $hasItem && $subTotal > 0 ? number_format($subTotal, 0, ',', '.') : '-' }}</td>
                     </tr>
                 </table>
             </td>
         </tr>
-    </table>
+    @endfor
 
-    {{-- Judul Dokumen Faktur --}}
-    <div class="title-faktur">FAKTUR PENJUALAN</div>
-
-    {{-- Meta Header: No Faktur / PO di Kiri, Customer di Kanan --}}
-    <table class="meta-header-table">
+    @if(!$isLastPage)
         <tr>
-            <td style="width: 58%; padding-right: 10px;">
-                <table class="faktur-no-box">
-                    <tr>
-                        <td style="width: 110px; font-weight: bold;">NOMOR FAKTUR</td>
-                        <td style="font-family: monospace; font-weight: bold; font-size: 9pt;">: {{ preg_replace('/-\d+$/', '', $order->faktur_no ?: '-') }}</td>
-                    </tr>
-                    <tr>
-                        <td style="font-weight: bold;">NOMOR PO</td>
-                        <td style="font-family: monospace; font-weight: bold;">: {{ $order->customer_po_no ?: $order->so_no }}</td>
-                    </tr>
-                    <tr>
-                        <td style="font-weight: bold;">SYARAT BAYAR</td>
-                        <td style="font-weight: bold;">: {{ $order->top_txt ?: ($order->customer?->top_txt ?: '-') }}</td>
-                    </tr>
-                </table>
-                <div style="font-size: 7.5pt; color: #475569; margin-top: 3px;">
-                    Ref. Surat Jalan: {{ $order->surat_jalan_no ?: '-' }}
-                </div>
-            </td>
-            <td style="width: 42%;">
-                @php
-                    $cust = $faktur->customer ?? ($order->customer ?? null);
-                @endphp
-                <div style="text-align: right; font-size: 8pt; margin-bottom: 2px;">
-                    Magelang, <strong>{{ $order->so_tgl ? $order->so_tgl->translatedFormat('d-M-Y') : date('d-M-Y') }}</strong>
-                </div>
-                <div class="customer-box">
-                    <div style="font-size: 7pt; color: #334155;">Kepada Yth.</div>
-                    <div style="font-weight: bold; font-size: 8.5pt; color: #000000; text-transform: uppercase;">
-                        {{ $cust?->customer_nm }}
-                    </div>
-                    <div style="font-size: 7.5pt; color: #000000; line-height: 1.25;">
-                        {!! nl2br(e($cust?->alamat_txt ?: ($cust?->wilayah ?: '-'))) !!}
-                    </div>
-                    <div style="margin-top: 3px; font-weight: bold; font-size: 7.5pt; border-top: 1px dashed #000000; padding-top: 2px;">
-                        SOPIR : {{ $order->supir_nm ?: '-' }}
-                    </div>
-                </div>
+            <td colspan="8" style="border: none; text-align: right; font-style: italic; font-size: 7.5pt; color: #334155; padding: 6px 2px 0 0;">
+                Bersambung ke halaman {{ $pageNo + 1 }} / {{ $totalPages }}...
             </td>
         </tr>
-    </table>
-
-    {{-- Tabel Rincian Barang Faktur (Non-PPN: IKAT | PACK | KARTON | BALL) --}}
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th rowspan="2" style="width: 25px;">No.</th>
-                <th rowspan="2" style="text-align: left; padding-left: 6px;">NAMA BARANG</th>
-                <th colspan="4" style="width: 200px;">BANYAKNYA</th>
-                <th rowspan="2" style="width: 75px;">HARGA</th>
-                <th rowspan="2" style="width: 95px;">JUMLAH (Rp)</th>
-            </tr>
-            <tr>
-                <th style="width: 45px;">IKAT</th>
-                <th style="width: 55px;">PACK</th>
-                <th style="width: 55px;">KARTON</th>
-                <th style="width: 45px;">BALL</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php
-                $totalKarton = 0;
-                $rowCount = 0;
-            @endphp
-            @foreach($order->details as $idx => $dtl)
-                @php
-                    $qty = (float) $dtl->pesan_qty;
-                    $totalKarton += $qty;
-                    $lineTotal = (float) ($dtl->subtotal_netto ?: ($qty * $dtl->harga_satuan));
-                    $rowCount++;
-                @endphp
-                <tr>
-                    <td style="text-align: center;">{{ $idx + 1 }}</td>
-                    <td style="font-weight: bold; padding-left: 6px;">
-                        {{ $dtl->barang?->barang_nm }}
-                    </td>
-                    <td style="text-align: center; color: #64748b;">-</td>
-                    <td style="text-align: center; color: #64748b;">-</td>
-                    <td style="text-align: right; font-weight: bold; padding-right: 5px;">
-                        {{ number_format($qty, 0, ',', '.') }}
-                    </td>
-                    <td style="text-align: center; color: #64748b;">-</td>
-                    <td style="text-align: right; font-family: monospace; padding-right: 5px;">
-                        {{ number_format($dtl->harga_satuan, 0, ',', '.') }}
-                    </td>
-                    <td style="text-align: right; font-weight: bold; font-family: monospace; padding-right: 5px;">
-                        {{ number_format($lineTotal, 0, ',', '.') }}
-                    </td>
-                </tr>
-            @endforeach
-
-            {{-- Baris Kosong Tambahan Agar Rapi & Proporsional Sesuai Form Fisik --}}
-            @for($i = $rowCount; $i < 6; $i++)
-                <tr>
-                    <td style="text-align: center; color: #cbd5e1;">&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                </tr>
-            @endfor
-        </tbody>
-        <tfoot>
-            <tr style="font-weight: bold;">
-                <td colspan="2" style="text-align: center; padding: 4px; letter-spacing: 1px;">
-                    TOTAL
-                </td>
-                <td style="text-align: center;">-</td>
-                <td style="text-align: center;">-</td>
-                <td style="text-align: right; padding-right: 5px; font-size: 8.5pt;">
-                    {{ number_format($totalKarton, 0, ',', '.') }}
-                </td>
-                <td style="text-align: center;">-</td>
-                <td colspan="2"></td>
-            </tr>
-        </tfoot>
-    </table>
-
-    {{-- Bagian Bawah: Sistem Pembayaran & Rekening an. Habibah Soleh Poernomo di Kiri, Rekapitulasi Non-PPN di Kanan --}}
-    <table class="bottom-table">
+    @else
+        {{-- 6. BARIS TOTAL KUANTITAS (TANPA TEKS "TOTAL" SESUAI EXCEL PM.B) --}}
         <tr>
-            {{-- Sisi Kiri Bawah: Sistem Pembayaran & Catatan Transfer Non-PPN --}}
-            <td style="width: 52%; padding-right: 12px;">
-                <div style="font-size: 7.5pt; font-weight: bold; margin-bottom: 3px;">
-                    Sistem pembayaran :
-                    <div style="margin-top: 2px; font-weight: normal;">
-                        [ &nbsp; ] Tunai &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [ &nbsp; ] Cek / BG
-                    </div>
-                </div>
+            <td class="tbl-qty-total">&nbsp;</td>
+            <td class="tbl-qty-total">&nbsp;</td>
+            <td class="tbl-qty-total">{{ $totalIkat > 0 ? number_format($totalIkat, 0, ',', '.') : '' }}</td>
+            <td class="tbl-qty-total">{{ $totalPack > 0 ? number_format($totalPack, 0, ',', '.') : '' }}</td>
+            <td class="tbl-qty-total">{{ $totalKarton > 0 ? number_format($totalKarton, 0, ',', '.') : '' }}</td>
+            <td class="tbl-qty-total">{{ $totalBall > 0 ? number_format($totalBall, 0, ',', '.') : '' }}</td>
+            <td class="tbl-qty-total">&nbsp;</td>
+            <td class="tbl-qty-total">&nbsp;</td>
+        </tr>
 
-                {{-- Box Rekening BCA an. Habibah Soleh Poernomo (Sesuai Format Non-PPN Fisik) --}}
-                <div class="payment-info-box">
-                    <strong>NB :</strong><br>
-                    Untuk pembayaran via <strong>Transfer / BG</strong> mohon<br>
-                    ke rekening an. <strong>Habibah Soleh Poernomo</strong><br>
-                    <strong>AC. 1840615134 BCA</strong>
-                </div>
+        {{-- 7. BARIS PEMBATAS KOSONG DI KIRI + KOTAK KOSONG DI KANAN (SEBELUM DISCOUNT/BONUS) --}}
+        <tr>
+            <td colspan="6" style="border: none; height: {{ $isCompact ? '9px' : '18px' }};">&nbsp;</td>
+            <td colspan="2" style="border: 1px solid #000; height: {{ $isCompact ? '9px' : '18px' }};">&nbsp;</td>
+        </tr>
 
-                {{-- Tanda Tangan Penerima / Customer --}}
-                <div class="ttd-box" style="margin-top: 8px; text-align: left;">
-                    <div style="font-size: 7.5pt;">Diterima,</div>
-                    <div class="ttd-space"></div>
-                    <div style="font-size: 7.5pt;">( .................................................... )</div>
-                </div>
-            </td>
-
-            {{-- Sisi Kanan Bawah: Kalkulasi Non-PPN Resmi (Hanya Discount/bonus dan Jumlah dibayar - TANPA PPN/DPP) --}}
-            <td style="width: 48%;">
-                <table class="calc-table">
+        {{-- 8. SISTEM PEMBAYARAN & DISCOUNT/BONUS + JUMLAH DIBAYAR --}}
+        <tr>
+            <td colspan="3" class="pay-header">Sistem pembayaran</td>
+            <td colspan="3" style="border: none;">&nbsp;</td>
+            <td class="sum-label">Discount/ bonus</td>
+            <td class="sum-val">{{ $diskon > 0 ? number_format($diskon, 0, ',', '.') : '0' }}</td>
+        </tr>
+        <tr>
+            <td class="pay-label">Tunai</td>
+            <td colspan="2" class="pay-blank">&nbsp;</td>
+            <td colspan="3" style="border: none;">&nbsp;</td>
+            <td class="sum-label">Jumlah dibayar</td>
+            <td class="sum-val" style="padding: {{ $isCompact ? '1.5px 4px' : '2px 5px' }};">
+                <table style="width: 100%; border-collapse: collapse;">
                     <tr>
-                        <td class="label-col">Discount/ bonus</td>
-                        <td class="val-col">
-                            {{ $order->diskon_total > 0 ? number_format($order->diskon_total, 0, ',', '.') : '0' }}
+                        <td style="border: none; padding: 0; font-weight: bold; font-size: {{ $isCompact ? '8pt' : '8.8pt' }}; text-align: left; width: 22%;">Rp</td>
+                        <td style="border: none; padding: 0; font-weight: bold; font-size: {{ $isCompact ? '8pt' : '8.8pt' }}; text-align: right; width: 78%;">{{ number_format($grandTotal, 0, ',', '.') }}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+        <tr>
+            <td class="pay-label">Cek/ BG</td>
+            <td colspan="2" class="pay-blank">&nbsp;</td>
+            <td colspan="3" style="border: none;">&nbsp;</td>
+            <td colspan="2" class="sig-title">Bag. Keuangan</td>
+        </tr>
+
+        {{-- 9. KOTAK NB (REKENING BCA) & TANDA TANGAN BAG. KEUANGAN --}}
+        <tr style="height: {{ $isCompact ? '5px' : '12px' }}; line-height: {{ $isCompact ? '5px' : '12px' }};"><td colspan="8" style="border: none; font-size: 1pt; padding: 0;">&nbsp;</td></tr>
+        <tr>
+            <td colspan="4" style="border: none; vertical-align: middle; padding: 0;">
+                <table style="width: 97%; border-collapse: collapse;">
+                    <tr>
+                        <td class="nb-box">
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr>
+                                    <td class="nb-title" style="width: 12%;">NB:</td>
+                                    <td class="nb-text" style="width: 88%;">
+                                        Untuk pembayaran via <span style="text-decoration: underline;">Transfer / BG</span> mohon ke rekening<br>
+                                        an. Habieb Soleh Yoenanto 1040645124 BCA
+                                    </td>
+                                </tr>
+                            </table>
                         </td>
                     </tr>
-                    <tr class="grand-total-row">
-                        <td class="label-col" style="letter-spacing: 0.5px;">Jumlah dibayar</td>
-                        <td class="val-col" style="font-size: 9.5pt;">
-                            Rp &nbsp; {{ number_format($order->total_tagihan, 0, ',', '.') }}
-                        </td>
-                    </tr>
                 </table>
-
-                {{-- Tanda Tangan Bagian Keuangan --}}
-                <div class="ttd-box" style="margin-top: 10px;">
-                    <div>Bag. Keuangan</div>
-                    <div class="ttd-space"></div>
-                    <div>( .................................................... )</div>
-                </div>
             </td>
+            <td colspan="2" style="border: none;">&nbsp;</td>
+            <td colspan="2" class="sig-line">( &nbsp;........................&nbsp; )</td>
         </tr>
-    </table>
+    @endif
+</table>
+</div>
+@endforeach
 
-    {{-- Footer Info --}}
-    <div style="margin-top: 14px; font-size: 6.5pt; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 2px; display: flex; justify-content: space-between;">
-        <span>Dokumen Faktur Non-PPN resmi &bull; Dicetak pada {{ $printedAt }} oleh {{ $printedBy }}</span>
-        <span style="float: right;">Hal 1 / 1</span>
-    </div>
 </body>
 </html>
 @endif

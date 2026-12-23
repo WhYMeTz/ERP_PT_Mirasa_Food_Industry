@@ -93,7 +93,7 @@ window.addEventListener('resize', closeAllActionDropdowns);
 /**
  * Buka modal edit customer dan isi formulirnya
  */
-function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kodePelanggan, topTxt, defaultPpn, faxNo, hargaTierCd, fakturLayoutCd, suratJalanLayoutCd) {
+function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kodePelanggan, topTxt, defaultPpn, faxNo, hargaTierCd, fakturLayoutCd, suratJalanLayoutCd, fakturSeriesCd) {
     closeAllActionDropdowns();
     const elCd = document.getElementById('edit_customer_cd');
     const elNm = document.getElementById('edit_customer_nm');
@@ -108,6 +108,7 @@ function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kode
     const elPpn = document.getElementById('edit_default_ppn');
     const elLayout = document.getElementById('edit_faktur_layout_cd');
     const elSjLayout = document.getElementById('edit_surat_jalan_layout_cd');
+    const elSeries = document.getElementById('edit_faktur_series_cd');
     const form = document.getElementById('formEditCustomer');
     
     if (elCd) elCd.value = kode;
@@ -123,8 +124,9 @@ function editCustomer(id, kode, nama, kontak, alamat, klasifikasi, wilayah, kode
     if (elRef) elRef.value = kodePelanggan || '';
     if (elTop) elTop.value = topTxt || '';
     if (elPpn) elPpn.value = defaultPpn || 'NON_PPN';
-    if (elLayout) elLayout.value = fakturLayoutCd || 'AUTO';
-    if (elSjLayout) elSjLayout.value = suratJalanLayoutCd || 'AUTO';
+    if (elLayout) elLayout.value = fakturLayoutCd || '';
+    if (elSjLayout) elSjLayout.value = suratJalanLayoutCd || '';
+    if (elSeries) elSeries.value = fakturSeriesCd || '';
     clearCustomerFormValidation(form);
 
     setTopFieldsFromText(topTxt || '', 'edit_top_val', 'edit_top_unit', 'edit_top_txt');
@@ -180,6 +182,30 @@ function handleKlasifikasiChange(prefix) {
             refElem.placeholder = 'Kode Sales / Toko (Opsional)';
         }
         if (ppnGroup) ppnGroup.style.display = 'block';
+    }
+
+    // Bantu isi saran awal di modal Tambah Customer (tetap eksplisit & bebas diubah kapan saja)
+    if (prefix === 'create' && val) {
+        const elFaktur = document.getElementById('create_faktur_layout_cd');
+        const elSj = document.getElementById('create_surat_jalan_layout_cd');
+        const elFormat = document.getElementById('create_faktur_series_cd');
+        const isPpn = ppnElem && ppnElem.value === 'PPN_11';
+
+        const suggestions = {
+            IFM:        { faktur: 'IFM',          sj: 'IFM',   fmt: 'MFI' },
+            MIDI_ALFA:  { faktur: 'MODERN_TRADE', sj: 'ALFA',  fmt: 'MODERN_TRADE' },
+            IDM:        { faktur: 'MODERN_TRADE', sj: 'IDM',   fmt: 'MODERN_TRADE' },
+            SALES:      { faktur: 'SALES',        sj: 'SALES', fmt: 'PM' },
+            TOKO_MITRA: { faktur: 'UMUM',         sj: 'UMUM',  fmt: 'PM' },
+            UMUM:       { faktur: 'UMUM',         sj: 'UMUM',  fmt: 'PM' },
+        };
+
+        const sug = suggestions[val];
+        if (sug) {
+            if (elFaktur) { elFaktur.value = sug.faktur; elFaktur.dispatchEvent(new Event('change')); }
+            if (elSj)     { elSj.value = sug.sj;         elSj.dispatchEvent(new Event('change')); }
+            if (elFormat) { elFormat.value = sug.fmt;    elFormat.dispatchEvent(new Event('change')); }
+        }
     }
 }
 

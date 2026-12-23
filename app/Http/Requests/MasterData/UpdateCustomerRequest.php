@@ -61,14 +61,19 @@ class UpdateCustomerRequest extends FormRequest
                 'in:PPN_11,NON_PPN',
             ],
             'faktur_layout_cd' => [
-                'nullable',
+                'required',
                 'string',
-                Rule::in(array_keys(MstCustomer::getFakturLayoutOptions(true))),
+                Rule::in(array_keys(MstCustomer::getFakturLayoutOptions(false))),
             ],
             'surat_jalan_layout_cd' => [
-                'nullable',
+                'required',
                 'string',
-                Rule::in(array_keys(MstCustomer::getSuratJalanLayoutOptions(true))),
+                Rule::in(array_keys(MstCustomer::getSuratJalanLayoutOptions(false))),
+            ],
+            'faktur_series_cd' => [
+                'required',
+                'string',
+                Rule::in(array_keys(MstCustomer::getFakturFormatOptions())),
             ],
             'kontak_no' => [
                 'nullable',

@@ -7,6 +7,7 @@ use App\Models\Gudang\DatPakaiHdr;
 use App\Models\Gudang\DatStokBatch;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
+use App\Models\MasterData\MstLiniProduksi;
 use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Keuangan\PeriodeAkuntansiService;
@@ -35,7 +36,8 @@ class PemakaianService
         ?string $startDate = null,
         ?string $endDate = null,
         ?string $status = null,
-        ?string $kategori = null
+        ?string $kategori = null,
+        ?string $tipePemakaian = null
     ): LengthAwarePaginator {
         $query = DatPakaiHdr::with([
             'gudang',
@@ -63,6 +65,10 @@ class PemakaianService
 
         if (!empty($tujuan)) {
             $query->where('tujuan_pemakaian', $tujuan);
+        }
+
+        if (!empty($tipePemakaian)) {
+            $this->applyTipePemakaianFilter($query, $tipePemakaian);
         }
 
         if (!empty($startDate)) {
@@ -97,6 +103,30 @@ class PemakaianService
         return $query->orderBy('pakai_tgl', 'desc')
             ->orderBy('pakai_id', 'desc')
             ->paginate($perPage);
+    }
+
+    /**
+     * Terapkan filter tipe pemakaian (WIP vs FG) pada query DatPakaiHdr.
+     */
+    protected function applyTipePemakaianFilter($query, ?string $tipePemakaian): void
+    {
+        $tipe = strtoupper(trim((string) $tipePemakaian));
+        if (!in_array($tipe, ['WIP', 'FG'], true)) {
+            return;
+        }
+
+        if ($tipe === 'FG') {
+            $query->where(function ($q) {
+                $q->whereNotNull('target_barang_jadi_id')
+                  ->orWhere(function ($sq) {
+                      MstLiniProduksi::applyBppbCategoryScope($sq, 'FG');
+                  });
+            });
+            return;
+        }
+
+        $query->whereNull('target_barang_jadi_id');
+        MstLiniProduksi::applyBppbCategoryScope($query, 'WIP');
     }
 
     /**
@@ -150,7 +180,8 @@ class PemakaianService
         ?string $startDate = null,
         ?string $endDate = null,
         ?string $kategori = null,
-        ?string $status = null
+        ?string $status = null,
+        ?string $tipePemakaian = null
     ) {
         $query = DatPakaiDtl::with([
             'header.gudang',
@@ -161,7 +192,7 @@ class PemakaianService
             'barang.jenisBarang',
             'barang.satuanDasar',
         ])
-            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status) {
+            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status, $tipePemakaian) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
                     $q->whereIn('gudang_id', $gudangId);
@@ -173,6 +204,9 @@ class PemakaianService
                 }
                 if (!empty($tujuan)) {
                     $q->where('tujuan_pemakaian', $tujuan);
+                }
+                if (!empty($tipePemakaian)) {
+                    $this->applyTipePemakaianFilter($q, $tipePemakaian);
                 }
                 if (!empty($startDate)) {
                     $q->whereDate('pakai_tgl', '>=', $startDate);
@@ -267,9 +301,10 @@ class PemakaianService
         ?string $startDate = null,
         ?string $endDate = null,
         ?string $kategori = null,
-        ?string $status = null
+        ?string $status = null,
+        ?string $tipePemakaian = null
     ): LengthAwarePaginator {
-        $query = $this->buildBarangKeluarQuery($search, $gudangId, $tujuan, $startDate, $endDate, $kategori, $status);
+        $query = $this->buildBarangKeluarQuery($search, $gudangId, $tujuan, $startDate, $endDate, $kategori, $status, $tipePemakaian);
         $paginated = $query->orderBy('pakaidtl_id', 'desc')->paginate($perPage);
 
         $items = $paginated->items();
@@ -368,10 +403,11 @@ class PemakaianService
         ?string $tujuan = null,
         ?string $startDate = null,
         ?string $endDate = null,
-        ?string $status = null
+        ?string $status = null,
+        ?string $tipePemakaian = null
     ): array {
         $query = DatPakaiDtl::with(['barang.satuanDasar', 'barang.jenisBarang'])
-            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status) {
+            ->whereHas('header', function ($q) use ($gudangId, $tujuan, $startDate, $endDate, $status, $tipePemakaian) {
                 $q->where('deleted_st', false);
                 if (is_array($gudangId)) {
                     $q->whereIn('gudang_id', $gudangId);
@@ -383,6 +419,9 @@ class PemakaianService
                 }
                 if (!empty($tujuan)) {
                     $q->where('tujuan_pemakaian', $tujuan);
+                }
+                if (!empty($tipePemakaian)) {
+                    $this->applyTipePemakaianFilter($q, $tipePemakaian);
                 }
                 if (!empty($startDate)) {
                     $q->whereDate('pakai_tgl', '>=', $startDate);
@@ -665,10 +704,10 @@ class PemakaianService
                 ];
             })->values()->all();
 
-            // 1. Update Header
+            // 1. Siapkan data header & deteksi perubahan header
             $gudangTujuanId = array_key_exists('gudang_tujuan_id', $data)
                 ? (!empty($data['gudang_tujuan_id']) ? (int) $data['gudang_tujuan_id'] : null)
-                : $header->gudang_tujuan_id;
+                : ($header->gudang_tujuan_id ? (int) $header->gudang_tujuan_id : null);
             $lokasiPabrik = $this->resolveLokasiPabrik($gudangTujuanId, $data['lokasi_pabrik'] ?? $header->lokasi_pabrik);
 
             $rawTargetBarangJadiId = array_key_exists('target_barang_jadi_id', $data)
@@ -677,81 +716,122 @@ class PemakaianService
             $isPackTujuan = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName($tujuanPemakaian);
             $targetBarangJadiId = $isPackTujuan ? $rawTargetBarangJadiId : null;
 
-            $catatanTxt = trim((string) ($data['catatan_txt'] ?? $header->catatan_txt ?? ''));
+            $rawCatatan = array_key_exists('catatan_txt', $data)
+                ? trim((string) ($data['catatan_txt'] ?? ''))
+                : trim((string) ($header->catatan_txt ?? ''));
             $overrideReason = trim((string) ($data['fifo_override_reason'] ?? ''));
-            if ($overrideReason !== '' && !str_contains($catatanTxt, "[OVERRIDE FIFO: {$overrideReason}]")) {
-                $catatanTxt = $catatanTxt !== ''
-                    ? "{$catatanTxt} [OVERRIDE FIFO: {$overrideReason}]"
+            if ($overrideReason !== '' && !str_contains($rawCatatan, "[OVERRIDE FIFO: {$overrideReason}]")) {
+                $rawCatatan = $rawCatatan !== ''
+                    ? "{$rawCatatan} [OVERRIDE FIFO: {$overrideReason}]"
                     : "[OVERRIDE FIFO: {$overrideReason}]";
             }
+            $newCatatanTxt = $rawCatatan !== '' ? $rawCatatan : null;
+            $oldCatatanTxt = trim((string) ($header->catatan_txt ?? ''));
+            $oldCatatanTxt = $oldCatatanTxt !== '' ? $oldCatatanTxt : null;
 
-            $headerUpdateData = [
-                'pakai_tgl'             => $data['pakai_tgl'] ?? $header->pakai_tgl,
-                'shift_cd'              => !empty($data['shift_cd']) ? strtoupper(trim((string) $data['shift_cd'])) : $header->shift_cd,
-                'gudang_id'             => $gudangId,
-                'gudang_tujuan_id'      => $gudangTujuanId,
-                'lokasi_pabrik'         => $lokasiPabrik,
-                'produksi_id'           => array_key_exists('produksi_id', $data)
-                    ? (!empty($data['produksi_id']) ? (int) $data['produksi_id'] : null)
-                    : $header->produksi_id,
-                'target_barang_jadi_id' => $targetBarangJadiId,
-                'tujuan_pemakaian'      => $tujuanPemakaian,
-                'catatan_txt'        => $catatanTxt !== '' ? $catatanTxt : null,
-                'catatan_verifikasi' => $catatanVerifikasi ?? $header->catatan_verifikasi,
-                'updated_by'         => $actor,
-            ];
-            if (!empty($data['pakai_no'])) {
-                $headerUpdateData['pakai_no'] = trim($data['pakai_no']);
+            $newShiftCd = !empty($data['shift_cd'])
+                ? strtoupper(trim((string) $data['shift_cd']))
+                : ($header->shift_cd ? strtoupper(trim((string) $header->shift_cd)) : null);
+            $oldShiftCd = $header->shift_cd ? strtoupper(trim((string) $header->shift_cd)) : null;
+
+            $newProduksiId = array_key_exists('produksi_id', $data)
+                ? (!empty($data['produksi_id']) ? (int) $data['produksi_id'] : null)
+                : ($header->produksi_id ? (int) $header->produksi_id : null);
+            $oldProduksiId = $header->produksi_id ? (int) $header->produksi_id : null;
+
+            $oldTargetBarangJadiId = $header->target_barang_jadi_id ? (int) $header->target_barang_jadi_id : null;
+            $newPakaiNo = !empty($data['pakai_no']) ? trim((string) $data['pakai_no']) : (string) $header->pakai_no;
+            $oldPakaiNo = (string) $header->pakai_no;
+            $oldTujuanPemakaian = trim((string) $header->tujuan_pemakaian);
+            $oldLokasiPabrik = (string) ($header->lokasi_pabrik ?? '');
+            $oldCatatanVerifikasi = trim((string) ($header->catatan_verifikasi ?? ''));
+            $oldCatatanVerifikasi = $oldCatatanVerifikasi !== '' ? $oldCatatanVerifikasi : null;
+            $newCatatanVerifikasi = $catatanVerifikasi ?? $oldCatatanVerifikasi;
+
+            $headerDifferences = [];
+            if ($newPakaiNo !== $oldPakaiNo) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Nomor dokumen diubah dari '{$oldPakaiNo}' menjadi '{$newPakaiNo}'.",
+                ];
             }
-            $header->update($headerUpdateData);
-
-            // 2. Kembalikan stok lama (Reversal) sebelum detail lama diganti
-            foreach ($header->details as $oldDtl) {
-                if ((float) $oldDtl->qty_keluar > 0) {
-                    $this->stokService->addStock(
-                        $oldGudangId,
-                        $oldDtl->barang_id,
-                        $oldDtl->batch_no,
-                        (float) $oldDtl->qty_keluar,
-                        null,
-                        $header->pakai_no,
-                        "Koreksi Dokumen Pemakaian (Reversal) - {$header->pakai_no}",
-                        (float) $oldDtl->harga_satuan,
-                        $oldDtl->grade_cd
-                    );
-
-                    if ($wasPackTujuan) {
-                        $brgBufOld = MstBarang::with(['jenisBarang', 'satuanDasar'])->find($oldDtl->barang_id);
-                        $jCdOld = strtoupper((string) ($brgBufOld?->jenisBarang?->jenis_barang_cd ?? ''));
-                        $bCdOld = strtoupper((string) ($brgBufOld?->barang_cd ?? ''));
-                        if ($jCdOld !== 'WIP' && !str_starts_with($bCdOld, 'WIP')) {
-                            \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
-                                (int) $oldDtl->barang_id,
-                                'VOID_OUT',
-                                (float) $oldDtl->qty_keluar,
-                                now()->format('Y-m-d'),
-                                $header->pakai_id,
-                                null,
-                                $brgBufOld?->satuanDasar?->satuan_cd ?? 'PCS',
-                                "Koreksi BPPB {$header->pakai_no} (Reversal)",
-                                $actor,
-                                $oldGudangTujuanId ?: $oldGudangId
-                            );
-                        }
-                    }
-                }
+            if ($newPakaiTgl !== $oldPakaiTgl) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Tanggal pemakaian diubah dari '{$oldPakaiTgl}' menjadi '{$newPakaiTgl}'.",
+                ];
             }
+            if ($newShiftCd !== $oldShiftCd) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Shift diubah dari '" . ($oldShiftCd ?? '-') . "' menjadi '" . ($newShiftCd ?? '-') . "'.",
+                ];
+            }
+            if ($gudangId !== $oldGudangId) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Gudang asal diubah dari ID {$oldGudangId} menjadi ID {$gudangId}.",
+                ];
+            }
+            if ($gudangTujuanId !== $oldGudangTujuanId) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Gudang tujuan diubah dari ID " . ($oldGudangTujuanId ?? '-') . " menjadi ID " . ($gudangTujuanId ?? '-') . ".",
+                ];
+            }
+            if ($lokasiPabrik !== $oldLokasiPabrik) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Lokasi pabrik diubah dari '{$oldLokasiPabrik}' menjadi '{$lokasiPabrik}'.",
+                ];
+            }
+            if ($newProduksiId !== $oldProduksiId) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Referensi produksi diubah dari ID " . ($oldProduksiId ?? '-') . " menjadi ID " . ($newProduksiId ?? '-') . ".",
+                ];
+            }
+            if ($targetBarangJadiId !== $oldTargetBarangJadiId) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Target barang jadi diubah dari ID " . ($oldTargetBarangJadiId ?? '-') . " menjadi ID " . ($targetBarangJadiId ?? '-') . ".",
+                ];
+            }
+            if ($tujuanPemakaian !== $oldTujuanPemakaian) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Tujuan pemakaian diubah dari '{$oldTujuanPemakaian}' menjadi '{$tujuanPemakaian}'.",
+                ];
+            }
+            if ($newCatatanTxt !== $oldCatatanTxt) {
+                $headerDifferences[] = [
+                    'barang_nm'  => 'Header Dokumen',
+                    'tipe'       => 'KOREKSI_HEADER',
+                    'keterangan' => "Catatan diubah dari '" . ($oldCatatanTxt ?? '-') . "' menjadi '" . ($newCatatanTxt ?? '-') . "'.",
+                ];
+            }
+            $catatanVerifikasiChanged = $catatanVerifikasi !== null && $catatanVerifikasi !== $oldCatatanVerifikasi;
+            $headerChanged = !empty($headerDifferences) || $catatanVerifikasiChanged;
 
-            DatPakaiDtl::where('pakai_id', $header->pakai_id)->delete();
-
-            // 3. Simpan detail item yang baru & kumpulkan snapshot baru
-            $newDetailsSnapshot = [];
+            // 2. Normalisasi payload item baru tanpa mutasi stok terlebih dahulu
+            $normalizedNewItems = [];
             foreach ($items as $item) {
                 $barangId = (int) $item['barang_id'];
-                $batchNo = trim($item['batch_no'] ?? '');
+                $batchNo = trim((string) ($item['batch_no'] ?? ''));
                 $qtyKeluar = (float) $item['qty_keluar'];
 
-                if ($qtyKeluar <= 0) continue;
+                if ($qtyKeluar <= 0) {
+                    continue;
+                }
                 if (empty($batchNo)) {
                     throw new Exception("Nomor batch wajib dipilih untuk setiap item barang yang dikeluarkan.");
                 }
@@ -767,34 +847,28 @@ class PemakaianService
                     $gradeCd = $barang?->hasGrade() ? 'A' : 'NON-GRADE';
                 }
 
-                // Ambil harga satuan dari batch atau master barang dengan filter grade_cd yang akurat
                 $stokBatchQuery = DatStokBatch::where('gudang_id', $gudangId)
                     ->where('barang_id', $barangId)
                     ->where('batch_no', $batchNo)
                     ->where('deleted_st', false);
 
                 if (!empty($item['stok_id'])) {
-                    $stokBatch = (clone $stokBatchQuery)->where('stok_id', $item['stok_id'])->lockForUpdate()->first();
+                    $stokBatch = (clone $stokBatchQuery)->where('stok_id', $item['stok_id'])->first();
                 } else {
-                    $stokBatch = (clone $stokBatchQuery)->where('grade_cd', $gradeCd)->lockForUpdate()->first();
+                    $stokBatch = (clone $stokBatchQuery)->where('grade_cd', $gradeCd)->first();
                 }
 
                 if (!$stokBatch && empty($item['grade_cd'])) {
-                    $stokBatch = $stokBatchQuery->lockForUpdate()->first();
+                    $stokBatch = $stokBatchQuery->first();
                 }
 
                 if (!$stokBatch) {
                     throw new Exception("Batch '{$batchNo}' (Grade {$gradeCd}) tidak ditemukan di gudang yang dipilih.");
                 }
 
-                $this->assertBatchUsable($stokBatch, $batchNo);
-
-                $gradeCd = $stokBatch->grade_cd ?? $gradeCd;
-
-                $sisaStokFisik = (float) ($stokBatch->sisa_qty ?? 0);
-                if ($qtyKeluar > $sisaStokFisik) {
-                    $barangNm = $barang ? $barang->barang_nm : "Barang #{$barangId}";
-                    throw new Exception("Kuantitas pengeluaran '{$barangNm}' pada batch '{$batchNo}' (" . number_format($qtyKeluar, 2, ',', '.') . ") melebihi sisa fisik di gudang (" . number_format($sisaStokFisik, 2, ',', '.') . "). Silakan sesuaikan kuantitas atau pecah pemakaian ke batch berikutnya.");
+                $gradeCd = strtoupper(trim((string) ($stokBatch->grade_cd ?? $gradeCd)));
+                if (in_array($gradeCd, ['NON_GRADE', 'NON GRADE'], true)) {
+                    $gradeCd = 'NON-GRADE';
                 }
 
                 $hargaSatuan = ($stokBatch && (float) $stokBatch->harga_satuan > 0)
@@ -804,92 +878,286 @@ class PemakaianService
                         : (float) ($barang?->harga_beli_standar ?? 0));
 
                 $totalHarga = $qtyKeluar * $hargaSatuan;
-                $keteranganDetail = !empty($item['keterangan_txt']) ? trim($item['keterangan_txt']) : $tujuanPemakaian;
+                $keteranganDetail = !empty($item['keterangan_txt']) ? trim((string) $item['keterangan_txt']) : $tujuanPemakaian;
 
-                DatPakaiDtl::create([
-                    'pakai_id'       => $header->pakai_id,
+                $normalizedNewItems[] = [
                     'barang_id'      => $barangId,
+                    'barang'         => $barang,
+                    'barang_nm'      => $barang?->barang_nm ?? "Item #{$barangId}",
+                    'barang_cd'      => $barang?->barang_cd ?? '',
+                    'satuan_nm'      => $barang?->satuanDasar?->satuan_nm ?? 'Kg',
                     'batch_no'       => $batchNo,
                     'grade_cd'       => $gradeCd,
+                    'stok_id'        => !empty($item['stok_id']) ? (int) $item['stok_id'] : (int) $stokBatch->stok_id,
                     'qty_keluar'     => $qtyKeluar,
                     'harga_satuan'   => $hargaSatuan,
                     'total_harga'    => $totalHarga,
                     'keterangan_txt' => $keteranganDetail,
-                ]);
+                ];
+            }
 
-                // Potong stok batch fisik yang baru secara real-time
-                $this->stokService->deductStock(
-                    $gudangId,
-                    $barangId,
-                    $batchNo,
-                    $qtyKeluar,
+            if (empty($normalizedNewItems)) {
+                throw new Exception("Minimal harus ada 1 item bahan yang dikeluarkan.");
+            }
+
+            $makeKey = static fn(int $bId, string $batch, ?string $grade): string =>
+                $bId . '|' . strtoupper(trim($batch)) . '|' . strtoupper(trim((string) ($grade ?? 'A')));
+
+            $needFullStockReversal = ($gudangId !== $oldGudangId)
+                || ($wasPackTujuan !== $isPackTujuan)
+                || ($isPackTujuan && $oldGudangTujuanId !== $gudangTujuanId);
+
+            // 3. Cocokkan baris lama vs baris baru
+            $remainingNew = $normalizedNewItems;
+            $unchangedDetails = [];
+            $unmatchedOld = [];
+
+            if (!$needFullStockReversal) {
+                // Tahap A: Pertahankan baris yang benar-benar identik (barang_id, batch_no, grade_cd, qty_keluar, harga_satuan)
+                foreach ($header->details as $oldDtl) {
+                    $oldKey = $makeKey((int) $oldDtl->barang_id, (string) $oldDtl->batch_no, $oldDtl->grade_cd);
+                    $matchedIdx = null;
+                    foreach ($remainingNew as $idx => $newItem) {
+                        $newKey = $makeKey($newItem['barang_id'], $newItem['batch_no'], $newItem['grade_cd']);
+                        if (
+                            $newKey === $oldKey
+                            && abs($newItem['qty_keluar'] - (float) $oldDtl->qty_keluar) <= 0.0001
+                            && abs($newItem['harga_satuan'] - (float) $oldDtl->harga_satuan) <= 0.0001
+                        ) {
+                            $matchedIdx = $idx;
+                            break;
+                        }
+                    }
+
+                    if ($matchedIdx !== null) {
+                        $unchangedDetails[] = $remainingNew[$matchedIdx];
+                        unset($remainingNew[$matchedIdx]);
+                    } else {
+                        $unmatchedOld[] = $oldDtl;
+                    }
+                }
+            } else {
+                $unmatchedOld = $header->details->all();
+            }
+
+            // Jika tidak ada perubahan pada header maupun seluruh item detail, hentikan tanpa menulis DB / mutasi stok
+            if (!$headerChanged && empty($unmatchedOld) && empty($remainingNew)) {
+                $result = $header->fresh(['details.barang', 'revisiLogs']);
+                $result->setAttribute('no_changes', true);
+                return $result;
+            }
+
+            // Helper lokal untuk reversal stok & buffer log baris lama
+            $reverseOldDetail = function (DatPakaiDtl $oldDtl) use ($oldGudangId, $wasPackTujuan, $oldGudangTujuanId, $header, $actor): void {
+                if ((float) $oldDtl->qty_keluar <= 0) {
+                    return;
+                }
+
+                $this->stokService->addStock(
+                    $oldGudangId,
+                    $oldDtl->barang_id,
+                    $oldDtl->batch_no,
+                    (float) $oldDtl->qty_keluar,
+                    null,
                     $header->pakai_no,
-                    "Pengeluaran ({$tujuanPemakaian}) - " . ($keteranganDetail ?: $tujuanPemakaian),
-                    $gradeCd
+                    "Koreksi Dokumen Pemakaian (Reversal) - {$header->pakai_no}",
+                    (float) $oldDtl->harga_satuan,
+                    $oldDtl->grade_cd
                 );
 
-                // Sinkronisasi Buffer Bahan Ruang Kemas jika tujuan adalah PACKAGING
+                if ($wasPackTujuan) {
+                    $brgBufOld = MstBarang::with(['jenisBarang', 'satuanDasar'])->find($oldDtl->barang_id);
+                    $jCdOld = strtoupper((string) ($brgBufOld?->jenisBarang?->jenis_barang_cd ?? ''));
+                    $bCdOld = strtoupper((string) ($brgBufOld?->barang_cd ?? ''));
+                    if ($jCdOld !== 'WIP' && !str_starts_with($bCdOld, 'WIP')) {
+                        \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
+                            (int) $oldDtl->barang_id,
+                            'VOID_OUT',
+                            (float) $oldDtl->qty_keluar,
+                            now()->format('Y-m-d'),
+                            $header->pakai_id,
+                            null,
+                            $brgBufOld?->satuanDasar?->satuan_cd ?? 'PCS',
+                            "Koreksi BPPB {$header->pakai_no} (Reversal)",
+                            $actor,
+                            $oldGudangTujuanId ?: $oldGudangId
+                        );
+                    }
+                }
+            };
+
+            // Helper lokal untuk validasi & potong stok baris baru
+            $applyNewStock = function (array $newItem, string $dokumenNo) use ($gudangId, $tujuanPemakaian, $isPackTujuan, $gudangTujuanId, $header, $newPakaiTgl, $actor): void {
+                $stokBatchQuery = DatStokBatch::where('gudang_id', $gudangId)
+                    ->where('barang_id', $newItem['barang_id'])
+                    ->where('batch_no', $newItem['batch_no'])
+                    ->where('deleted_st', false);
+
+                if (!empty($newItem['stok_id'])) {
+                    $stokBatch = (clone $stokBatchQuery)->where('stok_id', $newItem['stok_id'])->lockForUpdate()->first();
+                } else {
+                    $stokBatch = (clone $stokBatchQuery)->where('grade_cd', $newItem['grade_cd'])->lockForUpdate()->first();
+                }
+
+                if (!$stokBatch) {
+                    throw new Exception("Batch '{$newItem['batch_no']}' (Grade {$newItem['grade_cd']}) tidak ditemukan di gudang yang dipilih.");
+                }
+
+                $this->assertBatchUsable($stokBatch, $newItem['batch_no']);
+
+                $sisaStokFisik = (float) ($stokBatch->sisa_qty ?? 0);
+                if ($newItem['qty_keluar'] > $sisaStokFisik) {
+                    throw new Exception("Kuantitas pengeluaran '{$newItem['barang_nm']}' pada batch '{$newItem['batch_no']}' (" . number_format($newItem['qty_keluar'], 2, ',', '.') . ") melebihi sisa fisik di gudang (" . number_format($sisaStokFisik, 2, ',', '.') . "). Silakan sesuaikan kuantitas atau pecah pemakaian ke batch berikutnya.");
+                }
+
+                $this->stokService->deductStock(
+                    $gudangId,
+                    $newItem['barang_id'],
+                    $newItem['batch_no'],
+                    $newItem['qty_keluar'],
+                    $dokumenNo,
+                    "Pengeluaran ({$tujuanPemakaian}) - " . ($newItem['keterangan_txt'] ?: $tujuanPemakaian),
+                    $newItem['grade_cd']
+                );
+
                 if ($isPackTujuan) {
+                    $barang = $newItem['barang'];
                     $jCdNew = strtoupper((string) ($barang?->jenisBarang?->jenis_barang_cd ?? ''));
                     $bCdNew = strtoupper((string) ($barang?->barang_cd ?? ''));
                     if ($jCdNew !== 'WIP' && !str_starts_with($bCdNew, 'WIP')) {
                         \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
-                            $barangId,
+                            $newItem['barang_id'],
                             'IN_BPPB',
-                            $qtyKeluar,
-                            (string) ($header->pakai_tgl ? $header->pakai_tgl->format('Y-m-d') : date('Y-m-d')),
+                            $newItem['qty_keluar'],
+                            $newPakaiTgl,
                             $header->pakai_id,
                             null,
                             $barang?->satuanDasar?->satuan_cd ?? 'PCS',
-                            "Masuk ruang kemas dari BPPB {$header->pakai_no}",
+                            "Masuk ruang kemas dari BPPB {$dokumenNo}",
                             $actor,
                             $gudangTujuanId ?: $gudangId
                         );
                     }
                 }
+            };
 
-                $newDetailsSnapshot[] = [
-                    'barang_id'     => $barangId,
-                    'barang_nm'     => $barang?->barang_nm ?? "Item #{$barangId}",
-                    'barang_cd'     => $barang?->barang_cd ?? '',
-                    'satuan_nm'     => $barang?->satuanDasar?->satuan_nm ?? 'Kg',
-                    'batch_no'      => $batchNo,
-                    'grade_cd'      => $gradeCd,
-                    'qty_keluar'    => $qtyKeluar,
-                    'harga_satuan'  => $hargaSatuan,
-                    'total_harga'   => $totalHarga,
-                ];
+            // 4. Update Header hanya jika ada perubahan (atau perlu update audit/version)
+            $headerUpdateData = [
+                'pakai_tgl'             => $newPakaiTgl,
+                'shift_cd'              => $newShiftCd,
+                'gudang_id'             => $gudangId,
+                'gudang_tujuan_id'      => $gudangTujuanId,
+                'lokasi_pabrik'         => $lokasiPabrik,
+                'produksi_id'           => $newProduksiId,
+                'target_barang_jadi_id' => $targetBarangJadiId,
+                'tujuan_pemakaian'      => $tujuanPemakaian,
+                'catatan_txt'           => $newCatatanTxt,
+                'catatan_verifikasi'    => $newCatatanVerifikasi,
+                'updated_by'            => $actor,
+            ];
+            if (!empty($data['pakai_no'])) {
+                $headerUpdateData['pakai_no'] = $newPakaiNo;
+            }
+            if (array_key_exists('version_no', $header->getAttributes())) {
+                $headerUpdateData['version_no'] = ((int) ($header->version_no ?? 1)) + 1;
+            }
+            $header->update($headerUpdateData);
+
+            // 5. Tangani baris yang berubah (same composite key) vs baris yang dihapus/ditambah
+            $stillUnmatchedOld = [];
+            $modifiedPairs = [];
+
+            foreach ($unmatchedOld as $oldDtl) {
+                $oldKey = $makeKey((int) $oldDtl->barang_id, (string) $oldDtl->batch_no, $oldDtl->grade_cd);
+                $matchedIdx = null;
+                foreach ($remainingNew as $idx => $newItem) {
+                    if ($makeKey($newItem['barang_id'], $newItem['batch_no'], $newItem['grade_cd']) === $oldKey) {
+                        $matchedIdx = $idx;
+                        break;
+                    }
+                }
+
+                if ($matchedIdx !== null) {
+                    $modifiedPairs[] = [$oldDtl, $remainingNew[$matchedIdx]];
+                    unset($remainingNew[$matchedIdx]);
+                } else {
+                    $stillUnmatchedOld[] = $oldDtl;
+                }
             }
 
-            // 4. Deteksi Selisih & Buat Jejak Audit Kesalahan Input jika Ada Perbedaan
-            // Gunakan pencocokan 2-tahap (composite key barang_id|batch_no|grade_cd terlebih dahulu,
-            // lalu fallback per barang_id) agar split-batch barang yang sama tidak memicu log palsu.
-            $differences = [];
-            $kategoriList = [];
+            // 5a. Update in-place untuk baris dengan composite key sama yang berubah qty/harga/gudang
+            foreach ($modifiedPairs as [$oldDtl, $newItem]) {
+                $reverseOldDetail($oldDtl);
+                $applyNewStock($newItem, $newPakaiNo);
+                $oldDtl->update([
+                    'qty_keluar'     => $newItem['qty_keluar'],
+                    'harga_satuan'   => $newItem['harga_satuan'],
+                    'total_harga'    => $newItem['total_harga'],
+                    'keterangan_txt' => $newItem['keterangan_txt'],
+                    'updated_by'     => $actor,
+                ]);
+            }
 
-            $makeKey = static fn(array $r): string => $r['barang_id'] . '|' . strtoupper(trim((string) $r['batch_no'])) . '|' . strtoupper(trim((string) ($r['grade_cd'] ?? 'A')));
+            // 5b. Reversal & hapus baris lama yang benar-benar dihapus / ganti batch/grade
+            foreach ($stillUnmatchedOld as $oldDtl) {
+                $reverseOldDetail($oldDtl);
+                $oldDtl->delete();
+            }
 
-            $remainingNew = $newDetailsSnapshot;
-            $unmatchedOld = [];
+            // 5c. Insert & potong stok untuk baris baru yang ditambahkan / ganti batch/grade
+            foreach ($remainingNew as $newItem) {
+                DatPakaiDtl::create([
+                    'pakai_id'       => $header->pakai_id,
+                    'barang_id'      => $newItem['barang_id'],
+                    'batch_no'       => $newItem['batch_no'],
+                    'grade_cd'       => $newItem['grade_cd'],
+                    'qty_keluar'     => $newItem['qty_keluar'],
+                    'harga_satuan'   => $newItem['harga_satuan'],
+                    'total_harga'    => $newItem['total_harga'],
+                    'keterangan_txt' => $newItem['keterangan_txt'],
+                ]);
+                $applyNewStock($newItem, $newPakaiNo);
+            }
+
+            // 6. Kumpulkan snapshot baru & deteksi selisih akurat untuk DatPakaiRevisiLog
+            $newDetailsSnapshot = array_map(static function (array $item): array {
+                return [
+                    'barang_id'    => $item['barang_id'],
+                    'barang_nm'    => $item['barang_nm'],
+                    'barang_cd'    => $item['barang_cd'],
+                    'satuan_nm'    => $item['satuan_nm'],
+                    'batch_no'     => $item['batch_no'],
+                    'grade_cd'     => $item['grade_cd'],
+                    'qty_keluar'   => $item['qty_keluar'],
+                    'harga_satuan' => $item['harga_satuan'],
+                    'total_harga'  => $item['total_harga'],
+                ];
+            }, $normalizedNewItems);
+
+            $differences = $headerDifferences;
+            $kategoriList = !empty($headerDifferences) ? ['KOREKSI_HEADER'] : [];
+
+            $snapshotRemainingNew = $newDetailsSnapshot;
+            $snapshotUnmatchedOld = [];
 
             // Tahap 1: Cocokkan persis berdasarkan composite key (barang_id + batch_no + grade_cd)
             foreach ($oldDetailsSnapshot as $old) {
-                $oldKey = $makeKey($old);
+                $oldKey = $makeKey($old['barang_id'], $old['batch_no'], $old['grade_cd']);
                 $matchedIdx = null;
-                foreach ($remainingNew as $idx => $new) {
-                    if ($makeKey($new) === $oldKey) {
+                foreach ($snapshotRemainingNew as $idx => $new) {
+                    if ($makeKey($new['barang_id'], $new['batch_no'], $new['grade_cd']) === $oldKey) {
                         $matchedIdx = $idx;
                         break;
                     }
                 }
 
                 if ($matchedIdx === null) {
-                    $unmatchedOld[] = $old;
+                    $snapshotUnmatchedOld[] = $old;
                     continue;
                 }
 
-                $match = $remainingNew[$matchedIdx];
-                unset($remainingNew[$matchedIdx]);
+                $match = $snapshotRemainingNew[$matchedIdx];
+                unset($snapshotRemainingNew[$matchedIdx]);
 
                 if (abs($match['qty_keluar'] - $old['qty_keluar']) > 0.0001) {
                     $selisih = $match['qty_keluar'] - $old['qty_keluar'];
@@ -901,12 +1169,21 @@ class PemakaianService
                     ];
                     $kategoriList[] = 'SALAH_QTY';
                 }
+
+                if (abs($match['harga_satuan'] - $old['harga_satuan']) > 0.0001) {
+                    $differences[] = [
+                        'barang_nm'  => $old['barang_nm'],
+                        'tipe'       => 'KOREKSI_HARGA',
+                        'keterangan' => "Harga satuan batch {$old['batch_no']} dikoreksi dari Rp " . number_format($old['harga_satuan'], 2, ',', '.') . " menjadi Rp " . number_format($match['harga_satuan'], 2, ',', '.') . ".",
+                    ];
+                    $kategoriList[] = 'KOREKSI_HARGA';
+                }
             }
 
             // Tahap 2: Pasangkan sisa baris lama & baru yang memiliki barang_id sama (perubahan batch / grade)
-            foreach ($unmatchedOld as $old) {
+            foreach ($snapshotUnmatchedOld as $old) {
                 $matchedIdx = null;
-                foreach ($remainingNew as $idx => $new) {
+                foreach ($snapshotRemainingNew as $idx => $new) {
                     if ((int) $new['barang_id'] === (int) $old['barang_id']) {
                         $matchedIdx = $idx;
                         break;
@@ -923,8 +1200,8 @@ class PemakaianService
                     continue;
                 }
 
-                $match = $remainingNew[$matchedIdx];
-                unset($remainingNew[$matchedIdx]);
+                $match = $snapshotRemainingNew[$matchedIdx];
+                unset($snapshotRemainingNew[$matchedIdx]);
 
                 if ($match['batch_no'] !== $old['batch_no']) {
                     $differences[] = [
@@ -957,7 +1234,7 @@ class PemakaianService
             }
 
             // Sisa baris baru yang benar-benar baru ditambahkan
-            foreach ($remainingNew as $new) {
+            foreach ($snapshotRemainingNew as $new) {
                 $differences[] = [
                     'barang_nm'  => $new['barang_nm'],
                     'tipe'       => 'TAMBAH_ITEM',
@@ -966,8 +1243,8 @@ class PemakaianService
                 $kategoriList[] = 'TAMBAH_ITEM';
             }
 
-            // Jika ada selisih koreksi atau ada catatan verifikasi tertulis
-            if (!empty($differences) || !empty($catatanVerifikasi)) {
+            // Jika ada selisih koreksi atau ada catatan verifikasi baru
+            if (!empty($differences) || $catatanVerifikasiChanged) {
                 $kategoriUnik = array_unique($kategoriList);
                 $kategoriFinal = !empty($kategoriUnik) ? implode(' & ', $kategoriUnik) : 'KOREKSI_ADMINISTRASI';
 
@@ -992,7 +1269,9 @@ class PemakaianService
                 ]);
             }
 
-            return $header->fresh(['details.barang', 'revisiLogs']);
+            $result = $header->fresh(['details.barang', 'revisiLogs']);
+            $result->setAttribute('no_changes', false);
+            return $result;
         });
     }
 

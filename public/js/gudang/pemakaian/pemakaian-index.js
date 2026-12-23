@@ -796,6 +796,8 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+let pkLiveFilterRunner = null;
+
 document.addEventListener('DOMContentLoaded', () => {
     const importModal = document.getElementById('modal-import-pemakaian');
     if (importModal && importModal.dataset.autoOpen === '1') {
@@ -812,13 +814,348 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    initPemakaianLiveFilter();
 });
+
+// =========================================================================
+// LIVE FILTER OTOMATIS (AJAX PARTIAL REFRESH)
+// =========================================================================
+
+function initPemakaianLiveFilter() {
+    const form = document.getElementById('formPkFilter');
+    const wrapper = document.getElementById('pkTableWrapper');
+    if (!form || !wrapper) return;
+
+    const searchInput = document.getElementById('pkSearchInput');
+    const viewInput = document.getElementById('pkFilterView');
+    const kategoriInput = document.getElementById('pkFilterKategori');
+    const perPageInput = document.getElementById('pkFilterPerPage');
+    const resetBtn = document.getElementById('pkResetFilterBtn');
+    const totalBadgeEl = document.getElementById('pkTotalBadgeCount');
+    const totalUnitEl = document.getElementById('pkTotalUnitLabel');
+    const loadingTextEl = document.getElementById('pkLiveLoadingText');
+    const errorBox = document.getElementById('pkLiveFilterError');
+    const errorText = document.getElementById('pkLiveFilterErrorText');
+    const retryBtn = document.getElementById('pkLiveFilterRetry');
+    const exportPdfBtn = document.getElementById('pkExportPdfBtn');
+    const exportExcelBtn = document.getElementById('pkExportExcelBtn');
+
+    const instantFields = form.querySelectorAll(
+        'input[name="start_date"], input[name="end_date"], select[name="gudang_id"], select[name="tujuan"], select[name="tipe_pemakaian"], select[name="status"]'
+    );
+
+    const FILTER_KEYS = ['search', 'start_date', 'end_date', 'gudang_id', 'tujuan', 'tipe_pemakaian', 'status'];
+    const DEBOUNCE_MS = 350;
+
+    let debounceTimer = null;
+    let activeFilterController = null;
+    let lastRequestedPage = 1;
+
+    function getCleanBaseUrl() {
+        const action = form.getAttribute('action') || '/gudang/pemakaian';
+        return action.split('?')[0];
+    }
+
+    function buildQueryState(pageNumber) {
+        const formData = new FormData(form);
+        const cleanParams = new URLSearchParams();
+        let hasActiveFilter = false;
+
+        const viewVal = String(formData.get('view') || 'header').trim();
+        if (viewVal === 'item') {
+            cleanParams.set('view', 'item');
+        }
+
+        const kategoriVal = String(formData.get('kategori') || '').trim();
+        if (kategoriVal !== '') {
+            cleanParams.set('kategori', kategoriVal);
+            hasActiveFilter = true;
+        }
+
+        FILTER_KEYS.forEach((key) => {
+            const raw = formData.get(key);
+            const val = raw !== null ? String(raw).trim() : '';
+            if (val !== '') {
+                cleanParams.set(key, val);
+                hasActiveFilter = true;
+            }
+        });
+
+        const perPageVal = String(formData.get('per_page') || '').trim();
+        if (perPageVal !== '' && perPageVal !== '15') {
+            cleanParams.set('per_page', perPageVal);
+        }
+
+        const pageNum = parseInt(String(pageNumber || 1), 10);
+        if (!isNaN(pageNum) && pageNum > 1) {
+            cleanParams.set('page', String(pageNum));
+        }
+
+        return {
+            cleanParams,
+            hasActiveFilter,
+            activeView: viewVal === 'item' ? 'item' : 'header',
+            activeKategori: kategoriVal,
+        };
+    }
+
+    function syncResetButton(hasActiveFilter, activeView, baseUrl) {
+        if (!resetBtn) return;
+        resetBtn.classList.toggle('is-hidden', !hasActiveFilter);
+        resetBtn.setAttribute('href', activeView === 'item' ? `${baseUrl}?view=item` : baseUrl);
+    }
+
+    function syncExportLinks(cleanParams) {
+        const exportParams = new URLSearchParams(cleanParams);
+        exportParams.delete('page');
+        const qs = exportParams.toString();
+
+        if (exportPdfBtn && window.appConfig && window.appConfig.exportPdfBaseUrl) {
+            exportPdfBtn.setAttribute('href', qs ? `${window.appConfig.exportPdfBaseUrl}?${qs}` : window.appConfig.exportPdfBaseUrl);
+        }
+        if (exportExcelBtn && window.appConfig && window.appConfig.exportExcelBaseUrl) {
+            exportExcelBtn.setAttribute('href', qs ? `${window.appConfig.exportExcelBaseUrl}?${qs}` : window.appConfig.exportExcelBaseUrl);
+        }
+    }
+
+    function syncTabsAndViewSwitcher(activeKategori, activeView, cleanParams, baseUrl) {
+        document.querySelectorAll('.pk-status-tab[data-pk-kategori]').forEach((tab) => {
+            const tabKat = tab.getAttribute('data-pk-kategori') || '';
+            tab.classList.toggle('active', tabKat === activeKategori);
+
+            const tabParams = new URLSearchParams(cleanParams);
+            tabParams.delete('page');
+            if (tabKat === '') {
+                tabParams.delete('kategori');
+            } else {
+                tabParams.set('kategori', tabKat);
+            }
+            const tabQuery = tabParams.toString();
+            tab.setAttribute('href', tabQuery ? `${baseUrl}?${tabQuery}` : baseUrl);
+        });
+
+        document.querySelectorAll('.pk-view-btn[data-pk-view]').forEach((btn) => {
+            const btnView = btn.getAttribute('data-pk-view') || 'header';
+            btn.classList.toggle('active', btnView === activeView);
+
+            const viewParams = new URLSearchParams(cleanParams);
+            viewParams.delete('page');
+            if (btnView === 'item') {
+                viewParams.set('view', 'item');
+            } else {
+                viewParams.delete('view');
+            }
+            const viewQuery = viewParams.toString();
+            btn.setAttribute('href', viewQuery ? `${baseUrl}?${viewQuery}` : baseUrl);
+        });
+    }
+
+    function setLoadingState(isLoading) {
+        wrapper.classList.toggle('is-loading', isLoading);
+        wrapper.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+        if (loadingTextEl) {
+            loadingTextEl.classList.toggle('is-hidden', !isLoading);
+        }
+    }
+
+    function hideErrorState() {
+        if (errorBox) errorBox.classList.add('is-hidden');
+    }
+
+    function showErrorState(message) {
+        if (errorText) {
+            errorText.textContent = message || 'Gagal memuat daftar Pemakaian Bahan. Periksa koneksi jaringan lalu coba lagi.';
+        }
+        if (errorBox) errorBox.classList.remove('is-hidden');
+    }
+
+    async function executeLiveFilter(pageNumber) {
+        const targetPage = parseInt(String(pageNumber || 1), 10) || 1;
+        lastRequestedPage = targetPage;
+
+        if (activeFilterController) {
+            activeFilterController.abort();
+        }
+        const controller = new AbortController();
+        activeFilterController = controller;
+
+        const state = buildQueryState(targetPage);
+        const baseUrl = getCleanBaseUrl();
+        const cleanQuery = state.cleanParams.toString();
+        const cleanUrl = cleanQuery ? `${baseUrl}?${cleanQuery}` : baseUrl;
+
+        const fetchParams = new URLSearchParams(state.cleanParams);
+        fetchParams.set('ajax_refresh', '1');
+
+        const wasSearchFocused = Boolean(searchInput && document.activeElement === searchInput);
+        const selStart = wasSearchFocused ? searchInput.selectionStart : null;
+        const selEnd = wasSearchFocused ? searchInput.selectionEnd : null;
+
+        hideErrorState();
+        setLoadingState(true);
+
+        try {
+            const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                signal: controller.signal,
+                cache: 'no-store',
+            });
+
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || typeof payload.html !== 'string') {
+                throw new Error((payload && payload.message) || `HTTP ${response.status}`);
+            }
+
+            closeAllActionDropdowns();
+            wrapper.innerHTML = payload.html;
+
+            if (totalBadgeEl && typeof payload.total === 'number') {
+                totalBadgeEl.textContent = Math.round(payload.total).toLocaleString('id-ID');
+            }
+            if (totalUnitEl) {
+                totalUnitEl.textContent = state.activeView === 'item' ? 'baris' : 'dokumen';
+            }
+
+            const hasFilter = typeof payload.has_filter === 'boolean'
+                ? payload.has_filter
+                : state.hasActiveFilter;
+
+            syncResetButton(hasFilter, state.activeView, baseUrl);
+            syncExportLinks(state.cleanParams);
+            syncTabsAndViewSwitcher(state.activeKategori, state.activeView, state.cleanParams, baseUrl);
+            window.history.replaceState({}, '', cleanUrl);
+
+            if (wasSearchFocused && searchInput && document.activeElement !== searchInput) {
+                searchInput.focus({ preventScroll: true });
+                if (selStart !== null && selEnd !== null) {
+                    try {
+                        searchInput.setSelectionRange(selStart, selEnd);
+                    } catch (_err) {
+                        // Ignore inputs that do not support selection ranges.
+                    }
+                }
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            showErrorState('Gagal memperbarui daftar Pemakaian Bahan: ' + (err && err.message ? err.message : 'Koneksi gagal'));
+        } finally {
+            if (activeFilterController === controller) {
+                activeFilterController = null;
+                setLoadingState(false);
+            }
+        }
+    }
+
+    function resetAllFilters() {
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (searchInput) searchInput.value = '';
+        if (kategoriInput) kategoriInput.value = '';
+        instantFields.forEach((field) => {
+            field.value = '';
+        });
+        executeLiveFilter(1);
+    }
+
+    pkLiveFilterRunner = executeLiveFilter;
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+            }
+            debounceTimer = setTimeout(() => {
+                debounceTimer = null;
+                executeLiveFilter(1);
+            }, DEBOUNCE_MS);
+        });
+    }
+
+    instantFields.forEach((field) => {
+        field.addEventListener('change', () => {
+            executeLiveFilter(1);
+        });
+    });
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        executeLiveFilter(1);
+    });
+
+    document.querySelectorAll('.pk-status-tab[data-pk-kategori]').forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (kategoriInput) {
+                kategoriInput.value = tab.getAttribute('data-pk-kategori') || '';
+            }
+            executeLiveFilter(1);
+        });
+    });
+
+    document.querySelectorAll('.pk-view-btn[data-pk-view]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (viewInput) {
+                viewInput.value = btn.getAttribute('data-pk-view') || 'header';
+            }
+            if (perPageInput) {
+                perPageInput.value = '15';
+            }
+            executeLiveFilter(1);
+        });
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            resetAllFilters();
+        });
+    }
+
+    if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+            executeLiveFilter(lastRequestedPage);
+        });
+    }
+
+    wrapper.addEventListener('click', (e) => {
+        const pageLink = e.target.closest('.pk-pagination-nav a[href]');
+        if (!pageLink) return;
+
+        e.preventDefault();
+        try {
+            const targetUrl = new URL(pageLink.getAttribute('href'), window.location.origin);
+            const targetPage = parseInt(targetUrl.searchParams.get('page') || '1', 10) || 1;
+            executeLiveFilter(targetPage);
+        } catch (_err) {
+            window.location.href = pageLink.getAttribute('href');
+        }
+    });
+}
 
 // =========================================================================
 // PAGINATION MODERN (PER PAGE & QUICK JUMP)
 // =========================================================================
 
 function changePemakaianPerPage(perPage) {
+    const perPageInput = document.getElementById('pkFilterPerPage');
+    if (pkLiveFilterRunner && perPageInput) {
+        perPageInput.value = String(perPage);
+        pkLiveFilterRunner(1);
+        return;
+    }
+
     const url = new URL(window.location.href);
     url.searchParams.set('per_page', perPage);
     url.searchParams.set('page', 1);
@@ -835,6 +1172,11 @@ function jumpToPemakaianPage(page, maxPage) {
     const url = new URL(window.location.href);
     const curPage = parseInt(url.searchParams.get('page') || '1', 10);
     if (targetPage === curPage) return;
+
+    if (pkLiveFilterRunner) {
+        pkLiveFilterRunner(targetPage);
+        return;
+    }
 
     url.searchParams.set('page', targetPage);
     window.location.href = url.toString();

@@ -1596,6 +1596,8 @@ class PackagingController extends Controller
             'aksi'      => ['required', 'string', 'in:RETUR_GUDANG,AFKIR'],
             'qty'       => ['required', 'numeric', 'min:0.01'],
             'alasan'    => ['required', 'string', 'min:3', 'max:500'],
+            'batch_no'  => ['nullable', 'string', 'max:100'],
+            'pakai_id'  => ['nullable', 'integer'],
         ]);
 
         try {
@@ -1606,11 +1608,16 @@ class PackagingController extends Controller
                 (string) $validated['aksi'],
                 (float) $validated['qty'],
                 (string) $validated['alasan'],
-                $actor
+                $actor,
+                $validated['batch_no'] ?? null,
+                isset($validated['pakai_id']) ? (int) $validated['pakai_id'] : null
             );
 
+            $batchSuffix = ($validated['aksi'] === 'RETUR_GUDANG' && !empty($res['batch_no']))
+                ? " (Batch: {$res['batch_no']})"
+                : '';
             $aksiText = $validated['aksi'] === 'RETUR_GUDANG'
-                ? 'dikembalikan ke stok gudang'
+                ? "dikembalikan ke stok gudang{$batchSuffix}"
                 : 'diafkirkan / dihapuskan dari ruang kemas';
 
             return redirect()->route('produksi.packaging.index', array_filter([

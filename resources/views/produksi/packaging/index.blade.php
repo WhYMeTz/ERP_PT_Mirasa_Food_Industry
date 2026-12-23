@@ -932,6 +932,7 @@
             @csrf
             <input type="hidden" name="barang_id" id="dsBarangId">
             <input type="hidden" name="entity_cd" id="dsEntityCd">
+            <input type="hidden" name="pakai_id" id="dsPakaiId">
             <input type="hidden" name="pabrik_redirect" value="{{ ($pabrikFilter ?? 'ALL') !== 'ALL' ? $pabrikFilter : '' }}">
             <div style="padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.65rem 0.8rem;">
@@ -953,6 +954,14 @@
                     </div>
                 </div>
 
+                <div id="dsBatchWrap">
+                    <label for="dsBatchSelect" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Batch Tujuan Gudang (Asal Pemakaian / BPPB)</label>
+                    <select name="batch_no" id="dsBatchSelect" class="form-control" style="font-weight: 600; font-size: 0.82rem; font-family: monospace;" onchange="syncDisposePakaiId()"></select>
+                    <div id="dsBatchHint" style="font-size: 0.71rem; color: #64748b; margin-top: 0.25rem;">
+                        Default otomatis mengikuti batch Pemakaian Bahan (BPPB) terbaru. Ubah jika fisik sisa berasal dari batch lain.
+                    </div>
+                </div>
+
                 <div>
                     <label for="dsQty" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Qty Ditindaklanjuti (<span id="dsSatuanLbl">-</span>) <span style="color: #dc2626;">*</span></label>
                     <input type="number" step="any" min="0.01" name="qty" id="dsQty" class="form-control" style="font-weight: 700;">
@@ -971,6 +980,57 @@
     </div>
 </div>
 <script>
+    window.__pckFloorStockBatchMap = @json(
+        ($fsMaterials ?? collect())->mapWithKeys(function ($m) {
+            return [(($m['entity_cd'] ?? 'MFI') . ':' . $m['barang_id']) => ($m['batch_options'] ?? [])];
+        })->all()
+    );
+
+    function syncDisposePakaiId() {
+        const sel = document.getElementById('dsBatchSelect');
+        const pakaiInput = document.getElementById('dsPakaiId');
+        if (!sel || !pakaiInput) return;
+        const opt = sel.options[sel.selectedIndex];
+        pakaiInput.value = opt ? (opt.dataset.pakaiId || '') : '';
+    }
+    function populateDisposeBatchOptions(entityCd, barangId) {
+        const sel = document.getElementById('dsBatchSelect');
+        const hint = document.getElementById('dsBatchHint');
+        if (!sel) return;
+        const key = `${entityCd || 'MFI'}:${barangId}`;
+        const list = (window.__pckFloorStockBatchMap && window.__pckFloorStockBatchMap[key]) ? window.__pckFloorStockBatchMap[key] : [];
+        sel.innerHTML = '';
+
+        if (list.length > 0) {
+            list.forEach((item, idx) => {
+                const opt = document.createElement('option');
+                opt.value = item.batch_no;
+                opt.dataset.pakaiId = item.pakai_id || '';
+                const parts = [item.batch_no];
+                if (item.pakai_no && item.pakai_no !== '-') parts.push(`BPPB: ${item.pakai_no}`);
+                if (item.pakai_tgl && item.pakai_tgl !== '-') parts.push(`Tgl: ${item.pakai_tgl}`);
+                if (item.expired_tgl) parts.push(`Exp: ${item.expired_tgl}`);
+                opt.textContent = parts.join(' • ');
+                if (idx === 0) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            if (hint) {
+                hint.textContent = list.length > 1
+                    ? 'Default otomatis mengikuti batch Pemakaian Bahan (BPPB) terbaru. Ubah jika fisik sisa berasal dari batch lain.'
+                    : 'Mengikuti batch dari dokumen Pemakaian Bahan (BPPB) asal.';
+            }
+        } else {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.dataset.pakaiId = '';
+            opt.textContent = 'Otomatis (Batch terakhir gudang)';
+            sel.appendChild(opt);
+            if (hint) {
+                hint.textContent = 'Riwayat batch BPPB tidak ditemukan; sistem akan mengembalikan ke batch terakhir di gudang.';
+            }
+        }
+        syncDisposePakaiId();
+    }
     function clearDisposeSisaErrors() {
         const form = document.getElementById('formDisposeSisa');
         if (!form) return;
@@ -990,6 +1050,10 @@
     function onDisposeAksiChange() {
         const aksi = document.getElementById('dsAksi')?.value;
         const hint = document.getElementById('dsAksiHint');
+        const batchWrap = document.getElementById('dsBatchWrap');
+        if (batchWrap) {
+            batchWrap.style.display = aksi === 'RETUR_GUDANG' ? 'block' : 'none';
+        }
         if (!hint) return;
         hint.textContent = aksi === 'AFKIR'
             ? 'Saldo ruang kemas dikurangi/dikosongkan dengan catatan audit, tanpa menambah balik stok gudang.'
@@ -1000,16 +1064,18 @@
         const modal = document.getElementById('modalDisposeSisa');
         const form = document.getElementById('formDisposeSisa');
         if (!modal || !form) return;
+        const ent = entityCd || 'MFI';
         form.dataset.maxSaldo = String(maxSaldo);
         document.getElementById('dsBarangId').value = barangId;
-        document.getElementById('dsEntityCd').value = entityCd || 'MFI';
+        document.getElementById('dsEntityCd').value = ent;
         document.getElementById('dsBarangNm').textContent = barangNm || '-';
-        document.getElementById('dsEntityTxt').textContent = entityCd || 'MFI';
+        document.getElementById('dsEntityTxt').textContent = ent;
         document.getElementById('dsMaxSaldoTxt').textContent = `${Number(maxSaldo).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${satuan}`;
         document.getElementById('dsSatuanLbl').textContent = satuan || '-';
         document.getElementById('dsQty').value = maxSaldo;
         document.getElementById('dsAlasan').value = '';
         document.getElementById('dsAksi').value = 'RETUR_GUDANG';
+        populateDisposeBatchOptions(ent, barangId);
         onDisposeAksiChange();
         modal.style.display = 'flex';
     }

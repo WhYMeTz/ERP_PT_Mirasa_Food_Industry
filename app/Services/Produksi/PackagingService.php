@@ -3446,7 +3446,30 @@ class PackagingService
                 return $ent . ':' . $log->barang_id;
             });
 
-            $materials = $groupedMat->map(function ($logs) use ($hasMatGdg) {
+            // Batch-load detail pemakaian (BPPB) & expired batch untuk dropdown Batch Tujuan retur (tanpa N+1)
+            $allPakaiIdsForMat = $allMatLogs->pluck('pakai_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+            $pakaiDtlsByBarang = !empty($allPakaiIdsForMat)
+                ? \App\Models\Gudang\DatPakaiDtl::with('header')
+                    ->whereIn('pakai_id', $allPakaiIdsForMat)
+                    ->where('deleted_st', false)
+                    ->whereNotNull('batch_no')
+                    ->where('batch_no', '!=', '')
+                    ->orderByDesc('pakaidtl_id')
+                    ->get()
+                    ->groupBy('barang_id')
+                : collect();
+
+            $allBatchNosForMat = $pakaiDtlsByBarang->flatten()->pluck('batch_no')->filter()->unique()->values()->all();
+            $allBarangIdsForMat = $allMatLogs->pluck('barang_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+            $stokBatchExpMap = (!empty($allBarangIdsForMat) && !empty($allBatchNosForMat))
+                ? \App\Models\Gudang\DatStokBatch::whereIn('barang_id', $allBarangIdsForMat)
+                    ->whereIn('batch_no', $allBatchNosForMat)
+                    ->where('deleted_st', false)
+                    ->get(['barang_id', 'batch_no', 'expired_tgl'])
+                    ->keyBy(fn ($sb) => $sb->barang_id . '|' . $sb->batch_no)
+                : collect();
+
+            $materials = $groupedMat->map(function ($logs) use ($hasMatGdg, $pakaiDtlsByBarang, $stokBatchExpMap) {
                 $latest = $logs->first();
                 $brg = $latest->barang;
                 $satuan = strtoupper((string) ($latest->satuan_cd ?: ($brg?->satuanDasar?->satuan_cd ?? 'PCS')));
@@ -3465,6 +3488,30 @@ class PackagingService
                 $originRefUrl = $latestInLog?->pakai
                     ? route('gudang.pemakaian.show', $latestInLog->pakai->pakai_id)
                     : null;
+
+                // Kumpulkan opsi batch riil dari BPPB yang pernah masuk ke ruang kemas (urut terbaru dulu)
+                $logPakaiIdSet = $logs->pluck('pakai_id')->filter()->map(fn ($id) => (int) $id)->unique()->flip();
+                $batchOptions = [];
+                $seenBatches = [];
+                foreach ($pakaiDtlsByBarang->get((int) $latest->barang_id, collect()) as $pdtl) {
+                    if (!$logPakaiIdSet->has((int) $pdtl->pakai_id)) {
+                        continue;
+                    }
+                    $bNo = trim((string) $pdtl->batch_no);
+                    if ($bNo === '' || isset($seenBatches[$bNo])) {
+                        continue;
+                    }
+                    $seenBatches[$bNo] = true;
+                    $sb = $stokBatchExpMap->get(((int) $latest->barang_id) . '|' . $bNo);
+                    $expFmt = ($sb && $sb->expired_tgl) ? \Carbon\Carbon::parse($sb->expired_tgl)->format('d/m/Y') : null;
+                    $batchOptions[] = [
+                        'batch_no'    => $bNo,
+                        'pakai_id'    => (int) $pdtl->pakai_id,
+                        'pakai_no'    => (string) ($pdtl->header?->pakai_no ?? '-'),
+                        'pakai_tgl'   => $pdtl->header?->pakai_tgl ? \Carbon\Carbon::parse($pdtl->header->pakai_tgl)->format('d/m/Y') : '-',
+                        'expired_tgl' => $expFmt,
+                    ];
+                }
 
                 return [
                     'barang_id'       => (int) $latest->barang_id,
@@ -3485,6 +3532,7 @@ class PackagingService
                     'last_ref_url'    => $latestMeta['ref_url'],
                     'last_keterangan' => $latestMeta['keterangan'],
                     'history_count'   => $logs->count(),
+                    'batch_options'   => $batchOptions,
                 ];
             })->values();
         }
@@ -3896,9 +3944,11 @@ class PackagingService
         string $aksi,
         float $qty,
         string $alasan,
-        string $actorName
+        string $actorName,
+        ?string $selectedBatchNo = null,
+        ?int $selectedPakaiId = null
     ): array {
-        return DB::transaction(function () use ($barangId, $entityCode, $aksi, $qty, $alasan, $actorName) {
+        return DB::transaction(function () use ($barangId, $entityCode, $aksi, $qty, $alasan, $actorName, $selectedBatchNo, $selectedPakaiId) {
             $ent = MstGudang::normalizeFilterCode($entityCode ?: 'MFI');
             $currentSaldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::currentSaldo($barangId, $ent);
 
@@ -3919,7 +3969,7 @@ class PackagingService
 
             $barang = MstBarang::with('satuanDasar')->findOrFail($barangId);
             $gudangIds = MstGudang::getEntityGudangIds($ent);
-            $lastLog = \App\Models\Produksi\DatPackagingMaterialBufferLog::with('pakai')
+            $baseLogQuery = fn () => \App\Models\Produksi\DatPackagingMaterialBufferLog::with('pakai')
                 ->where('barang_id', $barangId)
                 ->when(!empty($gudangIds), function ($q) use ($gudangIds, $ent) {
                     $q->where(function ($sub) use ($gudangIds, $ent) {
@@ -3928,16 +3978,73 @@ class PackagingService
                             $sub->orWhereNull('gudang_id');
                         }
                     });
-                })
+                });
+
+            $lastLog = $baseLogQuery()->orderByDesc('buffer_log_id')->first();
+            // Selalu prioritaskan log IN_BPPB / log terakhir yang memiliki pakai_id agar tidak fallback kosong
+            $lastBppbLog = $baseLogQuery()
+                ->whereNotNull('pakai_id')
+                ->orderByRaw("CASE WHEN tipe_transaksi = 'IN_BPPB' THEN 0 ELSE 1 END")
                 ->orderByDesc('buffer_log_id')
                 ->first();
 
-            $gudangId = (int) ($lastLog?->gudang_id ?: MstGudang::resolveEntityPrimaryGudangId($ent));
+            $gudangId = (int) ($lastLog?->gudang_id ?: ($lastBppbLog?->gudang_id ?: MstGudang::resolveEntityPrimaryGudangId($ent)));
             $satuan = strtoupper((string) ($lastLog?->satuan_cd ?: ($barang->satuanDasar?->satuan_cd ?? 'PCS')));
-            $pakaiId = $lastLog?->pakai_id ? (int) $lastLog->pakai_id : null;
+            $pakaiId = $selectedPakaiId ?: ($lastBppbLog?->pakai_id ? (int) $lastBppbLog->pakai_id : null);
             $today = now()->toDateString();
+            $resolvedBatchNo = null;
 
             if ($aksi === 'RETUR_GUDANG') {
+                $requestedBatch = trim((string) ($selectedBatchNo ?? ''));
+
+                // Cari detail pemakaian (BPPB) yang cocok dengan batch pilihan operator, atau BPPB terakhir
+                $matchedPakaiDtl = null;
+                if ($requestedBatch !== '') {
+                    $matchedPakaiDtl = \App\Models\Gudang\DatPakaiDtl::with('header')
+                        ->where('barang_id', $barangId)
+                        ->where('batch_no', $requestedBatch)
+                        ->where('deleted_st', false)
+                        ->when($selectedPakaiId, fn ($q) => $q->where('pakai_id', $selectedPakaiId))
+                        ->orderByDesc('pakaidtl_id')
+                        ->first();
+                }
+
+                if (!$matchedPakaiDtl && $pakaiId) {
+                    $matchedPakaiDtl = \App\Models\Gudang\DatPakaiDtl::with('header')
+                        ->where('pakai_id', $pakaiId)
+                        ->where('barang_id', $barangId)
+                        ->where('deleted_st', false)
+                        ->orderByDesc('pakaidtl_id')
+                        ->first();
+                }
+
+                if ($matchedPakaiDtl?->pakai_id) {
+                    $pakaiId = (int) $matchedPakaiDtl->pakai_id;
+                }
+
+                $targetBatchLookup = $requestedBatch !== '' ? $requestedBatch : ($matchedPakaiDtl?->batch_no ?: null);
+                $matchedStokBatch = $targetBatchLookup
+                    ? \App\Models\Gudang\DatStokBatch::where('barang_id', $barangId)
+                        ->where('gudang_id', $gudangId)
+                        ->where('batch_no', $targetBatchLookup)
+                        ->where('deleted_st', false)
+                        ->orderByDesc('stok_id')
+                        ->first()
+                    : null;
+
+                $fallbackBatch = $matchedStokBatch ?: \App\Models\Gudang\DatStokBatch::where('barang_id', $barangId)
+                    ->where('gudang_id', $gudangId)
+                    ->where('deleted_st', false)
+                    ->orderByDesc('stok_id')
+                    ->first();
+
+                $batchNo = $targetBatchLookup ?: ($fallbackBatch?->batch_no ?: ('RET-KMS-' . now()->format('dmy')));
+                $resolvedBatchNo = $batchNo;
+                $gradeCd = $matchedPakaiDtl?->grade_cd ?: ($fallbackBatch?->grade_cd ?: ($barang->hasGrade() ? 'RILIS' : 'NON-GRADE'));
+                $expiredDate = $fallbackBatch?->expired_tgl ? Carbon::parse($fallbackBatch->expired_tgl)->toDateString() : null;
+                $hppSatuan = (float) ($fallbackBatch?->hpp_satuan ?: ($barang->harga_beli_standar ?? 0));
+                $refNo = $matchedPakaiDtl?->header?->pakai_no ?: ($lastBppbLog?->pakai?->pakai_no ?: ('RET-KMS/' . now()->format('Ymd')));
+
                 $newSaldo = \App\Models\Produksi\DatPackagingMaterialBufferLog::record(
                     $barangId,
                     'OUT_RETUR',
@@ -3946,30 +4053,10 @@ class PackagingService
                     $pakaiId,
                     null,
                     $satuan,
-                    "Retur Sisa ke Gudang: {$alasanClean}",
+                    "Retur Sisa ke Gudang [Batch: {$batchNo}]: {$alasanClean}",
                     $actorName,
                     $gudangId
                 );
-
-                $lastPakaiDtl = $pakaiId
-                    ? \App\Models\Gudang\DatPakaiDtl::where('pakai_id', $pakaiId)
-                        ->where('barang_id', $barangId)
-                        ->where('deleted_st', false)
-                        ->orderByDesc('pakaidtl_id')
-                        ->first()
-                    : null;
-
-                $lastBatch = \App\Models\Gudang\DatStokBatch::where('barang_id', $barangId)
-                    ->where('gudang_id', $gudangId)
-                    ->where('deleted_st', false)
-                    ->orderByDesc('stok_id')
-                    ->first();
-
-                $batchNo = $lastPakaiDtl?->batch_no ?: ($lastBatch?->batch_no ?: ('RET-KMS-' . now()->format('dmy')));
-                $gradeCd = $lastPakaiDtl?->grade_cd ?: ($lastBatch?->grade_cd ?: ($barang->hasGrade() ? 'RILIS' : 'NON-GRADE'));
-                $expiredDate = $lastBatch?->expired_tgl ? Carbon::parse($lastBatch->expired_tgl)->toDateString() : null;
-                $hppSatuan = (float) ($lastBatch?->hpp_satuan ?: ($barang->harga_beli_standar ?? 0));
-                $refNo = $lastLog?->pakai?->pakai_no ?: ('RET-KMS/' . now()->format('Ymd'));
 
                 $this->stokService->addStock(
                     $gudangId,
@@ -3978,7 +4065,7 @@ class PackagingService
                     $qtyClean,
                     $expiredDate,
                     $refNo,
-                    "Retur Sisa Bahan Ruang Kemas ({$ent}): {$alasanClean}",
+                    "Retur Sisa Bahan Ruang Kemas ({$ent}) [Batch: {$batchNo}]: {$alasanClean}",
                     $hppSatuan,
                     $gradeCd
                 );
@@ -4006,6 +4093,7 @@ class PackagingService
                 'qty_fmt'         => $fmt($qtyClean),
                 'saldo_akhir'     => $newSaldo,
                 'saldo_akhir_fmt' => $fmt($newSaldo),
+                'batch_no'        => $resolvedBatchNo,
             ];
         });
     }

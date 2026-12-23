@@ -229,6 +229,14 @@
                 targetArea.innerHTML = newContentArea.innerHTML;
                 
                 // Re-bind scripts & components on the freshly swapped view
+                // Jalankan skrip halaman yang ditandai data-spa-run (innerHTML tidak menjalankannya)
+                targetArea.querySelectorAll('script[data-spa-run]').forEach(function (old) {
+                    const script = document.createElement('script');
+                    script.setAttribute('data-spa-run', '');
+                    script.textContent = old.textContent;
+                    old.replaceWith(script);
+                });
+
                 reinitializePageScripts();
 
                 // Scroll smoothly to top

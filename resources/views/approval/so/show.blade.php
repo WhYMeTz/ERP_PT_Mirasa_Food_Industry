@@ -111,6 +111,12 @@
                 @endif
             </div>
         </div>
+
+        <div>
+            <button type="button" class="btn-mac-back" onclick="openSoDoc()" style="background:#18181b; color:#fff; border-color:#18181b;">
+                <span>Lihat Dokumen</span>
+            </button>
+        </div>
     </div>
 
     {{-- Feedback Alerts --}}
@@ -398,6 +404,9 @@
 
     {{-- 5. Sticky Floating Decision Dock (100% Identik dengan Review PO Pembelian) --}}
     <div class="mac-decision-dock no-print">
+            <button type="button" class="btn-dock-item btn-dock-glass" onclick="openSoDoc()">
+                <span>Lihat Dokumen</span>
+            </button>
         @if($canDecide)
             @if($st === 'PENDING_APPROVAL')
                 <button type="button" class="btn-dock-item btn-dock-glass" onclick="openSoModal('modalRevisionSo')">
@@ -423,6 +432,8 @@
     </div>
 
 </div>
+
+@include('approval.so.partial.modal-document-preview-so')
 
 {{-- MODALS (Menggunakan Gaya Minimalis Monokrom Portal Atasan) --}}
 <div id="modalApproveSo" class="mac-modal-overlay" onclick="if (event.target === this) closeSoModal('modalApproveSo')" style="display:none; position:fixed; inset:0; background:rgba(9,9,11,0.55); z-index:9999; align-items:center; justify-content:center; padding:1.25rem;">

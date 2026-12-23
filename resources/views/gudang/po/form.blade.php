@@ -71,8 +71,6 @@
 <div class="po-full-container">
     {{-- 1. BREADCRUMB --}}
     <nav class="po-breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ route('gudang.po.index') }}">Gudang &amp; Logistik</a>
-        <span class="breadcrumb-separator">/</span>
         <a href="{{ route('gudang.po.index') }}">Purchase Order</a>
         <span class="breadcrumb-separator">/</span>
         <span class="breadcrumb-current">{{ $isEdit ? ('Edit: ' . $po->po_no) : 'Baru' }}</span>

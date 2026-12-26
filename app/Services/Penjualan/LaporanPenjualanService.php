@@ -22,6 +22,8 @@ class LaporanPenjualanService
     public function resolveDateRange(?string $preset, ?string $startDate, ?string $endDate): array
     {
         $now = now();
+        Carbon::setLocale('id');
+        $now = $now->locale('id');
         $preset = $preset ?: 'this_month';
 
         switch ($preset) {
@@ -41,7 +43,7 @@ class LaporanPenjualanService
             case 'this_week':
                 $start = $now->copy()->startOfWeek()->toDateString();
                 $end = $now->copy()->endOfWeek()->toDateString();
-                $label = 'Minggu Ini (' . Carbon::parse($start)->translatedFormat('d M') . ' - ' . Carbon::parse($end)->translatedFormat('d M Y') . ')';
+                $label = 'Minggu Ini (' . Carbon::parse($start)->locale('id')->translatedFormat('d M') . ' - ' . Carbon::parse($end)->locale('id')->translatedFormat('d M Y') . ')';
                 break;
 
             case 'last_month':
@@ -72,7 +74,7 @@ class LaporanPenjualanService
             case 'custom':
                 $start = $startDate ?: $now->copy()->startOfMonth()->toDateString();
                 $end = $endDate ?: $now->copy()->endOfMonth()->toDateString();
-                $label = Carbon::parse($start)->translatedFormat('d M Y') . ' - ' . Carbon::parse($end)->translatedFormat('d M Y');
+                $label = Carbon::parse($start)->locale('id')->translatedFormat('d M Y') . ' - ' . Carbon::parse($end)->locale('id')->translatedFormat('d M Y');
                 break;
 
             case 'this_month':

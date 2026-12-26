@@ -13,6 +13,7 @@
         'baseRoute' => 'penjualan.laporan.index',
         'isExecutive' => false,
     ])
+    @include('penjualan.partials.modal-preview-pdf')
 @endsection
 
 @push('scripts')
@@ -24,6 +25,11 @@
                 po: {{ (float) ($metrics['po_omzet'] ?? 0) }},
                 direct: {{ (float) ($metrics['direct_omzet'] ?? 0) }},
                 bp: {{ (float) ($metrics['bp_omzet'] ?? 0) }}
+            },
+            palette: {
+                po: '#0f172a',
+                direct: '#3b82f6',
+                bp: '#93c5fd'
             }
         };
     </script>

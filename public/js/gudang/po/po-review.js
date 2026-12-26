@@ -53,8 +53,17 @@ function openDocumentModal() {
     document.body.style.overflow = 'hidden';
 }
 
+function cleanupApprovalPrintRoot() {
+    const existingRoot = document.getElementById('approvalPrintRoot');
+    if (existingRoot) {
+        existingRoot.remove();
+    }
+    document.body.classList.remove('printing-approval-modal');
+}
+
 function closeDocumentModal() {
     const modal = document.getElementById('modalDocumentPreview');
+    cleanupApprovalPrintRoot();
     if (!modal || !modal.classList.contains('show') || isDocModalAnimating) return;
 
     isDocModalAnimating = true;
@@ -89,6 +98,29 @@ function zoomModalDoc(direction) {
 }
 
 function printModalDocument() {
+    const sheet = document.getElementById('modalA4Paper');
+    if (!sheet) return;
+
+    cleanupApprovalPrintRoot();
+
+    const printRoot = document.createElement('div');
+    printRoot.id = 'approvalPrintRoot';
+
+    const clonedSheet = sheet.cloneNode(true);
+    clonedSheet.style.display = 'block';
+    clonedSheet.style.transform = 'none';
+    clonedSheet.style.transformOrigin = '';
+    printRoot.appendChild(clonedSheet);
+    document.body.appendChild(printRoot);
+
+    document.body.classList.add('printing-approval-modal');
+
+    const handleAfterPrint = function () {
+        cleanupApprovalPrintRoot();
+        window.removeEventListener('afterprint', handleAfterPrint);
+    };
+
+    window.addEventListener('afterprint', handleAfterPrint);
     window.print();
 }
 

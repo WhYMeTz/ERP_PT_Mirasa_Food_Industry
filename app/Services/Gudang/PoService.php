@@ -141,6 +141,7 @@ class PoService
             'supplier',
             'gudang',
             'approver',
+            'pph',
             'details.barang.satuanDasar',
             'details.barang.satuanBesar',
             'details.pajak',
@@ -190,13 +191,28 @@ class PoService
             $headerDiskonPersen = !empty($data['diskon_persen']) ? (float) $data['diskon_persen'] : 0;
             $headerPotonganNominal = !empty($data['potongan_nominal']) ? (float) $data['potongan_nominal'] : 0;
             $headerPajakId = !empty($data['pajak_id']) ? (int) $data['pajak_id'] : null;
+            $headerPphId = !empty($data['pph_id']) ? (int) $data['pph_id'] : null;
 
             $pajakIds = collect($items)->pluck('pajak_id')->filter()->unique()->toArray();
             if ($headerPajakId && !in_array($headerPajakId, $pajakIds)) {
                 $pajakIds[] = $headerPajakId;
             }
+            if ($headerPphId && !in_array($headerPphId, $pajakIds)) {
+                $pajakIds[] = $headerPphId;
+            }
             $taxesById = !empty($pajakIds) ? MstPajak::whereIn('pajak_id', $pajakIds)->get()->keyBy('pajak_id') : collect();
             $headerTaxInclusive = !empty($data['is_harga_termasuk_pajak']);
+
+            // Kompatibel mundur: jika pajak_id header ternyata menyimpan pajak POTONG (PPh) dan pph_id kosong
+            if ($headerPajakId && isset($taxesById[$headerPajakId]) && $taxesById[$headerPajakId]->sifat_pajak === 'POTONG' && !$headerPphId) {
+                $headerPphId = $headerPajakId;
+                $headerPajakId = null;
+            }
+
+            $pphPajak = ($headerPphId && isset($taxesById[$headerPphId]) && $taxesById[$headerPphId]->sifat_pajak === 'POTONG')
+                ? $taxesById[$headerPphId]
+                : null;
+            $pphPersen = $pphPajak ? (float) $pphPajak->tarif_persen : 0.0;
 
             foreach ($itemsBySupplier as $supplierId => $supplierItems) {
                 // Jika single supplier dan user mengetikkan po_no manual, gunakan itu.
@@ -249,30 +265,25 @@ class PoService
                         ? ((!empty($item['pajak_id']) && (int) $item['pajak_id'] > 0) ? (int) $item['pajak_id'] : null)
                         : $headerPajakId;
                     $pajak = $pajakId ? ($taxesById[$pajakId] ?? null) : null;
+                    if ($pajak && $pajak->sifat_pajak === 'POTONG') {
+                        $pajakId = null;
+                        $pajak = null;
+                    }
                     $tarifPersen = $pajak ? (float) $pajak->tarif_persen : (($item['ppn_tipe'] ?? '') === 'PPN_11' ? 11.00 : 0.0);
                     $ppnCode = $pajak ? $pajak->pajak_cd : ($tarifPersen > 0 ? 'PPN_11' : 'NON_PPN');
-                    $sifatPajak = $pajak ? $pajak->sifat_pajak : 'TAMBAH';
 
                     $rowTaxInclusive = isset($item['is_harga_termasuk_pajak'])
                         ? filter_var($item['is_harga_termasuk_pajak'], FILTER_VALIDATE_BOOLEAN)
                         : $headerTaxInclusive;
 
                     if ($rowTaxInclusive && $tarifPersen > 0) {
-                        if ($sifatPajak === 'POTONG') {
-                            $subtotalNetto = $grossRowTotal;
-                            $ppnNominal = round($subtotalNetto * ($tarifPersen / 100), 4);
-                            $subtotalTagihan = $grossRowTotal;
-                        } else {
-                            $subtotalNetto = round($grossRowTotal / (1 + ($tarifPersen / 100)), 4);
-                            $ppnNominal = round($grossRowTotal - $subtotalNetto, 4);
-                            $subtotalTagihan = $grossRowTotal;
-                        }
+                        $subtotalNetto = round($grossRowTotal / (1 + ($tarifPersen / 100)), 4);
+                        $ppnNominal = round($grossRowTotal - $subtotalNetto, 4);
+                        $subtotalTagihan = $grossRowTotal;
                     } else {
                         $subtotalNetto = $grossRowTotal;
                         $ppnNominal = round($subtotalNetto * ($tarifPersen / 100), 4);
-                        $subtotalTagihan = ($sifatPajak === 'POTONG')
-                            ? max(0, $subtotalNetto - $ppnNominal)
-                            : ($subtotalNetto + $ppnNominal);
+                        $subtotalTagihan = $subtotalNetto + $ppnNominal;
                     }
 
                     $subtotalBruto += ($qty * $harga);
@@ -282,6 +293,13 @@ class PoService
                     $totalPpn += $ppnNominal;
                     $grandTotal += $subtotalTagihan;
                 }
+
+                $totalPph = $pphPersen > 0 ? round($totalDpp * ($pphPersen / 100), 4) : 0.0;
+                $grandTotal = max(0, round($totalDpp + $totalPpn - $totalPph, 4));
+                $headerPpnPajak = $headerPajakId ? ($taxesById[$headerPajakId] ?? null) : null;
+                $headerPpnPersen = $headerPpnPajak
+                    ? (float) $headerPpnPajak->tarif_persen
+                    : ($totalDpp > 0 && $totalPpn > 0 ? round(($totalPpn / $totalDpp) * 100, 4) : 0.0);
 
                 $approverId = !empty($data['approver_id']) ? (int) $data['approver_id'] : null;
                 $initialStatus = !empty($data['status_cd']) ? $data['status_cd'] : ($approverId ? 'PENDING_APPROVAL' : 'APPROVED');
@@ -300,7 +318,11 @@ class PoService
                     'diskon_total'            => $diskonTotal,
                     'potongan_nominal'        => $totalPotongan,
                     'dpp_nominal'             => $totalDpp,
+                    'ppn_persen'              => $headerPpnPersen,
                     'ppn_nominal'             => $totalPpn,
+                    'pph_id'                  => $pphPajak?->pajak_id,
+                    'pph_persen'              => $pphPersen,
+                    'pph_nominal'             => $totalPph,
                     'total_nominal'           => $grandTotal,
                     'total_tagihan'           => $grandTotal,
                     'catatan_txt'             => $data['catatan_txt'] ?? null,
@@ -330,30 +352,25 @@ class PoService
                         ? ((!empty($item['pajak_id']) && (int) $item['pajak_id'] > 0) ? (int) $item['pajak_id'] : null)
                         : $headerPajakId;
                     $pajak = $pajakId ? ($taxesById[$pajakId] ?? null) : null;
+                    if ($pajak && $pajak->sifat_pajak === 'POTONG') {
+                        $pajakId = null;
+                        $pajak = null;
+                    }
                     $tarifPersen = $pajak ? (float) $pajak->tarif_persen : (($item['ppn_tipe'] ?? '') === 'PPN_11' ? 11.00 : 0.0);
                     $ppnCode = $pajak ? $pajak->pajak_cd : ($tarifPersen > 0 ? 'PPN_11' : 'NON_PPN');
-                    $sifatPajak = $pajak ? $pajak->sifat_pajak : 'TAMBAH';
 
                     $rowTaxInclusive = isset($item['is_harga_termasuk_pajak'])
                         ? filter_var($item['is_harga_termasuk_pajak'], FILTER_VALIDATE_BOOLEAN)
                         : $headerTaxInclusive;
 
                     if ($rowTaxInclusive && $tarifPersen > 0) {
-                        if ($sifatPajak === 'POTONG') {
-                            $subtotalNetto = $grossRowTotal;
-                            $ppnNominal = round($subtotalNetto * ($tarifPersen / 100), 4);
-                            $subtotalTagihan = $grossRowTotal;
-                        } else {
-                            $subtotalNetto = round($grossRowTotal / (1 + ($tarifPersen / 100)), 4);
-                            $ppnNominal = round($grossRowTotal - $subtotalNetto, 4);
-                            $subtotalTagihan = $grossRowTotal;
-                        }
+                        $subtotalNetto = round($grossRowTotal / (1 + ($tarifPersen / 100)), 4);
+                        $ppnNominal = round($grossRowTotal - $subtotalNetto, 4);
+                        $subtotalTagihan = $grossRowTotal;
                     } else {
                         $subtotalNetto = $grossRowTotal;
                         $ppnNominal = round($subtotalNetto * ($tarifPersen / 100), 4);
-                        $subtotalTagihan = ($sifatPajak === 'POTONG')
-                            ? max(0, $subtotalNetto - $ppnNominal)
-                            : ($subtotalNetto + $ppnNominal);
+                        $subtotalTagihan = $subtotalNetto + $ppnNominal;
                     }
 
                     DatPoDtl::create([
@@ -476,6 +493,11 @@ class PoService
         }
 
         $firstDetail = $po->details->first();
+        $firstDetailPajak = $firstDetail?->pajak;
+        $isLegacyPphInDetail = $firstDetailPajak && $firstDetailPajak->sifat_pajak === 'POTONG';
+        $oldPajakId = $isLegacyPphInDetail ? 0 : ($firstDetail ? (int) $firstDetail->pajak_id : 0);
+        $oldPphId = $po->pph_id ? (int) $po->pph_id : ($isLegacyPphInDetail ? (int) $firstDetail->pajak_id : 0);
+
         if (array_key_exists('diskon_persen', $data)) {
             $oldDiskon = (float) ($firstDetail?->diskon_persen ?? 0);
             if (abs((float) $data['diskon_persen'] - $oldDiskon) > 0.0001) {
@@ -484,9 +506,15 @@ class PoService
         }
 
         if (array_key_exists('pajak_id', $data)) {
-            $oldPajakId = $firstDetail ? (int) $firstDetail->pajak_id : 0;
             $newPajakId = (int) ($data['pajak_id'] ?? 0);
             if ($newPajakId !== $oldPajakId) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('pph_id', $data)) {
+            $newPphId = (int) ($data['pph_id'] ?? 0);
+            if ($newPphId !== $oldPphId) {
                 return true;
             }
         }
@@ -549,7 +577,7 @@ class PoService
      */
     public function update(int $id, array $data): DatPoHdr
     {
-        $po = DatPoHdr::with(['supplier', 'gudang', 'details.barang.satuanDasar'])->findOrFail($id);
+        $po = DatPoHdr::with(['supplier', 'gudang', 'pph', 'details.barang.satuanDasar', 'details.pajak', 'approver'])->findOrFail($id);
 
         // Proteksi: Jika tidak ada perubahan data nyata sama sekali, jangan ubah database & jangan catat revisi log
         if (!$this->hasPoChanges($po, $data)) {
@@ -616,12 +644,29 @@ class PoService
             $headerDiskonPersen = !empty($data['diskon_persen']) ? (float) $data['diskon_persen'] : 0;
             $headerPotonganNominal = !empty($data['potongan_nominal']) ? (float) $data['potongan_nominal'] : 0;
             $headerPajakId = !empty($data['pajak_id']) ? (int) $data['pajak_id'] : null;
+            $headerPphId = array_key_exists('pph_id', $data)
+                ? (!empty($data['pph_id']) ? (int) $data['pph_id'] : null)
+                : ($po->pph_id ? (int) $po->pph_id : null);
 
             $pajakIds = collect($items)->pluck('pajak_id')->filter()->unique()->toArray();
             if ($headerPajakId && !in_array($headerPajakId, $pajakIds)) {
                 $pajakIds[] = $headerPajakId;
             }
+            if ($headerPphId && !in_array($headerPphId, $pajakIds)) {
+                $pajakIds[] = $headerPphId;
+            }
             $taxesById = !empty($pajakIds) ? MstPajak::whereIn('pajak_id', $pajakIds)->get()->keyBy('pajak_id') : collect();
+
+            // Kompatibel mundur: jika pajak_id header ternyata menyimpan pajak POTONG (PPh) dan pph_id kosong
+            if ($headerPajakId && isset($taxesById[$headerPajakId]) && $taxesById[$headerPajakId]->sifat_pajak === 'POTONG' && !$headerPphId) {
+                $headerPphId = $headerPajakId;
+                $headerPajakId = null;
+            }
+
+            $pphPajak = ($headerPphId && isset($taxesById[$headerPphId]) && $taxesById[$headerPphId]->sifat_pajak === 'POTONG')
+                ? $taxesById[$headerPphId]
+                : null;
+            $pphPersen = $pphPajak ? (float) $pphPajak->tarif_persen : 0.0;
 
             // Hitung total gross setelah diskon untuk prorata potongan nominal jika ada
             $sumGrossAfterDiskon = 0;
@@ -665,30 +710,25 @@ class PoService
                     ? ((!empty($item['pajak_id']) && (int) $item['pajak_id'] > 0) ? (int) $item['pajak_id'] : null)
                     : $headerPajakId;
                 $pajak = $pajakId ? ($taxesById[$pajakId] ?? null) : null;
+                if ($pajak && $pajak->sifat_pajak === 'POTONG') {
+                    $pajakId = null;
+                    $pajak = null;
+                }
                 $tarifPersen = $pajak ? (float) $pajak->tarif_persen : (($item['ppn_tipe'] ?? '') === 'PPN_11' ? 11.00 : 0.0);
                 $ppnCode = $pajak ? $pajak->pajak_cd : ($tarifPersen > 0 ? 'PPN_11' : 'NON_PPN');
-                $sifatPajak = $pajak ? $pajak->sifat_pajak : 'TAMBAH';
 
                 $rowTaxInclusive = isset($item['is_harga_termasuk_pajak'])
                     ? filter_var($item['is_harga_termasuk_pajak'], FILTER_VALIDATE_BOOLEAN)
                     : $headerTaxInclusive;
 
                 if ($rowTaxInclusive && $tarifPersen > 0) {
-                    if ($sifatPajak === 'POTONG') {
-                        $subtotalNetto = $grossRowTotal;
-                        $ppnNominal = round($subtotalNetto * ($tarifPersen / 100), 4);
-                        $subtotalTagihan = $grossRowTotal;
-                    } else {
-                        $subtotalNetto = round($grossRowTotal / (1 + ($tarifPersen / 100)), 4);
-                        $ppnNominal = round($grossRowTotal - $subtotalNetto, 4);
-                        $subtotalTagihan = $grossRowTotal;
-                    }
+                    $subtotalNetto = round($grossRowTotal / (1 + ($tarifPersen / 100)), 4);
+                    $ppnNominal = round($grossRowTotal - $subtotalNetto, 4);
+                    $subtotalTagihan = $grossRowTotal;
                 } else {
                     $subtotalNetto = $grossRowTotal;
                     $ppnNominal = round($subtotalNetto * ($tarifPersen / 100), 4);
-                    $subtotalTagihan = ($sifatPajak === 'POTONG')
-                        ? max(0, $subtotalNetto - $ppnNominal)
-                        : ($subtotalNetto + $ppnNominal);
+                    $subtotalTagihan = $subtotalNetto + $ppnNominal;
                 }
 
                 $subtotalBruto += ($qty * $harga);
@@ -750,6 +790,13 @@ class PoService
                 }
             }
 
+            $totalPph = $pphPersen > 0 ? round($totalDpp * ($pphPersen / 100), 4) : 0.0;
+            $grandTotal = max(0, round($totalDpp + $totalPpn - $totalPph, 4));
+            $headerPpnPajak = $headerPajakId ? ($taxesById[$headerPajakId] ?? null) : null;
+            $headerPpnPersen = $headerPpnPajak
+                ? (float) $headerPpnPajak->tarif_persen
+                : ($totalDpp > 0 && $totalPpn > 0 ? round(($totalPpn / $totalDpp) * 100, 4) : 0.0);
+
             // Hitung total kuantitas pesan sebelum diedit untuk mendeteksi penambahan kuota/anggaran
             $oldTotalPesanQty = (float) $po->details->sum('pesan_qty');
             $oldTotalTagihan = (float) ($beforeSnapshot['total_tagihan'] ?? $po->total_tagihan);
@@ -767,6 +814,8 @@ class PoService
                 || (abs($diskonTotal - (float)($beforeSnapshot['diskon_total'] ?? $po->diskon_total)) > 0.01)
                 || (abs($totalPotongan - (float)($beforeSnapshot['potongan_nominal'] ?? $po->potongan_nominal)) > 0.01)
                 || (abs($totalPpn - (float)($beforeSnapshot['ppn_nominal'] ?? $po->ppn_nominal)) > 0.01)
+                || (abs($totalPph - (float)($beforeSnapshot['pph_nominal'] ?? $po->pph_nominal)) > 0.01)
+                || ((int) ($pphPajak?->pajak_id ?? 0) !== (int) ($po->pph_id ?? 0))
                 || ((bool) $headerTaxInclusive !== (bool) $po->is_harga_termasuk_pajak)
                 || ((int) ($data['supplier_id'] ?? $po->supplier_id) !== (int) $po->supplier_id)
                 || ((int) ($data['gudang_id'] ?? $po->gudang_id) !== (int) $po->gudang_id)
@@ -820,7 +869,11 @@ class PoService
                 'diskon_total'            => $diskonTotal,
                 'potongan_nominal'        => $totalPotongan,
                 'dpp_nominal'             => $totalDpp,
+                'ppn_persen'              => $headerPpnPersen,
                 'ppn_nominal'             => $totalPpn,
+                'pph_id'                  => $pphPajak?->pajak_id,
+                'pph_persen'              => $pphPersen,
+                'pph_nominal'             => $totalPph,
                 'total_nominal'           => $grandTotal,
                 'total_tagihan'           => $grandTotal,
                 'catatan_txt'             => array_key_exists('catatan_txt', $data) ? $data['catatan_txt'] : $po->catatan_txt,
@@ -838,7 +891,7 @@ class PoService
             $po->update($poUpdateData);
 
             // 3. Ambil Snapshot SESUDAH pengubahan & hitung selisih perubahannya (Diffs)
-            $poAfterForDiff = $po->fresh(['supplier', 'gudang', 'details.barang.satuanDasar', 'details.pajak', 'approver']);
+            $poAfterForDiff = $po->fresh(['supplier', 'gudang', 'pph', 'details.barang.satuanDasar', 'details.pajak', 'approver']);
             $afterSnapshot = $this->buildPoSnapshot($poAfterForDiff);
             $afterSnapshot['total_tagihan'] = (float) $grandTotal;
             $diffResult = $this->computePoDiff($beforeSnapshot, $afterSnapshot);
@@ -907,7 +960,7 @@ class PoService
                 ]);
             }
 
-            $poFresh = $po->fresh(['supplier', 'details.barang', 'details.pajak', 'revisiLog']);
+            $poFresh = $po->fresh(['supplier', 'pph', 'details.barang', 'details.pajak', 'revisiLog']);
             $poFresh->was_recently_changed = true;
             return $poFresh;
         });
@@ -918,6 +971,66 @@ class PoService
      */
     protected function buildPoSnapshot(DatPoHdr $po): array
     {
+        $fmtPct = static function (float $val): string {
+            $formatted = number_format($val, 2, '.', '');
+            return rtrim(rtrim($formatted, '0'), '.');
+        };
+
+        $legacyPotongItem = $po->details->first(fn($d) => $d->pajak && $d->pajak->sifat_pajak === 'POTONG');
+        $hasTambahItem = $po->details->contains(fn($d) => $d->pajak && $d->pajak->sifat_pajak !== 'POTONG');
+        $isLegacyPphOnly = !$po->pph_id && $legacyPotongItem && !$hasTambahItem;
+
+        if ($isLegacyPphOnly) {
+            $ppnPersen = 0.0;
+            $ppnNominal = 0.0;
+            $ppnLabel = 'Tanpa PPN (0%)';
+
+            $pphId = $legacyPotongItem->pajak_id ? (int) $legacyPotongItem->pajak_id : null;
+            $pphPersen = (float) ($legacyPotongItem->pajak->tarif_persen ?? $legacyPotongItem->ppn_persen ?? 0);
+            $pphNominal = (float) ($po->ppn_nominal ?? 0) > 0
+                ? (float) $po->ppn_nominal
+                : (float) $po->details->sum(fn($d) => (float) ($d->ppn_nominal ?? 0));
+            $pphCode = $legacyPotongItem->pajak?->pajak_cd ?: ($legacyPotongItem->pajak?->pajak_nm ?: 'PPh');
+            $pphLabel = ($pphPersen > 0 || $pphNominal > 0 || $pphId)
+                ? "{$pphCode} ({$fmtPct($pphPersen)}%)"
+                : 'Tanpa PPh (0%)';
+        } else {
+            $ppnPersen = (float) $po->ppn_persen;
+            $ppnNominal = (float) $po->ppn_nominal;
+            $ppnCodes = $po->details
+                ->map(function ($d) {
+                    if ($d->pajak && $d->pajak->sifat_pajak !== 'POTONG') {
+                        return $d->pajak->pajak_cd ?: $d->pajak->pajak_nm;
+                    }
+                    if (!$d->pajak && ($d->ppn_tipe ?? '') === 'PPN_11') {
+                        return 'PPN-11';
+                    }
+                    return null;
+                })
+                ->filter()
+                ->unique()
+                ->values();
+
+            if ($ppnPersen <= 0 && $ppnNominal <= 0) {
+                $ppnLabel = 'Tanpa PPN (0%)';
+            } else {
+                $ppnCode = $ppnCodes->count() === 1
+                    ? $ppnCodes->first()
+                    : ($ppnCodes->count() > 1 ? 'PPN Campuran' : 'PPN');
+                $ppnLabel = "{$ppnCode} ({$fmtPct($ppnPersen)}%)";
+            }
+
+            $pphId = $po->pph_id ? (int) $po->pph_id : null;
+            $pphPersen = (float) $po->pph_persen;
+            $pphNominal = (float) $po->pph_nominal;
+            if (!$pphId && $pphPersen <= 0 && $pphNominal <= 0) {
+                $pphLabel = 'Tanpa PPh (0%)';
+            } else {
+                $pphCode = $po->pph?->pajak_cd ?: ($po->pph?->pajak_nm ?: 'PPh');
+                $pphLabel = "{$pphCode} ({$fmtPct($pphPersen)}%)";
+            }
+        }
+
         return [
             'po_no'                   => $po->po_no,
             'po_tgl'                  => $po->po_tgl ? $po->po_tgl->format('Y-m-d') : null,
@@ -932,7 +1045,13 @@ class PoService
             'diskon_total'            => (float) $po->diskon_total,
             'potongan_nominal'        => (float) $po->potongan_nominal,
             'dpp_nominal'             => (float) $po->dpp_nominal,
-            'ppn_nominal'             => (float) $po->ppn_nominal,
+            'ppn_label'               => $ppnLabel,
+            'ppn_persen'              => $ppnPersen,
+            'ppn_nominal'             => $ppnNominal,
+            'pph_id'                  => $pphId,
+            'pph_label'               => $pphLabel,
+            'pph_persen'              => $pphPersen,
+            'pph_nominal'             => $pphNominal,
             'total_tagihan'           => (float) $po->total_tagihan,
             'catatan_txt'             => $po->catatan_txt,
             'remark_txt'              => $po->remark_txt,
@@ -979,7 +1098,10 @@ class PoService
             'is_harga_termasuk_pajak' => 'Skema Pajak',
             'potongan_nominal'        => 'Potongan Harga Header',
             'diskon_total'            => 'Diskon Total',
-            'ppn_nominal'             => 'PPN / Pajak Total',
+            'ppn_label'               => 'Tarif PPN',
+            'ppn_nominal'             => 'Nominal PPN',
+            'pph_label'               => 'Tarif PPh',
+            'pph_nominal'             => 'Nominal PPh',
             'catatan_txt'             => 'Catatan PO',
             'remark_txt'              => 'Catatan Khusus (Remark)',
             'approver_id'             => 'Penyetuju (Approver)',
@@ -1023,7 +1145,18 @@ class PoService
                     'tipe'    => 'HEADER',
                 ];
                 $summaryParts[] = "Gudang diubah dari '{$oldName}' menjadi '{$newName}'";
-            } elseif (in_array($field, ['total_tagihan', 'potongan_nominal', 'diskon_total', 'ppn_nominal']) && abs((float)$oldVal - (float)$newVal) > 0.01) {
+            } elseif (in_array($field, ['ppn_label', 'pph_label']) && (string)$oldVal !== (string)$newVal) {
+                $oldTxt = (string) ($oldVal ?: '-');
+                $newTxt = (string) ($newVal ?: '-');
+                $diffs[] = [
+                    'field'   => $field,
+                    'label'   => $label,
+                    'sebelum' => $oldTxt,
+                    'sesudah' => $newTxt,
+                    'tipe'    => 'FINANSIAL',
+                ];
+                $summaryParts[] = "{$label}: {$oldTxt} ➔ {$newTxt}";
+            } elseif (in_array($field, ['total_tagihan', 'potongan_nominal', 'diskon_total', 'ppn_nominal', 'pph_nominal']) && abs((float)$oldVal - (float)$newVal) > 0.01) {
                 $oldFmt = 'Rp ' . number_format((float)$oldVal, 0, ',', '.');
                 $newFmt = 'Rp ' . number_format((float)$newVal, 0, ',', '.');
                 $diffs[] = [
@@ -1045,7 +1178,7 @@ class PoService
                     'tipe'    => 'FINANSIAL',
                 ];
                 $summaryParts[] = "Perlakuan Pajak diubah: {$oldTxt} ➔ {$newTxt}";
-            } elseif (!in_array($field, ['supplier_id', 'gudang_id', 'approver_id', 'total_tagihan', 'potongan_nominal', 'diskon_total', 'ppn_nominal', 'is_harga_termasuk_pajak']) && $oldVal != $newVal) {
+            } elseif (!in_array($field, ['supplier_id', 'gudang_id', 'approver_id', 'total_tagihan', 'potongan_nominal', 'diskon_total', 'ppn_label', 'ppn_nominal', 'pph_label', 'pph_nominal', 'is_harga_termasuk_pajak']) && $oldVal != $newVal) {
                 $diffs[] = [
                     'field'   => $field,
                     'label'   => $label,

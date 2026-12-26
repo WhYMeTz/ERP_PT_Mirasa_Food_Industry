@@ -687,6 +687,11 @@ function renderPoDetail(po) {
 
         const hargaNominal = parseFloat(d.harga_nominal) || 0;
         const diskonPct = parseFloat(d.diskon_persen) || 0;
+        let diskonUnit = parseFloat(d.diskon_nominal) || 0;
+        if (diskonUnit <= 0 && diskonPct > 0) {
+            diskonUnit = hargaNominal * (diskonPct / 100);
+        }
+        const diskonRowNominal = pQty * diskonUnit;
         const potNom = parseFloat(d.potongan_nominal) || 0;
 
         const subTagihan = parseFloat(d.subtotal_tagihan) || 0;
@@ -696,8 +701,12 @@ function renderPoDetail(po) {
         const subtotalRow = subTagihan > 0 ? subTagihan : (subNominal > 0 ? subNominal : (subNetto > 0 ? subNetto : calcManual));
 
         const discParts = [];
-        if (diskonPct > 0) discParts.push(`Disk. ${diskonPct.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`);
-        if (potNom > 0) discParts.push(`Pot. ${formatRp(potNom)}`);
+        if (diskonPct > 0 || diskonRowNominal > 0) {
+            const pctStr = diskonPct > 0 ? ` ${diskonPct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%` : '';
+            const nomStr = diskonRowNominal > 0 ? ` (-${formatRp(diskonRowNominal)})` : '';
+            discParts.push(`Disk.${pctStr}${nomStr}`);
+        }
+        if (potNom > 0) discParts.push(`Pot. -${formatRp(potNom)}`);
         const discSubHtml = discParts.length > 0 ? `<div class="mac-po-price-sub">${discParts.join(' &middot; ')}</div>` : '';
 
         const pjk = d.pajak || {};
@@ -801,7 +810,14 @@ function renderPoDetail(po) {
 
     let calcDiskonItem = parseFloat(po.diskon_total) || 0;
     if (calcDiskonItem <= 0) {
-        calcDiskonItem = details.reduce((acc, d) => acc + ((parseFloat(d.pesan_qty) || 0) * (parseFloat(d.diskon_nominal) || 0)), 0);
+        calcDiskonItem = details.reduce((acc, d) => {
+            const q = parseFloat(d.pesan_qty) || 0;
+            const h = parseFloat(d.harga_nominal) || 0;
+            const pct = parseFloat(d.diskon_persen) || 0;
+            let u = parseFloat(d.diskon_nominal) || 0;
+            if (u <= 0 && pct > 0) u = h * (pct / 100);
+            return acc + (q * u);
+        }, 0);
     }
 
     let calcPotongan = parseFloat(po.potongan_nominal) || 0;
@@ -809,30 +825,48 @@ function renderPoDetail(po) {
         calcPotongan = details.reduce((acc, d) => acc + (parseFloat(d.potongan_nominal) || 0), 0);
     }
 
+    const totalDiskonPo = parseFloat(po.total_diskon) || (calcDiskonItem + calcPotongan);
+    const uniquePcts = [...new Set(details.map(d => Math.round((parseFloat(d.diskon_persen) || 0) * 100) / 100))];
+    const uniformDiscPct = (uniquePcts.length === 1 && uniquePcts[0] > 0) ? uniquePcts[0] : null;
+
     const calcDpp = parseFloat(po.dpp_nominal) > 0
         ? parseFloat(po.dpp_nominal)
         : Math.max(0, calcSubtotalBruto - calcDiskonItem - calcPotongan);
 
-    const calcPpn = parseFloat(po.ppn_nominal) > 0
-        ? parseFloat(po.ppn_nominal)
-        : details.reduce((acc, d) => acc + (parseFloat(d.ppn_nominal) || 0), 0);
+    const formatPct = (val) => {
+        const num = parseFloat(val) || 0;
+        return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    };
+
+    const ppnPersen = parseFloat(po.ppn_persen) || 0;
+    const calcPpn = parseFloat(po.ppn_nominal) || 0;
+    const pphPersen = parseFloat(po.pph_persen) || 0;
+    const calcPph = parseFloat(po.pph_nominal) || 0;
+    const pphLabel = po.pph_label || 'PPh';
+
+    const hasPpn = (calcPpn > 0 || ppnPersen > 0);
+    const hasPph = (calcPph > 0 || pphPersen > 0);
 
     let grandTotalTagihan = totalTagihanHdr > 0
         ? totalTagihanHdr
-        : (totalNominalHdr > 0 ? totalNominalHdr : (hasPotongGlobal ? Math.max(0, calcDpp - calcPpn) : (calcDpp + calcPpn)));
+        : (totalNominalHdr > 0 ? totalNominalHdr : Math.max(0, calcDpp + (po.is_harga_termasuk_pajak ? 0 : calcPpn) - calcPph));
     if (grandTotalTagihan <= 0 && displayTotalPO > 0) {
         grandTotalTagihan = displayTotalPO;
     }
 
+    const brutoRow = document.getElementById('poDetailSubtotalBrutoRow');
+    if (brutoRow) brutoRow.style.display = totalDiskonPo > 0 ? 'flex' : 'none';
     document.getElementById('poDetailSubtotalBruto').textContent = formatRp(calcSubtotalBruto);
 
     const diskonRow = document.getElementById('poDetailDiskonRow');
     if (diskonRow) diskonRow.style.display = calcDiskonItem > 0 ? 'flex' : 'none';
+    const elDiskonLabel = document.getElementById('poDetailDiskonLabel');
+    if (elDiskonLabel) elDiskonLabel.textContent = uniformDiscPct ? `Diskon (${formatPct(uniformDiscPct)}%)` : 'Diskon';
     document.getElementById('poDetailDiskon').textContent = `- ${formatRp(calcDiskonItem)}`;
 
     const elDiskonNote = document.getElementById('poDetailDiskonPercentNote');
     if (elDiskonNote) {
-        elDiskonNote.textContent = (calcSubtotalBruto > 0 && calcDiskonItem > 0)
+        elDiskonNote.textContent = (!uniformDiscPct && calcSubtotalBruto > 0 && calcDiskonItem > 0)
             ? `(Akumulasi ~${Math.round((calcDiskonItem / calcSubtotalBruto) * 100)}%)`
             : '';
     }
@@ -841,41 +875,76 @@ function renderPoDetail(po) {
     if (potonganRow) potonganRow.style.display = calcPotongan > 0 ? 'flex' : 'none';
     document.getElementById('poDetailPotongan').textContent = `- ${formatRp(calcPotongan)}`;
 
+    const elDppLabel = document.getElementById('poDetailDppLabel');
+    if (elDppLabel) elDppLabel.textContent = totalDiskonPo > 0 ? 'Total (DPP)' : 'Total (DPP)';
     document.getElementById('poDetailDpp').textContent = formatRp(calcDpp);
 
-    const elTaxRowLabel = document.getElementById('poDetailTaxRowLabel');
+    const elPpnRow = document.getElementById('poDetailPpnRow');
+    const elPpnLabel = document.getElementById('poDetailPpnLabel');
+    const elPpnSubNote = document.getElementById('poDetailPpnSubNote');
     const elPpn = document.getElementById('poDetailPpn');
-    if (calcPpn > 0 && hasPotongGlobal) {
-        if (elTaxRowLabel) elTaxRowLabel.textContent = `Pemotongan Pajak (${taxCdGlobal})`;
-        if (elPpn) elPpn.innerHTML = `<span class="mac-fin-val mac-fin-deduct">- ${formatRp(calcPpn)}</span>`;
-    } else if (calcPpn > 0 && po.is_harga_termasuk_pajak) {
-        if (elTaxRowLabel) elTaxRowLabel.textContent = 'Pajak (Termasuk Gross)';
-        if (elPpn) elPpn.textContent = formatRp(calcPpn);
-    } else if (calcPpn > 0) {
-        if (elTaxRowLabel) elTaxRowLabel.textContent = 'Pajak Tambahan';
-        if (elPpn) elPpn.textContent = `+ ${formatRp(calcPpn)}`;
-    } else {
-        if (elTaxRowLabel) elTaxRowLabel.textContent = 'Pajak';
-        if (elPpn) elPpn.textContent = 'Rp 0';
+
+    const elPphRow = document.getElementById('poDetailPphRow');
+    const elPphLabel = document.getElementById('poDetailPphLabel');
+    const elPphSubNote = document.getElementById('poDetailPphSubNote');
+    const elPph = document.getElementById('poDetailPph');
+
+    const elNoTaxRow = document.getElementById('poDetailNoTaxRow');
+
+    if (elPpnRow) {
+        elPpnRow.style.display = hasPpn ? 'flex' : 'none';
+        if (hasPpn) {
+            if (elPpnLabel) elPpnLabel.textContent = `PPN (${formatPct(ppnPersen)}%)`;
+            if (elPpnSubNote) elPpnSubNote.textContent = po.is_harga_termasuk_pajak ? 'Termasuk dalam harga satuan' : 'Eksklusif (ditambahkan ke DPP)';
+            if (elPpn) elPpn.textContent = po.is_harga_termasuk_pajak ? formatRp(calcPpn) : `+ ${formatRp(calcPpn)}`;
+        }
     }
 
-    const taxTreatmentText = hasPotongGlobal
-        ? `Pemotongan Pajak (${taxCdGlobal})`
-        : (po.is_harga_termasuk_pajak ? 'Harga Termasuk Pajak (Include)' : 'Harga Belum Termasuk Pajak (Exclude)');
-    const taxNameCombined = allTaxes.size > 0 ? Array.from(allTaxes).join(', ') : 'Tanpa Pajak';
+    if (elPphRow) {
+        elPphRow.style.display = hasPph ? 'flex' : 'none';
+        if (hasPph) {
+            if (elPphLabel) elPphLabel.textContent = `${pphLabel} (${formatPct(pphPersen)}%)`;
+            if (elPphSubNote) elPphSubNote.textContent = 'Pemotongan pajak penghasilan';
+            if (elPph) elPph.textContent = `- ${formatRp(calcPph)}`;
+        }
+    }
+
+    if (elNoTaxRow) {
+        elNoTaxRow.style.display = (!hasPpn && !hasPph) ? 'flex' : 'none';
+    }
+
+    const taxSummaryParts = [];
+    if (hasPpn) taxSummaryParts.push(`PPN (${formatPct(ppnPersen)}%)`);
+    if (hasPph) taxSummaryParts.push(`${pphLabel} (${formatPct(pphPersen)}%)`);
+    const taxNameCombined = taxSummaryParts.length > 0 ? taxSummaryParts.join(' + ') : (allTaxes.size > 0 ? Array.from(allTaxes).join(', ') : 'Tanpa Pajak');
+
+    let taxTreatmentText = 'Tanpa Pajak';
+    if (hasPpn && hasPph) {
+        taxTreatmentText = po.is_harga_termasuk_pajak ? 'PPN Termasuk + Potong PPh' : 'PPN Eksklusif + Potong PPh';
+    } else if (hasPpn) {
+        taxTreatmentText = po.is_harga_termasuk_pajak ? 'Harga Termasuk PPN (Include)' : 'Harga Belum Termasuk PPN (Exclude)';
+    } else if (hasPph) {
+        taxTreatmentText = `Pemotongan Pajak (${pphLabel})`;
+    }
+
+    const rateParts = [];
+    if (hasPpn) rateParts.push(`PPN ${formatPct(ppnPersen)}%`);
+    if (hasPph) rateParts.push(`${pphLabel} -${formatPct(pphPersen)}%`);
 
     document.getElementById('poDetailTaxTreatment').textContent = taxTreatmentText;
     document.getElementById('poDetailTaxName').textContent = taxNameCombined;
-    document.getElementById('poDetailTaxRate').textContent = maxTaxRate > 0 ? (hasPotongGlobal ? `-${maxTaxRate}% (Potong)` : `${maxTaxRate}%`) : (calcPpn > 0 ? 'Dikenakan Pajak' : '0% (Non-Pajak)');
-    document.getElementById('poDetailTaxSubNote').textContent = `${taxNameCombined} · ${taxTreatmentText}`;
+    document.getElementById('poDetailTaxRate').textContent = rateParts.length > 0 ? rateParts.join(' · ') : '0% (Non-Pajak)';
 
     const elTaxSchemeHeader = document.getElementById('poDetailTaxSchemeHeader');
     if (elTaxSchemeHeader) {
-        if (hasPotongGlobal) {
-            elTaxSchemeHeader.textContent = `Potongan ${taxCdGlobal}`;
+        if (hasPpn && hasPph) {
+            elTaxSchemeHeader.textContent = `${taxNameCombined}`;
+            elTaxSchemeHeader.style.color = '#0f172a';
+        } else if (hasPph) {
+            elTaxSchemeHeader.textContent = `Potongan ${pphLabel} (${formatPct(pphPersen)}%)`;
             elTaxSchemeHeader.style.color = '#dc2626';
-        } else if (calcPpn > 0 || maxTaxRate > 0) {
-            elTaxSchemeHeader.textContent = po.is_harga_termasuk_pajak ? `Include (${taxNameCombined})` : `Exclude (${taxNameCombined})`;
+        } else if (hasPpn) {
+            elTaxSchemeHeader.textContent = po.is_harga_termasuk_pajak ? `Include PPN (${formatPct(ppnPersen)}%)` : `Exclude PPN (${formatPct(ppnPersen)}%)`;
             elTaxSchemeHeader.style.color = '#0f172a';
         } else {
             elTaxSchemeHeader.textContent = 'Tanpa Pajak';
@@ -979,24 +1048,63 @@ function renderPoDetail(po) {
     if (qcList.length > 0) {
         const qcRowsHtml = qcList.map(qc => {
             const firstDtl = (qc.details && qc.details.length > 0) ? qc.details[0] : {};
-            const netto = (qc.details || []).reduce((acc, d) => acc + (parseFloat(d.qty_netto_lolos) || 0), 0);
-            const satuanNm = (firstDtl.barang && firstDtl.barang.satuan_dasar)
-                ? (firstDtl.barang.satuan_dasar.satuan_cd || firstDtl.barang.satuan_dasar.satuan_nm)
-                : 'KG';
+            const bruto = qc.bruto_qty !== undefined
+                ? (parseFloat(qc.bruto_qty) || 0)
+                : ((qc.details || []).reduce((acc, d) => acc + (parseFloat(d.qty_timbang_gross) || 0), 0) || parseFloat(qc.jumlah_di_pabrik) || parseFloat(qc.jumlah_surat_jalan) || 0);
+            const reject = qc.reject_qty !== undefined
+                ? (parseFloat(qc.reject_qty) || 0)
+                : (qc.details || []).reduce((acc, d) => acc + (parseFloat(d.qty_reject) || 0), 0);
+            const netto = qc.netto_lolos !== undefined
+                ? (parseFloat(qc.netto_lolos) || 0)
+                : (qc.details || []).reduce((acc, d) => acc + (parseFloat(d.qty_netto_lolos) || 0), 0);
+            const satuanNm = qc.satuan
+                || ((firstDtl.barang && firstDtl.barang.satuan_dasar)
+                    ? (firstDtl.barang.satuan_dasar.satuan_cd || firstDtl.barang.satuan_dasar.satuan_nm)
+                    : 'KG');
             const komoditasNm = (firstDtl.barang && firstDtl.barang.barang_nm) ? firstDtl.barang.barang_nm : (qc.nama_jenis || '-');
 
+            const statusQc = String(qc.keputusan_mutu || qc.status_qc || '').toUpperCase();
             let statusMutuBadge = '<span class="mac-po-badge mac-po-badge-success">Lulus Uji Mutu</span>';
-            if (qc.status_qc === 'DITOLAK_TOTAL' || qc.status_qc === 'DITOLAK') {
+            if (['DITOLAK_TOTAL', 'DITOLAK', 'REJECT', 'REJECTED'].includes(statusQc)) {
                 statusMutuBadge = '<span class="mac-po-badge mac-po-badge-danger">Ditolak QC</span>';
-            } else if (qc.status_qc === 'DITERIMA_PARSIAL') {
+            } else if (['DITERIMA_PARSIAL', 'DITOLAK_PARSIAL', 'PARTIAL', 'SEBAGIAN', 'REJECT_PARTIAL'].includes(statusQc)) {
                 statusMutuBadge = '<span class="mac-po-badge mac-po-badge-warning">Lolos Bersyarat</span>';
-            } else if (qc.status_qc === 'DRAFT') {
+            } else if (statusQc === 'HOLD') {
+                statusMutuBadge = '<span class="mac-po-badge mac-po-badge-warning">Hold QC</span>';
+            } else if (statusQc === 'DRAFT') {
                 statusMutuBadge = '<span class="mac-po-badge">Sedang Diuji</span>';
             }
 
-            const statusGrnBadge = qc.terima
-                ? '<span class="mac-po-badge mac-po-badge-info">Sudah GRN</span>'
-                : '<span class="mac-po-badge">Menunggu GRN</span>';
+            const alasanReject = String(qc.alasan_reject || qc.catatan_qc || qc.catatan_umum || '').trim();
+            const shortAlasan = alasanReject.length > 65 ? `${alasanReject.slice(0, 62)}...` : alasanReject;
+
+            const rejectHtml = reject > 0
+                ? `<span class="mac-po-badge mac-po-badge-danger tabular-nums">Reject: ${formatPoQty(reject)} ${escapePoHtml(satuanNm)}</span>`
+                    + (shortAlasan ? `<div class="mac-po-cell-sub mac-po-reject-note" title="${escapePoHtml(alasanReject)}">${escapePoHtml(shortAlasan)}</div>` : '')
+                : (['DITOLAK_TOTAL', 'DITOLAK', 'REJECT', 'REJECTED'].includes(statusQc) && shortAlasan
+                    ? `<span class="mac-po-badge mac-po-badge-danger">Ditolak</span><div class="mac-po-cell-sub mac-po-reject-note" title="${escapePoHtml(alasanReject)}">${escapePoHtml(shortAlasan)}</div>`
+                    : '<span class="mac-po-muted">-</span>');
+
+            const komoditasSubHtml = bruto > 0
+                ? `<div class="mac-po-cell-sub tabular-nums">Datang: ${formatPoQty(bruto)} ${escapePoHtml(satuanNm)}</div>`
+                : '';
+
+            const nettoClass = netto > 0 ? 'mac-po-qty-val is-received' : 'mac-po-qty-val is-sisa-muted';
+
+            const hasilQcHtml = `
+                <div class="tabular-nums">
+                    <span class="${nettoClass}">${formatPoQty(netto)}</span>
+                    <span class="mac-po-qty-unit">${escapePoHtml(satuanNm)}</span>
+                </div>
+                ${reject > 0 ? `<div class="mac-po-qc-reject-wrap">${rejectHtml}</div>` : (['DITOLAK_TOTAL', 'DITOLAK', 'REJECT', 'REJECTED'].includes(statusQc) && shortAlasan ? `<div class="mac-po-qc-reject-wrap">${rejectHtml}</div>` : '')}
+            `;
+
+            let statusGrnBadge = '<span class="mac-po-badge">Menunggu GRN</span>';
+            if (qc.terima) {
+                statusGrnBadge = '<span class="mac-po-badge mac-po-badge-info">Sudah GRN</span>';
+            } else if (['DITOLAK_TOTAL', 'DITOLAK', 'REJECT', 'REJECTED'].includes(statusQc)) {
+                statusGrnBadge = '<span class="mac-po-badge">Tidak Ada GRN</span>';
+            }
 
             const qcShowUrl = qc.show_url || `/qc/inbound/${qc.qc_id}`;
             const qcHaccpUrl = qc.haccp_url || `/gudang/qc/${qc.qc_id}/haccp-cetak`;
@@ -1011,11 +1119,11 @@ function renderPoDetail(po) {
                         <span class="mac-po-item-name">${escapePoHtml(qc.plat_nomor_truk || '-')}</span>
                         <span class="mac-po-cell-sub">${escapePoHtml(qc.sopir_nama || 'Sopir -')}</span>
                     </td>
-                    <td><span class="mac-po-item-name">${escapePoHtml(komoditasNm)}</span></td>
-                    <td class="col-right tabular-nums">
-                        <span class="mac-po-qty-val is-received">${formatPoQty(netto)}</span>
-                        <span class="mac-po-qty-unit">${escapePoHtml(satuanNm)}</span>
+                    <td>
+                        <span class="mac-po-item-name">${escapePoHtml(komoditasNm)}</span>
+                        ${komoditasSubHtml}
                     </td>
+                    <td class="col-right">${hasilQcHtml}</td>
                     <td class="col-center">${statusMutuBadge}</td>
                     <td class="col-center">${statusGrnBadge}</td>
                     <td class="col-right">
@@ -1030,13 +1138,13 @@ function renderPoDetail(po) {
 
         qcListEl.innerHTML = `
             <div class="mac-po-table-scroll">
-                <table class="mac-po-table">
+                <table class="mac-po-table mac-po-table-qc">
                     <thead>
                         <tr>
                             <th>No. Tiket QC</th>
                             <th>Armada &amp; Supir</th>
                             <th>Komoditas</th>
-                            <th class="col-right">Netto Lolos</th>
+                            <th class="col-right">Netto / Reject</th>
                             <th class="col-center">Keputusan Mutu</th>
                             <th class="col-center">Status GRN</th>
                             <th class="col-right">Aksi</th>
@@ -1070,9 +1178,9 @@ function renderPoDetail(po) {
                     <div class="mac-po-rev-item">
                         <span class="mac-po-rev-label">${escapePoHtml(df.label || df.field || 'Field')}</span>
                         <div class="mac-po-rev-diff">
-                            <span class="mac-po-rev-old">${escapePoHtml(df.sebelum || '-')}</span>
+                            <span class="mac-po-rev-old">${escapePoHtml(df.sebelum ?? '-')}</span>
                             <span>&rarr;</span>
-                            <span class="mac-po-rev-new">${escapePoHtml(df.sesudah || '-')}</span>
+                            <span class="mac-po-rev-new">${escapePoHtml(df.sesudah ?? '-')}</span>
                         </div>
                     </div>
                 `).join('')}</div>`;
@@ -1272,7 +1380,7 @@ function renderPoDetail(po) {
 // =========================================================================
 let cachedPoHaccpData = {};
 
-function openPoHaccpModal(poId) {
+function openPoHaccpModal(poId, autoPrint = false) {
     const modal = document.getElementById('modalHaccpPo');
     const spinner = document.getElementById('haccpLoadingSpinner');
     const sheet = document.getElementById('haccpPaperSheet');
@@ -1283,13 +1391,42 @@ function openPoHaccpModal(poId) {
     }
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('haccp-modal-open');
 
     if (spinner) spinner.style.display = 'block';
     if (sheet) sheet.style.display = 'none';
 
+    const triggerPrintWhenReady = () => {
+        if (!autoPrint) return;
+        const imgs = sheet ? Array.from(sheet.querySelectorAll('img')) : [];
+        const pending = imgs.filter(img => !img.complete);
+        if (pending.length === 0) {
+            requestAnimationFrame(() => printHaccpDocument());
+            return;
+        }
+        let settled = 0;
+        const done = () => {
+            settled++;
+            if (settled >= pending.length) {
+                requestAnimationFrame(() => printHaccpDocument());
+            }
+        };
+        pending.forEach(img => {
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+        });
+        setTimeout(() => {
+            if (settled < pending.length) {
+                settled = pending.length;
+                printHaccpDocument();
+            }
+        }, 1200);
+    };
+
     // Jika data sudah pernah di-fetch, render langsung seketika
     if (cachedPoHaccpData[poId]) {
         renderPoHaccpSheet(cachedPoHaccpData[poId]);
+        triggerPrintWhenReady();
         return;
     }
 
@@ -1310,6 +1447,7 @@ function openPoHaccpModal(poId) {
             if (result.status === 'success' && result.data) {
                 cachedPoHaccpData[poId] = result.data;
                 renderPoHaccpSheet(result.data);
+                triggerPrintWhenReady();
             } else {
                 alert(result.message || 'Gagal memuat formulir dokumen HACCP.');
                 closePoHaccpModal();
@@ -1323,16 +1461,54 @@ function openPoHaccpModal(poId) {
 }
 window.openPoHaccpModal = openPoHaccpModal;
 
+function openAndPrintPoHaccp(poId) {
+    openPoHaccpModal(poId, true);
+}
+window.openAndPrintPoHaccp = openAndPrintPoHaccp;
+
 function closePoHaccpModal() {
     const modal = document.getElementById('modalHaccpPo');
     if (modal) {
         modal.style.display = 'none';
         document.body.style.overflow = '';
     }
+    const printRoot = document.getElementById('haccpPrintRoot');
+    if (printRoot) {
+        printRoot.remove();
+    }
+    document.body.classList.remove('haccp-modal-open', 'printing-haccp-modal');
 }
 window.closePoHaccpModal = closePoHaccpModal;
 
 function printHaccpDocument() {
+    const sheet = document.getElementById('haccpPaperSheet');
+    if (!sheet) return;
+
+    const existingRoot = document.getElementById('haccpPrintRoot');
+    if (existingRoot) {
+        existingRoot.remove();
+    }
+
+    const printRoot = document.createElement('div');
+    printRoot.id = 'haccpPrintRoot';
+
+    const clonedSheet = sheet.cloneNode(true);
+    clonedSheet.style.display = 'block';
+    printRoot.appendChild(clonedSheet);
+    document.body.appendChild(printRoot);
+
+    document.body.classList.add('haccp-modal-open', 'printing-haccp-modal');
+
+    const cleanupPrint = () => {
+        const root = document.getElementById('haccpPrintRoot');
+        if (root) {
+            root.remove();
+        }
+        document.body.classList.remove('printing-haccp-modal');
+        window.removeEventListener('afterprint', cleanupPrint);
+    };
+
+    window.addEventListener('afterprint', cleanupPrint);
     window.print();
 }
 window.printHaccpDocument = printHaccpDocument;
@@ -1381,16 +1557,35 @@ function renderPoHaccpSheet(po) {
     if (!tbody) return;
     tbody.innerHTML = '';
 
+    const fmtPct = (val) => {
+        const num = parseFloat(val) || 0;
+        return num.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1').replace('.', ',');
+    };
+
     const details = po.details || [];
-    let subtotal = 0;
+    let subtotalBrutoCalc = 0;
 
     details.forEach((d, idx) => {
         const brg = d.barang || {};
         const satuan = brg.satuan_dasar ? (brg.satuan_dasar.satuan_cd || brg.satuan_dasar.satuan_nm) : (d.satuan_nm || 'PCS');
         const qtyPesan = parseFloat(d.pesan_qty) || 0;
         const harga = parseFloat(d.harga_nominal) || 0;
-        const total = parseFloat(d.subtotal_nominal) || (qtyPesan * harga);
-        subtotal += total;
+        const diskonPct = parseFloat(d.diskon_persen) || 0;
+        let diskonUnit = parseFloat(d.diskon_nominal) || 0;
+        if (diskonUnit <= 0 && diskonPct > 0) {
+            diskonUnit = harga * (diskonPct / 100);
+        }
+        const diskonRowNominal = qtyPesan * diskonUnit;
+        const potNom = parseFloat(d.potongan_nominal) || 0;
+
+        let total = parseFloat(d.subtotal_netto) || 0;
+        if (total <= 0) {
+            total = Math.max(0, (qtyPesan * Math.max(0, harga - diskonUnit)) - potNom);
+            if (total <= 0 && (parseFloat(d.subtotal_nominal) || 0) > 0) {
+                total = parseFloat(d.subtotal_nominal);
+            }
+        }
+        subtotalBrutoCalc += (qtyPesan * harga);
 
         const tr = document.createElement('tr');
         tr.style.fontSize = '8.5pt';
@@ -1398,7 +1593,6 @@ function renderPoHaccpSheet(po) {
             <td style="border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #e5e7eb; padding: 4px 6px; text-align: center; font-weight: 600;">${idx + 1}</td>
             <td style="border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #e5e7eb; padding: 4px 8px;">
                 <strong style="text-transform: uppercase;">${brg.barang_nm || '-'}</strong>
-                ${brg.barang_cd ? `<span style="font-size: 7.5pt; color: #4b5563;">(${brg.barang_cd})</span>` : ''}
             </td>
             <td style="border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #e5e7eb; padding: 4px 6px; text-align: right; font-weight: 700;">
                 ${qtyPesan.toLocaleString('id-ID')}
@@ -1410,7 +1604,7 @@ function renderPoHaccpSheet(po) {
                 <span style="float: left; font-size: 7.5pt;">Rp</span> ${harga.toLocaleString('id-ID')}
             </td>
             <td style="border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #e5e7eb; padding: 4px 8px; text-align: right; font-weight: 700;">
-                <span style="float: left; font-size: 7.5pt;">Rp</span> ${total.toLocaleString('id-ID')}
+                <span style="float: left; font-size: 7.5pt;">Rp</span> ${Math.round(total).toLocaleString('id-ID')}
             </td>
         `;
         tbody.appendChild(tr);
@@ -1432,20 +1626,98 @@ function renderPoHaccpSheet(po) {
         tbody.appendChild(trEmpty);
     }
 
-    // Hitung Totals & PPN
-    let ppn = parseFloat(po.ppn_nominal) || 0;
-    if (ppn === 0 && (po.is_harga_termasuk_pajak || (po.catatan_txt && po.catatan_txt.toUpperCase().includes('PPN')))) {
-        ppn = Math.round(subtotal * 0.11);
+    // Hitung Totals, Diskon, PPN & PPh Dinamis
+    const subtotalBruto = parseFloat(po.subtotal_bruto) > 0 ? parseFloat(po.subtotal_bruto) : subtotalBrutoCalc;
+    let calcDiskonItem = parseFloat(po.diskon_total) || 0;
+    if (calcDiskonItem <= 0) {
+        calcDiskonItem = details.reduce((acc, d) => {
+            const q = parseFloat(d.pesan_qty) || 0;
+            const h = parseFloat(d.harga_nominal) || 0;
+            const pct = parseFloat(d.diskon_persen) || 0;
+            let u = parseFloat(d.diskon_nominal) || 0;
+            if (u <= 0 && pct > 0) u = h * (pct / 100);
+            return acc + (q * u);
+        }, 0);
     }
-    const grandTotal = parseFloat(po.total_tagihan) || (subtotal + ppn);
+    let calcPotongan = parseFloat(po.potongan_nominal) || 0;
+    if (calcPotongan <= 0) {
+        calcPotongan = details.reduce((acc, d) => acc + (parseFloat(d.potongan_nominal) || 0), 0);
+    }
+    const totalDiskonHaccp = calcDiskonItem + calcPotongan;
+    const uniqueHaccpPcts = [...new Set(details.map(d => Math.round((parseFloat(d.diskon_persen) || 0) * 100) / 100))];
+    const uniformHaccpDiscPct = (uniqueHaccpPcts.length === 1 && uniqueHaccpPcts[0] > 0) ? uniqueHaccpPcts[0] : null;
+    const dpp = parseFloat(po.dpp_nominal) > 0 ? parseFloat(po.dpp_nominal) : Math.max(0, subtotalBruto - totalDiskonHaccp);
+
+    let ppn = parseFloat(po.ppn_nominal) || 0;
+    let ppnPersen = parseFloat(po.ppn_persen) || 0;
+    let pph = parseFloat(po.pph_nominal) || 0;
+    let pphPersen = parseFloat(po.pph_persen) || 0;
+    let pphLabel = po.pph_label || 'PPh';
+
+    if (pph <= 0 && pphPersen <= 0) {
+        const legacyPotong = details.find(d => d.pajak && d.pajak.sifat_pajak === 'POTONG');
+        const hasTambah = details.some(d => d.pajak && d.pajak.sifat_pajak !== 'POTONG');
+        if (legacyPotong && !hasTambah) {
+            pph = ppn > 0 ? ppn : details.reduce((acc, d) => acc + (parseFloat(d.ppn_nominal) || 0), 0);
+            pphPersen = parseFloat((legacyPotong.pajak && legacyPotong.pajak.tarif_persen) || legacyPotong.ppn_persen || 0);
+            const rawCd = (legacyPotong.pajak && (legacyPotong.pajak.pajak_cd || legacyPotong.pajak.pajak_nm)) || 'PPh';
+            pphLabel = rawCd.replace(/_/g, ' ');
+            ppn = 0;
+            ppnPersen = 0;
+        }
+    }
+
+    if (ppnPersen <= 0 && ppn > 0 && dpp > 0) {
+        const ppnItem = details.find(d => (d.pajak && d.pajak.sifat_pajak !== 'POTONG') || d.ppn_tipe === 'PPN_11');
+        ppnPersen = parseFloat((ppnItem && ppnItem.pajak && ppnItem.pajak.tarif_persen) || (ppnItem && ppnItem.ppn_persen) || 0);
+        if (ppnPersen <= 0) {
+            ppnPersen = Math.round((ppn / dpp) * 10000) / 100;
+        }
+    }
+    if (pphPersen <= 0 && pph > 0 && dpp > 0) {
+        pphPersen = Math.round((pph / dpp) * 10000) / 100;
+    }
+
+    const hasPpn = (ppn > 0 || ppnPersen > 0);
+    const hasPph = (pph > 0 || pphPersen > 0);
+    const grandTotal = parseFloat(po.total_tagihan) || Math.max(0, dpp + (po.is_harga_termasuk_pajak ? 0 : ppn) - pph);
 
     // Update Elements
+    const elBrutoRow = document.getElementById('haccpSheetBrutoRow');
+    const elBruto = document.getElementById('haccpSheetBruto');
+    const elDiskonRow = document.getElementById('haccpSheetDiskonRow');
+    const elDiskonLabel = document.getElementById('haccpSheetDiskonLabel');
+    const elDiskon = document.getElementById('haccpSheetDiskon');
+    const elPotonganRow = document.getElementById('haccpSheetPotonganRow');
+    const elPotongan = document.getElementById('haccpSheetPotongan');
+    const elDppRow = document.getElementById('haccpSheetDppRow');
+    const elSubLabel = document.getElementById('haccpSheetSubtotalLabel');
     const elSub = document.getElementById('haccpSheetSubtotal');
+    const elPpnRow = document.getElementById('haccpSheetPpnRow');
+    const elPpnLabel = document.getElementById('haccpSheetPpnLabel');
     const elPpn = document.getElementById('haccpSheetPpn');
+    const elPphRow = document.getElementById('haccpSheetPphRow');
+    const elPphLabel = document.getElementById('haccpSheetPphLabel');
+    const elPph = document.getElementById('haccpSheetPph');
     const elGrand = document.getElementById('haccpSheetGrandTotal');
-    if (elSub) elSub.textContent = subtotal.toLocaleString('id-ID');
-    if (elPpn) elPpn.textContent = ppn.toLocaleString('id-ID');
-    if (elGrand) elGrand.textContent = grandTotal.toLocaleString('id-ID');
+
+    if (elBrutoRow) elBrutoRow.style.display = totalDiskonHaccp > 0 ? '' : 'none';
+    if (elBruto) elBruto.textContent = Math.round(subtotalBruto).toLocaleString('id-ID');
+    if (elDiskonRow) elDiskonRow.style.display = calcDiskonItem > 0 ? '' : 'none';
+    if (elDiskonLabel) elDiskonLabel.textContent = uniformHaccpDiscPct ? `Diskon (${fmtPct(uniformHaccpDiscPct)}%)` : 'Diskon';
+    if (elDiskon) elDiskon.textContent = `- ${Math.round(calcDiskonItem).toLocaleString('id-ID')}`;
+    if (elPotonganRow) elPotonganRow.style.display = calcPotongan > 0 ? '' : 'none';
+    if (elPotongan) elPotongan.textContent = `- ${Math.round(calcPotongan).toLocaleString('id-ID')}`;
+    if (elDppRow) elDppRow.style.borderTop = totalDiskonHaccp > 0 ? '1px dashed #9ca3af' : '';
+    if (elSubLabel) elSubLabel.textContent = totalDiskonHaccp > 0 ? 'Total (DPP)' : 'Total';
+    if (elSub) elSub.textContent = Math.round(dpp).toLocaleString('id-ID');
+    if (elPpnRow) elPpnRow.style.display = hasPpn ? '' : 'none';
+    if (elPpnLabel) elPpnLabel.textContent = hasPpn ? `PPN (${fmtPct(ppnPersen)}%)` : 'PPN';
+    if (elPpn) elPpn.textContent = Math.round(ppn).toLocaleString('id-ID');
+    if (elPphRow) elPphRow.style.display = hasPph ? '' : 'none';
+    if (elPphLabel) elPphLabel.textContent = hasPph ? `${pphLabel} (${fmtPct(pphPersen)}%)` : 'PPh';
+    if (elPph) elPph.textContent = `- ${Math.round(pph).toLocaleString('id-ID')}`;
+    if (elGrand) elGrand.textContent = Math.round(grandTotal).toLocaleString('id-ID');
 
     // Note, TOP & Remark
     const elNoteEta = document.getElementById('haccpSheetNoteEta');
@@ -1475,7 +1747,34 @@ function renderPoHaccpSheet(po) {
     if (elRemark) elRemark.textContent = po.remark_txt || '-';
 
     const elApprover = document.getElementById('haccpSheetApprover');
-    if (elApprover) elApprover.textContent = po.approved_by || (po.approver ? po.approver.name : 'Habieb Soleh Yoenanto');
+    const approverName = (po.approver && po.approver.name)
+        || po.approver_display_name
+        || po.approved_by
+        || po.creator_name
+        || 'Habieb Soleh Yoenanto';
+    if (elApprover) elApprover.textContent = approverName;
+
+    const elStampArea = document.getElementById('haccpSheetStampArea');
+    if (elStampArea) {
+        const approvedStatuses = ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED'];
+        const isApproved = Boolean(po.is_approved_state) || approvedStatuses.includes(String(po.status_cd || '').toUpperCase());
+        if (isApproved) {
+            const sigPath = (po.approver && po.approver.signature_path) ? po.approver.signature_path : 'ttd_stempel_1.png';
+            const sigUrl = po.approver_signature_url || `/images/signatures/${encodeURIComponent(sigPath)}`;
+            const approvedDateText = po.approved_at_formatted || (po.approved_at ? formatDateIndo(po.approved_at) : '');
+
+            elStampArea.innerHTML = `
+                <div style="display: inline-flex; flex-direction: column; align-items: center; justify-content: center;">
+                    <img src="${sigUrl}" alt="Tanda Tangan &amp; Cap Resmi" style="height: 74px; max-width: 150px; object-fit: contain; display: block; margin: 0 auto;" onerror="this.onerror=null;this.src='/images/signatures/ttd_stempel_1.png';">
+                    <div style="margin-top: 2px; display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid #15803d; color: #15803d; background: #f0fdf4; padding: 1px 7px; border-radius: 3px; font-size: 7pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">
+                        <span>APPROVED</span>${approvedDateText ? `<span style="font-weight: 600; letter-spacing: 0;">&bull; ${approvedDateText}</span>` : ''}
+                    </div>
+                </div>
+            `;
+        } else {
+            elStampArea.innerHTML = '';
+        }
+    }
 }
 window.renderPoHaccpSheet = renderPoHaccpSheet;
 

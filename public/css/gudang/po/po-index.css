@@ -1738,6 +1738,26 @@
     overflow-x: auto;
 }
 
+.mac-po-table-qc thead th,
+.mac-po-table-qc tbody td {
+    padding: 7px 8px;
+}
+
+.mac-po-qc-reject-wrap {
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.mac-po-qc-reject-wrap .mac-po-reject-note {
+    max-width: 170px;
+    text-align: right;
+    white-space: normal;
+    line-height: 1.3;
+}
+
 .mac-po-table th.col-no,
 .mac-po-table td.col-no {
     width: 36px;
@@ -1807,6 +1827,18 @@
     color: #dc2626;
     font-weight: 600;
     margin-top: 2px;
+}
+
+.mac-po-reject-note {
+    color: #b91c1c;
+    max-width: 190px;
+    white-space: normal;
+    line-height: 1.3;
+    margin-top: 3px;
+}
+
+.mac-po-muted {
+    color: #94a3b8;
 }
 
 .mac-po-price-sub {

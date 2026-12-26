@@ -221,12 +221,25 @@
                             @php
                                 $itemQty = (float) $d->pesan_qty;
                                 $itemPrice = (float) ($d->harga_nominal ?? 0);
-                                $itemSubtotal = (float) ($d->subtotal_nominal ?? ($itemQty * $itemPrice));
+                                $itemDiscPct = (float) ($d->diskon_persen ?? 0);
+                                $itemDiscUnit = (float) ($d->diskon_nominal ?? 0);
+                                if ($itemDiscUnit <= 0 && $itemDiscPct > 0) {
+                                    $itemDiscUnit = $itemPrice * ($itemDiscPct / 100);
+                                }
+                                $itemDiscRowNominal = $itemQty * $itemDiscUnit;
+                                $itemPotNom = (float) ($d->potongan_nominal ?? 0);
+                                $itemSubtotal = (float) ($d->subtotal_netto ?? 0);
+                                if ($itemSubtotal <= 0) {
+                                    $itemSubtotal = max(0, ($itemQty * max(0, $itemPrice - $itemDiscUnit)) - $itemPotNom);
+                                    if ($itemSubtotal <= 0 && (float) ($d->subtotal_nominal ?? 0) > 0) {
+                                        $itemSubtotal = (float) $d->subtotal_nominal;
+                                    }
+                                }
                             @endphp
                             <tr class="data-row">
                                 <td style="text-align: center; font-weight: 700;">{{ $idx + 1 }}</td>
                                 <td style="font-weight: 700; text-transform: uppercase;">
-                                    {{ $d->barang?->barang_nm ?? ($d->barang_nm ?? 'Item Komoditas') }}
+                                    <div>{{ $d->barang?->barang_nm ?? ($d->barang_nm ?? 'Item Komoditas') }}</div>
                                 </td>
                                 <td style="text-align: right; font-weight: 700;">
                                     {{ number_format($itemQty, 3, ',', '.') }}
@@ -286,20 +299,66 @@
                         </td>
                         <td style="width: 38%; padding: 4px 6px;">
                             <table class="total-box-table">
-                                <tr>
-                                    <td style="font-weight: 700; width: 85px;">Total</td>
-                                    <td style="width: 15px;">Rp</td>
-                                    <td style="text-align: right; font-weight: 700;">
-                                        {{ number_format($subtotal, 0, ',', '.') }}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="font-weight: 700;">PPN</td>
-                                    <td>Rp</td>
-                                    <td style="text-align: right; font-weight: 700;">
-                                        {{ number_format($ppn, 0, ',', '.') }}
-                                    </td>
-                                </tr>
+                                @if ($totalDiskonPo > 0)
+                                    <tr>
+                                        <td style="font-weight: 700; width: 105px;">Subtotal (Bruto)</td>
+                                        <td style="width: 15px;">Rp</td>
+                                        <td style="text-align: right; font-weight: 700;">
+                                            {{ number_format($subtotal, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                    @if ($calcDiskonItem > 0)
+                                        <tr>
+                                            <td style="font-weight: 700; color: #b91c1c;">Diskon{{ $uniformDiscPct ? ' (' . $fmtPct($uniformDiscPct) . '%)' : '' }}</td>
+                                            <td style="color: #b91c1c;">Rp</td>
+                                            <td style="text-align: right; font-weight: 700; color: #b91c1c;">
+                                                - {{ number_format($calcDiskonItem, 0, ',', '.') }}
+                                            </td>
+                                        </tr>
+                                    @endif
+                                    @if ($calcPotongan > 0)
+                                        <tr>
+                                            <td style="font-weight: 700; color: #b91c1c;">Potongan Harga</td>
+                                            <td style="color: #b91c1c;">Rp</td>
+                                            <td style="text-align: right; font-weight: 700; color: #b91c1c;">
+                                                - {{ number_format($calcPotongan, 0, ',', '.') }}
+                                            </td>
+                                        </tr>
+                                    @endif
+                                    <tr style="border-top: 1px dashed #9ca3af;">
+                                        <td style="font-weight: 700; width: 105px;">Total (DPP)</td>
+                                        <td style="width: 15px;">Rp</td>
+                                        <td style="text-align: right; font-weight: 700;">
+                                            {{ number_format($calcDpp, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @else
+                                    <tr>
+                                        <td style="font-weight: 700; width: 85px;">Total</td>
+                                        <td style="width: 15px;">Rp</td>
+                                        <td style="text-align: right; font-weight: 700;">
+                                            {{ number_format($calcDpp, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @endif
+                                @if ($hasPpn)
+                                    <tr>
+                                        <td style="font-weight: 700;">PPN ({{ $fmtPct($ppnPersen) }}%)</td>
+                                        <td>Rp</td>
+                                        <td style="text-align: right; font-weight: 700;">
+                                            {{ number_format($ppn, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @endif
+                                @if ($hasPph)
+                                    <tr>
+                                        <td style="font-weight: 700;">{{ $pphLabel }} ({{ $fmtPct($pphPersen) }}%)</td>
+                                        <td>Rp</td>
+                                        <td style="text-align: right; font-weight: 700;">
+                                            - {{ number_format($pph, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @endif
                                 <tr style="border-top: 1px solid #000000;">
                                     <td style="font-weight: 800; font-size: 9pt;">Grand Total</td>
                                     <td style="font-weight: 800; font-size: 9pt;">Rp</td>
@@ -353,11 +412,8 @@
                                 <div style="font-weight: 800; font-size: 9pt;">PT. MIRASA FOOD INDUSTRY</div>
                                 <div>Magelang</div>
                                 <div style="margin-top: 5px; font-size: 8pt; color: #334155; line-height: 1.35;">
-                                    </strong> (NPWP
-                                    07.635.700.4-152.000)<br>
+                                    NPWP 07.635.700.4-152.000<br>
                                     BCA <strong>104-9173332</strong> a.n. PT. MIRASA FOOD INDUSTRY
-                                    </strong> (NPWP
-                                    07.635.700.4-152.000)<br>
                                 </div>
                             </div>
                         </td>

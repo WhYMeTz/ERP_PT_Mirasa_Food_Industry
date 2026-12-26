@@ -30,6 +30,7 @@ class StorePoRequest extends FormRequest
             'diskon_persen'           => 'nullable|numeric|min:0|max:100',
             'potongan_nominal'        => 'nullable|numeric|min:0',
             'pajak_id'                => 'nullable|integer|exists:mst_pajak,pajak_id',
+            'pph_id'                  => 'nullable|integer|exists:mst_pajak,pajak_id',
             'catatan_txt'             => 'nullable|string',
             'remark_txt'              => 'nullable|string',
             'term_of_payment'         => 'nullable|string|max:100',

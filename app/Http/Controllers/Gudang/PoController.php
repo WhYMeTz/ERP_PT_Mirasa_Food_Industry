@@ -170,6 +170,9 @@ class PoController extends Controller
             ->orderBy('pajak_nm')
             ->get();
 
+        $ppnList = $pajakList->where('sifat_pajak', 'TAMBAH')->values();
+        $pphList = $pajakList->where('sifat_pajak', 'POTONG')->values();
+
         // Daftar Atasan (Approver) yang berhak menyetujui PO
         $approverList = User::getPoApprovers();
 
@@ -220,6 +223,8 @@ class PoController extends Controller
             'gudangList',
             'barangList',
             'pajakList',
+            'ppnList',
+            'pphList',
             'approverList',
             'suppliersJson',
             'barangsJson',
@@ -330,7 +335,36 @@ class PoController extends Controller
                 && (!in_array($po->status_cd, ['COMPLETED', 'CLOSED', 'CANCELLED']) || $user?->isSuperAdmin());
             $canViewRetur = (bool) ($user?->canAccessRetur() || $user?->canDo('retur_view'));
 
+            $isApprovedState = $po->isApproved() || in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED'], true);
+            $approverUser = $po->approver;
+            if (!$approverUser && !empty($po->approver_id)) {
+                $approverUser = \App\Models\User::find($po->approver_id);
+            }
+            if (!$approverUser && $isApprovedState && !empty($po->approved_by)) {
+                $approverUser = \App\Models\User::where('name', $po->approved_by)->first();
+            }
+
+            $approverDisplayName = $po->approver?->name
+                ?? $approverUser?->name
+                ?? (!empty($po->approved_by) ? $po->approved_by : null)
+                ?? ($po->creator_name ?: 'Habieb Soleh Yoenanto');
+
+            $sigFilename = $approverUser?->signature_path ?: 'ttd_stempel_1.png';
+            if (!file_exists(public_path('images/signatures/' . $sigFilename))) {
+                $sigFilename = 'ttd_stempel_1.png';
+            }
+            $sigUrl = file_exists(public_path('images/signatures/' . $sigFilename))
+                ? asset('images/signatures/' . $sigFilename)
+                : null;
+
             $poData = $po->toArray();
+            $poData['is_approved_state'] = $isApprovedState;
+            $poData['approver_display_name'] = $approverDisplayName;
+            $poData['approver_signature_url'] = $sigUrl;
+            $poData['approved_at_formatted'] = $po->approved_at
+                ? \Carbon\Carbon::parse($po->approved_at)->locale('id')->translatedFormat('d M Y')
+                : null;
+            $poData['creator_name'] = $po->creator_name;
             $poData['persentase_terima'] = (float) $po->persentase_terima;
             $poData['realisasi_nominal'] = (float) $po->realisasi_nominal;
             $poData['total_sisa_qty'] = $totalSisa;
@@ -338,6 +372,80 @@ class PoController extends Controller
             $poData['over_po_diff_qty'] = (float) $po->over_po_diff_qty;
             $poData['is_sent_to_supplier'] = $po->isSentToSupplier();
             $poData['is_late_eta'] = $isLateEta;
+
+            // Rincian Diskon, DPP, PPN & PPh dinamis untuk Modal Detail PO & HACCP (termasuk fallback PO legacy)
+            $brutoVal = (float) ($po->subtotal_bruto ?? 0) > 0
+                ? (float) $po->subtotal_bruto
+                : (float) $po->details->sum(fn($d) => (float) $d->pesan_qty * (float) $d->harga_nominal);
+            $diskonVal = (float) ($po->diskon_total ?? 0) > 0
+                ? (float) $po->diskon_total
+                : (float) $po->details->sum(function ($d) {
+                    $qty = (float) $d->pesan_qty;
+                    $harga = (float) $d->harga_nominal;
+                    $unitDisc = (float) ($d->diskon_nominal ?? 0);
+                    if ($unitDisc <= 0 && (float) ($d->diskon_persen ?? 0) > 0) {
+                        $unitDisc = $harga * ((float) $d->diskon_persen / 100);
+                    }
+                    return $qty * $unitDisc;
+                });
+            $potonganVal = (float) ($po->potongan_nominal ?? 0) > 0
+                ? (float) $po->potongan_nominal
+                : (float) $po->details->sum(fn($d) => (float) ($d->potongan_nominal ?? 0));
+            $totalDiskonVal = $diskonVal + $potonganVal;
+
+            $dppVal = (float) ($po->dpp_nominal ?? 0);
+            if ($dppVal <= 0) {
+                $dppVal = max(0, $brutoVal - $totalDiskonVal);
+            }
+
+            $ppnNominalVal = (float) ($po->ppn_nominal ?? 0) > 0
+                ? (float) $po->ppn_nominal
+                : (float) $po->details->sum(fn($d) => ($d->pajak && $d->pajak->sifat_pajak === 'POTONG') ? 0 : (float) ($d->ppn_nominal ?? 0));
+            $ppnPersenVal = (float) ($po->ppn_persen ?? 0);
+
+            $pphNominalVal = (float) ($po->pph_nominal ?? 0);
+            $pphPersenVal = (float) ($po->pph_persen ?? 0);
+            $pphLabelVal = $po->pph
+                ? DatPoHdr::formatShortPphName((string) ($po->pph->pajak_cd ?: $po->pph->pajak_nm))
+                : 'PPh';
+
+            $legacyPotongItem = $po->details->first(fn($d) => $d->pajak && $d->pajak->sifat_pajak === 'POTONG');
+            $hasTambahItem = $po->details->contains(fn($d) => $d->pajak && $d->pajak->sifat_pajak !== 'POTONG');
+
+            if ($pphNominalVal <= 0 && $pphPersenVal <= 0 && $legacyPotongItem && !$hasTambahItem) {
+                $pphNominalVal = (float) ($po->ppn_nominal ?? 0) > 0
+                    ? (float) $po->ppn_nominal
+                    : (float) $po->details->sum(fn($d) => (float) ($d->ppn_nominal ?? 0));
+                $pphPersenVal = (float) ($legacyPotongItem->pajak->tarif_persen ?? $legacyPotongItem->ppn_persen ?? 0);
+                $pphLabelVal = DatPoHdr::formatShortPphName((string) ($legacyPotongItem->pajak->pajak_cd ?: $legacyPotongItem->pajak->pajak_nm));
+                $ppnNominalVal = 0;
+                $ppnPersenVal = 0;
+            } else {
+                if ($ppnPersenVal <= 0 && $ppnNominalVal > 0) {
+                    $ppnItem = $po->details->first(fn($d) => ($d->pajak && $d->pajak->sifat_pajak !== 'POTONG') || ($d->ppn_tipe ?? '') === 'PPN_11');
+                    $ppnPersenVal = (float) ($ppnItem?->pajak?->tarif_persen ?? $ppnItem?->ppn_persen ?? 0);
+                    if ($ppnPersenVal <= 0 && $dppVal > 0) {
+                        $ppnPersenVal = round(($ppnNominalVal / $dppVal) * 100, 2);
+                    }
+                }
+                if ($pphPersenVal <= 0 && ($pphNominalVal > 0 || $po->pph)) {
+                    $pphPersenVal = (float) ($po->pph?->tarif_persen ?? 0);
+                    if ($pphPersenVal <= 0 && $pphNominalVal > 0 && $dppVal > 0) {
+                        $pphPersenVal = round(($pphNominalVal / $dppVal) * 100, 2);
+                    }
+                }
+            }
+
+            $poData['subtotal_bruto'] = $brutoVal;
+            $poData['diskon_total'] = $diskonVal;
+            $poData['potongan_nominal'] = $potonganVal;
+            $poData['total_diskon'] = $totalDiskonVal;
+            $poData['dpp_nominal'] = $dppVal;
+            $poData['ppn_persen'] = $ppnPersenVal;
+            $poData['ppn_nominal'] = $ppnNominalVal;
+            $poData['pph_persen'] = $pphPersenVal;
+            $poData['pph_nominal'] = $pphNominalVal;
+            $poData['pph_label'] = $pphLabelVal;
 
             $detailsById = $po->details->keyBy('podtl_id');
             if (!empty($poData['details']) && is_array($poData['details'])) {
@@ -375,6 +483,41 @@ class PoController extends Controller
                 foreach ($poData['qc_inbound'] as &$qcRow) {
                     $qcModel = $qcById->get($qcRow['qc_id'] ?? null);
                     if ($qcModel) {
+                        $firstDtl = $qcModel->details->first();
+                        $brutoQty = (float) $qcModel->details->sum('qty_timbang_gross');
+                        if ($brutoQty <= 0) {
+                            $brutoQty = (float) ($qcModel->jumlah_di_pabrik ?? $qcModel->jumlah_surat_jalan ?? 0);
+                        }
+                        $rejectQty = (float) $qcModel->details->sum('qty_reject');
+                        $refraksiQty = (float) $qcModel->details->sum('qty_refraksi');
+                        $nettoLolos = (float) $qcModel->details->sum('qty_netto_lolos');
+                        $satuanNm = $firstDtl?->barang?->satuanDasar?->satuan_cd
+                            ?? $firstDtl?->barang?->satuanDasar?->satuan_nm
+                            ?? 'KG';
+
+                        $dtlNotes = $qcModel->details
+                            ->pluck('catatan_dtl')
+                            ->filter(fn($n) => is_string($n) && trim($n) !== '')
+                            ->map(fn($n) => trim((string) $n))
+                            ->unique()
+                            ->values()
+                            ->all();
+                        $headerNote = trim((string) ($qcModel->catatan_umum ?? ''));
+                        if ($headerNote !== '' && !in_array($headerNote, $dtlNotes, true)) {
+                            $dtlNotes[] = $headerNote;
+                        }
+                        $catatanQc = implode(' · ', $dtlNotes);
+
+                        $qcRow['bruto_qty'] = $brutoQty;
+                        $qcRow['berat_datang'] = $brutoQty;
+                        $qcRow['reject_qty'] = $rejectQty;
+                        $qcRow['refraksi_qty'] = $refraksiQty;
+                        $qcRow['netto_lolos'] = $nettoLolos;
+                        $qcRow['persentase_reject'] = $brutoQty > 0 ? round(($rejectQty / $brutoQty) * 100, 2) : 0;
+                        $qcRow['satuan'] = $satuanNm;
+                        $qcRow['keputusan_mutu'] = $qcModel->status_qc;
+                        $qcRow['catatan_qc'] = $catatanQc;
+                        $qcRow['alasan_reject'] = $catatanQc;
                         $qcRow['show_url'] = route('qc.inbound.show', $qcModel->qc_id);
                         $qcRow['haccp_url'] = route('gudang.qc.haccp_cetak', $qcModel->qc_id);
                     }
@@ -577,6 +720,7 @@ class PoController extends Controller
             'diskon_persen'                   => 'nullable|numeric|min:0|max:100',
             'potongan_nominal'                => 'nullable|numeric|min:0',
             'pajak_id'                        => 'nullable|integer|exists:mst_pajak,pajak_id',
+            'pph_id'                          => 'nullable|integer|exists:mst_pajak,pajak_id',
             'tgl_estimasi_datang'             => 'nullable|date',
             'catatan_txt'                     => 'nullable|string|max:1000',
             'alasan_edit'                     => 'nullable|string|max:500',

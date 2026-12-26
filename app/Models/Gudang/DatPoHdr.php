@@ -3,6 +3,7 @@
 namespace App\Models\Gudang;
 
 use App\Models\MasterData\MstGudang;
+use App\Models\MasterData\MstPajak;
 use App\Models\MasterData\MstSupplier;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -41,7 +42,11 @@ class DatPoHdr extends Model
         'diskon_total',
         'potongan_nominal',
         'dpp_nominal',
+        'ppn_persen',
         'ppn_nominal',
+        'pph_id',
+        'pph_persen',
+        'pph_nominal',
         'total_nominal',
         'total_tagihan',
         'catatan_txt',
@@ -76,7 +81,11 @@ class DatPoHdr extends Model
         'diskon_total'        => 'decimal:4',
         'potongan_nominal'    => 'decimal:4',
         'dpp_nominal'         => 'decimal:4',
+        'ppn_persen'          => 'decimal:4',
         'ppn_nominal'         => 'decimal:4',
+        'pph_id'              => 'integer',
+        'pph_persen'          => 'decimal:4',
+        'pph_nominal'         => 'decimal:4',
         'total_nominal'       => 'decimal:4',
         'total_tagihan'       => 'decimal:4',
         'deleted_st'          => 'boolean',
@@ -461,6 +470,13 @@ class DatPoHdr extends Model
             }
         }
 
+        if (empty($pphMap) && ($this->pph_id || (float) ($this->pph_persen ?? 0) > 0 || (float) ($this->pph_nominal ?? 0) > 0)) {
+            $pphObj = $this->relationLoaded('pph') ? $this->pph : ($this->pph_id ? $this->pph()->first() : null);
+            $pphCode = $pphObj ? ($pphObj->pajak_cd ?: $pphObj->pajak_nm) : 'PPh';
+            $shortName = self::formatShortPphName($pphCode);
+            $pphMap[$shortName] = ['inc' => false, 'exc' => true];
+        }
+
         // Fallback untuk PO tanpa baris detail tersimpan tetapi memiliki data PPN pada header
         // HANYA jika dokumen TIDAK memiliki PPh dan terbukti ada data PPN
         if (!$hasPpnInc && !$hasPpnExc && empty($pphMap)) {
@@ -586,6 +602,14 @@ class DatPoHdr extends Model
     public function gudang(): BelongsTo
     {
         return $this->belongsTo(MstGudang::class, 'gudang_id', 'gudang_id');
+    }
+
+    /**
+     * Relasi ke Master Pajak PPh yang diterapkan pada PO
+     */
+    public function pph(): BelongsTo
+    {
+        return $this->belongsTo(MstPajak::class, 'pph_id', 'pajak_id');
     }
 
     /**

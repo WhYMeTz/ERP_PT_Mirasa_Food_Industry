@@ -746,6 +746,7 @@ class PoApprovalController extends Controller
             'supplier.jenisSupplier',
             'gudang',
             'approver',
+            'pph',
             'details.barang.satuanDasar',
             'details.barang.jenisBarang',
             'details.pajak',

@@ -7,19 +7,78 @@
 @endpush
 
 @php
-    $subtotal = 0;
-    foreach ($po->details as $d) {
-        $qty = (float) $d->pesan_qty;
-        $price = (float) ($d->harga_nominal ?? 0);
-        $lineTotal = (float) ($d->subtotal_nominal ?? ($qty * $price));
-        $subtotal += $lineTotal;
+    $fmtPct = fn($val) => rtrim(rtrim(number_format((float) $val, 2, ',', '.'), '0'), ',');
+
+    $subtotal = (float) ($po->subtotal_bruto ?? 0);
+    if ($subtotal <= 0) {
+        foreach ($po->details as $d) {
+            $subtotal += (float) $d->pesan_qty * (float) ($d->harga_nominal ?? 0);
+        }
     }
 
-    $ppn = (float) ($po->ppn_nominal ?? 0);
-    if ($ppn == 0 && ($po->is_harga_termasuk_pajak || str_contains(strtoupper($po->catatan_txt ?? ''), 'PPN'))) {
-        $ppn = round($subtotal * 0.11);
+    $calcDiskonItem = (float) ($po->diskon_total ?? 0) > 0
+        ? (float) $po->diskon_total
+        : (float) $po->details->sum(function ($d) {
+            $u = (float) ($d->diskon_nominal ?? 0);
+            if ($u <= 0 && (float) ($d->diskon_persen ?? 0) > 0) {
+                $u = (float) $d->harga_nominal * ((float) $d->diskon_persen / 100);
+            }
+            return (float) $d->pesan_qty * $u;
+        });
+
+    $calcPotongan = (float) ($po->potongan_nominal ?? 0) > 0
+        ? (float) $po->potongan_nominal
+        : (float) $po->details->sum(fn($d) => (float) ($d->potongan_nominal ?? 0));
+
+    $totalDiskonPo = $calcDiskonItem + $calcPotongan;
+    $uniqueDiscPcts = $po->details->pluck('diskon_persen')->map(fn($v) => round((float) $v, 2))->unique()->values();
+    $uniformDiscPct = ($uniqueDiscPcts->count() === 1 && $uniqueDiscPcts->first() > 0) ? $uniqueDiscPcts->first() : null;
+
+    $calcDpp = (float) ($po->dpp_nominal ?? 0) > 0
+        ? (float) $po->dpp_nominal
+        : max(0, $subtotal - $calcDiskonItem - $calcPotongan);
+
+    $ppn = (float) ($po->ppn_nominal ?? 0) > 0
+        ? (float) $po->ppn_nominal
+        : (float) $po->details->sum(fn($d) => ($d->pajak && $d->pajak->sifat_pajak === 'POTONG') ? 0 : (float) ($d->ppn_nominal ?? 0));
+    $ppnPersen = (float) ($po->ppn_persen ?? 0);
+
+    $pph = (float) ($po->pph_nominal ?? 0);
+    $pphPersen = (float) ($po->pph_persen ?? 0);
+    $pphLabel = $po->pph
+        ? \App\Models\Gudang\DatPoHdr::formatShortPphName((string) ($po->pph->pajak_cd ?: $po->pph->pajak_nm))
+        : 'PPh';
+
+    $legacyPotongItem = $po->details->first(fn($d) => $d->pajak && $d->pajak->sifat_pajak === 'POTONG');
+    $hasTambahItem = $po->details->contains(fn($d) => $d->pajak && $d->pajak->sifat_pajak !== 'POTONG');
+
+    if ($pph <= 0 && $pphPersen <= 0 && $legacyPotongItem && !$hasTambahItem) {
+        $pph = (float) ($po->ppn_nominal ?? 0) > 0
+            ? (float) $po->ppn_nominal
+            : (float) $po->details->sum(fn($d) => (float) ($d->ppn_nominal ?? 0));
+        $pphPersen = (float) ($legacyPotongItem->pajak->tarif_persen ?? $legacyPotongItem->ppn_persen ?? 0);
+        $pphLabel = \App\Models\Gudang\DatPoHdr::formatShortPphName((string) ($legacyPotongItem->pajak->pajak_cd ?: $legacyPotongItem->pajak->pajak_nm));
+        $ppn = 0;
+        $ppnPersen = 0;
+    } else {
+        if ($ppnPersen <= 0 && $ppn > 0) {
+            $ppnItem = $po->details->first(fn($d) => ($d->pajak && $d->pajak->sifat_pajak !== 'POTONG') || ($d->ppn_tipe ?? '') === 'PPN_11');
+            $ppnPersen = (float) ($ppnItem?->pajak?->tarif_persen ?? $ppnItem?->ppn_persen ?? 0);
+            if ($ppnPersen <= 0 && $calcDpp > 0) {
+                $ppnPersen = round(($ppn / $calcDpp) * 100, 2);
+            }
+        }
+        if ($pphPersen <= 0 && ($pph > 0 || $po->pph)) {
+            $pphPersen = (float) ($po->pph?->tarif_persen ?? 0);
+            if ($pphPersen <= 0 && $pph > 0 && $calcDpp > 0) {
+                $pphPersen = round(($pph / $calcDpp) * 100, 2);
+            }
+        }
     }
-    $grandTotal = (float) ($po->total_tagihan ?? ($subtotal + $ppn));
+
+    $hasPpn = ($ppn > 0 || $ppnPersen > 0);
+    $hasPph = ($pph > 0 || $pphPersen > 0);
+    $grandTotal = (float) ($po->total_tagihan ?? max(0, $calcDpp + ($po->is_harga_termasuk_pajak ? 0 : $ppn) - $pph));
 
     $tglPo = $po->po_tgl ? \Carbon\Carbon::parse($po->po_tgl)->format('d M Y') : date('d M Y');
     $tglEta = $po->tgl_estimasi_datang ? \Carbon\Carbon::parse($po->tgl_estimasi_datang)->locale('id')->translatedFormat('d F Y') : null;
@@ -205,8 +264,12 @@
                     <span class="mac-kv-val">{{ $po->gudang?->gudang_nm ?? 'Gudang Mirasa' }}</span>
                 </div>
                 <div class="mac-kv-row">
+                    <span class="mac-kv-key">NPWP Perusahaan</span>
+                    <span class="mac-kv-val">NPWP 07.635.700.4-152.000</span>
+                </div>
+                <div class="mac-kv-row">
                     <span class="mac-kv-key">Rekening Transfer</span>
-                    <span class="mac-kv-val">BCA 104-9173332</span>
+                    <span class="mac-kv-val">BCA 104-9173332 a.n. PT. MIRASA FOOD INDUSTRY</span>
                 </div>
             </div>
         </div>
@@ -245,14 +308,40 @@
             @endif
 
             <div class="mac-key-value-list" style="margin-top: 1rem;">
+                @if ($totalDiskonPo > 0)
+                    <div class="mac-kv-row">
+                        <span class="mac-kv-key">Subtotal (Bruto)</span>
+                        <span class="mac-kv-val">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
+                    </div>
+                    @if ($calcDiskonItem > 0)
+                        <div class="mac-kv-row">
+                            <span class="mac-kv-key">Diskon{{ $uniformDiscPct ? ' (' . $fmtPct($uniformDiscPct) . '%)' : '' }}</span>
+                            <span class="mac-kv-val" style="color: #dc2626;">- Rp {{ number_format($calcDiskonItem, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
+                    @if ($calcPotongan > 0)
+                        <div class="mac-kv-row">
+                            <span class="mac-kv-key">Potongan Harga</span>
+                            <span class="mac-kv-val" style="color: #dc2626;">- Rp {{ number_format($calcPotongan, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
+                @endif
                 <div class="mac-kv-row">
-                    <span class="mac-kv-key">Subtotal Bruto</span>
-                    <span class="mac-kv-val">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
+                    <span class="mac-kv-key">Total (DPP)</span>
+                    <span class="mac-kv-val">Rp {{ number_format($calcDpp, 0, ',', '.') }}</span>
                 </div>
-                <div class="mac-kv-row">
-                    <span class="mac-kv-key">PPN (11%)</span>
-                    <span class="mac-kv-val">Rp {{ number_format($ppn, 0, ',', '.') }}</span>
-                </div>
+                @if ($hasPpn)
+                    <div class="mac-kv-row">
+                        <span class="mac-kv-key">PPN ({{ $fmtPct($ppnPersen) }}%){{ $po->is_harga_termasuk_pajak ? ' (Termasuk)' : '' }}</span>
+                        <span class="mac-kv-val">{{ $po->is_harga_termasuk_pajak ? '' : '+ ' }}Rp {{ number_format($ppn, 0, ',', '.') }}</span>
+                    </div>
+                @endif
+                @if ($hasPph)
+                    <div class="mac-kv-row">
+                        <span class="mac-kv-key">{{ $pphLabel }} ({{ $fmtPct($pphPersen) }}%)</span>
+                        <span class="mac-kv-val" style="color: #dc2626;">- Rp {{ number_format($pph, 0, ',', '.') }}</span>
+                    </div>
+                @endif
                 <div class="mac-kv-row" style="padding-top: 0.5rem; border-top: 1px solid var(--mac-border); font-size: 0.95rem;">
                     <span class="mac-kv-key" style="font-weight: 700; color: var(--mac-black);">Grand Total Tagihan</span>
                     <span class="mac-kv-val" style="font-size: 1.15rem; font-weight: 800; color: var(--mac-black);">Rp {{ number_format($grandTotal, 0, ',', '.') }}</span>
@@ -286,6 +375,20 @@
                 </thead>
                 <tbody>
                     @foreach($analyzedItems as $index => $item)
+                        @php
+                            $dtl = $item['dtl'] ?? null;
+                            $diskonPct = (float) ($dtl->diskon_persen ?? 0);
+                            $diskonUnit = (float) ($dtl->diskon_nominal ?? 0);
+                            if ($diskonUnit <= 0 && $diskonPct > 0) {
+                                $diskonUnit = (float) $item['harga_pesan'] * ($diskonPct / 100);
+                            }
+                            $diskonRowNominal = (float) $item['pesan_qty'] * $diskonUnit;
+                            $potNom = (float) ($dtl->potongan_nominal ?? 0);
+                            $rowNetto = (float) ($dtl->subtotal_netto ?? 0);
+                            if ($rowNetto <= 0) {
+                                $rowNetto = max(0, ($item['pesan_qty'] * max(0, $item['harga_pesan'] - $diskonUnit)) - $potNom);
+                            }
+                        @endphp
                         <tr>
                             <td style="text-align: center; color: #a1a1aa; font-weight: 700;">
                                 {{ $index + 1 }}
@@ -313,6 +416,19 @@
                                 <div style="font-weight: 700; color: var(--mac-black);">
                                     Rp {{ number_format($item['harga_pesan'], 0, ',', '.') }}
                                 </div>
+                                @if ($diskonPct > 0 || $diskonRowNominal > 0 || $potNom > 0)
+                                    <div style="font-size: 0.725rem; color: #dc2626;">
+                                        @if ($diskonPct > 0 || $diskonRowNominal > 0)
+                                            Disk. {{ $diskonPct > 0 ? $fmtPct($diskonPct) . '%' : '' }}{{ $diskonRowNominal > 0 ? ($diskonPct > 0 ? ' (-Rp ' . number_format($diskonRowNominal, 0, ',', '.') . ')' : '-Rp ' . number_format($diskonRowNominal, 0, ',', '.')) : '' }}
+                                        @endif
+                                        @if (($diskonPct > 0 || $diskonRowNominal > 0) && $potNom > 0)
+                                            &middot;
+                                        @endif
+                                        @if ($potNom > 0)
+                                            Pot. -Rp {{ number_format($potNom, 0, ',', '.') }}
+                                        @endif
+                                    </div>
+                                @endif
                                 @if($item['harga_std'] > 0)
                                     <div style="font-size: 0.725rem; color: #a1a1aa;">
                                         Std: Rp {{ number_format($item['harga_std'], 0, ',', '.') }}
@@ -320,7 +436,7 @@
                                 @endif
                             </td>
                             <td style="text-align: right; font-weight: 800; color: var(--mac-black); font-size: 0.925rem;">
-                                Rp {{ number_format($item['pesan_qty'] * $item['harga_pesan'], 0, ',', '.') }}
+                                Rp {{ number_format($rowNetto, 0, ',', '.') }}
                             </td>
                             <td style="text-align: center;">
                                 @if($item['stock_status'] == 'CRITICAL')

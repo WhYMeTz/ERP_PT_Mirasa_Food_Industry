@@ -686,6 +686,7 @@
     padding: 2.25rem 1.5rem;
     display: flex;
     justify-content: center;
+    align-items: flex-start;
     background: #cbd5e1;
 }
 
@@ -694,7 +695,11 @@
     background: #ffffff;
     width: 100%;
     max-width: 800px;
-    min-height: 1050px;
+    align-self: flex-start;
+    margin: 0 auto;
+    height: auto;
+    min-height: auto;
+    overflow: visible;
     padding: 38px 45px;
     box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
     border-radius: 2px;
@@ -1139,20 +1144,62 @@
     }
 }
 
-/* Print Media Override (hanya aktif ketika Modal Pratinjau Dokumen PO terbuka) */
+#approvalPrintRoot {
+    display: none;
+}
+
+/* Print Media Override (isolasi cetak 1 halaman A4 dari modal preview) */
 @media print {
-    body:has(#modalDocumentPreview.show) * { visibility: hidden; }
-    body:has(#modalDocumentPreview.show) .macos-doc-modal-window,
-    body:has(#modalDocumentPreview.show) .modal-a4-paper-sheet,
-    body:has(#modalDocumentPreview.show) .modal-a4-paper-sheet * { visibility: visible; }
-    body:has(#modalDocumentPreview.show) .macos-doc-modal-window {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100% !important;
-        height: auto !important;
-        box-shadow: none !important;
-        border: none !important;
+    @page {
+        size: A4 portrait;
+        margin: 8mm 10mm;
+    }
+
+    body.printing-approval-modal {
+        background: #ffffff !important;
+        margin: 0 !important;
         padding: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        display: block !important;
+    }
+
+    body.printing-approval-modal > *:not(#approvalPrintRoot) {
+        display: none !important;
+    }
+
+    body.printing-approval-modal #approvalPrintRoot {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #approvalPrintRoot .modal-a4-paper-sheet,
+    #approvalPrintRoot #modalA4Paper {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 4mm 6mm !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        background: #ffffff !important;
+        transform: none !important;
+        overflow: visible !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    #approvalPrintRoot .kop-divider {
+        margin: 3px 0 8px 0 !important;
     }
 }

@@ -6,19 +6,78 @@
         }
     }
 
-    $subtotal = 0;
-    foreach ($po->details as $d) {
-        $qty = (float) $d->pesan_qty;
-        $price = (float) ($d->harga_nominal ?? 0);
-        $lineTotal = (float) ($d->subtotal_nominal ?? ($qty * $price));
-        $subtotal += $lineTotal;
+    $fmtPct = fn($val) => rtrim(rtrim(number_format((float) $val, 2, ',', '.'), '0'), ',');
+
+    $subtotalBruto = (float) ($po->subtotal_bruto ?? 0);
+    if ($subtotalBruto <= 0) {
+        foreach ($po->details as $d) {
+            $subtotalBruto += (float) $d->pesan_qty * (float) ($d->harga_nominal ?? 0);
+        }
     }
 
-    $ppn = (float) ($po->ppn_nominal ?? 0);
-    if ($ppn == 0 && ($po->is_harga_termasuk_pajak || str_contains(strtoupper($po->catatan_txt ?? ''), 'PPN'))) {
-        $ppn = round($subtotal * 0.11);
+    $calcDiskonItem = (float) ($po->diskon_total ?? 0) > 0
+        ? (float) $po->diskon_total
+        : (float) $po->details->sum(function ($d) {
+            $u = (float) ($d->diskon_nominal ?? 0);
+            if ($u <= 0 && (float) ($d->diskon_persen ?? 0) > 0) {
+                $u = (float) $d->harga_nominal * ((float) $d->diskon_persen / 100);
+            }
+            return (float) $d->pesan_qty * $u;
+        });
+
+    $calcPotongan = (float) ($po->potongan_nominal ?? 0) > 0
+        ? (float) $po->potongan_nominal
+        : (float) $po->details->sum(fn($d) => (float) ($d->potongan_nominal ?? 0));
+
+    $totalDiskonPo = $calcDiskonItem + $calcPotongan;
+    $uniqueDiscPcts = $po->details->pluck('diskon_persen')->map(fn($v) => round((float) $v, 2))->unique()->values();
+    $uniformDiscPct = ($uniqueDiscPcts->count() === 1 && $uniqueDiscPcts->first() > 0) ? $uniqueDiscPcts->first() : null;
+
+    $calcDpp = (float) ($po->dpp_nominal ?? 0) > 0
+        ? (float) $po->dpp_nominal
+        : max(0, $subtotalBruto - $totalDiskonPo);
+
+    $ppn = (float) ($po->ppn_nominal ?? 0) > 0
+        ? (float) $po->ppn_nominal
+        : (float) $po->details->sum(fn($d) => ($d->pajak && $d->pajak->sifat_pajak === 'POTONG') ? 0 : (float) ($d->ppn_nominal ?? 0));
+    $ppnPersen = (float) ($po->ppn_persen ?? 0);
+
+    $pph = (float) ($po->pph_nominal ?? 0);
+    $pphPersen = (float) ($po->pph_persen ?? 0);
+    $pphLabel = $po->pph
+        ? \App\Models\Gudang\DatPoHdr::formatShortPphName((string) ($po->pph->pajak_cd ?: $po->pph->pajak_nm))
+        : 'PPh';
+
+    $legacyPotongItem = $po->details->first(fn($d) => $d->pajak && $d->pajak->sifat_pajak === 'POTONG');
+    $hasTambahItem = $po->details->contains(fn($d) => $d->pajak && $d->pajak->sifat_pajak !== 'POTONG');
+
+    if ($pph <= 0 && $pphPersen <= 0 && $legacyPotongItem && !$hasTambahItem) {
+        $pph = (float) ($po->ppn_nominal ?? 0) > 0
+            ? (float) $po->ppn_nominal
+            : (float) $po->details->sum(fn($d) => (float) ($d->ppn_nominal ?? 0));
+        $pphPersen = (float) ($legacyPotongItem->pajak->tarif_persen ?? $legacyPotongItem->ppn_persen ?? 0);
+        $pphLabel = \App\Models\Gudang\DatPoHdr::formatShortPphName((string) ($legacyPotongItem->pajak->pajak_cd ?: $legacyPotongItem->pajak->pajak_nm));
+        $ppn = 0;
+        $ppnPersen = 0;
+    } else {
+        if ($ppnPersen <= 0 && $ppn > 0) {
+            $ppnItem = $po->details->first(fn($d) => ($d->pajak && $d->pajak->sifat_pajak !== 'POTONG') || ($d->ppn_tipe ?? '') === 'PPN_11');
+            $ppnPersen = (float) ($ppnItem?->pajak?->tarif_persen ?? $ppnItem?->ppn_persen ?? 0);
+            if ($ppnPersen <= 0 && $calcDpp > 0) {
+                $ppnPersen = round(($ppn / $calcDpp) * 100, 2);
+            }
+        }
+        if ($pphPersen <= 0 && ($pph > 0 || $po->pph)) {
+            $pphPersen = (float) ($po->pph?->tarif_persen ?? 0);
+            if ($pphPersen <= 0 && $pph > 0 && $calcDpp > 0) {
+                $pphPersen = round(($pph / $calcDpp) * 100, 2);
+            }
+        }
     }
-    $grandTotal = (float) ($po->total_tagihan ?? ($subtotal + $ppn));
+
+    $hasPpn = ($ppn > 0 || $ppnPersen > 0);
+    $hasPph = ($pph > 0 || $pphPersen > 0);
+    $grandTotal = (float) ($po->total_tagihan ?? max(0, $calcDpp + ($po->is_harga_termasuk_pajak ? 0 : $ppn) - $pph));
 
     $tglPo = $po->po_tgl ? \Carbon\Carbon::parse($po->po_tgl)->format('d M Y') : date('d M Y');
     $tglEta = $po->tgl_estimasi_datang ? \Carbon\Carbon::parse($po->tgl_estimasi_datang)->locale('id')->translatedFormat('d F Y') : null;
@@ -482,7 +541,20 @@
                 @php
                     $qty = (float) $d->pesan_qty;
                     $price = (float) ($d->harga_nominal ?? 0);
-                    $lineTotal = (float) ($d->subtotal_nominal ?? ($qty * $price));
+                    $diskonPct = (float) ($d->diskon_persen ?? 0);
+                    $diskonUnit = (float) ($d->diskon_nominal ?? 0);
+                    if ($diskonUnit <= 0 && $diskonPct > 0) {
+                        $diskonUnit = $price * ($diskonPct / 100);
+                    }
+                    $diskonRowNominal = $qty * $diskonUnit;
+                    $potNom = (float) ($d->potongan_nominal ?? 0);
+                    $lineTotal = (float) ($d->subtotal_netto ?? 0);
+                    if ($lineTotal <= 0) {
+                        $lineTotal = max(0, ($qty * max(0, $price - $diskonUnit)) - $potNom);
+                        if ($lineTotal <= 0 && (float) ($d->subtotal_nominal ?? 0) > 0) {
+                            $lineTotal = (float) $d->subtotal_nominal;
+                        }
+                    }
                     $satuan = $d->barang?->satuanDasar?->satuan_cd ?? 'PCS';
                 @endphp
                 <tr class="data-row">
@@ -536,20 +608,66 @@
             </td>
             <td style="width: 38%; padding: 4px 6px;">
                 <table class="total-box-table">
-                    <tr>
-                        <td style="font-weight: 700; width: 85px;">Total</td>
-                        <td style="width: 15px;">Rp</td>
-                        <td style="text-align: right; font-weight: 700;">
-                            {{ number_format($subtotal, 0, ',', '.') }}
-                        </td>
-                    </tr>
-                    <tr>
-                        <td style="font-weight: 700;">PPN</td>
-                        <td>Rp</td>
-                        <td style="text-align: right; font-weight: 700;">
-                            {{ number_format($ppn, 0, ',', '.') }}
-                        </td>
-                    </tr>
+                    @if ($totalDiskonPo > 0)
+                        <tr>
+                            <td style="font-weight: 700; width: 105px;">Subtotal (Bruto)</td>
+                            <td style="width: 15px;">Rp</td>
+                            <td style="text-align: right; font-weight: 700;">
+                                {{ number_format($subtotalBruto, 0, ',', '.') }}
+                            </td>
+                        </tr>
+                        @if ($calcDiskonItem > 0)
+                            <tr>
+                                <td style="font-weight: 700; color: #b91c1c;">Diskon{{ $uniformDiscPct ? ' (' . $fmtPct($uniformDiscPct) . '%)' : '' }}</td>
+                                <td style="color: #b91c1c;">Rp</td>
+                                <td style="text-align: right; font-weight: 700; color: #b91c1c;">
+                                    - {{ number_format($calcDiskonItem, 0, ',', '.') }}
+                                </td>
+                            </tr>
+                        @endif
+                        @if ($calcPotongan > 0)
+                            <tr>
+                                <td style="font-weight: 700; color: #b91c1c;">Potongan Harga</td>
+                                <td style="color: #b91c1c;">Rp</td>
+                                <td style="text-align: right; font-weight: 700; color: #b91c1c;">
+                                    - {{ number_format($calcPotongan, 0, ',', '.') }}
+                                </td>
+                            </tr>
+                        @endif
+                        <tr style="border-top: 1px dashed #9ca3af;">
+                            <td style="font-weight: 700; width: 105px;">Total (DPP)</td>
+                            <td style="width: 15px;">Rp</td>
+                            <td style="text-align: right; font-weight: 700;">
+                                {{ number_format($calcDpp, 0, ',', '.') }}
+                            </td>
+                        </tr>
+                    @else
+                        <tr>
+                            <td style="font-weight: 700; width: 85px;">Total</td>
+                            <td style="width: 15px;">Rp</td>
+                            <td style="text-align: right; font-weight: 700;">
+                                {{ number_format($calcDpp, 0, ',', '.') }}
+                            </td>
+                        </tr>
+                    @endif
+                    @if ($hasPpn)
+                        <tr>
+                            <td style="font-weight: 700;">PPN ({{ $fmtPct($ppnPersen) }}%)</td>
+                            <td>Rp</td>
+                            <td style="text-align: right; font-weight: 700;">
+                                {{ number_format($ppn, 0, ',', '.') }}
+                            </td>
+                        </tr>
+                    @endif
+                    @if ($hasPph)
+                        <tr>
+                            <td style="font-weight: 700;">{{ $pphLabel }} ({{ $fmtPct($pphPersen) }}%)</td>
+                            <td>Rp</td>
+                            <td style="text-align: right; font-weight: 700;">
+                                - {{ number_format($pph, 0, ',', '.') }}
+                            </td>
+                        </tr>
+                    @endif
                     <tr style="border-top: 1px solid #000000;">
                         <td style="font-weight: 800; font-size: 9pt;">Grand Total</td>
                         <td style="font-weight: 800; font-size: 9pt;">Rp</td>
@@ -602,8 +720,8 @@
                     <div style="font-weight: 800; font-size: 8.5pt;">PT. MIRASA FOOD INDUSTRY</div>
                     <div>Magelang</div>
                     <div style="margin-top: 4px; font-size: 7.5pt; color: #334155; line-height: 1.35;">
-                        Faktur Pajak a.n. <strong>PT. MIRASA FOOD INDUSTRY</strong> (NPWP 07.635.700.4-152.000)<br>
-                        Pembayaran via BCA <strong>104-9173332</strong> a.n. PT. MIRASA FOOD INDUSTRY
+                        NPWP 07.635.700.4-152.000<br>
+                        BCA <strong>104-9173332</strong> a.n. PT. MIRASA FOOD INDUSTRY
                     </div>
                 </div>
             </td>
@@ -614,18 +732,15 @@
                     Hormat Kami,
                 </div>
 
-                @if ($po->isApproved() || in_array($po->status_cd, ['APPROVED', 'PARTIAL', 'COMPLETED']))
+                @if ($po->isApproved() || in_array($po->status_cd, ['APPROVED', 'OPEN', 'PARTIAL', 'COMPLETED']))
                     @php
-                        // Cari akun approver untuk mengambil spesimen tanda tangan & cap spesifik
-                        $approverUser = null;
-                        if (!empty($po->approved_by)) {
-                            $approverUser = \App\Models\User::where('name', $po->approved_by)->first();
-                        }
-                        if (!$approverUser) {
-                            $approverUser = $po->approver;
-                        }
+                        // Prioritaskan approver yang dipilih pada PO, fallback ke approved_by / creator jika null
+                        $approverUser = $po->approver;
                         if (!$approverUser && !empty($po->approver_id)) {
                             $approverUser = \App\Models\User::find($po->approver_id);
+                        }
+                        if (!$approverUser && !empty($po->approved_by)) {
+                            $approverUser = \App\Models\User::where('name', $po->approved_by)->first();
                         }
                         $sigFilename = $approverUser?->signature_path ?: 'ttd_stempel_1.png';
                         $ttdImgPath = public_path('images/signatures/' . $sigFilename);
@@ -633,18 +748,25 @@
                             $ttdImgPath = public_path('images/signatures/ttd_stempel_1.png');
                         }
                         $ttdBase64 = file_exists($ttdImgPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($ttdImgPath)) : '';
+                        $approverDisplayName = $po->approver?->name ?? $approverUser?->name ?? (!empty($po->approved_by) ? $po->approved_by : null) ?? ($po->creator_name ?: 'Habieb Soleh Yoenanto');
+                        $approvedDatePdf = $po->approved_at ? \Carbon\Carbon::parse($po->approved_at)->locale('id')->translatedFormat('d M Y') : null;
                     @endphp
 
-                    <div style="margin: 2px auto; text-align: center; height: 80px;">
+                    <div style="margin: 2px auto; text-align: center; min-height: 82px;">
                         @if ($ttdBase64)
-                            <img src="{{ $ttdBase64 }}" style="height: 78px; max-width: 145px; object-fit: contain; display: inline-block;">
+                            <img src="{{ $ttdBase64 }}" style="height: 74px; max-width: 145px; object-fit: contain; display: inline-block;">
                         @else
-                            <div style="height: 78px;"></div>
+                            <div style="height: 74px;"></div>
                         @endif
+                        <div style="margin-top: 2px;">
+                            <span style="display: inline-block; border: 1.5px solid #15803d; color: #15803d; background: #f0fdf4; padding: 1px 6px; border-radius: 3px; font-size: 7pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">
+                                APPROVED{{ $approvedDatePdf ? ' • ' . $approvedDatePdf : '' }}
+                            </span>
+                        </div>
                     </div>
 
                     <div style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; margin-top: 2px;">
-                        {{ $po->approved_by ?? $po->approver?->name ?? 'Habieb Soleh Yoenanto' }}
+                        {{ $approverDisplayName }}
                     </div>
                     <div style="font-size: 7.5pt; color: #4b5563; font-style: italic;">
                         PT Mirasa Food Industry

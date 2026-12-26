@@ -10,9 +10,16 @@
 @php
     $sourcePo = $isEdit ? $po : (!empty($duplicatePo) ? $duplicatePo : null);
     $firstDetail = $sourcePo ? $sourcePo->details->first() : null;
+    $firstDetailPajak = $firstDetail?->pajak;
+    $isLegacyPphInDetail = $firstDetailPajak && $firstDetailPajak->sifat_pajak === 'POTONG';
+    $defaultPajakId = $isLegacyPphInDetail ? null : $firstDetail?->pajak_id;
+    $defaultPphId = $sourcePo?->pph_id ?: ($isLegacyPphInDetail ? $firstDetailPajak->pajak_id : null);
     $currentDiskonPersen = old('diskon_persen', $sourcePo ? (float) ($firstDetail?->diskon_persen ?? 0) : 0);
     $currentPotonganNominal = old('potongan_nominal', $sourcePo ? (float) ($sourcePo->potongan_nominal ?? 0) : 0);
-    $currentPajakId = old('pajak_id', $sourcePo ? $firstDetail?->pajak_id : null);
+    $currentPajakId = old('pajak_id', $sourcePo ? $defaultPajakId : null);
+    $currentPphId = old('pph_id', $sourcePo ? $defaultPphId : null);
+    $ppnOptions = isset($ppnList) ? $ppnList : $pajakList->where('sifat_pajak', 'TAMBAH')->values();
+    $pphOptions = isset($pphList) ? $pphList : $pajakList->where('sifat_pajak', 'POTONG')->values();
     $isHeaderInc = (bool) old('is_harga_termasuk_pajak', $sourcePo ? $sourcePo->is_harga_termasuk_pajak : false);
     $initialItemCount = ($sourcePo && $sourcePo->details->count() > 0) ? $sourcePo->details->count() : 1;
 
@@ -888,28 +895,49 @@
 
                 <div class="po-financial-row" style="align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.4rem;">
-                        <span style="color: #64748b; font-weight: 600;">Pajak (PPN / PPh):</span>
+                        <span style="color: #64748b; font-weight: 600;">PPN (Tambah):</span>
                         <select id="global_pajak_id" name="pajak_id" class="form-control"
-                            style="width: 140px; height: 28px; padding: 2px 6px; font-size: 0.775rem; font-weight: 700;"
+                            style="width: 148px; height: 28px; padding: 2px 6px; font-size: 0.775rem; font-weight: 700;"
                             onchange="onHeaderPajakChange(this)">
-                            <option value="" data-tarif="0" data-sifat="TAMBAH">Tanpa Pajak (0%)</option>
-                            @foreach ($pajakList as $pjk)
+                            <option value="" data-tarif="0" data-sifat="TAMBAH">Tanpa PPN (0%)</option>
+                            @foreach ($ppnOptions as $pjk)
                                 @php
-                                    $isPotong = ($pjk->sifat_pajak === 'POTONG');
-                                    $prefix = $isPotong ? 'Potong ' : '+';
                                     $isPjkSelected = $sourcePo
-                                        ? ($currentPajakId == $pjk->pajak_id || (empty($currentPajakId) && $sourcePo->ppn_tipe == 'PPN_11' && (float) $pjk->tarif_persen == 11))
+                                        ? ($currentPajakId == $pjk->pajak_id || (empty($currentPajakId) && !$isLegacyPphInDetail && $sourcePo->ppn_tipe == 'PPN_11' && (float) $pjk->tarif_persen == 11))
                                         : ($currentPajakId == $pjk->pajak_id || (empty($currentPajakId) && $pjk->is_default));
                                 @endphp
                                 <option value="{{ $pjk->pajak_id }}" data-tarif="{{ (float) $pjk->tarif_persen }}"
                                     data-sifat="{{ $pjk->sifat_pajak }}" {{ $isPjkSelected ? 'selected' : '' }}>
-                                    {{ $pjk->pajak_cd }} ({{ $prefix }}{{ (float) $pjk->tarif_persen }}%)
+                                    {{ $pjk->pajak_cd }} (+{{ (float) $pjk->tarif_persen }}%)
                                 </option>
                             @endforeach
                         </select>
                     </div>
                     <span id="sideTotalPpn" style="font-weight: 700; font-family: monospace; color: #0f172a;">
                         {{ $isEdit ? ('Rp ' . number_format((float) $po->ppn_nominal, 0, ',', '.')) : 'Rp 0' }}
+                    </span>
+                </div>
+
+                <div class="po-financial-row" style="align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span style="color: #64748b; font-weight: 600;">PPh (Potong):</span>
+                        <select id="global_pph_id" name="pph_id" class="form-control"
+                            style="width: 148px; height: 28px; padding: 2px 6px; font-size: 0.775rem; font-weight: 700;"
+                            onchange="onHeaderPajakChange(this)">
+                            <option value="" data-tarif="0" data-sifat="POTONG">Tanpa PPh (0%)</option>
+                            @foreach ($pphOptions as $pjk)
+                                @php
+                                    $isPphSelected = ($currentPphId == $pjk->pajak_id);
+                                @endphp
+                                <option value="{{ $pjk->pajak_id }}" data-tarif="{{ (float) $pjk->tarif_persen }}"
+                                    data-sifat="{{ $pjk->sifat_pajak }}" {{ $isPphSelected ? 'selected' : '' }}>
+                                    {{ $pjk->pajak_cd }} (-{{ (float) $pjk->tarif_persen }}%)
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <span id="sideTotalPph" style="font-weight: 700; font-family: monospace; color: #92400e;">
+                        {{ ($isEdit && (float) ($po->pph_nominal ?? 0) > 0) ? ('-Rp ' . number_format((float) $po->pph_nominal, 0, ',', '.')) : 'Rp 0' }}
                     </span>
                 </div>
 

@@ -316,31 +316,42 @@
                         </div>
 
                         <div class="mac-fin-rows">
-                            <div class="mac-fin-row">
-                                <span class="mac-fin-key">Subtotal Bruto</span>
+                            <div id="poDetailSubtotalBrutoRow" class="mac-fin-row" style="display: none;">
+                                <span class="mac-fin-key">Subtotal (Bruto)</span>
                                 <strong id="poDetailSubtotalBruto" class="mac-fin-val tabular-nums">Rp 0</strong>
                             </div>
-                            <div id="poDetailDiskonRow" class="mac-fin-row">
+                            <div id="poDetailDiskonRow" class="mac-fin-row" style="display: none;">
                                 <div>
-                                    <span class="mac-fin-key">Diskon Item</span>
+                                    <span id="poDetailDiskonLabel" class="mac-fin-key">Diskon</span>
                                     <small id="poDetailDiskonPercentNote" class="mac-fin-sub"></small>
                                 </div>
                                 <span id="poDetailDiskon" class="mac-fin-val mac-fin-deduct tabular-nums">Rp 0</span>
                             </div>
-                            <div id="poDetailPotonganRow" class="mac-fin-row">
+                            <div id="poDetailPotonganRow" class="mac-fin-row" style="display: none;">
                                 <span class="mac-fin-key">Potongan Harga</span>
                                 <span id="poDetailPotongan" class="mac-fin-val mac-fin-deduct tabular-nums">Rp 0</span>
                             </div>
                             <div class="mac-fin-row mac-fin-row-highlight">
-                                <span class="mac-fin-key-strong">Dasar Pengenaan Pajak (DPP)</span>
+                                <span id="poDetailDppLabel" class="mac-fin-key-strong">Total (DPP)</span>
                                 <strong id="poDetailDpp" class="mac-fin-val tabular-nums">Rp 0</strong>
                             </div>
-                            <div class="mac-fin-row">
+                            <div id="poDetailPpnRow" class="mac-fin-row">
                                 <div>
-                                    <span id="poDetailTaxRowLabel" class="mac-fin-key">Pajak (PPN / PPh)</span>
-                                    <small id="poDetailTaxSubNote" class="mac-fin-sub"></small>
+                                    <span id="poDetailPpnLabel" class="mac-fin-key">PPN</span>
+                                    <small id="poDetailPpnSubNote" class="mac-fin-sub"></small>
                                 </div>
                                 <span id="poDetailPpn" class="mac-fin-val tabular-nums">Rp 0</span>
+                            </div>
+                            <div id="poDetailPphRow" class="mac-fin-row" style="display: none;">
+                                <div>
+                                    <span id="poDetailPphLabel" class="mac-fin-key">PPh</span>
+                                    <small id="poDetailPphSubNote" class="mac-fin-sub"></small>
+                                </div>
+                                <span id="poDetailPph" class="mac-fin-val mac-fin-deduct tabular-nums">- Rp 0</span>
+                            </div>
+                            <div id="poDetailNoTaxRow" class="mac-fin-row" style="display: none;">
+                                <span class="mac-fin-key">Pajak</span>
+                                <span class="mac-fin-val tabular-nums">Rp 0</span>
                             </div>
 
                             <div class="mac-fin-total-box">

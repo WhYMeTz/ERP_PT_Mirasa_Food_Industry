@@ -8,11 +8,13 @@
     $hari = $tgl->translatedFormat('l');
     $tglLengkap = $tgl->translatedFormat('d F Y');
     
-    // Nomor Surat: No. XX/MFI/MM/YYYY
-    $noUrut = str_pad($qc->qc_id, 2, '0', STR_PAD_LEFT);
-    $bulanStr = $tgl->format('m');
-    $tahunStr = $tgl->format('Y');
-    $nomorSuratDefault = "{$noUrut}/MFI/{$bulanStr}/{$tahunStr}";
+    // Nomor Surat: turunan dari qc_no ({seq}/BA-QC/{ENT}/{mm}/{yy})
+    $qcNo = trim((string) ($qc->qc_no ?? ''));
+    if ($qcNo !== '' && str_contains($qcNo, '/QC/')) {
+        $nomorSuratDefault = str_replace('/QC/', '/BA-QC/', $qcNo);
+    } else {
+        $nomorSuratDefault = str_pad($qc->qc_id, 3, '0', STR_PAD_LEFT) . "/BA-QC/MFI/{$tgl->format('m')}/{$tgl->format('y')}";
+    }
 
     // Deteksi Komoditas & Nama Barang
     $kat = strtoupper(trim($qc->kategori_barang ?? 'SINGKONG'));

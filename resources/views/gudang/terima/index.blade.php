@@ -128,17 +128,22 @@
                     </a>
                 </div>
 
-                <div class="terima-total-badge">
-                    Total: <strong id="terimaTotalBadgeCount">{{ number_format($viewType === 'antrean' ? ($pendingReceiveCount ?? 0) : ($dataList?->total() ?? 0), 0, ',', '.') }}</strong>
-                    <span id="terimaTotalBadgeUnit">
-                        @if ($viewType === 'antrean')
-                            antrean
-                        @elseif ($viewType === 'item')
-                            baris item
-                        @else
-                            dokumen
-                        @endif
+                <div class="terima-view-controls">
+                    <span id="terimaLiveLoadingText" class="terima-live-loading is-hidden" role="status" aria-live="polite">
+                        Memuat data...
                     </span>
+                    <div class="terima-total-badge">
+                        Total: <strong id="terimaTotalBadgeCount">{{ number_format($viewType === 'antrean' ? ($pendingReceiveCount ?? 0) : ($dataList?->total() ?? 0), 0, ',', '.') }}</strong>
+                        <span id="terimaTotalBadgeUnit">
+                            @if ($viewType === 'antrean')
+                                antrean
+                            @elseif ($viewType === 'item')
+                                baris item
+                            @else
+                                dokumen
+                            @endif
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -146,20 +151,26 @@
             <form action="{{ route('gudang.terima.index') }}"
                   method="GET"
                   id="terimaFilterForm"
-                  class="terima-filter-form"
-                  style="{{ $viewType === 'antrean' ? 'display: none;' : '' }}">
-                <input type="hidden" name="view" value="{{ $viewType }}">
-                <input type="hidden" name="per_page" value="{{ $perPage ?? 20 }}">
-                
+                  class="terima-filter-form {{ $viewType === 'antrean' ? 'is-hidden' : '' }}">
+                <input type="hidden" id="terimaFilterView" name="view" value="{{ $viewType }}">
+                <input type="hidden" id="terimaFilterPerPage" name="per_page" value="{{ $perPage ?? 20 }}">
+
                 <div class="terima-search-wrapper">
-                    <span class="terima-search-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <span class="terima-search-icon" aria-hidden="true">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </span>
-                    <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari No GRN, SJ, supplier, batch, atau bahan..." class="terima-search-input">
+                    <input type="text"
+                           id="terimaSearchInput"
+                           name="search"
+                           value="{{ $search ?? '' }}"
+                           placeholder="Cari No GRN, SJ, supplier, batch, atau bahan..."
+                           autocomplete="off"
+                           class="terima-search-input">
                 </div>
 
                 <div class="terima-date-range-group">
                     <input type="date"
+                           id="terimaFilterTglDari"
                            name="tgl_dari"
                            value="{{ $filters['tgl_dari'] ?? '' }}"
                            title="Tanggal Terima Dari"
@@ -167,6 +178,7 @@
                            class="terima-date-input">
                     <span class="terima-date-sep">s/d</span>
                     <input type="date"
+                           id="terimaFilterTglSampai"
                            name="tgl_sampai"
                            value="{{ $filters['tgl_sampai'] ?? '' }}"
                            title="Tanggal Terima Sampai"
@@ -174,7 +186,7 @@
                            class="terima-date-input">
                 </div>
 
-                <select name="supplier_id" class="terima-select-control">
+                <select id="terimaFilterSupplier" name="supplier_id" class="terima-select-control terima-select-supplier" aria-label="Filter Supplier">
                     <option value="">Semua Supplier</option>
                     @foreach (($suppliers ?? collect()) as $sup)
                         <option value="{{ $sup->supplier_id }}" {{ ($filters['supplier_id'] ?? '') == $sup->supplier_id ? 'selected' : '' }}>
@@ -183,7 +195,7 @@
                     @endforeach
                 </select>
 
-                <select name="gudang_id" class="terima-select-control">
+                <select id="terimaFilterGudang" name="gudang_id" class="terima-select-control terima-select-gudang" aria-label="Filter Gudang">
                     <option value="">Semua Gudang</option>
                     @foreach ($gudangList as $gdg)
                         <option value="{{ $gdg->gudang_id }}" {{ ($gudangId == $gdg->gudang_id) ? 'selected' : '' }}>
@@ -192,15 +204,15 @@
                     @endforeach
                 </select>
 
-                <select name="sumber" class="terima-select-control">
+                <select id="terimaFilterSumber" name="sumber" class="terima-select-control terima-select-sumber" aria-label="Filter Sumber">
                     <option value="">Semua Sumber</option>
                     <option value="po" {{ ($filters['sumber'] ?? '') === 'po' ? 'selected' : '' }}>Via PO</option>
                     <option value="non_po" {{ ($filters['sumber'] ?? '') === 'non_po' ? 'selected' : '' }}>Non-PO</option>
                 </select>
 
                 <label class="filter-reject-label" title="Tampilkan hanya penerimaan dengan barang reject">
-                    <input type="checkbox" name="has_reject" value="1" {{ !empty($hasReject) ? 'checked' : '' }}>
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    <input type="checkbox" id="terimaFilterHasReject" name="has_reject" value="1" {{ !empty($hasReject) ? 'checked' : '' }}>
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                     <span>Ada Reject</span>
                 </label>
 
@@ -209,12 +221,17 @@
                 @endphp
                 <a href="{{ route('gudang.terima.index', ['view' => $viewType, 'per_page' => $perPage ?? 20]) }}"
                    id="terimaResetFilterBtn"
-                   class="btn-terima-reset"
-                   style="{{ $hasActiveTerimaFilter ? '' : 'display: none;' }}">Reset</a>
+                   class="btn-terima-reset {{ $hasActiveTerimaFilter ? '' : 'is-hidden' }}"
+                   title="Hapus Semua Filter">Reset</a>
             </form>
         </div>
 
-        <div id="terimaTableWrapper" data-sig="{{ $initialSig ?? '' }}">
+        <div id="terimaLiveFilterError" class="terima-live-error is-hidden" role="alert">
+            <span id="terimaLiveFilterErrorText">Gagal memuat daftar Penerimaan Barang. Periksa koneksi jaringan lalu coba lagi.</span>
+            <button type="button" id="terimaLiveFilterRetry" class="btn-terima-retry">Coba Lagi</button>
+        </div>
+
+        <div id="terimaTableWrapper" class="terima-table-region" data-sig="{{ $initialSig ?? '' }}">
             @if ($viewType === 'antrean')
                 @include('gudang.terima.partials.queue-content')
             @else

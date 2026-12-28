@@ -541,9 +541,6 @@ function renderPoHaccpSheet(po) {
             elStampArea.innerHTML = `
                 <div style="display: inline-flex; flex-direction: column; align-items: center; justify-content: center;">
                     <img src="${sigUrl}" alt="Tanda Tangan &amp; Cap Resmi" style="height: 74px; max-width: 150px; object-fit: contain; display: block; margin: 0 auto;" onerror="this.onerror=null;this.src='/images/signatures/ttd_stempel_1.png';">
-                    <div style="margin-top: 2px; display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid #15803d; color: #15803d; background: #f0fdf4; padding: 1px 7px; border-radius: 3px; font-size: 7pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">
-                        <span>APPROVED</span>${approvedDateText ? `<span style="font-weight: 600; letter-spacing: 0;">&bull; ${approvedDateText}</span>` : ''}
-                    </div>
                 </div>
             `;
         } else {

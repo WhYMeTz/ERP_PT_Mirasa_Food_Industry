@@ -176,10 +176,10 @@
                 <span>Cetak Surat Jalan Retur</span>
             </button>
 
-            <a href="{{ route('gudang.retur.berita_acara', $retur->retur_id) }}" class="btn-pill-outline">
+            <button type="button" onclick="openReturBeritaAcaraModal({{ $retur->retur_id }}, @json($retur->retur_no))" class="btn-pill-outline">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Cetak Berita Acara Retur</span>
-            </a>
+            </button>
 
             @if ($canEdit)
                 <a href="{{ route('gudang.retur.edit', $retur->retur_id) }}" class="btn-pill-outline">
@@ -903,10 +903,10 @@
                             </button>
                         @endif
 
-                        <a href="{{ route('gudang.retur.berita_acara', $retur->retur_id) }}" class="btn-pill-outline btn-full-width">
+                        <button type="button" onclick="openReturBeritaAcaraModal({{ $retur->retur_id }}, @json($retur->retur_no))" class="btn-pill-outline btn-full-width">
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             <span>Cetak Berita Acara Retur</span>
-                        </a>
+                        </button>
 
                         @if ($canEdit)
                             <a href="{{ route('gudang.retur.edit', $retur->retur_id) }}" class="btn-pill-outline btn-full-width">
@@ -948,6 +948,7 @@
 @include('gudang.retur.partials.modal-void-retur')
 @include('gudang.retur.partials.modal-settle-refund')
 @include('gudang.retur.partials.modal-delete-lampiran')
+@include('gudang.retur.partials.modal-preview-berita-acara')
 @endsection
 
 @push('scripts')

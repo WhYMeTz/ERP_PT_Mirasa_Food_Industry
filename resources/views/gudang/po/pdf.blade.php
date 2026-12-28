@@ -758,14 +758,9 @@
                         @else
                             <div style="height: 74px;"></div>
                         @endif
-                        <div style="margin-top: 2px;">
-                            <span style="display: inline-block; border: 1.5px solid #15803d; color: #15803d; background: #f0fdf4; padding: 1px 6px; border-radius: 3px; font-size: 7pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">
-                                APPROVED{{ $approvedDatePdf ? ' • ' . $approvedDatePdf : '' }}
-                            </span>
-                        </div>
                     </div>
 
-                    <div style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; margin-top: 2px;">
+                    <div style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; color: #000000; margin-top: 2px;">
                         {{ $approverDisplayName }}
                     </div>
                     <div style="font-size: 7.5pt; color: #4b5563; font-style: italic;">
@@ -773,7 +768,7 @@
                     </div>
                 @else
                     <div style="height: 80px;"></div>
-                    <div style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; color: #64748b;">
+                    <div style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; color: #000000;">
                         {{ $po->approver?->name ?? '.......................................' }}
                     </div>
                     <div style="font-size: 7.5pt; color: #64748b;">

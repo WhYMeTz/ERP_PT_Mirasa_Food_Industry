@@ -169,26 +169,38 @@
                         <span>Ditolak</span>
                         <span class="badge-count" data-po-tab-count="rejected">{{ $statusCounts['rejected'] ?? 0 }}</span>
                     </a>
+                <div class="po-view-controls">
+                    <span id="poLiveLoadingText" class="po-live-loading is-hidden" role="status" aria-live="polite">
+                        Memuat data...
+                    </span>
+                    <div class="po-total-badge">
+                        Total PO: <strong id="poTotalBadgeCount">{{ number_format($poList->total(), 0, ',', '.') }}</strong> dokumen
+                    </div>
                 </div>
             </div>
 
             {{-- Filter Form Row --}}
-            <form action="{{ route('gudang.po.index') }}" method="GET" class="po-filter-form">
+            <form id="formPoFilter" action="{{ route('gudang.po.index') }}" method="GET" class="po-filter-form">
+                <input type="hidden" id="poFilterPerPage" name="per_page" value="{{ $perPage ?? request('per_page', 15) }}">
+
                 <div class="po-search-wrapper">
-                    <span class="po-search-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <span class="po-search-icon" aria-hidden="true">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
                     </span>
                     <input type="text"
+                           id="poSearchInput"
                            name="search"
                            value="{{ $search ?? '' }}"
                            placeholder="Cari No. PO, Supplier, atau Nama Barang..."
+                           autocomplete="off"
                            class="po-search-input">
                 </div>
 
                 <div class="po-date-range-group">
                     <input type="date"
+                           id="poFilterTglDari"
                            name="tgl_dari"
                            value="{{ $filters['tgl_dari'] ?? '' }}"
                            title="Tanggal PO Dari"
@@ -196,6 +208,7 @@
                            class="po-date-input">
                     <span class="po-date-sep">s/d</span>
                     <input type="date"
+                           id="poFilterTglSampai"
                            name="tgl_sampai"
                            value="{{ $filters['tgl_sampai'] ?? '' }}"
                            title="Tanggal PO Sampai"
@@ -203,7 +216,7 @@
                            class="po-date-input">
                 </div>
 
-                <select name="supplier_id" class="po-select-control">
+                <select id="poFilterSupplier" name="supplier_id" class="po-select-control po-select-supplier" aria-label="Filter Supplier">
                     <option value="">Semua Supplier</option>
                     @foreach(($suppliers ?? collect()) as $sup)
                         <option value="{{ $sup->supplier_id }}" {{ ($filters['supplier_id'] ?? '') == $sup->supplier_id ? 'selected' : '' }}>
@@ -213,7 +226,7 @@
                 </select>
 
                 @if(isset($gudangs) && $gudangs->count() > 1)
-                    <select name="gudang_id" class="po-select-control">
+                    <select id="poFilterGudang" name="gudang_id" class="po-select-control po-select-gudang" aria-label="Filter Gudang">
                         <option value="">Semua Gudang</option>
                         @foreach($gudangs as $gdg)
                             <option value="{{ $gdg->gudang_id }}" {{ ($filters['gudang_id'] ?? '') == $gdg->gudang_id ? 'selected' : '' }}>
@@ -223,8 +236,8 @@
                     </select>
                 @endif
 
-                <select name="status" class="po-select-control">
-                    <option value="">-- Status Spesifik --</option>
+                <select id="poFilterStatus" name="status" class="po-select-control po-select-status" aria-label="Filter Status">
+                    <option value="">Semua Status</option>
                     <option value="PENDING_APPROVAL" {{ ($currentStatus == 'PENDING_APPROVAL') ? 'selected' : '' }}>Menunggu Approval</option>
                     <option value="REVISION" {{ ($currentStatus == 'REVISION') ? 'selected' : '' }}>Perlu Revisi Atasan</option>
                     <option value="APPROVED" {{ ($currentStatus == 'APPROVED') ? 'selected' : '' }}>Disetujui (Approved)</option>
@@ -242,16 +255,17 @@
                 @endphp
                 <a href="{{ route('gudang.po.index') }}"
                    id="poResetFilterBtn"
-                   class="btn-po-reset"
-                   style="{{ $hasActivePoFilter ? '' : 'display: none;' }}">Reset</a>
-
-                <div class="po-total-badge">
-                    Total PO: <strong id="poTotalBadgeCount">{{ $poList->total() }}</strong> dokumen
-                </div>
+                   class="btn-po-reset {{ $hasActivePoFilter ? '' : 'is-hidden' }}"
+                   title="Hapus Semua Filter">Reset</a>
             </form>
         </div>
 
-    <div id="poTableWrapper" data-sig="{{ $initialSig ?? '' }}">
+        <div id="poLiveFilterError" class="po-live-error is-hidden" role="alert">
+            <span id="poLiveFilterErrorText">Gagal memuat daftar Purchase Order. Periksa koneksi jaringan lalu coba lagi.</span>
+            <button type="button" id="poLiveFilterRetry" class="btn-po-retry">Coba Lagi</button>
+        </div>
+
+    <div id="poTableWrapper" class="po-table-region" data-sig="{{ $initialSig ?? '' }}">
         @include('gudang.po.partials.table-content')
     </div>
 </div>

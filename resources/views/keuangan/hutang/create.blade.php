@@ -62,8 +62,6 @@
 @section('content')
 {{-- 1. BREADCRUMB --}}
 <nav class="erp-breadcrumb" aria-label="Breadcrumb">
-    <a href="{{ route('keuangan.hutang.index') }}">Keuangan</a>
-    <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
     <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
     <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
     <span class="erp-breadcrumb-current">{{ $isEdit ? 'Edit' : 'Baru' }}</span>
@@ -83,17 +81,6 @@
             <h1 class="erp-page-title">{{ $isEdit ? 'Edit Faktur Pembelian' : 'Input Faktur Pembelian' }}</h1>
             <span class="erp-pill-badge">Hutang Usaha</span>
             <span class="erp-pill-badge erp-pill-code" title="Nomor Faktur Pembelian">{{ $isEdit ? $hutang->hutang_no : ($previewHutangNo ?? 'FP-NEW') }}</span>
-            @if (!$isEdit)
-                <div id="hutangDraftBadge" class="ws-draft-badge is-hidden" title="Perubahan formulir otomatis disimpan ke browser">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-                    </svg>
-                    <span id="hutangDraftBadgeText">Draft Tersimpan</span>
-                    <button type="button" class="ws-draft-discard-inline" onclick="discardHutangDraft()">
-                        Buang
-                    </button>
-                </div>
-            @endif
         </div>
     </div>
 
@@ -136,9 +123,9 @@
         @method('PUT')
     @endif
 
-    {{-- 2. CARD 1: INFORMASI DOKUMEN (PADAT 2 BARIS, GRID 4 KOLOM) --}}
+    {{-- 2. CARD 1: INFORMASI DOKUMEN (PADAT & SIMPEL SEPERTI TAGIHAN GAS) --}}
     <div class="ws-card">
-        <div class="ws-doc-grid-4">
+        <div class="ws-doc-grid-3">
             {{-- BARIS 1 --}}
             <div>
                 <label class="po-field-label">
@@ -197,37 +184,36 @@
             </div>
 
             <div>
-                <label for="topHariInput" class="po-field-label">
-                    TOP (Hari) <span class="ws-req">*</span>
-                </label>
-                <div class="ws-input-unit-wrap">
-                    <input type="number"
-                           id="topHariInput"
-                           name="top_hari"
-                           value="{{ $initTopHari }}"
-                           min="0"
-                           max="365"
-                           class="po-field-input ws-input-top"
-                           required>
-                    <span class="ws-input-unit">hr</span>
-                </div>
-            </div>
-
-            <div>
                 <label for="tglJatuhTempoInput" class="po-field-label">
-                    Jatuh Tempo <span class="ws-req">*</span>
+                    TOP (Hari) &amp; Jatuh Tempo <span class="ws-req">*</span>
                 </label>
-                <input type="date"
-                       id="tglJatuhTempoInput"
-                       name="tgl_jatuh_tempo"
-                       value="{{ $initTglTempo }}"
-                       class="po-field-input"
-                       required>
+                <div class="ws-top-due-split">
+                    <div class="ws-input-unit-wrap">
+                        <input type="number"
+                               id="topHariInput"
+                               name="top_hari"
+                               value="{{ $initTopHari }}"
+                               min="0"
+                               max="365"
+                               class="po-field-input ws-input-top"
+                               title="Tempo (Hari)"
+                               required>
+                        <span class="ws-input-unit">hr</span>
+                    </div>
+                    <input type="date"
+                           id="tglJatuhTempoInput"
+                           name="tgl_jatuh_tempo"
+                           value="{{ $initTglTempo }}"
+                           class="po-field-input"
+                           required>
+                </div>
                 <small id="jatuhTempoHelpText" class="ws-field-hint">
                     Tgl Tagihan + <span id="helpTextTopHari">{{ $initTopHari }}</span> Hari (TOP)
                 </small>
             </div>
+        </div>
 
+        <div class="ws-doc-grid-4" style="margin-top: 0.85rem;">
             {{-- BARIS 2 --}}
             <div>
                 <label for="noFakturSupplierInput" class="po-field-label">
@@ -381,7 +367,7 @@
                        name="is_harga_termasuk_pajak"
                        value="1"
                        class="ws-checkbox"
-                       {{ old('is_harga_termasuk_pajak') ? 'checked' : '' }}
+                       {{ old('is_harga_termasuk_pajak', $isEdit ? ($hutang->is_harga_termasuk_pajak ?? false) : false) ? 'checked' : '' }}
                        onchange="onHeaderTaxInclusiveToggle(this)">
                 <span id="labelHeaderTaxInc">Harga Termasuk Pajak</span>
                 <span class="ws-tax-mode-badge" id="badgeTaxMode">Net</span>
@@ -765,7 +751,9 @@
         pajakList: @json($pajakList),
         initialReturs: @json($uncreditedReturs ?? []),
         preselectedTerimaIds: @json($preselectedTerimaIds ?? []),
-        preselectedReturIds: @json($preselectedReturIds ?? [])
+        preselectedReturIds: @json($preselectedReturIds ?? []),
+        savedHeaderIncludePpn: {{ ($isEdit && ($savedHeaderIncludePpn ?? ($hutang->is_harga_termasuk_pajak ?? false))) ? 'true' : 'false' }},
+        savedInvoiceItems: @json($savedInvoiceItems ?? [])
     };
 </script>
 <script src="{{ asset('js/keuangan/hutang/hutang-create.js') }}?v={{ filemtime(public_path('js/keuangan/hutang/hutang-create.js')) }}"></script>

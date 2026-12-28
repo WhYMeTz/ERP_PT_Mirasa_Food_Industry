@@ -588,7 +588,13 @@
     }
 
     if (inputTglTagihan) {
-        inputTglTagihan.addEventListener('change', updateDueDateFromTop);
+        inputTglTagihan.addEventListener('change', function () {
+            updateDueDateFromTop();
+            if (!config.isEditMode) {
+                if (inputKursJisdor) delete inputKursJisdor.dataset.manualEdited;
+                window.syncJisdorRate({ silent: true });
+            }
+        });
     }
     if (inputTopHari) {
         inputTopHari.addEventListener('input', updateDueDateFromTop);
@@ -952,9 +958,13 @@
     }
 
     // 5b. Sync Kurs JISDOR BI
-    window.syncJisdorRate = async function () {
+    window.syncJisdorRate = async function (options) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const isSilent = Boolean(opts.silent);
+        const skipDraftSave = Boolean(opts.skipDraftSave);
+
         if (!config.jisdorUrl) {
-            notify('Endpoint kurs JISDOR belum dikonfigurasi.', 'warning');
+            if (!isSilent) notify('Endpoint kurs JISDOR belum dikonfigurasi.', 'warning');
             return;
         }
 
@@ -994,14 +1004,20 @@
                     || (refDate ? `Kurs JISDOR acuan ${refDate}: Rp ${Math.round(kursVal).toLocaleString('id-ID')}` : '');
             }
 
-            if (data.success === false) {
-                notify(data.message || 'Menggunakan kurs fallback JISDOR.', 'warning');
-            } else {
-                notify(`Kurs JISDOR diperbarui: Rp ${Math.round(kursVal).toLocaleString('id-ID')}`, 'success');
+            if (!isSilent) {
+                if (data.success === false) {
+                    notify(data.message || 'Menggunakan kurs fallback JISDOR.', 'warning');
+                } else {
+                    notify(`Kurs JISDOR diperbarui: Rp ${Math.round(kursVal).toLocaleString('id-ID')}`, 'success');
+                }
             }
-            scheduleSaveGasDraft();
+            if (!skipDraftSave) {
+                scheduleSaveGasDraft();
+            }
         } catch (err) {
-            notify(err.message || 'Gagal sinkronisasi kurs JISDOR.', 'error');
+            if (!isSilent) {
+                notify(err.message || 'Gagal sinkronisasi kurs JISDOR.', 'error');
+            }
         } finally {
             if (btnSyncJisdor) {
                 btnSyncJisdor.disabled = false;
@@ -1605,6 +1621,11 @@
         }
 
         calculateTotals();
+
+        // Auto-sync kurs JISDOR terbaru saat buka form baru atau ganti tanggal tanpa perlu klik Sync
+        if (!config.isEditMode && !config.hasOldServerInput && !restored) {
+            window.syncJisdorRate({ silent: true, skipDraftSave: true });
+        }
 
         if (formTagihanGas) {
             formTagihanGas.addEventListener('input', function (e) {

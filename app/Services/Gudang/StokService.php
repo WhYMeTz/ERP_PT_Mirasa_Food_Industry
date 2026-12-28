@@ -576,9 +576,75 @@ class StokService
             $query->whereDate('transaksi_tgl', '<=', $endDate);
         }
 
-        return $query->orderBy('transaksi_tgl', 'desc')
-            ->orderBy('ledger_id', 'desc')
+        $ledgers = $query->orderBy('transaksi_tgl', 'asc')
+            ->orderBy('ledger_id', 'asc')
             ->get();
+
+        if ($ledgers->isEmpty()) {
+            return $ledgers;
+        }
+
+        // Preload harga satuan batch per gudang & nomor batch untuk barang ini
+        $batchPrices = DatStokBatch::where('barang_id', $barangId)
+            ->where('deleted_st', false)
+            ->get(['gudang_id', 'batch_no', 'harga_satuan'])
+            ->keyBy(fn($b) => $b->gudang_id . '|' . (string) $b->batch_no);
+
+        $fallbackHarga = (float) ($ledgers->first()?->barang?->harga_beli_standar ?? 0);
+
+        $saldoQty = 0.0;
+        $saldoTotal = 0.0;
+        $saldoHarga = 0.0;
+
+        foreach ($ledgers as $row) {
+            $batchKey = $row->gudang_id . '|' . (string) $row->batch_no;
+            $batchHarga = (float) ($batchPrices->get($batchKey)?->harga_satuan ?? 0);
+            if ($batchHarga <= 0) {
+                $batchHarga = $fallbackHarga;
+            }
+
+            $rawQty = (float) ($row->qty ?? 0);
+            $isOut = strtoupper((string) $row->tipe_transaksi_cd) === 'OUT' || $rawQty < 0;
+            $absQty = abs($rawQty);
+
+            if (!$isOut) {
+                $masukQty = $absQty;
+                $masukHarga = $batchHarga;
+                $masukTotal = round($masukQty * $masukHarga, 2);
+
+                $saldoQty += $masukQty;
+                $saldoTotal += $masukTotal;
+                $saldoHarga = $saldoQty > 0 ? ($saldoTotal / $saldoQty) : $masukHarga;
+
+                $keluarQty = 0.0;
+                $keluarHarga = 0.0;
+                $keluarTotal = 0.0;
+            } else {
+                $masukQty = 0.0;
+                $masukHarga = 0.0;
+                $masukTotal = 0.0;
+
+                $keluarQty = $absQty;
+                $keluarHarga = $saldoHarga > 0 ? $saldoHarga : $batchHarga;
+                $keluarTotal = round($keluarQty * $keluarHarga, 2);
+
+                $saldoQty = max(0.0, $saldoQty - $keluarQty);
+                $saldoTotal = max(0.0, $saldoTotal - $keluarTotal);
+                $saldoHarga = $saldoQty > 0 ? ($saldoTotal / $saldoQty) : 0.0;
+            }
+
+            $row->setAttribute('masuk_qty', $masukQty);
+            $row->setAttribute('masuk_harga', $masukHarga);
+            $row->setAttribute('masuk_total', $masukTotal);
+            $row->setAttribute('keluar_qty', $keluarQty);
+            $row->setAttribute('keluar_harga', $keluarHarga);
+            $row->setAttribute('keluar_total', $keluarTotal);
+            $row->setAttribute('saldo_qty', $saldoQty);
+            $row->setAttribute('saldo_harga', $saldoHarga);
+            $row->setAttribute('saldo_total', $saldoTotal);
+        }
+
+        return $ledgers;
     }
 
     /**

@@ -28,7 +28,7 @@ class VerifikasiJurnalController extends Controller
      * Tampilkan antrean verifikasi jurnal untuk Faktur Pembelian (DRAFT) dan tab Faktur Penjualan.
      * Transaksi BKK Operasional dan BKM Kasir menerbitkan jurnal secara otomatis saat disimpan.
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $requestedTab = strtolower(trim((string) $request->input('tab', 'pembelian')));
         // Tetap dukung parameter lama ?tab=faktur agar tautan/bookmark sebelumnya tidak rusak.
@@ -143,6 +143,28 @@ class VerifikasiJurnalController extends Controller
                 ->orderBy('faktur_id', 'asc')
                 ->paginate($perPage, ['*'], 'page_penjualan')
                 ->withQueryString();
+        }
+
+        if ($request->boolean('ajax_refresh') || $request->ajax()) {
+            $isPenjualanTab = $activeTab === 'penjualan';
+            $activePaginator = $isPenjualanTab ? $fakturPenjualanList : $fakturList;
+            $hasActiveFilters = !empty($filters['search'])
+                || !empty($filters['start_date'])
+                || !empty($filters['end_date']);
+
+            $html = view('keuangan.verifikasi_jurnal.partials.table-content', compact(
+                'activeTab',
+                'fakturList',
+                'fakturPenjualanList',
+                'perPage',
+                'filters'
+            ))->render();
+
+            return response()->json([
+                'html'       => $html,
+                'total'      => (int) $activePaginator->total(),
+                'has_filter' => $hasActiveFilters,
+            ]);
         }
 
         $allCoas = MstCoa::where('deleted_st', false)

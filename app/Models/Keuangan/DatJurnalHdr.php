@@ -44,7 +44,8 @@ class DatJurnalHdr extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(DatJurnalDtl::class, 'jurnal_id', 'jurnal_id');
+        return $this->hasMany(DatJurnalDtl::class, 'jurnal_id', 'jurnal_id')
+            ->orderBy('jurnaldtl_id', 'asc');
     }
 
     public function scopeActive(Builder $query): Builder

@@ -2,117 +2,427 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Kartu Stok Mutasi Barang - PT Mirasa Food Industry</title>
+    <title>Kartu Stock (MFI/QMS/F 8.1.0.6) - PT Mirasa Food Industry</title>
     <style>
-        @page { size: a4 landscape; margin: 10mm 10mm 12mm 10mm; }
-        * { box-sizing: border-box; }
-        body { font-family: 'Helvetica', 'Arial', sans-serif; font-size: 7.5pt; color: #0f172a; line-height: 1.3; margin: 0; padding: 0; }
-        .kop-table { width: 100%; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 8px; }
-        .kop-logo { width: 48px; vertical-align: middle; }
-        .kop-text { padding-left: 10px; vertical-align: middle; }
-        .kop-company { font-size: 13pt; font-weight: bold; color: #0f172a; }
-        .kop-sub { font-size: 7pt; color: #64748b; }
-        .kop-title-box { text-align: right; vertical-align: middle; }
-        .doc-title { font-size: 10.5pt; font-weight: bold; color: #0f172a; text-transform: uppercase; }
-        .doc-sub { font-size: 7.5pt; color: #64748b; }
-        .meta-table { width: 100%; margin-bottom: 8px; border-collapse: collapse; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 7.5pt; }
-        .meta-table td { padding: 4px 8px; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
-        .data-table th { background: #0f172a; color: #ffffff; padding: 5px 6px; text-align: left; border: 1px solid #0f172a; font-weight: bold; }
-        .data-table td { padding: 4px 6px; border: 1px solid #cbd5e1; vertical-align: middle; }
-        .data-table tr:nth-child(even) td { background: #f8fafc; }
-        .text-right { text-align: right; }
+        @page {
+            size: a4 landscape;
+            margin: 10mm 10mm 12mm 10mm;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 7.5pt;
+            color: #0f172a;
+            line-height: 1.3;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Kop Formulir Resmi QMS */
+        .qms-header {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            table-layout: fixed;
+        }
+        .qms-header td {
+            border: 1px solid #0f172a;
+            vertical-align: middle;
+            padding: 4px 6px;
+        }
+        .qms-logo-cell {
+            width: 18%;
+            text-align: center;
+        }
+        .qms-logo-img {
+            height: 36px;
+            width: auto;
+            display: block;
+            margin: 0 auto 2px auto;
+        }
+        .qms-slogan {
+            font-size: 6pt;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+            color: #0f172a;
+        }
+        .qms-title-cell {
+            width: 54%;
+            text-align: center;
+            padding: 0 !important;
+        }
+        .qms-title-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .qms-title-table td {
+            border: none;
+            border-bottom: 1px solid #0f172a;
+            text-align: center;
+            padding: 3px 6px;
+        }
+        .qms-title-table tr:last-child td {
+            border-bottom: none;
+        }
+        .qms-company {
+            font-size: 10pt;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+        }
+        .qms-form-label {
+            font-size: 8.5pt;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .qms-doc-name {
+            font-size: 10.5pt;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .qms-meta-cell {
+            width: 28%;
+            padding: 0 !important;
+        }
+        .qms-meta-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7pt;
+        }
+        .qms-meta-table td {
+            border: none;
+            border-bottom: 1px solid #0f172a;
+            padding: 2px 6px;
+        }
+        .qms-meta-table tr:last-child td {
+            border-bottom: none;
+        }
+        .qms-meta-label {
+            width: 36%;
+            font-weight: bold;
+        }
+        .qms-meta-sep {
+            width: 6%;
+            text-align: center;
+        }
+
+        /* Blok Info Barang (3 Kolom) */
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 8px;
+            font-size: 7.5pt;
+            table-layout: fixed;
+        }
+        .info-table td {
+            vertical-align: top;
+            padding: 1px 2px;
+        }
+        .info-left {
+            width: 38%;
+        }
+        .info-center {
+            width: 28%;
+            text-align: center;
+            vertical-align: middle !important;
+        }
+        .info-right {
+            width: 34%;
+            text-align: right;
+        }
+        .info-inner {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .info-inner td {
+            padding: 1.5px 2px;
+        }
+        .info-lbl {
+            width: 90px;
+            font-weight: bold;
+        }
+        .info-sep {
+            width: 10px;
+            text-align: center;
+        }
+        .stock-card-title {
+            font-size: 11pt;
+            font-weight: bold;
+            letter-spacing: 0.8px;
+            text-decoration: underline;
+        }
+
+        /* Tabel Mutasi 2-Tingkat */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7pt;
+            table-layout: fixed;
+        }
+        .data-table thead {
+            display: table-header-group;
+        }
+        .data-table tr {
+            page-break-inside: avoid;
+        }
+        .data-table th {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            border: 1px solid #0f172a;
+            padding: 4px 4px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .data-table td {
+            border: 1px solid #334155;
+            padding: 3.5px 4px;
+            vertical-align: middle;
+        }
         .text-center { text-align: center; }
-        .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 6.5pt; font-weight: bold; }
-        .badge-in { background: #dcfce7; color: #166534; }
-        .badge-out { background: #fef2f2; color: #991b1b; }
-        .total-row td { background: #e2e8f0 !important; font-weight: bold; border-top: 2px solid #94a3b8; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .total-row td {
+            background-color: #e2e8f0;
+            font-weight: bold;
+            border-top: 1.5px solid #0f172a;
+            border-bottom: 1.5px solid #0f172a;
+            padding: 4.5px 4px;
+        }
+        .footer-print {
+            margin-top: 6px;
+            font-size: 6.5pt;
+            color: #64748b;
+            text-align: right;
+        }
     </style>
 </head>
 <body>
-    <table class="kop-table">
+    @php
+        $logoSrc = $logoBase64 ?? null;
+        if (empty($logoSrc)) {
+            $logoFile = public_path('images/logo.png');
+            if (file_exists($logoFile)) {
+                $logoSrc = 'data:image/png;base64,' . base64_encode(file_get_contents($logoFile));
+            }
+        }
+
+        if (!empty($startDate) && !empty($endDate)) {
+            $sCarbon = \Carbon\Carbon::parse($startDate);
+            $eCarbon = \Carbon\Carbon::parse($endDate);
+            if ($sCarbon->format('Y-m') === $eCarbon->format('Y-m')) {
+                \Carbon\Carbon::setLocale('id');
+                $periodeLabel = $sCarbon->translatedFormat('F Y');
+            } else {
+                $periodeLabel = $sCarbon->format('d/m/Y') . ' - ' . $eCarbon->format('d/m/Y');
+            }
+        } elseif (!empty($startDate)) {
+            $periodeLabel = 'Mulai ' . \Carbon\Carbon::parse($startDate)->format('d/m/Y');
+        } elseif (!empty($endDate)) {
+            $periodeLabel = 's/d ' . \Carbon\Carbon::parse($endDate)->format('d/m/Y');
+        } else {
+            $periodeLabel = 'Semua Periode';
+        }
+
+        $fmtQty = function ($val): string {
+            $v = (float) $val;
+            if (abs($v) < 0.0001) {
+                return '-';
+            }
+            return fmod($v, 1) == 0.0
+                ? number_format($v, 0, ',', '.')
+                : rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',');
+        };
+
+        $fmtNum = function ($val): string {
+            $v = (float) $val;
+            if (abs($v) < 0.01) {
+                return '-';
+            }
+            return number_format($v, 0, ',', '.');
+        };
+    @endphp
+
+    {{-- KOP SURAT RESMI MFI/QMS/F 8.1.0.6 --}}
+    <table class="qms-header">
         <tr>
-            @if(!empty($logoBase64))
-                <td class="kop-logo"><img src="{{ $logoBase64 }}" style="width: 44px;"></td>
-            @endif
-            <td class="kop-text">
-                <div class="kop-company">PT MIRASA FOOD INDUSTRY</div>
-                <div class="kop-sub">Kartu Stok Mutasi Gudang (Stock Ledger)</div>
+            <td class="qms-logo-cell">
+                @if(!empty($logoSrc))
+                    <img src="{{ $logoSrc }}" alt="Logo" class="qms-logo-img">
+                @else
+                    <div style="font-size: 11pt; font-weight: bold;">MIRASA</div>
+                @endif
+                <div class="qms-slogan">ENAK-GURIH-LEZAT</div>
             </td>
-            <td class="kop-title-box">
-                <div class="doc-title">Laporan Kartu Stok Komoditas</div>
-                <div class="doc-sub">Dicetak: {{ $printedAt }} oleh {{ $printedBy }}</div>
+            <td class="qms-title-cell">
+                <table class="qms-title-table">
+                    <tr><td class="qms-company">PT. MIRASA FOOD INDUSTRY</td></tr>
+                    <tr><td class="qms-form-label">FORMULIR</td></tr>
+                    <tr><td class="qms-doc-name">KARTU STOCK</td></tr>
+                </table>
+            </td>
+            <td class="qms-meta-cell">
+                <table class="qms-meta-table">
+                    <tr>
+                        <td class="qms-meta-label">No. Dok.</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>MFI/QMS/F 8.1.0.6</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Revisi</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>0</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Tanggal</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>01-07-2022</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Halaman</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>1 dari 1</td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
 
-    <table class="meta-table">
+    {{-- BLOK INFO BARANG (3 KOLOM) --}}
+    <table class="info-table">
         <tr>
-            <td><strong>Komoditas:</strong> {{ $selectedBarang ? $selectedBarang->barang_nm . ' (' . $selectedBarang->barang_cd . ')' : '-' }}</td>
-            <td><strong>Gudang:</strong> {{ $gudangNm }}</td>
-            <td><strong>Periode:</strong> {{ ($startDate || $endDate) ? (($startDate ?: 'Awal') . ' s/d ' . ($endDate ?: 'Sekarang')) : 'Semua Periode' }}</td>
-            <td><strong>Saldo Saat Ini:</strong> {{ number_format((float) $totalStok, 2, ',', '.') }} {{ $selectedBarang?->satuanDasar?->satuan_cd ?? '' }}</td>
+            <td class="info-left">
+                <table class="info-inner">
+                    <tr>
+                        <td class="info-lbl">Jenis Barang</td>
+                        <td class="info-sep">:</td>
+                        <td>{{ $selectedBarang?->jenisBarang?->jenis_barang_nm ?? '-' }}{{ $selectedBarang?->barang_nm ? ' - ' . $selectedBarang->barang_nm : '' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="info-lbl">Kode Barang</td>
+                        <td class="info-sep">:</td>
+                        <td>{{ $selectedBarang?->barang_cd ?? '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="info-lbl">Lokasi Barang</td>
+                        <td class="info-sep">:</td>
+                        <td>{{ $gudangNm ?? 'Semua Gudang' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="info-lbl">Satuan</td>
+                        <td class="info-sep">:</td>
+                        <td>{{ $selectedBarang?->satuanDasar?->satuan_cd ?? '-' }}</td>
+                    </tr>
+                </table>
+            </td>
+            <td class="info-center">
+                <div class="stock-card-title">STOCK CARD</div>
+            </td>
+            <td class="info-right">
+                <div style="font-weight: bold;">Average Method</div>
+                <div style="font-weight: bold;">PT MIRASA FOOD INDUSTRY</div>
+                <div style="margin-top: 2px;"><strong>Bulan :</strong> {{ $periodeLabel }}</div>
+            </td>
         </tr>
     </table>
 
+    {{-- TABEL MUTASI 2-TINGKAT HEADER --}}
     <table class="data-table">
         <thead>
             <tr>
-                <th class="text-center" style="width: 28px;">No</th>
-                <th class="text-center">Tanggal</th>
-                <th>No. Dokumen</th>
-                <th class="text-center">Tipe</th>
-                <th>No. Batch</th>
-                <th class="text-center">Grade</th>
-                <th>Gudang</th>
-                <th class="text-right">Masuk (+)</th>
-                <th class="text-right">Keluar (-)</th>
-                <th class="text-right">Saldo</th>
-                <th>Keterangan</th>
+                <th rowspan="2" style="width: 58px;">Tanggal</th>
+                <th rowspan="2" style="width: 190px;">Keterangan</th>
+                <th colspan="3">Masuk</th>
+                <th colspan="3">Keluar</th>
+                <th colspan="3">Saldo</th>
+            </tr>
+            <tr>
+                <th style="width: 52px;">QTY</th>
+                <th style="width: 62px;">Harga</th>
+                <th style="width: 74px;">Total</th>
+                <th style="width: 52px;">QTY</th>
+                <th style="width: 62px;">Harga</th>
+                <th style="width: 74px;">Total</th>
+                <th style="width: 52px;">QTY</th>
+                <th style="width: 62px;">Harga</th>
+                <th style="width: 76px;">Total</th>
             </tr>
         </thead>
         <tbody>
             @php
-                $totalIn = 0;
-                $totalOut = 0;
+                $totalMasukQty = 0.0;
+                $totalMasukNilai = 0.0;
+                $totalKeluarQty = 0.0;
+                $totalKeluarNilai = 0.0;
+                $lastSaldoQty = 0.0;
+                $lastSaldoTotal = 0.0;
             @endphp
-            @forelse($ledgers as $idx => $row)
+            @forelse($ledgers as $row)
                 @php
-                    $isIn = $row->tipe_transaksi_cd === 'IN';
-                    $qty = (float) ($row->qty ?? 0);
-                    $masuk = $isIn ? $qty : 0;
-                    $keluar = !$isIn ? $qty : 0;
-                    $totalIn += $masuk;
-                    $totalOut += $keluar;
+                    $mQty = (float) ($row->masuk_qty ?? 0);
+                    $mHarga = (float) ($row->masuk_harga ?? 0);
+                    $mTotal = (float) ($row->masuk_total ?? 0);
+
+                    $kQty = (float) ($row->keluar_qty ?? 0);
+                    $kHarga = (float) ($row->keluar_harga ?? 0);
+                    $kTotal = (float) ($row->keluar_total ?? 0);
+
+                    $sQty = (float) ($row->saldo_qty ?? ($row->saldoakhir_qty ?? 0));
+                    $sHarga = (float) ($row->saldo_harga ?? 0);
+                    $sTotal = (float) ($row->saldo_total ?? 0);
+
+                    $totalMasukQty += $mQty;
+                    $totalMasukNilai += $mTotal;
+                    $totalKeluarQty += $kQty;
+                    $totalKeluarNilai += $kTotal;
+                    $lastSaldoQty = $sQty;
+                    $lastSaldoTotal = $sTotal;
+
+                    $ketText = trim((string) ($row->keterangan_txt ?? ''));
+                    if ($ketText === '') {
+                        $ketText = (string) ($row->dokumen_no ?? '-');
+                    }
+                    if (!empty($row->batch_no) && !str_contains($ketText, (string) $row->batch_no)) {
+                        $ketText .= ' [' . $row->batch_no . ']';
+                    }
                 @endphp
                 <tr>
-                    <td class="text-center">{{ $idx + 1 }}</td>
-                    <td class="text-center">{{ \Carbon\Carbon::parse($row->transaksi_tgl)->format('d/m/Y') }}</td>
-                    <td>{{ $row->dokumen_no }}</td>
-                    <td class="text-center">
-                        <span class="badge {{ $isIn ? 'badge-in' : 'badge-out' }}">{{ $row->tipe_transaksi_cd }}</span>
-                    </td>
-                    <td style="font-family: monospace;">{{ $row->batch_no ?? '-' }}</td>
-                    <td class="text-center">{{ $row->grade_cd ?? 'NON-GRADE' }}</td>
-                    <td>{{ $row->gudang?->gudang_nm ?? '-' }}</td>
-                    <td class="text-right">{{ $masuk > 0 ? number_format($masuk, 2, ',', '.') : '-' }}</td>
-                    <td class="text-right">{{ $keluar > 0 ? number_format($keluar, 2, ',', '.') : '-' }}</td>
-                    <td class="text-right" style="font-weight: bold;">{{ number_format((float) ($row->saldoakhir_qty ?? $row->saldo_akhir ?? 0), 2, ',', '.') }}</td>
-                    <td>{{ $row->keterangan_txt ?? '-' }}</td>
+                    <td class="text-center">{{ $row->transaksi_tgl ? \Carbon\Carbon::parse($row->transaksi_tgl)->format('d/m/y') : '-' }}</td>
+                    <td class="text-left">{{ $ketText }}</td>
+                    <td class="text-right">{{ $fmtQty($mQty) }}</td>
+                    <td class="text-right">{{ $mQty > 0 ? $fmtNum($mHarga) : '-' }}</td>
+                    <td class="text-right">{{ $mQty > 0 ? $fmtNum($mTotal) : '-' }}</td>
+                    <td class="text-right">{{ $fmtQty($kQty) }}</td>
+                    <td class="text-right">{{ $kQty > 0 ? $fmtNum($kHarga) : '-' }}</td>
+                    <td class="text-right">{{ $kQty > 0 ? $fmtNum($kTotal) : '-' }}</td>
+                    <td class="text-right" style="font-weight: bold;">{{ $fmtQty($sQty) }}</td>
+                    <td class="text-right">{{ $fmtNum($sHarga) }}</td>
+                    <td class="text-right" style="font-weight: bold;">{{ $fmtNum($sTotal) }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="text-center" style="padding: 12px; color: #64748b;">Tidak ada riwayat mutasi pada periode ini.</td>
+                    <td colspan="11" class="text-center" style="padding: 14px; color: #64748b;">Tidak ada riwayat mutasi pada periode ini.</td>
                 </tr>
             @endforelse
-            <tr class="total-row">
-                <td colspan="7" class="text-right">TOTAL MUTASI</td>
-                <td class="text-right">{{ number_format($totalIn, 2, ',', '.') }}</td>
-                <td class="text-right">{{ number_format($totalOut, 2, ',', '.') }}</td>
-                <td class="text-right">{{ number_format((float) $totalStok, 2, ',', '.') }}</td>
-                <td></td>
-            </tr>
         </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="2" class="text-center">TOTAL</td>
+                <td class="text-right">{{ $totalMasukQty > 0 ? $fmtQty($totalMasukQty) : '0' }}</td>
+                <td></td>
+                <td class="text-right">{{ $totalMasukNilai > 0 ? $fmtNum($totalMasukNilai) : '0' }}</td>
+                <td class="text-right">{{ $totalKeluarQty > 0 ? $fmtQty($totalKeluarQty) : '0' }}</td>
+                <td></td>
+                <td class="text-right">{{ $totalKeluarNilai > 0 ? $fmtNum($totalKeluarNilai) : '0' }}</td>
+                <td class="text-right">{{ $lastSaldoQty > 0 ? $fmtQty($lastSaldoQty) : '0' }}</td>
+                <td></td>
+                <td class="text-right">{{ $lastSaldoTotal > 0 ? $fmtNum($lastSaldoTotal) : '0' }}</td>
+            </tr>
+        </tfoot>
     </table>
+
+    <div class="footer-print">
+        Dicetak: {{ $printedAt ?? '-' }} oleh {{ $printedBy ?? '-' }}
+    </div>
 </body>
 </html>

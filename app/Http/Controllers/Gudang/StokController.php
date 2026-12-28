@@ -145,6 +145,29 @@ class StokController extends Controller
             ? $this->stokService->getTotalStock($selectedBarang->barang_id, $effectiveGudang)
             : 0;
 
+        $hasActiveFilter = !empty($startDate) || !empty($endDate) || !empty($gudangId);
+
+        if ($request->boolean('ajax_refresh') || $request->ajax()) {
+            $kpiHtml = view('gudang.stok.partials.ledger-kpi-cards', compact(
+                'selectedBarang',
+                'totalStok',
+                'ledgerList'
+            ))->render();
+
+            $html = view('gudang.stok.partials.ledger-table-content', compact(
+                'ledgerList',
+                'selectedBarang',
+                'gudangId'
+            ))->render();
+
+            return response()->json([
+                'html'       => $html,
+                'kpi_html'   => $kpiHtml,
+                'total'      => $ledgerList ? $ledgerList->total() : 0,
+                'has_filter' => $hasActiveFilter,
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'     => 'success',
@@ -163,7 +186,8 @@ class StokController extends Controller
             'gudangId',
             'startDate',
             'endDate',
-            'totalStok'
+            'totalStok',
+            'hasActiveFilter'
         ));
     }
 
@@ -234,6 +258,44 @@ class StokController extends Controller
 
         $selectedGudang = $gudangId ? MstGudang::find($gudangId) : null;
 
+        $hasActiveFilter = !empty($filters['search'])
+            || !empty($filters['gudang_id'])
+            || ($filters['jenis_cd'] ?? 'all') !== 'all'
+            || ($filters['status'] ?? 'all') !== 'all';
+
+        if ($request->boolean('ajax_refresh') || $request->ajax()) {
+            $kpiHtml = view('gudang.stok.partials.rekap-kpi-cards', compact(
+                'totals',
+                'tab',
+                'tanggal'
+            ))->render();
+
+            $html = view('gudang.stok.partials.rekap-table-content', compact(
+                'rekapList',
+                'totals',
+                'gudangId',
+                'tanggal'
+            ))->render();
+
+            return response()->json([
+                'html'       => $html,
+                'kpi_html'   => $kpiHtml,
+                'total'      => $rekapList->total(),
+                'has_filter' => $hasActiveFilter,
+                'meta'       => [
+                    'tab'                 => $tab,
+                    'tanggal'             => $tanggal,
+                    'prev_date'           => $prevDate,
+                    'next_date'           => $nextDate,
+                    'is_today'            => $isToday,
+                    'today_date'          => date('Y-m-d'),
+                    'formatted_date_indo' => $formattedDateIndo,
+                    'sku_habis'           => (int) ($totals['sku_habis'] ?? 0),
+                    'sku_rendah'          => (int) ($totals['sku_rendah'] ?? 0),
+                ],
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status' => 'success',
@@ -257,7 +319,8 @@ class StokController extends Controller
             'prevDate',
             'nextDate',
             'isToday',
-            'formattedDateIndo'
+            'formattedDateIndo',
+            'hasActiveFilter'
         ));
     }
 

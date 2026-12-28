@@ -159,6 +159,15 @@ class QcInboundController extends Controller
             . $inspeksiList->max('updated_at')
         );
 
+        $hasFilter = !empty($filters['search'])
+            || !empty($filters['kategori_barang'])
+            || !empty($filters['status_qc'])
+            || !empty($filters['supplier_id'])
+            || !empty($filters['status_uji_goreng'])
+            || !empty($filters['tahap_uji'])
+            || !empty($filters['tgl_mulai'])
+            || !empty($filters['tgl_selesai']);
+
         if ($request->boolean('ajax_refresh')) {
             if ($request->input('sig') === $sig) {
                 return response()->json([
@@ -168,17 +177,18 @@ class QcInboundController extends Controller
             }
 
             return response()->json([
-                'changed' => true,
-                'sig'     => $sig,
-                'html'    => view('gudang.qc.web.partials.table-content', compact('inspeksiList', 'perPage'))->render(),
-                'counts'  => $counts,
-                'total'   => $inspeksiList->total(),
+                'changed'    => true,
+                'sig'        => $sig,
+                'html'       => view('gudang.qc.web.partials.table-content', compact('inspeksiList', 'perPage'))->render(),
+                'counts'     => $counts,
+                'total'      => $inspeksiList->total(),
+                'has_filter' => $hasFilter,
             ]);
         }
 
         $initialSig = $sig;
 
-        return view('gudang.qc.web.index', compact('inspeksiList', 'suppliers', 'filters', 'countSiap', 'countMenungguUji2', 'countSelesai', 'countParsial', 'countReject', 'perPage', 'initialSig'));
+        return view('gudang.qc.web.index', compact('inspeksiList', 'suppliers', 'filters', 'countSiap', 'countMenungguUji2', 'countSelesai', 'countParsial', 'countReject', 'perPage', 'initialSig', 'hasFilter'));
     }
 
     /**

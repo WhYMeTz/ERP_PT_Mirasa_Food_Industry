@@ -25,7 +25,7 @@ class TransferGudangController extends Controller
     /**
      * Tampilan daftar riwayat dokumen transfer antar-gudang
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $filters = [
             'search'           => $request->input('search'),
@@ -35,6 +35,11 @@ class TransferGudangController extends Controller
             'start_date'       => $request->input('start_date'),
             'end_date'         => $request->input('end_date'),
         ];
+
+        $isAjaxRefresh = $request->boolean('ajax_refresh') || $request->ajax();
+        if ($request->query->has('ajax_refresh')) {
+            $request->query->remove('ajax_refresh');
+        }
 
         $user = Auth::user();
         if ($user && !$user->isSuperAdmin()) {
@@ -49,12 +54,34 @@ class TransferGudangController extends Controller
         $transfers = $this->transferService->getPaginated($filters, $perPage);
         $kpiCounts = $this->transferService->getKpiCounts($filters);
 
+        $hasActiveFilter = trim((string) ($filters['search'] ?? '')) !== ''
+            || !empty($filters['gudang_asal_id'])
+            || !empty($filters['gudang_tujuan_id'])
+            || !empty($filters['status_st'])
+            || !empty($filters['start_date'])
+            || !empty($filters['end_date']);
+
+        if ($isAjaxRefresh) {
+            $html = view('gudang.transfer.partials.table-content', compact(
+                'transfers',
+                'perPage',
+                'hasActiveFilter'
+            ))->render();
+
+            return response()->json([
+                'status'     => 'success',
+                'html'       => $html,
+                'total'      => $transfers->total(),
+                'has_filter' => $hasActiveFilter,
+            ]);
+        }
+
         $gudangList = MstGudang::where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('gudang_nm')
             ->get();
 
-        return view('gudang.transfer.index', compact('transfers', 'filters', 'gudangList', 'kpiCounts', 'perPage'));
+        return view('gudang.transfer.index', compact('transfers', 'filters', 'gudangList', 'kpiCounts', 'perPage', 'hasActiveFilter'));
     }
 
     /**

@@ -431,6 +431,368 @@ function toggleAllDrawers() {
 
 /**
  * =========================================================================
+ * SHARED TABLE DOM & COUNTER HELPERS (LIVE FILTER + AUTO-REFRESH)
+ * =========================================================================
+ */
+
+function replaceQcTableHtml(wrapper, html) {
+    if (!wrapper || typeof html !== 'string') return;
+
+    const expandedDrawerIds = !allDrawersExpanded
+        ? Array.from(wrapper.querySelectorAll('tr.qc-drawer-row[id^="drawer-"]'))
+            .filter((row) => row.style.display === 'table-row')
+            .map((row) => row.id)
+        : [];
+
+    closeAllActionDropdowns();
+
+    document.querySelectorAll('body > .action-dropdown-menu[id^="qcDropdown-"]').forEach((menu) => {
+        menu.remove();
+    });
+
+    wrapper.innerHTML = html;
+    hoistActionDropdownsToBody();
+
+    if (allDrawersExpanded) {
+        wrapper.querySelectorAll('.qc-drawer-row').forEach((drawer) => {
+            drawer.style.display = 'table-row';
+        });
+        wrapper.querySelectorAll('.btn-drawer-toggle').forEach((b) => b.classList.add('expanded'));
+        wrapper.querySelectorAll('.qc-main-row').forEach((r) => r.classList.add('row-is-expanded'));
+    } else {
+        expandedDrawerIds.forEach((drawerId) => {
+            const qcId = drawerId.replace('drawer-', '');
+            const drawerRow = document.getElementById(drawerId);
+            const mainRow = document.getElementById(`row-${qcId}`);
+            const btn = mainRow ? mainRow.querySelector('.btn-drawer-toggle') : null;
+            if (drawerRow) {
+                drawerRow.style.display = 'table-row';
+                if (btn) btn.classList.add('expanded');
+                if (mainRow) mainRow.classList.add('row-is-expanded');
+            }
+        });
+    }
+}
+
+function updateSidebarQcBadge(qcPendingCount) {
+    const count = parseInt(qcPendingCount, 10) || 0;
+    const targets = document.querySelectorAll('a.sb-tree-item[href*="/qc/inbound"]:not([href*="view=mobile"])');
+    targets.forEach((link) => {
+        let badge = link.querySelector('.sb-badge');
+        if (count > 0) {
+            if (!badge) {
+                badge = document.createElement('span');
+                badge.className = 'sb-badge sb-badge-dark';
+                link.appendChild(badge);
+            }
+            badge.textContent = String(count);
+        } else if (badge) {
+            badge.remove();
+        }
+    });
+}
+
+function updateQcCountersAndMetrics(counts, totalCount) {
+    if (counts && typeof counts === 'object') {
+        Object.entries(counts).forEach(([key, val]) => {
+            const num = parseInt(val, 10) || 0;
+            const formatted = num.toLocaleString('en-US');
+
+            document.querySelectorAll(`[data-qc-metric="${key}"]`).forEach((el) => {
+                el.textContent = formatted;
+            });
+            document.querySelectorAll(`[data-qc-tab-count="${key}"]`).forEach((el) => {
+                el.textContent = String(num);
+            });
+        });
+
+        if (Object.prototype.hasOwnProperty.call(counts, 'qc_pending')) {
+            updateSidebarQcBadge(counts.qc_pending);
+        }
+    }
+
+    if (typeof totalCount === 'number') {
+        const totalEl = document.getElementById('qcTotalBadgeCount');
+        if (totalEl) {
+            totalEl.textContent = Math.round(totalCount).toLocaleString('id-ID');
+        }
+    }
+}
+
+/**
+ * =========================================================================
+ * LIVE FILTER OTOMATIS (AJAX PARTIAL REFRESH)
+ * =========================================================================
+ */
+let qcLiveFilterRunner = null;
+
+function initQcLiveFilter() {
+    const form = document.getElementById('formQcFilter');
+    const wrapper = document.getElementById('qcTableWrapper');
+    if (!form || !wrapper) return;
+
+    const searchInput = document.getElementById('qcSearchInput');
+    const kategoriSelect = document.getElementById('qcFilterKategori');
+    const statusSelect = document.getElementById('qcFilterStatus');
+    const supplierSelect = document.getElementById('qcFilterSupplier');
+    const perPageInput = document.getElementById('qcFilterPerPage');
+    const resetBtn = document.getElementById('qcResetFilterBtn');
+    const loadingTextEl = document.getElementById('qcLiveLoadingText');
+    const errorBox = document.getElementById('qcLiveFilterError');
+    const errorText = document.getElementById('qcLiveFilterErrorText');
+    const retryBtn = document.getElementById('qcLiveFilterRetry');
+
+    const instantFields = [kategoriSelect, statusSelect, supplierSelect].filter(Boolean);
+    const FILTER_KEYS = ['search', 'kategori_barang', 'status_qc', 'supplier_id'];
+    const DEBOUNCE_MS = 350;
+
+    let debounceTimer = null;
+    let activeFilterController = null;
+    let lastRequestedPage = 1;
+
+    function getCleanBaseUrl() {
+        const action = form.getAttribute('action') || window.location.pathname || '/qc/inbound';
+        return action.split('?')[0];
+    }
+
+    function buildQueryState(pageNumber) {
+        const formData = new FormData(form);
+        const cleanParams = new URLSearchParams();
+        let hasActiveFilter = false;
+
+        FILTER_KEYS.forEach((key) => {
+            const raw = formData.get(key);
+            const val = raw !== null ? String(raw).trim() : '';
+            if (val !== '') {
+                cleanParams.set(key, val);
+                hasActiveFilter = true;
+            }
+        });
+
+        const perPageVal = String(formData.get('per_page') || '').trim();
+        if (perPageVal !== '' && perPageVal !== '15') {
+            cleanParams.set('per_page', perPageVal);
+        }
+
+        const pageNum = parseInt(String(pageNumber || 1), 10);
+        if (!isNaN(pageNum) && pageNum > 1) {
+            cleanParams.set('page', String(pageNum));
+        }
+
+        return {
+            cleanParams,
+            hasActiveFilter,
+            activeStatus: String(formData.get('status_qc') || '').trim(),
+        };
+    }
+
+    function syncResetButton(hasActiveFilter, baseUrl) {
+        if (!resetBtn) return;
+        resetBtn.classList.toggle('is-hidden', !hasActiveFilter);
+        resetBtn.setAttribute('href', baseUrl);
+    }
+
+    function syncStatusTabs(activeStatus, cleanParams, baseUrl) {
+        const parsialStatuses = ['DITERIMA_PARSIAL', 'DITOLAK_PARSIAL', 'PARSIAL', 'DITOLAK_TOTAL'];
+
+        document.querySelectorAll('.qc-status-tab[data-qc-status]').forEach((tab) => {
+            const tabStatus = tab.getAttribute('data-qc-status') || '';
+            const isActive = tabStatus === ''
+                ? activeStatus === ''
+                : (tabStatus === 'DITERIMA_PARSIAL' ? parsialStatuses.includes(activeStatus) : tabStatus === activeStatus);
+
+            tab.classList.toggle('active', isActive);
+
+            const tabParams = new URLSearchParams(cleanParams);
+            tabParams.delete('page');
+            if (tabStatus === '') {
+                tabParams.delete('status_qc');
+            } else {
+                tabParams.set('status_qc', tabStatus);
+            }
+            const tabQuery = tabParams.toString();
+            tab.setAttribute('href', tabQuery ? `${baseUrl}?${tabQuery}` : baseUrl);
+        });
+    }
+
+    function setLoadingState(isLoading) {
+        wrapper.classList.toggle('is-loading', isLoading);
+        wrapper.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+        if (loadingTextEl) {
+            loadingTextEl.classList.toggle('is-hidden', !isLoading);
+        }
+    }
+
+    function hideErrorState() {
+        if (errorBox) errorBox.classList.add('is-hidden');
+    }
+
+    function showErrorState(message) {
+        if (errorText) {
+            errorText.textContent = message || 'Gagal memuat daftar QC Inbound. Periksa koneksi jaringan lalu coba lagi.';
+        }
+        if (errorBox) errorBox.classList.remove('is-hidden');
+    }
+
+    async function executeLiveFilter(pageNumber) {
+        const targetPage = parseInt(String(pageNumber || 1), 10) || 1;
+        lastRequestedPage = targetPage;
+
+        if (activeFilterController) {
+            activeFilterController.abort();
+        }
+        const controller = new AbortController();
+        activeFilterController = controller;
+
+        const state = buildQueryState(targetPage);
+        const baseUrl = getCleanBaseUrl();
+        const cleanQuery = state.cleanParams.toString();
+        const cleanUrl = cleanQuery ? `${baseUrl}?${cleanQuery}` : baseUrl;
+
+        const fetchParams = new URLSearchParams(state.cleanParams);
+        fetchParams.set('ajax_refresh', '1');
+
+        const wasSearchFocused = Boolean(searchInput && document.activeElement === searchInput);
+        const selStart = wasSearchFocused ? searchInput.selectionStart : null;
+        const selEnd = wasSearchFocused ? searchInput.selectionEnd : null;
+
+        hideErrorState();
+        setLoadingState(true);
+
+        try {
+            const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                signal: controller.signal,
+                cache: 'no-store',
+            });
+
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || typeof payload.html !== 'string') {
+                throw new Error((payload && payload.message) || `HTTP ${response.status}`);
+            }
+
+            replaceQcTableHtml(wrapper, payload.html);
+
+            if (payload.sig) {
+                wrapper.setAttribute('data-sig', payload.sig);
+            }
+
+            updateQcCountersAndMetrics(payload.counts, payload.total);
+
+            const hasFilter = typeof payload.has_filter === 'boolean'
+                ? payload.has_filter
+                : state.hasActiveFilter;
+
+            syncResetButton(hasFilter, baseUrl);
+            syncStatusTabs(state.activeStatus, state.cleanParams, baseUrl);
+            window.history.replaceState({}, '', cleanUrl);
+
+            if (wasSearchFocused && searchInput && document.activeElement !== searchInput) {
+                searchInput.focus({ preventScroll: true });
+                if (selStart !== null && selEnd !== null) {
+                    try {
+                        searchInput.setSelectionRange(selStart, selEnd);
+                    } catch (_err) {
+                        // Ignore inputs that do not support selection ranges.
+                    }
+                }
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            showErrorState('Gagal memperbarui daftar QC Inbound: ' + (err && err.message ? err.message : 'Koneksi gagal'));
+        } finally {
+            if (activeFilterController === controller) {
+                activeFilterController = null;
+                setLoadingState(false);
+            }
+        }
+    }
+
+    function resetAllFilters() {
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (searchInput) searchInput.value = '';
+        instantFields.forEach((field) => {
+            field.value = '';
+        });
+        executeLiveFilter(1);
+    }
+
+    qcLiveFilterRunner = executeLiveFilter;
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+            }
+            debounceTimer = setTimeout(() => {
+                debounceTimer = null;
+                executeLiveFilter(1);
+            }, DEBOUNCE_MS);
+        });
+    }
+
+    instantFields.forEach((field) => {
+        field.addEventListener('change', () => {
+            executeLiveFilter(1);
+        });
+    });
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        executeLiveFilter(1);
+    });
+
+    document.querySelectorAll('.qc-status-tab[data-qc-status]').forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (statusSelect) {
+                statusSelect.value = tab.getAttribute('data-qc-status') || '';
+            }
+            executeLiveFilter(1);
+        });
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            resetAllFilters();
+        });
+    }
+
+    if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+            executeLiveFilter(lastRequestedPage);
+        });
+    }
+
+    wrapper.addEventListener('click', (e) => {
+        const pageLink = e.target.closest('.qc-pagination-nav a[href]');
+        if (!pageLink) return;
+
+        e.preventDefault();
+        try {
+            const targetUrl = new URL(pageLink.getAttribute('href'), window.location.origin);
+            const targetPage = parseInt(targetUrl.searchParams.get('page') || '1', 10) || 1;
+            executeLiveFilter(targetPage);
+        } catch (_err) {
+            window.location.href = pageLink.getAttribute('href');
+        }
+    });
+}
+
+/**
+ * =========================================================================
  * PAGINATION & PER-PAGE HANDLERS (PO & WAVEDASH STANDARD)
  * =========================================================================
  */
@@ -441,14 +803,29 @@ function jumpToQcPage(maxPage) {
 
     let targetPage = parseInt(input.value, 10);
     if (isNaN(targetPage) || targetPage < 1) targetPage = 1;
-    if (targetPage > maxPage) targetPage = maxPage;
+    if (maxPage && targetPage > maxPage) targetPage = maxPage;
 
     const url = new URL(window.location.href);
+    const curPage = parseInt(url.searchParams.get('page') || '1', 10);
+    if (targetPage === curPage) return;
+
+    if (qcLiveFilterRunner) {
+        qcLiveFilterRunner(targetPage);
+        return;
+    }
+
     url.searchParams.set('page', targetPage);
     window.location.href = url.toString();
 }
 
 function changeQcPerPage(size) {
+    const perPageInput = document.getElementById('qcFilterPerPage');
+    if (qcLiveFilterRunner && perPageInput) {
+        perPageInput.value = String(size);
+        qcLiveFilterRunner(1);
+        return;
+    }
+
     const url = new URL(window.location.href);
     url.searchParams.set('per_page', size);
     url.searchParams.set('page', 1); // Reset ke halaman 1 saat baris per halaman berubah
@@ -518,51 +895,6 @@ function initQcSmartAutoRefresh() {
         return true;
     }
 
-    function updateSidebarQcBadge(qcPendingCount) {
-        const count = parseInt(qcPendingCount, 10) || 0;
-        const targets = document.querySelectorAll('a.sb-tree-item[href*="/qc/inbound"]:not([href*="view=mobile"])');
-        targets.forEach((link) => {
-            let badge = link.querySelector('.sb-badge');
-            if (count > 0) {
-                if (!badge) {
-                    badge = document.createElement('span');
-                    badge.className = 'sb-badge sb-badge-dark';
-                    link.appendChild(badge);
-                }
-                badge.textContent = String(count);
-            } else if (badge) {
-                badge.remove();
-            }
-        });
-    }
-
-    function updateStatusCounters(counts, totalCount) {
-        if (counts && typeof counts === 'object') {
-            Object.entries(counts).forEach(([key, val]) => {
-                const num = parseInt(val, 10) || 0;
-                const formatted = num.toLocaleString('en-US');
-
-                document.querySelectorAll(`[data-qc-metric="${key}"]`).forEach((el) => {
-                    el.textContent = formatted;
-                });
-                document.querySelectorAll(`[data-qc-tab-count="${key}"]`).forEach((el) => {
-                    el.textContent = String(num);
-                });
-            });
-
-            if (Object.prototype.hasOwnProperty.call(counts, 'qc_pending')) {
-                updateSidebarQcBadge(counts.qc_pending);
-            }
-        }
-
-        if (typeof totalCount === 'number') {
-            const totalEl = document.getElementById('qcTotalBadgeCount');
-            if (totalEl) {
-                totalEl.textContent = String(totalCount);
-            }
-        }
-    }
-
     async function runCheck() {
         if (!canPollNow()) return;
 
@@ -570,6 +902,8 @@ function initQcSmartAutoRefresh() {
         activeController = new AbortController();
 
         try {
+            currentSig = wrapper.getAttribute('data-sig') || currentSig;
+
             const currentParams = new URLSearchParams(window.location.search);
             const query = new URLSearchParams();
             ['search', 'kategori_barang', 'status_qc', 'status_uji_goreng', 'tahap_uji', 'supplier_id', 'tgl_mulai', 'tgl_selesai', 'page', 'per_page'].forEach((key) => {
@@ -605,41 +939,10 @@ function initQcSmartAutoRefresh() {
             }
 
             if (typeof res.html === 'string') {
-                const expandedDrawerIds = Array.from(
-                    wrapper.querySelectorAll('tr.qc-drawer-row[id^="drawer-"]')
-                )
-                    .filter((row) => row.style.display === 'table-row')
-                    .map((row) => row.id);
-
-                document.querySelectorAll('body > .action-dropdown-menu[id^="qcDropdown-"]').forEach((menu) => {
-                    menu.remove();
-                });
-
-                wrapper.innerHTML = res.html;
-                hoistActionDropdownsToBody();
-
-                if (allDrawersExpanded) {
-                    wrapper.querySelectorAll('.qc-drawer-row').forEach((drawer) => {
-                        drawer.style.display = 'table-row';
-                    });
-                    wrapper.querySelectorAll('.btn-drawer-toggle').forEach((b) => b.classList.add('expanded'));
-                    wrapper.querySelectorAll('.qc-main-row').forEach((r) => r.classList.add('row-is-expanded'));
-                } else {
-                    expandedDrawerIds.forEach((drawerId) => {
-                        const qcId = drawerId.replace('drawer-', '');
-                        const drawerRow = document.getElementById(drawerId);
-                        const mainRow = document.getElementById(`row-${qcId}`);
-                        const btn = mainRow ? mainRow.querySelector('.btn-drawer-toggle') : null;
-                        if (drawerRow) {
-                            drawerRow.style.display = 'table-row';
-                            if (btn) btn.classList.add('expanded');
-                            if (mainRow) mainRow.classList.add('row-is-expanded');
-                        }
-                    });
-                }
+                replaceQcTableHtml(wrapper, res.html);
             }
 
-            updateStatusCounters(res.counts, res.total);
+            updateQcCountersAndMetrics(res.counts, res.total);
         } catch (_err) {
             // Abaikan AbortError atau gangguan jaringan sementara
         } finally {
@@ -685,11 +988,16 @@ function initQcSmartAutoRefresh() {
     startPolling();
 }
 
+window.initQcLiveFilter = initQcLiveFilter;
 window.initQcSmartAutoRefresh = initQcSmartAutoRefresh;
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initQcSmartAutoRefresh);
+    document.addEventListener('DOMContentLoaded', () => {
+        initQcLiveFilter();
+        initQcSmartAutoRefresh();
+    });
 } else {
+    initQcLiveFilter();
     initQcSmartAutoRefresh();
 }
 

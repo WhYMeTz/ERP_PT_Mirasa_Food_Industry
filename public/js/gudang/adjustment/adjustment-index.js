@@ -7,21 +7,292 @@ document.addEventListener('DOMContentLoaded', function () {
     // Tutup smart dropdown jika klik di luar
     window.addEventListener('click', function (e) {
         if (!e.target.closest('.btn-action-trigger') && !e.target.closest('.action-dropdown-menu')) {
-            document.querySelectorAll('.action-dropdown-menu.show').forEach(function (menu) {
-                menu.classList.remove('show');
-            });
+            closeAllActionDropdowns();
         }
     });
 
     // Tutup dropdown dengan tombol Escape
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-            document.querySelectorAll('.action-dropdown-menu.show').forEach(function (menu) {
-                menu.classList.remove('show');
-            });
+            closeAllActionDropdowns();
+            closeVoidModal();
+            closeApproveModal();
         }
     });
+
+    initAdjustmentLiveFilter();
 });
+
+function closeAllActionDropdowns() {
+    document.querySelectorAll('.action-dropdown-menu.show').forEach(function (menu) {
+        menu.classList.remove('show');
+    });
+}
+
+// =========================================================================
+// LIVE FILTER OTOMATIS (AJAX PARTIAL REFRESH)
+// =========================================================================
+
+function initAdjustmentLiveFilter() {
+    const form = document.getElementById('formAdjFilter');
+    const wrapper = document.getElementById('adjTableWrapper');
+    if (!form || !wrapper) return;
+
+    const searchInput = document.getElementById('adjSearchInput');
+    const viewInput = document.getElementById('adjFilterView');
+    const resetBtn = document.getElementById('adjResetFilterBtn');
+    const totalBadgeEl = document.getElementById('adjTotalBadgeCount');
+    const totalUnitEl = document.getElementById('adjTotalUnitLabel');
+    const loadingTextEl = document.getElementById('adjLiveLoadingText');
+    const errorBox = document.getElementById('adjLiveFilterError');
+    const errorText = document.getElementById('adjLiveFilterErrorText');
+    const retryBtn = document.getElementById('adjLiveFilterRetry');
+
+    const instantFields = form.querySelectorAll(
+        'select[name="gudang_id"], select[name="tipe_selisih"], input[name="adj_tgl"]'
+    );
+
+    const FILTER_KEYS = ['search', 'gudang_id', 'tipe_selisih', 'adj_tgl'];
+    const DEBOUNCE_MS = 350;
+
+    let debounceTimer = null;
+    let activeFilterController = null;
+    let lastRequestedPage = 1;
+
+    function getCleanBaseUrl() {
+        const action = form.getAttribute('action') || '/gudang/adjustment';
+        return action.split('?')[0];
+    }
+
+    function buildQueryState(pageNumber) {
+        const formData = new FormData(form);
+        const cleanParams = new URLSearchParams();
+        let hasActiveFilter = false;
+
+        const viewVal = String(formData.get('view') || 'item').trim() === 'header' ? 'header' : 'item';
+        if (viewVal === 'header') {
+            cleanParams.set('view', 'header');
+        }
+
+        FILTER_KEYS.forEach(function (key) {
+            const raw = formData.get(key);
+            const val = raw !== null ? String(raw).trim() : '';
+            if (val !== '') {
+                cleanParams.set(key, val);
+                hasActiveFilter = true;
+            }
+        });
+
+        const pageNum = parseInt(String(pageNumber || 1), 10);
+        if (!isNaN(pageNum) && pageNum > 1) {
+            cleanParams.set('page', String(pageNum));
+        }
+
+        return {
+            cleanParams: cleanParams,
+            hasActiveFilter: hasActiveFilter,
+            activeView: viewVal,
+        };
+    }
+
+    function syncResetButton(hasActiveFilter, activeView, baseUrl) {
+        if (!resetBtn) return;
+        resetBtn.classList.toggle('is-hidden', !hasActiveFilter);
+        resetBtn.setAttribute('href', activeView === 'header' ? `${baseUrl}?view=header` : baseUrl);
+    }
+
+    function syncTabs(activeView, cleanParams, baseUrl) {
+        document.querySelectorAll('.po-status-tab[data-adj-view]').forEach(function (tab) {
+            const tabView = tab.getAttribute('data-adj-view') || 'item';
+            tab.classList.toggle('active', tabView === activeView);
+
+            const tabParams = new URLSearchParams(cleanParams);
+            tabParams.delete('page');
+            if (tabView === 'header') {
+                tabParams.set('view', 'header');
+            } else {
+                tabParams.delete('view');
+            }
+            const tabQuery = tabParams.toString();
+            tab.setAttribute('href', tabQuery ? `${baseUrl}?${tabQuery}` : baseUrl);
+        });
+    }
+
+    function setLoadingState(isLoading) {
+        wrapper.classList.toggle('is-loading', isLoading);
+        wrapper.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+        if (loadingTextEl) {
+            loadingTextEl.classList.toggle('is-hidden', !isLoading);
+        }
+    }
+
+    function hideErrorState() {
+        if (errorBox) errorBox.classList.add('is-hidden');
+    }
+
+    function showErrorState(message) {
+        if (errorText) {
+            errorText.textContent = message || 'Gagal memuat daftar Penyesuaian Stok. Periksa koneksi jaringan lalu coba lagi.';
+        }
+        if (errorBox) errorBox.classList.remove('is-hidden');
+    }
+
+    async function executeLiveFilter(pageNumber) {
+        const targetPage = parseInt(String(pageNumber || 1), 10) || 1;
+        lastRequestedPage = targetPage;
+
+        if (activeFilterController) {
+            activeFilterController.abort();
+        }
+        const controller = new AbortController();
+        activeFilterController = controller;
+
+        const state = buildQueryState(targetPage);
+        const baseUrl = getCleanBaseUrl();
+        const cleanQuery = state.cleanParams.toString();
+        const cleanUrl = cleanQuery ? `${baseUrl}?${cleanQuery}` : baseUrl;
+
+        const fetchParams = new URLSearchParams(state.cleanParams);
+        fetchParams.set('ajax_refresh', '1');
+
+        const wasSearchFocused = Boolean(searchInput && document.activeElement === searchInput);
+        const selStart = wasSearchFocused ? searchInput.selectionStart : null;
+        const selEnd = wasSearchFocused ? searchInput.selectionEnd : null;
+
+        hideErrorState();
+        setLoadingState(true);
+
+        try {
+            const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                signal: controller.signal,
+                cache: 'no-store',
+            });
+
+            const payload = await response.json().catch(function () { return null; });
+            if (!response.ok || !payload || typeof payload.html !== 'string') {
+                throw new Error((payload && payload.message) || `HTTP ${response.status}`);
+            }
+
+            closeAllActionDropdowns();
+            wrapper.innerHTML = payload.html;
+
+            if (totalBadgeEl && typeof payload.total === 'number') {
+                totalBadgeEl.textContent = Math.round(payload.total).toLocaleString('id-ID');
+            }
+            if (totalUnitEl) {
+                totalUnitEl.textContent = state.activeView === 'item' ? 'baris rincian' : 'dokumen';
+            }
+
+            const hasFilter = typeof payload.has_filter === 'boolean'
+                ? payload.has_filter
+                : state.hasActiveFilter;
+
+            syncResetButton(hasFilter, state.activeView, baseUrl);
+            syncTabs(state.activeView, state.cleanParams, baseUrl);
+            window.history.replaceState({}, '', cleanUrl);
+
+            if (wasSearchFocused && searchInput && document.activeElement !== searchInput) {
+                searchInput.focus({ preventScroll: true });
+                if (selStart !== null && selEnd !== null) {
+                    try {
+                        searchInput.setSelectionRange(selStart, selEnd);
+                    } catch (_err) {
+                        // Ignore inputs that do not support selection ranges.
+                    }
+                }
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            showErrorState('Gagal memperbarui daftar Penyesuaian Stok: ' + (err && err.message ? err.message : 'Koneksi gagal'));
+        } finally {
+            if (activeFilterController === controller) {
+                activeFilterController = null;
+                setLoadingState(false);
+            }
+        }
+    }
+
+    function resetAllFilters() {
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (searchInput) searchInput.value = '';
+        instantFields.forEach(function (field) {
+            field.value = '';
+        });
+        executeLiveFilter(1);
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            if (debounceTimer) {
+                clearTimeout(debounceTimer);
+            }
+            debounceTimer = setTimeout(function () {
+                debounceTimer = null;
+                executeLiveFilter(1);
+            }, DEBOUNCE_MS);
+        });
+    }
+
+    instantFields.forEach(function (field) {
+        field.addEventListener('change', function () {
+            executeLiveFilter(1);
+        });
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        executeLiveFilter(1);
+    });
+
+    document.querySelectorAll('.po-status-tab[data-adj-view]').forEach(function (tab) {
+        tab.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (viewInput) {
+                viewInput.value = tab.getAttribute('data-adj-view') || 'item';
+            }
+            executeLiveFilter(1);
+        });
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            resetAllFilters();
+        });
+    }
+
+    if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+            executeLiveFilter(lastRequestedPage);
+        });
+    }
+
+    wrapper.addEventListener('click', function (e) {
+        const pageLink = e.target.closest('.adj-pagination-wrap a[href]');
+        if (!pageLink) return;
+
+        e.preventDefault();
+        try {
+            const targetUrl = new URL(pageLink.getAttribute('href'), window.location.origin);
+            const targetPage = parseInt(targetUrl.searchParams.get('page') || '1', 10) || 1;
+            executeLiveFilter(targetPage);
+        } catch (_err) {
+            window.location.href = pageLink.getAttribute('href');
+        }
+    });
+}
 
 /**
  * Smart Action Dropdown Trigger (Position Fixed agar tidak terpotong overflow scroll)

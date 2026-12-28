@@ -86,15 +86,116 @@
         if (modal) modal.style.display = 'none';
     };
 
+    window.openReturBeritaAcaraModal = function (returId, returNo) {
+        const modal = document.getElementById('modalBeritaAcaraPreview');
+        const iframe = document.getElementById('beritaAcaraPreviewIframe');
+        const title = document.getElementById('modalBeritaAcaraTitle');
+        const loading = document.getElementById('modalBeritaAcaraLoading');
+        const editLabel = document.getElementById('modalBaEditBtnLabel');
+        const editBtn = document.getElementById('modalBaEditBtn');
+
+        const baseUrl = (window.returShowConfig && window.returShowConfig.voidBaseUrl)
+            ? window.returShowConfig.voidBaseUrl
+            : '/gudang/retur';
+
+        if (!modal || !iframe) {
+            window.location.href = baseUrl + '/' + returId + '/berita-acara';
+            return;
+        }
+
+        if (title) title.textContent = 'Berita Acara Penolakan: #' + (returNo || returId);
+        if (editLabel) editLabel.textContent = 'Mode Edit Dokumen';
+        if (editBtn) editBtn.classList.remove('is-active');
+        if (loading) loading.style.display = 'flex';
+
+        iframe.src = baseUrl + '/' + returId + '/berita-acara?popup=1';
+
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.closeBeritaAcaraModal = function () {
+        const modal = document.getElementById('modalBeritaAcaraPreview');
+        const iframe = document.getElementById('beritaAcaraPreviewIframe');
+        if (modal) modal.style.display = 'none';
+        if (iframe) iframe.src = 'about:blank';
+        document.body.style.overflow = '';
+    };
+
+    window.onBeritaAcaraIframeLoaded = function () {
+        const loading = document.getElementById('modalBeritaAcaraLoading');
+        const iframe = document.getElementById('beritaAcaraPreviewIframe');
+        if (loading && iframe && iframe.src !== 'about:blank') {
+            loading.style.display = 'none';
+        }
+    };
+
+    window.printBeritaAcaraModalIframe = function () {
+        const iframe = document.getElementById('beritaAcaraPreviewIframe');
+        if (iframe && iframe.contentWindow) {
+            try {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            } catch (e) {
+                console.error('Print modal iframe error:', e);
+            }
+        }
+    };
+
+    window.toggleBeritaAcaraModalEdit = function () {
+        const iframe = document.getElementById('beritaAcaraPreviewIframe');
+        if (iframe && iframe.contentWindow && typeof iframe.contentWindow.toggleBaEditMode === 'function') {
+            iframe.contentWindow.toggleBaEditMode();
+        } else if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ action: 'toggle_edit' }, '*');
+        }
+    };
+
+    window.resetBeritaAcaraModalIframe = function () {
+        const iframe = document.getElementById('beritaAcaraPreviewIframe');
+        if (iframe && iframe.contentWindow && typeof iframe.contentWindow.resetBaDefaults === 'function') {
+            iframe.contentWindow.resetBaDefaults();
+        } else if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ action: 'reset_default' }, '*');
+        }
+    };
+
+    window.addEventListener('message', function (event) {
+        if (!event.data || typeof event.data !== 'object') return;
+        if (event.data.type === 'ba_edit_mode_changed') {
+            const editLabel = document.getElementById('modalBaEditBtnLabel');
+            const editBtn = document.getElementById('modalBaEditBtn');
+            if (editLabel) {
+                editLabel.textContent = event.data.isEditMode ? 'Selesai Edit' : 'Mode Edit Dokumen';
+            }
+            if (editBtn) {
+                if (event.data.isEditMode) {
+                    editBtn.classList.add('is-active');
+                } else {
+                    editBtn.classList.remove('is-active');
+                }
+            }
+        }
+    });
+
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             window.closeVoidReturModal();
             window.closeSettleRefundModal();
             window.closeDeleteLampiranModal();
+            window.closeBeritaAcaraModal();
         }
     });
 
     document.addEventListener('DOMContentLoaded', function () {
+        const baModal = document.getElementById('modalBeritaAcaraPreview');
+        if (baModal) {
+            baModal.addEventListener('click', function (e) {
+                if (e.target === baModal) {
+                    window.closeBeritaAcaraModal();
+                }
+            });
+        }
         initReturShowTabs();
 
         const btnPrintSj = document.getElementById('btnPrintSuratJalanRetur');

@@ -20,48 +20,90 @@
             padding: 0;
         }
 
-        .kop-table {
+        .qms-header {
             width: 100%;
-            border-bottom: 2px solid #0f766e;
-            padding-bottom: 6px;
+            border-collapse: collapse;
             margin-bottom: 8px;
+            table-layout: fixed;
         }
-        .kop-logo {
-            width: 50px;
+        .qms-header td {
+            border: 1px solid #0f172a;
             vertical-align: middle;
+            padding: 4px 6px;
         }
-        .kop-text {
-            padding-left: 10px;
-            vertical-align: middle;
-            text-align: left;
+        .qms-logo-cell {
+            width: 18%;
+            text-align: center;
         }
-        .kop-company {
-            font-size: 13pt;
+        .qms-logo-img {
+            height: 36px;
+            width: auto;
+            display: block;
+            margin: 0 auto 2px auto;
+        }
+        .qms-slogan {
+            font-size: 6pt;
             font-weight: bold;
+            letter-spacing: 0.4px;
             color: #0f172a;
-            letter-spacing: 0.5px;
         }
-        .kop-sub {
-            font-size: 7pt;
-            color: #64748b;
-            margin-top: 1px;
+        .qms-title-cell {
+            width: 54%;
+            text-align: center;
+            padding: 0 !important;
         }
-        .kop-title-box {
-            text-align: right;
-            vertical-align: middle;
-            white-space: nowrap;
+        .qms-title-table {
+            width: 100%;
+            border-collapse: collapse;
         }
-        .doc-title {
-            font-size: 11pt;
+        .qms-title-table td {
+            border: none;
+            border-bottom: 1px solid #0f172a;
+            text-align: center;
+            padding: 3px 6px;
+        }
+        .qms-title-table tr:last-child td {
+            border-bottom: none;
+        }
+        .qms-company {
+            font-size: 10pt;
             font-weight: bold;
-            color: #0f766e;
-            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .qms-form-label {
+            font-size: 8.5pt;
+            font-weight: bold;
             letter-spacing: 0.5px;
         }
-        .doc-number {
-            font-size: 7.5pt;
-            color: #64748b;
-            margin-top: 2px;
+        .qms-doc-name {
+            font-size: 10.5pt;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .qms-meta-cell {
+            width: 28%;
+            padding: 0 !important;
+        }
+        .qms-meta-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7pt;
+        }
+        .qms-meta-table td {
+            border: none;
+            border-bottom: 1px solid #0f172a;
+            padding: 2px 6px;
+        }
+        .qms-meta-table tr:last-child td {
+            border-bottom: none;
+        }
+        .qms-meta-label {
+            width: 36%;
+            font-weight: bold;
+        }
+        .qms-meta-sep {
+            width: 6%;
+            text-align: center;
         }
 
         .filter-table {
@@ -196,26 +238,56 @@
 </head>
 <body>
 
-    {{-- KOP SURAT --}}
-    <table class="kop-table">
+    {{-- KOP SURAT RESMI --}}
+    @php
+        $logoSrc = $logoBase64 ?? null;
+        if (empty($logoSrc)) {
+            $logoFile = public_path('images/logo.png');
+            if (file_exists($logoFile)) {
+                $logoSrc = 'data:image/png;base64,' . base64_encode(file_get_contents($logoFile));
+            }
+        }
+    @endphp
+    <table class="qms-header">
         <tr>
-            <td class="kop-logo">
-                @if(!empty($logoBase64))
-                    <img src="{{ $logoBase64 }}" alt="Logo" style="height: 42px; width: auto;">
+            <td class="qms-logo-cell">
+                @if(!empty($logoSrc))
+                    <img src="{{ $logoSrc }}" alt="Logo" class="qms-logo-img">
                 @else
-                    <div style="font-size: 15pt; font-weight: bold; color: #0f766e;">MIRASA</div>
+                    <div style="font-size: 11pt; font-weight: bold;">MIRASA</div>
                 @endif
+                <div class="qms-slogan">ENAK-GURIH-LEZAT</div>
             </td>
-            <td class="kop-text">
-                <div class="kop-company">PT. MIRASA FOOD INDUSTRY</div>
-                <div class="kop-sub">
-                    Pabrik Pengolahan Makanan &amp; Keripik Singkong &bull; Ambartawang, Magelang, Jawa Tengah<br>
-                    Telepon: (0293) 788-234 &bull; Email: logistic@mirasafood.co.id
-                </div>
+            <td class="qms-title-cell">
+                <table class="qms-title-table">
+                    <tr><td class="qms-company">PT. MIRASA FOOD INDUSTRY</td></tr>
+                    <tr><td class="qms-form-label">FORMULIR</td></tr>
+                    <tr><td class="qms-doc-name">REKAPITULASI STOK HARIAN</td></tr>
+                </table>
             </td>
-            <td class="kop-title-box">
-                <div class="doc-title">REKAPITULASI STOK &amp; TOTAL NILAI PERSEDIAAN</div>
-                <div class="doc-number">Dicetak: {{ $printedAt }} WIB &bull; Oleh: {{ $printedBy }}</div>
+            <td class="qms-meta-cell">
+                <table class="qms-meta-table">
+                    <tr>
+                        <td class="qms-meta-label">No. Dok.</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>MFI/QMS/F -</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Revisi</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>0</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Tanggal</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>{{ \Carbon\Carbon::now()->format('d-m-Y') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Halaman</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>1 dari 1</td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
@@ -223,14 +295,14 @@
     {{-- FILTER INFO --}}
     <table class="filter-table">
         <tr>
-            <td style="width: 70%;">
+            <td style="width: 68%;">
                 <strong>Gudang:</strong> {{ $gudangNm ?? 'Semua Gudang' }} &bull;
                 <strong>Status Filter:</strong> {{ !empty($filters['status']) ? strtoupper($filters['status']) : 'SEMUA STATUS' }} &bull;
                 <strong>Pencarian:</strong> {{ !empty($filters['search']) ? '"' . $filters['search'] . '"' : 'Semua Komoditas' }} &bull;
                 <strong>Total Item:</strong> {{ count($items) }} komoditas
             </td>
-            <td style="width: 30%; text-align: right; color: #475569;">
-                <strong>Standar Dokumen:</strong> Rekap Stok Saldo &amp; Nilai Persediaan (ERP)
+            <td style="width: 32%; text-align: right; color: #475569;">
+                <strong>Dicetak:</strong> {{ $printedAt }} WIB &bull; {{ $printedBy }}
             </td>
         </tr>
     </table>

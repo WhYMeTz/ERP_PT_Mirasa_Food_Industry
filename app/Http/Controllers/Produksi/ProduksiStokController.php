@@ -161,6 +161,24 @@ class ProduksiStokController extends Controller
             }
         }
 
+        $hasFilter = !empty($gudangId) || !empty($startDate) || !empty($endDate);
+
+        if ($request->boolean('ajax_refresh') || $request->ajax()) {
+            $html = view('produksi.stok.partials.ledger-table-content', compact(
+                'ledgerList',
+                'selectedBarang',
+                'totalStok',
+                'totalReleased',
+                'totalReturHold'
+            ))->render();
+
+            return response()->json([
+                'html'       => $html,
+                'total'      => $ledgerList ? $ledgerList->total() : 0,
+                'has_filter' => $hasFilter,
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'           => 'success',
@@ -183,7 +201,8 @@ class ProduksiStokController extends Controller
             'endDate',
             'totalStok',
             'totalReleased',
-            'totalReturHold'
+            'totalReturHold',
+            'hasFilter'
         ));
     }
 

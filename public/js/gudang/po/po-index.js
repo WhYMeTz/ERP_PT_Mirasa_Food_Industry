@@ -1766,9 +1766,6 @@ function renderPoHaccpSheet(po) {
             elStampArea.innerHTML = `
                 <div style="display: inline-flex; flex-direction: column; align-items: center; justify-content: center;">
                     <img src="${sigUrl}" alt="Tanda Tangan &amp; Cap Resmi" style="height: 74px; max-width: 150px; object-fit: contain; display: block; margin: 0 auto;" onerror="this.onerror=null;this.src='/images/signatures/ttd_stempel_1.png';">
-                    <div style="margin-top: 2px; display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid #15803d; color: #15803d; background: #f0fdf4; padding: 1px 7px; border-radius: 3px; font-size: 7pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">
-                        <span>APPROVED</span>${approvedDateText ? `<span style="font-weight: 600; letter-spacing: 0;">&bull; ${approvedDateText}</span>` : ''}
-                    </div>
                 </div>
             `;
         } else {
@@ -1968,6 +1965,8 @@ window.closeForceCloseModal = closeForceCloseModal;
  * Quick Jump & Per Page Selector Helpers
  * =========================================================================
  */
+let poLiveFilterRunner = null;
+
 function jumpToPoPage(maxPage) {
     const input = document.getElementById('poJumpPageInput');
     if (!input) return;
@@ -1977,7 +1976,12 @@ function jumpToPoPage(maxPage) {
 
     const url = new URL(window.location.href);
     const curPage = parseInt(url.searchParams.get('page') || '1', 10);
-    if (page === curPage) return; // Jangan reload jika halaman sama
+    if (page === curPage) return;
+
+    if (poLiveFilterRunner) {
+        poLiveFilterRunner(page);
+        return;
+    }
 
     url.searchParams.set('page', page);
     window.location.href = url.toString();
@@ -1985,6 +1989,13 @@ function jumpToPoPage(maxPage) {
 window.jumpToPoPage = jumpToPoPage;
 
 function changePoPerPage(size) {
+    const perPageInput = document.getElementById('poFilterPerPage');
+    if (poLiveFilterRunner && perPageInput) {
+        perPageInput.value = String(size);
+        poLiveFilterRunner(1);
+        return;
+    }
+
     const url = new URL(window.location.href);
     url.searchParams.set('per_page', size);
     url.searchParams.set('page', 1);
@@ -2032,37 +2043,50 @@ function updatePoStatusCounters(statusCounts, totalCount) {
     if (typeof totalCount === 'number') {
         const totalEl = document.getElementById('poTotalBadgeCount');
         if (totalEl) {
-            totalEl.textContent = String(totalCount);
+            totalEl.textContent = Math.round(totalCount).toLocaleString('id-ID');
         }
     }
 }
 
 /**
  * =========================================================================
- * LIVE AJAX FILTER & SEARCH (ZERO PAGE RELOAD, DEBOUNCED 300ms)
+ * LIVE AJAX FILTER & SEARCH (ZERO PAGE RELOAD, DEBOUNCED 350ms)
  * =========================================================================
  */
 function initPoLiveFilter() {
-    const form = document.querySelector('.po-filter-form');
+    const form = document.getElementById('formPoFilter') || document.querySelector('.po-filter-form');
     const wrapper = document.getElementById('poTableWrapper');
     if (!form || !wrapper) return;
 
-    const searchInput = form.querySelector('input[name="search"]');
-    const filterFields = form.querySelectorAll(
+    const searchInput = document.getElementById('poSearchInput') || form.querySelector('input[name="search"]');
+    const perPageInput = document.getElementById('poFilterPerPage');
+    const statusSelect = document.getElementById('poFilterStatus') || form.querySelector('select[name="status"]');
+    const resetBtn = document.getElementById('poResetFilterBtn');
+    const loadingTextEl = document.getElementById('poLiveLoadingText');
+    const errorBox = document.getElementById('poLiveFilterError');
+    const errorText = document.getElementById('poLiveFilterErrorText');
+    const retryBtn = document.getElementById('poLiveFilterRetry');
+
+    const instantFields = form.querySelectorAll(
         'input[name="tgl_dari"], input[name="tgl_sampai"], select[name="supplier_id"], select[name="gudang_id"], select[name="status"]'
     );
-    const resetBtn = document.getElementById('poResetFilterBtn');
     const FILTER_KEYS = ['search', 'tgl_dari', 'tgl_sampai', 'supplier_id', 'gudang_id', 'status'];
-    const DEBOUNCE_MS = 300;
+    const DEBOUNCE_MS = 350;
 
     let debounceTimer = null;
-    let activeController = null;
+    let activeFilterController = null;
+    let lastRequestedPage = 1;
 
-    function buildQueryParams() {
+    function getCleanBaseUrl() {
+        const basePath = form.getAttribute('action') || (window.poConfig && window.poConfig.baseUrl) || window.location.pathname || '/gudang/po';
+        return basePath.split('?')[0];
+    }
+
+    function buildQueryState(pageNumber) {
         const formData = new FormData(form);
         const cleanParams = new URLSearchParams();
-
         let hasActiveFilter = false;
+
         FILTER_KEYS.forEach((key) => {
             const raw = formData.get(key);
             const val = raw !== null ? String(raw).trim() : '';
@@ -2073,20 +2097,26 @@ function initPoLiveFilter() {
         });
 
         const currentUrlParams = new URLSearchParams(window.location.search);
-        const perPage = currentUrlParams.get('per_page');
-        if (perPage) {
-            cleanParams.set('per_page', perPage);
+        const perPageVal = String(formData.get('per_page') || currentUrlParams.get('per_page') || '').trim();
+        if (perPageVal !== '' && perPageVal !== '15') {
+            cleanParams.set('per_page', perPageVal);
+        }
+
+        const pageNum = parseInt(String(pageNumber || 1), 10);
+        if (!isNaN(pageNum) && pageNum > 1) {
+            cleanParams.set('page', String(pageNum));
         }
 
         return { cleanParams, hasActiveFilter };
     }
 
-    function syncResetButton(hasActiveFilter) {
+    function syncResetButton(hasActiveFilter, baseUrl) {
         if (!resetBtn) return;
-        resetBtn.style.display = hasActiveFilter ? '' : 'none';
+        resetBtn.classList.toggle('is-hidden', !hasActiveFilter);
+        resetBtn.setAttribute('href', baseUrl);
     }
 
-    function syncStatusTabs(selectedStatus) {
+    function syncStatusTabs(selectedStatus, cleanParams, baseUrl) {
         const tabs = document.querySelectorAll('.po-status-tab');
         if (!tabs.length) return;
 
@@ -2111,58 +2141,89 @@ function initPoLiveFilter() {
             }
 
             tab.classList.toggle('active', isActive);
+
+            const tabParams = new URLSearchParams(cleanParams);
+            tabParams.delete('page');
+            if (tabStatus === '') {
+                tabParams.delete('status');
+            } else {
+                tabParams.set('status', tabStatus);
+            }
+            const tabQuery = tabParams.toString();
+            tab.setAttribute('href', tabQuery ? `${baseUrl}?${tabQuery}` : baseUrl);
         });
     }
 
-    async function executeLiveFilter() {
-        if (activeController) {
-            activeController.abort();
+    function setLoadingState(isLoading) {
+        wrapper.classList.toggle('is-loading', isLoading);
+        wrapper.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+        if (loadingTextEl) {
+            loadingTextEl.classList.toggle('is-hidden', !isLoading);
         }
-        activeController = new AbortController();
+    }
 
-        const { cleanParams, hasActiveFilter } = buildQueryParams();
-        const basePath = form.getAttribute('action') || (window.poConfig && window.poConfig.baseUrl) || window.location.pathname || '/gudang/po';
-        const baseUrl = basePath.split('?')[0];
+    function hideErrorState() {
+        if (errorBox) errorBox.classList.add('is-hidden');
+    }
 
-        const cleanQuery = cleanParams.toString();
+    function showErrorState(message) {
+        if (errorText) {
+            errorText.textContent = message || 'Gagal memuat daftar Purchase Order. Periksa koneksi jaringan lalu coba lagi.';
+        }
+        if (errorBox) errorBox.classList.remove('is-hidden');
+    }
+
+    async function executeLiveFilter(pageNumber) {
+        const targetPage = parseInt(String(pageNumber || 1), 10) || 1;
+        lastRequestedPage = targetPage;
+
+        if (activeFilterController) {
+            activeFilterController.abort();
+        }
+        const controller = new AbortController();
+        activeFilterController = controller;
+
+        const state = buildQueryState(targetPage);
+        const baseUrl = getCleanBaseUrl();
+        const cleanQuery = state.cleanParams.toString();
         const cleanUrl = cleanQuery ? `${baseUrl}?${cleanQuery}` : baseUrl;
 
-        const fetchParams = new URLSearchParams(cleanParams);
+        const fetchParams = new URLSearchParams(state.cleanParams);
         fetchParams.set('ajax_refresh', '1');
 
-        const isSearchFocused = searchInput && document.activeElement === searchInput;
+        const isSearchFocused = Boolean(searchInput && document.activeElement === searchInput);
         const selectionStart = isSearchFocused ? searchInput.selectionStart : null;
         const selectionEnd = isSearchFocused ? searchInput.selectionEnd : null;
+
+        hideErrorState();
+        setLoadingState(true);
 
         try {
             const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
                 method: 'GET',
                 headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
                 },
-                signal: activeController.signal,
-                cache: 'no-store'
+                signal: controller.signal,
+                cache: 'no-store',
             });
 
-            if (!response.ok) return;
-
-            const res = await response.json().catch(() => null);
-            if (!res) return;
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || typeof payload.html !== 'string') {
+                throw new Error((payload && payload.message) || `HTTP ${response.status}`);
+            }
 
             closeAllActionDropdowns();
+            wrapper.innerHTML = payload.html;
 
-            if (typeof res.html === 'string') {
-                wrapper.innerHTML = res.html;
+            if (payload.sig) {
+                wrapper.setAttribute('data-sig', payload.sig);
             }
 
-            if (res.sig) {
-                wrapper.setAttribute('data-sig', res.sig);
-            }
-
-            updatePoStatusCounters(res.status_counts, res.total);
-            syncResetButton(hasActiveFilter);
-            syncStatusTabs(cleanParams.get('status') || '');
+            updatePoStatusCounters(payload.status_counts, payload.total);
+            syncResetButton(state.hasActiveFilter, baseUrl);
+            syncStatusTabs(state.cleanParams.get('status') || '', state.cleanParams, baseUrl);
             window.history.replaceState({}, '', cleanUrl);
 
             if (isSearchFocused && searchInput && document.activeElement !== searchInput) {
@@ -2171,43 +2232,109 @@ function initPoLiveFilter() {
                     try {
                         searchInput.setSelectionRange(selectionStart, selectionEnd);
                     } catch (_e) {
-                        // Abaikan jika tipe input tidak mendukung setSelectionRange
+                        // Ignore inputs that do not support selection ranges.
                     }
                 }
             }
         } catch (err) {
-            if (err && err.name === 'AbortError') {
-                return;
+            if (err && err.name === 'AbortError') return;
+            showErrorState('Gagal memperbarui daftar Purchase Order: ' + (err && err.message ? err.message : 'Koneksi gagal'));
+        } finally {
+            if (activeFilterController === controller) {
+                activeFilterController = null;
+                setLoadingState(false);
             }
         }
     }
 
+    function resetAllFilters() {
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (searchInput) searchInput.value = '';
+        instantFields.forEach((field) => {
+            field.value = '';
+        });
+        executeLiveFilter(1);
+    }
+
+    poLiveFilterRunner = executeLiveFilter;
+
     if (searchInput) {
-        searchInput.addEventListener('input', function () {
+        searchInput.addEventListener('input', () => {
             if (debounceTimer) {
                 clearTimeout(debounceTimer);
             }
             debounceTimer = setTimeout(() => {
-                executeLiveFilter();
+                debounceTimer = null;
+                executeLiveFilter(1);
             }, DEBOUNCE_MS);
         });
     }
 
-    filterFields.forEach((field) => {
-        field.addEventListener('change', function () {
+    instantFields.forEach((field) => {
+        field.addEventListener('change', () => {
             if (debounceTimer) {
                 clearTimeout(debounceTimer);
+                debounceTimer = null;
             }
-            executeLiveFilter();
+            executeLiveFilter(1);
         });
     });
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', (e) => {
         e.preventDefault();
         if (debounceTimer) {
             clearTimeout(debounceTimer);
+            debounceTimer = null;
         }
-        executeLiveFilter();
+        executeLiveFilter(1);
+    });
+
+    document.querySelectorAll('.po-status-tab').forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+            e.preventDefault();
+            const href = tab.getAttribute('href') || '';
+            let tabStatus = '';
+            try {
+                const urlObj = new URL(href, window.location.origin);
+                tabStatus = urlObj.searchParams.get('status') || '';
+            } catch (_e) {
+                tabStatus = '';
+            }
+            if (statusSelect) {
+                statusSelect.value = tabStatus;
+            }
+            executeLiveFilter(1);
+        });
+    });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            resetAllFilters();
+        });
+    }
+
+    if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+            executeLiveFilter(lastRequestedPage);
+        });
+    }
+
+    wrapper.addEventListener('click', (e) => {
+        const pageLink = e.target.closest('.po-pagination-nav a[href]');
+        if (!pageLink) return;
+
+        e.preventDefault();
+        try {
+            const targetUrl = new URL(pageLink.getAttribute('href'), window.location.origin);
+            const targetPage = parseInt(targetUrl.searchParams.get('page') || '1', 10) || 1;
+            executeLiveFilter(targetPage);
+        } catch (_err) {
+            window.location.href = pageLink.getAttribute('href');
+        }
     });
 }
 window.initPoLiveFilter = initPoLiveFilter;

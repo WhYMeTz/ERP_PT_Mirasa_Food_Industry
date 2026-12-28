@@ -350,7 +350,9 @@ function syncSlipOrderToRules(table) {
         }
 
         const ruleRow = tabContent.querySelector('.rule-row-box[data-kunci="' + rowKunci + '"]');
-        const urutanInput = ruleRow ? ruleRow.querySelector('input[name="urutan[' + rowKunci + ']"]') : null;
+        const urutanInput = ruleRow
+            ? ruleRow.querySelector('input[name="urutan[' + rowKunci + ']"]')
+            : tabContent.querySelector('input.input-row-urutan[name="urutan[' + rowKunci + ']"]');
 
         if (urutanInput && String(urutanInput.value) !== String(seqNum)) {
             urutanInput.value = seqNum;

@@ -245,7 +245,7 @@
                                     {{ number_format($itemQty, 3, ',', '.') }}
                                 </td>
                                 <td style="text-align: center;">
-                                    {{ $d->satuan_nm ?? ($d->barang?->satuanDasar?->satuan_nm ?? 'Unit') }}
+                                    {{ $d->barang?->satuanDasar?->satuan_cd ?? ($d->satuan_cd ?? ($d->satuan_nm ?? 'PCS')) }}
                                 </td>
                                 <td>
                                     <table style="width: 100%; border-collapse: collapse;">
@@ -439,7 +439,7 @@
                             @endif
 
                             <div
-                                style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; color: #1e3a8a; margin-top: 2px;">
+                                style="font-size: 9.5pt; font-weight: 800; text-decoration: underline; color: #000000; margin-top: 2px;">
                                 {{ $approverDisplayName }}
                             </div>
                             <div style="font-size: 7.5pt; color: #4b5563;">

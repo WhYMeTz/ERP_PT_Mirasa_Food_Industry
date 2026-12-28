@@ -1303,9 +1303,15 @@ function rebuildItemsTable() {
     syncHeaderTaxLabel();
 
     // 2. Sinkronisasi Status Harga Termasuk Pajak (Include vs Net) dari PO
+    // Pada mode Edit faktur tersimpan, pertahankan status faktur tersimpan agar tidak tertimpa flag PO.
     const incCheckbox = document.getElementById('is_harga_termasuk_pajak');
-    if (incCheckbox && hasPoData && anyPoExplicit) {
+    const isEditMode = Boolean(window.appConfig?.isEditMode);
+    const savedInvoiceItems = Array.isArray(window.appConfig?.savedInvoiceItems) ? window.appConfig.savedInvoiceItems : [];
+    const hasSavedInvoiceItems = isEditMode && savedInvoiceItems.length > 0;
+    if (incCheckbox && !hasSavedInvoiceItems && hasPoData && anyPoExplicit) {
         incCheckbox.checked = anyPoInclude;
+    } else if (incCheckbox && hasSavedInvoiceItems && typeof window.appConfig?.savedHeaderIncludePpn !== 'undefined') {
+        incCheckbox.checked = Boolean(window.appConfig.savedHeaderIncludePpn);
     }
 
     // 3. Auto-isi Diskon Global jika berasal dari PO
@@ -1362,11 +1368,25 @@ function rebuildItemsTable() {
                 0
             );
 
-            const isItemInclude = (typeof dtl.is_harga_termasuk_pajak !== 'undefined' && dtl.is_harga_termasuk_pajak !== null)
-                ? (dtl.is_harga_termasuk_pajak === true || dtl.is_harga_termasuk_pajak === 1 || dtl.is_harga_termasuk_pajak === '1')
-                : ((typeof grn.po_is_harga_termasuk_pajak !== 'undefined' && grn.po_is_harga_termasuk_pajak !== null)
-                    ? (grn.po_is_harga_termasuk_pajak === true || grn.po_is_harga_termasuk_pajak === 1 || grn.po_is_harga_termasuk_pajak === '1')
-                    : Boolean(document.getElementById('is_harga_termasuk_pajak')?.checked));
+            let savedMatchedItem = null;
+            if (hasSavedInvoiceItems) {
+                const dtlIdNum = dtl.terimadtl_id ? Number(dtl.terimadtl_id) : null;
+                const barangIdNum = dtl.barang_id ? Number(dtl.barang_id) : null;
+                if (dtlIdNum) {
+                    savedMatchedItem = savedInvoiceItems.find(si => Number(si.terima_dtl_id) === dtlIdNum) || null;
+                }
+                if (!savedMatchedItem && barangIdNum) {
+                    savedMatchedItem = savedInvoiceItems.find(si => Number(si.barang_id) === barangIdNum) || null;
+                }
+            }
+
+            const isItemInclude = savedMatchedItem
+                ? Boolean(savedMatchedItem.is_harga_termasuk_pajak)
+                : ((typeof dtl.is_harga_termasuk_pajak !== 'undefined' && dtl.is_harga_termasuk_pajak !== null)
+                    ? (dtl.is_harga_termasuk_pajak === true || dtl.is_harga_termasuk_pajak === 1 || dtl.is_harga_termasuk_pajak === '1')
+                    : ((typeof grn.po_is_harga_termasuk_pajak !== 'undefined' && grn.po_is_harga_termasuk_pajak !== null)
+                        ? (grn.po_is_harga_termasuk_pajak === true || grn.po_is_harga_termasuk_pajak === 1 || grn.po_is_harga_termasuk_pajak === '1')
+                        : Boolean(document.getElementById('is_harga_termasuk_pajak')?.checked)));
 
             const poNo = dtl.po_no || grn.po_no || '';
             const grnNo = grn.terima_no || (grn.terima_id ? `#${grn.terima_id}` : '');
@@ -1753,7 +1773,7 @@ function recalculateTotals() {
     const pphTarif = pphOpt ? (parseFloat(pphOpt.dataset.tarif) || 0) : 0;
     const pphJenis = pphOpt ? (pphOpt.dataset.code || pphOpt.value || 'NON_PPH') : 'NON_PPH';
     const totalPph = (pphOpt && pphOpt.value !== 'NON_PPH' && pphTarif > 0)
-        ? Math.round(totalDpp * (pphTarif / 100))
+        ? Math.round((totalDpp * (pphTarif / 100)) * 100) / 100
         : 0;
 
     const inputPphJenis = document.getElementById('inputPphJenis');

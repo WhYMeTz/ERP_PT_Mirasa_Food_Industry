@@ -27,9 +27,13 @@ class AdjustmentController extends Controller
      * Menampilkan Tabel Penyesuaian Persediaan (Stock Adjustment / Opname)
      * Sesuai Blueprint: Pencarian (Nama Barang, Kode Barang) & Filter (Tanggal, Nama, Kode, Gudang).
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $viewType = $request->input('view', 'item'); // 'item' (rincian komoditas) atau 'header' (daftar berita acara)
+        $isAjaxRefresh = $request->boolean('ajax_refresh') || $request->ajax();
+        if ($request->query->has('ajax_refresh')) {
+            $request->query->remove('ajax_refresh');
+        }
 
         $filters = [
             'search'       => $request->input('search'),
@@ -53,7 +57,26 @@ class AdjustmentController extends Controller
 
         $metrics = $this->adjustmentService->getMetrics($filters);
 
-        return view('gudang.adjustment.index', compact('dataList', 'viewType', 'metrics', 'gudangList', 'filters'));
+        $hasActiveFilter = trim((string) ($filters['search'] ?? '')) !== ''
+            || !empty($filters['barang_nm'])
+            || !empty($filters['barang_cd'])
+            || !empty($filters['tgl_mulai'])
+            || !empty($filters['tgl_selesai'])
+            || !empty($filters['adj_tgl'])
+            || !empty($filters['gudang_id'])
+            || !empty($filters['tipe_selisih']);
+
+        if ($isAjaxRefresh) {
+            $html = view('gudang.adjustment.partials.table-content', compact('dataList', 'viewType'))->render();
+
+            return response()->json([
+                'html'       => $html,
+                'total'      => $dataList->total(),
+                'has_filter' => $hasActiveFilter,
+            ]);
+        }
+
+        return view('gudang.adjustment.index', compact('dataList', 'viewType', 'metrics', 'gudangList', 'filters', 'hasActiveFilter'));
     }
 
     /**

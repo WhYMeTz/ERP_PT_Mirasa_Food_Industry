@@ -608,6 +608,30 @@
                 $def['urutan'] = (int) old('urutan.' . $kunci, $setting->urutan ?? $def['default_urutan']);
                 return $def;
             })->sortBy('urutan')->values();
+
+            $apTaxSlipRows = collect([
+                [
+                    'kunci' => 'PEMBELIAN_AKUN_PPN_MASUKAN',
+                    'posisi' => 'DEBET',
+                    'kode_akun' => 'PPN Masukan',
+                    'nama_akun' => 'Mengikuti Master Pajak',
+                    'is_master_pajak' => true,
+                    'urutan' => (int) old('urutan.PEMBELIAN_AKUN_PPN_MASUKAN', ($apSettings['PEMBELIAN_AKUN_PPN_MASUKAN'] ?? null)?->urutan ?? 6),
+                ],
+                [
+                    'kunci' => 'PEMBELIAN_AKUN_PPH_22',
+                    'posisi' => 'KREDIT',
+                    'kode_akun' => 'Hutang Pajak PPh',
+                    'nama_akun' => 'Mengikuti Master Pajak',
+                    'is_master_pajak' => true,
+                    'urutan' => (int) old('urutan.PEMBELIAN_AKUN_PPH_22', ($apSettings['PEMBELIAN_AKUN_PPH_22'] ?? null)?->urutan ?? 7),
+                ],
+            ]);
+
+            $apSlipRows = $apRows->map(function ($r) {
+                $r['is_master_pajak'] = false;
+                return $r;
+            })->concat($apTaxSlipRows)->sortBy('urutan')->values();
         @endphp
         <div class="tab-content" id="tab-pembelian">
             <div class="workbench-dual-container">
@@ -746,15 +770,24 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($apRows as $r)
+                                    @foreach($apSlipRows as $idx => $r)
                                     <tr data-kunci="{{ $r['kunci'] }}" data-slip-kunci="{{ $r['kunci'] }}" draggable="true">
                                         <td class="slip-drag-col">
                                             <span class="slip-drag-handle" title="Geser untuk mengatur urutan baris jurnal">
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
                                             </span>
+                                            @if(!empty($r['is_master_pajak']))
+                                                <input type="hidden" name="urutan[{{ $r['kunci'] }}]" class="input-row-urutan" value="{{ $idx + 1 }}">
+                                            @endif
                                         </td>
                                         <td><span class="slip-pos-badge {{ strtolower($r['posisi']) }}">{{ $r['posisi'] }}</span></td>
-                                        <td class="slip-coa-text"><span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span></td>
+                                        <td class="slip-coa-text">
+                                            @if(!empty($r['is_master_pajak']))
+                                                <span class="slip-coa-code">{{ $r['kode_akun'] }}</span> &middot; <span>{{ $r['nama_akun'] }}</span>
+                                            @else
+                                                <span class="slip-coa-code" id="slip_badge_{{ $r['kunci'] }}">{{ $r['kode_akun'] }}</span> &middot; <span id="slip_name_{{ $r['kunci'] }}">{{ $r['nama_akun'] }}</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                     @endforeach
                                 </tbody>

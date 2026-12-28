@@ -295,7 +295,7 @@ class PengaturanJurnalService
                 'label'                => 'Potongan Pajak PPh Pasal 22 (Kredit)',
                 'deskripsi'            => 'Akun potongan pajak PPh pasal 22 pada faktur pembelian supplier.',
                 'tipe_nilai'           => 'COA',
-                'kode_akun_candidates' => ['2107', '2106', '2105'],
+                'kode_akun_candidates' => ['2107', '2105'],
                 'urutan'               => 8,
             ],
             [

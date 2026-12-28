@@ -188,14 +188,7 @@
         </div>
 
         <div class="vj-modal-footer vj-modal-footer-split">
-            <div class="vj-modal-footer-left">
-                <a id="btnEditFakturDraft" href="#" class="vj-btn vj-btn-secondary vj-hidden">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    <span>Edit Faktur Draft</span>
-                </a>
-            </div>
+            <div class="vj-modal-footer-left"></div>
             <div class="vj-modal-footer-right">
                 <button type="button" class="vj-btn vj-btn-secondary" onclick="closeFakturPreviewModal()">Batal</button>
                 <button type="button" id="btnSubmitFakturVerify" class="vj-btn vj-btn-primary" onclick="submitFakturVerification()">

@@ -10,7 +10,7 @@ use App\Models\MasterData\MstGudang;
 use App\Models\MasterData\MstLiniProduksi;
 use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
-use App\Services\Keuangan\PeriodeAkuntansiService;
+use App\Services\Akuntansi\PeriodeAkuntansiService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;

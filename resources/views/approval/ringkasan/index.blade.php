@@ -19,7 +19,7 @@
     $lebar = in_array($tab, ['neraca', 'neraca_saldo']);
 @endphp
 {{-- CSS diletakkan di dalam content agar tetap ikut bila konten dimuat via AJAX --}}
-<link rel="stylesheet" href="{{ asset('css/keuangan/laporan/laporan.css') }}">
+<link rel="stylesheet" href="{{ asset('css/akuntansi/laporan/laporan.css') }}">
 
 <style>
     .cetak-saja { display: none; }
@@ -50,7 +50,7 @@
 <div class="laporan-container" style="padding: 0 24px 24px;">
     @if($tab === 'ringkasan')
     <div class="cetak-saja">
-        @include('keuangan.laporan.partials.sheet-header', ['reportTitle' => 'RINGKASAN EKSEKUTIF KEUANGAN'])
+        @include('akuntansi.laporan.partials.sheet-header', ['reportTitle' => 'RINGKASAN EKSEKUTIF KEUANGAN'])
     </div>
     @endif
     <div class="layar-saja" style="margin-bottom: 0.85rem;">
@@ -87,9 +87,9 @@
 
     <div class="portal-laporan">
         @if($isi)
-            @include('keuangan.laporan.partials.' . $isi)
+            @include('akuntansi.laporan.partials.' . $isi)
         @else
-            @include('keuangan.laporan.partials.ringkasan', ['showLinks' => false])
+            @include('akuntansi.laporan.partials.ringkasan', ['showLinks' => false])
         @endif
     </div>
 </div>

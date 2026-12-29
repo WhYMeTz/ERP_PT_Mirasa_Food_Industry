@@ -30,15 +30,15 @@ use App\Http\Controllers\MasterData\TarifKemasanController;
 use App\Http\Controllers\Keuangan\BayarHutangController;
 use App\Http\Controllers\Keuangan\BayarPiutangController;
 use App\Http\Controllers\Keuangan\KasKeluarController;
-use App\Http\Controllers\Keuangan\CoaController;
+use App\Http\Controllers\Akuntansi\CoaController;
 use App\Http\Controllers\Keuangan\HutangController;
 use App\Http\Controllers\Keuangan\KasBankController;
 use App\Http\Controllers\Keuangan\KasMasukController;
-use App\Http\Controllers\Keuangan\JurnalController;
-use App\Http\Controllers\Keuangan\VerifikasiJurnalController;
-use App\Http\Controllers\Keuangan\BukuBesarController;
-use App\Http\Controllers\Keuangan\LaporanKeuanganController;
-use App\Http\Controllers\Keuangan\PengaturanJurnalController;
+use App\Http\Controllers\Akuntansi\JurnalController;
+use App\Http\Controllers\Akuntansi\VerifikasiJurnalController;
+use App\Http\Controllers\Akuntansi\BukuBesarController;
+use App\Http\Controllers\Akuntansi\LaporanKeuanganController;
+use App\Http\Controllers\Akuntansi\PengaturanJurnalController;
 use App\Http\Controllers\Penjualan\SoController;
 use App\Http\Controllers\Penjualan\PengeluaranBarangController;
 use App\Http\Controllers\Penjualan\FakturPenjualanController;
@@ -863,8 +863,16 @@ Route::middleware('auth')->group(function () {
         Route::delete('hutang/{hutang}', [HutangController::class, 'destroy'])->name('hutang.destroy')->middleware('role:hutang_delete');
 
         // 2. Pelunasan Hutang & Kas Keluar (Bukti Kas Keluar - BKK)
+        Route::get('bayar/export-csv', [BayarHutangController::class, 'exportCsv'])->name('bayar.export_csv')->middleware('role:bayar_hutang_view,bayar_hutang_create');
+        Route::get('bayar/hutang-supplier/{supplierId}', [BayarHutangController::class, 'hutangBySupplier'])->name('bayar.hutang_supplier')->middleware('role:bayar_hutang_create,bayar_hutang_pengajuan_edit');
         Route::post('bayar/{id}/void', [BayarHutangController::class, 'void'])->name('bayar.void')->middleware('role:bayar_hutang_void');
-        Route::resource('bayar', BayarHutangController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('bayar/pengajuan/{id}/edit', [BayarHutangController::class, 'editPengajuan'])->name('bayar.pengajuan.edit')->middleware('role:bayar_hutang_pengajuan_edit');
+        Route::put('bayar/pengajuan/{id}', [BayarHutangController::class, 'updatePengajuan'])->name('bayar.pengajuan.update')->middleware('role:bayar_hutang_pengajuan_edit');
+        Route::post('bayar/pengajuan/{id}/batal', [BayarHutangController::class, 'batalPengajuan'])->name('bayar.pengajuan.batal')->middleware('role:bayar_hutang_pengajuan_batal');
+        Route::get('bayar', [BayarHutangController::class, 'index'])->name('bayar.index')->middleware('role:bayar_hutang_view,bayar_hutang_create,bayar_hutang_pengajuan_edit,bayar_hutang_pengajuan_batal');
+        Route::get('bayar/create', [BayarHutangController::class, 'create'])->name('bayar.create')->middleware('role:bayar_hutang_create');
+        Route::post('bayar', [BayarHutangController::class, 'store'])->name('bayar.store')->middleware('role:bayar_hutang_create');
+        Route::get('bayar/{id}', [BayarHutangController::class, 'show'])->name('bayar.show')->middleware('role:bayar_hutang_view,bayar_hutang_create');
 
         // 2b. Kas Keluar Operasional (BKK Pengeluaran Langsung / Non-Hutang)
         Route::get('kas-keluar', [KasKeluarController::class, 'index'])->name('kas_keluar.index')->middleware('role:bayar_hutang_view,bayar_hutang_create');
@@ -898,6 +906,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('kas-masuk', KasMasukController::class)->names('kas_masuk')->only(['index', 'create', 'store', 'show']);
 
         // 4b. Pelunasan Piutang Usaha (Bukti Kas Masuk AR - BKM)
+        Route::get('bayar-piutang/export-csv', [BayarPiutangController::class, 'exportCsv'])->name('bayar_piutang.export_csv')->middleware('role:bayar_piutang_view,bayar_hutang_view');
         Route::get('bayar-piutang/faktur-customer/{customerId}', [BayarPiutangController::class, 'getFakturCustomer'])->name('bayar_piutang.faktur_customer')->middleware('role:bayar_piutang_view,bayar_piutang_create,bayar_hutang_view,bayar_hutang_create');
         Route::post('bayar-piutang/{id}/void', [BayarPiutangController::class, 'void'])->name('bayar_piutang.void')->middleware('role:bayar_piutang_void,bayar_hutang_void');
         Route::resource('bayar-piutang', BayarPiutangController::class)->names('bayar_piutang')->parameters(['bayar-piutang' => 'id'])->only(['index', 'create', 'store', 'show'])->middleware('role:bayar_piutang_view,bayar_piutang_create,bayar_hutang_view,bayar_hutang_create');

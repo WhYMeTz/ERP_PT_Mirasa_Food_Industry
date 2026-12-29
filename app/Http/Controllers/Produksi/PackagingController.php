@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Produksi;
 
 use App\Exports\Produksi\RekapHppPackagingExport;
 use App\Http\Controllers\Controller;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstGudang;
 use App\Models\Produksi\DatPackagingHdr;
 use App\Models\Produksi\DatProduksiHdr;
-use App\Services\Keuangan\PengaturanJurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 use App\Services\Produksi\PackagingService;
 use App\Services\Produksi\TarifKemasanService;
 use Barryvdh\DomPDF\Facade\Pdf;

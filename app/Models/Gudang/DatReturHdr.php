@@ -128,7 +128,7 @@ class DatReturHdr extends Model
 
     public function refundJurnal(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Keuangan\DatJurnalHdr::class, 'refund_jurnal_id', 'jurnal_id');
+        return $this->belongsTo(\App\Models\Akuntansi\DatJurnalHdr::class, 'refund_jurnal_id', 'jurnal_id');
     }
 
     public function auditLogs(): HasMany

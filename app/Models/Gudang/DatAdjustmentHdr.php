@@ -2,7 +2,7 @@
 
 namespace App\Models\Gudang;
 
-use App\Models\Keuangan\DatJurnalHdr;
+use App\Models\Akuntansi\DatJurnalHdr;
 use App\Models\MasterData\MstGudang;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

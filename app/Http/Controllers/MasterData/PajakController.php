@@ -5,7 +5,7 @@ namespace App\Http\Controllers\MasterData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MasterData\StorePajakRequest;
 use App\Http\Requests\MasterData\UpdatePajakRequest;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Services\MasterData\PajakService;
 use Exception;
 use Illuminate\Http\JsonResponse;

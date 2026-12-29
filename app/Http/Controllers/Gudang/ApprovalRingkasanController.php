@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Gudang;
 
-use App\Http\Controllers\Keuangan\LaporanKeuanganController;
+use App\Http\Controllers\Akuntansi\LaporanKeuanganController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;

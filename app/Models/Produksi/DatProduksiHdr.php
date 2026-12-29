@@ -457,7 +457,7 @@ class DatProduksiHdr extends Model
      */
     public function jurnal(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Keuangan\DatJurnalHdr::class, 'jurnal_id', 'jurnal_id');
+        return $this->belongsTo(\App\Models\Akuntansi\DatJurnalHdr::class, 'jurnal_id', 'jurnal_id');
     }
 
     /**

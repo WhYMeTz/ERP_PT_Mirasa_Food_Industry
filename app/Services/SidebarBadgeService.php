@@ -342,6 +342,16 @@ class SidebarBadgeService
                       ->orWhereHas('order', fn ($soQ) => $soQ->regularSoOnly());
                 })
                 ->count(),
+            'hutang_terbuka' => DatHutangHdr::where('deleted_st', false)
+                ->where('status_cd', 'POSTED')
+                ->where('sisa_hutang', '>', 0)
+                ->whereNotIn('status_pembayaran', ['LUNAS', 'DIBATALKAN'])
+                ->count(),
+            'piutang_terbuka' => DatFakturHdr::where('deleted_st', false)
+                ->where('jurnal_status', 'POSTED')
+                ->where('sisa_piutang', '>', 0)
+                ->whereNotIn('status_pembayaran', ['LUNAS', 'BATAL', 'TAK_TERTAGIH'])
+                ->count(),
             'total_pending_jurnal' => $fakturDraftJurnal + $penjualanDraftJurnal,
         ];
     }

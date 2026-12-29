@@ -228,9 +228,11 @@ class PermissionService
                     'label'   => 'Pelunasan Hutang (Bukti Kas Keluar - BKK)',
                     'desc'    => 'Eksekusi pembayaran tagihan secara tunai/cash, transfer bank, cicilan parsial, atau pelunasan batch.',
                     'actions' => [
-                        'view'   => ['key' => 'bayar_hutang_view',   'label' => 'Lihat Bukti Bayar'],
-                        'create' => ['key' => 'bayar_hutang_create', 'label' => 'Input Pembayaran / BKK'],
-                        'delete' => ['key' => 'bayar_hutang_void',   'label' => 'Batalkan / Void Pembayaran'],
+                        'view'            => ['key' => 'bayar_hutang_view',            'label' => 'Lihat Daftar & Detail Bayar Hutang'],
+                        'create'          => ['key' => 'bayar_hutang_create',          'label' => 'Ajukan Pembayaran Hutang'],
+                        'pengajuan_edit'  => ['key' => 'bayar_hutang_pengajuan_edit',  'label' => 'Edit Pengajuan Menunggu Approval'],
+                        'pengajuan_batal' => ['key' => 'bayar_hutang_pengajuan_batal', 'label' => 'Batalkan Pengajuan Menunggu Approval'],
+                        'delete'          => ['key' => 'bayar_hutang_void',            'label' => 'Batalkan / VOID BKK Pembayaran'],
                     ],
                 ],
                 'BAYAR_PIUTANG' => [
@@ -594,6 +596,8 @@ class PermissionService
             'hutang_delete',
             'bayar_hutang_view',
             'bayar_hutang_create',
+            'bayar_hutang_pengajuan_edit',
+            'bayar_hutang_pengajuan_batal',
             'bayar_hutang_void',
             'kas_masuk_view',
             'kas_masuk_create',

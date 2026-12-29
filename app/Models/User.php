@@ -740,12 +740,26 @@ class User extends Authenticatable
 
     public function canAccessBayarHutang(): bool
     {
-        return $this->isSuperAdmin() || $this->canDo('bayar_hutang_view') || $this->canDo('bayar_hutang_create');
+        return $this->isSuperAdmin()
+            || $this->canDo('bayar_hutang_view')
+            || $this->canDo('bayar_hutang_create')
+            || $this->canDo('bayar_hutang_pengajuan_edit')
+            || $this->canDo('bayar_hutang_pengajuan_batal');
     }
 
     public function canCreateBayarHutang(): bool
     {
         return $this->isSuperAdmin() || $this->canDo('bayar_hutang_create');
+    }
+
+    public function canEditPengajuanBayarHutang(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('bayar_hutang_pengajuan_edit');
+    }
+
+    public function canBatalPengajuanBayarHutang(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('bayar_hutang_pengajuan_batal');
     }
 
     public function canVoidBayarHutang(): bool

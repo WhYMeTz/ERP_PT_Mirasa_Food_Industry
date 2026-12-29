@@ -52,6 +52,10 @@ class ApprovalProduksiController extends Controller
             $dateTo = '';
         }
 
+        // Tombol pabrik memakai gudang_cd (MFI-CBG, CV-BMB), sedangkan form produksi
+        // menyimpan lokasi_pabrik sebagai MFI / BMB. Samakan dulu sebelum memfilter.
+        $kelompokPabrik = str_contains($pabrik, 'BMB') ? 'BMB' : (str_contains($pabrik, 'MFI') ? 'MFI' : $pabrik);
+
         // --- 1. QUERY PRODUKSI WIP ---
         $wipQuery = DB::table('dat_produksi_hdr as h')
             ->leftJoin('mst_gudang as g', 'g.gudang_id', '=', 'h.gudang_id')
@@ -60,11 +64,11 @@ class ApprovalProduksiController extends Controller
                 $q->whereNull('h.status_cd')
                   ->orWhereNotIn('h.status_cd', ['VOID', 'CANCELLED', 'BATAL']);
             })
-            ->where(function ($q) use ($pabrik) {
-                if ($pabrik === 'MFI') {
+            ->where(function ($q) use ($pabrik, $kelompokPabrik) {
+                if ($kelompokPabrik === 'MFI') {
                     $q->whereRaw("UPPER(COALESCE(NULLIF(TRIM(h.lokasi_pabrik), ''), g.gudang_cd, '')) IN ('MFI', 'BARAT', 'MFI-CBG')");
-                } elseif ($pabrik === 'BMB') {
-                    $q->whereRaw("UPPER(COALESCE(NULLIF(TRIM(h.lokasi_pabrik), ''), g.gudang_cd, '')) IN ('BMB', 'TIMUR')");
+                } elseif ($kelompokPabrik === 'BMB') {
+                    $q->whereRaw("UPPER(COALESCE(NULLIF(TRIM(h.lokasi_pabrik), ''), g.gudang_cd, '')) IN ('BMB', 'TIMUR', 'CV-BMB', 'BAHTERA')");
                 } else {
                     $q->whereRaw("UPPER(COALESCE(NULLIF(TRIM(h.lokasi_pabrik), ''), g.gudang_cd, '')) = ?", [$pabrik]);
                 }

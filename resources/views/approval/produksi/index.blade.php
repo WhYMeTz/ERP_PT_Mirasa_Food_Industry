@@ -985,16 +985,16 @@
 
             <div class="hp-controls-right">
                 {{-- Switcher Perusahaan Dinamis dari Master Perusahaan --}}
-                <div class="hp-pabrik-switch" role="group" aria-label="Pilih Perusahaan">
+                <select aria-label="Pilih Perusahaan" onchange="window.location.href = this.value"
+                        style="height:38px; padding:0 12px; border:1px solid #e4e4e7; border-radius:10px; background:#fff; font-size:13px; font-weight:700; cursor:pointer;">
                     @foreach ($perusahaans as $pr)
                         @php $code = strtoupper((string) $pr->gudang_cd); @endphp
-                        <a href="{{ route('gudang.po.approval_center.hasil_produksi', array_merge($baseParams, ['pabrik' => $code, 'tab' => $tab])) }}"
-                           class="hp-pabrik-btn {{ $pabrik === $code ? 'active' : '' }}"
-                           title="{{ $pr->gudang_nm }}">
-                            {{ $code }}
-                        </a>
+                        <option value="{{ route('gudang.po.approval_center.hasil_produksi', array_merge($baseParams, ['pabrik' => $code, 'tab' => $tab])) }}"
+                                @selected($pabrik === $code)>
+                            {{ $pr->gudang_nm }} ({{ $code }})
+                        </option>
                     @endforeach
-                </div>
+                </select>
 
                 {{-- Form Filter Tanggal 2-Panel --}}
                 <form id="hpDateForm" method="GET" action="{{ route('gudang.po.approval_center.hasil_produksi') }}" style="margin: 0;">

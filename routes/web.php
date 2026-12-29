@@ -329,6 +329,17 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('id');
         Route::get('po/approval-center/laporan-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveIndex'])
             ->name('po.approval_center.laporan_penjualan');
+        // Laporan Keuangan Portal Pimpinan (hanya lihat), data sama dengan ERP
+        Route::controller(\App\Http\Controllers\Gudang\ApprovalRingkasanController::class)
+            ->prefix('po/approval-center/ringkasan-eksekutif')
+            ->middleware('role:SUPERADMIN,laporan_keuangan_view,jurnal_view,jurnal_create,coa_view,coa_manage')
+            ->group(function () {
+                Route::get('/', 'index')->name('po.approval_center.ringkasan_eksekutif');
+                Route::get('laba-rugi', 'labaRugi')->name('po.approval_center.ringkasan_eksekutif.laba_rugi');
+                Route::get('neraca', 'neraca')->name('po.approval_center.ringkasan_eksekutif.neraca');
+                Route::get('neraca-saldo', 'neracaSaldo')->name('po.approval_center.ringkasan_eksekutif.neraca_saldo');
+                Route::get('arus-kas', 'arusKas')->name('po.approval_center.ringkasan_eksekutif.arus_kas');
+            });
         Route::get('po/approval-center/retur-penjualan', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturIndex'])
             ->name('po.approval_center.retur_penjualan');
         Route::get('po/approval-center/retur-penjualan/{id}', [\App\Http\Controllers\Penjualan\LaporanPenjualanController::class, 'executiveReturShow'])
@@ -376,6 +387,8 @@ Route::middleware('auth')->group(function () {
             ->name('po.approval_center.hutang_bayar.setujui');
         Route::post('po/approval-center/hutang-bayar/{id}/tolak', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'tolak'])
             ->name('po.approval_center.hutang_bayar.tolak');
+        Route::get('po/approval-center/piutang', [\App\Http\Controllers\Gudang\ApprovalPiutangController::class, 'index'])
+            ->name('po.approval_center.piutang');
 
         // Purchase Order (PO): Create & Manage (Berdasarkan izin 'po_create')
         Route::post('po/{id}/cancel', [PoController::class, 'cancel'])

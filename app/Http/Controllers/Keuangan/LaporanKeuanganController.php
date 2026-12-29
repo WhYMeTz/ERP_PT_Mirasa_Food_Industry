@@ -33,7 +33,7 @@ class LaporanKeuanganController extends Controller
                 $label = 'Hari Ini (' . $now->format('d M Y') . ')';
                 break;
             case 'last_month':
-                $last = $now->copy()->subMonth();
+                $last = $now->copy()->subMonthNoOverflow();
                 $start = $last->startOfMonth()->toDateString();
                 $end = $last->endOfMonth()->toDateString();
                 $label = 'Bulan Lalu (' . $last->translatedFormat('F Y') . ')';

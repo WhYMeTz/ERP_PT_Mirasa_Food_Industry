@@ -108,7 +108,7 @@ class LaporanKeuanganService
             // A. PENDAPATAN (4xxx)
             if ($acc->kategori_akun === 'PENDAPATAN' || str_starts_with($kode, '4')) {
                 if ($kode === '4200' || str_contains(strtolower($nama), 'lain-lain') || str_contains(strtolower($nama), 'non operasional')) {
-                    $nominal = ($acc->saldo_normal === 'KREDIT') ? ($kredit - $debet) : ($debet - $kredit);
+                    $nominal = $kredit - $debet;
                     $pendapatanNonOps[] = [
                         'coa_id'    => $acc->coa_id,
                         'kode_akun' => $kode,
@@ -118,7 +118,7 @@ class LaporanKeuanganService
                     $totalPendapatanNonOps += $nominal;
                 } else {
                     // Pendapatan usaha utama (retur bernilai kontra / mengurangi)
-                    $nominal = ($acc->saldo_normal === 'KREDIT') ? ($kredit - $debet) : -($debet - $kredit);
+                    $nominal = $kredit - $debet;
                     $pendapatanOperasional[] = [
                         'coa_id'    => $acc->coa_id,
                         'kode_akun' => $kode,
@@ -130,7 +130,7 @@ class LaporanKeuanganService
             }
             // B. HARGA POKOK PENJUALAN / HPP (5xxx)
             elseif ($acc->kategori_akun === 'HPP' || str_starts_with($kode, '5')) {
-                $nominal = ($acc->saldo_normal === 'DEBET') ? ($debet - $kredit) : ($kredit - $debet);
+                $nominal = $debet - $kredit;
                 $hppItems[] = [
                     'coa_id'    => $acc->coa_id,
                     'kode_akun' => $kode,
@@ -141,7 +141,7 @@ class LaporanKeuanganService
             }
             // C. BEBAN OPERASIONAL & NON-OPS (6xxx)
             elseif ($acc->kategori_akun === 'BEBAN' || str_starts_with($kode, '6')) {
-                $nominal = ($acc->saldo_normal === 'DEBET') ? ($debet - $kredit) : ($kredit - $debet);
+                $nominal = $debet - $kredit;
 
                 if (in_array($kode, ['6109', '6110']) || str_contains(strtolower($nama), 'bank') || str_contains(strtolower($nama), 'lain-lain')) {
                     $bebanNonOps[] = [
@@ -237,6 +237,11 @@ class LaporanKeuanganService
 
             // 1. AKTIVA (Kode 1xxx)
             if ($kategori === 'AKTIVA' || str_starts_with($kode, '1')) {
+                // Akun kontra (mis. akumulasi penyusutan) mengurangi aset
+                if ($coa->saldo_normal !== 'DEBET') {
+                    $balance = -$balance;
+                }
+
                 // Aktiva Tetap: 12xx (Tanah, Mesin)
                 if (str_starts_with($kode, '12')) {
                     $aktivaTetap[] = [
@@ -276,6 +281,11 @@ class LaporanKeuanganService
             }
             // 2. KEWAJIBAN / HUTANG (Kode 2xxx)
             elseif (in_array($kategori, ['PASIVA', 'KEWAJIBAN', 'HUTANG']) || str_starts_with($kode, '2')) {
+                // Akun bersaldo normal DEBET di kelompok ini mengurangi kewajiban
+                if ($coa->saldo_normal !== 'KREDIT') {
+                    $balance = -$balance;
+                }
+
                 $subLabel = $subKategori;
                 if (!$subLabel) {
                     if ($kode === '2100') {
@@ -300,8 +310,8 @@ class LaporanKeuanganService
             }
             // 3. EKUITAS / MODAL (Kode 3xxx)
             elseif (in_array($kategori, ['MODAL', 'EKUITAS']) || str_starts_with($kode, '3')) {
-                // Prive bersifat kontra ekuitas (mengurangi modal)
-                $nominal = ($kode === '3110' || str_contains(strtolower($nama), 'prive')) ? -$balance : $balance;
+                // Akun kontra ekuitas (mis. prive, saldo normal DEBET) mengurangi modal
+                $nominal = ($coa->saldo_normal === 'KREDIT') ? $balance : -$balance;
 
                 $ekuitasItems[] = [
                     'coa_id'       => $coaId,

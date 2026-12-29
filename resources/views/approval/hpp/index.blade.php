@@ -644,7 +644,19 @@
 </style>
 
 @php
-    $pabrikLabel = $pabrik === 'BMB' ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry';
+    // Nama perusahaan diambil dari Master Perusahaan. Nilai filter HPP tetap MFI / BMB.
+    $opsiPerusahaan = \Illuminate\Support\Facades\DB::table('mst_gudang')
+        ->where('deleted_st', false)
+        ->where('active_st', true)
+        ->whereIn('tipe_gudang_cd', ['Pusat', 'Cabang', 'Anak Perusahaan'])
+        ->orderByDesc('gudang_id') // entitas tertua menang bila kodenya sekelompok
+        ->get(['gudang_cd', 'gudang_nm'])
+        ->mapWithKeys(function ($g) {
+            $cd = strtoupper((string) $g->gudang_cd);
+            $key = str_contains($cd, 'BMB') ? 'BMB' : (str_contains($cd, 'MFI') ? 'MFI' : null);
+            return $key ? [$key => $g->gudang_nm] : [];
+        });
+    $pabrikLabel = $opsiPerusahaan[$pabrik] ?? ($pabrik === 'BMB' ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry');
     $periodText = match ($preset) {
         'ALL'        => 'Semua Tanggal',
         'TODAY'      => 'Hari Ini',
@@ -688,13 +700,16 @@
             </div>
 
             <div class="hp-controls-right">
-                {{-- Switcher Perusahaan MFI | BMB --}}
-                <div class="hp-pabrik-switch" role="group" aria-label="Pilih Perusahaan">
-                    <a href="{{ route('gudang.po.approval_center.hpp', array_merge(request()->except('page'), ['pabrik' => 'MFI'])) }}"
-                       class="hp-pabrik-btn {{ $pabrik === 'MFI' ? 'active' : '' }}" title="PT Mirasa Food Industry">MFI</a>
-                    <a href="{{ route('gudang.po.approval_center.hpp', array_merge(request()->except('page'), ['pabrik' => 'BMB'])) }}"
-                       class="hp-pabrik-btn {{ $pabrik === 'BMB' ? 'active' : '' }}" title="CV Bahtera Mandiri Bersama">BMB</a>
-                </div>
+                {{-- Dropdown Perusahaan (nama dari Master Perusahaan) --}}
+                <select aria-label="Pilih Perusahaan" class="hp-select" style="height: 36px; border-radius: 10px; font-weight: 700;"
+                        onchange="window.location.href = this.value">
+                    @foreach ($opsiPerusahaan as $kode => $nama)
+                        <option value="{{ route('gudang.po.approval_center.hpp', array_merge(request()->except('page'), ['pabrik' => $kode])) }}"
+                                {{ $pabrik === $kode ? 'selected' : '' }}>
+                            {{ $nama }} ({{ $kode }})
+                        </option>
+                    @endforeach
+                </select>
 
                 {{-- Form Filter Tanggal 2-Panel (Identik dengan Hasil Produksi) --}}
                 <form id="hppDateForm" method="GET" action="{{ route('gudang.po.approval_center.hpp') }}" style="margin: 0;">

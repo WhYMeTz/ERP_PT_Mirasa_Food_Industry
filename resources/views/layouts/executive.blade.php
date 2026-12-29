@@ -182,10 +182,6 @@
             ->whereRaw('COALESCE(atasan_reviewed_st, false) = false')
             ->count();
 
-        $recentPos = \App\Models\Gudang\DatPoHdr::where('deleted_st', false)
-            ->latest('created_at')
-            ->limit(5)
-            ->get();
     @endphp
 
     <div class="exec-layout-shell">
@@ -208,7 +204,7 @@
                 </button>
             </div>
 
-            {{-- 1B. BRAND LOGO PT. MIRASA FOOD INDUSTRY --}}
+            {{-- 2. BRAND LOGO PT. MIRASA FOOD INDUSTRY --}}
             <div class="macos-brand-header">
                 <img src="{{ asset('images/logo.png') }}" alt="Logo PT. Mirasa Food Industry" class="macos-brand-logo" onerror="this.style.display='none'">
                 <div class="macos-brand-text">
@@ -217,7 +213,7 @@
                 </div>
             </div>
 
-            {{-- 2. Date Meta & Weather Sketch --}}
+            {{-- 3. Date Meta & Weather Sketch --}}
             @php
                 $weather = app(\App\Services\Common\WeatherService::class)->getCurrentWeather();
             @endphp
@@ -238,7 +234,8 @@
                         <span>{{ $weather['temp'] }}°C</span>
                     </div>
                 </div>
-                {{-- Dynamic Hand-Drawn Weather Sketch matching live WeatherService condition --}}
+
+                {{-- 4. Dynamic Hand-Drawn Weather Sketch matching live WeatherService condition --}}
                 <div class="macos-sketch-col" title="{{ $weather['label'] }} • {{ $weather['location'] }}">
                     @if($weather['condition'] === 'storm')
                         <svg width="68" height="44" viewBox="0 -6 100 66" fill="none" stroke="#27272a" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
@@ -304,7 +301,7 @@
                 </div>
             </div>
 
-            {{-- 3. Primary Action Button (Black Pill with subtle shadow) --}}
+            {{-- 5. Primary Action Button (Black Pill with subtle shadow) --}}
             <div class="macos-action-btn-wrap">
                 <a href="{{ route('gudang.po.approval_center', ['status' => 'PENDING_APPROVAL']) }}" 
                    class="macos-primary-btn" 
@@ -317,7 +314,7 @@
                 </a>
             </div>
 
-            {{-- Scrollable Nav Container --}}
+            {{-- 6. Scrollable Nav Container --}}
             <div class="macos-nav-scroll-area">
                 
                 {{-- SECTION 1: PUSAT PERSETUJUAN (APPROVAL HUB) --}}
@@ -374,7 +371,7 @@
                         </a>
                     </li>
 
-                    {{-- Persetujuan Pembayaran Supplier --}}
+                    {{-- 4. Persetujuan Pembayaran Supplier --}}
                     @if(\App\Models\Keuangan\DatPengajuanBayarHutang::bolehSetujui(auth()->user()))
                     @php $menungguBayar = \App\Models\Keuangan\DatPengajuanBayarHutang::where('status', 'MENUNGGU')->count(); @endphp
                     <li>
@@ -393,16 +390,16 @@
                     </li>
                     @endif
 
-                    {{-- 4. Penyesuaian Stok (Opname) --}}
+                    {{-- 5. Monitoring Piutang Usaha (hanya lihat) --}}
                     <li>
-                        <a href="{{ route('gudang.stok.index') }}" 
-                           data-nav="stok"
-                           class="macos-nav-item {{ (request()->routeIs('gudang.stok.*') && request('status') !== 'menipis') ? 'active' : '' }}"
-                           data-tooltip="Penyesuaian Stok">
+                        <a href="{{ route('gudang.po.approval_center.piutang') }}"
+                           data-nav="piutang"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.piutang') ? 'active' : '' }}"
+                           data-tooltip="Piutang Usaha">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
                             </svg>
-                            <span class="sidebar-hide-on-collapse">Penyesuaian Stok</span>
+                            <span class="sidebar-hide-on-collapse">Piutang Usaha</span>
                         </a>
                     </li>
                 </ul>
@@ -413,6 +410,7 @@
                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </div>
                 <ul class="macos-nav-group">
+                    {{-- 1. Stok Bahan Gudang --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.stok_bahan') }}"
                            data-nav="stok_bahan"
@@ -425,6 +423,8 @@
                             @endif
                         </a>
                     </li>
+
+                    {{-- 2. Hasil Produksi (WIP &amp; FG) --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hasil_produksi') }}"
                            data-nav="hasil_produksi"
@@ -434,6 +434,8 @@
                             <span class="sidebar-hide-on-collapse">Hasil Produksi</span>
                         </a>
                     </li>
+
+                    {{-- 3. Laporan HPP Terpadu (WIP &amp; FG) --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hpp') }}"
                            data-nav="laporan_hpp"
@@ -443,6 +445,8 @@
                             <span class="sidebar-hide-on-collapse">Laporan HPP</span>
                         </a>
                     </li>
+
+                    {{-- 4. Laporan Penjualan (PO, Langsung &amp; BP) --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.laporan_penjualan') }}"
                            data-nav="laporan_penjualan"
@@ -452,6 +456,8 @@
                             <span class="sidebar-hide-on-collapse">Laporan Penjualan</span>
                         </a>
                     </li>
+
+                    {{-- 5. Retur & Pemusnahan Penjualan --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.retur_penjualan') }}"
                            data-nav="retur_penjualan"
@@ -464,6 +470,8 @@
                             @endif
                         </a>
                     </li>
+
+                    {{-- 6. Selisih Serah Terima --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.selisih_produksi_page') }}" 
                            data-nav="selisih_produksi"
@@ -476,6 +484,8 @@
                             @endif
                         </a>
                     </li>
+
+                    {{-- 7. Jatuh Tempo Hutang Dagang --}}
                     <li>
                         <a href="{{ route('gudang.po.approval_center.hutang', ['tab' => 'hutang', 'tempo' => 'lewat']) }}" 
                            data-nav="hutang_jatuh_tempo"
@@ -488,38 +498,19 @@
                             @endif
                         </a>
                     </li>
+
+                    {{-- 8. Ringkasan Eksekutif --}}
                     <li>
-                        <a href="javascript:void(0)" 
+                        <a href="{{ route('gudang.po.approval_center.ringkasan_eksekutif') }}" 
                            data-nav="summary"
-                           class="macos-nav-item" 
-                           data-tooltip="Ringkasan Eksekutif (Segera Hadir)"
-                                                   onclick="alert('Modul Ringkasan Eksekutif & BI Dashboard sedang dalam tahap integrasi metrik pabrik.')">
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.ringkasan_eksekutif*') ? 'active' : '' }}" 
+                           data-tooltip="Ringkasan Eksekutif">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                             <span class="sidebar-hide-on-collapse">Ringkasan Eksekutif</span>
-                            <span class="macos-circle-badge sidebar-hide-on-collapse" style="background: #e4e4e7; color: #71717a; font-size: 9px; padding: 2px 5px; border-radius: 4px; width: auto; height: auto;">Segera</span>
                         </a>
                     </li>
                 </ul>
 
-                {{-- SECTION 3: PO TERBARU --}}
-                <div class="macos-section-header sidebar-hide-on-collapse">
-                    <span>PO Terbaru</span>
-                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </div>
-                <ul class="macos-nav-group sidebar-hide-on-collapse">
-                    @forelse($recentPos as $rPo)
-                        @php $diffStr = $rPo->created_at ? $rPo->created_at->diffForHumans(null, true, true) : '1d'; @endphp
-                        <li>
-                            <a href="{{ route('gudang.po.review', $rPo->po_id) }}" class="macos-nav-item {{ (request()->routeIs('gudang.po.review') && request('id') == $rPo->po_id) ? 'active' : '' }}" data-tooltip="{{ $rPo->po_no }}">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span class="macos-recent-title">{{ $rPo->po_no }}</span>
-                                <span class="macos-recent-time">{{ $diffStr }}</span>
-                            </a>
-                        </li>
-                    @empty
-                        <li style="padding: 0.35rem 0.65rem; font-size: 0.75rem; color: #a1a1aa;">Belum ada riwayat PO</li>
-                    @endforelse
-                </ul>
             </div>
 
             {{-- 4. macOS Bottom Utility Bar --}}
@@ -545,7 +536,7 @@
             <div id="macosProgressBar" class="macos-top-progress-bar"></div>
             <div id="execContentArea">
                 <div class="exec-top-header-bar">
-                    @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*') && !request()->routeIs('gudang.po.approval_center.retur_penjualan*') && !request()->routeIs('gudang.po.approval_center.hutang*'))
+                    @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*') && !request()->routeIs('gudang.po.approval_center.retur_penjualan*') && !request()->routeIs('gudang.po.approval_center.hutang*') && !request()->routeIs('gudang.po.approval_center.piutang') && !request()->routeIs('gudang.po.approval_center.ringkasan_eksekutif*'))
                     <div class="top-nav-search-bar">
                         <div class="search-box-wrap">
                             <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>

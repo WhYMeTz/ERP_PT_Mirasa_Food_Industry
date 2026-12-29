@@ -1,32 +1,36 @@
-{{-- MODAL POPUP DETAIL AKUN PENGGUNA --}}
-<div id="modalDetailUser" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 680px;">
-        <div class="modal-header" style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; padding: 1.15rem 1.5rem;">
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <div id="detailUserAvatar" style="width: 44px; height: 44px; border-radius: 10px; background: #dc2626; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; font-weight: 800; box-shadow: 0 4px 10px rgba(220, 38, 38, 0.2);">
+{{-- MODAL POPUP DETAIL AKUN PENGGUNA (OBSIDIAN SLATE ENTERPRISE STANDARD) --}}
+<div id="modalDetailUser" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-dialog brg-modal-dialog" style="max-width: 680px;">
+        <div class="brg-modal-header">
+            <div class="brg-modal-title-wrap">
+                <div id="detailUserAvatar" style="width: 42px; height: 42px; border-radius: 10px; background: #0f172a; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 800; flex-shrink: 0;">
                     U
                 </div>
                 <div>
-                    <h2 class="modal-title" id="detailModalTitle" style="font-size: 1.125rem; font-weight: 800; color: #0f172a; margin-bottom: 0.15rem;">
+                    <h2 class="brg-modal-title" id="detailModalTitle" style="margin-bottom: 0.2rem;">
                         Detail Akun Pengguna
                     </h2>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <span id="detailRoleBadge" class="badge" style="background: #fee2e2; color: #991b1b; font-size: 0.725rem; font-weight: 700;">
+                    <div style="display: flex; align-items: center; gap: 0.45rem;">
+                        <span id="detailRoleBadge" class="badge" style="background: #f1f5f9; color: #334155; font-size: 0.7rem; font-weight: 700;">
                             ROLE
                         </span>
-                        <span id="detailStatusBadge" class="badge badge-success" style="font-size: 0.725rem;">
+                        <span id="detailStatusBadge" class="badge badge-success" style="font-size: 0.7rem;">
                             Aktif
                         </span>
                     </div>
                 </div>
             </div>
-            <button type="button" class="modal-close" onclick="closeModal('modalDetailUser')" style="font-size: 1.5rem; line-height: 1;">&times;</button>
+            <button type="button" class="brg-modal-close" onclick="closeModal('modalDetailUser')" aria-label="Tutup modal">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
         </div>
 
-        <div class="modal-body" style="padding: 1.5rem; max-height: calc(85vh - 120px); overflow-y: auto;">
+        <div class="brg-modal-body" style="max-height: calc(85vh - 135px); overflow-y: auto;">
             {{-- Loading State --}}
             <div id="detailLoadingSpinner" style="text-align: center; padding: 2.5rem 1rem;">
-                <div style="display: inline-block; width: 34px; height: 34px; border: 3px solid #e2e8f0; border-top-color: #dc2626; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+                <div style="display: inline-block; width: 32px; height: 32px; border: 3px solid #e2e8f0; border-top-color: #0f172a; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
                 <p style="color: #64748b; font-size: 0.825rem; margin-top: 0.75rem; font-weight: 600;">Memuat informasi akun pengguna...</p>
             </div>
 
@@ -75,8 +79,8 @@
                                     <span>Salin</span>
                                 </button>
                             </div>
-                            <span style="display: block; font-size: 0.685rem; color: #059669; font-weight: 600; margin-top: 0.35rem;">
-                                🔒 Terdekripsi: Kata sandi ini hanya ditampilkan kepada pengguna dengan hak akses Superadmin.
+                            <span style="display: block; font-size: 0.7rem; color: #475569; font-weight: 500; margin-top: 0.35rem;">
+                                Terdekripsi: Kata sandi ini hanya ditampilkan kepada pengguna dengan hak akses Super Administrator.
                             </span>
                         </div>
 
@@ -174,12 +178,12 @@
             </div>
         </div>
 
-        <div class="modal-footer" style="background: #f8fafc; border-top: 1.5px solid #e2e8f0; padding: 0.85rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+        <div class="brg-modal-footer" style="justify-content: space-between;">
             <span style="font-size: 0.725rem; color: #64748b;">ID Pengguna: #<strong id="detailUserId">0</strong></span>
             <div style="display: flex; gap: 0.5rem;">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalDetailUser')">Tutup</button>
-                <button type="button" id="btnEditFromDetail" class="btn btn-primary" style="background: #0284c7; border-color: #0284c7;">
-                    ✏️ Edit Akun
+                <button type="button" class="brg-btn-secondary" onclick="closeModal('modalDetailUser')">Tutup</button>
+                <button type="button" id="btnEditFromDetail" class="brg-btn-primary">
+                    Edit Akun
                 </button>
             </div>
         </div>

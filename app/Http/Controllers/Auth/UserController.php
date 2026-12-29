@@ -64,9 +64,11 @@ class UserController extends Controller
             ]);
         }
 
+        $activeSuperAdminCount = $this->userService->countActiveSuperAdmins();
+
         return view('master_data.user.index', compact(
             'userList', 'karyawanList', 'gudangList', 'liniList', 'roleList', 'allRoles', 'search', 'role',
-            'matrix', 'modules', 'userStats'
+            'matrix', 'modules', 'userStats', 'activeSuperAdminCount'
         ));
     }
 
@@ -90,7 +92,21 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, $id = null): RedirectResponse|JsonResponse
     {
         $userId = (int) ($request->route('pengguna_sistem') ?? $id ?? $request->input('id'));
-        $user = $this->userService->update($userId, $request->validated());
+
+        try {
+            $user = $this->userService->update($userId, $request->validated());
+        } catch (\InvalidArgumentException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', $e->getMessage());
+        }
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -107,7 +123,20 @@ class UserController extends Controller
 
     public function destroy(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        $this->userService->delete($id);
+        try {
+            $this->userService->delete($id);
+        } catch (\InvalidArgumentException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', $e->getMessage());
+        }
 
         if ($request->wantsJson()) {
             return response()->json([

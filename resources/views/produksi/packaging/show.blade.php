@@ -416,7 +416,7 @@
                         <div style="margin-top: 0.25rem;"><strong>Catatan Gudang:</strong> {{ $header->verif_catatan }} <span style="opacity: 0.75;">({{ $header->verif_by }})</span></div>
                     @endif
                 </div>
-                @if(Auth::user()?->canVerifyProduksi())
+                @if(Auth::user()?->canVerifyPackaging())
                     <button type="button" onclick="openModalVerifPackaging()" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-weight: 700; font-size: 0.82rem; padding: 0.5rem 1rem; border-radius: 8px; white-space: nowrap;">
                         Verifikasi Penerimaan Gudang
                     </button>
@@ -1167,7 +1167,7 @@
 </div>
 
 {{-- MODAL VERIFIKASI PENERIMAAN GUDANG FG --}}
-@if($header->status_cd !== 'VOID' && $header->isPendingVerif() && Auth::user()?->canVerifyProduksi())
+@if($header->status_cd !== 'VOID' && $header->isPendingVerif() && Auth::user()?->canVerifyPackaging())
 <div id="modalVerifPackaging" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
     <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 470px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden;">
         <div style="padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">

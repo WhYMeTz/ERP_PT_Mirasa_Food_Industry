@@ -13,11 +13,11 @@ class PermissionService
      * Matriks Hak Akses Berbasis Modul Alur Kerja Pabrik (Domain / Module-Based Matrix)
      */
     public const MODULE_GROUPS = [
-        'INBOUND' => [
-            'group_key'    => 'INBOUND',
-            'group_title'  => '🚚 Pengadaan & Inbound (Bahan Masuk)',
-            'group_desc'   => 'Pesanan PO pembelian, pemeriksaan mutu QC HACCP, penerimaan GRN, dan retur vendor.',
-            'badge'        => 'INBOUND',
+        'PEMBELIAN' => [
+            'group_key'    => 'PEMBELIAN',
+            'group_title'  => 'Pembelian',
+            'group_desc'   => 'Purchase Order (PO Beli), Retur Pembelian Bahan, dan Faktur Pembelian (AP).',
+            'badge'        => 'PEMBELIAN',
             'badge_color'  => '#d97706',
             'bg_color'     => '#fffbeb',
             'border_color' => '#fde68a',
@@ -33,18 +33,39 @@ class PermissionService
                         'delete'  => ['key' => 'po_delete',  'label' => 'Hapus / Batal'],
                     ],
                 ],
-                'QC_MOBILE' => [
-                    'label'   => '📱 QC Mobile (Sampling & Lapangan HP)',
-                    'desc'    => 'Pemeriksaan sampling kedatangan truk di gerbang, checklist hygiene, dan uji wajan fryer via smartphone/tablet.',
+                'RETUR' => [
+                    'label'   => 'Retur Pembelian Bahan',
+                    'desc'    => 'Pengembalian barang reject atau tidak sesuai spesifikasi kembali ke supplier.',
                     'actions' => [
-                        'view'   => ['key' => 'qc_mobile_view',   'label' => 'Buka Riwayat Mobile'],
-                        'create' => ['key' => 'qc_mobile_create', 'label' => 'Input Uji Baru (+QC 1 / +QC 2)'],
-                        'edit'   => ['key' => 'qc_mobile_edit',   'label' => 'Edit / Koreksi di HP'],
-                        'delete' => ['key' => 'qc_mobile_delete', 'label' => 'Hapus / Batal di HP'],
+                        'view'   => ['key' => 'retur_view',   'label' => 'Lihat Retur'],
+                        'create' => ['key' => 'retur_create', 'label' => 'Catat Retur Baru'],
+                        'edit'   => ['key' => 'retur_edit',   'label' => 'Edit / Koreksi'],
+                        'delete' => ['key' => 'retur_delete', 'label' => 'Hapus / Batal'],
                     ],
                 ],
+                'HUTANG' => [
+                    'label'   => 'Faktur Pembelian',
+                    'desc'    => 'Pencatatan faktur tagihan pembelian GRN, tagihan gas bulanan, jatuh tempo, dan potongan retur.',
+                    'actions' => [
+                        'view'   => ['key' => 'hutang_view',   'label' => 'Lihat Tagihan'],
+                        'create' => ['key' => 'hutang_create', 'label' => 'Catat Tagihan Baru'],
+                        'edit'   => ['key' => 'hutang_edit',   'label' => 'Edit / Koreksi Tagihan'],
+                        'delete' => ['key' => 'hutang_delete', 'label' => 'Hapus / Batalkan'],
+                    ],
+                ],
+            ],
+        ],
+        'PENERIMAAN_QC' => [
+            'group_key'    => 'PENERIMAAN_QC',
+            'group_title'  => 'Penerimaan & QC',
+            'group_desc'   => 'QC Inbound & Laborat, Penerimaan Barang (GRN), Terima Karton Balikan, dan QC Lapangan (Mobile).',
+            'badge'        => 'PENERIMAAN & QC',
+            'badge_color'  => '#0284c7',
+            'bg_color'     => '#f0f9ff',
+            'border_color' => '#bae6fd',
+            'modules'      => [
                 'QC_WEB' => [
-                    'label'   => '🖥️ QC Web (Portal HACCP, Dokumen & Cetak Desktop)',
+                    'label'   => 'QC Inbound & Laborat',
                     'desc'    => 'Monitoring portal web desktop, audit lembar dokumen HACCP resmi A4, Berita Acara, dan audit muatan truk.',
                     'actions' => [
                         'view'   => ['key' => 'qc_web_view',   'label' => 'Buka Riwayat & Dokumen Web'],
@@ -54,7 +75,7 @@ class PermissionService
                 ],
                 'TERIMA' => [
                     'label'   => 'Penerimaan Barang (GRN)',
-                    'desc'    => 'Bongkar muat fisik barang, nomor batch kedatangan, dan penimbangan akhir.',
+                    'desc'    => 'Bongkar muat fisik barang, Terima Karton Balikan, Checker Karton, dan penimbangan akhir.',
                     'actions' => [
                         'view'   => ['key' => 'terima_view',   'label' => 'Lihat Penerimaan'],
                         'create' => ['key' => 'terima_create', 'label' => 'Catat Penerimaan'],
@@ -62,36 +83,36 @@ class PermissionService
                         'delete' => ['key' => 'terima_delete', 'label' => 'Hapus / Batal'],
                     ],
                 ],
-                'RETUR' => [
-                    'label'   => 'Retur Pembelian ke Vendor',
-                    'desc'    => 'Pengembalian barang reject atau tidak sesuai spesifikasi kembali ke supplier.',
+                'QC_MOBILE' => [
+                    'label'   => 'QC Lapangan (Mobile)',
+                    'desc'    => 'Pemeriksaan sampling kedatangan truk di gerbang, checklist hygiene, dan uji wajan via HP/tablet.',
                     'actions' => [
-                        'view'   => ['key' => 'retur_view',   'label' => 'Lihat Retur'],
-                        'create' => ['key' => 'retur_create', 'label' => 'Catat Retur Baru'],
-                        'edit'   => ['key' => 'retur_edit',   'label' => 'Edit / Koreksi'],
-                        'delete' => ['key' => 'retur_delete', 'label' => 'Hapus / Batal'],
+                        'view'   => ['key' => 'qc_mobile_view',   'label' => 'Buka Riwayat Mobile'],
+                        'create' => ['key' => 'qc_mobile_create', 'label' => 'Input Uji Baru (+QC 1 / +QC 2)'],
+                        'edit'   => ['key' => 'qc_mobile_edit',   'label' => 'Edit / Koreksi di HP'],
+                        'delete' => ['key' => 'qc_mobile_delete', 'label' => 'Hapus / Batal di HP'],
                     ],
                 ],
             ],
         ],
         'GUDANG' => [
             'group_key'    => 'GUDANG',
-            'group_title'  => '📦 Stok Gudang Bahan Baku & Penolong',
-            'group_desc'   => 'Saldo fisik singkong, minyak, bumbu & kemasan, mutasi kartu stok, dan koreksi opname.',
-            'badge'        => 'GUDANG BAHAN',
+            'group_title'  => 'Gudang & Stok',
+            'group_desc'   => 'Stok Bahan Baku & Penolong, Stock Opname Fisik, Transfer Antar-Gudang, dan Stok WIP & Barang Jadi.',
+            'badge'        => 'GUDANG & STOK',
             'badge_color'  => '#059669',
             'bg_color'     => '#f0fdf4',
             'border_color' => '#a7f3d0',
             'modules'      => [
                 'STOK_BAHAN' => [
-                    'label'   => 'Lacak Stok & Kartu Stok Bahan',
-                    'desc'    => 'Monitoring saldo fisik real-time, buku mutasi kartu stok ledger, dan rekap aset.',
+                    'label'   => 'Stok Bahan Baku & Penolong',
+                    'desc'    => 'Mencakup Kartu Stok Bahan dan Rekap Saldo & Nilai persediaan secara real-time.',
                     'actions' => [
                         'view' => ['key' => 'stok_view', 'label' => 'Buka / Lihat Stok'],
                     ],
                 ],
                 'ADJUSTMENT' => [
-                    'label'   => 'Adjustment Stok (Koreksi Opname)',
+                    'label'   => 'Stock Opname Fisik',
                     'desc'    => 'Penyesuaian selisih fisik stok, susut timbangan, dan opname persediaan bahan.',
                     'actions' => [
                         'view'    => ['key' => 'adjustment_view',    'label' => 'Lihat Koreksi'],
@@ -109,19 +130,26 @@ class PermissionService
                         'delete' => ['key' => 'transfer_void',   'label' => 'Batalkan / Void'],
                     ],
                 ],
+                'STOK_FG' => [
+                    'label'   => 'Stok WIP & Barang Jadi',
+                    'desc'    => 'Mencakup Kartu Stok WIP & FG serta saldo fisik olahan keripik matang siap kemas/jual.',
+                    'actions' => [
+                        'view' => ['key' => 'stok_fg_view', 'label' => 'Buka / Lihat Stok WIP/FG'],
+                    ],
+                ],
             ],
         ],
         'PRODUKSI' => [
             'group_key'    => 'PRODUKSI',
-            'group_title'  => '🏭 Operasional Produksi Pabrik',
-            'group_desc'   => 'Pengeluaran bahan ke dapur penggorengan, input hasil masak olahan, dan buku HPP.',
+            'group_title'  => 'Produksi',
+            'group_desc'   => 'Pemakaian Bahan (SPK), Hasil Olahan Masak (WIP), Pengemasan, Sortir Ulang, HPP, CNG, dan Form HP.',
             'badge'        => 'PRODUKSI',
             'badge_color'  => '#ea580c',
             'bg_color'     => '#fff7ed',
             'border_color' => '#fed7aa',
             'modules'      => [
                 'SPK' => [
-                    'label'   => 'Pemakaian Bahan (BPPB / Pengeluaran)',
+                    'label'   => 'Pemakaian Bahan (SPK)',
                     'desc'    => 'Permintaan dan pengeluaran bahan baku / penolong ke lini produksi pabrik.',
                     'actions' => [
                         'view'   => ['key' => 'pemakaian_view',   'label' => 'Lihat SPK'],
@@ -132,54 +160,74 @@ class PermissionService
                     ],
                 ],
                 'HASIL_PRODUKSI' => [
-                    'label'   => 'Hasil Olahan & Rekapitulasi HPP',
-                    'desc'    => 'Pencatatan batch masak/kemas, borongan pekerja, gas LPG, dan evaluasi biaya HPP.',
+                    'label'   => 'Hasil Olahan Masak (WIP)',
+                    'desc'    => 'Pencatatan dan verifikasi hasil olahan masak keripik setengah jadi (WIP).',
                     'actions' => [
-                        'view'   => ['key' => 'produksi_view',   'label' => 'Lihat Hasil & HPP'],
+                        'view'   => ['key' => 'produksi_view',   'label' => 'Lihat Hasil Masak'],
                         'create' => ['key' => 'produksi_create', 'label' => 'Input Hasil Masak'],
                         'verify' => ['key' => 'produksi_verify', 'label' => 'Verifikasi Gudang WIP'],
                     ],
                 ],
                 'PACKAGING' => [
-                    'label'   => 'Pengemasan Barang Jadi (Packaging)',
-                    'desc'    => 'Proses pengemasan WIP menjadi produk jadi (FG), buffer ruang kemas, dan histori packing.',
+                    'label'   => 'Pengemasan Barang Jadi',
+                    'desc'    => 'Riwayat pengemasan barang jadi (FG), buffer ruang kemas, dan verifikasi Gudang FG.',
                     'actions' => [
                         'view'   => ['key' => 'packaging_view',   'label' => 'Lihat Riwayat Kemas'],
                         'create' => ['key' => 'packaging_create', 'label' => 'Input Hasil Kemas'],
+                        'verify' => ['key' => 'packaging_verify', 'label' => 'Verifikasi Gudang FG'],
                     ],
                 ],
-            ],
-        ],
-        'STOK_PRODUKSI' => [
-            'group_key'    => 'STOK_PRODUKSI',
-            'group_title'  => '🗃️ Stok Hasil Produksi (WIP & FG)',
-            'group_desc'   => 'Persediaan keripik olahan setengah jadi (WIP) dan produk jadi siap jual (Finished Goods).',
-            'badge'        => 'HASIL PRODUKSI',
-            'badge_color'  => '#0891b2',
-            'bg_color'     => '#ecfeff',
-            'border_color' => '#a5f3fc',
-            'modules'      => [
-                'STOK_FG' => [
-                    'label'   => 'Lacak Stok WIP & Barang Jadi (FG)',
-                    'desc'    => 'Saldo fisik olahan keripik matang dan mutasi kartu stok keluar-masuk barang jadi.',
+                'REWORK' => [
+                    'label'   => 'Sortir Ulang (Rework)',
+                    'desc'    => 'Pembongkaran dan sortir ulang batch barang retur atau hold QC.',
                     'actions' => [
-                        'view' => ['key' => 'stok_fg_view', 'label' => 'Buka / Lihat Stok WIP/FG'],
+                        'view'   => ['key' => 'rework_view',   'label' => 'Lihat Riwayat Sortir'],
+                        'create' => ['key' => 'rework_create', 'label' => 'Input Sortir Ulang'],
+                    ],
+                ],
+                'REKAP_HPP' => [
+                    'label'   => 'Buku Rekapitulasi HPP',
+                    'desc'    => 'Evaluasi biaya produksi, rendemen, HPP per kg/karton, dan cetak buku HPP.',
+                    'actions' => [
+                        'view' => ['key' => 'rekap_hpp_view', 'label' => 'Lihat & Cetak Buku HPP'],
+                    ],
+                ],
+                'CNG_MONITORING' => [
+                    'label'   => 'Monitoring Gas CNG',
+                    'desc'    => 'Pemantauan pemakaian gas CNG harian, adjust utilitas, dan rekonsiliasi tagihan gas.',
+                    'actions' => [
+                        'view'   => ['key' => 'cng_monitoring_view',   'label' => 'Lihat Monitoring CNG'],
+                        'create' => ['key' => 'cng_monitoring_manage', 'label' => 'Input / Adjust Gas CNG'],
+                    ],
+                ],
+                'PRODUKSI_MOBILE' => [
+                    'label'   => 'Form Hasil Produksi (HP)',
+                    'desc'    => 'Akses form mobile lapangan untuk input hasil masak produksi harian via HP/tablet.',
+                    'actions' => [
+                        'view' => ['key' => 'produksi_mobile_view', 'label' => 'Buka Form Hasil Produksi HP'],
+                    ],
+                ],
+                'PACKAGING_MOBILE' => [
+                    'label'   => 'Form Packaging (HP)',
+                    'desc'    => 'Akses form mobile lapangan untuk input hasil pengemasan harian via HP/tablet.',
+                    'actions' => [
+                        'view' => ['key' => 'packaging_mobile_view', 'label' => 'Buka Form Packaging HP'],
                     ],
                 ],
             ],
         ],
         'PENJUALAN' => [
             'group_key'    => 'PENJUALAN',
-            'group_title'  => '🛒 Penjualan (Sales Order & Outbound)',
-            'group_desc'   => 'Pesanan pembelian produk keripik jadi dari mitra customer, agen toko, dan distributor.',
+            'group_title'  => 'Penjualan',
+            'group_desc'   => 'PO Penjualan (SO), Penjualan Langsung, Penjualan Bumbu & BP, Surat Jalan, Faktur, dan Retur Penjualan.',
             'badge'        => 'PENJUALAN',
             'badge_color'  => '#2563eb',
             'bg_color'     => '#eff6ff',
             'border_color' => '#bfdbfe',
             'modules'      => [
                 'SO' => [
-                    'label'   => 'PO Penjualan (SO Customer)',
-                    'desc'    => 'Pencatatan pesanan produk jadi dari customer dan pengiriman barang.',
+                    'label'   => 'PO Penjualan (SO)',
+                    'desc'    => 'Pencatatan pesanan produk jadi (SO) dari mitra customer dan rekapitulasi penjualan.',
                     'actions' => [
                         'view'   => ['key' => 'so_view',   'label' => 'Lihat Pesanan'],
                         'create' => ['key' => 'so_create', 'label' => 'Buat SO Baru'],
@@ -187,8 +235,26 @@ class PermissionService
                         'delete' => ['key' => 'so_delete', 'label' => 'Hapus / Batal'],
                     ],
                 ],
+                'PENJUALAN_LANGSUNG' => [
+                    'label'   => 'Penjualan Langsung',
+                    'desc'    => 'Transaksi penjualan tunai/langsung produk jadi di pabrik tanpa melalui PO/SO.',
+                    'actions' => [
+                        'view'   => ['key' => 'direct_sales_view',   'label' => 'Lihat Penjualan Langsung'],
+                        'create' => ['key' => 'direct_sales_create', 'label' => 'Input Penjualan Langsung'],
+                        'delete' => ['key' => 'direct_sales_delete', 'label' => 'Batalkan / Void'],
+                    ],
+                ],
+                'PENJUALAN_BP' => [
+                    'label'   => 'Penjualan Bumbu & BP',
+                    'desc'    => 'Transaksi penjualan bahan penolong, bumbu, dan kemasan (non-core sales).',
+                    'actions' => [
+                        'view'   => ['key' => 'penjualan_bp_view',   'label' => 'Lihat Penjualan Bumbu & BP'],
+                        'create' => ['key' => 'penjualan_bp_create', 'label' => 'Input Penjualan Bumbu & BP'],
+                        'delete' => ['key' => 'penjualan_bp_delete', 'label' => 'Batalkan / Void'],
+                    ],
+                ],
                 'PENGELUARAN' => [
-                    'label'   => 'Pengeluaran Barang & Surat Jalan',
+                    'label'   => 'Pengeluaran Barang (SJ)',
                     'desc'    => 'Penerbitan Surat Jalan outbound pengiriman barang jadi ke mitra customer.',
                     'actions' => [
                         'view'   => ['key' => 'pengeluaran_view',   'label' => 'Lihat Surat Jalan'],
@@ -197,81 +263,91 @@ class PermissionService
                     ],
                 ],
                 'FAKTUR' => [
-                    'label'   => 'Faktur Penjualan & Tagihan Piutang',
+                    'label'   => 'Faktur Penjualan & Piutang',
                     'desc'    => 'Penerbitan faktur komersial (invoice), cetak faktur PDF, dan daftar tagihan customer.',
                     'actions' => [
                         'view' => ['key' => 'faktur_view', 'label' => 'Lihat & Cetak Faktur'],
+                    ],
+                ],
+                'RETUR_PENJUALAN' => [
+                    'label'   => 'Retur Penjualan',
+                    'desc'    => 'Pencatatan pengembalian barang jadi dari customer dan penerimaan stok retur.',
+                    'actions' => [
+                        'view'   => ['key' => 'retur_penjualan_view',   'label' => 'Lihat Retur Penjualan'],
+                        'create' => ['key' => 'retur_penjualan_create', 'label' => 'Input Retur Penjualan'],
+                        'delete' => ['key' => 'retur_penjualan_delete', 'label' => 'Batalkan / Void Retur'],
                     ],
                 ],
             ],
         ],
         'KEUANGAN' => [
             'group_key'    => 'KEUANGAN',
-            'group_title'  => '💰 Keuangan, Hutang & Kas/Bank',
-            'group_desc'   => 'Pengelolaan hutang pembelian supplier, tagihan utilitas gas, pelunasan kas keluar (BKK), dan buku kas bank.',
-            'badge'        => 'KEUANGAN',
+            'group_title'  => 'Keuangan (Kasir)',
+            'group_desc'   => 'Saldo & Mutasi Kas/Bank, Kas Masuk (BKM), Terima Pembayaran Customer, dan Bayar Hutang / Kas Keluar.',
+            'badge'        => 'KEUANGAN (KASIR)',
             'badge_color'  => '#059669',
             'bg_color'     => '#f0fdf4',
             'border_color' => '#a7f3d0',
             'modules'      => [
-                'HUTANG' => [
-                    'label'   => 'Hutang Usaha & Tagihan Supplier (AP)',
-                    'desc'    => 'Pencatatan faktur tagihan pembelian GRN, tagihan gas bulanan, jatuh tempo, dan potongan retur.',
+                'KAS_BANK' => [
+                    'label'   => 'Saldo & Mutasi Kas/Bank',
+                    'desc'    => 'Monitoring saldo kas kecil kantor pabrik, rekening bank, serta riwayat mutasi arus kas.',
                     'actions' => [
-                        'view'   => ['key' => 'hutang_view',   'label' => 'Lihat Tagihan'],
-                        'create' => ['key' => 'hutang_create', 'label' => 'Catat Tagihan Baru'],
-                        'edit'   => ['key' => 'hutang_edit',   'label' => 'Edit / Koreksi Tagihan'],
-                        'delete' => ['key' => 'hutang_delete', 'label' => 'Hapus / Batalkan'],
-                    ],
-                ],
-                'BAYAR_HUTANG' => [
-                    'label'   => 'Pelunasan Hutang (Bukti Kas Keluar - BKK)',
-                    'desc'    => 'Eksekusi pembayaran tagihan secara tunai/cash, transfer bank, cicilan parsial, atau pelunasan batch.',
-                    'actions' => [
-                        'view'            => ['key' => 'bayar_hutang_view',            'label' => 'Lihat Daftar & Detail Bayar Hutang'],
-                        'create'          => ['key' => 'bayar_hutang_create',          'label' => 'Ajukan Pembayaran Hutang'],
-                        'pengajuan_edit'  => ['key' => 'bayar_hutang_pengajuan_edit',  'label' => 'Edit Pengajuan Menunggu Approval'],
-                        'pengajuan_batal' => ['key' => 'bayar_hutang_pengajuan_batal', 'label' => 'Batalkan Pengajuan Menunggu Approval'],
-                        'delete'          => ['key' => 'bayar_hutang_void',            'label' => 'Batalkan / VOID BKK Pembayaran'],
-                    ],
-                ],
-                'BAYAR_PIUTANG' => [
-                    'label'   => 'Pelunasan Piutang Customer (AR)',
-                    'desc'    => 'Pencatatan pembayaran faktur penjualan dari mitra customer dan monitoring sisa piutang.',
-                    'actions' => [
-                        'view'   => ['key' => 'bayar_piutang_view',   'label' => 'Lihat Pelunasan Piutang'],
-                        'create' => ['key' => 'bayar_piutang_create', 'label' => 'Input Pelunasan Piutang'],
-                        'delete' => ['key' => 'bayar_piutang_void',   'label' => 'Batalkan / Void Pelunasan'],
+                        'view'   => ['key' => 'kas_bank_view',   'label' => 'Lihat Saldo & Mutasi'],
+                        'create' => ['key' => 'kas_bank_manage', 'label' => 'Kelola Akun & Penyesuaian Saldo'],
                     ],
                 ],
                 'KAS_MASUK' => [
-                    'label'   => 'Penerimaan Kas & Bank (Bukti Kas Masuk - BKM)',
-                    'desc'    => 'Pencatatan uang masuk dari penjualan limbah, modal owner, pelunasan piutang, dan pendapatan lain.',
+                    'label'   => 'Kas Masuk (BKM)',
+                    'desc'    => 'Pencatatan uang masuk dari penjualan limbah, modal owner, dan pendapatan lain.',
                     'actions' => [
                         'view'   => ['key' => 'kas_masuk_view',   'label' => 'Lihat Bukti Kas Masuk'],
                         'create' => ['key' => 'kas_masuk_create', 'label' => 'Input Kas Masuk (BKM)'],
                         'delete' => ['key' => 'kas_masuk_void',   'label' => 'Batalkan / Void BKM'],
                     ],
                 ],
-                'KAS_BANK' => [
-                    'label'   => 'Kas & Rekening Bank (Buku Mutasi)',
-                    'desc'    => 'Monitoring saldo kas kecil kantor pabrik, rekening BCA & Mandiri, serta riwayat mutasi arus kas.',
+                'BAYAR_PIUTANG' => [
+                    'label'   => 'Terima Pembayaran Customer',
+                    'desc'    => 'Pencatatan pelunasan faktur penjualan dari mitra customer dan monitoring sisa piutang.',
                     'actions' => [
-                        'view'   => ['key' => 'kas_bank_view',   'label' => 'Lihat Saldo & Mutasi'],
-                        'create' => ['key' => 'kas_bank_manage', 'label' => 'Kelola Akun & Penyesuaian Saldo'],
+                        'view'   => ['key' => 'bayar_piutang_view',   'label' => 'Lihat Pelunasan Piutang'],
+                        'create' => ['key' => 'bayar_piutang_create', 'label' => 'Input Pelunasan Piutang'],
+                        'delete' => ['key' => 'bayar_piutang_void',   'label' => 'Batalkan / Void Pelunasan'],
                     ],
                 ],
+                'BAYAR_HUTANG' => [
+                    'label'   => 'Bayar Hutang Supplier & Kas Keluar',
+                    'desc'    => 'Mencakup Bayar Hutang Supplier (BKK) dan Kas Keluar Operasional pabrik.',
+                    'actions' => [
+                        'view'            => ['key' => 'bayar_hutang_view',            'label' => 'Lihat Bukti Bayar'],
+                        'create'          => ['key' => 'bayar_hutang_create',          'label' => 'Input Pembayaran / BKK'],
+                        'pengajuan_edit'  => ['key' => 'bayar_hutang_pengajuan_edit',  'label' => 'Edit Pengajuan Menunggu Approval'],
+                        'pengajuan_batal' => ['key' => 'bayar_hutang_pengajuan_batal', 'label' => 'Batalkan Pengajuan Menunggu Approval'],
+                        'delete'          => ['key' => 'bayar_hutang_void',            'label' => 'Batalkan / Void Pembayaran'],
+                    ],
+                ],
+            ],
+        ],
+        'AKUNTANSI' => [
+            'group_key'    => 'AKUNTANSI',
+            'group_title'  => 'Akuntansi',
+            'group_desc'   => 'Verifikasi Jurnal, Jurnal Umum, Buku Besar, Daftar Akun (COA), Kategori Kas, dan Laporan Keuangan.',
+            'badge'        => 'AKUNTANSI',
+            'badge_color'  => '#0f172a',
+            'bg_color'     => '#f8fafc',
+            'border_color' => '#cbd5e1',
+            'modules'      => [
                 'JURNAL_AKUNTANSI' => [
-                    'label'   => 'Jurnal Umum & Buku Besar (Akuntansi)',
-                    'desc'    => 'Verifikasi pengeluaran kas ke Jurnal Umum, input jurnal manual/penyesuaian, dan akses Buku Besar.',
+                    'label'   => 'Verifikasi Jurnal & Jurnal Umum',
+                    'desc'    => 'Mencakup Verifikasi Jurnal, Jurnal Umum, Buku Besar, dan Pemetaan Jurnal Otomatis.',
                     'actions' => [
                         'view'   => ['key' => 'jurnal_view',   'label' => 'Lihat Jurnal Umum & Buku Besar'],
                         'create' => ['key' => 'jurnal_create', 'label' => 'Verifikasi Jurnal BKK, Input Jurnal Manual & Pemetaan'],
                     ],
                 ],
                 'COA_LAPORAN' => [
-                    'label'   => 'Daftar Akun (COA) & Laporan Keuangan Resmi',
-                    'desc'    => 'Pengelolaan Bagan Akun (COA), pemetaan jurnal otomatis, serta akses Laba Rugi, Neraca, Arus Kas, dan Trial Balance.',
+                    'label'   => 'Daftar Akun (COA) & Laporan Keuangan',
+                    'desc'    => 'Mencakup Daftar Akun (COA), Ringkasan Eksekutif, Laba Rugi, Neraca, Arus Kas, dan Neraca Saldo.',
                     'actions' => [
                         'view'    => ['key' => 'coa_view',              'label' => 'Lihat COA'],
                         'create'  => ['key' => 'coa_manage',            'label' => 'Kelola Akun COA'],
@@ -279,7 +355,7 @@ class PermissionService
                     ],
                 ],
                 'KATEGORI_PENGELUARAN' => [
-                    'label'   => 'Kategori Pengeluaran Kas',
+                    'label'   => 'Kategori Kas Keluar',
                     'desc'    => 'Pengelompokan pos biaya operasional kas keluar harian pabrik.',
                     'actions' => [
                         'view'   => ['key' => 'master_kategori_pengeluaran_view',   'label' => 'Lihat Kategori'],
@@ -289,7 +365,7 @@ class PermissionService
                     ],
                 ],
                 'KATEGORI_PENERIMAAN' => [
-                    'label'   => 'Kategori Penerimaan Kas',
+                    'label'   => 'Kategori Kas Masuk',
                     'desc'    => 'Pengelompokan sumber kas masuk non-penjualan dan pendapatan lain.',
                     'actions' => [
                         'view'   => ['key' => 'master_kategori_penerimaan_view',   'label' => 'Lihat Kategori'],
@@ -302,32 +378,42 @@ class PermissionService
         ],
         'SDM' => [
             'group_key'    => 'SDM',
-            'group_title'  => 'SDM, Absensi & Penggajian (HRIS)',
-            'group_desc'   => 'Pengelolaan presensi harian, integrasi mesin fingerprint pabrik, dan perhitungan gaji/payroll.',
-            'badge'        => 'SDM / HRIS',
+            'group_title'  => 'Karyawan / SDM',
+            'group_desc'   => 'Data Master Karyawan, Fingerprint Karyawan, Jadwal & Shift Kerja, Presensi, dan Rekap Gaji & Payroll.',
+            'badge'        => 'KARYAWAN / SDM',
             'badge_color'  => '#475569',
             'bg_color'     => '#f8fafc',
             'border_color' => '#cbd5e1',
             'modules'      => [
-                'ABSENSI' => [
-                    'label'   => 'Absensi & Presensi Karyawan',
-                    'desc'    => 'Monitoring kehadiran harian, shift kerja, izin/lembur, dan rekap absensi.',
+                'KARYAWAN' => [
+                    'label'   => 'Data Master Karyawan',
+                    'desc'    => 'Profil staf, jabatan, departemen, dan data induk karyawan.',
                     'actions' => [
-                        'view'   => ['key' => 'absensi_view',   'label' => 'Lihat Absensi'],
-                        'create' => ['key' => 'absensi_manage', 'label' => 'Kelola / Koreksi Absensi'],
+                        'view'   => ['key' => 'master_karyawan_view',   'label' => 'Lihat Data'],
+                        'create' => ['key' => 'master_karyawan_create', 'label' => 'Tambah'],
+                        'edit'   => ['key' => 'master_karyawan_edit',   'label' => 'Edit'],
+                        'delete' => ['key' => 'master_karyawan_delete', 'label' => 'Nonaktifkan'],
                     ],
                 ],
                 'FINGERPRINT' => [
-                    'label'   => 'Mesin Fingerprint & Sinkronisasi',
+                    'label'   => 'Fingerprint Karyawan',
                     'desc'    => 'Koneksi perangkat absensi sidik jari dan penarikan log kehadiran otomatis.',
                     'actions' => [
                         'view'   => ['key' => 'fingerprint_view',   'label' => 'Lihat Log Fingerprint'],
                         'create' => ['key' => 'fingerprint_manage', 'label' => 'Kelola & Tarik Data Mesin'],
                     ],
                 ],
+                'ABSENSI' => [
+                    'label'   => 'Jadwal Shift & Presensi Kehadiran',
+                    'desc'    => 'Mencakup Jadwal & Shift Kerja serta Presensi & Kehadiran harian karyawan.',
+                    'actions' => [
+                        'view'   => ['key' => 'absensi_view',   'label' => 'Lihat Absensi'],
+                        'create' => ['key' => 'absensi_manage', 'label' => 'Kelola / Koreksi Absensi'],
+                    ],
+                ],
                 'PAYROLL' => [
-                    'label'   => 'Penggajian & Slip Gaji (Payroll)',
-                    'desc'    => 'Perhitungan upah bulanan/borongan, tunjangan, potongan, dan penerbitan slip gaji.',
+                    'label'   => 'Rekap Gaji & Payroll',
+                    'desc'    => 'Mencakup Rekap Gaji & Payroll, Rincian Payroll Harian, dan penerbitan slip gaji.',
                     'actions' => [
                         'view'   => ['key' => 'payroll_view',   'label' => 'Lihat Data Gaji'],
                         'create' => ['key' => 'payroll_manage', 'label' => 'Proses & Kelola Payroll'],
@@ -337,15 +423,15 @@ class PermissionService
         ],
         'MASTER' => [
             'group_key'    => 'MASTER',
-            'group_title'  => '🗂️ Master Data & Konfigurasi Pabrik',
-            'group_desc'   => 'Katalog material barang, formula resep BOM, tarif upah/FOH, relasi mitra, dan fasilitas.',
-            'badge'        => 'MASTER DATA',
+            'group_title'  => 'Master & Sistem',
+            'group_desc'   => 'Katalog Master Barang, Satuan Ukur, Formula Resep, Lini Produksi, Mitra, Pajak, dan Pengguna Sistem.',
+            'badge'        => 'MASTER & SISTEM',
             'badge_color'  => '#7c3aed',
             'bg_color'     => '#faf5ff',
             'border_color' => '#e9d5ff',
             'modules'      => [
                 'BARANG' => [
-                    'label'   => 'Katalog Barang & Bahan',
+                    'label'   => 'Katalog Master Barang',
                     'desc'    => 'Master singkong, minyak, bumbu, kemasan, WIP & barang jadi.',
                     'actions' => [
                         'view'   => ['key' => 'master_barang_view',   'label' => 'Lihat Data'],
@@ -354,8 +440,18 @@ class PermissionService
                         'delete' => ['key' => 'master_barang_delete', 'label' => 'Nonaktifkan'],
                     ],
                 ],
+                'SATUAN' => [
+                    'label'   => 'Satuan Ukur (UoM)',
+                    'desc'    => 'Unit ukuran standar (kg, roll, bal, pack, liter, sak, karton).',
+                    'actions' => [
+                        'view'   => ['key' => 'master_satuan_view',   'label' => 'Lihat Data'],
+                        'create' => ['key' => 'master_satuan_create', 'label' => 'Tambah'],
+                        'edit'   => ['key' => 'master_satuan_edit',   'label' => 'Edit'],
+                        'delete' => ['key' => 'master_satuan_delete', 'label' => 'Hapus'],
+                    ],
+                ],
                 'RESEP' => [
-                    'label'   => 'Formula Resep (BOM Pabrik)',
+                    'label'   => 'Formula Resep (BOM)',
                     'desc'    => 'Standar komposisi bahan baku & penolong per batch keripik.',
                     'actions' => [
                         'view'   => ['key' => 'master_resep_view',   'label' => 'Lihat Resep'],
@@ -365,16 +461,16 @@ class PermissionService
                     ],
                 ],
                 'TARIF' => [
-                    'label'   => 'Standar Tarif Produksi & FOH',
-                    'desc'    => 'Tarif upah borongan masak, bumbu racik, gas LPG, dan FOH pabrik.',
+                    'label'   => 'Tarif Gas CNG & Biaya Produksi',
+                    'desc'    => 'Pengaturan tarif harga Gas CNG, upah tenaga kerja, dan biaya operasional produksi.',
                     'actions' => [
                         'view'   => ['key' => 'tarif_produksi_view',   'label' => 'Lihat Tarif'],
                         'create' => ['key' => 'tarif_produksi_manage', 'label' => 'Kelola Tarif'],
                     ],
                 ],
                 'LINI' => [
-                    'label'   => 'Lini Produksi / Lokasi Masak',
-                    'desc'    => 'Dapur penggorengan, stasiun perajangan, dan lini pengemasan.',
+                    'label'   => 'Lini Produksi',
+                    'desc'    => 'Pengaturan lini penggorengan IFM, produksi manual, dan lini pengemasan.',
                     'actions' => [
                         'view'   => ['key' => 'master_lini_view',   'label' => 'Lihat Data'],
                         'create' => ['key' => 'master_lini_create', 'label' => 'Tambah'],
@@ -383,8 +479,8 @@ class PermissionService
                     ],
                 ],
                 'SUPPLIER' => [
-                    'label'   => 'Mitra Supplier & Petani',
-                    'desc'    => 'Data kontak, alamat, dan klasifikasi supplier pemasok.',
+                    'label'   => 'Master Supplier',
+                    'desc'    => 'Data kontak, alamat, tempo (TOP), dan klasifikasi supplier pemasok.',
                     'actions' => [
                         'view'   => ['key' => 'master_supplier_view',   'label' => 'Lihat Data'],
                         'create' => ['key' => 'master_supplier_create', 'label' => 'Tambah'],
@@ -393,8 +489,8 @@ class PermissionService
                     ],
                 ],
                 'CUSTOMER' => [
-                    'label'   => 'Mitra Customer (Toko / Agen)',
-                    'desc'    => 'Data klien pembeli produk keripik dan kontak toko.',
+                    'label'   => 'Master Customer',
+                    'desc'    => 'Data klien pembeli produk keripik, pengaturan layout faktur/SJ, dan kontak.',
                     'actions' => [
                         'view'   => ['key' => 'master_customer_view',   'label' => 'Lihat Data'],
                         'create' => ['key' => 'master_customer_create', 'label' => 'Tambah'],
@@ -402,45 +498,15 @@ class PermissionService
                         'delete' => ['key' => 'master_customer_delete', 'label' => 'Nonaktifkan'],
                     ],
                 ],
-                'KARYAWAN' => [
-                    'label'   => 'Data Karyawan & Operator',
-                    'desc'    => 'Profil staf, jabatan, departemen, dan data absensi.',
-                    'actions' => [
-                        'view'   => ['key' => 'master_karyawan_view',   'label' => 'Lihat Data'],
-                        'create' => ['key' => 'master_karyawan_create', 'label' => 'Tambah'],
-                        'edit'   => ['key' => 'master_karyawan_edit',   'label' => 'Edit'],
-                        'delete' => ['key' => 'master_karyawan_delete', 'label' => 'Nonaktifkan'],
-                    ],
-                ],
                 'PERUSAHAAN' => [
-                    'label'   => 'Master Perusahaan / Cabang',
-                    'desc'    => 'Entitas badan usaha PT / CV dalam grup Mirasa.',
+                    'label'   => 'Perusahaan & Fasilitas',
+                    'desc'    => 'Entitas badan usaha PT / CV dan lokasi gudang dalam grup Mirasa.',
                     'actions' => [
                         'view'   => ['key' => 'master_perusahaan_view',   'label' => 'Lihat Data'],
                         'create' => ['key' => 'master_perusahaan_create', 'label' => 'Tambah Entitas'],
                         'edit'   => ['key' => 'master_perusahaan_edit',   'label' => 'Edit Data'],
                         'delete' => ['key' => 'master_perusahaan_delete', 'label' => 'Nonaktifkan'],
                         'manage' => ['key' => 'master_perusahaan_manage', 'label' => 'Kelola Penuh'],
-                    ],
-                ],
-                'SATUAN' => [
-                    'label'   => 'Satuan Ukur Barang',
-                    'desc'    => 'Unit ukuran standar (kg, roll, bal, pack, liter, sak).',
-                    'actions' => [
-                        'view'   => ['key' => 'master_satuan_view',   'label' => 'Lihat Data'],
-                        'create' => ['key' => 'master_satuan_create', 'label' => 'Tambah'],
-                        'edit'   => ['key' => 'master_satuan_edit',   'label' => 'Edit'],
-                        'delete' => ['key' => 'master_satuan_delete', 'label' => 'Hapus'],
-                    ],
-                ],
-                'JENIS' => [
-                    'label'   => 'Kategori / Jenis Barang',
-                    'desc'    => 'Klasifikasi kelompok barang (RAW, WIP, FG, PACK).',
-                    'actions' => [
-                        'view'   => ['key' => 'master_jenis_view',   'label' => 'Lihat Data'],
-                        'create' => ['key' => 'master_jenis_create', 'label' => 'Tambah'],
-                        'edit'   => ['key' => 'master_jenis_edit',   'label' => 'Edit'],
-                        'delete' => ['key' => 'master_jenis_delete', 'label' => 'Hapus'],
                     ],
                 ],
                 'PAJAK' => [
@@ -454,8 +520,8 @@ class PermissionService
                     ],
                 ],
                 'USERS' => [
-                    'label'   => 'Hak Akses & Pengguna Sistem',
-                    'desc'    => 'Wewenang akun login, role pengguna, dan matriks hak akses.',
+                    'label'   => 'Manajemen Peran, Matriks & Pengguna Sistem',
+                    'desc'    => 'Wewenang penuh atas menu Manajemen Peran (Roles), Matriks Hak Akses, dan Pengguna Sistem (Users).',
                     'actions' => [
                         'view' => ['key' => 'user_manage', 'label' => 'Kelola Hak Akses'],
                     ],

@@ -86,12 +86,28 @@ class UserService
     }
 
     /**
+     * Hitung jumlah akun Super Administrator aktif di sistem
+     */
+    public function countActiveSuperAdmins(): int
+    {
+        return User::where('role_cd', 'SUPERADMIN')
+            ->where('active_st', true)
+            ->where('deleted_st', false)
+            ->count();
+    }
+
+    /**
      * Memperbarui akun pengguna dan sinkronisasi hak gudang
      */
     public function update(int $id, array $data): User
     {
         return DB::transaction(function () use ($id, $data) {
             $user = User::findOrFail($id);
+
+            $newRoleCd = isset($data['role_cd']) ? strtoupper(trim((string) $data['role_cd'])) : $user->role_cd;
+            if ($user->role_cd === 'SUPERADMIN' && $newRoleCd !== 'SUPERADMIN' && $this->countActiveSuperAdmins() <= 1) {
+                throw new \InvalidArgumentException('Peran Super Administrator terakhir tidak dapat diubah karena sistem wajib memiliki minimal satu Super Administrator aktif.');
+            }
 
             $gudangIds = $data['gudang_ids'] ?? null;
             $liniIds = array_key_exists('lini_ids', $data) ? ($data['lini_ids'] ?? []) : null;
@@ -202,12 +218,20 @@ class UserService
     }
 
     /**
-     * Menghapus akun pengguna (Soft Delete)
+     * Menghapus akun pengguna (Soft Delete) dengan proteksi akun aktif & Super Administrator terakhir
      */
     public function delete(int $id): bool
     {
         return DB::transaction(function () use ($id) {
             $user = User::findOrFail($id);
+
+            if (auth()->id() !== null && (int) auth()->id() === (int) $user->id) {
+                throw new \InvalidArgumentException('Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang aktif login.');
+            }
+
+            if ($user->role_cd === 'SUPERADMIN' && $this->countActiveSuperAdmins() <= 1) {
+                throw new \InvalidArgumentException('Super Administrator terakhir tidak dapat dinonaktifkan agar akses sistem tidak terkunci.');
+            }
 
             return $user->update([
                 'deleted_st' => true,

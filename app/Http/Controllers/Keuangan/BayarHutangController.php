@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Keuangan;
 use App\Http\Controllers\Controller;
 use App\Models\Keuangan\DatBayarHutangHdr;
 use App\Models\Keuangan\DatHutangHdr;
+use App\Models\Keuangan\DatPengajuanBayarHutang;
 use App\Models\MasterData\MstSupplier;
 use App\Services\Keuangan\KasBankService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Exception;
 
 class BayarHutangController extends Controller
@@ -96,7 +98,7 @@ class BayarHutangController extends Controller
     }
 
     /**
-     * Proses Eksekusi Pembayaran Tagihan
+     * Ajukan Pembayaran Tagihan (dieksekusi setelah disetujui atasan)
      */
     public function store(Request $request): RedirectResponse
     {
@@ -126,14 +128,45 @@ class BayarHutangController extends Controller
         ]);
 
         try {
-            $bkk = $this->kasBankService->bayarHutang($request->all(), Auth::user());
+            DB::transaction(function () use ($request) {
+                $menunggu = null;
+                $total = 0;
+                $allocations = $request->input('allocations');
 
-            return redirect()->route('keuangan.bayar.show', $bkk->bayar_id)
-                ->with('success', "Pembayaran {$bkk->bayar_no} berhasil dicatat sebesar Rp " . number_format($bkk->total_bayar, 0, ',', '.') . ".");
+                foreach ($allocations as $a) {
+                    // Kunci faktur agar dua pengajuan bersamaan tidak melebihi sisa hutang
+                    $h = DatHutangHdr::where('deleted_st', false)->lockForUpdate()->find($a['hutang_id']);
+                    $menunggu ??= DatPengajuanBayarHutang::nominalMenunggu();
+
+                    if (!$h || $h->status_cd !== 'POSTED') {
+                        throw new Exception('Faktur belum diverifikasi atau sudah tidak tersedia.');
+                    }
+
+                    $tersedia = (float) $h->sisa_hutang - ($menunggu[$h->hutang_id] ?? 0);
+                    if ((float) $a['nominal_bayar'] > $tersedia + 0.01) {
+                        throw new Exception("Nominal {$h->hutang_no} melebihi sisa yang bisa diajukan (Rp "
+                            . number_format(max(0, $tersedia), 0, ',', '.') . '). Cek pengajuan yang masih menunggu.');
+                    }
+
+                    $menunggu[$h->hutang_id] = ($menunggu[$h->hutang_id] ?? 0) + (float) $a['nominal_bayar'];
+                    $total += (float) $a['nominal_bayar'];
+                }
+
+                DatPengajuanBayarHutang::create([
+                    'kas_bank_id'   => $request->input('kas_bank_id'),
+                    'tgl_bayar'     => $request->input('tgl_bayar'),
+                    'total_bayar'   => $total,
+                    'payload'       => $request->except('_token'),
+                    'diajukan_oleh' => Auth::id(),
+                ]);
+            });
+
+            return redirect()->route('keuangan.bayar.index')
+                ->with('success', 'Pengajuan pembayaran terkirim. Menunggu persetujuan atasan.');
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Gagal memproses pembayaran: ' . $e->getMessage());
+                ->with('error', 'Gagal mengajukan pembayaran: ' . $e->getMessage());
         }
     }
 

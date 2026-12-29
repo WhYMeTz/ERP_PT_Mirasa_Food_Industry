@@ -83,7 +83,8 @@
         '/hpp',
         '/approval-center/so',
         '/laporan-penjualan',
-        '/retur-penjualan'
+        '/retur-penjualan',
+        '/hutang-bayar'
     ];
 
     function isSpaExcludedPath(pathname) {

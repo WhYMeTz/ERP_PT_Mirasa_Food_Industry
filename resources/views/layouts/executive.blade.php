@@ -8,13 +8,13 @@
     <title>@yield('title', 'Executive Portal - PT Mirasa Food Industry')</title>
 
     <!-- Preconnect for Performance -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
     
-    <!-- Google Font: Plus Jakarta Sans & SF Style -->
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Google Font: Plus Jakarta Sans -->
+    <link href="https://googleapis.com" rel="stylesheet">
 
-    <!-- Zero-Flicker Early Script (Runs before First Paint) -->
+    <!-- Zero-Flicker Early Script -->
     <script>
         (function() {
             try {
@@ -28,6 +28,98 @@
     <!-- Executive Portal CSS -->
     <link rel="stylesheet" href="{{ asset('css/approval/executive-dashboard.css') }}?v={{ filemtime(public_path('css/approval/executive-dashboard.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/gudang/po/po-review.css') }}?v={{ filemtime(public_path('css/gudang/po/po-review.css')) }}">
+
+    <!-- Tambahan CSS Perapian Brand & Header -->
+    <style>
+        /* Brand Identity Header di Sidebar */
+        .macos-brand-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px 12px 14px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+        }
+        .macos-brand-logo {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            border-radius: 8px;
+            background: #ffffff;
+            padding: 3px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            flex-shrink: 0;
+        }
+        .macos-brand-text {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .macos-brand-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #18181b;
+            line-height: 1.2;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+        .macos-brand-sub {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #71717a;
+            letter-spacing: 0.02em;
+        }
+
+        /* Perapian Weather Card agar tidak bertumpuk */
+        .macos-header-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 14px !important;
+        }
+        .macos-weather-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 6px;
+            padding: 2px 7px;
+            background: rgba(0, 0, 0, 0.04);
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #52525b;
+        }
+
+        /* Merapikan Top Bar Kanan (Search + Notif sejajar rapi) */
+        .exec-top-header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 14px 24px 0 24px;
+            margin-bottom: 8px;
+        }
+        .exec-top-header-bar .top-nav-search-bar {
+            flex: 1;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .exec-top-header-bar .search-box-wrap {
+            max-width: 480px;
+        }
+
+        /* Penyesuaian saat sidebar di-collapse */
+        html.sidebar-collapsed .macos-brand-header {
+            justify-content: center;
+            padding: 8px 0 12px 0;
+        }
+        html.sidebar-collapsed .macos-brand-text {
+            display: none;
+        }
+    </style>
     @stack('styles')
 </head>
 <body class="executive-body">
@@ -43,7 +135,6 @@
         $activeView = request('view', 'dashboard');
         $activeStatus = request('status');
 
-        // Referensi Atasan: Stok Menipis & Jatuh Tempo AP
         $subBatch = \App\Models\Gudang\DatStokBatch::where('deleted_st', false)
             ->where('sisa_qty', '>', 0)
             ->selectRaw('barang_id, SUM(sisa_qty) as total_sisa')
@@ -99,10 +190,10 @@
 
     <div class="exec-layout-shell">
 
-        {{-- MACOS SIDEBAR (MATCHING USER REFERENCE DESIGN EXACTLY) --}}
+        {{-- MACOS SIDEBAR --}}
         <aside class="exec-sidebar" id="execSidebar">
             
-            {{-- 1. Window Controls Header (Traffic Lights + Sidebar Toggle) --}}
+            {{-- 1. Window Controls Header --}}
             <div class="macos-window-header">
                 <div class="macos-traffic-lights" title="macOS Controls">
                     <span class="traffic-dot dot-close" title="Close"></span>
@@ -117,18 +208,28 @@
                 </button>
             </div>
 
-            {{-- 2. Date Meta & Hand-Drawn Sunrise Sketch (Collapsible) --}}
+            {{-- 1B. BRAND LOGO PT. MIRASA FOOD INDUSTRY --}}
+            <div class="macos-brand-header">
+                <img src="{{ asset('images/logo.png') }}" alt="Logo PT. Mirasa Food Industry" class="macos-brand-logo" onerror="this.style.display='none'">
+                <div class="macos-brand-text">
+                    <span class="macos-brand-title">PT. Mirasa Food Industry</span>
+                    <span class="macos-brand-sub">Executive Approval Portal</span>
+                </div>
+            </div>
+
+            {{-- 2. Date Meta & Weather Sketch --}}
             @php
                 $weather = app(\App\Services\Common\WeatherService::class)->getCurrentWeather();
             @endphp
             <div class="macos-header-card sidebar-hide-on-collapse">
                 <div class="macos-date-col">
                     <div class="macos-day-title">{{ now()->translatedFormat('l') }}</div>
-                    <div class="macos-full-date">{{ now()->translatedFormat('M d, Y') }}</div>
+                    <div class="macos-full-date">{{ now()->translatedFormat('d M Y') }}</div>
                     <div class="macos-weather-tag" title="{{ $weather['label'] }}{{ $weather['is_live'] ? ' • Live' : '' }}">
                         <span>{{ $weather['location'] }}</span>
+                        <span>•</span>
                         @if($weather['condition'] === 'clear')
-                            <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                            <svg width="11" height="11" fill="none" stroke="#f59e0b" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
                         @elseif($weather['condition'] === 'rain' || $weather['condition'] === 'storm')
                             <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0018 7h-1.26A8 8 0 104 15.25"/></svg>
                         @else
@@ -137,7 +238,6 @@
                         <span>{{ $weather['temp'] }}°C</span>
                     </div>
                 </div>
-
                 {{-- Dynamic Hand-Drawn Weather Sketch matching live WeatherService condition --}}
                 <div class="macos-sketch-col" title="{{ $weather['label'] }} • {{ $weather['location'] }}">
                     @if($weather['condition'] === 'storm')
@@ -260,19 +360,38 @@
 
                     {{-- 3. Pengeluaran Kas & Hutang --}}
                     <li>
-                        <a href="{{ route('keuangan.hutang.index') }}" 
+                        <a href="{{ route('gudang.po.approval_center.hutang') }}" 
                            data-nav="hutang"
-                           class="macos-nav-item {{ request()->routeIs('keuangan.hutang.*') && request('status_pembayaran') !== 'JATUH_TEMPO' ? 'active' : '' }}"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.hutang') && request('tempo') !== 'lewat' ? 'active' : '' }}"
                            data-tooltip="Pengeluaran & Hutang">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                             </svg>
                             <span class="sidebar-hide-on-collapse">Pengeluaran &amp; Hutang</span>
-                            @if($jatuhTempoCount > 0)
+                                                    @if($jatuhTempoCount > 0)
                                 <span class="macos-circle-badge red">{{ $jatuhTempoCount }}</span>
                             @endif
                         </a>
                     </li>
+
+                    {{-- Persetujuan Pembayaran Supplier --}}
+                    @if(\App\Models\Keuangan\DatPengajuanBayarHutang::bolehSetujui(auth()->user()))
+                    @php $menungguBayar = \App\Models\Keuangan\DatPengajuanBayarHutang::where('status', 'MENUNGGU')->count(); @endphp
+                    <li>
+                        <a href="{{ route('gudang.po.approval_center.hutang_bayar') }}"
+                           data-nav="hutang_bayar"
+                           class="macos-nav-item {{ request()->routeIs('gudang.po.approval_center.hutang_bayar*') ? 'active' : '' }}"
+                           data-tooltip="Persetujuan Bayar">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span class="sidebar-hide-on-collapse">Persetujuan Bayar</span>
+                            @if($menungguBayar > 0)
+                                <span class="macos-circle-badge red">{{ $menungguBayar }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    @endif
 
                     {{-- 4. Penyesuaian Stok (Opname) --}}
                     <li>
@@ -358,9 +477,9 @@
                         </a>
                     </li>
                     <li>
-                        <a href="{{ route('keuangan.hutang.index', ['status_pembayaran' => 'JATUH_TEMPO']) }}" 
+                        <a href="{{ route('gudang.po.approval_center.hutang', ['tab' => 'hutang', 'tempo' => 'lewat']) }}" 
                            data-nav="hutang_jatuh_tempo"
-                           class="macos-nav-item {{ (request()->routeIs('keuangan.hutang.*') && request('status_pembayaran') === 'JATUH_TEMPO') ? 'active' : '' }}" 
+                           class="macos-nav-item {{ (request()->routeIs('gudang.po.approval_center.hutang') && request('tempo') === 'lewat') ? 'active' : '' }}" 
                            data-tooltip="Jatuh Tempo Hutang Dagang">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                             <span class="sidebar-hide-on-collapse">Jatuh Tempo Hutang</span>
@@ -374,7 +493,7 @@
                            data-nav="summary"
                            class="macos-nav-item" 
                            data-tooltip="Ringkasan Eksekutif (Segera Hadir)"
-                           onclick="alert('Modul Ringkasan Eksekutif & BI Dashboard sedang dalam tahap integrasi metrik pabrik.')">
+                                                   onclick="alert('Modul Ringkasan Eksekutif & BI Dashboard sedang dalam tahap integrasi metrik pabrik.')">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                             <span class="sidebar-hide-on-collapse">Ringkasan Eksekutif</span>
                             <span class="macos-circle-badge sidebar-hide-on-collapse" style="background: #e4e4e7; color: #71717a; font-size: 9px; padding: 2px 5px; border-radius: 4px; width: auto; height: auto;">Segera</span>
@@ -382,35 +501,28 @@
                     </li>
                 </ul>
 
-                {{-- SECTION 3: RECENT NOTES / PO TERBARU (With Relative Timestamps) --}}
+                {{-- SECTION 3: PO TERBARU --}}
                 <div class="macos-section-header sidebar-hide-on-collapse">
                     <span>PO Terbaru</span>
                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </div>
                 <ul class="macos-nav-group sidebar-hide-on-collapse">
                     @forelse($recentPos as $rPo)
-                        @php
-                            $diffStr = $rPo->created_at ? $rPo->created_at->diffForHumans(null, true, true) : '1d';
-                        @endphp
+                        @php $diffStr = $rPo->created_at ? $rPo->created_at->diffForHumans(null, true, true) : '1d'; @endphp
                         <li>
-                            <a href="{{ route('gudang.po.review', $rPo->po_id) }}" 
-                               class="macos-nav-item {{ (request()->routeIs('gudang.po.review') && request('id') == $rPo->po_id) ? 'active' : '' }}"
-                               data-tooltip="{{ $rPo->po_no }}">
+                            <a href="{{ route('gudang.po.review', $rPo->po_id) }}" class="macos-nav-item {{ (request()->routeIs('gudang.po.review') && request('id') == $rPo->po_id) ? 'active' : '' }}" data-tooltip="{{ $rPo->po_no }}">
                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span class="macos-recent-title">{{ $rPo->po_no }}</span>
                                 <span class="macos-recent-time">{{ $diffStr }}</span>
                             </a>
                         </li>
                     @empty
-                        <li style="padding: 0.35rem 0.65rem; font-size: 0.75rem; color: #a1a1aa;">
-                            Belum ada riwayat PO
-                        </li>
+                        <li style="padding: 0.35rem 0.65rem; font-size: 0.75rem; color: #a1a1aa;">Belum ada riwayat PO</li>
                     @endforelse
                 </ul>
-
             </div>
 
-            {{-- 4. macOS Bottom Utility Bar (Sliders, Sync, Exit) --}}
+            {{-- 4. macOS Bottom Utility Bar --}}
             <div class="macos-bottom-bar">
                 <div class="macos-bottom-left">
                     <button type="button" class="macos-bar-icon-btn" title="Refresh Sync Indeks" onclick="window.location.reload();">
@@ -420,46 +532,39 @@
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
                     </button>
                 </div>
-
                 <div class="macos-bottom-right">
                     <a href="{{ route('gudang.po.index') }}" class="macos-bar-icon-btn" title="Kembali ke ERP Biasa">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                     </a>
                 </div>
             </div>
-
         </aside>
 
         {{-- MAIN CANVAS (RIGHT) --}}
         <main class="exec-main-wrapper" id="execMainWrapper">
-            
-            {{-- macOS Safari-style Top Progress Bar --}}
             <div id="macosProgressBar" class="macos-top-progress-bar"></div>
-
             <div id="execContentArea">
-                {{-- TOP NAV SEARCH BAR --}}
-                @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*') && !request()->routeIs('gudang.po.approval_center.retur_penjualan*'))
-                <div class="top-nav-search-bar">
-                    <div class="search-box-wrap">
-                        <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        <input type="text" 
-                               id="execPoSearch" 
-                               class="search-input-macos" 
-                               placeholder="Search file, supplier, or PO number...">
+                <div class="exec-top-header-bar">
+                    @if(!request()->routeIs('gudang.po.approval_center.hasil_produksi*') && !request()->routeIs('gudang.po.approval_center.selisih_produksi_page') && !request()->routeIs('gudang.po.approval_center.hpp*') && !request()->routeIs('gudang.po.approval_center.so*') && !request()->routeIs('gudang.po.approval_center.laporan_penjualan*') && !request()->routeIs('gudang.po.approval_center.retur_penjualan*') && !request()->routeIs('gudang.po.approval_center.hutang*'))
+                    <div class="top-nav-search-bar">
+                        <div class="search-box-wrap">
+                            <svg width="16" height="16" fill="none" stroke="#71717a" viewBox="0 0 24 24" class="search-icon-pos"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                            <input type="text" id="execPoSearch" class="search-input-macos" placeholder="Search file, supplier, or PO number...">
+                        </div>
+                    </div>
+                    @else
+                    <div></div>
+                    @endif
+                    <div class="exec-top-notif-slot">
+                        @include('approval.hutang.partials.notif-hutang')
                     </div>
                 </div>
-                @endif
-
-                {{-- YIELD CONTENT --}}
                 @yield('content')
             </div>
-
         </main>
-
     </div>
 
-    <!-- Executive JavaScript -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://jsdelivr.net"></script>
     <script src="{{ asset('js/approval/executive-dashboard.js') }}?v={{ filemtime(public_path('js/approval/executive-dashboard.js')) }}"></script>
     @stack('scripts')
 </body>

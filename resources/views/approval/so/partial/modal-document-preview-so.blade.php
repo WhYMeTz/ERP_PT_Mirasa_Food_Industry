@@ -17,7 +17,7 @@
             $approverUser = \App\Models\User::where('name', $so->approved_by)->first();
             $approverDisplayName = $approverUser?->name ?? $so->approved_by;
         }
-        $sigFilename = $approverUser?->signature_path ?: 'default-signature.png';
+        $sigFilename = $approverUser?->signature_path ?: 'ttd_stempel_1.png';
     }
 @endphp
 
@@ -267,6 +267,8 @@
         }, { once: true });
         window.print();
     };
+    // dibuka dari menu "Download PDF" di daftar PO (?dokumen=1)
+    if (/[?&]dokumen=1\b/.test(window.location.search)) { window.openSoDoc(); }
     if (!window.soDocEscBound) {
         window.soDocEscBound = true;
         document.addEventListener('keydown', function (e) {

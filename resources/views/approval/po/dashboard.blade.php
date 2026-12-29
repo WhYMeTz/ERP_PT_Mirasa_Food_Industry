@@ -2,83 +2,45 @@
 
 @section('title', 'Persetujuan PO & Dashboard Eksekutif - PT Mirasa Food Industry')
 
-@push('styles')
+
+@section('content')
+<div class="macos-dashboard-container anim-fade-up">
 <style>
-    .file-toolbar-right-actions { display:flex; align-items:center; justify-content:flex-end; gap:.6rem; flex-wrap:wrap; }
-    .ac-page-title h1 { margin:0; font-size:1.35rem; font-weight:800; color:#0f172a; line-height:1.2; letter-spacing:-.01em; }
-    .ac-page-title p { margin:.15rem 0 0; font-size:.8rem; color:#64748b; }
-    .macos-pagination-wrap { display:flex !important; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding:1rem .25rem; }
-    .ac-pager { display:inline-flex; align-items:center; gap:.3rem; }
-    .ac-pg { display:inline-flex; align-items:center; justify-content:center; min-width:34px; height:34px; padding:0 .7rem; border:1px solid #e2e8f0; border-radius:8px; background:#fff; color:#334155; font-size:.8rem; font-weight:600; text-decoration:none; box-sizing:border-box; transition:background .15s, border-color .15s; }
-    a.ac-pg:hover { background:#f1f5f9; border-color:#cbd5e1; }
-    .ac-pg.active { background:#18181b; border-color:#18181b; color:#fff; }
-    .ac-pg.disabled { color:#cbd5e1; background:#f8fafc; cursor:not-allowed; }
-    .ac-pg.dots { border:none; background:transparent; min-width:auto; padding:0 .2rem; }
-    .acp-wrap { position:relative; }
-    .acp-trigger { display:inline-flex; align-items:center; gap:.45rem; height:38px; padding:0 .85rem; background:#fff; border:1.5px solid #18181b; border-radius:10px; font-size:.82rem; font-weight:700; color:#18181b; cursor:pointer; font-family:inherit; white-space:nowrap; }
-    .acp-trigger:hover { background:#f8fafc; }
-    .acp-pop { position:absolute; right:0; top:calc(100% + 8px); z-index:60; width:max-content; max-width:calc(100vw - 2rem); background:#fff; border:1px solid #e2e8f0; border-radius:14px; box-shadow:0 20px 40px -8px rgba(15,23,42,.18), 0 6px 14px -6px rgba(15,23,42,.1); overflow:hidden; }
-    .acp-pop[hidden] { display:none; }
-    .acp-body { display:flex; }
-    .acp-presets { display:flex; flex-direction:column; gap:.15rem; padding:.75rem; width:170px; border-right:1px solid #eef2f7; background:#fff; }
-    .acp-presets button { text-align:left; padding:.55rem .75rem; border:none; background:transparent; border-radius:8px; font-size:.82rem; color:#475569; cursor:pointer; font-family:inherit; }
-    .acp-presets button:hover { background:#f1f5f9; }
-    .acp-presets button.active { background:#0f172a; color:#fff; font-weight:700; }
-    .acp-cal { padding:.9rem 1rem .6rem; width:322px; box-sizing:border-box; }
-    .acp-cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:.6rem; font-size:.88rem; color:#0f172a; }
-    .acp-nav { width:30px; height:30px; border:1px solid #e2e8f0; background:#fff; border-radius:8px; cursor:pointer; font-size:1.1rem; line-height:1; color:#475569; }
-    .acp-nav:hover { background:#f1f5f9; }
-    .acp-dow, .acp-grid { display:grid; grid-template-columns:repeat(7, 1fr); }
-    .acp-dow span { text-align:center; font-size:.7rem; font-weight:700; color:#94a3b8; padding:.3rem 0; }
-    .acp-day { height:36px; border:none; background:transparent; font-size:.82rem; color:#1e293b; cursor:pointer; font-family:inherit; border-radius:0; }
-    .acp-day.other { color:#cbd5e1; }
-    .acp-day:hover:not(.edge) { background:#f1f5f9; }
-    .acp-day.inrange { background:#eef2f7; }
-    .acp-day.edge { background:#0f172a; color:#fff; font-weight:700; border-radius:8px; }
-    .acp-day.range-start { border-top-right-radius:0; border-bottom-right-radius:0; }
-    .acp-day.range-end { border-top-left-radius:0; border-bottom-left-radius:0; }
-    .acp-day.today:not(.edge) { font-weight:800; box-shadow:inset 0 0 0 1.5px #cbd5e1; border-radius:8px; }
-    .acp-foot { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.7rem 1rem; border-top:1px solid #eef2f7; }
-    .acp-range { font-size:.78rem; color:#64748b; font-weight:600; }
-    .acp-foot-btns { display:flex; align-items:center; gap:.5rem; }
-    .acp-btn-ghost { border:none; background:transparent; color:#64748b; font-size:.8rem; font-weight:700; cursor:pointer; padding:.45rem .6rem; font-family:inherit; }
-    .acp-btn-ghost:hover { color:#0f172a; }
-    .acp-btn-primary { border:none; background:#0f172a; color:#fff; font-size:.8rem; font-weight:700; padding:.5rem 1rem; border-radius:8px; cursor:pointer; font-family:inherit; }
-    .acp-btn-primary:hover { background:#1e293b; }
-    @media (max-width: 640px) { .acp-body { flex-direction:column; } .acp-presets { width:auto; flex-direction:row; flex-wrap:wrap; border-right:none; border-bottom:1px solid #eef2f7; } .acp-cal { width:100%; } }
-    .ac-inline-form { margin:0; display:inline-flex; }
-    .ac-period { display:inline-flex; align-items:center; gap:.45rem; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:0 .65rem; height:38px; box-sizing:border-box; white-space:nowrap; font-size:.78rem; color:#64748b; }
+    .ac-head { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:.75rem; margin-bottom:1.25rem; }
+    .ac-crumb { font-size:.8rem; color:#64748b; margin-bottom:.15rem; }
+    .ac-title { font-size:1.75rem; font-weight:800; color:#0f172a; margin:0; letter-spacing:-.02em; }
+    .ac-topbar { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin:0; }
+    .ac-search { min-height:38px; }
+    .file-toolbar-right-actions { margin-left:auto; }
+    .file-toolbar-right-actions .ac-topbar { justify-content:flex-end; }
+    /* kotak pencarian bawaan layout disembunyikan di halaman ini */
+    div:has(> input[placeholder^="Search file"]) { display:none !important; }
+    .ac-period { display:inline-flex; align-items:center; gap:.45rem; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:.3rem .6rem; min-height:38px; box-sizing:border-box; font-size:.78rem; color:#64748b; }
     .ac-period svg { flex-shrink:0; }
     .ac-period input[type=date] { border:none; outline:none; background:transparent; font-size:.82rem; color:#0f172a; font-family:inherit; height:28px; }
     .ac-period .ac-sep { color:#94a3b8; }
     .ac-period .ac-reset { font-size:.75rem; font-weight:700; color:#dc2626; text-decoration:none; padding-left:.35rem; border-left:1px solid #e2e8f0; }
     .ac-no-result td { text-align:center; padding:3rem 1rem; color:#94a3b8; font-size:.85rem; }
-    .table-search-box input { min-width:230px; }
+    .table-search-box input { min-width:240px; }
+    .ac-bulk { position:fixed; left:50%; bottom:1.5rem; transform:translate(-50%, 140%); display:flex; align-items:center; gap:.5rem; background:#18181b; color:#fff; border-radius:14px; padding:.55rem .65rem .55rem 1rem; box-shadow:0 12px 32px rgba(0,0,0,.28); z-index:900; transition:transform .2s ease; }
+    .ac-bulk.show { transform:translate(-50%, 0); }
+    .ac-bulk-count { font-size:.8125rem; font-weight:700; margin-right:.35rem; white-space:nowrap; }
+    .ac-bulk button { border:1px solid rgba(255,255,255,.18); background:transparent; color:#fff; border-radius:9px; padding:.45rem .85rem; font-size:.8125rem; font-weight:700; cursor:pointer; font-family:inherit; }
+    .ac-bulk button:hover:not(:disabled) { background:rgba(255,255,255,.12); }
+    .ac-bulk button:disabled { opacity:.4; cursor:not-allowed; }
+    .ac-bulk .ac-bulk-ok { background:#fff; color:#18181b; border-color:#fff; }
+    .ac-bulk .ac-bulk-ok:hover:not(:disabled) { background:#e4e4e7; }
+    .ac-bulk .ac-bulk-del { color:#fca5a5; }
+    .ac-bulk .ac-bulk-x { border:none; padding:.45rem .6rem; font-size:1rem; line-height:1; }
 </style>
-@endpush
 
-@section('content')
-@php
-    $acpFrom = request('date_from'); $acpTo = request('date_to');
-    $acpToday = now()->startOfDay();
-    $acpPresets = [
-        'Hari Ini'         => [$acpToday->toDateString(), $acpToday->toDateString()],
-        '7 Hari Terakhir'  => [$acpToday->copy()->subDays(6)->toDateString(), $acpToday->toDateString()],
-        '30 Hari Terakhir' => [$acpToday->copy()->subDays(29)->toDateString(), $acpToday->toDateString()],
-        'Bulan Ini'        => [$acpToday->copy()->startOfMonth()->toDateString(), $acpToday->toDateString()],
-        'Bulan Lalu'       => [$acpToday->copy()->subMonthNoOverflow()->startOfMonth()->toDateString(), $acpToday->copy()->subMonthNoOverflow()->endOfMonth()->toDateString()],
-    ];
-    $acpLabel = 'Semua Tanggal';
-    if ($acpFrom || $acpTo) {
-        $acpLabel = ($acpFrom ? \Carbon\Carbon::parse($acpFrom)->translatedFormat('d M Y') : '...') . ' - ' . ($acpTo ? \Carbon\Carbon::parse($acpTo)->translatedFormat('d M Y') : '...');
-        foreach ($acpPresets as $nm => [$pf, $pt]) {
-            if ($pf === $acpFrom && $pt === $acpTo) { $acpLabel = $nm; break; }
-        }
-    }
-    $periodQs = array_filter(request()->only(['date_from', 'date_to', 'q']), fn ($v) => $v !== null && $v !== '');
-@endphp
-<div class="macos-dashboard-container anim-fade-up">
-
+    {{-- JUDUL HALAMAN --}}
+    <div class="ac-head">
+    <div>
+        <h1 class="ac-title">Persetujuan PO Pembelian</h1>
+        <div class="ac-crumb">Pusat Persetujuan &bull; PT Mirasa Food Industry</div>
+    </div>
+    </div>
 
     {{-- ==========================================================================
          EXECUTIVE INSIGHTS KPI CARDS (APPLE CARD MINIMALIST STYLE)
@@ -86,7 +48,7 @@
     <div class="macos-metrics-grid">
         
         {{-- Card 1: Menunggu Persetujuan --}}
-        <a href="{{ route('gudang.po.approval_center', ['status' => 'PENDING_APPROVAL'] + $periodQs) }}" class="macos-kpi-card">
+        <a href="{{ route('gudang.po.approval_center', ['status' => 'PENDING_APPROVAL']) }}" class="macos-kpi-card">
             <div class="kpi-top-row">
                 <span class="kpi-label">Menunggu Persetujuan</span>
                 @if($pendingCount > 0)
@@ -120,7 +82,7 @@
         </div>
 
         {{-- Card 3: Dokumen Perlu Revisi --}}
-        <a href="{{ route('gudang.po.approval_center', ['status' => 'REVISION'] + $periodQs) }}" class="macos-kpi-card">
+        <a href="{{ route('gudang.po.approval_center', ['status' => 'REVISION']) }}" class="macos-kpi-card">
             <div class="kpi-top-row">
                 <span class="kpi-label">Perlu Revisi</span>
                 <span class="kpi-chip {{ $revisionCount > 0 ? 'blue' : 'neutral' }}">{{ $revisionCount }} PO</span>
@@ -135,10 +97,10 @@
         </a>
 
         {{-- Card 4: Disetujui Bulan Ini --}}
-        <a href="{{ route('gudang.po.approval_center', ['status' => 'HISTORY'] + $periodQs) }}" class="macos-kpi-card">
+        <a href="{{ route('gudang.po.approval_center', ['status' => 'HISTORY']) }}" class="macos-kpi-card">
             <div class="kpi-top-row">
-                <span class="kpi-label">{{ $periodActive ? 'Disetujui Periode Ini' : 'Disetujui Bulan Ini' }}</span>
-                <span class="kpi-chip green">{{ $periodLabel }}</span>
+                <span class="kpi-label">Disetujui Bulan Ini</span>
+                <span class="kpi-chip green">{{ now()->translatedFormat('F Y') }}</span>
             </div>
             <div class="kpi-value-big" style="color: #059669;">
                 {{ $approvedThisMonthCount }} <span style="font-size: 0.95rem; font-weight: 600; color: #71717a;">PO Sah</span>
@@ -159,13 +121,13 @@
         {{-- Section Title & Filter Tabs Toolbar --}}
         <div class="your-file-toolbar">
             <div class="file-toolbar-left-tabs">
-                <a href="{{ route('gudang.po.approval_center', $periodQs) }}" 
+                <a href="{{ route('gudang.po.approval_center') }}" 
                    class="btn-tab-pill {{ $statusFilter === 'ALL' ? 'active' : '' }}">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="1.8"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 7v5l3 3"/></svg>
                     <span>Semua Antrean</span>
                 </a>
 
-                <a href="{{ route('gudang.po.approval_center', ['status' => 'PENDING_APPROVAL'] + $periodQs) }}" 
+                <a href="{{ route('gudang.po.approval_center', ['status' => 'PENDING_APPROVAL']) }}" 
                    class="btn-tab-pill {{ $statusFilter === 'PENDING_APPROVAL' ? 'active' : '' }}">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke-width="1.8"/></svg>
                     <span>Menunggu Persetujuan</span>
@@ -174,7 +136,7 @@
                     @endif
                 </a>
 
-                <a href="{{ route('gudang.po.approval_center', ['status' => 'REVISION'] + $periodQs) }}" 
+                <a href="{{ route('gudang.po.approval_center', ['status' => 'REVISION']) }}" 
                    class="btn-tab-pill {{ $statusFilter === 'REVISION' ? 'active' : '' }}">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     <span>Perlu Revisi</span>
@@ -183,7 +145,7 @@
                     @endif
                 </a>
 
-                <a href="{{ route('gudang.po.approval_center', ['status' => 'HISTORY'] + $periodQs) }}" 
+                <a href="{{ route('gudang.po.approval_center', ['status' => 'HISTORY']) }}" 
                    class="btn-tab-pill {{ $statusFilter === 'HISTORY' ? 'active' : '' }}">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Riwayat Selesai</span>
@@ -191,56 +153,26 @@
             </div>
 
             <div class="file-toolbar-right-actions">
-            {{-- PERIODE (rentang tanggal PO) - sejajar dengan tab antrean --}}
-            {{-- PERIODE: pilih rentang tanggal PO (preset + kalender) --}}
-            <form method="GET" action="{{ route('gudang.po.approval_center') }}" id="acPeriodForm" class="ac-inline-form">
-                @if(request('status'))
-                    <input type="hidden" name="status" value="{{ request('status') }}">
-                @endif
-                <input type="hidden" name="q" id="acQueryHidden" value="{{ request('q') }}">
-                <input type="hidden" name="date_from" id="acDateFrom" value="{{ request('date_from') }}">
-                <input type="hidden" name="date_to" id="acDateTo" value="{{ request('date_to') }}">
-
-                <div class="acp-wrap" id="acpWrap">
-                    <button type="button" class="acp-trigger" id="acpTrigger" aria-haspopup="dialog" aria-expanded="false">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <span id="acpTriggerLabel">{{ $acpLabel }}</span>
-                    </button>
-
-                    <div class="acp-pop" id="acpPop" role="dialog" aria-label="Pilih periode" hidden>
-                        <div class="acp-body">
-                            <div class="acp-presets" id="acpPresets">
-                                <button type="button" data-preset="all">Semua Tanggal</button>
-                                <button type="button" data-preset="today">Hari Ini</button>
-                                <button type="button" data-preset="7d">7 Hari Terakhir</button>
-                                <button type="button" data-preset="30d">30 Hari Terakhir</button>
-                                <button type="button" data-preset="month">Bulan Ini</button>
-                                <button type="button" data-preset="lastmonth">Bulan Lalu</button>
-                            </div>
-                            <div class="acp-cal">
-                                <div class="acp-cal-head">
-                                    <button type="button" class="acp-nav" id="acpPrev" aria-label="Bulan sebelumnya">&lsaquo;</button>
-                                    <strong id="acpMonthLabel">-</strong>
-                                    <button type="button" class="acp-nav" id="acpNext" aria-label="Bulan berikutnya">&rsaquo;</button>
-                                </div>
-                                <div class="acp-dow"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
-                                <div class="acp-grid" id="acpGrid"></div>
-                            </div>
-                        </div>
-                        <div class="acp-foot">
-                            <span class="acp-range" id="acpRangeText">Semua tanggal</span>
-                            <div class="acp-foot-btns">
-                                <button type="button" class="acp-btn-ghost" id="acpThisMonth">Bulan Ini</button>
-                                <button type="button" class="acp-btn-primary" id="acpApply">Terapkan</button>
-                            </div>
-                        </div>
+                <form method="GET" action="{{ route('gudang.po.approval_center') }}" id="acPeriodForm" class="ac-topbar">
+                    @if(request('status'))
+                        <input type="hidden" name="status" value="{{ request('status') }}">
+                    @endif
+                    <input type="hidden" name="q" id="acQueryHidden" value="{{ request('q') }}">
+                    <div class="table-search-box ac-search">
+                        <svg width="14" height="14" fill="none" stroke="#94a3b8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="text" id="tableFilterInput" placeholder="Cari mitra supplier, no. PO, atau nama barang..." value="{{ request('q') }}" autocomplete="off" oninput="filterFileTable(this.value)" onkeydown="if (event.key === 'Enter') event.preventDefault()">
                     </div>
-                </div>
-            </form>
-                <div class="table-search-box">
-                    <svg width="14" height="14" fill="none" stroke="#94a3b8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="text" id="tableFilterInput" placeholder="Cari mitra supplier, no. PO, atau nama barang..." value="{{ request('q') }}" autocomplete="off" oninput="filterFileTable(this.value)">
-                </div>
+                    <div class="ac-period" title="Periode tanggal PO">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span>Periode</span>
+                        <input type="date" name="date_from" id="acDateFrom" value="{{ request('date_from') }}" aria-label="Dari tanggal">
+                        <span class="ac-sep">&ndash;</span>
+                        <input type="date" name="date_to" id="acDateTo" value="{{ request('date_to') }}" aria-label="Sampai tanggal">
+                        @if(request('q') || request('date_from') || request('date_to'))
+                            <a href="{{ route('gudang.po.approval_center', request('status') ? ['status' => request('status')] : []) }}" class="ac-reset">Reset</a>
+                        @endif
+                    </div>
+                </form>
             </div>
         </div>
 
@@ -277,10 +209,10 @@
                             $searchBlob = mb_strtolower($po->po_no . ' ' . $supplierNm . ' ' . $barangNames);
                             $rowDate = \Carbon\Carbon::parse($po->po_tgl ?? $po->created_at)->format('Y-m-d');
                         @endphp
-                        <tr class="file-row {{ $po->status_cd === 'PENDING_APPROVAL' ? 'pending-highlight' : '' }}" data-search="{{ $searchBlob }}" data-date="{{ $rowDate }}">
+                        <tr class="file-row {{ $po->status_cd === 'PENDING_APPROVAL' ? 'pending-highlight' : '' }}" data-search="{{ $searchBlob }}" data-date="{{ $rowDate }}" data-status="{{ $po->status_cd }}" data-po-no="{{ $po->po_no }}">
                             {{-- Checkbox --}}
                             <td style="text-align: center;">
-                                <input type="checkbox" class="macos-checkbox" value="{{ $po->po_id }}">
+                                <input type="checkbox" class="macos-checkbox" value="{{ $po->po_id }}" onchange="updateSelection()">
                             </td>
 
                             {{-- Nomor Dokumen & Komoditas --}}
@@ -389,44 +321,9 @@
             <span class="pagination-summary">
                 Menampilkan {{ $poList->firstItem() ?? 0 }} - {{ $poList->lastItem() ?? 0 }} dari {{ $poList->total() }} dokumen PO
             </span>
-            @php
-                $acCur  = $poList->currentPage();
-                $acLast = $poList->lastPage();
-                $acFrom = max(1, $acCur - 2);
-                $acTo   = min($acLast, $acCur + 2);
-                $acUrl  = fn ($page) => $poList->appends(request()->query())->url($page);
-            @endphp
-            <nav class="ac-pager" aria-label="Navigasi halaman">
-                @if($poList->onFirstPage())
-                    <span class="ac-pg disabled">&lsaquo; Prev</span>
-                @else
-                    <a class="ac-pg" href="{{ $acUrl($acCur - 1) }}" rel="prev">&lsaquo; Prev</a>
-                @endif
-
-                @if($acFrom > 1)
-                    <a class="ac-pg" href="{{ $acUrl(1) }}">1</a>
-                    @if($acFrom > 2)<span class="ac-pg dots">&hellip;</span>@endif
-                @endif
-
-                @for($pg = $acFrom; $pg <= $acTo; $pg++)
-                    @if($pg === $acCur)
-                        <span class="ac-pg active">{{ $pg }}</span>
-                    @else
-                        <a class="ac-pg" href="{{ $acUrl($pg) }}">{{ $pg }}</a>
-                    @endif
-                @endfor
-
-                @if($acTo < $acLast)
-                    @if($acTo < $acLast - 1)<span class="ac-pg dots">&hellip;</span>@endif
-                    <a class="ac-pg" href="{{ $acUrl($acLast) }}">{{ $acLast }}</a>
-                @endif
-
-                @if($poList->hasMorePages())
-                    <a class="ac-pg" href="{{ $acUrl($acCur + 1) }}" rel="next">Next &rsaquo;</a>
-                @else
-                    <span class="ac-pg disabled">Next &rsaquo;</span>
-                @endif
-            </nav>
+            <div>
+                {{ $poList->appends(request()->query())->links() }}
+            </div>
         </div>
         @endif
 
@@ -435,214 +332,209 @@
 </div>
 
 {{-- Scripts for search & smart action dropdown positioning --}}
-<script>
-(function () {
-    'use strict';
-    // Satu kali pasang di document (event delegation) supaya tetap jalan walau konten halaman
-    // di-render ulang oleh layout (auto refresh / navigasi parsial).
-    if (window.__acPeriodBound) { try { window.__acRefresh && window.__acRefresh(); } catch (e) {} return; }
-    window.__acPeriodBound = true;
+@php
+    $editTpl = \Illuminate\Support\Facades\Route::has('gudang.po.edit') ? route('gudang.po.edit', '__ID__') : null;
+@endphp
+{{-- Bilah aksi untuk baris yang diceklis --}}
+<div class="ac-bulk" id="acBulkBar" role="toolbar" aria-label="Aksi untuk PO terpilih">
+    <span class="ac-bulk-count" id="acBulkCount">0 dipilih</span>
+    <button type="button" class="ac-bulk-ok" id="acBulkApprove" onclick="bulkApprovePo()">Setujui Semua</button>
+    <button type="button" id="acBulkEdit" onclick="bulkEditPo()">Edit</button>
+    <button type="button" class="ac-bulk-del" id="acBulkDelete" onclick="bulkCancelPo()">Batalkan PO</button>
+    <button type="button" class="ac-bulk-x" onclick="clearSelection()" title="Batalkan pilihan" aria-label="Batalkan pilihan">&times;</button>
+</div>
 
-    var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-    var BLN_S = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-    var PRESETS = ['all','today','7d','30d','month','lastmonth'];
-    var LABELS = { all: 'Semua Tanggal', today: 'Hari Ini', '7d': '7 Hari Terakhir', '30d': '30 Hari Terakhir', month: 'Bulan Ini', lastmonth: 'Bulan Lalu' };
-    var $ = function (id) { return document.getElementById(id); };
-
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
-    function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-    function parse(s) { if (!s) return null; var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-    function human(d) { return pad(d.getDate()) + ' ' + BLN_S[d.getMonth()] + ' ' + d.getFullYear(); }
-    function todayDate() { var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
-
-    var selFrom = null, selTo = null, view = null, loaded = false;
-
-    function loadFromHidden() {
-        var f = $('acDateFrom'), t = $('acDateTo');
-        selFrom = f ? parse(f.value) : null;
-        selTo = t ? parse(t.value) : null;
-        var base = selFrom || todayDate();
-        view = new Date(base.getFullYear(), base.getMonth(), 1);
-        loaded = true;
-    }
-
-    function rangeFor(key) {
-        var t = todayDate(), y = t.getFullYear(), m = t.getMonth();
-        switch (key) {
-            case 'all': return [null, null];
-            case 'today': return [t, t];
-            case '7d': return [new Date(y, m, t.getDate() - 6), t];
-            case '30d': return [new Date(y, m, t.getDate() - 29), t];
-            case 'month': return [new Date(y, m, 1), t];
-            case 'lastmonth': return [new Date(y, m - 1, 1), new Date(y, m, 0)];
-        }
-    }
-    function detectPreset(from, to) {
-        var f = from ? ymd(from) : '', t = to ? ymd(to) : '', found = null;
-        PRESETS.forEach(function (k) {
-            var r = rangeFor(k), rf = r[0] ? ymd(r[0]) : '', rt = r[1] ? ymd(r[1]) : '';
-            if (!found && rf === f && rt === t) found = k;
-        });
-        return found;
-    }
-    function rangeText() {
-        if (!selFrom && !selTo) return 'Semua tanggal';
-        if (selFrom && !selTo) return human(selFrom) + ' \u2013 ...';
-        if (!selFrom && selTo) return '... \u2013 ' + human(selTo);
-        return human(selFrom) + ' \u2013 ' + human(selTo);
-    }
-
-    function render() {
-        var grid = $('acpGrid'); if (!grid) return;
-        if (!loaded) loadFromHidden();
-        $('acpMonthLabel').textContent = BULAN[view.getMonth()] + ' ' + view.getFullYear();
-        var first = new Date(view.getFullYear(), view.getMonth(), 1);
-        var start = new Date(first); start.setDate(1 - first.getDay());
-        var today = todayDate(), html = '';
-        for (var i = 0; i < 42; i++) {
-            var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-            var cls = 'acp-day';
-            if (d.getMonth() !== view.getMonth()) cls += ' other';
-            if (+d === +today) cls += ' today';
-            var isS = selFrom && +d === +selFrom, isE = selTo && +d === +selTo;
-            if (isS || isE) cls += ' edge';
-            if (selFrom && selTo && d > selFrom && d < selTo) cls += ' inrange';
-            if (isS && selTo && +selFrom !== +selTo) cls += ' range-start';
-            if (isE && selFrom && +selFrom !== +selTo) cls += ' range-end';
-            html += '<button type="button" class="' + cls + '" data-d="' + ymd(d) + '">' + d.getDate() + '</button>';
-        }
-        grid.innerHTML = html;
-        $('acpRangeText').textContent = rangeText();
-        var k = detectPreset(selFrom, selTo);
-        var btns = document.querySelectorAll('#acpPresets button');
-        for (var j = 0; j < btns.length; j++) btns[j].classList.toggle('active', btns[j].getAttribute('data-preset') === k);
-    }
-
-    function setOpen(open) {
-        var pop = $('acpPop'), tr = $('acpTrigger'); if (!pop) return;
-        if (open) { loadFromHidden(); render(); }
-        pop.hidden = !open;
-        if (tr) tr.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    function apply() {
-        $('acDateFrom').value = selFrom ? ymd(selFrom) : '';
-        $('acDateTo').value = selTo ? ymd(selTo) : (selFrom ? ymd(selFrom) : '');
-        $('acPeriodForm').submit();
-    }
-
-    document.addEventListener('click', function (e) {
-        var t = e.target;
-        if (!t.closest) return;
-        var pop = $('acpPop'); if (!pop) return;
-
-        if (t.closest('#acpTrigger')) { setOpen(pop.hidden); return; }
-
-        if (t.closest('#acpPop')) {
-            var day = t.closest('.acp-day');
-            if (day) {
-                var d = parse(day.getAttribute('data-d'));
-                if (!selFrom || (selFrom && selTo)) { selFrom = d; selTo = null; }
-                else if (d < selFrom) { selTo = selFrom; selFrom = d; }
-                else { selTo = d; }
-                render(); return;
-            }
-            var pre = t.closest('#acpPresets button');
-            if (pre) {
-                var r = rangeFor(pre.getAttribute('data-preset'));
-                selFrom = r[0]; selTo = r[1];
-                if (selFrom) view = new Date(selFrom.getFullYear(), selFrom.getMonth(), 1);
-                render(); return;
-            }
-            if (t.closest('#acpPrev')) { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); return; }
-            if (t.closest('#acpNext')) { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); return; }
-            if (t.closest('#acpThisMonth')) { var m = rangeFor('month'); selFrom = m[0]; selTo = m[1]; view = new Date(selFrom.getFullYear(), selFrom.getMonth(), 1); render(); return; }
-            if (t.closest('#acpApply')) { apply(); return; }
-            return;
-        }
-        if (!pop.hidden) setOpen(false); // klik di luar popup
-    });
-    document.addEventListener('keydown', function (e) {
-        var pop = $('acpPop');
-        if (e.key === 'Escape' && pop && !pop.hidden) setOpen(false);
-    });
-
-    // ---------- Filter baris tabel (huruf besar/kecil diabaikan) ----------
+<script data-spa-run>
+    // Filter baris (tidak peduli huruf besar/kecil): mitra supplier, no. PO, nama barang + rentang tanggal
     function applyFileTableFilter() {
-        var input = $('tableFilterInput');
-        var q = (input ? input.value : '').trim().toLowerCase();
-        var f = $('acDateFrom'), t = $('acDateTo');
-        var from = f ? f.value : '', to = t ? t.value : '';
-        var rows = document.querySelectorAll('#macosFileTable tbody tr.file-row'), visible = 0;
-        for (var i = 0; i < rows.length; i++) {
-            var row = rows[i];
-            var okText = !q || (row.getAttribute('data-search') || row.textContent.toLowerCase()).indexOf(q) !== -1;
-            var d = row.getAttribute('data-date') || '';
-            var show = okText && (!from || d >= from) && (!to || d <= to);
+        const input = document.getElementById('tableFilterInput');
+        const q = (input ? input.value : '').trim().toLowerCase();
+        const from = (document.getElementById('acDateFrom') || {}).value || '';
+        const to = (document.getElementById('acDateTo') || {}).value || '';
+        let visible = 0;
+        document.querySelectorAll('#macosFileTable tbody tr.file-row').forEach(row => {
+            const okText = !q || (row.dataset.search || row.textContent.toLowerCase()).includes(q);
+            const d = row.dataset.date || '';
+            const okDate = (!from || d >= from) && (!to || d <= to);
+            const show = okText && okDate;
             row.style.display = show ? '' : 'none';
             if (show) visible++;
-        }
-        var tbody = document.querySelector('#macosFileTable tbody'), empty = $('acNoResult');
-        if (tbody && rows.length && visible === 0) {
+        });
+        const tbody = document.querySelector('#macosFileTable tbody');
+        let empty = document.getElementById('acNoResult');
+        const hasRows = document.querySelector('#macosFileTable tbody tr.file-row');
+        if (hasRows && visible === 0) {
             if (!empty) {
                 empty = document.createElement('tr');
-                empty.id = 'acNoResult'; empty.className = 'ac-no-result';
+                empty.id = 'acNoResult';
+                empty.className = 'ac-no-result';
                 empty.innerHTML = '<td colspan="7">Tidak ada PO yang cocok dengan pencarian / periode ini.</td>';
                 tbody.appendChild(empty);
             }
-        } else if (empty) { empty.remove(); }
+        } else if (empty) {
+            empty.remove();
+        }
+        if (typeof updateSelection === 'function') updateSelection();
     }
 
-    var timer;
-    window.filterFileTable = function () {
+    var acTimer;   // var: aman kalau skrip dijalankan ulang
+    function filterFileTable() {
         applyFileTableFilter();
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-            var input = $('tableFilterInput'), hidden = $('acQueryHidden');
-            if (input && hidden && hidden.value !== input.value.trim()) {
+        // Sinkronkan ke server (agar mencakup semua halaman) setelah berhenti mengetik
+        clearTimeout(acTimer);
+        acTimer = setTimeout(() => {
+            const input = document.getElementById('tableFilterInput');
+            const hidden = document.getElementById('acQueryHidden');
+            if (hidden && input && hidden.value !== input.value.trim()) {
                 hidden.value = input.value.trim();
-                $('acPeriodForm').submit();
+                document.getElementById('acPeriodForm').submit();
             }
         }, 600);
-    };
-
-    // ---------- Ganti kotak "Search file, supplier, or PO number..." di header layout dengan judul ----------
-    function replaceTopSearch() {
-        var topSearch = document.querySelector('input[placeholder^="Search file"]');
-        if (!topSearch || !$('acpPop')) return;
-        var wrap = topSearch.closest('[class*="search"]') || topSearch.parentElement;
-        // Pengaman: jangan pernah mengganti elemen besar yang membungkus konten halaman
-        if (!wrap || wrap === document.body || wrap.contains($('acpPop')) || wrap.contains(document.querySelector('.macos-dashboard-container'))) { wrap = topSearch; }
-        var title = document.createElement('div');
-        title.className = 'ac-page-title';
-        title.innerHTML = '<h1>Persetujuan PO Pembelian</h1><p>Antrean &amp; dashboard persetujuan pengadaan bahan baku</p>';
-        wrap.replaceWith(title);
     }
 
-    window.__acRefresh = function () { loaded = false; replaceTopSearch(); applyFileTableFilter(); };
-    window.__acRefresh();
-    // Layout bisa membangun header belakangan / me-render ulang: pantau sampai judul terpasang
-    if (window.MutationObserver) {
-        var obs = new MutationObserver(function () {
-            if (document.querySelector('input[placeholder^="Search file"]')) replaceTopSearch();
+    function initAcPage() {
+        const from = document.getElementById('acDateFrom');
+        const to = document.getElementById('acDateTo');
+        [from, to].forEach(el => el && el.addEventListener('change', () => {
+            if (from.value && to.value && from.value > to.value) { (el === from ? to : from).value = el.value; }
+            applyFileTableFilter();
+            document.getElementById('acPeriodForm').submit();
+        }));
+
+        applyFileTableFilter();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAcPage);
+    } else {
+        initAcPage();
+    }
+
+    var AC_APPROVE_URL = @json(route('gudang.po.approve_internal', '__ID__'));
+    var AC_EDIT_URL    = @json($editTpl);
+    var AC_CANCEL_URL  = @json(route('gudang.po.cancel', '__ID__'));
+    var AC_CSRF        = @json(csrf_token());
+
+    function acRowsVisible() {
+        return Array.from(document.querySelectorAll('.macos-checkbox')).filter(function (cb) {
+            var row = cb.closest('tr');
+            return row && row.style.display !== 'none';
         });
-        obs.observe(document.body, { childList: true, subtree: true });
     }
-    document.addEventListener('DOMContentLoaded', window.__acRefresh);
-})();
-</script>
+    function acSelected() {
+        return acRowsVisible().filter(function (cb) { return cb.checked; }).map(function (cb) {
+            var row = cb.closest('tr');
+            return { id: cb.value, status: row.dataset.status, no: row.dataset.poNo };
+        });
+    }
 
-@push('scripts')
-<script>
-    function toggleSelectAll(masterCheckbox) {
-        const checkboxes = document.querySelectorAll('.macos-checkbox');
-        checkboxes.forEach(cb => {
-            cb.checked = masterCheckbox.checked;
-            const row = cb.closest('tr');
-            if (row) {
-                row.classList.toggle('selected', masterCheckbox.checked);
+    function toggleSelectAll(master) {
+        // hanya baris yang sedang tampil (hasil pencarian/filter)
+        acRowsVisible().forEach(function (cb) { cb.checked = master.checked; });
+        updateSelection();
+    }
+
+    function updateSelection() {
+        document.querySelectorAll('.macos-checkbox').forEach(function (cb) {
+            var row = cb.closest('tr');
+            if (row) row.classList.toggle('selected', cb.checked);
+        });
+        var sel = acSelected();
+        var pending = sel.filter(function (x) { return x.status === 'PENDING_APPROVAL'; });
+        var bar = document.getElementById('acBulkBar');
+        if (!bar) return;
+        bar.classList.toggle('show', sel.length > 0);
+        document.getElementById('acBulkCount').textContent = sel.length + ' dipilih';
+
+        var ok = document.getElementById('acBulkApprove');
+        ok.textContent = 'Setujui Semua (' + pending.length + ')';
+        ok.disabled = pending.length === 0;
+        ok.title = pending.length === 0 ? 'Tidak ada PO berstatus menunggu persetujuan di pilihan ini' : '';
+
+        var edit = document.getElementById('acBulkEdit');
+        edit.disabled = sel.length !== 1 || !AC_EDIT_URL;
+        edit.title = !AC_EDIT_URL ? 'Rute edit PO belum tersedia' : (sel.length !== 1 ? 'Pilih satu PO untuk diedit' : '');
+
+        var del = document.getElementById('acBulkDelete');
+        del.disabled = sel.length === 0;
+        del.textContent = sel.length > 1 ? 'Batalkan PO (' + sel.length + ')' : 'Batalkan PO';
+
+        var master = document.getElementById('selectAllCheckbox');
+        var vis = acRowsVisible();
+        if (master) master.checked = vis.length > 0 && vis.every(function (cb) { return cb.checked; });
+    }
+
+    function clearSelection() {
+        document.querySelectorAll('.macos-checkbox').forEach(function (cb) { cb.checked = false; });
+        updateSelection();
+    }
+
+    function bulkEditPo() {
+        var sel = acSelected();
+        if (sel.length === 1 && AC_EDIT_URL) window.location.href = AC_EDIT_URL.replace('__ID__', sel[0].id);
+    }
+
+    async function batalkanPo(daftar) {
+        if (!daftar.length) return;
+        var nomor = daftar.map(function (x) { return '• ' + x.no; }).join('\n');
+        if (!confirm('Batalkan ' + daftar.length + ' PO berikut?\n\n' + nomor + '\n\nStatus PO akan dibatalkan dan tidak diproses lanjut.')) return;
+
+        var btn = document.getElementById('acBulkDelete');
+        if (btn) btn.disabled = true;
+        var gagal = [];
+        for (var i = 0; i < daftar.length; i++) {
+            if (btn) btn.textContent = 'Membatalkan ' + (i + 1) + '/' + daftar.length + '...';
+            try {
+                var res = await fetch(AC_CANCEL_URL.replace('__ID__', daftar[i].id), {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': AC_CSRF, 'Accept': 'text/html' },
+                    body: new URLSearchParams({ _token: AC_CSRF }),
+                    credentials: 'same-origin'
+                });
+                if (!res.ok) gagal.push(daftar[i].no);
+            } catch (e) {
+                gagal.push(daftar[i].no);
             }
-        });
+        }
+        if (gagal.length) {
+            alert((daftar.length - gagal.length) + ' PO dibatalkan.\nGagal (tidak diizinkan atau terjadi kesalahan): ' + gagal.join(', '));
+        }
+        window.location.reload();
     }
+
+    function bulkCancelPo() { batalkanPo(acSelected()); }
+
+    // menu ⋮ per baris ("Batalkan PO") memakai alur yang sama
+    window.confirmDeletePo = function (id, no) { batalkanPo([{ id: String(id), no: no }]); };
+
+    async function bulkApprovePo() {
+        var pending = acSelected().filter(function (x) { return x.status === 'PENDING_APPROVAL'; });
+        if (!pending.length) return;
+        var daftar = pending.map(function (x) { return '• ' + x.no; }).join('\n');
+        if (!confirm('Setujui ' + pending.length + ' PO berikut?\n\n' + daftar + '\n\nTanda tangan digital dan QR-Code akan diterbitkan.')) return;
+
+        var btn = document.getElementById('acBulkApprove');
+        btn.disabled = true;
+        var gagal = [];
+        for (var i = 0; i < pending.length; i++) {
+            btn.textContent = 'Memproses ' + (i + 1) + '/' + pending.length + '...';
+            try {
+                var body = new URLSearchParams({ _token: AC_CSRF });
+                var res = await fetch(AC_APPROVE_URL.replace('__ID__', pending[i].id), {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': AC_CSRF, 'Accept': 'text/html' },
+                    body: body,
+                    credentials: 'same-origin'
+                });
+                if (!res.ok) gagal.push(pending[i].no);
+            } catch (e) {
+                gagal.push(pending[i].no);
+            }
+        }
+        if (gagal.length) {
+            alert('Selesai. ' + (pending.length - gagal.length) + ' PO disetujui.\nGagal: ' + gagal.join(', '));
+        }
+        window.location.reload();
+    }
+
 </script>
-@endpush
 @endsection

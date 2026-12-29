@@ -102,7 +102,22 @@
                     <span id="textWilayah" style="font-size: 0.75rem; color: #64748b; font-weight: 600;">• Wilayah: {{ $order->customer?->wilayah ?? '-' }}</span>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                    @php
+                        $isHeaderInc = (bool) old('is_harga_termasuk_pajak', $order->is_harga_termasuk_pajak ?? false);
+                    @endphp
+                    <div style="display: flex; align-items: center; gap: 0.45rem; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 0.25rem 0.65rem;">
+                        <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; margin-bottom: 0; user-select: none;">
+                            <input type="hidden" name="is_harga_termasuk_pajak" value="0">
+                            <input type="checkbox" id="is_harga_termasuk_pajak" name="is_harga_termasuk_pajak" value="1" {{ $isHeaderInc ? 'checked' : '' }} onchange="onSoHeaderTaxInclusiveToggle(this)"
+                                style="width: 15px; height: 15px; accent-color: #059669; cursor: pointer;">
+                            <span id="lblHeaderTaxInclusive" style="color: #0f172a; font-size: 0.775rem; font-weight: 700;">Harga Termasuk Pajak</span>
+                            <span class="badge" id="badgeTaxMode"
+                                style="{{ $isHeaderInc ? 'background:#dcfce7; color:#15803d;' : 'background:#e2e8f0; color:#475569;' }} font-size: 0.65rem; font-weight: 700; margin-left: 0.2rem;">
+                                {{ $isHeaderInc ? 'Gross' : 'Net' }}
+                            </span>
+                        </label>
+                    </div>
                     <span style="font-size: 0.725rem; color: #64748b;">
                         Status: <strong style="color: #0f172a;">{{ $order->status_cd }}</strong>
                     </span>
@@ -221,17 +236,8 @@
                     <input type="hidden" id="top_txt" name="top_txt" value="{{ old('top_txt', $initTopTxt ?: ($initVal . ' ' . ($initUnit === 'NOTA' ? 'Nota' : 'Hari'))) }}">
                 </div>
 
-                {{-- [R2-C3] Pajak Faktur (PPN) --}}
-                <div>
-                    <label for="ppnTipeHeader" class="po-field-label">
-                        Pajak Faktur (PPN) <span style="color: #ef4444;">*</span>
-                    </label>
-                    <select name="ppn_tipe_header" id="ppnTipeHeader" class="po-field-select" required>
-                        <option value="">-- Pilih Status PPN --</option>
-                        <option value="PPN_11" {{ old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN')) === 'PPN_11' ? 'selected' : '' }}>{{ \App\Models\MasterData\MstPajak::getActiveSalesPpnLabel() }}</option>
-                        <option value="NON_PPN" {{ old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN')) === 'NON_PPN' ? 'selected' : '' }}>Non-PPN</option>
-                    </select>
-                </div>
+                {{-- [R2-C3] Pajak Faktur (PPN) otomatis disinkronkan dari dropdown PPN di Ringkasan Finansial bawah --}}
+                <input type="hidden" name="ppn_tipe_header" id="ppnTipeHeader" value="{{ old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN')) }}">
 
                 {{-- [R2-C4] Nomor Faktur Penjualan --}}
                 <div>
@@ -418,6 +424,13 @@
             </div>
 
             {{-- Sisi Kanan: Financial Stack Ringkasan Finansial Dokumen & Tombol Aksi --}}
+            @php
+                $detailPotonganSum = (float) ($order->details ? $order->details->sum('potongan_nominal') : 0);
+                $headerPotonganOnly = max(0, (float) ($order->potongan_nominal ?? 0) - $detailPotonganSum);
+                $currentPpnTipe = old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN'));
+                $currentPajakId = old('pajak_id', $order->pajak_id ?? null);
+                $currentPphId = old('pph_id', $order->pph_id ?? null);
+            @endphp
             <div class="po-financial-card">
                 <div style="font-size: 0.775rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; color: #475569; margin-bottom: 0.65rem;">
                     Ringkasan Finansial Dokumen
@@ -433,53 +446,88 @@
 
                 {{-- 2. Subtotal Bruto --}}
                 <div class="po-financial-row">
-                    <span style="color: #64748b; font-weight: 600;">Subtotal Nilai Bruto:</span>
+                    <span style="color: #64748b; font-weight: 600;">Subtotal Bruto:</span>
                     <span id="lblSubtotalBruto" style="font-weight: 700; font-family: monospace; font-size: 0.95rem; color: #1e293b;">Rp 0</span>
                 </div>
 
-                {{-- 3. Akumulasi Diskon (-) --}}
+                {{-- 3. Total Diskon Item --}}
                 <div class="po-financial-row">
-                    <span style="color: #64748b; font-weight: 600;">Akumulasi Diskon (-):</span>
+                    <span style="color: #64748b; font-weight: 600;">Total Diskon Item (-):</span>
                     <span id="lblTotalDiskon" style="font-weight: 700; font-family: monospace; color: #d97706;">- Rp 0</span>
                 </div>
 
-                {{-- 4. Potongan Faktur / Retur (-) --}}
-                @php
-                    $detailPotonganSum = (float) ($order->details ? $order->details->sum('potongan_nominal') : 0);
-                    $headerPotonganOnly = max(0, (float) ($order->potongan_nominal ?? 0) - $detailPotonganSum);
-                @endphp
+                {{-- 4. Potongan Harga (Rp) --}}
                 <div class="po-financial-row" style="align-items: center;">
-                    <span style="color: #64748b; font-weight: 600;">Potongan Faktur / Retur (-):</span>
-                    <div style="display: flex; align-items: center; gap: 5px;">
-                        <div style="display: flex; align-items: center; gap: 2px;">
-                            <input type="number" step="0.01" min="0" max="100" id="headerPotonganPersenInput" value="0"
-                                class="form-control" style="width: 62px; height: 28px; padding: 2px 6px; font-size: 0.8rem; text-align: right; font-weight: 700; border: 1.5px solid #cbd5e1; border-radius: 5px;"
-                                title="Persentase potongan faktur / retur terhadap subtotal netto">
-                            <span style="font-size: 0.775rem; color: #64748b; font-weight: 700;">%</span>
+                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                        <span style="color: #64748b; font-weight: 600;">Potongan (-):</span>
+                        <div style="display: inline-flex; align-items: center; gap: 2px;">
+                            <input type="number" step="0.01" min="0" max="100" id="headerPotonganPersenInput" name="potongan_persen" value="{{ old('potongan_persen', 0) }}"
+                                class="form-control" style="width: 54px; height: 28px; padding: 2px 5px; font-size: 0.78rem; text-align: right; font-weight: 700;"
+                                title="Persentase potongan terhadap subtotal netto">
+                            <span style="font-size: 0.75rem; color: #64748b; font-weight: 700;">%</span>
                         </div>
-                        <span style="font-size: 0.775rem; color: #64748b; font-weight: 700; margin-left: 2px;">Rp</span>
                         <input type="number" step="any" min="0" name="potongan_nominal" id="headerPotonganInput" value="{{ old('potongan_nominal', $headerPotonganOnly) }}"
-                            class="form-control" style="width: 110px; height: 28px; padding: 2px 8px; font-size: 0.8rem; text-align: right; font-weight: 700; border: 1.5px solid #cbd5e1; border-radius: 5px;">
+                            class="form-control" style="width: 96px; height: 28px; padding: 2px 6px; font-size: 0.8rem; text-align: right; font-weight: 700;"
+                            placeholder="Rp 0">
                     </div>
+                    <span id="sideTotalPotongan" style="font-weight: 700; font-family: monospace; color: #dc2626;">- Rp 0</span>
                 </div>
 
                 {{-- 5. DPP (Netto) --}}
                 <div class="po-financial-row" style="border-top: 1.5px dashed #cbd5e1; padding-top: 0.45rem; margin-top: 0.2rem;">
-                    <span style="color: #475569; font-weight: 700;">Dasar Pengenaan Pajak (DPP):</span>
+                    <span style="color: #475569; font-weight: 700;">DPP (Netto):</span>
                     <span id="lblDppNominal" style="font-weight: 700; font-family: monospace; color: #1e293b; font-size: 0.95rem;">Rp 0</span>
                 </div>
 
-                {{-- 6. PPN --}}
-                <div class="po-financial-row">
-                    <span style="color: #64748b; font-weight: 600;">Pajak (PPN 11%):</span>
+                {{-- 6. Pajak (PPN) --}}
+                <div class="po-financial-row" style="align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span style="color: #64748b; font-weight: 600;">Pajak (PPN):</span>
+                        <select id="global_pajak_id" name="pajak_id" class="form-control"
+                            style="width: 148px; height: 28px; padding: 2px 6px; font-size: 0.775rem; font-weight: 700;"
+                            onchange="onSoHeaderPajakChange(this)">
+                            <option value="" data-tarif="0" data-sifat="TAMBAH">Tanpa PPN (0%)</option>
+                            @foreach (($ppnList ?? collect()) as $pjk)
+                                @php
+                                    $isPjkSelected = ($currentPajakId == $pjk->pajak_id) || (empty($currentPajakId) && $currentPpnTipe === 'PPN_11' && (float) $pjk->tarif_persen == 11);
+                                @endphp
+                                <option value="{{ $pjk->pajak_id }}" data-tarif="{{ (float) $pjk->tarif_persen }}"
+                                    data-sifat="{{ $pjk->sifat_pajak }}" {{ $isPjkSelected ? 'selected' : '' }}>
+                                    {{ $pjk->pajak_cd }} (+{{ (float) $pjk->tarif_persen }}%)
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                     <span id="lblTotalPpn" style="font-weight: 700; font-family: monospace; color: #0f172a;">+ Rp 0</span>
                 </div>
 
-                {{-- 7. Grand Total Emphasized Box --}}
+                {{-- 7. Pajak PPh (-) --}}
+                <div class="po-financial-row" style="align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span style="color: #64748b; font-weight: 600;">Pajak PPh (-):</span>
+                        <select id="global_pph_id" name="pph_id" class="form-control"
+                            style="width: 148px; height: 28px; padding: 2px 6px; font-size: 0.775rem; font-weight: 700;"
+                            onchange="onSoHeaderPajakChange(this)">
+                            <option value="" data-tarif="0" data-sifat="POTONG">Tanpa PPh (0%)</option>
+                            @foreach (($pphList ?? collect()) as $pjk)
+                                @php
+                                    $isPphSelected = ($currentPphId == $pjk->pajak_id);
+                                @endphp
+                                <option value="{{ $pjk->pajak_id }}" data-tarif="{{ (float) $pjk->tarif_persen }}"
+                                    data-sifat="{{ $pjk->sifat_pajak }}" {{ $isPphSelected ? 'selected' : '' }}>
+                                    {{ $pjk->pajak_cd }} (-{{ (float) $pjk->tarif_persen }}%)
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <span id="lblTotalPph" style="font-weight: 700; font-family: monospace; color: #92400e;">- Rp 0</span>
+                </div>
+
+                {{-- 8. Grand Total Emphasized Box --}}
                 <div class="po-grand-total-box">
                     <div>
                         <span style="font-size: 0.725rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; display: block;">
-                            TOTAL TAGIHAN AKHIR:
+                            TOTAL TAGIHAN SO:
                         </span>
                         <span style="font-size: 0.7rem; color: #64748b;">Termasuk Pajak &amp; Potongan</span>
                     </div>

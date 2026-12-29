@@ -2,8 +2,9 @@
 
 namespace App\Models\Penjualan;
 
-use App\Models\Keuangan\DatJurnalHdr;
+use App\Models\Akuntansi\DatJurnalHdr;
 use App\Models\MasterData\MstCustomer;
+use App\Models\MasterData\MstPajak;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,6 +35,10 @@ class DatFakturHdr extends Model
         'total_potongan',
         'dpp_nominal',
         'ppn_nominal',
+        'pajak_id',
+        'pph_id',
+        'pph_persen',
+        'pph_nominal',
         'total_tagihan',
         'total_dibayar',
         'sisa_piutang',
@@ -62,6 +67,10 @@ class DatFakturHdr extends Model
         'total_potongan'    => 'decimal:4',
         'dpp_nominal'       => 'decimal:4',
         'ppn_nominal'       => 'decimal:4',
+        'pajak_id'          => 'integer',
+        'pph_id'            => 'integer',
+        'pph_persen'        => 'decimal:4',
+        'pph_nominal'       => 'decimal:4',
         'total_tagihan'     => 'decimal:4',
         'total_dibayar'     => 'decimal:4',
         'sisa_piutang'      => 'decimal:4',
@@ -73,6 +82,16 @@ class DatFakturHdr extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(MstCustomer::class, 'customer_id');
+    }
+
+    public function pajak(): BelongsTo
+    {
+        return $this->belongsTo(MstPajak::class, 'pajak_id', 'pajak_id');
+    }
+
+    public function pph(): BelongsTo
+    {
+        return $this->belongsTo(MstPajak::class, 'pph_id', 'pajak_id');
     }
 
     public function order(): BelongsTo

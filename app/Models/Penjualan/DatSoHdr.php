@@ -3,6 +3,7 @@
 namespace App\Models\Penjualan;
 
 use App\Models\MasterData\MstCustomer;
+use App\Models\MasterData\MstPajak;
 use App\Traits\AuditableTrait;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,6 +48,10 @@ class DatSoHdr extends Model
         'ppn_tipe',
         'ppn_persen',
         'ppn_nominal',
+        'pajak_id',
+        'pph_id',
+        'pph_persen',
+        'pph_nominal',
         'total_tagihan',
         'created_by',
         'updated_by',
@@ -68,6 +73,10 @@ class DatSoHdr extends Model
         'dpp_nominal'        => 'decimal:4',
         'ppn_persen'         => 'decimal:2',
         'ppn_nominal'        => 'decimal:4',
+        'pajak_id'           => 'integer',
+        'pph_id'             => 'integer',
+        'pph_persen'         => 'decimal:4',
+        'pph_nominal'        => 'decimal:4',
         'total_tagihan'      => 'decimal:4',
         'deleted_st'         => 'boolean',
         'active_st'          => 'boolean',
@@ -131,6 +140,16 @@ class DatSoHdr extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(MstCustomer::class, 'customer_id');
+    }
+
+    public function pajak(): BelongsTo
+    {
+        return $this->belongsTo(MstPajak::class, 'pajak_id', 'pajak_id');
+    }
+
+    public function pph(): BelongsTo
+    {
+        return $this->belongsTo(MstPajak::class, 'pph_id', 'pajak_id');
     }
 
     public function details(): HasMany

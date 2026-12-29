@@ -3,8 +3,9 @@
 namespace App\Services\Penjualan;
 
 use App\Models\Gudang\DatStokBatch;
-use App\Models\Keuangan\DatJurnalHdr;
+use App\Models\Akuntansi\DatJurnalHdr;
 use App\Models\MasterData\MstCustomer;
+use App\Models\MasterData\MstPajak;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
@@ -13,8 +14,8 @@ use App\Models\Penjualan\DatSoReturHdr;
 use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\StokService;
-use App\Services\Keuangan\JurnalService;
-use App\Services\Keuangan\PengaturanJurnalService;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -257,7 +258,16 @@ class SoService
             // Deteksi otomatis jika pelanggan adalah IFM / Indofood Fortuna
             $custId = $data['customer_id'] ?? null;
             $isIfm = false;
-            $calculated = $this->calculateOrderTotals($data['items'] ?? [], (float) ($data['potongan_nominal'] ?? 0));
+            $pajakId = !empty($data['pajak_id']) ? (int) $data['pajak_id'] : null;
+            $pphId = !empty($data['pph_id']) ? (int) $data['pph_id'] : null;
+            $pphPersen = isset($data['pph_persen']) ? (float) $data['pph_persen'] : null;
+            $calculated = $this->calculateOrderTotals(
+                $data['items'] ?? [],
+                (float) ($data['potongan_nominal'] ?? 0),
+                $pajakId,
+                $pphId,
+                $pphPersen
+            );
 
             $klasifikasi = 'MANUAL';
             $seriesCd = null;
@@ -306,9 +316,13 @@ class SoService
                 'diskon_total'       => $calculated['diskon_total'],
                 'potongan_nominal'   => $calculated['potongan_nominal'],
                 'dpp_nominal'        => $calculated['dpp_nominal'],
+                'pajak_id'           => $calculated['pajak_id'],
                 'ppn_tipe'           => $calculated['ppn_tipe'],
                 'ppn_persen'         => $calculated['ppn_persen'],
                 'ppn_nominal'        => $calculated['ppn_nominal'],
+                'pph_id'             => $calculated['pph_id'],
+                'pph_persen'         => $calculated['pph_persen'],
+                'pph_nominal'        => $calculated['pph_nominal'],
                 'total_tagihan'      => $calculated['total_tagihan'],
                 'created_by'         => $userName ?? auth()->user()?->name ?? auth()->user()?->nama_lengkap ?? 'System',
                 'active_st'          => true,
@@ -328,6 +342,7 @@ class SoService
                     'potongan_nominal' => $item['potongan_nominal'],
                     'harga_netto'      => $item['harga_netto'],
                     'subtotal_netto'   => $item['subtotal_netto'],
+                    'pajak_id'         => $item['pajak_id'] ?? $calculated['pajak_id'],
                     'ppn_tipe'         => $item['ppn_tipe'],
                     'ppn_persen'       => $item['ppn_persen'],
                     'ppn_nominal'      => $item['ppn_nominal'],
@@ -371,7 +386,23 @@ class SoService
                 throw new Exception('Pelanggan (Customer) tidak dapat diubah karena sebagian barang sudah dikirim (Surat Jalan sudah terbit).');
             }
 
-            $calculated = $this->calculateOrderTotals($data['items'] ?? [], (float) ($data['potongan_nominal'] ?? 0));
+            $pajakId = array_key_exists('pajak_id', $data)
+                ? (!empty($data['pajak_id']) ? (int) $data['pajak_id'] : null)
+                : $header->pajak_id;
+            $pphId = array_key_exists('pph_id', $data)
+                ? (!empty($data['pph_id']) ? (int) $data['pph_id'] : null)
+                : $header->pph_id;
+            $pphPersen = array_key_exists('pph_persen', $data)
+                ? (float) ($data['pph_persen'] ?? 0)
+                : (!array_key_exists('pph_id', $data) ? (float) ($header->pph_persen ?? 0) : null);
+
+            $calculated = $this->calculateOrderTotals(
+                $data['items'] ?? [],
+                (float) ($data['potongan_nominal'] ?? 0),
+                $pajakId,
+                $pphId,
+                $pphPersen
+            );
 
             if ($hasAnyDelivered) {
                 $newQtyByBarang = [];
@@ -415,9 +446,13 @@ class SoService
                 'diskon_total'       => $calculated['diskon_total'],
                 'potongan_nominal'   => $calculated['potongan_nominal'],
                 'dpp_nominal'        => $calculated['dpp_nominal'],
+                'pajak_id'           => $calculated['pajak_id'],
                 'ppn_tipe'           => $calculated['ppn_tipe'],
                 'ppn_persen'         => $calculated['ppn_persen'],
                 'ppn_nominal'        => $calculated['ppn_nominal'],
+                'pph_id'             => $calculated['pph_id'],
+                'pph_persen'         => $calculated['pph_persen'],
+                'pph_nominal'        => $calculated['pph_nominal'],
                 'total_tagihan'      => $calculated['total_tagihan'],
                 'updated_by'         => $editorName,
             ];
@@ -452,6 +487,7 @@ class SoService
                     'potongan_nominal' => $item['potongan_nominal'],
                     'harga_netto'      => $item['harga_netto'],
                     'subtotal_netto'   => $item['subtotal_netto'],
+                    'pajak_id'         => $item['pajak_id'] ?? $calculated['pajak_id'],
                     'ppn_tipe'         => $item['ppn_tipe'],
                     'ppn_persen'       => $item['ppn_persen'],
                     'ppn_nominal'      => $item['ppn_nominal'],
@@ -1674,46 +1710,50 @@ class SoService
         $soNo = $retur->order?->so_no ?? '-';
         $keterangan = "Retur Penjualan {$retur->retur_no} (SO: {$soNo}) - {$custNm}";
 
-        $entries = [
-            [
+        $akunPpnKeluaran = $pengaturan->getCoaKode('PENJUALAN_AKUN_PPN_KELUARAN', '2201');
+        if (!empty($fakturAsal->pajak_id)) {
+            $pajakPpn = MstPajak::with(['coaPenjualan', 'coaPembelian'])->find($fakturAsal->pajak_id);
+            if ($pajakPpn) {
+                $akunPpnKeluaran = $pajakPpn->coaPenjualan?->kode_akun ?? $pajakPpn->coa?->kode_akun ?? $akunPpnKeluaran;
+            }
+        }
+
+        $hppKembali = $this->calculateHppReturMasukPersediaan($retur);
+
+        $keyedEntries = [
+            'PENJUALAN_AKUN_RETUR' => [
                 'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_RETUR', '4101'),
                 'debet'      => $dppRetur,
                 'kredit'     => 0.0,
                 'keterangan' => $keterangan,
             ],
-        ];
-
-        if ($ppnRetur > 0.0001) {
-            $entries[] = [
-                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PPN_KELUARAN', '2201'),
+            'PENJUALAN_AKUN_PPN_KELUARAN' => $ppnRetur > 0.0001 ? [
+                'kode_akun'  => $akunPpnKeluaran,
                 'debet'      => $ppnRetur,
                 'kredit'     => 0.0,
                 'keterangan' => "PPN Keluaran Retur - {$keterangan}",
-            ];
-        }
-
-        $entries[] = [
-            'kode_akun'  => $creditCoaKode,
-            'debet'      => 0.0,
-            'kredit'     => $totalNilai,
-            'keterangan' => $creditKeterangan,
-        ];
-
-        $hppKembali = $this->calculateHppReturMasukPersediaan($retur);
-        if ($hppKembali > 0.0001) {
-            $entries[] = [
+            ] : null,
+            'PIUTANG_USAHA' => [
+                'kode_akun'  => $creditCoaKode,
+                'debet'      => 0.0,
+                'kredit'     => $totalNilai,
+                'keterangan' => $creditKeterangan,
+            ],
+            'PENJUALAN_AKUN_PERSEDIAAN_FG' => $hppKembali > 0.0001 ? [
                 'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PERSEDIAAN_FG', '1152'),
                 'debet'      => $hppKembali,
                 'kredit'     => 0.0,
                 'keterangan' => "Persediaan FG Masuk Retur - {$keterangan}",
-            ];
-            $entries[] = [
+            ] : null,
+            'PENJUALAN_AKUN_HPP' => $hppKembali > 0.0001 ? [
                 'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_HPP', '5000'),
                 'debet'      => 0.0,
                 'kredit'     => $hppKembali,
                 'keterangan' => "Pembalikan HPP Retur - {$keterangan}",
-            ];
-        }
+            ] : null,
+        ];
+
+        $entries = $pengaturan->orderEntries('PENJUALAN', $keyedEntries);
 
         return $this->getJurnalService()->catatJurnal(
             tipeTransaksi: 'RETUR_PENJUALAN',
@@ -2603,8 +2643,13 @@ class SoService
     /**
      * Menghitung kalkulasi komersial item dan total header secara presisi.
      */
-    public function calculateOrderTotals(array $rawItems, float $headerPotonganNominal = 0): array
-    {
+    public function calculateOrderTotals(
+        array $rawItems,
+        float $headerPotonganNominal = 0,
+        ?int $pajakId = null,
+        ?int $pphId = null,
+        ?float $pphPersen = null
+    ): array {
         $processedItems = [];
         $totalBruto = 0;
         $totalDiskon = 0;
@@ -2615,12 +2660,15 @@ class SoService
         $hasNonPpn = false;
         $activePpnRate = \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
 
+        $pajakCache = [];
+
         foreach ($rawItems as $item) {
             $qty = (float) ($item['pesan_qty'] ?? 0);
             $harga = (float) ($item['harga_satuan'] ?? 0);
             $diskonPersen = (float) ($item['diskon_persen'] ?? 0);
             $potonganRp = (float) ($item['potongan_nominal'] ?? 0);
-            $isItemTaxable = \App\Models\MasterData\MstPajak::isTaxableCode($item['ppn_tipe'] ?? 'NON_PPN');
+            $itemPajakId = !empty($item['pajak_id']) ? (int) $item['pajak_id'] : $pajakId;
+            $isItemTaxable = MstPajak::isTaxableCode($item['ppn_tipe'] ?? 'NON_PPN');
             $ppnTipe = $isItemTaxable ? 'PPN_11' : 'NON_PPN';
 
             $brutoBaris = $qty * $harga;
@@ -2628,7 +2676,30 @@ class SoService
             $nettoBaris = max(0, $brutoBaris - $diskonBaris - $potonganRp);
             $hargaNetto = $qty > 0 ? ($nettoBaris / $qty) : 0;
 
-            if ($isItemTaxable && $activePpnRate > 0) {
+            if ($itemPajakId) {
+                if (!array_key_exists($itemPajakId, $pajakCache)) {
+                    $pajakCache[$itemPajakId] = MstPajak::find($itemPajakId);
+                }
+                $pajakModel = $pajakCache[$itemPajakId];
+                if ($pajakModel) {
+                    $ppnPersen = (float) $pajakModel->tarif_persen;
+                    $ppnBaris = round($nettoBaris * ($ppnPersen / 100), 2);
+                    $ppnTipe = $ppnPersen > 0 ? 'PPN_11' : 'NON_PPN';
+                    if ($ppnPersen > 0) {
+                        $hasPpn = true;
+                    } else {
+                        $hasNonPpn = true;
+                    }
+                } elseif ($isItemTaxable && $activePpnRate > 0) {
+                    $hasPpn = true;
+                    $ppnPersen = $activePpnRate;
+                    $ppnBaris = round($nettoBaris * ($activePpnRate / 100), 2);
+                } else {
+                    $hasNonPpn = true;
+                    $ppnPersen = 0.0;
+                    $ppnBaris = 0.0;
+                }
+            } elseif ($isItemTaxable && $activePpnRate > 0) {
                 $hasPpn = true;
                 $ppnPersen = $activePpnRate;
                 $ppnBaris = round($nettoBaris * ($activePpnRate / 100), 2);
@@ -2656,6 +2727,7 @@ class SoService
                 'potongan_nominal' => $potonganRp,
                 'harga_netto'      => $hargaNetto,
                 'subtotal_netto'   => $nettoBaris,
+                'pajak_id'         => $itemPajakId,
                 'ppn_tipe'         => $ppnTipe,
                 'ppn_persen'       => $ppnPersen,
                 'ppn_nominal'      => $ppnBaris,
@@ -2666,7 +2738,16 @@ class SoService
 
         $grandPotongan = $totalPotonganDetail + $headerPotonganNominal;
         $finalDpp = max(0, $totalDpp - $headerPotonganNominal);
-        $grandTotal = $finalDpp + $totalPpn;
+
+        $resolvedPphPersen = (float) ($pphPersen ?? 0);
+        if ($pphId && $resolvedPphPersen <= 0) {
+            $pphModel = MstPajak::find($pphId);
+            if ($pphModel) {
+                $resolvedPphPersen = (float) $pphModel->tarif_persen;
+            }
+        }
+        $pphNominal = $resolvedPphPersen > 0 ? round($finalDpp * ($resolvedPphPersen / 100), 2) : 0.0;
+        $grandTotal = max(0, $finalDpp + $totalPpn - $pphNominal);
 
         $overallPpnTipe = 'NON_PPN';
         if ($hasPpn && $hasNonPpn) {
@@ -2681,9 +2762,13 @@ class SoService
             'diskon_total'     => $totalDiskon,
             'potongan_nominal' => $grandPotongan,
             'dpp_nominal'      => $finalDpp,
+            'pajak_id'         => $pajakId,
             'ppn_tipe'         => $overallPpnTipe,
             'ppn_persen'       => $overallPpnTipe === 'NON_PPN' ? 0.0 : $activePpnRate,
             'ppn_nominal'      => $totalPpn,
+            'pph_id'           => $pphId,
+            'pph_persen'       => $resolvedPphPersen,
+            'pph_nominal'      => $pphNominal,
             'total_tagihan'    => $grandTotal,
         ];
     }

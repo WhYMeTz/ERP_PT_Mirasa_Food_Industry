@@ -3,6 +3,7 @@
 namespace App\Models\Penjualan;
 
 use App\Models\MasterData\MstBarang;
+use App\Models\MasterData\MstPajak;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,7 @@ class DatSoDtl extends Model
         'ppn_tipe',
         'ppn_persen',
         'ppn_nominal',
+        'pajak_id',
         'subtotal_tagihan',
         'catatan_txt',
     ];
@@ -45,6 +47,7 @@ class DatSoDtl extends Model
         'subtotal_netto'   => 'decimal:4',
         'ppn_persen'       => 'decimal:2',
         'ppn_nominal'      => 'decimal:4',
+        'pajak_id'         => 'integer',
         'subtotal_tagihan' => 'decimal:4',
     ];
 
@@ -56,6 +59,11 @@ class DatSoDtl extends Model
     public function barang(): BelongsTo
     {
         return $this->belongsTo(MstBarang::class, 'barang_id');
+    }
+
+    public function pajak(): BelongsTo
+    {
+        return $this->belongsTo(MstPajak::class, 'pajak_id', 'pajak_id');
     }
 
     public function returnDetails(): HasMany

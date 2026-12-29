@@ -13,8 +13,8 @@ use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Gudang\StokService;
 use App\Services\Manajemen\PayrollHarianService;
-use App\Services\Keuangan\JurnalService;
-use App\Services\Keuangan\PengaturanJurnalService;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 use App\Services\Produksi\TarifProduksiService;
 use Carbon\Carbon;
 use Exception;
@@ -5894,8 +5894,8 @@ class ProduksiService
             // 12. Terbitkan Jurnal Akuntansi Rework (Pemindahan FG -> WIP + Selisih Kerugian Susut/Afkir Rework)
             if ($totalNilaiSumber > 0) {
                 $akunPersediaan = $this->pengaturanJurnalService->getCoaKode('HPP_WIP_AKUN_WIP', '1151');
-                $akunKerugian = \App\Models\Keuangan\MstCoa::where('kode_akun', '6110')->value('kode_akun')
-                    ?? \App\Models\Keuangan\MstCoa::where('kode_akun', '5000')->value('kode_akun')
+                $akunKerugian = \App\Models\Akuntansi\MstCoa::where('kode_akun', '6110')->value('kode_akun')
+                    ?? \App\Models\Akuntansi\MstCoa::where('kode_akun', '5000')->value('kode_akun')
                     ?? $akunPersediaan;
 
                 $ketJurnal = "Sortir Ulang / Rework {$sourceBarang->barang_nm} (Batch {$batchNo} -> {$outputBatchNo})";
@@ -6675,7 +6675,7 @@ class ProduksiService
         bool|string $entityOrIsBmb,
         ?\App\Models\User $userObj = null,
         ?string $userId = null
-    ): ?\App\Models\Keuangan\DatJurnalHdr {
+    ): ?\App\Models\Akuntansi\DatJurnalHdr {
         $userObj = $userObj ?? Auth::user();
         $entitasCd = is_bool($entityOrIsBmb)
             ? ($entityOrIsBmb ? 'BMB' : 'MFI')
@@ -6705,7 +6705,7 @@ class ProduksiService
         $refsToVoid = [$dailyRefNo];
         $linkedJurnalIds = $finalizedDocs->pluck('jurnal_id')->filter()->unique()->values()->all();
         if (!empty($linkedJurnalIds)) {
-            $linkedRefs = \App\Models\Keuangan\DatJurnalHdr::whereIn('jurnal_id', $linkedJurnalIds)
+            $linkedRefs = \App\Models\Akuntansi\DatJurnalHdr::whereIn('jurnal_id', $linkedJurnalIds)
                 ->where('deleted_st', false)
                 ->pluck('ref_no')
                 ->filter()
@@ -6836,7 +6836,7 @@ class ProduksiService
      * Sinkronkan Jurnal HPP WIP ketika ada koreksi kuantitas/biaya setelah finalisasi.
      * Mendelegasikan ke rekap 1 jurnal harian per entitas agar Jurnal Umum tetap konsisten 1 entri/hari.
      */
-    public function syncJournalHppWip(DatProduksiHdr $produksi, ?string $userId = null): ?\App\Models\Keuangan\DatJurnalHdr
+    public function syncJournalHppWip(DatProduksiHdr $produksi, ?string $userId = null): ?\App\Models\Akuntansi\DatJurnalHdr
     {
         $targetDate = $produksi->produksi_tgl ? Carbon::parse($produksi->produksi_tgl)->format('Y-m-d') : date('Y-m-d');
         $entitasCd = \App\Models\MasterData\MstGudang::resolveRecordFilterCode($produksi->lokasi_pabrik, $produksi->gudang);

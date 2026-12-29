@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjualan\StoreSoRequest;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstCustomer;
+use App\Models\MasterData\MstPajak;
 use App\Models\Penjualan\DatSoHdr;
 use App\Services\Common\CodeGeneratorService;
 use App\Services\Penjualan\PengeluaranBarangService;
@@ -189,7 +190,13 @@ class SoController extends Controller
 
         $stockMap = $this->soService->getStockAvailabilityMap($barangs->pluck('barang_id')->toArray());
 
-        return view('penjualan.so.create', compact('soNo', 'fakturNo', 'suratJalanNo', 'customers', 'barangs', 'stockMap'));
+        $ppnList = MstPajak::active()->penjualan()->where('sifat_pajak', 'TAMBAH')->orderBy('tarif_persen')->get();
+        if ($ppnList->isEmpty()) {
+            $ppnList = MstPajak::active()->where('sifat_pajak', 'TAMBAH')->orderBy('tarif_persen')->get();
+        }
+        $pphList = MstPajak::active()->where('sifat_pajak', 'POTONG')->orderBy('tarif_persen')->get();
+
+        return view('penjualan.so.create', compact('soNo', 'fakturNo', 'suratJalanNo', 'customers', 'barangs', 'stockMap', 'ppnList', 'pphList'));
     }
 
     /**
@@ -486,7 +493,13 @@ class SoController extends Controller
 
         $stockMap = $this->soService->getStockAvailabilityMap($barangs->pluck('barang_id')->toArray());
 
-        return view('penjualan.so.edit', compact('order', 'customers', 'barangs', 'stockMap'));
+        $ppnList = MstPajak::active()->penjualan()->where('sifat_pajak', 'TAMBAH')->orderBy('tarif_persen')->get();
+        if ($ppnList->isEmpty()) {
+            $ppnList = MstPajak::active()->where('sifat_pajak', 'TAMBAH')->orderBy('tarif_persen')->get();
+        }
+        $pphList = MstPajak::active()->where('sifat_pajak', 'POTONG')->orderBy('tarif_persen')->get();
+
+        return view('penjualan.so.edit', compact('order', 'customers', 'barangs', 'stockMap', 'ppnList', 'pphList'));
     }
 
     /**

@@ -3,9 +3,11 @@
 namespace App\Services\Penjualan;
 
 use App\Models\Gudang\DatStokBatch;
+use App\Models\Akuntansi\DatJurnalHdr;
 use App\Models\Keuangan\DatKasMutasi;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
+use App\Models\MasterData\MstPajak;
 use App\Models\Penjualan\DatFakturDtl;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\Penjualan\DatPengeluaranDtl;
@@ -14,8 +16,8 @@ use App\Models\Penjualan\DatSoDtl;
 use App\Models\Penjualan\DatSoHdr;
 use App\Models\User;
 use App\Services\Common\CodeGeneratorService;
-use App\Services\Keuangan\JurnalService;
-use App\Services\Keuangan\PengaturanJurnalService;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -450,6 +452,7 @@ class FakturPenjualanService
                         'harga_satuan'       => $hargaSatuan,
                         'diskon_nominal'     => $diskonNominal,
                         'subtotal_netto'     => $netto,
+                        'pajak_id'           => $soDtl?->pajak_id ?? $order?->pajak_id ?? null,
                         'ppn_nominal'        => $ppnNominal,
                         'total_nominal'      => $itemTotal,
                         'catatan_txt'        => $dtl->catatan_txt,
@@ -461,7 +464,10 @@ class FakturPenjualanService
                     $newTotalDiskon   = (float) $existingSoFaktur->total_diskon + $additionalDiskon;
                     $newDpp           = (float) $existingSoFaktur->dpp_nominal + $additionalDpp;
                     $newPpn           = (float) $existingSoFaktur->ppn_nominal + $additionalPpn;
-                    $newTotalTagihan  = (float) $existingSoFaktur->total_tagihan + $additionalTotal;
+                    $pphPersenExist   = (float) ($existingSoFaktur->pph_persen ?? $order?->pph_persen ?? 0);
+                    $additionalPph    = $pphPersenExist > 0 ? round($additionalDpp * ($pphPersenExist / 100), 2) : 0.0;
+                    $newPph           = (float) ($existingSoFaktur->pph_nominal ?? 0) + $additionalPph;
+                    $newTotalTagihan  = max(0, (float) $existingSoFaktur->total_tagihan + $additionalTotal - $additionalPph);
                     $newSisaPiutang   = max(0, $newTotalTagihan - (float) $existingSoFaktur->total_dibayar);
 
                     $allSjNos = $order ? $order->pengeluaran()->where('status_cd', '!=', 'BATAL')->pluck('pengeluaran_no')->filter()->implode(', ') : $pengeluaran->pengeluaran_no;
@@ -475,6 +481,7 @@ class FakturPenjualanService
                         'total_diskon'   => $newTotalDiskon,
                         'dpp_nominal'    => $newDpp,
                         'ppn_nominal'    => $newPpn,
+                        'pph_nominal'    => $newPph,
                         'total_tagihan'  => $newTotalTagihan,
                         'sisa_piutang'   => $newSisaPiutang,
                         'catatan_txt'    => "Mencakup Surat Jalan: {$allSjNos}",
@@ -532,6 +539,7 @@ class FakturPenjualanService
                 'harga_satuan'       => $hargaSatuan,
                 'diskon_nominal'     => $diskonNominal,
                 'subtotal_netto'     => $netto,
+                'pajak_id'           => $soDtl?->pajak_id ?? $order?->pajak_id ?? null,
                 'ppn_nominal'        => $ppnNominal,
                 'total_nominal'      => $itemTotal,
                 'catatan_txt'        => $dtl->catatan_txt,
@@ -540,7 +548,13 @@ class FakturPenjualanService
 
         // Teruskan potongan faktur header dari PO Penjualan secara proporsional terhadap nilai pengiriman
         $headerPotongan = $this->calculateProratedHeaderPotongan($order, $subtotalBruto);
-        $totalTagihan = max(0, $totalTagihan - $headerPotongan);
+        $pphPersen = (float) ($order?->pph_persen ?? 0);
+        $pphNominal = $pphPersen > 0
+            ? round($totalDpp * ($pphPersen / 100), 2)
+            : ((float) ($order?->dpp_nominal ?? 0) > 0 && (float) ($order?->pph_nominal ?? 0) > 0
+                ? round((float) $order->pph_nominal * ($totalDpp / (float) $order->dpp_nominal), 2)
+                : 0.0);
+        $totalTagihan = max(0, $totalTagihan - $headerPotongan - $pphNominal);
 
         // Buat Header Faktur Penjualan (pastikan nomor faktur bebas dari bentrok UNIQUE dengan faktur lama yang sudah BATAL/dihapus)
         $fakturNo = $this->releaseOrMakeUniqueFakturNo($fakturNo);
@@ -553,6 +567,7 @@ class FakturPenjualanService
             'customer_id'       => $customer?->customer_id ?? $pengeluaran->customer_id,
             'customer_po_no'    => $order?->customer_po_no,
             'top_txt'           => $topTxt,
+            'pajak_id'          => $order?->pajak_id ?? null,
             'ppn_tipe'          => $ppnTipe,
             'ppn_persen'        => $ppnPersen,
             'subtotal_bruto'    => $subtotalBruto,
@@ -560,6 +575,9 @@ class FakturPenjualanService
             'total_potongan'    => $headerPotongan,
             'dpp_nominal'       => $totalDpp,
             'ppn_nominal'       => $totalPpn,
+            'pph_id'            => $order?->pph_id ?? null,
+            'pph_persen'        => $pphPersen,
+            'pph_nominal'       => $pphNominal,
             'total_tagihan'     => $totalTagihan,
             'total_dibayar'     => 0,
             'sisa_piutang'      => $totalTagihan,
@@ -584,6 +602,7 @@ class FakturPenjualanService
                 'harga_satuan'       => $item['harga_satuan'],
                 'diskon_nominal'     => $item['diskon_nominal'],
                 'subtotal_netto'     => $item['subtotal_netto'],
+                'pajak_id'           => $item['pajak_id'] ?? null,
                 'ppn_nominal'        => $item['ppn_nominal'],
                 'total_nominal'      => $item['total_nominal'],
                 'catatan_txt'        => $item['catatan_txt'],
@@ -782,7 +801,15 @@ class FakturPenjualanService
             }
 
             $potongan = (float) ($data['total_potongan'] ?? 0);
-            $totalTagihan = max(0, $totalTagihan - $potongan);
+            $pajakId = $data['pajak_id'] ?? $order?->pajak_id ?? null;
+            $pphId = $data['pph_id'] ?? $order?->pph_id ?? null;
+            $pphPersen = (float) ($data['pph_persen'] ?? $order?->pph_persen ?? 0);
+            $pphNominal = isset($data['pph_nominal'])
+                ? (float) $data['pph_nominal']
+                : ($pphPersen > 0
+                    ? round($totalDpp * ($pphPersen / 100), 2)
+                    : (float) ($order?->pph_nominal ?? 0));
+            $totalTagihan = max(0, $totalTagihan - $potongan - $pphNominal);
 
             // Buat Header Faktur Penjualan (bebaskan nomor dari faktur BATAL/terhapus jika terpakai di UNIQUE index)
             $fakturNo = $this->releaseOrMakeUniqueFakturNo($fakturNo);
@@ -795,6 +822,7 @@ class FakturPenjualanService
                 'customer_id'       => $customer->customer_id,
                 'customer_po_no'    => $data['customer_po_no'] ?? $order?->customer_po_no,
                 'top_txt'           => $data['top_txt'] ?? $order?->top_txt,
+                'pajak_id'          => $pajakId,
                 'ppn_tipe'          => $data['ppn_tipe'] ?? 'NON_PPN',
                 'ppn_persen'        => \App\Models\MasterData\MstPajak::isTaxableCode($data['ppn_tipe'] ?? 'NON_PPN')
                     ? \App\Models\MasterData\MstPajak::getActiveSalesPpnRate()
@@ -804,6 +832,9 @@ class FakturPenjualanService
                 'total_potongan'    => $potongan,
                 'dpp_nominal'       => $totalDpp,
                 'ppn_nominal'       => $totalPpn,
+                'pph_id'            => $pphId,
+                'pph_persen'        => $pphPersen,
+                'pph_nominal'       => $pphNominal,
                 'total_tagihan'     => $totalTagihan,
                 'total_dibayar'     => 0,
                 'sisa_piutang'      => $totalTagihan,
@@ -836,6 +867,7 @@ class FakturPenjualanService
                     'harga_satuan'       => $harga,
                     'diskon_nominal'     => $diskon,
                     'subtotal_netto'     => $netto,
+                    'pajak_id'           => $item['pajak_id'] ?? $pajakId,
                     'ppn_nominal'        => $ppn,
                     'total_nominal'      => $itemTotal,
                     'catatan_txt'        => $item['catatan_txt'] ?? null,
@@ -868,7 +900,7 @@ class FakturPenjualanService
     public function voidFaktur(int $fakturId, string $reason, ?string $userName = null): DatFakturHdr
     {
         return DB::transaction(function () use ($fakturId, $reason, $userName) {
-            $header = DatFakturHdr::with(['pengeluaran', 'order'])->lockForUpdate()->findOrFail($fakturId);
+            $header = DatFakturHdr::with(['pengeluaran', 'order', 'customer'])->lockForUpdate()->findOrFail($fakturId);
 
             if ($header->status_pembayaran === 'BATAL') {
                 throw new Exception("Faktur {$header->faktur_no} sudah dalam status Dibatalkan (BATAL).");
@@ -881,6 +913,63 @@ class FakturPenjualanService
             $note = $header->catatan_txt
                 ? $header->catatan_txt . "\n[DIBATALKAN]: " . $reason
                 : "[DIBATALKAN]: " . $reason;
+
+            $isPosted = strtoupper((string) ($header->jurnal_status ?? '')) === 'POSTED'
+                || !empty($header->jurnal_id);
+
+            if ($isPosted) {
+                $actor = auth()->user();
+                if (!$actor || !$actor->canCreateJurnal()) {
+                    throw new Exception("Anda tidak memiliki izin untuk membatalkan faktur {$header->faktur_no} yang sudah dijurnal (POSTED).");
+                }
+
+                $jurnalAsli = null;
+                if (!empty($header->jurnal_id)) {
+                    $jurnalAsli = DatJurnalHdr::with(['details' => function ($q) {
+                        $q->where('deleted_st', false);
+                    }, 'details.coa'])
+                        ->where('deleted_st', false)
+                        ->find($header->jurnal_id);
+                }
+
+                if (!$jurnalAsli) {
+                    $jurnalAsli = DatJurnalHdr::with(['details' => function ($q) {
+                        $q->where('deleted_st', false);
+                    }, 'details.coa'])
+                        ->where('ref_no', $header->faktur_no)
+                        ->where('deleted_st', false)
+                        ->orderByDesc('jurnal_id')
+                        ->first();
+                }
+
+                if ($jurnalAsli && $jurnalAsli->details->isNotEmpty()) {
+                    $reversedEntries = [];
+                    foreach ($jurnalAsli->details as $dtl) {
+                        $reversedEntries[] = [
+                            'coa_id'     => $dtl->coa_id,
+                            'kode_akun'  => $dtl->coa?->kode_akun,
+                            'debet'      => (float) $dtl->kredit,
+                            'kredit'     => (float) $dtl->debet,
+                            'keterangan' => "Pembalik ({$jurnalAsli->jurnal_no}): " . ($dtl->keterangan ?: "Pembatalan Faktur {$header->faktur_no}"),
+                        ];
+                    }
+
+                    $custNm = $header->customer?->customer_nm ?? 'Pelanggan';
+                    $keteranganPembalik = "Jurnal Pembalik Pembatalan Faktur {$header->faktur_no} - {$custNm}";
+
+                    $jurnalPembalik = $this->getJurnalService()->catatJurnal(
+                        tipeTransaksi: 'JURNAL_PEMBALIK',
+                        tglJurnal: now()->toDateString(),
+                        refNo: "{$header->faktur_no}-VOID",
+                        refId: $header->faktur_id,
+                        keterangan: $keteranganPembalik,
+                        entries: $reversedEntries,
+                        user: $actor
+                    );
+
+                    $note .= " (Jurnal Pembalik: {$jurnalPembalik->jurnal_no})";
+                }
+            }
 
             $header->update([
                 'status_pembayaran' => 'BATAL',
@@ -903,69 +992,42 @@ class FakturPenjualanService
     }
 
     /**
-     * Catat Pembayaran Piutang untuk Faktur Penjualan ini (BKM).
+     * Catat Pembayaran Piutang untuk Faktur Penjualan ini (BKM AR).
+     * Didelegasikan ke BayarPiutangService agar seluruh pelunasan piutang tercatat seragam di dat_bayar_piutang_hdr.
      */
-    public function recordPayment(int $fakturId, array $data, $user): \App\Models\Keuangan\DatKasMasukHdr
+    public function recordPayment(int $fakturId, array $data, $user): \App\Models\Keuangan\DatBayarPiutangHdr
     {
         return DB::transaction(function () use ($fakturId, $data, $user) {
-            $faktur = DatFakturHdr::with(['customer', 'order'])->lockForUpdate()->findOrFail($fakturId);
+            $faktur = DatFakturHdr::with(['customer', 'order'])
+                ->where('deleted_st', false)
+                ->findOrFail($fakturId);
 
-            if ($faktur->status_pembayaran === 'BATAL') {
-                throw new Exception("Tidak dapat mencatat pembayaran untuk faktur yang telah dibatalkan.");
-            }
-
-            if ($faktur->sisa_piutang <= 0) {
-                throw new Exception("Faktur {$faktur->faktur_no} sudah lunas.");
-            }
-
-            $nominal = (float) $data['nominal'];
+            $nominal = (float) ($data['nominal'] ?? 0);
             if ($nominal <= 0) {
                 throw new Exception("Nominal pembayaran harus lebih besar dari Rp 0.");
             }
 
-            $sisa = (float) $faktur->sisa_piutang;
-            if ($nominal > $sisa) {
-                throw new Exception("Nominal pembayaran (Rp " . number_format($nominal, 0, ',', '.') . ") melebihi sisa piutang faktur (Rp " . number_format($sisa, 0, ',', '.') . ").");
-            }
-
-            $kasMasukService = app(\App\Services\Keuangan\KasMasukService::class);
+            $userModel = $user instanceof \App\Models\User ? $user : \App\Models\User::first();
 
             $payload = [
-                'kas_bank_id'         => $data['kas_bank_id'],
-                'tgl_terima'          => $data['tgl_terima'] ?? now()->toDateString(),
-                'kategori_penerimaan' => 'PELUNASAN_PIUTANG',
-                'customer_id'         => $faktur->customer_id,
-                'penyetor_nama'       => !empty($data['penyetor_nama']) ? $data['penyetor_nama'] : ($faktur->customer?->customer_nm ?? 'Customer'),
-                'metode_terima'       => $data['metode_terima'] ?? 'TRANSFER',
-                'no_referensi_bank'   => $data['no_referensi_bank'] ?? null,
-                'catatan'             => $data['catatan'] ?? "Pelunasan Faktur {$faktur->faktur_no} (PO: " . ($faktur->order?->so_no ?: '-') . ")",
-                'items'               => [
+                'kas_bank_id'       => $data['kas_bank_id'],
+                'tgl_bayar'         => $data['tgl_terima'] ?? now()->toDateString(),
+                'customer_id'       => $faktur->customer_id,
+                'diterima_dari'     => !empty($data['penyetor_nama']) ? $data['penyetor_nama'] : ($faktur->customer?->customer_nm ?? 'Customer'),
+                'metode_bayar'      => $data['metode_terima'] ?? 'TRANSFER',
+                'no_referensi_bank' => $data['no_referensi_bank'] ?? null,
+                'catatan'           => $data['catatan'] ?? "Pelunasan Faktur {$faktur->faktur_no} (PO: " . ($faktur->order?->so_no ?: '-') . ")",
+                'allocations'       => [
                     [
-                        'so_id'        => $faktur->so_id,
-                        'uraian'       => "Pelunasan Faktur {$faktur->faktur_no} - " . ($faktur->customer?->customer_nm ?: 'Customer'),
-                        'qty'          => 1,
-                        'satuan'       => 'Trx',
-                        'harga_satuan' => $nominal,
-                        'nominal'      => $nominal,
-                        'catatan'      => $data['catatan'] ?? null,
-                    ]
-                ]
+                        'faktur_id'     => $faktur->faktur_id,
+                        'nominal_bayar' => $nominal,
+                        'catatan'       => $data['catatan'] ?? null,
+                    ],
+                ],
             ];
 
-            $userModel = $user instanceof \App\Models\User ? $user : \App\Models\User::first();
-            $bkm = $kasMasukService->storeKasMasuk($payload, $userModel);
-
-            // Update Faktur sisa & status
-            $totalDibayarBaru = (float) $faktur->total_dibayar + $nominal;
-            $sisaBaru = max(0, (float) $faktur->total_tagihan - $totalDibayarBaru);
-            $statusBayar = $sisaBaru <= 0 ? 'LUNAS' : 'SEBAGIAN';
-
-            $faktur->update([
-                'total_dibayar'     => $totalDibayarBaru,
-                'sisa_piutang'      => $sisaBaru,
-                'status_pembayaran' => $statusBayar,
-                'updated_by'        => $userModel->name ?? 'SYSTEM',
-            ]);
+            $bayarPiutangService = app(\App\Services\Keuangan\BayarPiutangService::class);
+            $bkm = $bayarPiutangService->simpanPelunasanPiutang($payload, $userModel);
 
             Log::info("Pembayaran Faktur ID {$faktur->faktur_id} ({$faktur->faktur_no}) sebesar Rp {$nominal} berhasil dicatat via BKM {$bkm->bkm_no}");
 
@@ -1239,7 +1301,8 @@ class FakturPenjualanService
         $totalTagihan = round((float) $faktur->total_tagihan, 2);
         $totalDiskon = round((float) $faktur->total_diskon + (float) $faktur->total_potongan, 2);
         $ppnNominal = round((float) $faktur->ppn_nominal, 2);
-        $pendapatanNominal = round(max(0.0, $totalTagihan + $totalDiskon - $ppnNominal), 2);
+        $pphNominal = round((float) ($faktur->pph_nominal ?? 0), 2);
+        $pendapatanNominal = round(max(0.0, $totalTagihan + $totalDiskon + $pphNominal - $ppnNominal), 2);
 
         $hppFg = $this->calculateHppFgForFaktur($faktur);
 
@@ -1260,14 +1323,19 @@ class FakturPenjualanService
             ]
         );
 
-        $isDirectCashLunas = strtoupper((string) $faktur->status_pembayaran) === 'LUNAS'
-            && !$faktur->bayarPiutangDetails()
-                ->where('deleted_st', false)
-                ->whereHas('header', fn ($q) => $q->where('deleted_st', false))
-                ->exists();
+        $kasMutasiPenjualanLangsung = DatKasMutasi::with('kasBank.coa')
+            ->where('deleted_st', false)
+            ->where('tipe_mutasi', 'MASUK')
+            ->where('ref_no', $faktur->faktur_no)
+            ->where('jenis_transaksi', 'PENJUALAN_LANGSUNG')
+            ->orderByDesc('mutasi_id')
+            ->first();
+
+        $isDirectCashLunas = str_starts_with(strtoupper((string) ($faktur->customer_po_no ?? '')), 'PENJUALAN LANGSUNG')
+            || $kasMutasiPenjualanLangsung !== null;
 
         if ($isDirectCashLunas) {
-            $kasMutasi = DatKasMutasi::with('kasBank.coa')
+            $kasMutasi = $kasMutasiPenjualanLangsung ?? DatKasMutasi::with('kasBank.coa')
                 ->where('deleted_st', false)
                 ->where('tipe_mutasi', 'MASUK')
                 ->where('ref_no', $faktur->faktur_no)
@@ -1290,24 +1358,50 @@ class FakturPenjualanService
                         ->first();
                 $debitCoaKode = $kasBankFallback ? $kasBankFallback->getCoaKodeAkun() : '1100';
             }
-            $debitKeterangan = "Penerimaan Tunai/Transfer - {$keterangan}";
         } else {
             $debitCoaKode = $pengaturan->getCoaKode('PIUTANG_USAHA', '1120');
-            $debitKeterangan = $keterangan;
         }
+
+        $akunPpn = $pengaturan->getCoaKode('PENJUALAN_AKUN_PPN_KELUARAN', '2201');
+        if (!empty($faktur->pajak_id)) {
+            $pajakPpn = MstPajak::with(['coaPenjualan', 'coaPembelian'])->find($faktur->pajak_id);
+            if ($pajakPpn) {
+                $akunPpn = $pajakPpn->coaPenjualan?->kode_akun ?? $pajakPpn->coa?->kode_akun ?? $akunPpn;
+            }
+        }
+
+        $akunPph = $pengaturan->getCoaKode('PENJUALAN_AKUN_PPH', '1140');
+        if ($pphNominal > 0.0001 && !empty($faktur->pph_id)) {
+            $pajakPph = MstPajak::with(['coaPenjualan', 'coaPembelian'])->find($faktur->pph_id);
+            if ($pajakPph) {
+                $akunPph = $pajakPph->coaPenjualan?->kode_akun ?? $pajakPph->coa?->kode_akun ?? $akunPph;
+            }
+        }
+
+        $isBahanPenolong = str_contains(strtoupper((string) $faktur->faktur_no), '/JBP/')
+            || str_contains(strtoupper((string) $noSo), '/JBP/');
+        $akunPersediaan = $isBahanPenolong
+            ? $pengaturan->getCoaKode('PEMBELIAN_AKUN_PENOLONG', '1153')
+            : $pengaturan->getCoaKode('PENJUALAN_AKUN_PERSEDIAAN_FG', '1152');
 
         $keyedEntries = [
             'PIUTANG_USAHA' => [
                 'kode_akun'  => $debitCoaKode,
                 'debet'      => $totalTagihan,
                 'kredit'     => 0.0,
-                'keterangan' => $debitKeterangan,
+                'keterangan' => $keterangan,
             ],
+            'PENJUALAN_AKUN_PPH' => $pphNominal > 0.0001 ? [
+                'kode_akun'  => $akunPph,
+                'debet'      => $pphNominal,
+                'kredit'     => 0.0,
+                'keterangan' => $keterangan,
+            ] : null,
             'PENJUALAN_AKUN_DISKON' => $totalDiskon > 0.0001 ? [
                 'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_DISKON', '4102'),
                 'debet'      => $totalDiskon,
                 'kredit'     => 0.0,
-                'keterangan' => "Diskon/Potongan - {$keterangan}",
+                'keterangan' => $keterangan,
             ] : null,
             'PENJUALAN_AKUN_PENDAPATAN' => $pendapatanNominal > 0.0001 ? [
                 'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PENDAPATAN', '4100'),
@@ -1316,22 +1410,22 @@ class FakturPenjualanService
                 'keterangan' => $keterangan,
             ] : null,
             'PENJUALAN_AKUN_PPN_KELUARAN' => $ppnNominal > 0.0001 ? [
-                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PPN_KELUARAN', '2201'),
+                'kode_akun'  => $akunPpn,
                 'debet'      => 0.0,
                 'kredit'     => $ppnNominal,
-                'keterangan' => "PPN Keluaran - {$keterangan}",
+                'keterangan' => $keterangan,
             ] : null,
             'PENJUALAN_AKUN_HPP' => $hppFg > 0.0001 ? [
                 'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_HPP', '5000'),
                 'debet'      => $hppFg,
                 'kredit'     => 0.0,
-                'keterangan' => "HPP Barang Jadi - {$keterangan}",
+                'keterangan' => $keterangan,
             ] : null,
             'PENJUALAN_AKUN_PERSEDIAAN_FG' => $hppFg > 0.0001 ? [
-                'kode_akun'  => $pengaturan->getCoaKode('PENJUALAN_AKUN_PERSEDIAAN_FG', '1152'),
+                'kode_akun'  => $akunPersediaan,
                 'debet'      => 0.0,
                 'kredit'     => $hppFg,
-                'keterangan' => "Persediaan FG Keluar - {$keterangan}",
+                'keterangan' => $keterangan,
             ] : null,
         ];
 
@@ -1384,6 +1478,7 @@ class FakturPenjualanService
             'total_potongan'    => (float) $faktur->total_potongan,
             'dpp_nominal'       => (float) $faktur->dpp_nominal,
             'ppn_nominal'       => (float) $faktur->ppn_nominal,
+            'pph_nominal'       => $pphNominal,
             'total_tagihan'     => (float) $faktur->total_tagihan,
             'hpp_fg'            => $hppFg,
             'status_pembayaran' => $faktur->status_pembayaran,

@@ -534,7 +534,7 @@
 
         <form action="{{ route('admin.users.permissions.update') }}" method="POST" style="display: flex; flex-direction: column; overflow: hidden; height: 100%; flex: 1 1 auto; margin: 0;">
             @csrf
-            <input type="hidden" id="modal_single_role" name="single_role" value="ADMIN_GUDANG">
+            <input type="hidden" id="modal_single_role" name="single_role" value="{{ array_key_first($matrix) ?? '' }}">
 
             {{-- STICKY CONTROL BAR (PILIHAN ROLE & FILTER KATEGORI) --}}
             <div style="background: #ffffff; padding: 1rem 1.75rem 0.75rem; border-bottom: 1.5px solid #e2e8f0; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.75rem;">
@@ -565,27 +565,14 @@
                 {{-- FILTER KATEGORI MODUL ALUR KERJA --}}
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.4rem; border-top: 1px dashed #e2e8f0;">
                     <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;" id="permCategoryFilterNav">
-                        <button type="button" onclick="filterModalCategory('ALL', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #0284c7; background: #0284c7; color: #ffffff; cursor: pointer; transition: all 0.15s;">
-                            ✨ Semua Modul
+                        <button type="button" onclick="filterModalCategory('ALL', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #0f172a; background: #0f172a; color: #ffffff; cursor: pointer; transition: all 0.15s;">
+                            Semua Modul
                         </button>
-                        <button type="button" onclick="filterModalCategory('INBOUND', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
-                            🚚 Inbound
-                        </button>
-                        <button type="button" onclick="filterModalCategory('GUDANG', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
-                            📦 Gudang Bahan
-                        </button>
-                        <button type="button" onclick="filterModalCategory('PRODUKSI', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
-                            🏭 Produksi Pabrik
-                        </button>
-                        <button type="button" onclick="filterModalCategory('STOK_PRODUKSI', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
-                            🗃️ Stok Hasil Produksi
-                        </button>
-                        <button type="button" onclick="filterModalCategory('PENJUALAN', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
-                            🛒 Penjualan
-                        </button>
-                        <button type="button" onclick="filterModalCategory('MASTER', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 800; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
-                            📁 Master Data
-                        </button>
+                        @foreach ($modules as $gKey => $grp)
+                            <button type="button" onclick="filterModalCategory('{{ $grp['group_key'] ?? $gKey }}', this)" class="cat-filter-btn" style="font-size: 0.775rem; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s;">
+                                {{ $grp['group_title'] ?? $gKey }}
+                            </button>
+                        @endforeach
                     </div>
 
                     {{-- QUICK SELECT ALL / DESELECT ALL --}}
@@ -757,9 +744,10 @@
     const rolePermissionMatrix = @json($matrix);
 
     function openRolePermissionModal(roleCd) {
-        if (!roleCd || roleCd === 'SUPERADMIN') {
-            roleCd = 'ADMIN_GUDANG';
+        if (!roleCd || roleCd === 'SUPERADMIN' || !rolePermissionMatrix[roleCd]) {
+            roleCd = Object.keys(rolePermissionMatrix)[0] || '';
         }
+        if (!roleCd) return;
         switchRoleInModal(roleCd);
         filterModalCategory('ALL', document.querySelector('.cat-filter-btn'));
         openModal('modalAturIzinPeran');
@@ -1010,17 +998,16 @@
         document.getElementById('detailModalTitle').innerText = data.name;
         document.getElementById('detailUserId').innerText = data.id;
 
-        // Role badge styling
+        // Role badge styling (Monokrom Obsidian Slate)
         const roleBadge = document.getElementById('detailRoleBadge');
         roleBadge.innerText = data.role_cd;
-        let roleBg = '#fee2e2'; let roleClr = '#991b1b';
-        if (data.role_cd === 'STAFF_PRODUKSI') { roleBg = '#ffedd5'; roleClr = '#c2410c'; }
-        else if (data.role_cd === 'ADMIN_GUDANG') { roleBg = '#e0f2fe'; roleClr = '#0369a1'; }
-        else if (data.role_cd === 'PURCHASING') { roleBg = '#fef3c7'; roleClr = '#92400e'; }
-        else if (data.role_cd === 'FINANCE') { roleBg = '#dcfce7'; roleClr = '#15803d'; }
-        else if (data.role_cd === 'QC') { roleBg = '#f3e8ff'; roleClr = '#7e22ce'; }
-        roleBadge.style.background = roleBg;
-        roleBadge.style.color = roleClr;
+        if (data.role_cd === 'SUPERADMIN') {
+            roleBadge.style.background = '#0f172a';
+            roleBadge.style.color = '#ffffff';
+        } else {
+            roleBadge.style.background = '#f1f5f9';
+            roleBadge.style.color = '#334155';
+        }
 
         // Status badge
         const statusBadge = document.getElementById('detailStatusBadge');
@@ -1102,7 +1089,7 @@
         document.getElementById('detailPermissionsCount').innerText = data.role_cd === 'SUPERADMIN' ? 'Full Access' : perms.length;
 
         if (data.role_cd === 'SUPERADMIN') {
-            permBox.innerHTML = '<span style="background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-size: 0.725rem; font-weight: 800; padding: 0.25rem 0.65rem; border-radius: 6px;">⭐ SUPERADMIN: Hak Akses Penuh ke Seluruh 6 Modul Pabrik (Bypass Otorisasi)</span>';
+            permBox.innerHTML = '<span style="background: #0f172a; color: #ffffff; border: 1px solid #0f172a; font-size: 0.725rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 6px;">SUPERADMIN: Akses Penuh ke Seluruh {{ count($modules) }} Modul ({{ count(\App\Services\Auth\PermissionService::getAllPermissionKeys()) }} Izin Operasional)</span>';
         } else if (perms.length > 0) {
             perms.forEach(p => {
                 const chip = document.createElement('span');

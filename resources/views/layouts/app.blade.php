@@ -865,12 +865,12 @@
                 @endif
 
                 {{-- SECTION 3: PRODUKSI & PENJUALAN --}}
-                @if (Auth::user()->canAccessPemakaian() || Auth::user()->canAccessProduksi() || Auth::user()->canAccessSo())
+                @if (Auth::user()->canAccessProduksiModule() || Auth::user()->canAccessPenjualanModule())
                     <div class="sb-section">
                         <div class="sb-section-label">PRODUKSI &amp; PENJUALAN</div>
 
                         {{-- Accordion: Produksi --}}
-                        @if (Auth::user()->canAccessPemakaian() || Auth::user()->canAccessProduksi())
+                        @if (Auth::user()->canAccessProduksiModule())
                             @php
                                 $produksiBadge = (Auth::user()->canAccessPemakaian() ? $sbCounts['spk_draft'] : 0)
                                     + (Auth::user()->canAccessProduksi() ? $sbCounts['wip_pending'] : 0)
@@ -937,6 +937,8 @@
                                                         @endif
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessPackaging())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.packaging.index') }}" class="sb-tree-item {{ request()->routeIs('produksi.packaging.index') || request()->routeIs('produksi.packaging.show') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -948,19 +950,21 @@
                                                         @endif
                                                     </a>
                                                 </li>
-                                                @if (Auth::user()->canCreateProduksi())
-                                                    <li class="sb-tree-node">
-                                                        <a href="{{ route('produksi.rework.index') }}" class="sb-tree-item {{ request()->routeIs('produksi.rework*') ? 'active' : '' }}">
-                                                            <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                                            </svg>
-                                                            <span class="sb-tree-label">Sortir Ulang (Rework)</span>
-                                                            @if (($sbCounts['rework_pending'] ?? 0) > 0)
-                                                                <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['rework_pending'] }} antrean batch menunggu sortir ulang">{{ $sbCounts['rework_pending'] }}</span>
-                                                            @endif
-                                                        </a>
-                                                    </li>
-                                                @endif
+                                            @endif
+                                            @if (Auth::user()->canAccessRework())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('produksi.rework.index') }}" class="sb-tree-item {{ request()->routeIs('produksi.rework*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Sortir Ulang (Rework)</span>
+                                                        @if (($sbCounts['rework_pending'] ?? 0) > 0)
+                                                            <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['rework_pending'] }} antrean batch menunggu sortir ulang">{{ $sbCounts['rework_pending'] }}</span>
+                                                        @endif
+                                                    </a>
+                                                </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessRekapHpp())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.rekap') }}" class="sb-tree-item {{ request()->routeIs('produksi.rekap*') || request()->routeIs('produksi.packaging.rekap*') || request()->routeIs('produksi.hpp.*') || request()->routeIs('produksi.packaging.hpp.*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -973,7 +977,7 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            @if (Auth::user()->canCreateProduksi())
+                                            @if (Auth::user()->canAccessCngMonitoring())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.cng-monitoring') }}" class="sb-tree-item {{ request()->routeIs('produksi.cng-monitoring*', 'produksi.adjust-cng-harian*', 'produksi.adjust-utilitas*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -983,7 +987,7 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            @if (Auth::user()->canAccessProduksi())
+                                            @if (Auth::user()->canAccessProduksiMobile())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.mobile') }}" target="_blank" class="sb-tree-item sb-tree-mobile {{ request()->routeIs('produksi.mobile*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -993,6 +997,8 @@
                                                         <span class="sb-pill-hp">HP</span>
                                                     </a>
                                                 </li>
+                                            @endif
+                                            @if (Auth::user()->canAccessPackagingMobile())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('produksi.packaging.mobile') }}" target="_blank" class="sb-tree-item sb-tree-mobile {{ request()->routeIs('produksi.packaging.mobile') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
@@ -1010,7 +1016,7 @@
                         @endif
 
                         {{-- Accordion: Penjualan --}}
-                        @if (Auth::user()->canAccessSo())
+                        @if (Auth::user()->canAccessPenjualanModule())
                             @php
                                 $penjualanBadge = $sbCounts['so_pending_ship']
                                     + (Auth::user()?->canAccessFaktur() ? ($sbCounts['faktur_unpaid'] ?? 0) : 0);
@@ -1051,34 +1057,40 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            <li class="sb-tree-node">
-                                                <a href="{{ route('penjualan.langsung.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.langsung.*') ? 'active' : '' }}">
-                                                    <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                                                    </svg>
-                                                    <span class="sb-tree-label">Penjualan Langsung</span>
-                                                </a>
-                                            </li>
-                                            <li class="sb-tree-node">
-                                                <a href="{{ route('penjualan.bahan-penolong.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.bahan-penolong.*') ? 'active' : '' }}">
-                                                    <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                                                    </svg>
-                                                    <span class="sb-tree-label">Penjualan Bumbu &amp; BP</span>
-                                                </a>
-                                            </li>
-                                            <li class="sb-tree-node">
-                                                <a href="{{ route('penjualan.pengeluaran.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.pengeluaran.*') ? 'active' : '' }}">
-                                                    <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
-                                                    </svg>
-                                                    <span class="sb-tree-label">Pengeluaran Barang (SJ)</span>
-                                                    @if ($sbCounts['so_pending_ship'] > 0)
-                                                        <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['so_pending_ship'] }} antrean PO menunggu pengeluaran barang">{{ $sbCounts['so_pending_ship'] }}</span>
-                                                    @endif
-                                                </a>
-                                            </li>
+                                            @if (Auth::user()?->canAccessDirectSales())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('penjualan.langsung.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.langsung.*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Penjualan Langsung</span>
+                                                    </a>
+                                                </li>
+                                            @endif
+                                            @if (Auth::user()?->canAccessPenjualanBp())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('penjualan.bahan-penolong.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.bahan-penolong.*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Penjualan Bumbu &amp; BP</span>
+                                                    </a>
+                                                </li>
+                                            @endif
+                                            @if (Auth::user()?->canAccessPengeluaran())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('penjualan.pengeluaran.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.pengeluaran.*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Pengeluaran Barang (SJ)</span>
+                                                        @if ($sbCounts['so_pending_ship'] > 0)
+                                                            <span class="sb-badge sb-badge-dark" title="{{ $sbCounts['so_pending_ship'] }} antrean PO menunggu pengeluaran barang">{{ $sbCounts['so_pending_ship'] }}</span>
+                                                        @endif
+                                                    </a>
+                                                </li>
+                                            @endif
                                             @if (Auth::user()?->canAccessFaktur())
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('penjualan.faktur.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.faktur.*') ? 'active' : '' }}">
@@ -1102,14 +1114,16 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            <li class="sb-tree-node">
-                                                <a href="{{ route('penjualan.retur.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.retur.*') ? 'active' : '' }}">
-                                                    <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
-                                                    </svg>
-                                                    <span class="sb-tree-label">Retur Penjualan</span>
-                                                </a>
-                                            </li>
+                                            @if (Auth::user()?->canAccessReturPenjualan())
+                                                <li class="sb-tree-node">
+                                                    <a href="{{ route('penjualan.retur.index') }}" class="sb-tree-item {{ request()->routeIs('penjualan.retur.*') ? 'active' : '' }}">
+                                                        <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
+                                                        </svg>
+                                                        <span class="sb-tree-label">Retur Penjualan</span>
+                                                    </a>
+                                                </li>
+                                            @endif
                                         </ul>
                                     </div>
                                 </div>

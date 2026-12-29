@@ -1593,7 +1593,7 @@ class PackagingController extends Controller
     public function disposeMaterialBuffer(Request $request): RedirectResponse
     {
         abort_unless(
-            Auth::user()?->canCreatePackaging() || Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyProduksi(),
+            Auth::user()?->canCreatePackaging() || Auth::user()?->canCreateProduksi() || Auth::user()?->canVerifyPackaging() || Auth::user()?->canVerifyProduksi(),
             403,
             'Anda tidak memiliki hak akses untuk menindaklanjuti sisa bahan ruang kemas.'
         );
@@ -1645,7 +1645,7 @@ class PackagingController extends Controller
      */
     public function verifikasi(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        abort_unless(Auth::user()?->canVerifyProduksi(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil pengemasan ke gudang FG.');
+        abort_unless(Auth::user()?->canVerifyPackaging(), 403, 'Anda tidak memiliki hak akses untuk memverifikasi hasil pengemasan ke gudang FG.');
 
         $validated = $request->validate([
             'aksi'        => 'nullable|in:VERIFIED,PENDING',

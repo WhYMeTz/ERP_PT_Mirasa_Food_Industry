@@ -11,6 +11,7 @@ use App\Services\MasterData\KaryawanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -203,29 +204,54 @@ class UserController extends Controller
      */
     public function updatePermissions(Request $request, \App\Services\Auth\PermissionService $permissionService): RedirectResponse
     {
-        $singleRole = $request->input('single_role');
+        $validRoles = array_keys($permissionService->getPermissionMatrix());
+        $validKeys = \App\Services\Auth\PermissionService::getAllPermissionKeys();
+        $singleRole = strtoupper(trim((string) $request->input('single_role', '')));
         $redirectTo = $request->input('redirect_to');
         $updatedBy = auth()->user()?->name ?? 'SUPERADMIN';
 
-        if (!empty($singleRole)) {
-            $allowedForRole = $request->input('permissions', []);
-            $permissionService->updateRolePermissions($singleRole, $allowedForRole, $updatedBy);
+        if ($singleRole !== '') {
+            $request->merge(['single_role' => $singleRole]);
+
+            $validated = $request->validate([
+                'single_role'   => ['required', 'string', Rule::in($validRoles)],
+                'permissions'   => ['nullable', 'array'],
+                'permissions.*' => ['string', Rule::in($validKeys)],
+                'redirect_to'   => ['nullable', 'string', 'in:permissions,index'],
+            ], [
+                'single_role.required' => 'Peran yang akan diubah wajib dipilih.',
+                'single_role.in'       => 'Peran tidak valid atau hak akses Super Administrator tidak dapat diubah.',
+                'permissions.array'    => 'Format daftar izin tidak valid.',
+                'permissions.*.in'     => 'Terdapat kunci izin yang tidak terdaftar pada sistem.',
+            ]);
+
+            $allowedForRole = array_values(array_unique($validated['permissions'] ?? []));
+            $permissionService->updateRolePermissions($validated['single_role'], $allowedForRole, $updatedBy);
 
             if ($redirectTo === 'permissions') {
                 return redirect()
-                    ->route('admin.users.permissions', ['role' => $singleRole])
-                    ->with('success', "Hak akses untuk peran '{$singleRole}' berhasil diperbarui dan langsung aktif!");
+                    ->route('admin.users.permissions', ['role' => $validated['single_role']])
+                    ->with('success', "Hak akses untuk peran '{$validated['single_role']}' berhasil diperbarui (" . count($allowedForRole) . ' izin aktif).');
             }
 
             return redirect()
                 ->route('admin.users.index')
-                ->with('success', "Hak akses untuk peran '{$singleRole}' berhasil diperbarui dan langsung aktif!");
+                ->with('success', "Hak akses untuk peran '{$validated['single_role']}' berhasil diperbarui (" . count($allowedForRole) . ' izin aktif).');
         }
 
-        $permissionsData = $request->input('permissions', []);
+        $validated = $request->validate([
+            'permissions'     => ['nullable', 'array'],
+            'permissions.*'   => ['nullable', 'array'],
+            'permissions.*.*' => ['string', Rule::in($validKeys)],
+        ], [
+            'permissions.array'      => 'Format matriks hak akses tidak valid.',
+            'permissions.*.*.in'     => 'Terdapat kunci izin yang tidak terdaftar pada sistem.',
+        ]);
 
-        foreach (array_keys($permissionService->getPermissionMatrix()) as $roleCd) {
-            $allowedForRole = $permissionsData[$roleCd] ?? [];
+        $permissionsData = $validated['permissions'] ?? [];
+
+        foreach ($validRoles as $roleCd) {
+            $allowedForRole = array_values(array_unique($permissionsData[$roleCd] ?? []));
             $permissionService->updateRolePermissions($roleCd, $allowedForRole, $updatedBy);
         }
 

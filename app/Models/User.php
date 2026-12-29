@@ -437,6 +437,74 @@ class User extends Authenticatable
     }
 
     /**
+     * Hak akses Penjualan Langsung (Direct Sales)
+     */
+    public function canAccessDirectSales(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('direct_sales_view') || $this->canDo('direct_sales_create');
+    }
+
+    public function canCreateDirectSales(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('direct_sales_create');
+    }
+
+    public function canVoidDirectSales(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('direct_sales_delete');
+    }
+
+    /**
+     * Hak akses Penjualan Bumbu & Bahan Penolong
+     */
+    public function canAccessPenjualanBp(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('penjualan_bp_view') || $this->canDo('penjualan_bp_create');
+    }
+
+    public function canCreatePenjualanBp(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('penjualan_bp_create');
+    }
+
+    public function canVoidPenjualanBp(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('penjualan_bp_delete');
+    }
+
+    /**
+     * Hak akses Retur Penjualan Customer
+     */
+    public function canAccessReturPenjualan(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('retur_penjualan_view') || $this->canDo('retur_penjualan_create');
+    }
+
+    public function canCreateReturPenjualan(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('retur_penjualan_create');
+    }
+
+    public function canVoidReturPenjualan(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('retur_penjualan_delete');
+    }
+
+    /**
+     * Cek apakah pengguna memiliki akses ke salah satu sub-fitur modul Penjualan
+     */
+    public function canAccessPenjualanModule(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->canAccessSo()
+            || $this->canAccessDirectSales()
+            || $this->canAccessPenjualanBp()
+            || $this->canAccessPengeluaran()
+            || $this->canAccessFaktur()
+            || $this->canAccessReturPenjualan();
+    }
+
+    /**
      * Hak akses Faktur Penjualan (Commercial Invoice) & Tagihan Piutang
      */
     public function canAccessFaktur(): bool
@@ -576,6 +644,74 @@ class User extends Authenticatable
     public function canCreatePackaging(): bool
     {
         return $this->isSuperAdmin() || $this->canDo('packaging_create') || $this->canCreateProduksi();
+    }
+
+    public function canVerifyPackaging(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('packaging_verify');
+    }
+
+    /**
+     * Hak akses Sortir Ulang (Rework)
+     */
+    public function canAccessRework(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('rework_view') || $this->canDo('rework_create');
+    }
+
+    public function canCreateRework(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('rework_create');
+    }
+
+    /**
+     * Hak akses Buku Rekapitulasi HPP
+     */
+    public function canAccessRekapHpp(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('rekap_hpp_view');
+    }
+
+    /**
+     * Hak akses Monitoring Gas CNG
+     */
+    public function canAccessCngMonitoring(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('cng_monitoring_view') || $this->canDo('cng_monitoring_manage');
+    }
+
+    public function canManageCngMonitoring(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('cng_monitoring_manage');
+    }
+
+    /**
+     * Hak akses Form Hasil Produksi (HP) & Form Packaging (HP)
+     */
+    public function canAccessProduksiMobile(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('produksi_mobile_view');
+    }
+
+    public function canAccessPackagingMobile(): bool
+    {
+        return $this->isSuperAdmin() || $this->canDo('packaging_mobile_view');
+    }
+
+    /**
+     * Cek apakah pengguna memiliki akses ke salah satu sub-fitur modul Produksi
+     */
+    public function canAccessProduksiModule(): bool
+    {
+        return $this->isSuperAdmin()
+            || $this->canAccessPemakaian()
+            || $this->canAccessProduksi()
+            || $this->canAccessPackaging()
+            || $this->canAccessRework()
+            || $this->canAccessRekapHpp()
+            || $this->canAccessCngMonitoring()
+            || $this->canAccessProduksiMobile()
+            || $this->canAccessPackagingMobile();
     }
 
     /**

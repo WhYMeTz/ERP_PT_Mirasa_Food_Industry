@@ -2,7 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 
 return new class extends Migration
 {

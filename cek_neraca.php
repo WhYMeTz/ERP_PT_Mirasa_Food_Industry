@@ -1,9 +1,9 @@
 <?php
 // Hanya membaca data. Jalankan: php artisan tinker cek_neraca.php
-use App\Models\Keuangan\DatJurnalDtl;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\DatJurnalDtl;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
-use App\Services\Keuangan\LaporanKeuanganService;
+use App\Services\Akuntansi\LaporanKeuanganService;
 
 $rp = fn ($n) => number_format((float) $n, 0, ',', '.');
 $aktif = MstCoa::where('deleted_st', false)->where('active_st', true)->get();

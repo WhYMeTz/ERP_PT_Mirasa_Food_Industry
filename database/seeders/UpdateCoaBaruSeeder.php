@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\Keuangan\MstCoa;
-use App\Models\Keuangan\MstPengaturanJurnal;
+use App\Models\Akuntansi\MstCoa;
+use App\Models\Akuntansi\MstPengaturanJurnal;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 

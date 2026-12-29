@@ -31,9 +31,8 @@
         </div>
     </div>
 
-    {{-- 2. METRICS CARDS (GAYA ENTERPRISE MINIMALIS 4 KOLOM) --}}
+    {{-- 2. METRICS CARDS (4 KOLOM) --}}
     <div class="ar-metrics-grid">
-        {{-- Card 1: Total Transaksi BKM --}}
         <div class="ar-metric-card">
             <div class="ar-metric-top">
                 <div class="ar-metric-header-left">
@@ -52,7 +51,6 @@
             </div>
         </div>
 
-        {{-- Card 2: Menunggu Alokasi / Sebagian --}}
         <div class="ar-metric-card">
             <div class="ar-metric-top">
                 <div class="ar-metric-header-left">
@@ -71,7 +69,6 @@
             </div>
         </div>
 
-        {{-- Card 3: Total Kas Diterima --}}
         <div class="ar-metric-card">
             <div class="ar-metric-top">
                 <div class="ar-metric-header-left">
@@ -90,7 +87,6 @@
             </div>
         </div>
 
-        {{-- Card 4: Customer Aktif --}}
         <div class="ar-metric-card">
             <div class="ar-metric-top">
                 <div class="ar-metric-header-left">
@@ -110,268 +106,178 @@
         </div>
     </div>
 
-    {{-- 3. MAIN DATA CARD (TABLE & CONTROLS) --}}
+    {{-- 3. MAIN DATA CARD (2 TAB UTAMA) --}}
     <div class="ar-main-card">
-        {{-- Controls Bar --}}
-        <div class="ar-control-bar">
-            {{-- Tabs Status Row --}}
-            <div class="ar-tabs-row">
-                <div class="ar-status-pills">
-                    <a href="javascript:void(0)" onclick="switchStatusFilter('')"
-                       class="ar-status-tab {{ empty($filters['status_cd']) ? 'active' : '' }}">
-                        <span>Semua</span>
-                        <span class="badge-count">{{ $countBkm }}</span>
-                    </a>
-                    <a href="javascript:void(0)" onclick="switchStatusFilter('LUNAS')"
-                       class="ar-status-tab {{ ($filters['status_cd'] ?? '') === 'LUNAS' ? 'active' : '' }}">
-                        <span>Lunas Penuh</span>
-                        <span class="badge-count">{{ $countLunas }}</span>
-                    </a>
-                    <a href="javascript:void(0)" onclick="switchStatusFilter('SEBAGIAN')"
-                       class="ar-status-tab {{ ($filters['status_cd'] ?? '') === 'SEBAGIAN' ? 'active' : '' }}">
-                        <span>Cicilan / Sebagian</span>
-                        <span class="badge-count">{{ $countSebagian }}</span>
-                    </a>
-                    <a href="javascript:void(0)" onclick="switchStatusFilter('VOID')"
-                       class="ar-status-tab {{ ($filters['status_cd'] ?? '') === 'VOID' ? 'active' : '' }}">
-                        <span>Dibatalkan</span>
-                        <span class="badge-count">{{ $countVoid }}</span>
-                    </a>
-                </div>
-            </div>
-
-            {{-- Filter Form Row --}}
-            <form id="formBayarPiutangFilter" action="{{ route('keuangan.bayar_piutang.index') }}" method="GET" class="ar-filter-form">
-                <input type="hidden" id="inputFilterStatusCd" name="status_cd" value="{{ $filters['status_cd'] ?? '' }}">
-
-                {{-- Search Box --}}
-                <div class="ar-search-wrapper">
-                    <span class="ar-search-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
+        <div class="erp-mode-header">
+            <div class="erp-mode-tabs" id="piutangModeTabs" role="tablist" aria-label="Mode tampilan pembayaran piutang">
+                <button type="button"
+                        id="tabPiutangOpen"
+                        class="erp-mode-tab {{ $activeMainTab === 'open' ? 'is-active' : '' }}"
+                        data-tab="open"
+                        role="tab"
+                        aria-selected="{{ $activeMainTab === 'open' ? 'true' : 'false' }}"
+                        aria-controls="piutangOpenPane">
+                    <span>Tagihan Piutang Terbuka</span>
+                    <span class="erp-mode-badge {{ $openPiutangList->total() > 0 ? 'erp-mode-badge--dark' : 'erp-mode-badge--zero' }}">
+                        {{ $openPiutangList->total() }}
                     </span>
-                    <input type="text"
-                           name="search"
-                           value="{{ $filters['search'] ?? '' }}"
-                           placeholder="Cari no BKM, referensi bank, customer..."
-                           class="ar-search-input">
+                </button>
+                <button type="button"
+                        id="tabPiutangRiwayat"
+                        class="erp-mode-tab {{ $activeMainTab === 'riwayat' ? 'is-active' : '' }}"
+                        data-tab="riwayat"
+                        role="tab"
+                        aria-selected="{{ $activeMainTab === 'riwayat' ? 'true' : 'false' }}"
+                        aria-controls="piutangRiwayatPane">
+                    <span>Riwayat Pembayaran (BKM)</span>
+                    <span class="erp-mode-badge erp-mode-badge--neutral">
+                        {{ $bayarList->total() }}
+                    </span>
+                </button>
+            </div>
+
+            <div class="erp-mode-actions">
+                <a href="{{ route('keuangan.bayar_piutang.export_csv', request()->query()) }}"
+                   id="btnExportBayarPiutangCsv"
+                   class="btn-pill-outline btn-pill-sm"
+                   title="Export riwayat pembayaran ke CSV (Excel)">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>Export CSV</span>
+                </a>
+                <button type="button"
+                        onclick="window.print()"
+                        class="btn-pill-outline btn-pill-sm"
+                        title="Cetak daftar pembayaran piutang">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    <span>Cetak</span>
+                </button>
+            </div>
+        </div>
+
+        {{-- TAB 1: TAGIHAN PIUTANG TERBUKA --}}
+        <div id="piutangOpenPane"
+             class="erp-mode-pane {{ $activeMainTab === 'open' ? 'is-active' : '' }}"
+             role="tabpanel"
+             aria-labelledby="tabPiutangOpen"
+             @if($activeMainTab !== 'open') hidden @endif>
+            @include('keuangan.bayar_piutang.partials.open-piutang-queue')
+        </div>
+
+        {{-- TAB 2: RIWAYAT PEMBAYARAN (BKM) --}}
+        <div id="piutangRiwayatPane"
+             class="erp-mode-pane {{ $activeMainTab === 'riwayat' ? 'is-active' : '' }}"
+             role="tabpanel"
+             aria-labelledby="tabPiutangRiwayat"
+             @if($activeMainTab !== 'riwayat') hidden @endif>
+
+            {{-- AR Aging Strip --}}
+            @if (!empty($arAging['buckets']))
+                <div class="ar-aging-strip" id="arAgingSummaryBar" aria-label="Ringkasan Umur Piutang (AR Aging)">
+                    <div class="ar-aging-head">
+                        <span class="ar-aging-title">Umur Piutang (AR Aging)</span>
+                        <span class="ar-aging-total">
+                            Total Terbuka: <strong>Rp {{ number_format(round($arAging['total_all'] ?? 0), 0, ',', '.') }}</strong> ({{ $arAging['count_all'] ?? 0 }} faktur)
+                        </span>
+                    </div>
+                    <div class="ar-aging-grid">
+                        @foreach ($arAging['buckets'] as $bKey => $bucket)
+                            <div class="ar-aging-cell {{ $bKey !== 'belum_jatuh_tempo' && ($bucket['total'] ?? 0) > 0 ? 'ar-aging-cell--overdue' : '' }}">
+                                <span class="ar-aging-label">{{ $bucket['label'] }}</span>
+                                <strong class="ar-aging-val">Rp {{ number_format(round($bucket['total'] ?? 0), 0, ',', '.') }}</strong>
+                                <span class="ar-aging-count">{{ $bucket['count'] ?? 0 }} faktur</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            {{-- Controls Bar --}}
+            <div class="ar-control-bar">
+                <div class="ar-tabs-row">
+                    <div class="ar-status-pills">
+                        <a href="javascript:void(0)" onclick="switchStatusFilter('')"
+                           class="ar-status-tab {{ empty($filters['status_cd']) ? 'active' : '' }}">
+                            <span>Semua</span>
+                            <span class="badge-count">{{ $countBkm }}</span>
+                        </a>
+                        <a href="javascript:void(0)" onclick="switchStatusFilter('LUNAS')"
+                           class="ar-status-tab {{ ($filters['status_cd'] ?? '') === 'LUNAS' ? 'active' : '' }}">
+                            <span>Lunas Penuh</span>
+                            <span class="badge-count">{{ $countLunas }}</span>
+                        </a>
+                        <a href="javascript:void(0)" onclick="switchStatusFilter('SEBAGIAN')"
+                           class="ar-status-tab {{ ($filters['status_cd'] ?? '') === 'SEBAGIAN' ? 'active' : '' }}">
+                            <span>Cicilan / Sebagian</span>
+                            <span class="badge-count">{{ $countSebagian }}</span>
+                        </a>
+                        <a href="javascript:void(0)" onclick="switchStatusFilter('VOID')"
+                           class="ar-status-tab {{ ($filters['status_cd'] ?? '') === 'VOID' ? 'active' : '' }}">
+                            <span>Dibatalkan</span>
+                            <span class="badge-count">{{ $countVoid }}</span>
+                        </a>
+                    </div>
                 </div>
 
-                {{-- Customer Select --}}
-                <select name="customer_id" class="ar-select-input" onchange="this.form.submit()">
-                    <option value="">Semua Customer</option>
-                    @foreach ($customers as $c)
-                        <option value="{{ $c->customer_id }}" {{ ($filters['customer_id'] ?? '') == $c->customer_id ? 'selected' : '' }}>
-                            {{ $c->customer_nm }}
-                        </option>
-                    @endforeach
-                </select>
+                <form id="formBayarPiutangFilter" action="{{ route('keuangan.bayar_piutang.index') }}" method="GET" class="ar-filter-form">
+                    <input type="hidden" name="tab" value="riwayat">
+                    <input type="hidden" id="inputFilterStatusCd" name="status_cd" value="{{ $filters['status_cd'] ?? '' }}">
+                    <input type="hidden" id="inputFilterPerPage" name="per_page" value="{{ $perPage }}">
 
-                {{-- Kas / Bank Select --}}
-                <select name="kas_bank_id" class="ar-select-input" onchange="this.form.submit()">
-                    <option value="">Semua Rekening Kas/Bank</option>
-                    @foreach ($kasBanks as $kb)
-                        <option value="{{ $kb->kas_bank_id }}" {{ ($filters['kas_bank_id'] ?? '') == $kb->kas_bank_id ? 'selected' : '' }}>
-                            {{ $kb->nama_akun }}
-                        </option>
-                    @endforeach
-                </select>
+                    <div class="ar-search-wrapper">
+                        <span class="ar-search-icon">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </span>
+                        <input type="text"
+                               name="search"
+                               value="{{ $filters['search'] ?? '' }}"
+                               placeholder="Cari no BKM, referensi bank, customer..."
+                               class="ar-search-input">
+                    </div>
 
-                {{-- Metode Bayar Select --}}
-                <select name="metode_bayar" class="ar-select-input" onchange="this.form.submit()">
-                    <option value="">Semua Metode</option>
-                    <option value="TRANSFER" {{ ($filters['metode_bayar'] ?? '') === 'TRANSFER' ? 'selected' : '' }}>Transfer Bank</option>
-                    <option value="CASH" {{ ($filters['metode_bayar'] ?? '') === 'CASH' ? 'selected' : '' }}>Tunai / Cash</option>
-                    <option value="GIRO" {{ ($filters['metode_bayar'] ?? '') === 'GIRO' ? 'selected' : '' }}>Bilyet Giro</option>
-                    <option value="LAINNYA" {{ ($filters['metode_bayar'] ?? '') === 'LAINNYA' ? 'selected' : '' }}>Lainnya</option>
-                </select>
+                    <select name="customer_id" class="ar-select-input" onchange="this.form.submit()">
+                        <option value="">Semua Customer</option>
+                        @foreach ($customers as $c)
+                            <option value="{{ $c->customer_id }}" {{ ($filters['customer_id'] ?? '') == $c->customer_id ? 'selected' : '' }}>
+                                {{ $c->customer_nm }}
+                            </option>
+                        @endforeach
+                    </select>
 
-                {{-- Tanggal Mulai & Selesai --}}
-                <input type="date" name="tgl_mulai" value="{{ $filters['tgl_mulai'] ?? '' }}" class="ar-date-input" title="Tanggal Mulai">
-                <input type="date" name="tgl_selesai" value="{{ $filters['tgl_selesai'] ?? '' }}" class="ar-date-input" title="Tanggal Selesai">
+                    <select name="kas_bank_id" class="ar-select-input" onchange="this.form.submit()">
+                        <option value="">Semua Rekening Kas/Bank</option>
+                        @foreach ($kasBanks as $kb)
+                            <option value="{{ $kb->kas_bank_id }}" {{ ($filters['kas_bank_id'] ?? '') == $kb->kas_bank_id ? 'selected' : '' }}>
+                                {{ $kb->nama_akun }}
+                            </option>
+                        @endforeach
+                    </select>
 
-                <button type="submit" class="btn-filter-apply">Terapkan</button>
+                    <select name="metode_bayar" class="ar-select-input" onchange="this.form.submit()">
+                        <option value="">Semua Metode</option>
+                        <option value="TRANSFER" {{ ($filters['metode_bayar'] ?? '') === 'TRANSFER' ? 'selected' : '' }}>Transfer Bank</option>
+                        <option value="CASH" {{ ($filters['metode_bayar'] ?? '') === 'CASH' ? 'selected' : '' }}>Tunai / Cash</option>
+                        <option value="GIRO" {{ ($filters['metode_bayar'] ?? '') === 'GIRO' ? 'selected' : '' }}>Bilyet Giro</option>
+                        <option value="LAINNYA" {{ ($filters['metode_bayar'] ?? '') === 'LAINNYA' ? 'selected' : '' }}>Lainnya</option>
+                    </select>
 
-                @if (!empty(array_filter($filters)))
-                    <a href="{{ route('keuangan.bayar_piutang.index') }}" class="btn-filter-reset">Reset</a>
-                @endif
-            </form>
-        </div>
+                    <input type="date" name="tgl_mulai" value="{{ $filters['tgl_mulai'] ?? '' }}" class="ar-date-input" title="Tanggal Mulai">
+                    <input type="date" name="tgl_selesai" value="{{ $filters['tgl_selesai'] ?? '' }}" class="ar-date-input" title="Tanggal Selesai">
 
-        {{-- Table Responsive Area --}}
-        <div class="ar-table-responsive">
-            <table class="ar-table">
-                <thead>
-                    <tr>
-                        <th style="width: 45px; text-align: center;">No</th>
-                        <th style="min-width: 150px;">Bukti BKM &amp; Tanggal</th>
-                        <th style="min-width: 240px;">Customer</th>
-                        <th style="min-width: 190px;">Kas / Bank &amp; Metode</th>
-                        <th style="min-width: 180px;">Alokasi Faktur</th>
-                        <th style="min-width: 140px; text-align: right;">Total Kas Diterima</th>
-                        <th style="min-width: 120px; text-align: center;">Status</th>
-                        <th style="width: 85px; text-align: center;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($bayarList as $idx => $bayar)
-                        @php
-                            $menuId = 'actionMenuPiutang_' . $bayar->bayar_id;
-                            $metodeClass = match (strtoupper((string) $bayar->metode_bayar)) {
-                                'TRANSFER' => 'badge-metode-transfer',
-                                'CASH'     => 'badge-metode-cash',
-                                'GIRO'     => 'badge-metode-giro',
-                                default    => 'badge-metode-lainnya',
-                            };
-
-                            // Customer Initials
-                            $initials = 'CU';
-                            if ($bayar->customer?->customer_nm) {
-                                $words = preg_split('/\s+/', trim($bayar->customer->customer_nm));
-                                $initials = strtoupper(substr($words[0], 0, 1) . (isset($words[1]) ? substr($words[1], 0, 1) : substr($words[0], 1, 1)));
-                            }
-
-                            // Status Checking
-                            $isVoid = ($bayar->status_cd === 'VOID');
-                            $hasRemaining = false;
-                            if (!$isVoid) {
-                                $hasRemaining = $bayar->details->contains(fn($d) => (float)$d->sisa_piutang_sesudah > 0.0001);
-                            }
-                        @endphp
-                        <tr>
-                            {{-- 1. No --}}
-                            <td style="text-align: center; color: #64748b; font-size: 0.775rem;">
-                                {{ $bayarList->firstItem() + $idx }}
-                            </td>
-
-                            {{-- 2. Bukti BKM & Tanggal --}}
-                            <td>
-                                <div class="bkm-cell-wrap">
-                                    <a href="{{ route('keuangan.bayar_piutang.show', $bayar->bayar_id) }}" class="bkm-no-link">
-                                        {{ $bayar->bkm_no }}
-                                    </a>
-                                    <span class="bkm-tgl-sub">
-                                        {{ $bayar->tgl_bayar ? $bayar->tgl_bayar->format('d/m/Y') : '-' }}
-                                    </span>
-                                    @if ($bayar->no_referensi_bank)
-                                        <span class="bkm-ref-sub">Ref: {{ $bayar->no_referensi_bank }}</span>
-                                    @endif
-                                </div>
-                            </td>
-
-                            {{-- 3. Customer --}}
-                            <td>
-                                <div class="cust-cell-wrap">
-                                    <div class="cust-avatar">{{ $initials }}</div>
-                                    <div class="cust-info-wrap">
-                                        <div class="cust-name">
-                                            {{ $bayar->customer?->customer_nm ?? '-' }}
-                                            @if ($bayar->customer?->customer_cd)
-                                                <span class="cust-code-pill">{{ $bayar->customer->customer_cd }}</span>
-                                            @endif
-                                        </div>
-                                        <div class="cust-sub">
-                                            <span>Penyetor: {{ $bayar->diterima_dari }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-
-                            {{-- 4. Kas / Bank & Metode --}}
-                            <td>
-                                <div class="kas-cell-wrap">
-                                    <span class="kas-name">{{ $bayar->kasBank?->nama_akun ?? '-' }}</span>
-                                    <div class="kas-meta-row">
-                                        <span class="badge-metode {{ $metodeClass }}">{{ $bayar->metode_bayar }}</span>
-                                        <span class="kas-coa-sub">{{ $bayar->kasBank?->kode_akun ?? '' }}</span>
-                                    </div>
-                                </div>
-                            </td>
-
-                            {{-- 5. Alokasi Faktur --}}
-                            <td>
-                                <div style="display: flex; flex-direction: column; gap: 2px;">
-                                    <span style="font-weight: 600; color: #334155; font-size: 0.775rem;">
-                                        {{ $bayar->details->count() }} Faktur Terkait
-                                    </span>
-                                    <div style="font-size: 0.7rem; color: #64748b; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: monospace;" title="{{ $bayar->details->pluck('faktur.faktur_no')->filter()->implode(', ') }}">
-                                        {{ $bayar->details->pluck('faktur.faktur_no')->filter()->implode(', ') ?: '-' }}
-                                    </div>
-                                </div>
-                            </td>
-
-                            {{-- 6. Total Kas Diterima --}}
-                            <td class="nominal-cell {{ $isVoid ? 'nominal-void' : '' }}">
-                                Rp {{ number_format($bayar->total_bayar, 0, ',', '.') }}
-                            </td>
-
-                            {{-- 7. Status Pill --}}
-                            <td style="text-align: center;">
-                                @if ($isVoid)
-                                    <span class="pill-status pill-status-void">
-                                        <span class="pill-dot"></span>
-                                        <span>Dibatalkan</span>
-                                    </span>
-                                @elseif ($hasRemaining)
-                                    <span class="pill-status pill-status-sebagian">
-                                        <span class="pill-dot"></span>
-                                        <span>Sebagian</span>
-                                    </span>
-                                @else
-                                    <span class="pill-status pill-status-lunas">
-                                        <span class="pill-dot"></span>
-                                        <span>Lunas</span>
-                                    </span>
-                                @endif
-                            </td>
-
-                            {{-- 8. Smart Action Dropdown Standar AGENTS.md --}}
-                            <td style="text-align: center;">
-                                <button type="button"
-                                        class="btn-action-trigger"
-                                        onclick="toggleSmartActionDropdown(this, event, '{{ $menuId }}')"
-                                        aria-label="Aksi Bukti Kas Masuk {{ $bayar->bkm_no }}">
-                                    <span>Aksi</span>
-                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-                                <div id="{{ $menuId }}" class="action-dropdown-menu">
-                                    <a href="{{ route('keuangan.bayar_piutang.show', $bayar->bayar_id) }}" class="action-dropdown-item">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        <span>Lihat Kuitansi</span>
-                                    </a>
-
-                                    @if ($bayar->status_cd === 'POSTED' && Auth::user()->canVoidBayarPiutang())
-                                        <button type="button"
-                                                class="action-dropdown-item danger-item"
-                                                onclick="openModalVoid('{{ $bayar->bayar_id }}', '{{ $bayar->bkm_no }}', 'Rp {{ number_format($bayar->total_bayar, 0, ',', '.') }}')">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
-                                            <span>Batalkan (VOID)</span>
-                                        </button>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8">
-                                <div class="table-empty-box">
-                                    <div class="table-empty-title">Belum ada riwayat penerimaan pembayaran customer</div>
-                                    <div class="table-empty-sub">Pencatatan kas masuk pelunasan faktur toko &amp; distributor akan muncul di tabel ini.</div>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Pagination Bar --}}
-        @if ($bayarList->hasPages())
-            <div class="ar-pagination-bar">
-                {{ $bayarList->withQueryString()->links() }}
+                    @if (!empty(array_filter($filters)))
+                        <a href="{{ route('keuangan.bayar_piutang.index', ['tab' => 'riwayat']) }}" class="btn-filter-reset">Reset</a>
+                    @endif
+                </form>
             </div>
-        @endif
+
+            {{-- Table & Custom Pagination --}}
+            @include('keuangan.bayar_piutang.partials.table-list')
+        </div>
     </div>
 </div>
 

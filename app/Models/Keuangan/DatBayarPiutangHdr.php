@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Models\Akuntansi\DatJurnalHdr;
 
 class DatBayarPiutangHdr extends Model
 {
@@ -26,9 +27,19 @@ class DatBayarPiutangHdr extends Model
         'metode_bayar',
         'no_referensi_bank',
         'total_bayar',
+        'biaya_admin_bank',
+        'potongan_pelunasan',
+        'pph_nominal',
+        'selisih_pembulatan',
+        'total_kas_masuk',
         'diterima_dari',
         'catatan',
+        'lampiran_bukti',
+        'jurnal_id',
         'status_cd',
+        'alasan_void',
+        'void_by',
+        'void_dt',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -38,11 +49,17 @@ class DatBayarPiutangHdr extends Model
     ];
 
     protected $casts = [
-        'tgl_bayar'   => 'date',
-        'total_bayar' => 'decimal:4',
-        'deleted_st'  => 'boolean',
-        'active_st'   => 'boolean',
-        'version_no'  => 'integer',
+        'tgl_bayar'          => 'date',
+        'total_bayar'        => 'decimal:4',
+        'biaya_admin_bank'   => 'float',
+        'potongan_pelunasan' => 'float',
+        'pph_nominal'        => 'float',
+        'selisih_pembulatan' => 'float',
+        'total_kas_masuk'    => 'float',
+        'void_dt'            => 'datetime',
+        'deleted_st'         => 'boolean',
+        'active_st'          => 'boolean',
+        'version_no'         => 'integer',
     ];
 
     public function customer(): BelongsTo
@@ -60,11 +77,32 @@ class DatBayarPiutangHdr extends Model
         return $this->hasMany(DatBayarPiutangDtl::class, 'bayar_id', 'bayar_id');
     }
 
-    public function jurnal(): HasOne
+    public function jurnal(): BelongsTo
+    {
+        return $this->belongsTo(DatJurnalHdr::class, 'jurnal_id', 'jurnal_id')
+            ->where('deleted_st', false);
+    }
+
+    public function jurnalByRef(): HasOne
     {
         return $this->hasOne(DatJurnalHdr::class, 'ref_no', 'bkm_no')
             ->where('tipe_transaksi', 'BAYAR_PIUTANG')
             ->where('deleted_st', false);
+    }
+
+    public function getJurnalAttribute(): ?DatJurnalHdr
+    {
+        if ($this->relationLoaded('jurnal') && $this->getRelation('jurnal')) {
+            return $this->getRelation('jurnal');
+        }
+        if (!empty($this->jurnal_id)) {
+            $byId = $this->jurnal()->with('details.coa')->first();
+            if ($byId) {
+                $this->setRelation('jurnal', $byId);
+                return $byId;
+            }
+        }
+        return $this->jurnalByRef()->with('details.coa')->first();
     }
 
     public function scopeActive(Builder $query): Builder

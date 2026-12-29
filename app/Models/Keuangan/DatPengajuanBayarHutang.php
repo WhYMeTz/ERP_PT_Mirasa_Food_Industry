@@ -49,10 +49,15 @@ class DatPengajuanBayarHutang extends Model
     }
 
     /** Nominal per hutang_id yang sedang menunggu persetujuan */
-    public static function nominalMenunggu(): array
+    public static function nominalMenunggu(?int $excludePengajuanId = null): array
     {
+        $query = static::where('status', 'MENUNGGU');
+        if ($excludePengajuanId !== null) {
+            $query->where('pengajuan_id', '!=', $excludePengajuanId);
+        }
+
         $hasil = [];
-        foreach (static::where('status', 'MENUNGGU')->get() as $p) {
+        foreach ($query->get() as $p) {
             foreach ($p->payload['allocations'] ?? [] as $a) {
                 $id = (int) $a['hutang_id'];
                 $hasil[$id] = ($hasil[$id] ?? 0) + (float) $a['nominal_bayar'];

@@ -1,35 +1,80 @@
 @extends('layouts.app')
 
-@section('title', 'Bayar Tagihan Hutang (Bukti Kas Keluar)')
+@php
+    $isEdit = isset($editPengajuan) && $editPengajuan !== null;
+    $editPayload = $isEdit && is_array($editPengajuan->payload) ? $editPengajuan->payload : [];
+    $editTglBayar = $isEdit && $editPengajuan->tgl_bayar ? $editPengajuan->tgl_bayar->format('Y-m-d') : date('Y-m-d');
+@endphp
+
+@section('title', $isEdit ? "Edit Pengajuan Pembayaran #{$editPengajuan->pengajuan_id} - ERP PT Mirasa" : 'Bayar Tagihan Hutang (Bukti Kas Keluar) - ERP PT Mirasa')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/keuangan/bayar/bayar-create.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/keuangan/bayar/bayar-create.css') }}?v={{ file_exists(public_path('css/keuangan/bayar/bayar-create.css')) ? filemtime(public_path('css/keuangan/bayar/bayar-create.css')) : time() }}">
 @endpush
 
 @section('content')
-<div class="content-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.5rem;">
-    <div>
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <a href="{{ route('keuangan.bayar.index') }}" style="color: #64748b; text-decoration: none; font-size: 0.825rem; font-weight: 600;">
-                &larr; Bayar Hutang Supplier
-            </a>
-            <span style="color: #cbd5e1;">/</span>
-            <h1 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0;">
-                💳 Pembayaran Tagihan Hutang (Bukti Kas Keluar - BKK)
-            </h1>
+<div class="bayar-form-container">
+    {{-- Breadcrumb --}}
+    <nav class="bayar-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ route('keuangan.bayar.index') }}">Bayar Hutang Supplier</a>
+        <span class="bayar-breadcrumb-sep">/</span>
+        <span class="bayar-breadcrumb-current">{{ $isEdit ? "Edit Pengajuan #{$editPengajuan->pengajuan_id}" : 'Pembayaran Baru' }}</span>
+    </nav>
+
+    {{-- Header Workstation --}}
+    <div class="erp-form-header-row">
+        <div class="erp-header-title-group">
+            <div class="erp-page-title-wrap">
+                <a href="{{ route('keuangan.bayar.index', $isEdit ? ['tab' => 'riwayat'] : []) }}"
+                   class="erp-back-link"
+                   aria-label="Kembali ke daftar pembayaran hutang">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                </a>
+                <h1 class="erp-page-title">{{ $isEdit ? 'Edit Pengajuan Pembayaran' : 'Bayar Hutang Supplier' }}</h1>
+                <span class="erp-pill-badge">{{ $isEdit ? "PENGAJUAN #{$editPengajuan->pengajuan_id}" : 'Pelunasan Hutang' }}</span>
+                <span class="erp-pill-badge erp-pill-code">{{ $isEdit ? 'MENUNGGU' : 'BKK AP' }}</span>
+            </div>
         </div>
     </div>
 
-    <div>
-        <a href="{{ route('keuangan.bayar.index') }}" class="btn btn-secondary" style="font-weight: 700; font-size: 0.8rem; padding: 0.35rem 0.75rem;">
-            Batal
-        </a>
+{{-- Server & Client Validation Error Banners --}}
+@if (isset($errors) && $errors->any())
+    <div role="alert" class="bayar-alert-banner">
+        <div class="bayar-alert-heading">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>Mohon periksa kembali isian formulir:</span>
+        </div>
+        <ul class="bayar-alert-list">
+            @foreach ($errors->all() as $err)
+                <li>{{ $err }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+@if (session('error'))
+    <div role="alert" class="bayar-alert-banner">
+        <div class="bayar-alert-heading">
+            <span>{{ session('error') }}</span>
+        </div>
+    </div>
+@endif
+
+<div id="clientErrorBanner" role="alert" class="bayar-alert-banner" style="display: none;">
+    <div class="bayar-alert-heading">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <span id="clientErrorText">Periksa kembali data pembayaran.</span>
     </div>
 </div>
 
 @php
-    // Cari supplier aktif awal
-    $initialSuppId = $supplierId;
+    $initialSuppId = old('supplier_id', $supplierId);
     if (!$initialSuppId) {
         foreach ($suppliers as $s) {
             if (isset($unpaidCounts[$s->supplier_id]) && $unpaidCounts[$s->supplier_id]->count_tagihan > 0) {
@@ -42,29 +87,32 @@
     $initialSuppModel = $initialSuppId ? $suppliers->firstWhere('supplier_id', $initialSuppId) : null;
 @endphp
 
-<form action="{{ route('keuangan.bayar.store') }}" method="POST" id="formBayarHutang">
+<form action="{{ $isEdit ? route('keuangan.bayar.pengajuan.update', $editPengajuan->pengajuan_id) : route('keuangan.bayar.store') }}" method="POST" id="formBayarHutang" enctype="multipart/form-data" autocomplete="off" novalidate>
     @csrf
+    @if ($isEdit)
+        @method('PUT')
+    @endif
 
-    {{-- Hidden field untuk supplier terpilih --}}
     <input type="hidden" name="supplier_id" id="selectedSupplierId" value="{{ $initialSuppId }}">
 
     <div class="split-screen-bayar-container">
-        {{-- ===============================================================
-             PANEL KIRI: DAFTAR SUPPLIER BERHUTANG (MASTER DIRECTORY)
-             =============================================================== --}}
+        {{-- PANEL KIRI: DAFTAR SUPPLIER BERHUTANG --}}
         <div class="supp-directory-panel">
             <div class="supp-directory-header">
                 <div class="supp-header-title">
                     <h3>
-                        <span>🏢</span> <span>Rekanan Berhutang</span>
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        <span>Rekanan Berhutang</span>
                     </h3>
                     <span class="supp-count-badge" id="badgeSuppTotal">
                         {{ count($unpaidCounts) }} Rekanan
                     </span>
                 </div>
-                <input type="text" 
-                       id="searchSupplierInput" 
-                       class="supp-search-input" 
+                <input type="text"
+                       id="searchSupplierInput"
+                       class="supp-search-input"
                        placeholder="Cari nama supplier...">
             </div>
 
@@ -80,13 +128,13 @@
 
                         $tempoText = '-';
                         if ($minTempo) {
-                            $days = round(now()->diffInDays(\Carbon\Carbon::parse($minTempo), false));
+                            $days = (int) round(now()->diffInDays(\Carbon\Carbon::parse($minTempo), false));
                             if ($days < 0) {
-                                $tempoText = '⚠️ Lewat ' . abs($days) . ' hr';
+                                $tempoText = 'Lewat ' . abs($days) . ' hr';
                             } elseif ($days <= 7) {
-                                $tempoText = '⏳ ' . $days . ' hr lagi';
+                                $tempoText = $days . ' hr lagi';
                             } else {
-                                $tempoText = '📅 ' . $days . ' hr';
+                                $tempoText = $days . ' hr';
                             }
                         }
                         $isActive = ($initialSuppId == $supp->supplier_id);
@@ -94,6 +142,7 @@
                     <div class="supplier-master-item {{ $isActive ? 'active' : '' }}"
                          data-supplier-id="{{ $supp->supplier_id }}"
                          data-name="{{ $supp->supplier_nm }}"
+                         data-kontak="{{ $supp->kontak_no ?? '' }}"
                          data-count="{{ $countTagihan }}"
                          data-total="{{ $totalSisa }}">
                         <div class="supp-item-top">
@@ -114,32 +163,32 @@
                         </div>
                     </div>
                 @empty
-                    <div style="padding: 2rem 1rem; text-align: center; color: #94a3b8; font-size: 0.8rem;">
+                    <div class="supp-empty-msg">
                         Tidak ada supplier yang memiliki tagihan belum lunas.
                     </div>
                 @endforelse
 
-                <div id="suppEmptySearch" style="display: none; padding: 2rem 1rem; text-align: center; color: #94a3b8; font-size: 0.8rem;">
+                <div id="suppEmptySearch" class="supp-empty-msg is-hidden">
                     Supplier tidak ditemukan.
                 </div>
             </div>
         </div>
 
-        {{-- ===============================================================
-             PANEL KANAN: DETAIL FAKTUR & EKSEKUSI BKK
-             =============================================================== --}}
+        {{-- PANEL KANAN: DETAIL FAKTUR & EKSEKUSI BKK --}}
         <div class="bayar-detail-panel">
-            {{-- KARTU 1: HEADER BANNER REKANAN & FORM MINI KAS/BANK --}}
+            {{-- KARTU 1: HEADER BANNER REKANAN & PARAMETER BKK --}}
             <div class="detail-header-card">
                 <div class="detail-supplier-banner">
                     <div class="banner-left">
-                        <span style="font-size: 1.25rem;">🏢</span>
+                        <svg width="20" height="20" fill="none" stroke="#475569" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
                         <div>
                             <div class="banner-title" id="bannerSupplierName">
                                 {{ $initialSuppModel->supplier_nm ?? 'Pilih Rekanan Supplier' }}
                             </div>
                             <div class="banner-sub" id="bannerTagihanSub">
-                                {{ $initialSuppData ? $initialSuppData->count_tagihan . ' Faktur Belum Lunas' : '-' }}
+                                {{ $initialSuppData ? $initialSuppData->count_tagihan . ' Faktur Belum Lunas' : 'Pilih supplier di panel kiri untuk memuat tagihan' }}
                             </div>
                         </div>
                     </div>
@@ -152,19 +201,21 @@
                     </div>
                 </div>
 
-                {{-- Mini Form Kas Keluar --}}
+                {{-- Form Parameter BKK (2 Baris x 3 Kolom Rapi) --}}
                 <div class="mini-form-grid">
                     <div class="fast-control-group">
-                        <label class="fast-control-label">
-                            <span>Rekening Kas / Bank <span style="color: #dc2626;">*</span></span>
-                            <span id="fastSaldoBadge" style="color: #059669; font-weight: 800;">-</span>
+                        <label for="kasBankSelect" class="fast-control-label">
+                            <span>Rekening Kas / Bank <span class="req-star">*</span></span>
+                            <span id="fastSaldoBadge" class="fast-saldo-badge">-</span>
                         </label>
                         <select name="kas_bank_id" id="kasBankSelect" class="fast-control-select" required>
+                            <option value="">-- Pilih Rekening Kas / Bank --</option>
                             @foreach ($kasBanks as $kb)
-                                <option value="{{ $kb->kas_bank_id }}" 
+                                <option value="{{ $kb->kas_bank_id }}"
                                         data-saldo="{{ $kb->saldo_berjalan }}"
+                                        data-tipe="{{ $kb->tipe_akun ?? '' }}"
                                         data-nama="{{ $kb->nama_akun }}"
-                                        {{ old('kas_bank_id') == $kb->kas_bank_id ? 'selected' : '' }}>
+                                        {{ old('kas_bank_id', $isEdit ? $editPengajuan->kas_bank_id : '') == $kb->kas_bank_id ? 'selected' : '' }}>
                                     {{ $kb->nama_akun }} (Rp {{ number_format($kb->saldo_berjalan, 0, ',', '.') }})
                                 </option>
                             @endforeach
@@ -172,60 +223,89 @@
                     </div>
 
                     <div class="fast-control-group">
-                        <label class="fast-control-label">
-                            <span>Tgl Bayar <span style="color: #dc2626;">*</span></span>
+                        <label for="tglBayarInput" class="fast-control-label">
+                            <span>Tanggal Bayar <span class="req-star">*</span></span>
                         </label>
-                        <input type="date" 
-                               name="tgl_bayar" 
-                               value="{{ old('tgl_bayar', date('Y-m-d')) }}" 
-                               class="fast-control-input" 
+                        <input id="tglBayarInput"
+                               type="date"
+                               name="tgl_bayar"
+                               value="{{ old('tgl_bayar', $editTglBayar) }}"
+                               class="fast-control-input"
                                required>
                     </div>
 
                     <div class="fast-control-group">
-                        <label class="fast-control-label">
-                            <span>Metode <span style="color: #dc2626;">*</span></span>
+                        <label for="metodeBayarSelect" class="fast-control-label">
+                            <span>Metode Bayar <span class="req-star">*</span></span>
                         </label>
-                        <select name="metode_bayar" class="fast-control-select" required>
-                            <option value="TRANSFER" {{ old('metode_bayar') == 'TRANSFER' ? 'selected' : '' }}>📲 Transfer Bank</option>
-                            <option value="CASH" {{ old('metode_bayar') == 'CASH' ? 'selected' : '' }}>💵 Tunai (Kas Pabrik)</option>
-                            <option value="GIRO" {{ old('metode_bayar') == 'GIRO' ? 'selected' : '' }}>📜 Giro</option>
-                            <option value="CEK" {{ old('metode_bayar') == 'CEK' ? 'selected' : '' }}>📝 Cek Bank</option>
+                        <select id="metodeBayarSelect" name="metode_bayar" class="fast-control-select" required>
+                            @php
+                                $selectedMetode = old('metode_bayar', $editPayload['metode_bayar'] ?? 'TRANSFER');
+                            @endphp
+                            <option value="TRANSFER" {{ $selectedMetode == 'TRANSFER' ? 'selected' : '' }}>Transfer Bank</option>
+                            <option value="CASH" {{ $selectedMetode == 'CASH' ? 'selected' : '' }}>Tunai (Kas Pabrik)</option>
+                            <option value="GIRO" {{ $selectedMetode == 'GIRO' ? 'selected' : '' }}>Giro</option>
+                            <option value="CEK" {{ $selectedMetode == 'CEK' ? 'selected' : '' }}>Cek Bank</option>
                         </select>
                     </div>
 
                     <div class="fast-control-group">
-                        <label class="fast-control-label">
-                            <span>No. Ref / Catatan BKK</span>
+                        <label for="penerimaNamaInput" class="fast-control-label">
+                            <span>Nama Penerima</span>
                         </label>
-                        <input type="text" 
-                               name="no_referensi_bank" 
-                               value="{{ old('no_referensi_bank') }}" 
-                               class="fast-control-input" 
-                               placeholder="Ref transfer / memo...">
+                        <input id="penerimaNamaInput"
+                               type="text"
+                               name="penerima_nama"
+                               value="{{ old('penerima_nama', $editPayload['penerima_nama'] ?? ($initialSuppModel->kontak_no ?? '')) }}"
+                               class="fast-control-input"
+                               placeholder="Nama penerima / PIC supplier">
+                    </div>
+
+                    <div class="fast-control-group">
+                        <label for="noReferensiBankInput" class="fast-control-label">
+                            <span>No. Referensi Bank / Giro <span id="refRequiredStar" class="req-star">*</span></span>
+                        </label>
+                        <input id="noReferensiBankInput"
+                               type="text"
+                               name="no_referensi_bank"
+                               value="{{ old('no_referensi_bank', $editPayload['no_referensi_bank'] ?? '') }}"
+                               class="fast-control-input"
+                               placeholder="No. bukti transfer / giro">
+                    </div>
+
+                    <div class="fast-control-group">
+                        <label for="catatanInput" class="fast-control-label">
+                            <span>Catatan</span>
+                        </label>
+                        <input id="catatanInput"
+                               type="text"
+                               name="catatan"
+                               value="{{ old('catatan', $editPayload['catatan'] ?? '') }}"
+                               class="fast-control-input"
+                               placeholder="Keterangan tambahan BKK">
                     </div>
                 </div>
             </div>
 
-            {{-- KARTU 2: TABEL FAKTUR SUPPLIER TERPILIH --}}
+            {{-- KARTU 2: TABEL FAKTUR SUPPLIER TERPILIH (AJAX LOADED) --}}
             <div class="detail-table-card">
                 <div class="detail-table-toolbar">
                     <div class="table-toolbar-left">
-                        <span style="font-size: 0.75rem; font-weight: 800; color: #475569; text-transform: uppercase;">
-                            📋 Faktur Siap Bayar
+                        <span class="table-toolbar-title">
+                            Faktur Siap Bayar
                         </span>
-                        <input type="text" 
-                               id="searchInvoiceInput" 
-                               class="table-search-box" 
+                        <input type="text"
+                               id="searchInvoiceInput"
+                               class="table-search-box"
                                placeholder="Cari No. Faktur / AP...">
                     </div>
 
                     <div class="table-toolbar-right">
                         <button type="button" class="btn-fast-tool" onclick="selectAllVisibleInvoices()">
-                            ☑️ Bayar Penuh Semua
+                            Bayar Penuh Semua
                         </button>
                         <button type="button" class="btn-fast-tool" onclick="clearAllInvoices()">
-                            ⬜ Batal Pilih
+                            Batal Pilih
                         </button>
                     </div>
                 </div>
@@ -234,120 +314,74 @@
                     <table class="fast-table" id="tableInvoices">
                         <thead>
                             <tr>
-                                <th style="width: 40px; text-align: center;">
+                                <th class="col-chk">
                                     <input type="checkbox" id="checkAllHead" class="fast-row-chk" title="Pilih Semua Faktur">
                                 </th>
-                                <th style="width: 150px;">No. AP &amp; Tipe</th>
-                                <th style="width: 140px;">No. Faktur Fisik</th>
-                                <th style="width: 110px;">Tgl Faktur</th>
-                                <th style="width: 120px;">Jatuh Tempo</th>
-                                <th style="width: 140px; text-align: right;">Sisa Tagihan</th>
-                                <th style="width: 235px; text-align: right;">Nominal Bayar (BKK)</th>
+                                <th class="col-ap">No. AP &amp; Tipe</th>
+                                <th class="col-faktur">No. Faktur Fisik</th>
+                                <th class="col-tgl">Tgl Faktur</th>
+                                <th class="col-tempo">Jatuh Tempo</th>
+                                <th class="col-sisa">Sisa Tagihan</th>
+                                <th class="col-nominal">Nominal Bayar (BKK)</th>
                             </tr>
                         </thead>
                         <tbody id="invoiceTableBody">
-                            @forelse ($unpaidHutang as $idx => $inv)
-                                @php
-                                    $isPreSelected = ($selectedHutang && $selectedHutang->hutang_id == $inv->hutang_id);
-                                    $sisa = (float) $inv->sisa_hutang;
-
-                                    $daysRemaining = round(now()->diffInDays(\Carbon\Carbon::parse($inv->tgl_jatuh_tempo), false));
-                                    if ($daysRemaining < 0) {
-                                        $tempoClass = 'overdue';
-                                        $tempoText = '⚠️ Lewat ' . abs($daysRemaining) . ' hr!';
-                                    } elseif ($daysRemaining <= 7) {
-                                        $tempoClass = 'urgent';
-                                        $tempoText = '⏳ ' . $daysRemaining . ' hr lagi';
-                                    } else {
-                                        $tempoClass = 'safe';
-                                        $tempoText = '📅 ' . $daysRemaining . ' hr';
-                                    }
-
-                                    $badgeTipe = 'Beban Ops';
-                                    $badgeStyle = 'background: #f1f5f9; color: #475569;';
-                                    if ($inv->tipe_hutang === 'PEMBELIAN_GRN') {
-                                        $badgeTipe = '🌾 Bahan Baku';
-                                        $badgeStyle = 'background: #eff6ff; color: #1d4ed8;';
-                                    } elseif ($inv->tipe_hutang === 'GAS_UTILITAS') {
-                                        $badgeTipe = '🔥 Gas Utilitas';
-                                        $badgeStyle = 'background: #fff7ed; color: #c2410c;';
-                                    }
-                                @endphp
-                                <tr class="invoice-table-row {{ $isPreSelected ? 'row-selected' : '' }}"
-                                    data-hutang-id="{{ $inv->hutang_id }}"
-                                    data-supplier-id="{{ $inv->supplier_id }}"
-                                    data-sisa="{{ $sisa }}">
-                                    <td style="text-align: center;">
-                                        <input type="checkbox" 
-                                               id="chk_hutang_{{ $inv->hutang_id }}" 
-                                               class="fast-row-chk invoice-chk"
-                                               {{ $isPreSelected ? 'checked' : '' }}
-                                               onclick="toggleInvoiceRow({{ $inv->hutang_id }})">
-                                    </td>
-                                    <td>
-                                        <div style="font-weight: 800; font-family: monospace; font-size: 0.8rem; color: #0f172a;">
-                                            {{ $inv->hutang_no }}
-                                        </div>
-                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 1px 5px; border-radius: 3px; {{ $badgeStyle }}">
-                                            {{ $badgeTipe }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        @if ($inv->no_faktur_supplier)
-                                            <span style="font-weight: 700; font-family: monospace; color: #334155;">{{ $inv->no_faktur_supplier }}</span>
-                                        @else
-                                            <span style="color: #94a3b8; font-style: italic;">-</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <span style="font-size: 0.775rem; color: #334155;">{{ date('d/m/Y', strtotime($inv->tgl_tagihan)) }}</span>
-                                    </td>
-                                    <td>
-                                        <span class="badge-fast-tempo {{ $tempoClass }}">{{ $tempoText }}</span>
-                                        <div style="font-size: 0.6875rem; color: #64748b; margin-top: 1px;">{{ date('d/m/Y', strtotime($inv->tgl_jatuh_tempo)) }}</div>
-                                    </td>
-                                    <td style="text-align: right; font-weight: 800; font-family: monospace; font-size: 0.85rem; color: #334155;">
-                                        Rp {{ number_format($sisa, 0, ',', '.') }}
-                                    </td>
-                                    <td style="text-align: right;">
-                                        <input type="hidden" name="allocations[{{ $idx }}][hutang_id]" value="{{ $inv->hutang_id }}">
-                                        <div class="fast-input-bayar-group">
-                                            <span style="font-size: 0.75rem; font-weight: 700; color: #64748b;">Rp</span>
-                                            <input type="number" 
-                                                   step="1" 
-                                                   min="0" 
-                                                   max="{{ $sisa }}"
-                                                   name="allocations[{{ $idx }}][nominal_bayar]" 
-                                                   id="nominal_bayar_{{ $inv->hutang_id }}"
-                                                   value="{{ $isPreSelected ? $sisa : 0 }}" 
-                                                   class="fast-nominal-input" 
-                                                   placeholder="0">
-                                            <button type="button" class="btn-fast-100" onclick="payFullInvoice({{ $inv->hutang_id }})" title="Bayar 100% Lunas">
-                                                100%
-                                            </button>
-                                            <button type="button" class="btn-fast-clear" onclick="resetInvoiceRow({{ $inv->hutang_id }})" title="Kosongkan">
-                                                ✕
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: #64748b;">
-                                        Tidak ada faktur tagihan hutang yang belum lunas.
-                                    </td>
-                                </tr>
-                            @endforelse
-
-                            <tr id="invoicesEmptyState" style="display: none;">
-                                <td colspan="7" style="text-align: center; padding: 2rem 1rem; color: #64748b; font-weight: 600;">
-                                    Tidak ada faktur tagihan untuk rekanan ini atau tidak cocok dengan pencarian.
+                            <tr>
+                                <td colspan="7" class="table-empty-cell">
+                                    Pilih supplier di panel kiri untuk memuat daftar tagihan hutang.
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
+
+            {{-- PANEL PENYESUAIAN AKUNTANSI & BUKTI TRANSFER (OPSIONAL) --}}
+            @php
+                $valBiayaAdmin = old('biaya_admin_bank', $editPayload['biaya_admin_bank'] ?? 0);
+                $valPotongan = old('potongan_pelunasan', $editPayload['potongan_pelunasan'] ?? 0);
+                $valPembulatan = old('selisih_pembulatan', $editPayload['selisih_pembulatan'] ?? 0);
+                $hasApAdj = (float) $valBiayaAdmin != 0
+                    || (float) $valPotongan != 0
+                    || (float) $valPembulatan != 0
+                    || !empty($editPayload['lampiran_bukti']);
+            @endphp
+            <details class="adj-panel" id="adjPanelAp" {{ $hasApAdj ? 'open' : '' }}>
+                <summary class="adj-panel-summary">
+                    <span class="adj-panel-summary-left">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <span>Penyesuaian &amp; Bukti Transfer (Opsional)</span>
+                    </span>
+                    <svg class="adj-panel-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </summary>
+                <div class="adj-panel-body">
+                    <div class="adj-field">
+                        <label for="inputBiayaAdmin" class="adj-label">Biaya Admin Bank (Rp)</label>
+                        <input type="number" step="0.01" min="0" name="biaya_admin_bank" id="inputBiayaAdmin" class="adj-input adj-calc-input" value="{{ $valBiayaAdmin }}" placeholder="0">
+                    </div>
+                    <div class="adj-field">
+                        <label for="inputPotongan" class="adj-label">Potongan Pelunasan (Rp)</label>
+                        <input type="number" step="0.01" min="0" name="potongan_pelunasan" id="inputPotongan" class="adj-input adj-calc-input" value="{{ $valPotongan }}" placeholder="0">
+                    </div>
+                    <div class="adj-field">
+                        <label for="inputPembulatan" class="adj-label">Selisih Pembulatan (Rp)</label>
+                        <input type="number" step="0.01" name="selisih_pembulatan" id="inputPembulatan" class="adj-input adj-calc-input" value="{{ $valPembulatan }}" placeholder="0">
+                    </div>
+                    <div class="adj-field">
+                        <label for="inputLampiranBukti" class="adj-label">Bukti Transfer (JPG/PNG/PDF, max 2MB)</label>
+                        <input type="file" name="lampiran_bukti" id="inputLampiranBukti" class="adj-input adj-file-input" accept=".jpg,.jpeg,.png,.pdf">
+                        @if ($isEdit && !empty($editPayload['lampiran_bukti']))
+                            <div style="font-size: 0.72rem; color: #64748b; margin-top: 4px;">
+                                Lampiran saat ini tersimpan. Upload file baru untuk mengganti.
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </details>
 
             {{-- KARTU 3: BOTTOM SUMMARY & ACTION BAR --}}
             <div class="detail-bottom-bar">
@@ -358,38 +392,53 @@
                     </div>
 
                     <div class="fast-sum-item">
-                        <span class="fast-sum-label">Total BKK Kas Keluar</span>
-                        <span class="fast-sum-val highlight-green" id="summaryTotalBayar">Rp 0</span>
+                        <span class="fast-sum-label">Pelunasan Faktur</span>
+                        <span class="fast-sum-val" id="summaryTotalFaktur">Rp 0</span>
+                    </div>
+
+                    <div class="fast-sum-item">
+                        <span class="fast-sum-label">Total Kas Keluar Riil</span>
+                        <span class="fast-sum-val highlight-primary" id="summaryTotalBayar">Rp 0</span>
                     </div>
 
                     <div class="fast-sum-item">
                         <span class="fast-sum-label">Saldo Kas (Awal &rarr; Sisa)</span>
-                        <div style="display: flex; align-items: baseline; gap: 0.4rem;">
-                            <span style="font-size: 0.85rem; color: #64748b; font-family: monospace;" id="previewSaldoTersedia">Rp 0</span>
-                            <span style="color: #cbd5e1;">&rarr;</span>
-                            <span class="fast-sum-val" id="previewSaldoSesudah" style="font-size: 0.95rem;">Rp 0</span>
+                        <div class="saldo-preview-row">
+                            <span class="saldo-preview-awal" id="previewSaldoTersedia">Rp 0</span>
+                            <span class="saldo-preview-arrow">&rarr;</span>
+                            <span class="fast-sum-val saldo-preview-akhir" id="previewSaldoSesudah">Rp 0</span>
                         </div>
                     </div>
 
-                    <div id="boxSaldoWarning" style="display: none; padding: 4px 10px; border-radius: 6px; background: #fee2e2; border: 1px solid #fecaca; color: #b91c1c; font-size: 0.75rem; font-weight: 800;">
-                        ⚠️ Saldo Kas Defisit / Kurang!
+                    <div id="boxSaldoWarning" class="saldo-warning-box" style="display: none;">
+                        Saldo Kas Defisit / Kurang!
                     </div>
                 </div>
 
                 <div class="fast-actions-group">
-                    <a href="{{ route('keuangan.bayar.index') }}" class="btn btn-secondary" style="font-weight: 700; font-size: 0.85rem; height: 38px; display: inline-flex; align-items: center; padding: 0 1rem;">
+                    <a href="{{ route('keuangan.bayar.index', $isEdit ? ['tab' => 'riwayat'] : []) }}" class="btn-bayar-cancel">
                         Batal
                     </a>
-                    <button type="submit" id="btnSubmitBayar" class="btn-fast-submit" disabled>
-                        <span>⚡ SIMPAN &amp; TERBITKAN BKK</span>
+                    <button type="submit" id="btnSubmitBayar" class="btn-fast-submit">
+                        <span>{{ $isEdit ? 'Simpan Perubahan Pengajuan' : 'Simpan & Terbitkan BKK' }}</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 </form>
+</div>
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/keuangan/bayar/bayar-create.js') }}"></script>
+<script>
+    window.appConfig = {
+        hutangSupplierUrlTemplate: '{{ route("keuangan.bayar.hutang_supplier", ["supplierId" => "__ID__"]) }}',
+        selectedSupplierId: @json($initialSuppId),
+        preselectedHutangId: @json($selectedHutang?->hutang_id),
+        editPengajuanId: @json($isEdit ? $editPengajuan->pengajuan_id : null),
+        prefillAllocations: @json($isEdit ? ($editPayload['allocations'] ?? []) : [])
+    };
+</script>
+<script src="{{ asset('js/keuangan/bayar/bayar-create.js') }}?v={{ file_exists(public_path('js/keuangan/bayar/bayar-create.js')) ? filemtime(public_path('js/keuangan/bayar/bayar-create.js')) : time() }}"></script>
 @endpush

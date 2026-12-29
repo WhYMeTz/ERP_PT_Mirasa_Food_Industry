@@ -2,10 +2,11 @@
 
 namespace App\Services\Keuangan;
 
+use App\Models\Keuangan\DatBayarPiutangHdr;
 use App\Models\Keuangan\DatKasMasukDtl;
 use App\Models\Keuangan\DatKasMasukHdr;
 use App\Models\Keuangan\DatKasMutasi;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
 use App\Models\Keuangan\MstKategoriPenerimaan;
 use App\Models\User;
@@ -13,6 +14,8 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 
 class KasMasukService
 {
@@ -29,22 +32,26 @@ class KasMasukService
 
     /**
      * Generate Nomor Bukti Kas Masuk (BKM): BKM-YYYYMM-XXXX
+     * Sinkron antara BKM Kas Masuk Operasional dan BKM Pelunasan Piutang agar tidak bentrok.
      */
     public function generateBkmNo(?string $date = null): string
     {
-        $dt = $date ? \Carbon\Carbon::parse($date) : now();
+        $dt = $date ? Carbon::parse($date) : now();
         $prefix = 'BKM-' . $dt->format('Ym') . '-';
 
-        $last = DatKasMasukHdr::where('bkm_no', 'LIKE', "{$prefix}%")
+        $lastMasuk = DatKasMasukHdr::where('bkm_no', 'LIKE', "{$prefix}%")
             ->orderBy('bkm_no', 'desc')
             ->value('bkm_no');
 
-        if ($last) {
-            $lastNumber = (int) substr($last, -4);
-            $nextNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $nextNumber = '0001';
-        }
+        $lastPiutang = DatBayarPiutangHdr::where('bkm_no', 'LIKE', "{$prefix}%")
+            ->orderBy('bkm_no', 'desc')
+            ->value('bkm_no');
+
+        $numMasuk = $lastMasuk ? (int) substr($lastMasuk, -4) : 0;
+        $numPiutang = $lastPiutang ? (int) substr($lastPiutang, -4) : 0;
+
+        $maxNum = max($numMasuk, $numPiutang);
+        $nextNumber = str_pad($maxNum + 1, 4, '0', STR_PAD_LEFT);
 
         return $prefix . $nextNumber;
     }

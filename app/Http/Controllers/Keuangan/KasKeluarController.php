@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Keuangan;
 
 use App\Http\Controllers\Controller;
 use App\Models\Keuangan\DatKasKeluarHdr;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
 use App\Models\Keuangan\MstKategoriPengeluaran;
 use App\Models\MasterData\MstKaryawan;
 use App\Services\Keuangan\KasBankService;
 use App\Services\Keuangan\KasKeluarService;
-use App\Services\Keuangan\PengaturanJurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;

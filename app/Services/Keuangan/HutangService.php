@@ -7,9 +7,9 @@ use App\Models\Gudang\DatTerimaHdr;
 use App\Models\Keuangan\DatHutangAuditLog;
 use App\Models\Keuangan\DatHutangHdr;
 use App\Models\Keuangan\DatHutangDtl;
-use App\Models\Keuangan\DatJurnalHdr;
-use App\Models\Keuangan\MstCoa;
-use App\Models\Keuangan\MstPengaturanJurnal;
+use App\Models\Akuntansi\DatJurnalHdr;
+use App\Models\Akuntansi\MstCoa;
+use App\Models\Akuntansi\MstPengaturanJurnal;
 use App\Models\MasterData\MstSupplier;
 use App\Models\MasterData\MstBarang;
 use App\Models\MasterData\MstPajak;
@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Exception;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
+use App\Services\Akuntansi\PeriodeAkuntansiService;
 
 class HutangService
 {

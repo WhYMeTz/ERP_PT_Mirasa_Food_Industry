@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKategoriPenerimaan;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;

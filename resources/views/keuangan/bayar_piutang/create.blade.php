@@ -11,40 +11,38 @@
 
     {{-- 1. BREADCRUMB --}}
     <nav class="ar-breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ route('keuangan.bayar_piutang.index') }}">Keuangan</a>
-        <span class="breadcrumb-separator">/</span>
         <a href="{{ route('keuangan.bayar_piutang.index') }}">Terima Pembayaran Customer</a>
         <span class="breadcrumb-separator">/</span>
         <span class="breadcrumb-current">Baru</span>
     </nav>
 
-    {{-- 2. HEADER BAR --}}
-    <div class="ar-header-bar">
-        <div class="ar-header-info">
-            <div class="ar-header-title">
+    {{-- 2. HEADER WORKSTATION: BACK LINK, JUDUL, PILL & LIVE KPI BAR --}}
+    <div class="erp-form-header-row">
+        <div class="erp-header-title-group">
+            <div class="erp-page-title-wrap">
                 <a href="{{ route('keuangan.bayar_piutang.index') }}"
-                   class="ar-back-link"
+                   class="erp-back-link"
                    aria-label="Kembali ke daftar pembayaran">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
                 </a>
-                <h1>Terima Pembayaran Customer</h1>
-                <span class="ar-pill-badge">Pelunasan Faktur Penjualan</span>
-                <span class="ar-pill-badge" style="font-family: monospace; font-weight: 700;">BKM AR</span>
+                <h1 class="erp-page-title">Terima Pembayaran Customer</h1>
+                <span class="erp-pill-badge">Pelunasan Piutang</span>
+                <span class="erp-pill-badge erp-pill-code">BKM AR</span>
             </div>
-            <p class="ar-header-subtitle">
-                Pencatatan pembayaran tagihan faktur toko &amp; distributor secara penuh maupun cicilan bertahap.
-            </p>
         </div>
 
-        <div class="ar-header-actions">
-            <a href="{{ route('keuangan.bayar_piutang.index') }}" class="btn-header-secondary">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                </svg>
-                <span>Daftar Pembayaran</span>
-            </a>
+        <div class="erp-header-bar">
+            <div>
+                <div class="erp-header-bar-label">TOTAL KAS MASUK RIIL</div>
+                <div class="erp-header-bar-val" id="topLiveKasMasuk">Rp 0</div>
+            </div>
+            <div class="erp-header-bar-divider" aria-hidden="true"></div>
+            <div class="erp-header-bar-meta">
+                <div class="erp-header-bar-label">FAKTUR TERPILIH</div>
+                <div class="erp-header-bar-item-count" id="topLiveFakturCount">0 Faktur</div>
+            </div>
         </div>
     </div>
 
@@ -73,7 +71,16 @@
         </div>
     @endif
 
-    <form id="formBayarPiutang" method="POST" action="{{ route('keuangan.bayar_piutang.store') }}" autocomplete="off">
+    <div id="clientErrorBanner" role="alert" class="ar-alert-banner" style="display: none;">
+        <div class="ar-alert-heading">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span id="clientErrorText">Periksa kembali data pembayaran.</span>
+        </div>
+    </div>
+
+    <form id="formBayarPiutang" method="POST" action="{{ route('keuangan.bayar_piutang.store') }}" enctype="multipart/form-data" autocomplete="off">
         @csrf
 
         {{-- CARD 1: PARAMETER PENERIMAAN --}}
@@ -91,29 +98,6 @@
             </div>
 
             <div class="ar-card-body">
-                {{-- Chips Akses Cepat Customer dengan Tagihan Terbuka --}}
-                @if ($unpaidCounts->isNotEmpty())
-                    <div class="chips-section-title">Pelanggan dengan Tagihan Faktur Terbuka:</div>
-                    <div class="customer-chips-scroll">
-                        @foreach ($customers as $c)
-                            @if (isset($unpaidCounts[$c->customer_id]))
-                                @php
-                                    $info = $unpaidCounts[$c->customer_id];
-                                    $isActiveChip = ($customerId == $c->customer_id);
-                                @endphp
-                                <button type="button"
-                                        class="customer-chip {{ $isActiveChip ? 'active' : '' }}"
-                                        data-customer-id="{{ $c->customer_id }}">
-                                    <div class="customer-chip-name">{{ $c->customer_nm }}</div>
-                                    <div class="customer-chip-sub">
-                                        {{ $info->count_faktur }} Faktur &bull; Rp {{ number_format($info->total_sisa, 0, ',', '.') }}
-                                    </div>
-                                </button>
-                            @endif
-                        @endforeach
-                    </div>
-                @endif
-
                 <div class="parameter-grid">
                     {{-- 1. CUSTOMER AUTOCOMPLETE --}}
                     <div class="form-group" id="customerAutocompleteContainer">
@@ -139,7 +123,6 @@
                             </div>
                         </div>
 
-                        {{-- Hidden Native Select for standard form submit --}}
                         <select name="customer_id" id="selectCustomerId" style="display: none;" required>
                             <option value="">-- Pilih Customer --</option>
                             @foreach ($customers as $cust)
@@ -222,7 +205,7 @@
             </div>
         </div>
 
-        {{-- CARD 2: DAFTAR FAKTUR TERBUKA YANG LAPANG & TIDAK BERDESAKAN --}}
+        {{-- CARD 2: ALOKASI FAKTUR PENJUALAN BELUM LUNAS --}}
         <div class="ar-card">
             <div class="ar-card-header">
                 <h2 class="ar-card-title">
@@ -243,19 +226,16 @@
             </div>
 
             <div class="ar-card-body" style="padding: 0;">
-                {{-- Loading Notice --}}
                 <div id="loadingFakturNotice" class="faktur-loading-box" style="display: none;">
                     <div style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Memuat daftar tagihan faktur...</div>
                     <div style="color: #94a3b8; font-size: 0.8rem; margin-top: 4px;">Mengambil data piutang customer secara real-time</div>
                 </div>
 
-                {{-- Empty Notice --}}
                 <div id="emptyFakturNotice" class="faktur-empty-box" style="margin: 1.5rem;">
                     <div class="faktur-empty-title">Silakan pilih pelanggan di atas</div>
                     <div class="faktur-empty-sub">Faktur penjualan yang belum lunas akan dimuat secara otomatis di sini.</div>
                 </div>
 
-                {{-- Table Area --}}
                 <div class="ar-table-faktur-wrap">
                     <table class="ar-table-faktur">
                         <thead>
@@ -280,57 +260,135 @@
             </div>
         </div>
 
-        {{-- CATATAN TAMBAHAN --}}
-        <div class="ar-notes-card">
-            <div class="notes-icon">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-            </div>
-            <input type="text"
-                   name="catatan"
-                   id="catatan"
-                   class="notes-input"
-                   value="{{ old('catatan') }}"
-                   placeholder="Catatan tambahan untuk bagian Finance &amp; Akuntansi (opsional)...">
-        </div>
+        {{-- 3. BOTTOM GRID 2 KOLOM (GAYA FAKTUR PEMBELIAN) --}}
+        <div class="po-bottom-grid">
+            {{-- KOLOM KIRI --}}
+            <div class="ws-left-stack">
+                {{-- Card Catatan & Lampiran Bukti Transfer --}}
+                <div class="po-notes-card">
+                    <div class="ws-bottom-card-title">Catatan &amp; Lampiran Bukti Transfer</div>
 
-        {{-- WAVEDASH STICKY DOCK FOOTER --}}
-        <div class="ar-dock-footer">
-            {{-- Section 1: Monitoring Alokasi --}}
-            <div class="dock-section dock-saldo">
-                <div class="dock-label">
-                    <span class="dock-indicator-dot"></span>
-                    <span id="dockCountSelected">0 Faktur Terpilih</span>
+                    <div class="ws-field-group">
+                        <label for="catatan" class="po-field-label">Catatan Penerimaan</label>
+                        <textarea name="catatan"
+                                  id="catatan"
+                                  rows="2"
+                                  class="ws-textarea"
+                                  placeholder="Catatan tambahan untuk bagian Finance &amp; Akuntansi (opsional)...">{{ old('catatan') }}</textarea>
+                    </div>
+
+                    <div class="ws-field-group" style="margin-top: 0.75rem;">
+                        <label for="inputLampiranBukti" class="po-field-label">Bukti Transfer (JPG / PNG / PDF, max 2MB)</label>
+                        <input type="file"
+                               name="lampiran_bukti"
+                               id="inputLampiranBukti"
+                               class="adj-input adj-file-input"
+                               accept=".jpg,.jpeg,.png,.pdf">
+                    </div>
                 </div>
-                <div class="dock-saldo-content" id="sisaSaldoDisplay">
-                    Pilih akun Kas/Bank untuk estimasi mutasi saldo
-                </div>
-                <div style="font-size: 0.725rem; color: #64748b; margin-top: 2px;" id="dockSisaTagihan">
-                    Sisa Tagihan Belum Terbayar: Rp 0
+
+                {{-- Card Penyesuaian Pembayaran (Opsional) --}}
+                <div class="po-notes-card">
+                    <div class="ws-bottom-card-title">Penyesuaian Pembayaran (Opsional)</div>
+
+                    <div class="ws-adj-grid">
+                        <div class="adj-field">
+                            <label for="inputBiayaAdmin" class="adj-label">Biaya Admin Bank (Rp)</label>
+                            <input type="number"
+                                   step="0.01"
+                                   min="0"
+                                   name="biaya_admin_bank"
+                                   id="inputBiayaAdmin"
+                                   class="adj-input adj-calc-input"
+                                   value="{{ old('biaya_admin_bank', 0) }}"
+                                   placeholder="0">
+                        </div>
+
+                        <div class="adj-field">
+                            <label for="inputPotongan" class="adj-label">Potongan Pelunasan (Rp)</label>
+                            <input type="number"
+                                   step="0.01"
+                                   min="0"
+                                   name="potongan_pelunasan"
+                                   id="inputPotongan"
+                                   class="adj-input adj-calc-input"
+                                   value="{{ old('potongan_pelunasan', 0) }}"
+                                   placeholder="0">
+                        </div>
+
+                        <div class="adj-field">
+                            <label for="inputPembulatan" class="adj-label">Selisih Pembulatan (Rp)</label>
+                            <input type="number"
+                                   step="0.01"
+                                   name="selisih_pembulatan"
+                                   id="inputPembulatan"
+                                   class="adj-input adj-calc-input"
+                                   value="{{ old('selisih_pembulatan', 0) }}"
+                                   placeholder="0">
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {{-- Section 2: Total Kas Diterima (Rp Besar + Terbilang) --}}
-            <div class="dock-section dock-total">
-                <div class="dock-label">TOTAL KAS DITERIMA (BKM)</div>
-                <div class="dock-total-wrapper">
-                    <div class="dock-total-amount" id="dockTotalBayar">Rp 0</div>
-                    <div class="dock-terbilang" id="dockTerbilang"># Nol Rupiah #</div>
-                </div>
-            </div>
+            {{-- KOLOM KANAN: RINGKASAN FINANSIAL PENERIMAAN --}}
+            <div class="po-financial-card">
+                <div class="ws-financial-title">Ringkasan Finansial Penerimaan</div>
 
-            {{-- Section 3: Action Buttons --}}
-            <div class="dock-section dock-actions">
-                <a href="{{ route('keuangan.bayar_piutang.index') }}" class="btn-dock-cancel">
-                    Batal
-                </a>
-                <button type="submit" class="btn-dock-submit" id="btnSubmitBayar">
-                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span>Simpan &amp; Terbitkan BKM</span>
-                </button>
+                <div class="po-financial-row">
+                    <span class="ws-fin-label">Jumlah Faktur Terpilih</span>
+                    <strong class="ws-fin-val" id="summaryFakturCount">0 Faktur</strong>
+                </div>
+
+                <div class="po-financial-row">
+                    <span class="ws-fin-label">Total Pelunasan Piutang</span>
+                    <span class="ws-fin-val" id="summaryTotalFaktur">Rp 0</span>
+                </div>
+
+                <div class="po-financial-row">
+                    <span class="ws-fin-label">Biaya Admin Bank (-)</span>
+                    <span class="ws-fin-val" id="summaryBiayaAdmin">- Rp 0</span>
+                </div>
+
+                <div class="po-financial-row">
+                    <span class="ws-fin-label">Potongan Pelunasan (-)</span>
+                    <span class="ws-fin-val" id="summaryPotongan">- Rp 0</span>
+                </div>
+
+                <div class="po-financial-row">
+                    <span class="ws-fin-label">Selisih Pembulatan</span>
+                    <span class="ws-fin-val" id="summaryPembulatan">Rp 0</span>
+                </div>
+
+                <div class="po-grand-total-box">
+                    <div>
+                        <span class="ws-grand-label">TOTAL KAS MASUK RIIL (BKM)</span>
+                        <span class="ws-grand-sub" id="summaryTerbilang"># Nol Rupiah #</span>
+                    </div>
+                    <div class="po-grand-total-val" id="summaryTotalKasMasuk">Rp 0</div>
+                </div>
+
+                <div class="ws-info-box">
+                    <div class="po-financial-row" style="padding: 0.25rem 0;">
+                        <span class="ws-fin-label">Estimasi Saldo Kas/Bank</span>
+                        <span class="ws-fin-val" id="sisaSaldoDisplay">Pilih akun Kas/Bank</span>
+                    </div>
+                    <div class="po-financial-row" style="padding: 0.25rem 0;">
+                        <span class="ws-fin-label">Sisa Tagihan Terbuka</span>
+                        <span class="ws-fin-val" id="summarySisaTagihan">Rp 0</span>
+                    </div>
+                </div>
+
+                <div class="po-action-bar">
+                    <a href="{{ route('keuangan.bayar_piutang.index') }}" class="ws-btn-cancel">
+                        Batal
+                    </a>
+                    <button type="submit" class="btn-dock-submit" id="btnSubmitBayar">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>Simpan &amp; Terbitkan BKM</span>
+                    </button>
+                </div>
             </div>
         </div>
     </form>

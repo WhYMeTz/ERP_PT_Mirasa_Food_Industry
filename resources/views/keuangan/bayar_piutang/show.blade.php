@@ -8,45 +8,6 @@
 @endpush
 
 @php
-if (!function_exists('penyebutRupiah')) {
-    function penyebutRupiah($nilai) {
-        $nilai = abs($nilai);
-        $huruf = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
-        $temp = "";
-        if ($nilai < 12) {
-            $temp = " " . $huruf[(int)$nilai];
-        } else if ($nilai < 20) {
-            $temp = penyebutRupiah($nilai - 10) . " Belas";
-        } else if ($nilai < 100) {
-            $temp = penyebutRupiah((int)($nilai / 10)) . " Puluh" . penyebutRupiah($nilai % 10);
-        } else if ($nilai < 200) {
-            $temp = " Seratus" . penyebutRupiah($nilai - 100);
-        } else if ($nilai < 1000) {
-            $temp = penyebutRupiah((int)($nilai / 100)) . " Ratus" . penyebutRupiah($nilai % 100);
-        } else if ($nilai < 2000) {
-            $temp = " Seribu" . penyebutRupiah($nilai - 1000);
-        } else if ($nilai < 1000000) {
-            $temp = penyebutRupiah((int)($nilai / 1000)) . " Ribu" . penyebutRupiah(fmod($nilai, 1000));
-        } else if ($nilai < 1000000000) {
-            $temp = penyebutRupiah((int)($nilai / 1000000)) . " Juta" . penyebutRupiah(fmod($nilai, 1000000));
-        } else if ($nilai < 1000000000000) {
-            $temp = penyebutRupiah((int)($nilai / 1000000000)) . " Milyar" . penyebutRupiah(fmod($nilai, 1000000000));
-        }
-        return $temp;
-    }
-}
-if (!function_exists('terbilangRupiah')) {
-    function terbilangRupiah($nilai) {
-        if ($nilai < 0) {
-            return "Minus " . trim(penyebutRupiah($nilai)) . " Rupiah";
-        }
-        if ($nilai == 0) {
-            return "Nol Rupiah";
-        }
-        return trim(penyebutRupiah($nilai)) . " Rupiah";
-    }
-}
-
 $isVoid = ($bkm->status_cd === 'VOID');
 $hasRemaining = false;
 if (!$isVoid) {
@@ -152,8 +113,13 @@ if (!$isVoid) {
         </div>
 
         {{-- Terbilang Box --}}
+        @php
+            $totalKasMasuk = (float) $bkm->total_kas_masuk > 0 ? (float) $bkm->total_kas_masuk : (float) $bkm->total_bayar;
+            $hasArAdj = (float) $bkm->biaya_admin_bank > 0 || (float) $bkm->potongan_pelunasan > 0 || (float) ($bkm->pph_nominal ?? 0) > 0 || abs((float) $bkm->selisih_pembulatan) > 0.0001;
+        @endphp
+
         <div class="terbilang-box">
-            <strong>Terbilang:</strong> {{ terbilangRupiah((float) $bkm->total_bayar) }}
+            <strong>Terbilang:</strong> {{ \App\Services\Keuangan\KasBankService::terbilang($totalKasMasuk) }}
         </div>
 
         {{-- Rincian Alokasi Faktur Penjualan --}}
@@ -199,12 +165,67 @@ if (!$isVoid) {
                     @endforeach
                 </tbody>
                 <tfoot>
+                    @if ($hasArAdj)
+                        <tr style="border-top: 1px solid #cbd5e1; font-size: 0.825rem;">
+                            <td colspan="4" style="padding: 0.55rem 0.6rem; text-align: right; color: #475569;">
+                                Total Pelunasan Faktur:
+                            </td>
+                            <td style="padding: 0.55rem 0.6rem; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #0f172a;">
+                                Rp {{ number_format($bkm->total_bayar, 0, ',', '.') }}
+                            </td>
+                            <td colspan="2"></td>
+                        </tr>
+                        @if ((float) $bkm->biaya_admin_bank > 0)
+                            <tr style="font-size: 0.825rem;">
+                                <td colspan="4" style="padding: 0.4rem 0.6rem; text-align: right; color: #475569;">
+                                    Biaya Admin Bank (-):
+                                </td>
+                                <td style="padding: 0.4rem 0.6rem; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #b91c1c;">
+                                    -Rp {{ number_format($bkm->biaya_admin_bank, 0, ',', '.') }}
+                                </td>
+                                <td colspan="2"></td>
+                            </tr>
+                        @endif
+                        @if ((float) $bkm->potongan_pelunasan > 0)
+                            <tr style="font-size: 0.825rem;">
+                                <td colspan="4" style="padding: 0.4rem 0.6rem; text-align: right; color: #475569;">
+                                    Potongan Penjualan (-):
+                                </td>
+                                <td style="padding: 0.4rem 0.6rem; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #b91c1c;">
+                                    -Rp {{ number_format($bkm->potongan_pelunasan, 0, ',', '.') }}
+                                </td>
+                                <td colspan="2"></td>
+                            </tr>
+                        @endif
+                        @if ((float) ($bkm->pph_nominal ?? 0) > 0)
+                            <tr style="font-size: 0.825rem;">
+                                <td colspan="4" style="padding: 0.4rem 0.6rem; text-align: right; color: #475569;">
+                                    PPh 23/22 Dipotong Customer (-):
+                                </td>
+                                <td style="padding: 0.4rem 0.6rem; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #b91c1c;">
+                                    -Rp {{ number_format($bkm->pph_nominal, 0, ',', '.') }}
+                                </td>
+                                <td colspan="2"></td>
+                            </tr>
+                        @endif
+                        @if (abs((float) $bkm->selisih_pembulatan) > 0.0001)
+                            <tr style="font-size: 0.825rem;">
+                                <td colspan="4" style="padding: 0.4rem 0.6rem; text-align: right; color: #475569;">
+                                    Selisih Pembulatan:
+                                </td>
+                                <td style="padding: 0.4rem 0.6rem; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #0f172a;">
+                                    {{ (float) $bkm->selisih_pembulatan < 0 ? '-' : '' }}Rp {{ number_format(abs((float) $bkm->selisih_pembulatan), 0, ',', '.') }}
+                                </td>
+                                <td colspan="2"></td>
+                            </tr>
+                        @endif
+                    @endif
                     <tr style="border-top: 2px solid #0f172a; font-weight: 800; font-size: 0.875rem;">
                         <td colspan="4" style="padding: 0.85rem 0.6rem; text-align: right; text-transform: uppercase;">
                             Total Pembayaran Kas Diterima:
                         </td>
                         <td style="padding: 0.85rem 0.6rem; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #0f172a; font-size: 1.05rem;">
-                            Rp {{ number_format($bkm->total_bayar, 0, ',', '.') }}
+                            Rp {{ number_format($totalKasMasuk, 0, ',', '.') }}
                         </td>
                         <td colspan="2"></td>
                     </tr>
@@ -216,6 +237,18 @@ if (!$isVoid) {
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.8rem; color: #475569; margin-bottom: 1.5rem;">
                 <strong style="color: #0f172a;">Catatan Pembayaran:</strong>
                 <p style="margin: 2px 0 0 0; white-space: pre-line;">{{ $bkm->catatan }}</p>
+            </div>
+        @endif
+
+        @if ($bkm->lampiran_bukti)
+            <div class="no-print" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.8rem; color: #475569; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+                <div>
+                    <strong style="color: #0f172a;">Lampiran Bukti Transfer</strong>
+                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Dokumen bukti transfer yang diunggah saat pelunasan.</div>
+                </div>
+                <a href="{{ asset('storage/' . $bkm->lampiran_bukti) }}" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; padding: 0.45rem 0.9rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; color: #0f172a; font-weight: 700; text-decoration: none; white-space: nowrap;">
+                    Lihat Lampiran
+                </a>
             </div>
         @endif
 

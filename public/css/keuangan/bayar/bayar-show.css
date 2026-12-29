@@ -1,5 +1,135 @@
 /* CSS Lembar Cetak Bukti Kas/Bank Keluar (BKK) - ERP PT Mirasa */
 
+.bkk-show-wrapper {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding-bottom: 2.5rem;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.bkk-show-toolbar {
+    max-width: 820px;
+    margin: 0 auto 1.25rem auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.bkk-show-toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.bkk-show-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-back-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.5rem 0.95rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.btn-back-pill:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-print-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.55rem 1.15rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-print-dark:hover {
+    background: #1e293b;
+}
+
+.btn-void-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.5rem 0.95rem;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #dc2626;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-void-outline:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+
+.pill-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 0.725rem;
+    font-weight: 700;
+}
+
+.pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.pill-status-posted {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #dcfce7;
+}
+
+.pill-status-posted .pill-dot {
+    background: #10b981;
+}
+
+.pill-status-void {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fee2e2;
+}
+
+.pill-status-void .pill-dot {
+    background: #ef4444;
+}
+
+/* Sheet Wrapper */
 .bkk-sheet-wrapper {
     max-width: 820px;
     margin: 0 auto;
@@ -7,7 +137,7 @@
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     padding: 2.25rem;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
 }
 
 .bkk-header {
@@ -17,9 +147,10 @@
     padding-bottom: 1.25rem;
     border-bottom: 2px solid #0f172a;
     margin-bottom: 1.25rem;
+    gap: 1rem;
 }
 
-.company-title {
+.receipt-company-title {
     font-size: 1.25rem;
     font-weight: 900;
     color: #0f172a;
@@ -27,11 +158,11 @@
     margin: 0;
 }
 
-.company-sub {
+.receipt-company-sub {
     font-size: 0.775rem;
     color: #475569;
-    margin: 2px 0 0 0;
-    line-height: 1.4;
+    margin: 4px 0 0 0;
+    line-height: 1.45;
 }
 
 .voucher-title {
@@ -39,18 +170,24 @@
 }
 
 .voucher-title h2 {
-    font-size: 1.35rem;
+    font-size: 1.15rem;
     font-weight: 900;
-    color: #0284c7;
+    color: #0f172a;
     margin: 0;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
 }
 
 .voucher-no {
-    font-family: monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.95rem;
     font-weight: 800;
     color: #0f172a;
+    margin-top: 3px;
+}
+
+.voucher-date {
+    font-size: 0.775rem;
+    color: #64748b;
     margin-top: 3px;
 }
 
@@ -66,9 +203,19 @@
     font-size: 0.8125rem;
 }
 
+.meta-section-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+}
+
 .meta-row {
     display: flex;
     justify-content: space-between;
+    gap: 0.75rem;
     padding: 3px 0;
 }
 
@@ -80,25 +227,119 @@
 .meta-row span:last-child {
     color: #0f172a;
     font-weight: 700;
+    text-align: right;
 }
 
 .terbilang-box {
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
     padding: 0.75rem 1rem;
     font-style: italic;
-    color: #1e40af;
+    color: #0f172a;
     font-size: 0.825rem;
-    margin-top: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.bkk-detail-section-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.5rem;
+}
+
+.bkk-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    margin-bottom: 1.25rem;
+}
+
+.bkk-detail-table thead tr {
+    background: #f8fafc;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+}
+
+.bkk-detail-table th,
+.bkk-detail-table td {
+    padding: 0.7rem 0.65rem;
+}
+
+.bkk-detail-table tbody tr {
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.bkk-detail-table tfoot tr {
+    border-top: 2px solid #0f172a;
+    font-weight: 800;
+    font-size: 0.875rem;
+}
+
+.bkk-note-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.8rem;
+    color: #475569;
     margin-bottom: 1.5rem;
+}
+
+.bkk-jurnal-box {
+    margin-top: 1.5rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+}
+
+.bkk-jurnal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.bkk-jurnal-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.bkk-jurnal-badge {
+    font-size: 0.7rem;
+    color: #15803d;
+    font-weight: 700;
+}
+
+.bkk-jurnal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.775rem;
+}
+
+.bkk-jurnal-table tr {
+    border-bottom: 1px dashed #e2e8f0;
+}
+
+.bkk-jurnal-table td {
+    padding: 4px 0;
 }
 
 .signatures-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 1rem;
-    margin-top: 2rem;
+    margin-top: 2.25rem;
     text-align: center;
 }
 
@@ -106,7 +347,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    height: 120px;
+    height: 110px;
     border-bottom: 1.5px solid #0f172a;
     padding-bottom: 4px;
 }
@@ -120,7 +361,59 @@
 
 .sign-name {
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+/* Modal Void Styles */
+.modal-backdrop-custom {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.modal-dialog-custom {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    overflow: hidden;
+}
+
+.modal-header-custom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+}
+
+.modal-title-custom {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.modal-close-btn {
+    background: transparent;
+    border: none;
+    font-size: 1.25rem;
+    color: #94a3b8;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0;
+}
+
+.modal-close-btn:hover {
     color: #0f172a;
 }
 
@@ -132,6 +425,11 @@
 
     .main-navbar, .sidebar, .btn, .no-print {
         display: none !important;
+    }
+
+    .bkk-show-wrapper {
+        max-width: 100% !important;
+        padding: 0 !important;
     }
 
     .bkk-sheet-wrapper {

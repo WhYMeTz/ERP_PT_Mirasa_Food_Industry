@@ -2,7 +2,7 @@
 
 namespace App\Services\MasterData;
 
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKategoriPenerimaan;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;

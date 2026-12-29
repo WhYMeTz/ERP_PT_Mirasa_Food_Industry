@@ -4,7 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/keuangan/hutang/hutang-show.css') }}?v={{ file_exists(public_path('css/keuangan/hutang/hutang-show.css')) ? filemtime(public_path('css/keuangan/hutang/hutang-show.css')) : time() }}">
-    <link rel="stylesheet" href="{{ asset('css/keuangan/jurnal/modal-detail-jurnal.css') }}?v={{ file_exists(public_path('css/keuangan/jurnal/modal-detail-jurnal.css')) ? filemtime(public_path('css/keuangan/jurnal/modal-detail-jurnal.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/akuntansi/jurnal/modal-detail-jurnal.css') }}?v={{ file_exists(public_path('css/akuntansi/jurnal/modal-detail-jurnal.css')) ? filemtime(public_path('css/akuntansi/jurnal/modal-detail-jurnal.css')) : time() }}">
 @endpush
 
 @section('content')
@@ -933,7 +933,7 @@
 
 @include('keuangan.hutang.partials.modal-delete-hutang')
 @include('keuangan.hutang.partials.modal-edit-tempo')
-@include('keuangan.jurnal.partials.modal-detail-jurnal')
+@include('akuntansi.jurnal.partials.modal-detail-jurnal')
 
 @endsection
 

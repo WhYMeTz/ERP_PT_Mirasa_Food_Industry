@@ -4,16 +4,21 @@ namespace App\Services\Keuangan;
 
 use App\Models\Keuangan\DatBayarPiutangDtl;
 use App\Models\Keuangan\DatBayarPiutangHdr;
+use App\Models\Keuangan\DatKasMasukHdr;
 use App\Models\Keuangan\DatKasMutasi;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
 use App\Models\MasterData\MstCustomer;
 use App\Models\Penjualan\DatFakturHdr;
 use App\Models\User;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 
 class BayarPiutangService
 {
@@ -30,30 +35,34 @@ class BayarPiutangService
 
     /**
      * Generate Nomor Bukti Kas Masuk (BKM AR) dengan format BKM-YYYYMM-XXXX
+     * Sinkron antara BKM Pelunasan Piutang dan BKM Kas Masuk Operasional agar tidak bentrok.
      */
     public function generateBkmNo(?string $tglBayar = null): string
     {
-        $dateObj = $tglBayar ? \Carbon\Carbon::parse($tglBayar) : now();
+        $dateObj = $tglBayar ? Carbon::parse($tglBayar) : now();
         $prefix = 'BKM-' . $dateObj->format('Ym') . '-';
 
-        $lastRecord = DatBayarPiutangHdr::where('bkm_no', 'like', $prefix . '%')
+        $lastPiutang = DatBayarPiutangHdr::where('bkm_no', 'like', $prefix . '%')
             ->orderBy('bkm_no', 'desc')
-            ->first();
+            ->value('bkm_no');
 
-        if ($lastRecord) {
-            $lastNum = (int) substr($lastRecord->bkm_no, -4);
-            $nextNum = str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $nextNum = '0001';
-        }
+        $lastKasMasuk = DatKasMasukHdr::where('bkm_no', 'like', $prefix . '%')
+            ->orderBy('bkm_no', 'desc')
+            ->value('bkm_no');
+
+        $numPiutang = $lastPiutang ? (int) substr($lastPiutang, -4) : 0;
+        $numKasMasuk = $lastKasMasuk ? (int) substr($lastKasMasuk, -4) : 0;
+
+        $maxNum = max($numPiutang, $numKasMasuk);
+        $nextNum = str_pad($maxNum + 1, 4, '0', STR_PAD_LEFT);
 
         return $prefix . $nextNum;
     }
 
     /**
-     * Ambil daftar riwayat pelunasan piutang (paginated)
+     * Query builder riwayat pelunasan piutang
      */
-    public function getBayarPiutangListPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    protected function buildBayarPiutangQuery(array $filters = [])
     {
         $query = DatBayarPiutangHdr::with(['customer', 'kasBank', 'details.faktur'])
             ->where('deleted_st', false);
@@ -102,19 +111,212 @@ class BayarPiutangService
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
             $query->where(function ($q) use ($search) {
-                $q->where('bkm_no', 'like', "%{$search}%")
-                  ->orWhere('no_referensi_bank', 'like', "%{$search}%")
-                  ->orWhere('diterima_dari', 'like', "%{$search}%")
+                $q->where('bkm_no', 'ilike', "%{$search}%")
+                  ->orWhere('no_referensi_bank', 'ilike', "%{$search}%")
+                  ->orWhere('diterima_dari', 'ilike', "%{$search}%")
                   ->orWhereHas('customer', function ($sq) use ($search) {
-                      $sq->where('customer_nm', 'like', "%{$search}%")
-                         ->orWhere('customer_cd', 'like', "%{$search}%");
+                      $sq->where('customer_nm', 'ilike', "%{$search}%")
+                         ->orWhere('customer_cd', 'ilike', "%{$search}%");
                   });
             });
         }
 
         return $query->orderBy('tgl_bayar', 'desc')
-            ->orderBy('bayar_id', 'desc')
-            ->paginate($perPage);
+            ->orderBy('bayar_id', 'desc');
+    }
+
+    /**
+     * Ambil daftar riwayat pelunasan piutang (paginated)
+     */
+    public function getBayarPiutangListPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->buildBayarPiutangQuery($filters)->paginate($perPage);
+    }
+
+    /**
+     * Export daftar riwayat pelunasan piutang ke CSV (UTF-8 BOM untuk Excel)
+     */
+    public function exportBayarPiutangCsv(array $filters = []): StreamedResponse
+    {
+        $rows = $this->buildBayarPiutangQuery($filters)->get();
+        $filename = 'Riwayat_Pembayaran_Piutang_' . date('Ymd_His') . '.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'No',
+                'No. BKM',
+                'Tanggal Bayar',
+                'Kode Customer',
+                'Nama Customer',
+                'Diterima Dari',
+                'Kas / Bank',
+                'Metode Bayar',
+                'No. Referensi Bank',
+                'Faktur Dialokasikan',
+                'Total Kas Diterima',
+                'Biaya Admin Bank',
+                'Potongan Pelunasan',
+                'Selisih Pembulatan',
+                'Status',
+            ]);
+
+            foreach ($rows as $idx => $row) {
+                $isVoid = ($row->status_cd === 'VOID');
+                $hasRemaining = !$isVoid && $row->details->contains(fn ($d) => (float) $d->sisa_piutang_sesudah > 0.0001);
+                $statusLabel = $isVoid ? 'Dibatalkan (VOID)' : ($hasRemaining ? 'Cicilan / Sebagian' : 'Lunas Penuh');
+                $fakturNos = $row->details->pluck('faktur.faktur_no')->filter()->implode(', ');
+
+                fputcsv($handle, [
+                    $idx + 1,
+                    $row->bkm_no,
+                    $row->tgl_bayar ? $row->tgl_bayar->format('Y-m-d') : '-',
+                    $row->customer?->customer_cd ?? '-',
+                    $row->customer?->customer_nm ?? '-',
+                    $row->diterima_dari ?? '-',
+                    $row->kasBank?->nama_akun ?? '-',
+                    $row->metode_bayar ?? '-',
+                    $row->no_referensi_bank ?? '-',
+                    $fakturNos ?: '-',
+                    (float) $row->total_bayar,
+                    (float) ($row->biaya_admin_bank ?? 0),
+                    (float) ($row->potongan_pelunasan ?? 0),
+                    (float) ($row->selisih_pembulatan ?? 0),
+                    $statusLabel,
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Daftar Tagihan Piutang Terbuka (untuk Tab Tagihan Piutang Terbuka)
+     */
+    public function getOpenPiutangPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = DatFakturHdr::with(['customer'])
+            ->where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'BATAL', 'TAK_TERTAGIH'])
+            ->where('jurnal_status', 'POSTED')
+            ->where('sisa_piutang', '>', 0);
+
+        if (!empty($filters['open_customer_id'])) {
+            $query->where('customer_id', $filters['open_customer_id']);
+        }
+
+        if (!empty($filters['open_search'])) {
+            $search = trim($filters['open_search']);
+            $query->where(function ($q) use ($search) {
+                $q->where('faktur_no', 'ilike', "%{$search}%")
+                  ->orWhere('customer_po_no', 'ilike', "%{$search}%")
+                  ->orWhereHas('customer', function ($sq) use ($search) {
+                      $sq->where('customer_nm', 'ilike', "%{$search}%")
+                         ->orWhere('customer_cd', 'ilike', "%{$search}%");
+                  });
+            });
+        }
+
+        if (!empty($filters['open_tempo'])) {
+            $today = now()->toDateString();
+            $due7 = now()->addDays(7)->toDateString();
+
+            match ($filters['open_tempo']) {
+                'overdue' => $query->whereNotNull('tgl_jatuh_tempo')
+                    ->whereDate('tgl_jatuh_tempo', '<', $today),
+                'due_7' => $query->whereNotNull('tgl_jatuh_tempo')
+                    ->whereDate('tgl_jatuh_tempo', '>=', $today)
+                    ->whereDate('tgl_jatuh_tempo', '<=', $due7),
+                'upcoming' => $query->where(function ($q) use ($today) {
+                    $q->whereNull('tgl_jatuh_tempo')
+                      ->orWhereDate('tgl_jatuh_tempo', '>=', $today);
+                }),
+                default => null,
+            };
+        }
+
+        if (!empty($filters['open_status']) && in_array($filters['open_status'], ['BELUM_LUNAS', 'SEBAGIAN'], true)) {
+            $query->where('status_pembayaran', $filters['open_status']);
+        }
+
+        $sort = $filters['open_sort'] ?? 'due_asc';
+        match ($sort) {
+            'sisa_desc' => $query->orderBy('sisa_piutang', 'desc')
+                ->orderBy('tgl_jatuh_tempo', 'asc')
+                ->orderBy('faktur_id', 'asc'),
+            'newest' => $query->orderBy('faktur_tgl', 'desc')
+                ->orderBy('faktur_id', 'desc'),
+            default => $query->orderBy('tgl_jatuh_tempo', 'asc')
+                ->orderBy('faktur_tgl', 'asc')
+                ->orderBy('faktur_id', 'asc'),
+        };
+
+        return $query->paginate($perPage, ['*'], 'open_page');
+    }
+
+    /**
+     * Rekapitulasi Umur Piutang (AR Aging) dari piutang terbuka
+     */
+    public function getArAgingSummary(): array
+    {
+        $buckets = [
+            'belum_jatuh_tempo' => ['label' => 'Belum Jatuh Tempo', 'count' => 0, 'total' => 0.0],
+            'bucket_1_30'       => ['label' => '1–30 Hari', 'count' => 0, 'total' => 0.0],
+            'bucket_31_60'      => ['label' => '31–60 Hari', 'count' => 0, 'total' => 0.0],
+            'bucket_gt_60'      => ['label' => '> 60 Hari', 'count' => 0, 'total' => 0.0],
+        ];
+
+        $rows = DatFakturHdr::where('deleted_st', false)
+            ->where('active_st', true)
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'BATAL', 'TAK_TERTAGIH'])
+            ->where('jurnal_status', 'POSTED')
+            ->where('sisa_piutang', '>', 0)
+            ->get(['faktur_id', 'tgl_jatuh_tempo', 'sisa_piutang']);
+
+        $today = now()->startOfDay();
+        $totalAll = 0.0;
+        $countAll = 0;
+
+        foreach ($rows as $row) {
+            $sisa = (float) $row->sisa_piutang;
+            if ($sisa <= 0) {
+                continue;
+            }
+            $totalAll += $sisa;
+            $countAll++;
+
+            if (!$row->tgl_jatuh_tempo) {
+                $key = 'belum_jatuh_tempo';
+            } else {
+                $due = Carbon::parse($row->tgl_jatuh_tempo)->startOfDay();
+                if ($due->gte($today)) {
+                    $key = 'belum_jatuh_tempo';
+                } else {
+                    $days = $due->diffInDays($today);
+                    if ($days <= 30) {
+                        $key = 'bucket_1_30';
+                    } elseif ($days <= 60) {
+                        $key = 'bucket_31_60';
+                    } else {
+                        $key = 'bucket_gt_60';
+                    }
+                }
+            }
+
+            $buckets[$key]['count']++;
+            $buckets[$key]['total'] += $sisa;
+        }
+
+        return [
+            'total_all' => $totalAll,
+            'count_all' => $countAll,
+            'buckets'   => $buckets,
+        ];
     }
 
     /**
@@ -126,7 +328,8 @@ class BayarPiutangService
             ->where('customer_id', $customerId)
             ->where('deleted_st', false)
             ->where('active_st', true)
-            ->where('status_pembayaran', '!=', 'LUNAS')
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'BATAL', 'TAK_TERTAGIH'])
+            ->where('jurnal_status', 'POSTED')
             ->where('sisa_piutang', '>', 0)
             ->orderBy('tgl_jatuh_tempo', 'asc')
             ->orderBy('faktur_tgl', 'asc')
@@ -177,31 +380,55 @@ class BayarPiutangService
                 throw new Exception('Pilih minimal satu faktur penjualan dan tentukan nominal pembayaran.');
             }
 
+            $biayaAdmin = max(0, round((float) ($payload['biaya_admin_bank'] ?? 0), 2));
+            $potongan = max(0, round((float) ($payload['potongan_pelunasan'] ?? 0), 2));
+            $pembulatan = round((float) ($payload['selisih_pembulatan'] ?? 0), 2);
+            $totalKasMasuk = round($totalBayar - $biayaAdmin - $potongan + $pembulatan, 2);
+
+            if ($totalKasMasuk <= 0) {
+                throw new Exception('Total kas masuk riil setelah penyesuaian harus lebih besar dari Rp 0.');
+            }
+
             // 4. Generate Nomor BKM
             $bkmNo = $this->generateBkmNo($tglBayar);
 
             // 5. Buat Header BKM
             $bkm = DatBayarPiutangHdr::create([
-                'bkm_no'            => $bkmNo,
-                'tgl_bayar'         => $tglBayar,
-                'customer_id'       => $customerId,
-                'kas_bank_id'       => $kasBankId,
-                'metode_bayar'      => $metodeBayar,
-                'no_referensi_bank' => $noRefBank,
-                'total_bayar'       => $totalBayar,
-                'diterima_dari'     => $diterimaDari,
-                'catatan'           => $catatan,
-                'status_cd'         => 'POSTED',
-                'created_by'        => $userName,
-                'updated_by'        => $userName,
+                'bkm_no'             => $bkmNo,
+                'tgl_bayar'          => $tglBayar,
+                'customer_id'        => $customerId,
+                'kas_bank_id'        => $kasBankId,
+                'metode_bayar'       => $metodeBayar,
+                'no_referensi_bank'  => $noRefBank,
+                'total_bayar'        => $totalBayar,
+                'biaya_admin_bank'   => $biayaAdmin,
+                'potongan_pelunasan' => $potongan,
+                'pph_nominal'        => 0,
+                'selisih_pembulatan' => $pembulatan,
+                'total_kas_masuk'    => $totalKasMasuk,
+                'diterima_dari'      => $diterimaDari,
+                'catatan'            => $catatan,
+                'lampiran_bukti'     => $payload['lampiran_bukti'] ?? null,
+                'status_cd'          => 'POSTED',
+                'created_by'         => $userName,
+                'updated_by'         => $userName,
             ]);
 
             // 6. Proses Pemotongan Piutang Tiap Faktur & Buat Detail BKM
+            $fakturNos = [];
             foreach ($validAllocations as $alloc) {
-                $faktur = DatFakturHdr::lockForUpdate()->findOrFail($alloc['faktur_id']);
+                $faktur = DatFakturHdr::where('deleted_st', false)->lockForUpdate()->findOrFail($alloc['faktur_id']);
 
                 if ($faktur->customer_id != $customerId) {
                     throw new Exception("Faktur {$faktur->faktur_no} bukan milik customer {$customer->customer_nm}.");
+                }
+
+                if (in_array($faktur->status_pembayaran, ['LUNAS', 'BATAL', 'TAK_TERTAGIH'], true) || (float) $faktur->sisa_piutang <= 0) {
+                    throw new Exception("Faktur {$faktur->faktur_no} sudah berstatus {$faktur->status_pembayaran} dan tidak dapat dilunasi.");
+                }
+
+                if ($faktur->jurnal_status !== 'POSTED') {
+                    throw new Exception("Faktur {$faktur->faktur_no} masih berstatus {$faktur->jurnal_status} jurnal dan belum diverifikasi oleh tim Akuntansi.");
                 }
 
                 $nominal = $alloc['nominal_bayar'];
@@ -232,11 +459,13 @@ class BayarPiutangService
                     'status_pembayaran' => $newStatus,
                     'updated_by'        => $userName,
                 ]);
+
+                $fakturNos[] = $faktur->faktur_no;
             }
 
-            // 7. Tambah Saldo Berjalan Rekening Kas & Bank (+ totalBayar)
+            // 7. Tambah Saldo Berjalan Rekening Kas & Bank (+ totalKasMasuk)
             $saldoSebelum = (float) $kasBank->saldo_berjalan;
-            $saldoSesudah = $saldoSebelum + $totalBayar;
+            $saldoSesudah = $saldoSebelum + $totalKasMasuk;
 
             $kasBank->update([
                 'saldo_berjalan' => $saldoSesudah,
@@ -248,7 +477,7 @@ class BayarPiutangService
                 'kas_bank_id'     => $kasBank->kas_bank_id,
                 'tgl_mutasi'      => $tglBayar,
                 'tipe_mutasi'     => 'MASUK',
-                'nominal'         => $totalBayar,
+                'nominal'         => $totalKasMasuk,
                 'saldo_sebelum'   => $saldoSebelum,
                 'saldo_sesudah'   => $saldoSesudah,
                 'jenis_transaksi' => 'BAYAR_PIUTANG',
@@ -262,25 +491,69 @@ class BayarPiutangService
             // 9. Auto-jurnal Double-Entry
             $kodeKas = $kasBank->getCoaKodeAkun();
             $kodePiutang = $this->getCoaPiutangKode();
+            $fakturList = !empty($fakturNos) ? implode(', ', array_unique($fakturNos)) : '-';
 
-            $keteranganJurnal = "Penerimaan Piutang - {$customer->customer_nm} - {$bkm->bkm_no}";
+            $keteranganJurnal = $this->pengaturanJurnalService->renderTemplate(
+                'BAYAR_PIUTANG_TEMPLATE_KET',
+                '{bkm_no} - {customer} ({faktur})',
+                [
+                    'bkm_no'   => $bkm->bkm_no,
+                    'customer' => $customer->customer_nm,
+                    'faktur'   => $fakturList,
+                    'kas_bank' => $kasBank->nama_akun,
+                ]
+            );
 
             $jurnalEntries = [
                 [
                     'kode_akun'  => $kodeKas,      // (Debet) Kas/Bank bertambah
-                    'debet'      => $totalBayar,
+                    'debet'      => $totalKasMasuk,
                     'kredit'     => 0,
-                    'keterangan' => $keteranganJurnal,
-                ],
-                [
-                    'kode_akun'  => $kodePiutang,  // (Kredit) Piutang Usaha berkurang
-                    'debet'      => 0,
-                    'kredit'     => $totalBayar,
                     'keterangan' => $keteranganJurnal,
                 ],
             ];
 
-            $this->jurnalService->catatJurnal(
+            if ($biayaAdmin > 0) {
+                $kodeAdmin = $this->pengaturanJurnalService->getCoaKode('BAYAR_PIUTANG_BIAYA_ADMIN_BANK', '6109');
+                $jurnalEntries[] = [
+                    'kode_akun'  => $kodeAdmin,
+                    'debet'      => $biayaAdmin,
+                    'kredit'     => 0,
+                    'keterangan' => $keteranganJurnal,
+                ];
+            }
+
+            if ($potongan > 0) {
+                $kodeDiskon = $this->pengaturanJurnalService->getCoaKode(
+                    'BAYAR_PIUTANG_POTONGAN',
+                    $this->pengaturanJurnalService->getCoaKode('PENJUALAN_AKUN_DISKON', '4102')
+                );
+                $jurnalEntries[] = [
+                    'kode_akun'  => $kodeDiskon,
+                    'debet'      => $potongan,
+                    'kredit'     => 0,
+                    'keterangan' => $keteranganJurnal,
+                ];
+            }
+
+            if (abs($pembulatan) > 0.0001) {
+                $kodePembulatan = $this->pengaturanJurnalService->getCoaKode('BAYAR_PIUTANG_SELISIH_PEMBULATAN', '6110');
+                $jurnalEntries[] = [
+                    'kode_akun'  => $kodePembulatan,
+                    'debet'      => $pembulatan < 0 ? abs($pembulatan) : 0,
+                    'kredit'     => $pembulatan > 0 ? $pembulatan : 0,
+                    'keterangan' => $keteranganJurnal,
+                ];
+            }
+
+            $jurnalEntries[] = [
+                'kode_akun'  => $kodePiutang,  // (Kredit) Piutang Usaha berkurang
+                'debet'      => 0,
+                'kredit'     => $totalBayar,
+                'keterangan' => $keteranganJurnal,
+            ];
+
+            $jurnal = $this->jurnalService->catatJurnal(
                 tipeTransaksi: 'BAYAR_PIUTANG',
                 tglJurnal: $tglBayar,
                 refNo: $bkm->bkm_no,
@@ -289,6 +562,10 @@ class BayarPiutangService
                 entries: $jurnalEntries,
                 user: $user
             );
+
+            $bkm->update([
+                'jurnal_id' => $jurnal->jurnal_id,
+            ]);
 
             return $bkm;
         });
@@ -330,9 +607,10 @@ class BayarPiutangService
                 }
             }
 
-            // 2. Balikkan Saldo Rekening Kas & Bank (- totalBayar)
+            // 2. Balikkan Saldo Rekening Kas & Bank (- totalKasMasuk, fallback total_bayar untuk data lama)
+            $nominalKasBalik = (float) $bkm->total_kas_masuk > 0 ? (float) $bkm->total_kas_masuk : (float) $bkm->total_bayar;
             $saldoSebelum = (float) $kasBank->saldo_berjalan;
-            $saldoSesudah = $saldoSebelum - (float) $bkm->total_bayar;
+            $saldoSesudah = $saldoSebelum - $nominalKasBalik;
 
             $kasBank->update([
                 'saldo_berjalan' => $saldoSesudah,
@@ -344,7 +622,7 @@ class BayarPiutangService
                 'kas_bank_id'     => $kasBank->kas_bank_id,
                 'tgl_mutasi'      => now()->toDateString(),
                 'tipe_mutasi'     => 'KELUAR',
-                'nominal'         => (float) $bkm->total_bayar,
+                'nominal'         => $nominalKasBalik,
                 'saldo_sebelum'   => $saldoSebelum,
                 'saldo_sesudah'   => $saldoSesudah,
                 'jenis_transaksi' => 'MUTASI_KAS',
@@ -362,13 +640,16 @@ class BayarPiutangService
             }
 
             $bkm->update([
-                'status_cd'  => 'VOID',
-                'catatan'    => $catatanUpdate,
-                'updated_by' => $userName,
+                'status_cd'   => 'VOID',
+                'alasan_void' => !empty($alasan) ? $alasan : 'Dibatalkan oleh pengguna',
+                'void_by'     => $userName,
+                'void_dt'     => now(),
+                'catatan'     => $catatanUpdate,
+                'updated_by'  => $userName,
             ]);
 
             // 5. Batalkan Jurnal dan Balikkan Saldo COA
-            $this->jurnalService->batalkanJurnal($bkm->bkm_no, $user);
+            $this->jurnalService->batalkanJurnal($bkm->bkm_no, $user, 'BAYAR_PIUTANG', $bkm->jurnal_id);
 
             return $bkm;
         });
@@ -379,7 +660,10 @@ class BayarPiutangService
      */
     protected function getCoaPiutangKode(): string
     {
-        $configured = $this->pengaturanJurnalService->getCoaKode('PIUTANG_USAHA', '');
+        $configured = $this->pengaturanJurnalService->getCoaKode(
+            'BAYAR_PIUTANG_AKUN_PIUTANG',
+            $this->pengaturanJurnalService->getCoaKode('PIUTANG_USAHA', '')
+        );
         if (!empty($configured)) {
             return $configured;
         }

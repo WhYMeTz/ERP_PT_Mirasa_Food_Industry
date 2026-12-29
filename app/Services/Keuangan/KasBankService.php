@@ -5,16 +5,22 @@ namespace App\Services\Keuangan;
 use App\Models\Keuangan\DatBayarHutangHdr;
 use App\Models\Keuangan\DatBayarHutangDtl;
 use App\Models\Keuangan\DatHutangHdr;
-use App\Models\Keuangan\DatJurnalHdr;
+use App\Models\Akuntansi\DatJurnalHdr;
+use App\Models\Keuangan\DatKasKeluarHdr;
 use App\Models\Keuangan\DatKasMutasi;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Keuangan\DatPengajuanBayarHutang;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
 use App\Models\MasterData\MstSupplier;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Exception;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 
 class KasBankService
 {
@@ -181,12 +187,42 @@ class KasBankService
     }
 
     /**
-     * Dapatkan daftar bukti pembayaran (BKK) terpaginasi
+     * Dapatkan daftar tagihan hutang supplier yang belum lunas dan sudah POSTED
      */
-    public function getBayarListPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getUnpaidHutangBySupplier(int $supplierId, ?int $excludePengajuanId = null): Collection
+    {
+        $menungguMap = DatPengajuanBayarHutang::nominalMenunggu($excludePengajuanId);
+
+        $hutangs = DatHutangHdr::with('supplier')
+            ->where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
+            ->where('supplier_id', $supplierId)
+            ->whereIn('status_pembayaran', ['BELUM_LUNAS', 'SEBAGIAN'])
+            ->where('sisa_hutang', '>', 0)
+            ->orderBy('tgl_jatuh_tempo', 'asc')
+            ->orderBy('hutang_id', 'asc')
+            ->get();
+
+        $hutangs->each(function ($h) use ($menungguMap) {
+            $menunggu = (float) ($menungguMap[$h->hutang_id] ?? 0);
+            $h->setAttribute('menunggu_approval', $menunggu);
+            $h->setAttribute('sisa_tersedia', max(0, (float) $h->sisa_hutang - $menunggu));
+        });
+
+        return $hutangs;
+    }
+
+    /**
+     * Build query riwayat bukti pembayaran (BKK)
+     */
+    protected function buildBayarListQuery(array $filters = [])
     {
         $query = DatBayarHutangHdr::with(['supplier', 'kasBank', 'details.hutang'])
             ->where('deleted_st', false);
+
+        if (!empty($filters['supplier_id'])) {
+            $query->where('supplier_id', $filters['supplier_id']);
+        }
 
         if (!empty($filters['kas_bank_id'])) {
             $query->where('kas_bank_id', $filters['kas_bank_id']);
@@ -196,27 +232,227 @@ class KasBankService
             $query->where('metode_bayar', $filters['metode_bayar']);
         }
 
+        if (!empty($filters['status_cd'])) {
+            $query->where('status_cd', $filters['status_cd']);
+        }
+
         if (!empty($filters['search'])) {
             $search = trim($filters['search']);
             $query->where(function ($q) use ($search) {
-                $q->where('bayar_no', 'like', "%{$search}%")
-                  ->orWhere('no_referensi_bank', 'like', "%{$search}%")
-                  ->orWhere('penerima_nama', 'like', "%{$search}%")
-                  ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_nm', 'like', "%{$search}%"));
+                $q->where('bayar_no', 'ilike', "%{$search}%")
+                  ->orWhere('no_referensi_bank', 'ilike', "%{$search}%")
+                  ->orWhere('penerima_nama', 'ilike', "%{$search}%")
+                  ->orWhereHas('supplier', function ($sq) use ($search) {
+                      $sq->where('supplier_nm', 'ilike', "%{$search}%")
+                         ->orWhere('supplier_cd', 'ilike', "%{$search}%");
+                  });
             });
         }
 
         if (!empty($filters['tgl_mulai'])) {
-            $query->where('tgl_bayar', '>=', $filters['tgl_mulai']);
+            $query->whereDate('tgl_bayar', '>=', $filters['tgl_mulai']);
         }
         if (!empty($filters['tgl_selesai'])) {
-            $query->where('tgl_bayar', '<=', $filters['tgl_selesai']);
+            $query->whereDate('tgl_bayar', '<=', $filters['tgl_selesai']);
         }
 
         return $query->orderBy('tgl_bayar', 'desc')
-            ->orderBy('bayar_id', 'desc')
+            ->orderBy('bayar_id', 'desc');
+    }
+
+    /**
+     * Dapatkan daftar bukti pembayaran (BKK) terpaginasi
+     */
+    public function getBayarListPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->buildBayarListQuery($filters)
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    /**
+     * Export daftar riwayat pembayaran hutang (BKK) ke CSV (UTF-8 BOM untuk Excel)
+     */
+    public function exportBayarHutangCsv(array $filters = []): StreamedResponse
+    {
+        $rows = $this->buildBayarListQuery($filters)->get();
+        $filename = 'Riwayat_Pembayaran_Hutang_' . date('Ymd_His') . '.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'No',
+                'No. BKK',
+                'Tanggal Bayar',
+                'Kode Supplier',
+                'Nama Supplier',
+                'Penerima',
+                'Kas / Bank',
+                'Metode Bayar',
+                'No. Referensi Bank',
+                'Tagihan Dialokasikan',
+                'Total Bayar',
+                'Biaya Admin Bank',
+                'Potongan Pelunasan',
+                'Selisih Pembulatan',
+                'Total Kas Keluar',
+                'Status',
+            ]);
+
+            foreach ($rows as $idx => $row) {
+                $statusLabel = $row->status_cd === 'VOID' ? 'Dibatalkan (VOID)' : 'Aktif (POSTED)';
+                $hutangNos = $row->details->pluck('hutang.hutang_no')->filter()->implode(', ');
+
+                fputcsv($handle, [
+                    $idx + 1,
+                    $row->bayar_no,
+                    $row->tgl_bayar ? $row->tgl_bayar->format('Y-m-d') : '-',
+                    $row->supplier?->supplier_cd ?? '-',
+                    $row->supplier?->supplier_nm ?? '-',
+                    $row->penerima_nama ?? '-',
+                    $row->kasBank?->nama_akun ?? '-',
+                    $row->metode_bayar ?? '-',
+                    $row->no_referensi_bank ?? '-',
+                    $hutangNos ?: '-',
+                    (float) $row->total_bayar,
+                    (float) ($row->biaya_admin_bank ?? 0),
+                    (float) ($row->potongan_pelunasan ?? 0),
+                    (float) ($row->selisih_pembulatan ?? 0),
+                    (float) ($row->total_kas_keluar ?? $row->total_bayar),
+                    $statusLabel,
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Daftar Tagihan Hutang Terbuka (untuk Tab Tagihan Hutang Terbuka)
+     */
+    public function getOpenHutangPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = DatHutangHdr::with(['supplier'])
+            ->where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
+            ->where('sisa_hutang', '>', 0)
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'DIBATALKAN']);
+
+        if (!empty($filters['open_supplier_id'])) {
+            $query->where('supplier_id', $filters['open_supplier_id']);
+        }
+
+        if (!empty($filters['open_search'])) {
+            $search = trim($filters['open_search']);
+            $query->where(function ($q) use ($search) {
+                $q->where('hutang_no', 'ilike', "%{$search}%")
+                  ->orWhere('no_faktur_supplier', 'ilike', "%{$search}%")
+                  ->orWhere('po_no', 'ilike', "%{$search}%")
+                  ->orWhereHas('supplier', function ($sq) use ($search) {
+                      $sq->where('supplier_nm', 'ilike', "%{$search}%")
+                         ->orWhere('supplier_cd', 'ilike', "%{$search}%");
+                  });
+            });
+        }
+
+        if (!empty($filters['open_tempo'])) {
+            $today = now()->toDateString();
+            $due7 = now()->addDays(7)->toDateString();
+
+            match ($filters['open_tempo']) {
+                'overdue' => $query->whereNotNull('tgl_jatuh_tempo')
+                    ->whereDate('tgl_jatuh_tempo', '<', $today),
+                'due_7' => $query->whereNotNull('tgl_jatuh_tempo')
+                    ->whereDate('tgl_jatuh_tempo', '>=', $today)
+                    ->whereDate('tgl_jatuh_tempo', '<=', $due7),
+                'upcoming' => $query->where(function ($q) use ($today) {
+                    $q->whereNull('tgl_jatuh_tempo')
+                      ->orWhereDate('tgl_jatuh_tempo', '>=', $today);
+                }),
+                default => null,
+            };
+        }
+
+        if (!empty($filters['open_status']) && in_array($filters['open_status'], ['BELUM_LUNAS', 'SEBAGIAN'], true)) {
+            $query->where('status_pembayaran', $filters['open_status']);
+        }
+
+        $sort = $filters['open_sort'] ?? 'due_asc';
+        match ($sort) {
+            'sisa_desc' => $query->orderBy('sisa_hutang', 'desc')
+                ->orderBy('tgl_jatuh_tempo', 'asc')
+                ->orderBy('hutang_id', 'asc'),
+            'newest' => $query->orderBy('tgl_tagihan', 'desc')
+                ->orderBy('hutang_id', 'desc'),
+            default => $query->orderBy('tgl_jatuh_tempo', 'asc')
+                ->orderBy('tgl_tagihan', 'asc')
+                ->orderBy('hutang_id', 'asc'),
+        };
+
+        return $query->paginate($perPage, ['*'], 'open_page');
+    }
+
+    /**
+     * Rekapitulasi Umur Hutang (AP Aging) dari hutang terbuka
+     */
+    public function getApAgingSummary(): array
+    {
+        $buckets = [
+            'belum_jatuh_tempo' => ['label' => 'Belum Jatuh Tempo', 'count' => 0, 'total' => 0.0],
+            'bucket_1_30'       => ['label' => '1–30 Hari', 'count' => 0, 'total' => 0.0],
+            'bucket_31_60'      => ['label' => '31–60 Hari', 'count' => 0, 'total' => 0.0],
+            'bucket_gt_60'      => ['label' => '> 60 Hari', 'count' => 0, 'total' => 0.0],
+        ];
+
+        $rows = DatHutangHdr::where('deleted_st', false)
+            ->where('status_cd', 'POSTED')
+            ->where('sisa_hutang', '>', 0)
+            ->whereNotIn('status_pembayaran', ['LUNAS', 'DIBATALKAN'])
+            ->get(['hutang_id', 'tgl_jatuh_tempo', 'sisa_hutang']);
+
+        $today = now()->startOfDay();
+        $totalAll = 0.0;
+        $countAll = 0;
+
+        foreach ($rows as $row) {
+            $sisa = (float) $row->sisa_hutang;
+            if ($sisa <= 0) {
+                continue;
+            }
+            $totalAll += $sisa;
+            $countAll++;
+
+            if (!$row->tgl_jatuh_tempo) {
+                $key = 'belum_jatuh_tempo';
+            } else {
+                $due = Carbon::parse($row->tgl_jatuh_tempo)->startOfDay();
+                if ($due->gte($today)) {
+                    $key = 'belum_jatuh_tempo';
+                } else {
+                    $days = $due->diffInDays($today);
+                    if ($days <= 30) {
+                        $key = 'bucket_1_30';
+                    } elseif ($days <= 60) {
+                        $key = 'bucket_31_60';
+                    } else {
+                        $key = 'bucket_gt_60';
+                    }
+                }
+            }
+
+            $buckets[$key]['count']++;
+            $buckets[$key]['total'] += $sisa;
+        }
+
+        return [
+            'total_all' => $totalAll,
+            'count_all' => $countAll,
+            'buckets'   => $buckets,
+        ];
     }
 
     /**
@@ -265,20 +501,26 @@ class KasBankService
 
     /**
      * Generate Nomor Bukti Kas/Bank Keluar (BKK-YYYYMM-XXXX)
+     * Sinkron antara BKK Hutang dan BKK Operasional agar urut dan tidak duplikat.
      */
-    public function generateBayarNo(): string
+    public function generateBayarNo(?string $tglBayar = null): string
     {
-        $prefix = 'BKK-' . date('Ym') . '-';
-        $last = DatBayarHutangHdr::where('bayar_no', 'like', $prefix . '%')
-            ->orderBy('bayar_no', 'desc')
-            ->first();
+        $dt = $tglBayar ? Carbon::parse($tglBayar) : now();
+        $prefix = 'BKK-' . $dt->format('Ym') . '-';
 
-        if ($last) {
-            $lastNum = (int) substr($last->bayar_no, -4);
-            $nextNum = str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $nextNum = '0001';
-        }
+        $lastHutang = DatBayarHutangHdr::where('bayar_no', 'LIKE', "{$prefix}%")
+            ->orderBy('bayar_no', 'desc')
+            ->value('bayar_no');
+
+        $lastOperasional = DatKasKeluarHdr::where('bkk_no', 'LIKE', "{$prefix}%")
+            ->orderBy('bkk_no', 'desc')
+            ->value('bkk_no');
+
+        $numHutang = $lastHutang ? (int) substr($lastHutang, -4) : 0;
+        $numOps = $lastOperasional ? (int) substr($lastOperasional, -4) : 0;
+
+        $maxNum = max($numHutang, $numOps);
+        $nextNum = str_pad($maxNum + 1, 4, '0', STR_PAD_LEFT);
 
         return $prefix . $nextNum;
     }
@@ -289,7 +531,9 @@ class KasBankService
     public function bayarHutang(array $payload, User $user): DatBayarHutangHdr
     {
         return DB::transaction(function () use ($payload, $user) {
-            $kasBank = MstKasBank::where('deleted_st', false)->findOrFail($payload['kas_bank_id']);
+            $kasBank = MstKasBank::where('deleted_st', false)
+                ->lockForUpdate()
+                ->findOrFail($payload['kas_bank_id']);
 
             $allocations = $payload['allocations'] ?? [];
             if (empty($allocations)) {
@@ -309,16 +553,31 @@ class KasBankService
                 throw new Exception("Nominal pembayaran yang dialokasikan harus lebih besar dari Rp 0.");
             }
 
-            $bayarNo = $this->generateBayarNo();
+            $biayaAdmin = max(0, round((float) ($payload['biaya_admin_bank'] ?? 0), 2));
+            $potongan = max(0, round((float) ($payload['potongan_pelunasan'] ?? 0), 2));
+            $pembulatan = round((float) ($payload['selisih_pembulatan'] ?? 0), 2);
+            $totalKasKeluar = round($totalBayar + $biayaAdmin - $potongan + $pembulatan, 2);
+
+            if ($totalKasKeluar <= 0) {
+                throw new Exception("Total kas keluar riil setelah penyesuaian harus lebih besar dari Rp 0.");
+            }
+
+            // Validasi saldo cukup jika akun kas (sesuai aturan KasKeluarService)
+            $saldoSebelum = (float) $kasBank->saldo_berjalan;
+            if ($kasBank->tipe_akun === 'KAS' && $saldoSebelum < $totalKasKeluar) {
+                throw new Exception("Saldo pada akun '{$kasBank->nama_akun}' tidak mencukupi (Tersedia: Rp " . number_format($saldoSebelum, 0, ',', '.') . ", Dibutuhkan: Rp " . number_format($totalKasKeluar, 0, ',', '.') . ").");
+            }
+
             $tglBayar = $payload['tgl_bayar'] ?? now()->toDateString();
-            $supplierId = !empty($payload['supplier_id']) ? $payload['supplier_id'] : null;
+            $bayarNo = $this->generateBayarNo($tglBayar);
+            $supplierId = !empty($payload['supplier_id']) ? (int) $payload['supplier_id'] : null;
 
             // Jika supplier_id belum terpilih (misal opsi Semua Supplier), ambil dari invoice hutang pertama yang dibayar
             if (empty($supplierId) && !empty($allocations)) {
                 $firstHutangId = $allocations[0]['hutang_id'] ?? null;
                 if ($firstHutangId) {
                     $firstHutang = DatHutangHdr::find($firstHutangId);
-                    $supplierId = $firstHutang?->supplier_id;
+                    $supplierId = $firstHutang?->supplier_id ? (int) $firstHutang->supplier_id : null;
                 }
             }
 
@@ -330,15 +589,21 @@ class KasBankService
                 'kas_bank_id'       => $kasBank->kas_bank_id,
                 'metode_bayar'      => $payload['metode_bayar'] ?? 'TRANSFER',
                 'no_referensi_bank' => $payload['no_referensi_bank'] ?? null,
-                'total_bayar'       => $totalBayar,
-                'penerima_nama'     => $payload['penerima_nama'] ?? null,
-                'catatan'           => $payload['catatan'] ?? null,
-                'status_cd'         => 'POSTED',
+                'total_bayar'        => $totalBayar,
+                'biaya_admin_bank'   => $biayaAdmin,
+                'potongan_pelunasan' => $potongan,
+                'selisih_pembulatan' => $pembulatan,
+                'total_kas_keluar'   => $totalKasKeluar,
+                'penerima_nama'      => $payload['penerima_nama'] ?? null,
+                'catatan'            => $payload['catatan'] ?? null,
+                'lampiran_bukti'     => $payload['lampiran_bukti'] ?? null,
+                'status_cd'          => 'POSTED',
                 'created_by'        => $user->name ?? 'SYSTEM',
                 'updated_by'        => $user->name ?? 'SYSTEM',
             ]);
 
             // 2. Alokasikan ke masing-masing Invoice Hutang
+            $fakturNos = [];
             foreach ($allocations as $alloc) {
                 $nominal = (float)($alloc['nominal_bayar'] ?? 0);
                 if ($nominal <= 0) {
@@ -351,11 +616,23 @@ class KasBankService
                     throw new Exception("Faktur {$hutang->hutang_no} masih berstatus DRAFT dan belum diverifikasi oleh tim Akuntansi.");
                 }
 
+                if ($hutang->status_pembayaran === 'LUNAS' || (float) $hutang->sisa_hutang <= 0) {
+                    throw new Exception("Faktur {$hutang->hutang_no} sudah berstatus LUNAS.");
+                }
+
+                if (!empty($supplierId) && (int) $hutang->supplier_id !== $supplierId) {
+                    throw new Exception("Faktur {$hutang->hutang_no} bukan milik supplier yang dipilih.");
+                }
+
                 $sisaSebelum = (float) $hutang->sisa_hutang;
+                if ($nominal > ($sisaSebelum + 0.0001)) {
+                    throw new Exception("Nominal bayar (Rp " . number_format($nominal, 0, ',', '.') . ") melebihi sisa hutang faktur {$hutang->hutang_no} (Rp " . number_format($sisaSebelum, 0, ',', '.') . ").");
+                }
+
                 $sisaSesudah = max(0, $sisaSebelum - $nominal);
                 $totalDibayarBaru = (float) $hutang->total_dibayar + $nominal;
 
-                $newStatus = ($sisaSesudah <= 0) ? 'LUNAS' : 'SEBAGIAN';
+                $newStatus = ($sisaSesudah <= 0.0001) ? 'LUNAS' : 'SEBAGIAN';
 
                 DatBayarHutangDtl::create([
                     'bayar_id'            => $bkk->bayar_id,
@@ -374,11 +651,13 @@ class KasBankService
                     'status_pembayaran' => $newStatus,
                     'updated_by'        => $user->name ?? 'SYSTEM',
                 ]);
+
+                $fakturNos[] = $hutang->hutang_no;
             }
 
             // 3. Potong Saldo Berjalan Rekening Kas & Bank
             $saldoSebelum = (float) $kasBank->saldo_berjalan;
-            $saldoSesudah = $saldoSebelum - $totalBayar;
+            $saldoSesudah = $saldoSebelum - $totalKasKeluar;
 
             $kasBank->update([
                 'saldo_berjalan' => $saldoSesudah,
@@ -390,7 +669,7 @@ class KasBankService
                 'kas_bank_id'     => $kasBank->kas_bank_id,
                 'tgl_mutasi'      => $tglBayar,
                 'tipe_mutasi'     => 'KELUAR',
-                'nominal'         => $totalBayar,
+                'nominal'         => $totalKasKeluar,
                 'saldo_sebelum'   => $saldoSebelum,
                 'saldo_sesudah'   => $saldoSesudah,
                 'jenis_transaksi' => 'BAYAR_HUTANG',
@@ -402,12 +681,25 @@ class KasBankService
             ]);
 
             // 5. Catat Jurnal Double-Entry ke Jurnal Umum
-            $kodeHutang = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_HUTANG', '2100');
+            $kodeHutang = $this->pengaturanJurnalService->getCoaKode(
+                'BAYAR_HUTANG_AKUN_HUTANG',
+                $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_AKUN_HUTANG', '2100')
+            );
             $kodeKas = $kasBank->getCoaKodeAkun();
             $suppModel = $supplierId ? MstSupplier::find($supplierId) : null;
             $suppName = $suppModel?->supplier_nm ?? 'Supplier';
+            $fakturList = !empty($fakturNos) ? implode(', ', array_unique($fakturNos)) : '-';
 
-            $keteranganJurnal = "Pembayaran Hutang - {$suppName} - {$bkk->bayar_no}";
+            $keteranganJurnal = $this->pengaturanJurnalService->renderTemplate(
+                'BAYAR_HUTANG_TEMPLATE_KET',
+                '{bkk_no} - {supplier} ({faktur})',
+                [
+                    'bkk_no'   => $bkk->bayar_no,
+                    'supplier' => $suppName,
+                    'faktur'   => $fakturList,
+                    'kas_bank' => $kasBank->nama_akun,
+                ]
+            );
 
             $jurnalEntries = [
                 [
@@ -416,15 +708,46 @@ class KasBankService
                     'kredit'     => 0,
                     'keterangan' => $keteranganJurnal,
                 ],
-                [
-                    'kode_akun'  => $kodeKas, // (Kredit) Mengurangi Saldo Kas / Rekening Bank
-                    'debet'      => 0,
-                    'kredit'     => $totalBayar,
-                    'keterangan' => $keteranganJurnal,
-                ],
             ];
 
-            $this->jurnalService->catatJurnal(
+            if ($biayaAdmin > 0) {
+                $kodeAdmin = $this->pengaturanJurnalService->getCoaKode('BAYAR_HUTANG_BIAYA_ADMIN_BANK', '6109');
+                $jurnalEntries[] = [
+                    'kode_akun'  => $kodeAdmin,
+                    'debet'      => $biayaAdmin,
+                    'kredit'     => 0,
+                    'keterangan' => $keteranganJurnal,
+                ];
+            }
+
+            if ($potongan > 0) {
+                $kodePotongan = $this->pengaturanJurnalService->getCoaKode('PEMBELIAN_POTONGAN_PELUNASAN', '4200');
+                $jurnalEntries[] = [
+                    'kode_akun'  => $kodePotongan,
+                    'debet'      => 0,
+                    'kredit'     => $potongan,
+                    'keterangan' => $keteranganJurnal,
+                ];
+            }
+
+            if (abs($pembulatan) > 0.0001) {
+                $kodePembulatan = $this->pengaturanJurnalService->getCoaKode('BAYAR_HUTANG_SELISIH_PEMBULATAN', '6110');
+                $jurnalEntries[] = [
+                    'kode_akun'  => $kodePembulatan,
+                    'debet'      => $pembulatan > 0 ? $pembulatan : 0,
+                    'kredit'     => $pembulatan < 0 ? abs($pembulatan) : 0,
+                    'keterangan' => $keteranganJurnal,
+                ];
+            }
+
+            $jurnalEntries[] = [
+                'kode_akun'  => $kodeKas, // (Kredit) Mengurangi Saldo Kas / Rekening Bank
+                'debet'      => 0,
+                'kredit'     => $totalKasKeluar,
+                'keterangan' => $keteranganJurnal,
+            ];
+
+            $jurnal = $this->jurnalService->catatJurnal(
                 tipeTransaksi: 'BAYAR_HUTANG',
                 tglJurnal: $tglBayar,
                 refNo: $bkk->bayar_no,
@@ -434,6 +757,10 @@ class KasBankService
                 user: $user
             );
 
+            $bkk->update([
+                'jurnal_id' => $jurnal->jurnal_id,
+            ]);
+
             return $bkk;
         });
     }
@@ -441,13 +768,19 @@ class KasBankService
     /**
      * Batalkan / Void Transaksi Pembayaran BKK
      */
-    public function voidPembayaran(DatBayarHutangHdr $bkk, User $user): void
+    public function voidPembayaran(DatBayarHutangHdr $bkk, User $user, string $alasan = ''): void
     {
-        if ($bkk->status_cd === 'VOID') {
-            throw new Exception("Bukti bayar {$bkk->bayar_no} sudah dalam status VOID.");
-        }
+        DB::transaction(function () use ($bkk, $user, $alasan) {
+            $bkk = DatBayarHutangHdr::lockForUpdate()
+                ->with(['details'])
+                ->where('deleted_st', false)
+                ->findOrFail($bkk->bayar_id);
 
-        DB::transaction(function () use ($bkk, $user) {
+            if ($bkk->status_cd === 'VOID') {
+                throw new Exception("Bukti bayar {$bkk->bayar_no} sudah dalam status VOID.");
+            }
+
+            $userName = $user->name ?? 'SYSTEM';
             $kasBank = MstKasBank::lockForUpdate()->findOrFail($bkk->kas_bank_id);
 
             // 1. Kembalikan sisa hutang di masing-masing invoice
@@ -463,18 +796,19 @@ class KasBankService
                         'total_dibayar'     => $dibayarBaru,
                         'sisa_hutang'       => $sisaBaru,
                         'status_pembayaran' => $newStatus,
-                        'updated_by'        => $user->name ?? 'SYSTEM',
+                        'updated_by'        => $userName,
                     ]);
                 }
             }
 
-            // 2. Kembalikan Saldo Rekening Kas & Bank (+ totalBayar)
+            // 2. Kembalikan Saldo Rekening Kas & Bank (+ totalKasKeluar, fallback total_bayar untuk data lama)
+            $nominalKasKembali = (float) $bkk->total_kas_keluar > 0 ? (float) $bkk->total_kas_keluar : (float) $bkk->total_bayar;
             $saldoSebelum = (float) $kasBank->saldo_berjalan;
-            $saldoSesudah = $saldoSebelum + (float) $bkk->total_bayar;
+            $saldoSesudah = $saldoSebelum + $nominalKasKembali;
 
             $kasBank->update([
                 'saldo_berjalan' => $saldoSesudah,
-                'updated_by'     => $user->name ?? 'SYSTEM',
+                'updated_by'     => $userName,
             ]);
 
             // 3. Catat Mutasi Pengembalian Dana
@@ -482,25 +816,28 @@ class KasBankService
                 'kas_bank_id'     => $kasBank->kas_bank_id,
                 'tgl_mutasi'      => now()->toDateString(),
                 'tipe_mutasi'     => 'MASUK',
-                'nominal'         => (float) $bkk->total_bayar,
+                'nominal'         => $nominalKasKembali,
                 'saldo_sebelum'   => $saldoSebelum,
                 'saldo_sesudah'   => $saldoSesudah,
                 'jenis_transaksi' => 'MUTASI_KAS',
                 'ref_no'          => $bkk->bayar_no . '-VOID',
                 'ref_id'          => $bkk->bayar_id,
-                'keterangan'      => "Pembatalan / VOID pembayaran BKK #{$bkk->bayar_no}",
-                'created_by'      => $user->name ?? 'SYSTEM',
-                'updated_by'      => $user->name ?? 'SYSTEM',
+                'keterangan'      => "Pembatalan / VOID pembayaran BKK #{$bkk->bayar_no}" . (!empty($alasan) ? ". Alasan: {$alasan}" : ''),
+                'created_by'      => $userName,
+                'updated_by'      => $userName,
             ]);
 
             // 4. Update Status BKK
             $bkk->update([
-                'status_cd'  => 'VOID',
-                'updated_by' => $user->name ?? 'SYSTEM',
+                'status_cd'   => 'VOID',
+                'alasan_void' => !empty($alasan) ? $alasan : 'Dibatalkan oleh pengguna',
+                'void_by'     => $userName,
+                'void_dt'     => now(),
+                'updated_by'  => $userName,
             ]);
 
             // 5. Batalkan Jurnal Terkait BKK dan Balikkan Saldo COA
-            $this->jurnalService->batalkanJurnal($bkk->bayar_no, $user);
+            $this->jurnalService->batalkanJurnal($bkk->bayar_no, $user, 'BAYAR_HUTANG', $bkk->jurnal_id);
         });
     }
 

@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const customerSuggestionsList = document.getElementById('customerSuggestionsList');
     const btnClearCustomer = document.getElementById('btnClearCustomer');
     const badgeCustomer = document.getElementById('customerSelectedBadge');
-    const customerChips = document.querySelectorAll('.customer-chip');
 
     const selectKasBank = document.getElementById('selectKasBankId');
     const liveSaldoDisplay = document.getElementById('liveSaldoDisplay');
@@ -25,16 +24,27 @@ document.addEventListener('DOMContentLoaded', function () {
     const checkAllBox = document.getElementById('checkAllFaktur');
     const formEl = document.getElementById('formBayarPiutang');
 
-    // Dock Footer Elements
+    // Live KPI Header & Ringkasan Finansial Elements
+    const topLiveKasMasuk = document.getElementById('topLiveKasMasuk');
+    const topLiveFakturCount = document.getElementById('topLiveFakturCount');
     const sisaSaldoDisplay = document.getElementById('sisaSaldoDisplay');
-    const totalBayarDisplay = document.getElementById('dockTotalBayar');
-    const terbilangDisplay = document.getElementById('dockTerbilang');
-    const countSelectedDisplay = document.getElementById('dockCountSelected');
-    const sisaTagihanDisplay = document.getElementById('dockSisaTagihan');
+    const summaryFakturCount = document.getElementById('summaryFakturCount');
+    const summaryTotalFaktur = document.getElementById('summaryTotalFaktur');
+    const summaryBiayaAdmin = document.getElementById('summaryBiayaAdmin');
+    const summaryPotongan = document.getElementById('summaryPotongan');
+    const summaryPembulatan = document.getElementById('summaryPembulatan');
+    const summaryTotalKasMasuk = document.getElementById('summaryTotalKasMasuk');
+    const summaryTerbilang = document.getElementById('summaryTerbilang');
+    const summarySisaTagihan = document.getElementById('summarySisaTagihan');
+
+    const inputBiayaAdmin = document.getElementById('inputBiayaAdmin');
+    const inputPotongan = document.getElementById('inputPotongan');
+    const inputPembulatan = document.getElementById('inputPembulatan');
 
     const customerList = (window.appConfig && window.appConfig.customerList) ? window.appConfig.customerList : [];
     let currentKasSaldo = null;
     let currentGrandTotal = 0;
+    let currentTotalFaktur = 0;
     let totalSisaFakturLoaded = 0;
 
     // --------------------------------------------------------------------------
@@ -97,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
         customerDropdown.style.display = 'none';
     }
 
-    function selectCustomer(cust) {
+    function selectCustomer(cust, preselectedFakturId = null) {
         if (!cust) return;
 
         if (inputCustomer) {
@@ -122,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
             inputDiterimaDari.dataset.autoFilled = 'true';
         }
 
-        handleCustomerChange(cust.customer_id);
+        handleCustomerChange(cust.customer_id, preselectedFakturId);
     }
 
     if (inputCustomer) {
@@ -169,20 +179,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // --------------------------------------------------------------------------
-    // 3. CHIPS AKSES CEPAT CUSTOMER
-    // --------------------------------------------------------------------------
-    customerChips.forEach(chip => {
-        chip.addEventListener('click', function () {
-            const customerId = this.dataset.customerId;
-            const match = customerList.find(c => String(c.customer_id) === String(customerId));
-            if (match) {
-                selectCustomer(match);
-            }
-        });
-    });
-
-    // --------------------------------------------------------------------------
-    // 4. LIVE SALDO KAS / BANK & ESTIMASI REAL-TIME
+    // 3. LIVE SALDO KAS / BANK & ESTIMASI REAL-TIME
     // --------------------------------------------------------------------------
     function updateLiveSaldo() {
         if (!selectKasBank) return;
@@ -222,17 +219,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // --------------------------------------------------------------------------
-    // 5. FETCH & RENDER DAFTAR FAKTUR CUSTOMER
+    // 4. FETCH & RENDER DAFTAR FAKTUR CUSTOMER
     // --------------------------------------------------------------------------
     function handleCustomerChange(customerId, preselectedFakturId = null) {
-        // Highlight matching chip
-        customerChips.forEach(c => {
-            if (String(c.dataset.customerId) === String(customerId)) {
-                c.classList.add('active');
-            } else {
-                c.classList.remove('active');
-            }
-        });
 
         if (!customerId) {
             if (fakturTableBody) fakturTableBody.innerHTML = '';
@@ -465,48 +454,124 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        currentGrandTotal = total;
+        const biayaAdmin = Math.max(0, parseFloat(inputBiayaAdmin?.value || 0));
+        const potongan = Math.max(0, parseFloat(inputPotongan?.value || 0));
+        const pembulatan = parseFloat(inputPembulatan?.value || 0);
+        const totalKasMasuk = Math.round((total - biayaAdmin - potongan + pembulatan) * 100) / 100;
 
-        if (totalBayarDisplay) {
-            totalBayarDisplay.textContent = 'Rp ' + formatRupiah(total);
+        currentTotalFaktur = total;
+        currentGrandTotal = totalKasMasuk;
+
+        const formattedKasMasuk = (totalKasMasuk < 0 ? '-' : '') + 'Rp ' + formatRupiah(Math.abs(totalKasMasuk));
+        const isInvalidNet = total > 0 && totalKasMasuk <= 0;
+
+        if (topLiveKasMasuk) {
+            topLiveKasMasuk.textContent = formattedKasMasuk;
+            topLiveKasMasuk.style.color = isInvalidNet ? '#dc2626' : '';
         }
 
-        if (terbilangDisplay) {
-            terbilangDisplay.textContent = '# ' + terbilang(total) + ' #';
+        if (topLiveFakturCount) {
+            topLiveFakturCount.textContent = `${count} Faktur`;
         }
 
-        if (countSelectedDisplay) {
-            countSelectedDisplay.textContent = `${count} Faktur Terpilih`;
+        if (summaryFakturCount) {
+            summaryFakturCount.textContent = `${count} Faktur`;
         }
 
-        if (sisaTagihanDisplay) {
+        if (summaryTotalFaktur) {
+            summaryTotalFaktur.textContent = 'Rp ' + formatRupiah(total);
+        }
+
+        if (summaryBiayaAdmin) {
+            summaryBiayaAdmin.textContent = '- Rp ' + formatRupiah(biayaAdmin);
+        }
+
+        if (summaryPotongan) {
+            summaryPotongan.textContent = '- Rp ' + formatRupiah(potongan);
+        }
+
+        if (summaryPembulatan) {
+            const sign = pembulatan < 0 ? '-' : (pembulatan > 0 ? '+' : '');
+            summaryPembulatan.textContent = (sign ? sign + ' ' : '') + 'Rp ' + formatRupiah(Math.abs(pembulatan));
+        }
+
+        if (summaryTotalKasMasuk) {
+            summaryTotalKasMasuk.textContent = formattedKasMasuk;
+            summaryTotalKasMasuk.style.color = isInvalidNet ? '#dc2626' : '';
+        }
+
+        if (summaryTerbilang) {
+            summaryTerbilang.textContent = totalKasMasuk > 0 ? ('# ' + terbilang(totalKasMasuk) + ' #') : '# Nol Rupiah #';
+        }
+
+        if (summarySisaTagihan) {
             const remaining = Math.max(0, totalSisaFakturLoaded - total);
-            sisaTagihanDisplay.textContent = 'Sisa Tagihan Belum Terbayar: Rp ' + formatRupiah(remaining);
+            summarySisaTagihan.textContent = 'Rp ' + formatRupiah(remaining);
         }
 
         updateDockSaldoPreview();
     }
 
+    document.querySelectorAll('.adj-calc-input').forEach(el => {
+        el.addEventListener('input', recalcTotal);
+    });
+
+    function showClientError(message) {
+        const banner = document.getElementById('clientErrorBanner');
+        const textEl = document.getElementById('clientErrorText');
+        if (banner && textEl) {
+            textEl.textContent = message;
+            banner.style.display = 'block';
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    function hideClientError() {
+        const banner = document.getElementById('clientErrorBanner');
+        if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+
     // Form Submit Guard
     if (formEl) {
         formEl.addEventListener('submit', function (e) {
+            hideClientError();
+
             if (!customerSelect || !customerSelect.value) {
                 e.preventDefault();
-                alert('Silakan pilih pelanggan / customer terlebih dahulu.');
+                showClientError('Silakan pilih pelanggan / customer terlebih dahulu.');
                 if (inputCustomer) inputCustomer.focus();
                 return;
             }
 
             if (!selectKasBank || !selectKasBank.value) {
                 e.preventDefault();
-                alert('Silakan pilih akun kas / bank penerima.');
+                showClientError('Silakan pilih akun kas / bank penerima.');
                 selectKasBank.focus();
+                return;
+            }
+
+            if (currentTotalFaktur <= 0) {
+                e.preventDefault();
+                showClientError('Pilih minimal satu faktur penjualan dengan mengisi nominal pembayaran lebih dari Rp 0.');
                 return;
             }
 
             if (currentGrandTotal <= 0) {
                 e.preventDefault();
-                alert('Pilih minimal satu faktur penjualan dengan mengisi nominal pembayaran lebih dari Rp 0.');
+                showClientError('Total kas masuk riil setelah penyesuaian harus lebih besar dari Rp 0.');
+                return;
+            }
+
+            const btnSubmit = document.getElementById('btnSubmitBayar');
+            if (btnSubmit) {
+                if (btnSubmit.disabled) {
+                    e.preventDefault();
+                    return;
+                }
+                btnSubmit.disabled = true;
+                btnSubmit.textContent = 'Menyimpan...';
             }
         });
     }
@@ -515,7 +580,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (window.appConfig && window.appConfig.selectedCustomerId) {
         const found = customerList.find(c => String(c.customer_id) === String(window.appConfig.selectedCustomerId));
         if (found) {
-            selectCustomer(found);
+            selectCustomer(found, window.appConfig.preselectedFakturId);
         } else {
             handleCustomerChange(window.appConfig.selectedCustomerId, window.appConfig.preselectedFakturId);
         }

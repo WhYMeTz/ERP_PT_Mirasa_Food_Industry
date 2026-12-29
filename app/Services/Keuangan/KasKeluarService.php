@@ -6,7 +6,7 @@ use App\Models\Keuangan\DatBayarHutangHdr;
 use App\Models\Keuangan\DatKasKeluarDtl;
 use App\Models\Keuangan\DatKasKeluarHdr;
 use App\Models\Keuangan\DatKasMutasi;
-use App\Models\Keuangan\MstCoa;
+use App\Models\Akuntansi\MstCoa;
 use App\Models\Keuangan\MstKasBank;
 use App\Models\Keuangan\MstKategoriPengeluaran;
 use App\Models\MasterData\MstKaryawan;
@@ -15,6 +15,8 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use App\Services\Akuntansi\JurnalService;
+use App\Services\Akuntansi\PengaturanJurnalService;
 
 class KasKeluarService
 {

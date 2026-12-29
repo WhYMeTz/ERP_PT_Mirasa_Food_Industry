@@ -27,6 +27,18 @@
                     Apakah Anda yakin ingin membatalkan transaksi Bukti Kas Keluar <strong id="voidBayarNoText" style="color: #0369a1; font-family: monospace;">-</strong> sebesar <strong id="voidNominalText" style="color: #b91c1c;">-</strong>?
                 </p>
 
+                <div style="margin-bottom: 1rem;">
+                    <label for="inputAlasanVoidBayar" style="font-size: 0.775rem; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">
+                        Alasan Pembatalan (Opsional):
+                    </label>
+                    <input type="text"
+                           id="inputAlasanVoidBayar"
+                           name="alasan_void"
+                           class="form-control"
+                           placeholder="Contoh: Salah nominal transfer / revisi alokasi faktur"
+                           style="width: 100%; font-size: 0.8125rem; padding: 0.45rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
+                </div>
+
                 <div style="background: #fff7ed; border: 1.5px solid #fed7aa; border-radius: 8px; padding: 0.85rem; font-size: 0.775rem; color: #9a3412; line-height: 1.45;">
                     <strong>Dampak Pembatalan Operasional:</strong>
                     <ul style="margin: 4px 0 0 0; padding-left: 1.2rem;">

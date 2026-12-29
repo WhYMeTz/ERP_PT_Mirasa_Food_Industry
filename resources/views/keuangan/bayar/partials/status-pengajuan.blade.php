@@ -1,19 +1,53 @@
 {{-- Lokasi: resources/views/keuangan/bayar/partials/status-pengajuan.blade.php --}}
 @php
+    $pengajuanMenungguCount = (int) ($countMenunggu ?? \App\Models\Keuangan\DatPengajuanBayarHutang::where('status', 'MENUNGGU')->count());
+    $pengajuanMenungguTotal = (float) \App\Models\Keuangan\DatPengajuanBayarHutang::where('status', 'MENUNGGU')->sum('total_bayar');
+    $pengajuanDitolakCount  = (int) ($countDitolak ?? \App\Models\Keuangan\DatPengajuanBayarHutang::where('status', 'DITOLAK')->count());
     $pengajuanTerbaru = \App\Models\Keuangan\DatPengajuanBayarHutang::with('pengaju')
-        ->orderByDesc('pengajuan_id')->limit(5)->get();
+        ->whereIn('status', ['MENUNGGU', 'DITOLAK'])
+        ->orderByDesc('pengajuan_id')
+        ->limit(5)
+        ->get();
 @endphp
 
 @if ($pengajuanTerbaru->isNotEmpty())
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:.82rem">
-        <strong>Status Pengajuan Pembayaran</strong>
-        @foreach ($pengajuanTerbaru as $p)
-            <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #f1f5f9">
-                <span>{{ $p->created_at->format('d M H:i') }} &middot; {{ $p->pengaju?->name ?? '-' }} &middot; Rp {{ number_format($p->total_bayar, 0, ',', '.') }}</span>
-                <span style="font-weight:700;color:{{ $p->status === 'DISETUJUI' ? '#166534' : ($p->status === 'DITOLAK' ? '#b91c1c' : '#92400e') }}">
-                    {{ ['MENUNGGU' => 'Menunggu persetujuan', 'DISETUJUI' => 'Disetujui', 'DITOLAK' => 'Ditolak: ' . $p->alasan_tolak][$p->status] ?? $p->status }}
-                </span>
+    <details class="bkk-pengajuan-strip">
+        <summary class="bkk-pengajuan-summary">
+            <div class="bkk-pengajuan-summary-left">
+                <span class="bkk-pengajuan-title">Status Pengajuan Pembayaran</span>
+                @if ($pengajuanMenungguCount > 0)
+                    <span class="bkk-pengajuan-pill pill-pending">
+                        {{ $pengajuanMenungguCount }} menunggu approval (Rp {{ number_format($pengajuanMenungguTotal, 0, ',', '.') }})
+                    </span>
+                @endif
+                @if ($pengajuanDitolakCount > 0)
+                    <span class="bkk-pengajuan-pill pill-rejected">
+                        {{ $pengajuanDitolakCount }} ditolak
+                    </span>
+                @endif
             </div>
-        @endforeach
-    </div>
+            <div class="bkk-pengajuan-summary-right">
+                <a href="{{ route('keuangan.bayar.index', ['tab' => 'riwayat', 'status_cd' => 'MENUNGGU']) }}"
+                   class="bkk-pengajuan-link"
+                   onclick="event.stopPropagation();">
+                    Lihat di Riwayat
+                </a>
+                <span class="bkk-pengajuan-toggle-hint">Rincian ({{ $pengajuanTerbaru->count() }} terbaru)</span>
+            </div>
+        </summary>
+        <div class="bkk-pengajuan-list">
+            @foreach ($pengajuanTerbaru as $p)
+                <div class="bkk-pengajuan-row">
+                    <span>
+                        {{ $p->created_at->format('d M H:i') }} &middot;
+                        {{ $p->pengaju?->name ?? '-' }} &middot;
+                        <strong>Rp {{ number_format($p->total_bayar, 0, ',', '.') }}</strong>
+                    </span>
+                    <span class="bkk-pengajuan-status {{ $p->status === 'DITOLAK' ? 'is-rejected' : 'is-pending' }}">
+                        {{ $p->status === 'DITOLAK' ? ('Ditolak: ' . ($p->alasan_tolak ?: '-')) : 'Menunggu persetujuan' }}
+                    </span>
+                </div>
+            @endforeach
+        </div>
+    </details>
 @endif

@@ -40,6 +40,8 @@
         border-radius: 9999px;
         background: #18181b;
     }
+    .so-subtitle { font-size: 0.8125rem; color: #64748b; }
+    .so-toolbar-wrap { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
     .so-title-row {
         display: flex;
         align-items: center;
@@ -65,7 +67,8 @@
         background: #ffffff;
         border: 1px solid #e4e4e7;
     }
-    .so-exec-header .so-dp-trigger {
+    .so-exec-header .so-dp-trigger,
+    .so-toolbar-wrap .so-dp-trigger {
         height: 36px;
         border-radius: 10px;
         border-color: #e4e4e7;
@@ -375,67 +378,9 @@
     <div class="so-exec-header">
         <div class="so-exec-header-top">
             <div class="so-header-left">
-                <div class="so-kicker">
-                    <span class="so-kicker-dot"></span>
-                    <span>Pusat Persetujuan &bull; Otorisasi Pesanan Pelanggan</span>
-                </div>
-                <div class="so-title-row">
-                    <h1 class="so-title">Verifikasi PO Penjualan</h1>
-                    <span class="so-period-pill">{{ $periodText }}</span>
-                </div>
+                <h1 class="so-title">Verifikasi PO Penjualan</h1>
+                <div class="so-subtitle">Antrean &amp; verifikasi pesanan pelanggan sebelum pengiriman</div>
             </div>
-
-            <form id="soDateForm" method="GET" action="{{ route('gudang.po.approval_center.so') }}" style="margin: 0;">
-                <input type="hidden" name="status" value="{{ $status }}">
-                <input type="hidden" name="q" value="{{ $search }}">
-                <input type="hidden" name="per_page" value="{{ $perPage }}">
-                <input type="hidden" name="preset" id="soPresetInput" value="{{ $preset }}">
-                <input type="hidden" name="date_from" id="soDateFromInput" value="{{ $dateFrom }}">
-                <input type="hidden" name="date_to" id="soDateToInput" value="{{ $dateTo }}">
-
-                <div class="so-dp-wrap" id="soDpWrap">
-                    <button type="button" id="soDpTrigger" class="so-dp-trigger {{ $preset !== 'ALL' ? 'is-active' : '' }}" onclick="toggleSoDp(event)">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-                        <span>{{ $periodText }}</span>
-                    </button>
-
-                    <div id="soDpPopover" class="so-dp-popover" onclick="event.stopPropagation()">
-                        <div class="so-dp-body">
-                            <div class="so-dp-sidebar">
-                                <button type="button" class="so-dp-preset {{ $preset === 'ALL' ? 'active' : '' }}" onclick="applySoPreset('ALL')">Semua Tanggal</button>
-                                <button type="button" class="so-dp-preset {{ $preset === 'TODAY' ? 'active' : '' }}" onclick="applySoPreset('TODAY')">Hari Ini</button>
-                                <button type="button" class="so-dp-preset {{ $preset === '7D' ? 'active' : '' }}" onclick="applySoPreset('7D')">7 Hari Terakhir</button>
-                                <button type="button" class="so-dp-preset {{ $preset === '30D' ? 'active' : '' }}" onclick="applySoPreset('30D')">30 Hari Terakhir</button>
-                                <button type="button" class="so-dp-preset {{ $preset === 'MONTH' ? 'active' : '' }}" onclick="applySoPreset('MONTH')">Bulan Ini</button>
-                                <button type="button" class="so-dp-preset {{ $preset === 'LAST_MONTH' ? 'active' : '' }}" onclick="applySoPreset('LAST_MONTH')">Bulan Lalu</button>
-                            </div>
-                            <div class="so-dp-calendar">
-                                <div class="so-dp-cal-head">
-                                    <button type="button" class="so-dp-nav-btn" onclick="shiftSoCalNav(-1)" aria-label="Bulan sebelumnya">&lsaquo;</button>
-                                    <button type="button" id="soCalTitle" class="so-dp-cal-title">-</button>
-                                    <button type="button" class="so-dp-nav-btn" onclick="shiftSoCalNav(1)" aria-label="Bulan berikutnya">&rsaquo;</button>
-                                </div>
-                                <div class="so-dp-weekdays">
-                                    <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
-                                </div>
-                                <div id="soCalDays" class="so-dp-days"></div>
-                            </div>
-                        </div>
-                        <div class="so-dp-footer">
-                            <span id="soDpSummary" class="so-dp-summary">{{ $periodText }}</span>
-                            <div style="display: flex; align-items: center; gap: 0.45rem;">
-                                <button type="button" onclick="applySoPreset('ALL')" style="background: none; border: none; color: #64748b; font-size: 0.76rem; font-weight: 600; cursor: pointer; padding: 0.25rem 0.4rem;">Reset</button>
-                                <button type="button" onclick="commitSoDate()" style="padding: 0.36rem 0.85rem; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #ffffff; font-size: 0.76rem; font-weight: 700; cursor: pointer;">Terapkan</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </form>
         </div>
     </div>
 
@@ -505,6 +450,58 @@
                 <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Daftar PO Penjualan</div>
             </div>
 
+            <div class="so-toolbar-wrap">
+            <form id="soDateForm" method="GET" action="{{ route('gudang.po.approval_center.so') }}" style="margin: 0;">
+                <input type="hidden" name="status" value="{{ $status }}">
+                <input type="hidden" name="q" value="{{ $search }}">
+                <input type="hidden" name="per_page" value="{{ $perPage }}">
+                <input type="hidden" name="preset" id="soPresetInput" value="{{ $preset }}">
+                <input type="hidden" name="date_from" id="soDateFromInput" value="{{ $dateFrom }}">
+                <input type="hidden" name="date_to" id="soDateToInput" value="{{ $dateTo }}">
+
+                <div class="so-dp-wrap" id="soDpWrap">
+                    <button type="button" id="soDpTrigger" class="so-dp-trigger {{ $preset !== 'ALL' ? 'is-active' : '' }}" onclick="toggleSoDp(event)">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>{{ $periodText }}</span>
+                    </button>
+
+                    <div id="soDpPopover" class="so-dp-popover" onclick="event.stopPropagation()">
+                        <div class="so-dp-body">
+                            <div class="so-dp-sidebar">
+                                <button type="button" class="so-dp-preset {{ $preset === 'ALL' ? 'active' : '' }}" onclick="applySoPreset('ALL')">Semua Tanggal</button>
+                                <button type="button" class="so-dp-preset {{ $preset === 'TODAY' ? 'active' : '' }}" onclick="applySoPreset('TODAY')">Hari Ini</button>
+                                <button type="button" class="so-dp-preset {{ $preset === '7D' ? 'active' : '' }}" onclick="applySoPreset('7D')">7 Hari Terakhir</button>
+                                <button type="button" class="so-dp-preset {{ $preset === '30D' ? 'active' : '' }}" onclick="applySoPreset('30D')">30 Hari Terakhir</button>
+                                <button type="button" class="so-dp-preset {{ $preset === 'MONTH' ? 'active' : '' }}" onclick="applySoPreset('MONTH')">Bulan Ini</button>
+                                <button type="button" class="so-dp-preset {{ $preset === 'LAST_MONTH' ? 'active' : '' }}" onclick="applySoPreset('LAST_MONTH')">Bulan Lalu</button>
+                            </div>
+                            <div class="so-dp-calendar">
+                                <div class="so-dp-cal-head">
+                                    <button type="button" class="so-dp-nav-btn" onclick="shiftSoCalNav(-1)" aria-label="Bulan sebelumnya">&lsaquo;</button>
+                                    <button type="button" id="soCalTitle" class="so-dp-cal-title">-</button>
+                                    <button type="button" class="so-dp-nav-btn" onclick="shiftSoCalNav(1)" aria-label="Bulan berikutnya">&rsaquo;</button>
+                                </div>
+                                <div class="so-dp-weekdays">
+                                    <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                                </div>
+                                <div id="soCalDays" class="so-dp-days"></div>
+                            </div>
+                        </div>
+                        <div class="so-dp-footer">
+                            <span id="soDpSummary" class="so-dp-summary">{{ $periodText }}</span>
+                            <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                <button type="button" onclick="applySoPreset('ALL')" style="background: none; border: none; color: #64748b; font-size: 0.76rem; font-weight: 600; cursor: pointer; padding: 0.25rem 0.4rem;">Reset</button>
+                                <button type="button" onclick="commitSoDate()" style="padding: 0.36rem 0.85rem; border-radius: 6px; border: 1px solid #0f172a; background: #0f172a; color: #ffffff; font-size: 0.76rem; font-weight: 700; cursor: pointer;">Terapkan</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
             <form method="GET" action="{{ route('gudang.po.approval_center.so') }}" class="file-toolbar-right-actions" style="margin: 0;">
                 <input type="hidden" name="preset" value="{{ $preset }}">
                 <input type="hidden" name="date_from" value="{{ $dateFrom }}">
@@ -528,13 +525,17 @@
                     <option value="CANCELLED" {{ $status === 'CANCELLED' ? 'selected' : '' }}>Dibatalkan</option>
                 </select>
             </form>
+            </div>
         </div>
 
         <div class="file-table-container">
             <table class="macos-file-table">
                 <thead>
                     <tr>
-                        <th style="width: 31%;">Nomor PO &amp; Produk</th>
+                        <th style="width: 44px; text-align: center;">
+                            <input type="checkbox" class="macos-checkbox-head" id="soSelectAll" onclick="soToggleAll(this)">
+                        </th>
+                        <th style="width: 28%;">Nomor PO &amp; Produk</th>
                         <th style="width: 22%;">Pelanggan &amp; Tgl</th>
                         <th style="width: 16%;">Diajukan Oleh</th>
                         <th style="width: 14%;">Total Tagihan</th>
@@ -556,7 +557,12 @@
                             $customerNm = $so->customer?->customer_nm ?? 'Pelanggan Umum';
                             $needsReview = in_array($st, ['PENDING_APPROVAL', 'REVISION'], true);
                         @endphp
-                        <tr class="file-row {{ $st === 'PENDING_APPROVAL' ? 'pending-highlight' : '' }}">
+                        <tr class="file-row {{ $st === 'PENDING_APPROVAL' ? 'pending-highlight' : '' }}" data-status="{{ $st }}" data-so-no="{{ $so->so_no }}">
+                            {{-- Checkbox --}}
+                            <td style="text-align: center;">
+                                <input type="checkbox" class="macos-checkbox so-chk" value="{{ $so->so_id }}" onchange="soUpdateSelection()">
+                            </td>
+
                             {{-- Nomor SO & Produk --}}
                             <td>
                                 <div class="file-name-cell">
@@ -631,12 +637,23 @@
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                                         <span>{{ $needsReview ? 'Tinjau & Setujui' : 'Lihat Detail PO' }}</span>
                                     </a>
+                                    <a href="{{ route('gudang.po.approval_center.so_export_pdf', $so->so_id) }}" target="_blank" class="action-dropdown-item">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                        <span>Download PDF</span>
+                                    </a>
+                                    @if($st === 'PENDING_APPROVAL')
+                                        <div style="height: 1px; background: #f4f4f5; margin: 4px 0;"></div>
+                                        <button type="button" class="action-dropdown-item danger-item" onclick="soCancelOne('{{ $so->so_id }}', '{{ $so->so_no }}')">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            <span>Batalkan PO</span>
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; padding: 2rem 1rem; color: #64748b;">
+                            <td colspan="7" style="text-align: center; padding: 2rem 1rem; color: #64748b;">
                                 Belum ada dokumen PO Penjualan untuk filter yang dipilih.
                             </td>
                         </tr>
@@ -677,6 +694,132 @@
         </div>
     </div>
 </div>
+
+
+<style>
+    .ac-bulk { position:fixed; left:50%; bottom:1.5rem; transform:translate(-50%, 140%); display:flex; align-items:center; gap:.5rem; background:#18181b; color:#fff; border-radius:14px; padding:.55rem .65rem .55rem 1rem; box-shadow:0 12px 32px rgba(0,0,0,.28); z-index:900; transition:transform .2s ease; }
+    button.action-dropdown-item { width:100%; background:none; border:none; text-align:left; font-family:inherit; cursor:pointer; }
+    button.action-dropdown-item.danger-item { color:#dc2626; }
+    .ac-bulk.show { transform:translate(-50%, 0); }
+    .ac-bulk-count { font-size:.8125rem; font-weight:700; margin-right:.35rem; white-space:nowrap; }
+    .ac-bulk button { border:1px solid rgba(255,255,255,.18); background:transparent; color:#fff; border-radius:9px; padding:.45rem .85rem; font-size:.8125rem; font-weight:700; cursor:pointer; font-family:inherit; }
+    .ac-bulk button:hover:not(:disabled) { background:rgba(255,255,255,.12); }
+    .ac-bulk button:disabled { opacity:.4; cursor:not-allowed; }
+    .ac-bulk .ac-bulk-ok { background:#fff; color:#18181b; border-color:#fff; }
+    .ac-bulk .ac-bulk-ok:hover:not(:disabled) { background:#e4e4e7; }
+    .ac-bulk .ac-bulk-del { color:#fca5a5; }
+    .ac-bulk .ac-bulk-x { border:none; padding:.45rem .6rem; font-size:1rem; line-height:1; }
+</style>
+
+{{-- Bilah aksi untuk baris yang diceklis --}}
+<div class="ac-bulk" id="soBulkBar" role="toolbar" aria-label="Aksi untuk PO terpilih">
+    <span class="ac-bulk-count" id="soBulkCount">0 dipilih</span>
+    <button type="button" class="ac-bulk-ok" id="soBulkApprove" onclick="soBulkApprove()">Setujui Semua</button>
+    <button type="button" class="ac-bulk-del" id="soBulkCancel" onclick="soBulkCancel()">Batalkan PO</button>
+    <button type="button" class="ac-bulk-x" onclick="soClearSelection()" title="Batalkan pilihan" aria-label="Batalkan pilihan">&times;</button>
+</div>
+
+<script data-spa-run>
+    var SO_APPROVE_URL = @json(route('gudang.po.approval_center.so_approve', ['id' => '__ID__']));
+    var SO_REJECT_URL  = @json(route('gudang.po.approval_center.so_reject', ['id' => '__ID__']));
+    var SO_CSRF        = @json(csrf_token());
+
+    function soSelected() {
+        return Array.from(document.querySelectorAll('.so-chk:checked')).map(function (cb) {
+            var row = cb.closest('tr');
+            return { id: cb.value, status: row.dataset.status, no: row.dataset.soNo };
+        });
+    }
+    function soPending(list) {
+        return list.filter(function (x) { return x.status === 'PENDING_APPROVAL'; });
+    }
+
+    function soToggleAll(master) {
+        document.querySelectorAll('.so-chk').forEach(function (cb) { cb.checked = master.checked; });
+        soUpdateSelection();
+    }
+
+    function soUpdateSelection() {
+        var all = document.querySelectorAll('.so-chk');
+        all.forEach(function (cb) { cb.closest('tr').classList.toggle('selected', cb.checked); });
+        var sel = soSelected();
+        var pending = soPending(sel);
+        var bar = document.getElementById('soBulkBar');
+        if (!bar) return;
+        bar.classList.toggle('show', sel.length > 0);
+        document.getElementById('soBulkCount').textContent = sel.length + ' dipilih';
+
+        var ok = document.getElementById('soBulkApprove');
+        ok.textContent = 'Setujui Semua (' + pending.length + ')';
+        ok.disabled = pending.length === 0;
+        ok.title = pending.length === 0 ? 'Tidak ada PO berstatus menunggu verifikasi di pilihan ini' : '';
+
+        var cancel = document.getElementById('soBulkCancel');
+        cancel.textContent = 'Batalkan PO (' + pending.length + ')';
+        cancel.disabled = pending.length === 0;
+        cancel.title = pending.length === 0 ? 'Hanya PO berstatus menunggu verifikasi yang bisa dibatalkan' : '';
+
+        var master = document.getElementById('soSelectAll');
+        if (master) master.checked = all.length > 0 && Array.from(all).every(function (cb) { return cb.checked; });
+    }
+
+    function soClearSelection() {
+        document.querySelectorAll('.so-chk').forEach(function (cb) { cb.checked = false; });
+        soUpdateSelection();
+    }
+
+    async function soProses(list, url, extra, tombolId, teksProses) {
+        var btn = tombolId ? document.getElementById(tombolId) : null;
+        if (btn) btn.disabled = true;
+        var gagal = [];
+        for (var i = 0; i < list.length; i++) {
+            if (btn) btn.textContent = teksProses + ' ' + (i + 1) + '/' + list.length + '...';
+            try {
+                var body = new URLSearchParams(Object.assign({ _token: SO_CSRF }, extra));
+                var res = await fetch(url.replace('__ID__', list[i].id), {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': SO_CSRF, 'Accept': 'text/html' },
+                    body: body,
+                    credentials: 'same-origin'
+                });
+                if (!res.ok) gagal.push(list[i].no);
+            } catch (e) {
+                gagal.push(list[i].no);
+            }
+        }
+        if (gagal.length) {
+            alert((list.length - gagal.length) + ' PO berhasil diproses.\nGagal: ' + gagal.join(', '));
+        }
+        window.location.reload();
+    }
+
+    function soBulkApprove() {
+        var list = soPending(soSelected());
+        if (!list.length) return;
+        var nomor = list.map(function (x) { return '• ' + x.no; }).join('\n');
+        if (!confirm('Setujui ' + list.length + ' PO Penjualan berikut?\n\n' + nomor)) return;
+        soProses(list, SO_APPROVE_URL, {}, 'soBulkApprove', 'Memproses');
+    }
+
+    function soBulkCancel() { soCancelList(soPending(soSelected()), 'soBulkCancel'); }
+
+    // Batalkan satu PO dari menu ⋮ pada barisnya
+    function soCancelOne(id, no) {
+        var menu = document.querySelector('.action-dropdown-menu.show, .action-dropdown-menu.open, .action-dropdown-menu[style*="block"]');
+        if (menu) menu.style.display = 'none';
+        soCancelList([{ id: String(id), no: no }], null);
+    }
+
+    function soCancelList(list, tombolId) {
+        if (!list.length) return;
+        var nomor = list.map(function (x) { return '• ' + x.no; }).join('\n');
+        var alasan = prompt('Batalkan ' + list.length + ' PO Penjualan berikut?\n\n' + nomor + '\n\nTulis alasan pembatalan (wajib, berlaku untuk semua):');
+        if (alasan === null) return;
+        alasan = alasan.trim();
+        if (!alasan) { alert('Alasan pembatalan wajib diisi.'); return; }
+        soProses(list, SO_REJECT_URL, { approval_notes: alasan }, tombolId, 'Membatalkan');
+    }
+</script>
 
 <script>
 (function () {

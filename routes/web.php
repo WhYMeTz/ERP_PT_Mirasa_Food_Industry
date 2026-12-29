@@ -352,6 +352,9 @@ Route::middleware('auth')->group(function () {
         Route::post('po/approval-center/so/{id}/reject', [\App\Http\Controllers\Penjualan\ApprovalSoController::class, 'reject'])
             ->name('po.approval_center.so_reject')
             ->whereNumber('id');
+        Route::get('po/approval-center/so/{id}/export-pdf', [\App\Http\Controllers\Penjualan\SoPdfController::class, 'exportPdf'])
+            ->name('po.approval_center.so_export_pdf')
+            ->whereNumber('id');
         // Purchase Order (PO): Approval Center Khusus Eksekutif / Atasan
         Route::get('po/approval-center', [PoApprovalController::class, 'approvalCenter'])
             ->name('po.approval_center');
@@ -365,6 +368,14 @@ Route::middleware('auth')->group(function () {
         Route::post('po/approval-center/selisih-packaging/{packId}/tandai-ditinjau', [PoApprovalController::class, 'tandaiSelisihPackagingDitinjau'])
             ->name('po.approval_center.selisih_packaging_review')
             ->whereNumber('packId');
+        Route::get('po/approval-center/hutang', [\App\Http\Controllers\Gudang\ApprovalHutangController::class, 'index'])
+            ->name('po.approval_center.hutang');
+        Route::get('po/approval-center/hutang-bayar', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'index'])
+            ->name('po.approval_center.hutang_bayar');
+        Route::post('po/approval-center/hutang-bayar/{id}/setujui', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'setujui'])
+            ->name('po.approval_center.hutang_bayar.setujui');
+        Route::post('po/approval-center/hutang-bayar/{id}/tolak', [\App\Http\Controllers\Gudang\ApprovalBayarController::class, 'tolak'])
+            ->name('po.approval_center.hutang_bayar.tolak');
 
         // Purchase Order (PO): Create & Manage (Berdasarkan izin 'po_create')
         Route::post('po/{id}/cancel', [PoController::class, 'cancel'])

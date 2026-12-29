@@ -11,6 +11,11 @@
         .po-review-wrapper .mac-card-title { font-size: 0.76rem; }
         .po-review-wrapper .mac-kv-row { font-size: 0.8rem; }
         .po-review-wrapper .mac-table-title { font-size: 0.9rem; }
+
+        /* Modal revisi: tampil lewat class .so-open */
+        #modalRevisionSo { display: none !important; }
+        #modalRevisionSo.so-open { display: flex !important; position: fixed; inset: 0; z-index: 9999; align-items: center; justify-content: center; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+        #modalRevisionSo.so-open .modal-review-content { opacity: 1 !important; transform: none !important; }
     </style>
 @endpush
 
@@ -112,11 +117,6 @@
             </div>
         </div>
 
-        <div>
-            <button type="button" class="btn-mac-back" onclick="openSoDoc()" style="background:#18181b; color:#fff; border-color:#18181b;">
-                <span>Lihat Dokumen</span>
-            </button>
-        </div>
     </div>
 
     {{-- Feedback Alerts --}}
@@ -459,24 +459,136 @@
     </div>
 </div>
 
-<div id="modalRevisionSo" class="mac-modal-overlay" onclick="if (event.target === this) closeSoModal('modalRevisionSo')" style="display:none; position:fixed; inset:0; background:rgba(9,9,11,0.55); z-index:9999; align-items:center; justify-content:center; padding:1.25rem;">
-    <div style="background:#ffffff; border:1px solid #e4e4e7; border-radius:14px; width:100%; max-width:460px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.18);" role="dialog" aria-modal="true" aria-labelledby="modalRevisionSoTitle">
+<div id="modalRevisionSo" class="modal-review-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalRevisionSoTitle" onclick="if (event.target === this) closeSoModal('modalRevisionSo')">
+    <div class="modal-review-content modal-review-wide">
+        {{-- macOS Window Titlebar --}}
+        <div class="macos-doc-modal-header">
+            <div class="mac-traffic-lights" aria-label="Window Controls">
+                <button type="button" class="mac-traffic-dot red" onclick="closeSoModal('modalRevisionSo')" title="Tutup (Esc)"><span class="mac-traffic-icon">&times;</span></button>
+                <button type="button" class="mac-traffic-dot yellow" onclick="closeSoModal('modalRevisionSo')" title="Minimalkan"><span class="mac-traffic-icon">&minus;</span></button>
+                <button type="button" class="mac-traffic-dot green" title="Revisi"><span class="mac-traffic-icon">&plus;</span></button>
+            </div>
+
+            <div class="mac-window-title-center" id="modalRevisionSoTitle">
+                <svg class="mac-window-file-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                <span class="mac-window-filename">PO #{{ $so->so_no }} &mdash; Instruksi Revisi</span>
+                <span class="modal-status-chip" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">🔄 Perlu Revisi</span>
+            </div>
+
+            <div class="modal-header-actions">
+                <button type="button" class="btn-mac-seg" onclick="closeSoModal('modalRevisionSo')" title="Tutup (Esc)" style="font-size: 0.75rem; padding: 0.2rem 0.65rem; border-radius: 6px;">Esc</button>
+            </div>
+        </div>
+
         <form method="POST" action="{{ route('gudang.po.approval_center.so_revision', $so->so_id) }}">
             @csrf
-            <div style="padding:1rem 1.25rem; border-bottom:1px solid #e4e4e7; display:flex; align-items:center; justify-content:space-between;">
-                <strong id="modalRevisionSoTitle" style="font-size:0.95rem; color:#09090b;">Minta Revisi PO {{ $so->so_no }}</strong>
-                <button type="button" onclick="closeSoModal('modalRevisionSo')" aria-label="Tutup" style="background:none; border:none; font-size:1.2rem; color:#71717a; cursor:pointer;">&times;</button>
+            <div class="modal-review-scroll-body">
+
+                {{-- 1. RINGKASAN DATA PO YANG DITINJAU --}}
+                <div class="rev-summary-grid">
+                    <div class="rev-summary-item">
+                        <span class="rev-summary-label">Nomor Dokumen PO</span>
+                        <span class="rev-summary-val" style="color: #2563eb;">{{ $so->so_no }}</span>
+                    </div>
+                    <div class="rev-summary-item">
+                        <span class="rev-summary-label">Tanggal PO</span>
+                        <span class="rev-summary-val">{{ $tglSo }}</span>
+                    </div>
+                    <div class="rev-summary-item">
+                        <span class="rev-summary-label">Pelanggan</span>
+                        <span class="rev-summary-val">{{ $so->customer?->customer_nm ?? 'Pelanggan Umum' }}</span>
+                    </div>
+                    <div class="rev-summary-item">
+                        <span class="rev-summary-label">Estimasi Kirim</span>
+                        <span class="rev-summary-val">{{ $tglEta }}</span>
+                    </div>
+                    <div class="rev-summary-item">
+                        <span class="rev-summary-label">Pemohon / Pengaju</span>
+                        <span class="rev-summary-val">{{ $so->created_by ?: 'Admin Penjualan' }}</span>
+                    </div>
+                    <div class="rev-summary-item">
+                        <span class="rev-summary-label">Total Tagihan PO</span>
+                        <span class="rev-summary-val" style="color: #059669;">Rp {{ number_format((float) $so->total_tagihan, 0, ',', '.') }}</span>
+                    </div>
+                </div>
+
+                {{-- 2. TABEL RINCIAN PRODUK YANG DIPESAN --}}
+                <div class="rev-items-card">
+                    <div class="rev-items-header">
+                        <span>Rincian Barang Diajukan ({{ count($analyzedItems) }} Produk)</span>
+                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">Periksa data sebelum memberi arahan</span>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="rev-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 35px; text-align: center;">#</th>
+                                    <th>Nama Produk / Barang</th>
+                                    <th style="text-align: right;">Qty Pesan</th>
+                                    <th style="text-align: right;">Harga Satuan</th>
+                                    <th style="text-align: right;">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($analyzedItems as $index => $item)
+                                    <tr>
+                                        <td style="text-align: center; color: #64748b; font-weight: 700;">{{ $index + 1 }}</td>
+                                        <td>
+                                            <div style="font-weight: 700; color: #0f172a;">{{ $item['barang_nm'] }}</div>
+                                            <div style="font-size: 0.725rem; color: #64748b;">Kode: {{ $item['barang_cd'] }}</div>
+                                        </td>
+                                        <td style="text-align: right; font-weight: 700; white-space: nowrap;">
+                                            {{ number_format($item['pesan_qty'], fmod($item['pesan_qty'], 1) === 0.0 ? 0 : 2, ',', '.') }}
+                                            <span style="font-size: 0.75rem; color: #64748b; font-weight: 500;">{{ $item['satuan'] }}</span>
+                                        </td>
+                                        <td style="text-align: right; white-space: nowrap;">Rp {{ number_format($item['harga_satuan'], 0, ',', '.') }}</td>
+                                        <td style="text-align: right; font-weight: 800; color: #0f172a; white-space: nowrap;">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- 3. FORMULIR CATATAN / INSTRUKSI REVISI KE ADMIN PENJUALAN --}}
+                <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-left: 4px solid #2563eb; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 0.85rem;">
+                    <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
+                        <svg width="18" height="18" fill="none" stroke="#2563eb" viewBox="0 0 24 24" style="flex-shrink: 0; margin-top: 2px;" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <p style="margin: 0; font-size: 0.8125rem; color: #1e40af; line-height: 1.45;">
+                            Dokumen PO ini akan dikembalikan ke status <strong>PERLU REVISI</strong>. Tuliskan poin instruksi koreksi yang jelas agar admin penjualan mengetahui perbaikan yang harus dilakukan sebelum diajukan kembali.
+                        </p>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="revisionNotesInput" style="display: block; font-size: 0.8125rem; font-weight: 800; color: #0f172a; margin-bottom: 0.35rem;">
+                        Poin Koreksi &amp; Arahan Revisi untuk Admin Penjualan: <span style="color: #dc2626;">*</span>
+                    </label>
+
+                    <div class="rev-chip-group">
+                        <button type="button" class="rev-quick-chip" onclick="insertSoRevisionTemplate('Mohon sesuaikan kuantitas pesanan dengan ketersediaan stok gudang FG.')">+ Koreksi Kuantitas</button>
+                        <button type="button" class="rev-quick-chip" onclick="insertSoRevisionTemplate('Mohon cek kembali harga jual satuan dan diskon terhadap HPP acuan.')">+ Koreksi Harga</button>
+                        <button type="button" class="rev-quick-chip" onclick="insertSoRevisionTemplate('Sesuaikan jadwal estimasi pengiriman pesanan.')">+ Jadwal Pengiriman</button>
+                        <button type="button" class="rev-quick-chip" onclick="insertSoRevisionTemplate('Cek kembali syarat pembayaran (Term of Payment) dan PPN.')">+ Termin / Pajak</button>
+                    </div>
+
+                    <textarea name="approval_notes" id="revisionNotesInput" class="modal-textarea" required rows="4"
+                        placeholder="Tuliskan arahan revisi spesifik di sini, misalnya: kuantitas produk dikurangi karena stok terbatas, atau harga jual disesuaikan karena di bawah HPP..."></textarea>
+                </div>
             </div>
-            <div style="padding:1.1rem 1.25rem;">
-                <p style="font-size:0.82rem; color:#52525b; margin:0 0 0.8rem 0; line-height:1.5;">
-                    PO akan dikembalikan ke Admin Penjualan untuk diperbaiki sebelum diajukan ulang.
-                </p>
-                <label for="revisionNotesInput" style="display:block; font-size:0.78rem; font-weight:700; color:#27272a; margin-bottom:0.35rem;">Catatan Revisi <span style="color:#dc2626;">*</span></label>
-                <textarea id="revisionNotesInput" name="approval_notes" rows="3" required style="width:100%; box-sizing:border-box; border:1px solid #d4d4d8; border-radius:8px; padding:0.6rem 0.75rem; font-size:0.82rem; font-family:inherit;" placeholder="Tuliskan bagian yang perlu direvisi..."></textarea>
-            </div>
-            <div style="padding:0.85rem 1.25rem; border-top:1px solid #e4e4e7; background:#fafafa; display:flex; justify-content:flex-end; gap:0.5rem;">
-                <button type="button" onclick="closeSoModal('modalRevisionSo')" class="btn-mac-back">Batal</button>
-                <button type="submit" class="btn-mac-back" style="background:#18181b; color:#ffffff; border-color:#18181b;">Kirim Arahan Revisi</button>
+
+            <div class="modal-review-footer">
+                <button type="button" class="btn-executive btn-executive-secondary" onclick="closeSoModal('modalRevisionSo')">Batal</button>
+                <button type="submit" class="btn-executive btn-executive-revision" style="background: #2563eb; color: #ffffff; border-color: #1d4ed8;">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                    </svg>
+                    Kirim Instruksi Revisi ke Admin Penjualan
+                </button>
             </div>
         </form>
     </div>
@@ -510,12 +622,23 @@ function openSoModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
     el.style.display = 'flex';
+    el.classList.add('so-open');
     const ta = el.querySelector('textarea');
     if (ta) setTimeout(() => ta.focus(), 50);
 }
 function closeSoModal(id) {
     const el = document.getElementById(id);
-    if (el) el.style.display = 'none';
+    if (el) {
+        el.style.display = 'none';
+        el.classList.remove('so-open');
+    }
+}
+function insertSoRevisionTemplate(text) {
+    const ta = document.getElementById('revisionNotesInput');
+    if (!ta) return;
+    const isi = ta.value.trim();
+    ta.value = isi ? isi + '\n' + text : text;
+    ta.focus();
 }
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {

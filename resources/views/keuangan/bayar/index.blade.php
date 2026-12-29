@@ -7,6 +7,7 @@
 @endpush
 
 @section('content')
+@include('keuangan.bayar.partials.status-pengajuan')
 <div class="content-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
     <div>
         <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">

@@ -685,6 +685,11 @@ document.addEventListener('DOMContentLoaded', function () {
             kartonBalanceNotice.textContent = `Dus Puteran + Rusak (${totalAlokasi}) melebihi Total Dibongkar (${bongkar})!`;
             kartonBalanceNotice.style.color = '#dc2626';
             return false;
+        } else if (bongkar > 0 && totalAlokasi < bongkar) {
+            kartonBalanceNotice.style.display = 'inline-block';
+            kartonBalanceNotice.textContent = `Sisa ${bongkar - totalAlokasi} dus belum dialokasikan (${totalAlokasi}/${bongkar} pcs)`;
+            kartonBalanceNotice.style.color = '#d97706';
+            return false;
         } else if (bongkar > 0 && totalAlokasi === bongkar) {
             kartonBalanceNotice.style.display = 'inline-block';
             kartonBalanceNotice.textContent = `Alokasi dus seimbang (${totalAlokasi}/${bongkar} pcs)`;
@@ -692,7 +697,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return true;
         } else {
             kartonBalanceNotice.style.display = 'none';
-            return true;
+            return false;
         }
     };
 
@@ -717,9 +722,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    if (dusDibongkarInput) dusDibongkarInput.addEventListener('input', checkCartonBalance);
-    if (dusPuteranInput) dusPuteranInput.addEventListener('input', checkCartonBalance);
-    if (dusRusakInput) dusRusakInput.addEventListener('input', checkCartonBalance);
+    if (dusDibongkarInput) dusDibongkarInput.addEventListener('input', () => { clearFieldError(dusDibongkarInput); clearFieldError(dusPuteranInput); clearFieldError(dusRusakInput); checkCartonBalance(); });
+    if (dusPuteranInput) dusPuteranInput.addEventListener('input', () => { clearFieldError(dusPuteranInput); clearFieldError(dusRusakInput); checkCartonBalance(); });
+    if (dusRusakInput) dusRusakInput.addEventListener('input', () => { clearFieldError(dusPuteranInput); clearFieldError(dusRusakInput); checkCartonBalance(); });
 
     window.applyQuickAlasanRework = function (btn) {
         if (!alasanQcInput || !btn) return;
@@ -746,6 +751,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 reworkQtyInput,
                 targetBarangSelect,
                 qtyKw2Input,
+                dusDibongkarInput,
                 dusPuteranInput,
                 dusRusakInput,
                 alasanQcInput,
@@ -798,13 +804,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 );
             }
 
-            if (currentBatch && currentBatch.is_fg && !checkCartonBalance()) {
-                addFieldError(
-                    errors,
-                    firstErrorRef,
-                    dusPuteranInput,
-                    'Jumlah Dus Puteran + Dus Rusak melebihi Total Dus Dibongkar.'
-                );
+            if (currentBatch && currentBatch.is_fg) {
+                const bongkar = parseInt(dusDibongkarInput?.value || 0, 10) || 0;
+                const puteran = parseInt(dusPuteranInput?.value || 0, 10) || 0;
+                const rusak = parseInt(dusRusakInput?.value || 0, 10) || 0;
+                const totalAlokasi = puteran + rusak;
+                checkCartonBalance();
+
+                if (bongkar <= 0) {
+                    addFieldError(
+                        errors,
+                        firstErrorRef,
+                        dusDibongkarInput,
+                        'Total Dus Dibongkar wajib diisi lebih dari 0 untuk barang jadi (FG).'
+                    );
+                } else if (totalAlokasi !== bongkar) {
+                    const msg = totalAlokasi > bongkar
+                        ? `Jumlah Dus Puteran + Dus Rusak (${totalAlokasi} pcs) melebihi Total Dus Dibongkar (${bongkar} pcs).`
+                        : `Alokasi Pemulihan Karton wajib diisi lengkap (${totalAlokasi}/${bongkar} pcs): Dus Layak Puteran + Dus Rusak harus sama dengan Total Dus Dibongkar.`;
+                    addFieldError(errors, firstErrorRef, dusPuteranInput, msg);
+                }
             }
 
             if (!(alasanQcInput?.value || '').trim()) {
@@ -838,6 +857,34 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
         });
     }
+
+    // Bersihkan angka 0 otomatis saat fokus & cegah leading zero (misal "02" -> "2")
+    const zeroAutoClearInputs = [qtyLengketInput, qtyRemahanInput, dusDibongkarInput, dusPuteranInput, dusRusakInput];
+    zeroAutoClearInputs.forEach((inp) => {
+        if (!inp) return;
+        inp.addEventListener('focus', function () {
+            if (this.value === '0' || this.value === '0.00' || this.value === '0,00') {
+                this.value = '';
+            } else if (this.value) {
+                this.select();
+            }
+        });
+        inp.addEventListener('input', function () {
+            if (/^0+\d/.test(this.value)) {
+                this.value = this.value.replace(/^0+(?=\d)/, '');
+            }
+        });
+        inp.addEventListener('blur', function () {
+            if (this.value.trim() === '') {
+                this.value = '0';
+                if (inp === qtyLengketInput || inp === qtyRemahanInput) {
+                    calculateAllocation();
+                } else {
+                    checkCartonBalance();
+                }
+            }
+        });
+    });
 
     if (gudangSelect && gudangSelect.value) {
         loadBatchesForWarehouse();

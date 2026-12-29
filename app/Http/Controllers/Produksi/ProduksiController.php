@@ -927,7 +927,7 @@ class ProduksiController extends Controller
             ->where('sisa_qty', '>', 0)
             ->where('deleted_st', false)
             ->whereHas('barang', function ($b) {
-                $b->whereIn('jenis_barang_id', [2, 4])
+                $b->whereHas('jenisBarang', fn ($jb) => $jb->whereIn('jenis_barang_cd', ['WIP', 'FG']))
                   ->orWhere('barang_cd', 'LIKE', 'WIP%')
                   ->orWhere('barang_cd', 'LIKE', 'FG%');
             });
@@ -1101,6 +1101,7 @@ class ProduksiController extends Controller
                     '_sort_key'             => ($isRetur ? '1' : '0') . "|{$sortDate}|{$returIdSort}|{$stokIdSort}",
                 ];
             })
+            ->filter(fn ($b) => !empty($b['is_retur']))
             ->sortByDesc('_sort_key')
             ->map(function ($b) {
                 unset($b['_sort_key']);
@@ -1148,6 +1149,17 @@ class ProduksiController extends Controller
             'qty_kw2.min'               => 'Kuantitas hasil layak olah minimal 0,01 Kg.',
             'alasan_qc.required'        => 'Alasan penyortiran & QC wajib diisi.',
         ]);
+
+        $dusDibongkar = (int) ($validated['dus_dibongkar'] ?? 0);
+        $dusPuteran = (int) ($validated['dus_puteran'] ?? 0);
+        $dusRusak = (int) ($validated['dus_rusak'] ?? 0);
+        if ($dusDibongkar > 0 && ($dusPuteran + $dusRusak) !== $dusDibongkar) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors([
+                    'dus_puteran' => "Total Dus Layak Puteran + Dus Rusak (" . ($dusPuteran + $dusRusak) . " pcs) wajib sama dengan Total Dus Dibongkar ({$dusDibongkar} pcs).",
+                ]);
+        }
 
         try {
             $produksi = $this->produksiService->storeRework($validated);
@@ -1585,7 +1597,11 @@ class ProduksiController extends Controller
         ];
         $monthName = $monthsList[$month] ?? 'Januari';
 
-        $pdf = Pdf::loadView('produksi.pdf.rekap-hpp', compact('report', 'year', 'month', 'monthName'))
+        $pabrikLabel = $pabrik === 'ALL' ? 'Semua Pabrik' : (string) $pabrik;
+        $liniLabel = $lini === 'ALL' ? 'Semua Lini' : (string) $lini;
+        $shiftLabel = in_array($shift, ['A', 'B'], true) ? $shift : null;
+
+        $pdf = Pdf::loadView('produksi.pdf.rekap-hpp', compact('report', 'year', 'month', 'monthName', 'pabrikLabel', 'liniLabel', 'shiftLabel'))
             ->setPaper('a4', 'landscape');
 
         return $pdf->stream("Rekap_HPP_{$monthName}_{$year}.pdf");

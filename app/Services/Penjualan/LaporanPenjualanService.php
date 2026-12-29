@@ -333,60 +333,88 @@ class LaporanPenjualanService
             });
         }
 
+        // Ambil daftar so_id yang masuk cakupan filter agar lookup batch pengeluaran 100% sesuai transaksi periode ini
+        $soIds = (clone $query)->distinct()->pluck('hdr.so_id')->filter()->map(fn ($id) => (int) $id)->values()->all();
+
         $results = $query->select(
             'brg.barang_id',
             'brg.barang_cd',
             'brg.barang_nm',
             'brg.harga_beli_standar',
             DB::raw("COALESCE(stn.satuan_nm, stn.satuan_cd, 'Unit') as satuan_nm"),
+            DB::raw("COALESCE(jns.jenis_barang_cd, '') as jenis_barang_cd"),
             DB::raw("COALESCE(jns.jenis_barang_nm, 'Barang Jadi') as jenis_barang_nm"),
             DB::raw("SUM(dtl.pesan_qty) as total_qty"),
             DB::raw("AVG(dtl.harga_satuan) as avg_harga"),
             DB::raw("SUM(dtl.subtotal_tagihan) as total_omzet"),
             DB::raw("COUNT(DISTINCT hdr.so_id) as frekuensi_pesanan")
         )
-        ->groupBy('brg.barang_id', 'brg.barang_cd', 'brg.barang_nm', 'brg.harga_beli_standar', 'stn.satuan_nm', 'stn.satuan_cd', 'jns.jenis_barang_nm')
+        ->groupBy('brg.barang_id', 'brg.barang_cd', 'brg.barang_nm', 'brg.harga_beli_standar', 'stn.satuan_nm', 'stn.satuan_cd', 'jns.jenis_barang_cd', 'jns.jenis_barang_nm')
         ->orderByDesc('total_omzet')
         ->get();
 
-        $barangIds = $results->pluck('barang_id')->filter()->unique()->values()->all();
+        $barangIds = $results->pluck('barang_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
 
-        // Lookup HPP secara batch (tanpa N+1)
-        $hppPackagingMap = [];
-        $hppBatchMap = [];
-        if (!empty($barangIds)) {
-            $packRows = DB::table('dat_packaging_hdr')
-                ->select('barang_jadi_id', 'hpp_per_karton')
-                ->whereIn('barang_jadi_id', $barangIds)
-                ->where('deleted_st', false)
-                ->where('status_cd', 'POSTED')
-                ->where('is_hpp_final', true)
-                ->where('hpp_per_karton', '>', 0)
-                ->orderByDesc('pack_tgl')
-                ->orderByDesc('pack_id')
+        // Lookup HPP aktual berbasis batch yang benar-benar keluar/terjual pada transaksi periode ini (tanpa N+1 & tanpa fallback HPP lama lintas batch)
+        $issuedByBarang = collect();
+        $packFinalMap = [];
+        $stokBatchMap = [];
+        $stokBatchFallbackMap = [];
+
+        if (!empty($barangIds) && !empty($soIds)) {
+            $issuedRows = DB::table('dat_pengeluaran_dtl as pdtl')
+                ->join('dat_pengeluaran_hdr as phdr', 'phdr.pengeluaran_id', '=', 'pdtl.pengeluaran_id')
+                ->whereIn('phdr.so_id', $soIds)
+                ->whereIn('pdtl.barang_id', $barangIds)
+                ->where('phdr.deleted_st', false)
+                ->where('phdr.status_cd', '!=', 'BATAL')
+                ->whereNotNull('pdtl.batch_no')
+                ->where('pdtl.batch_no', '!=', '')
+                ->where('pdtl.kirim_qty', '>', 0)
+                ->select('pdtl.barang_id', 'phdr.gudang_id', 'pdtl.batch_no', 'pdtl.kirim_qty')
                 ->get();
 
-            foreach ($packRows as $pr) {
-                $bId = (int) $pr->barang_jadi_id;
-                if (!isset($hppPackagingMap[$bId])) {
-                    $hppPackagingMap[$bId] = (float) $pr->hpp_per_karton;
-                }
-            }
+            $issuedByBarang = $issuedRows->groupBy('barang_id');
+            $issuedBatchNos = $issuedRows->pluck('batch_no')->map(fn ($b) => trim((string) $b))->filter()->unique()->values()->all();
 
-            $missingIds = array_values(array_diff(array_map('intval', $barangIds), array_keys($hppPackagingMap)));
-            if (!empty($missingIds)) {
+            if (!empty($issuedBatchNos)) {
+                // 1. HPP Final Pengemasan (khusus Barang Jadi FG, wajib match batch_no aktual & is_hpp_final = true)
+                $packRows = DB::table('dat_packaging_hdr')
+                    ->select('barang_jadi_id', 'batch_no', 'hpp_per_karton')
+                    ->whereIn('barang_jadi_id', $barangIds)
+                    ->whereIn('batch_no', $issuedBatchNos)
+                    ->where('deleted_st', false)
+                    ->where('status_cd', 'POSTED')
+                    ->where('is_hpp_final', true)
+                    ->where('hpp_per_karton', '>', 0)
+                    ->orderByDesc('pack_id')
+                    ->get();
+
+                foreach ($packRows as $pr) {
+                    $key = ((int) $pr->barang_jadi_id) . '|' . trim((string) $pr->batch_no);
+                    if (!isset($packFinalMap[$key])) {
+                        $packFinalMap[$key] = (float) $pr->hpp_per_karton;
+                    }
+                }
+
+                // 2. Harga Pokok Batch Gudang (untuk Bahan Penolong / Bumbu non-pengemasan, match batch_no aktual)
                 $batchRows = DB::table('dat_stok_batch')
-                    ->select('barang_id', 'harga_satuan')
-                    ->whereIn('barang_id', $missingIds)
+                    ->select('barang_id', 'gudang_id', 'batch_no', 'harga_satuan')
+                    ->whereIn('barang_id', $barangIds)
+                    ->whereIn('batch_no', $issuedBatchNos)
                     ->where('deleted_st', false)
                     ->where('harga_satuan', '>', 0)
                     ->orderByDesc('stok_id')
                     ->get();
 
                 foreach ($batchRows as $br) {
-                    $bId = (int) $br->barang_id;
-                    if (!isset($hppBatchMap[$bId])) {
-                        $hppBatchMap[$bId] = (float) $br->harga_satuan;
+                    $bKeyExact = ((int) $br->barang_id) . '|' . ((int) $br->gudang_id) . '|' . trim((string) $br->batch_no);
+                    $bKeyLoose = ((int) $br->barang_id) . '|' . trim((string) $br->batch_no);
+                    if (!isset($stokBatchMap[$bKeyExact])) {
+                        $stokBatchMap[$bKeyExact] = (float) $br->harga_satuan;
+                    }
+                    if (!isset($stokBatchFallbackMap[$bKeyLoose])) {
+                        $stokBatchFallbackMap[$bKeyLoose] = (float) $br->harga_satuan;
                     }
                 }
             }
@@ -394,26 +422,102 @@ class LaporanPenjualanService
 
         $totalAllOmzet = (float) $results->sum('total_omzet');
 
-        return $results->map(function ($row) use ($totalAllOmzet, $hppPackagingMap, $hppBatchMap) {
+        return $results->map(function ($row) use ($totalAllOmzet, $issuedByBarang, $packFinalMap, $stokBatchMap, $stokBatchFallbackMap) {
             $omzet = (float) $row->total_omzet;
             $qty = (float) $row->total_qty;
             $bId = (int) $row->barang_id;
+            $jenisCd = strtoupper(trim((string) ($row->jenis_barang_cd ?? '')));
+            $jenisNm = strtoupper(trim((string) ($row->jenis_barang_nm ?? '')));
+            $isFg = ($jenisCd === 'FG')
+                || str_contains($jenisNm, 'BARANG JADI')
+                || str_contains($jenisNm, 'FINISHED GOODS');
 
-            if (isset($hppPackagingMap[$bId])) {
-                $hppSatuan = $hppPackagingMap[$bId];
-                $hppSource = 'HPP Kemas';
-            } elseif (isset($hppBatchMap[$bId])) {
-                $hppSatuan = $hppBatchMap[$bId];
-                $hppSource = 'Stok Batch';
-            } elseif ((float) ($row->harga_beli_standar ?? 0) > 0) {
-                $hppSatuan = (float) $row->harga_beli_standar;
-                $hppSource = 'Master Beli';
-            } else {
-                $hppSatuan = 0.0;
-                $hppSource = 'Belum Ada HPP';
+            $batches = $issuedByBarang->get($bId, collect());
+            $matchedQty = 0.0;
+            $unmatchedQty = 0.0;
+            $weightedHppSum = 0.0;
+            $batchAgg = [];
+
+            foreach ($batches as $bRow) {
+                $bNo = trim((string) $bRow->batch_no);
+                $gId = (int) $bRow->gudang_id;
+                $bQty = (float) $bRow->kirim_qty;
+
+                if ($isFg) {
+                    $unitHpp = $packFinalMap["{$bId}|{$bNo}"] ?? null;
+                } else {
+                    $unitHpp = $stokBatchMap["{$bId}|{$gId}|{$bNo}"]
+                        ?? ($stokBatchFallbackMap["{$bId}|{$bNo}"] ?? null);
+                }
+
+                $isBatchFinal = ($unitHpp !== null && $unitHpp > 0);
+                if ($isBatchFinal) {
+                    $matchedQty += $bQty;
+                    $weightedHppSum += ($bQty * $unitHpp);
+                } else {
+                    $unmatchedQty += $bQty;
+                }
+
+                $aggKey = $bNo !== '' ? $bNo : '-';
+                if (!isset($batchAgg[$aggKey])) {
+                    $batchAgg[$aggKey] = [
+                        'batch_no'     => $aggKey,
+                        'qty'          => 0.0,
+                        'hpp_sum'      => 0.0,
+                        'final_qty'    => 0.0,
+                        'is_final'     => $isBatchFinal,
+                        'source_label' => $isFg ? 'Pengemasan (FG)' : 'Stok Batch Gudang',
+                    ];
+                }
+                $batchAgg[$aggKey]['qty'] += $bQty;
+                if ($isBatchFinal) {
+                    $batchAgg[$aggKey]['final_qty'] += $bQty;
+                    $batchAgg[$aggKey]['hpp_sum'] += ($bQty * $unitHpp);
+                } else {
+                    $batchAgg[$aggKey]['is_final'] = false;
+                }
             }
 
-            $hasHpp = $hppSatuan > 0;
+            $finalizedBatches = [];
+            $unfinalizedBatches = [];
+            $tooltipLines = [];
+            foreach ($batchAgg as $bItem) {
+                $bIsFinal = $bItem['is_final'] && $bItem['final_qty'] > 0;
+                $bHppUnit = $bIsFinal ? round($bItem['hpp_sum'] / $bItem['final_qty'], 2) : null;
+                $qtyFmt = number_format((float) $bItem['qty'], 0, ',', '.');
+                if ($bIsFinal) {
+                    if ($bItem['batch_no'] !== '-') {
+                        $finalizedBatches[] = $bItem['batch_no'];
+                    }
+                    $tooltipLines[] = "Batch {$bItem['batch_no']}: {$qtyFmt} {$row->satuan_nm} — Rp " . number_format((float) $bHppUnit, 0, ',', '.');
+                } else {
+                    if ($bItem['batch_no'] !== '-') {
+                        $unfinalizedBatches[] = $bItem['batch_no'];
+                    }
+                    $tooltipLines[] = "Batch {$bItem['batch_no']}: {$qtyFmt} {$row->satuan_nm} — Belum Final";
+                }
+            }
+
+            $issuedTotalQty = $matchedQty + $unmatchedQty;
+
+            if ($matchedQty > 0 && $unmatchedQty <= 0.0001) {
+                $hppSatuan = round($weightedHppSum / $matchedQty, 2);
+                $hppSource = $isFg ? 'HPP Final' : 'HPP Batch';
+                $hasHpp = true;
+            } elseif ($matchedQty > 0 && $unmatchedQty > 0.0001) {
+                $hppSatuan = 0.0;
+                $hppSource = 'Sebagian Final';
+                $hasHpp = false;
+            } elseif ($batches->isEmpty()) {
+                $hppSatuan = 0.0;
+                $hppSource = 'Belum Dikeluarkan';
+                $hasHpp = false;
+            } else {
+                $hppSatuan = 0.0;
+                $hppSource = $isFg ? 'Belum Final' : 'Belum Ada HPP';
+                $hasHpp = false;
+            }
+
             $totalHpp = $hasHpp ? round($hppSatuan * $qty, 2) : 0.0;
             $labaKotor = $hasHpp ? round($omzet - $totalHpp, 2) : null;
             $marginPct = ($hasHpp && $omzet > 0) ? round(($labaKotor / $omzet) * 100, 1) : null;
@@ -424,6 +528,9 @@ class LaporanPenjualanService
             $row->total_hpp = $totalHpp;
             $row->laba_kotor = $labaKotor;
             $row->margin_pct = $marginPct;
+            $row->finalized_batches = $finalizedBatches;
+            $row->unfinalized_batches = $unfinalizedBatches;
+            $row->batch_tooltip = implode("\n", $tooltipLines);
             $row->kontribusi_pct = $totalAllOmzet > 0 ? round(($omzet / $totalAllOmzet) * 100, 1) : 0;
             return $row;
         });

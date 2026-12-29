@@ -198,8 +198,8 @@ function initLaporanCharts() {
     const isExecutivePalette = Boolean(window.lapChartData.palette);
     const pal = window.lapChartData.palette || {
         po: '#0f172a',
-        direct: '#3b82f6',
-        bp: '#93c5fd'
+        direct: '#0f766e',
+        bp: '#94a3b8'
     };
 
     const hexToRgba = (hex, alpha) => {
@@ -217,9 +217,9 @@ function initLaporanCharts() {
 
         if (isExecutivePalette && Array.isArray(trendData.total)) {
             const ctx = trendEl.getContext('2d');
-            const lineColor = pal.direct || '#3b82f6';
+            const lineColor = pal.po || '#0f172a';
             const grad = ctx.createLinearGradient(0, 0, 0, 220);
-            grad.addColorStop(0, hexToRgba(lineColor, 0.18));
+            grad.addColorStop(0, hexToRgba(lineColor, 0.08));
             grad.addColorStop(1, hexToRgba(lineColor, 0.0));
 
             new Chart(ctx, {
@@ -233,13 +233,13 @@ function initLaporanCharts() {
                         backgroundColor: grad,
                         fill: true,
                         cubicInterpolationMode: 'monotone',
-                        tension: 0.36,
-                        borderWidth: 2.4,
-                        pointRadius: 4.5,
-                        pointHoverRadius: 6.5,
-                        pointBackgroundColor: '#ffffff',
-                        pointBorderColor: lineColor,
-                        pointBorderWidth: 2.2
+                        tension: 0.22,
+                        borderWidth: 2,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 5.5,
+                        pointBackgroundColor: lineColor,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 1.5
                     }]
                 },
                 options: {

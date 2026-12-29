@@ -100,6 +100,14 @@
             display: none !important;
         }
 
+        /* Pastikan field error tetap bergaris merah meski sedang dalam kondisi focus */
+        .po-input-error:focus,
+        .is-invalid:focus {
+            border-color: #dc2626 !important;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18) !important;
+            outline: none !important;
+        }
+
         .alert-success {
             background-color: #ecfdf5;
             color: #065f46;

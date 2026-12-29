@@ -112,27 +112,97 @@
             color: #0f172a;
         }
         .fs-filter-row {
-            display: grid;
-            grid-template-columns: minmax(190px, 1.4fr) minmax(170px, 1.2fr) minmax(160px, 1.1fr) 140px 140px auto;
-            gap: 0.65rem;
-            align-items: end;
-            width: 100%;
-        }
-        .fs-filter-row .ledger-filter-field {
-            min-width: 0;
-        }
-        .fs-filter-row .ledger-filter-control {
-            width: 100%;
-        }
-        .fs-filter-row .ledger-filter-actions {
             display: flex;
             align-items: center;
-            height: 36px;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+            width: 100%;
         }
-        @media (max-width: 1120px) {
-            .fs-filter-row {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-            }
+        .fs-search-wrap {
+            position: relative;
+            flex: 1 1 190px;
+            min-width: 180px;
+        }
+        .fs-search-icon {
+            position: absolute;
+            left: 0.7rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            pointer-events: none;
+            display: inline-flex;
+        }
+        .fs-search-input {
+            height: 36px;
+            width: 100%;
+            padding: 0 0.75rem 0 2.15rem;
+            font-size: 0.8rem;
+            color: #0f172a;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fs-search-input:focus {
+            outline: none;
+            border-color: #0f172a;
+            box-shadow: 0 0 0 1px #0f172a;
+        }
+        .fs-filter-control {
+            height: 36px;
+            padding: 0 0.65rem;
+            font-size: 0.8rem;
+            color: #0f172a;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            cursor: pointer;
+            max-width: 220px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fs-filter-control:focus {
+            outline: none;
+            border-color: #0f172a;
+            box-shadow: 0 0 0 1px #0f172a;
+        }
+        .fs-date-range-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.15rem;
+            height: 36px;
+            padding: 0 0.45rem;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            flex-shrink: 0;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fs-date-range-group:focus-within {
+            border-color: #0f172a;
+            box-shadow: 0 0 0 1px #0f172a;
+        }
+        .fs-date-range-group .fs-date-input {
+            height: 100%;
+            width: 108px;
+            min-width: 0;
+            padding: 0 0.1rem;
+            font-size: 0.76rem;
+            color: #0f172a;
+            background: transparent;
+            border: none;
+            outline: none;
+            cursor: pointer;
+        }
+        .fs-date-range-group .fs-date-sep {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #64748b;
+            flex-shrink: 0;
+            padding: 0 0.1rem;
+            user-select: none;
         }
         @media (max-width: 640px) {
             .fs-filter-row {
@@ -253,91 +323,87 @@
         </div>
     @endif
 
-    {{-- 3. MAIN CARD (4-KOLOM FILTER LEGA SEPERTI KARTU STOK GUDANG + TABLE + PAGINATION) --}}
+    {{-- 3. MAIN CARD (1 BARIS FILTER TERPADU + TABLE + PAGINATION) --}}
+    @php
+        $hasOptionalFsFilter = !empty($filters['arah'])
+            || !empty($filters['tgl_dari'])
+            || !empty($filters['tgl_sampai'])
+            || !empty($filters['search'])
+            || !empty($filters['batch_no'])
+            || (($filters['sort_dir'] ?? 'desc') !== 'desc');
+    @endphp
     <div class="stok-main-card">
-        <div class="ledger-filter-bar">
+        <div class="ledger-filter-bar" style="padding: 0.9rem 1.25rem; border-bottom: 1px solid #e2e8f0; background: #ffffff;">
             <form action="{{ route('produksi.packaging.floor-stock-ledger') }}" method="GET" class="fs-filter-row">
                 <input type="hidden" name="jenis" value="{{ $jenis }}">
-                @if(!empty($filters['search']))
-                    <input type="hidden" name="search" value="{{ $filters['search'] }}">
-                @endif
-                @if(($filters['sort_dir'] ?? 'desc') !== 'desc')
-                    <input type="hidden" name="sort_dir" value="{{ $filters['sort_dir'] }}">
+                @if(!empty($filters['batch_no']))
+                    <input type="hidden" name="batch_no" value="{{ $filters['batch_no'] }}">
                 @endif
 
-                <div class="ledger-filter-field">
-                    <label for="fsItemSelect" class="ledger-filter-label">{{ $isPack ? 'Produk Jadi (FG)' : 'Bahan Kemas / Penolong' }}</label>
-                    <select id="fsItemSelect" name="barang_id" class="ledger-filter-control" onchange="this.form.submit()">
-                        @forelse ($activeOptions as $opt)
-                            <option value="{{ $opt->barang_id }}" {{ (int) $barangId === (int) $opt->barang_id ? 'selected' : '' }}>
-                                {{ $opt->barang_nm }} ({{ $opt->barang_cd }})
-                            </option>
-                        @empty
-                            <option value="">Belum ada item tercatat</option>
-                        @endforelse
-                    </select>
+                <div class="fs-search-wrap">
+                    <span class="fs-search-icon">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </span>
+                    <input type="text"
+                           name="search"
+                           value="{{ $filters['search'] ?? '' }}"
+                           placeholder="Cari no. PCK / BPPB / batch / catatan..."
+                           class="fs-search-input"
+                           aria-label="Cari nomor dokumen, batch, atau keterangan"
+                           oninput="clearTimeout(window.__fsLedgerSearchTmr); window.__fsLedgerSearchTmr = setTimeout(() => this.form.submit(), 400);">
                 </div>
 
-                <div class="ledger-filter-field">
-                    <label for="fsPabrikSelect" class="ledger-filter-label">Lokasi Pabrik</label>
-                    <select id="fsPabrikSelect" name="pabrik" class="ledger-filter-control" onchange="this.form.submit()">
-                        <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi</option>
-                        @foreach(($entitasOptions ?? []) as $ent)
-                            <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
-                                {{ $ent['label'] }}
-                            </option>
-                        @endforeach
-                    </select>
+                <select id="fsItemSelect" name="barang_id" class="fs-filter-control" onchange="this.form.submit()" title="{{ $isPack ? 'Pilih Produk Jadi (FG)' : 'Pilih Bahan Kemas / Penolong' }}" aria-label="{{ $isPack ? 'Produk Jadi (FG)' : 'Bahan Kemas / Penolong' }}">
+                    @forelse ($activeOptions as $opt)
+                        <option value="{{ $opt->barang_id }}" {{ (int) $barangId === (int) $opt->barang_id ? 'selected' : '' }}>
+                            {{ $opt->barang_nm }} ({{ $opt->barang_cd }})
+                        </option>
+                    @empty
+                        <option value="">Belum ada item tercatat</option>
+                    @endforelse
+                </select>
+
+                <select id="fsPabrikSelect" name="pabrik" class="fs-filter-control" onchange="this.form.submit()" title="Lokasi Pabrik" aria-label="Lokasi Pabrik">
+                    <option value="ALL" {{ ($pabrikFilter ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Semua Lokasi</option>
+                    @foreach(($entitasOptions ?? []) as $ent)
+                        <option value="{{ $ent['code'] }}" {{ ($pabrikFilter ?? 'ALL') === $ent['code'] ? 'selected' : '' }}>
+                            {{ $ent['label'] }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <select id="fsArahSelect" name="arah" class="fs-filter-control" onchange="this.form.submit()" title="Tipe Mutasi" aria-label="Tipe Mutasi">
+                    <option value="">Semua Mutasi</option>
+                    <option value="IN" {{ ($filters['arah'] ?? '') === 'IN' ? 'selected' : '' }}>Masuk (+) BPPB / Kembali</option>
+                    <option value="OUT" {{ ($filters['arah'] ?? '') === 'OUT' ? 'selected' : '' }}>Keluar (-) Dipakai / Retur / Afkir</option>
+                    @if (!$isPack)
+                        <option value="OUT_RETUR" {{ ($filters['arah'] ?? '') === 'OUT_RETUR' ? 'selected' : '' }}>Retur ke Gudang</option>
+                        <option value="OUT_AFKIR" {{ ($filters['arah'] ?? '') === 'OUT_AFKIR' ? 'selected' : '' }}>Afkir / Dihapuskan</option>
+                    @endif
+                </select>
+
+                <div class="fs-date-range-group" title="Rentang Tanggal Mutasi">
+                    <input id="fsTglDari" type="date" name="tgl_dari" value="{{ $filters['tgl_dari'] ?? '' }}" class="fs-date-input" onchange="this.form.submit()" title="Tanggal Dari" aria-label="Tanggal Dari">
+                    <span class="fs-date-sep">s/d</span>
+                    <input id="fsTglSampai" type="date" name="tgl_sampai" value="{{ $filters['tgl_sampai'] ?? '' }}" class="fs-date-input" onchange="this.form.submit()" title="Tanggal Sampai" aria-label="Tanggal Sampai">
                 </div>
 
-                <div class="ledger-filter-field">
-                    <label for="fsArahSelect" class="ledger-filter-label">Tipe Mutasi</label>
-                    <select id="fsArahSelect" name="arah" class="ledger-filter-control" onchange="this.form.submit()">
-                        <option value="">Semua Mutasi (Masuk &amp; Keluar)</option>
-                        <option value="IN" {{ ($filters['arah'] ?? '') === 'IN' ? 'selected' : '' }}>Masuk (+) BPPB / Kembali</option>
-                        <option value="OUT" {{ ($filters['arah'] ?? '') === 'OUT' ? 'selected' : '' }}>Keluar (-) Dipakai / Batal</option>
-                    </select>
-                </div>
+                <select name="sort_dir" class="fs-filter-control" style="max-width: 145px;" onchange="this.form.submit()" title="Urutan Log" aria-label="Urutan Log">
+                    <option value="desc" {{ ($filters['sort_dir'] ?? 'desc') === 'desc' ? 'selected' : '' }}>Urutan: Terbaru</option>
+                    <option value="asc" {{ ($filters['sort_dir'] ?? 'desc') === 'asc' ? 'selected' : '' }}>Urutan: Kronologis</option>
+                </select>
 
-                <div class="ledger-filter-field">
-                    <label for="fsTglDari" class="ledger-filter-label">Dari Tanggal</label>
-                    <input id="fsTglDari" type="date" name="tgl_dari" value="{{ $filters['tgl_dari'] ?? '' }}" class="ledger-filter-control" onchange="this.form.submit()">
-                </div>
-
-                <div class="ledger-filter-field">
-                    <label for="fsTglSampai" class="ledger-filter-label">Sampai Tanggal</label>
-                    <input id="fsTglSampai" type="date" name="tgl_sampai" value="{{ $filters['tgl_sampai'] ?? '' }}" class="ledger-filter-control" onchange="this.form.submit()">
-                </div>
-
-                <div class="ledger-filter-actions">
-                    <x-btn-reset :href="route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null]))" title="Reset semua filter tanggal & mutasi" auto-hide />
-                </div>
+                @if ($hasOptionalFsFilter)
+                    <x-btn-reset :href="route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => $jenis, 'barang_id' => $barangId, 'pabrik' => (($pabrikFilter ?? 'ALL') !== 'ALL') ? $pabrikFilter : null]))" title="Reset filter tipe mutasi, tanggal, urutan, batch & pencarian" />
+                @endif
             </form>
         </div>
 
         <div class="ledger-table-header">
             <h3 class="ledger-table-title">Mutasi &amp; Kartu Sisa Bahan Fisik</h3>
-            <div class="fs-table-tools">
-                <form action="{{ route('produksi.packaging.floor-stock-ledger') }}" method="GET" class="fs-inline-search-form">
-                    <input type="hidden" name="jenis" value="{{ $jenis }}">
-                    <input type="hidden" name="barang_id" value="{{ $barangId }}">
-                    <input type="hidden" name="pabrik" value="{{ $pabrikFilter ?? 'ALL' }}">
-                    <input type="hidden" name="arah" value="{{ $filters['arah'] ?? '' }}">
-                    <input type="hidden" name="tgl_dari" value="{{ $filters['tgl_dari'] ?? '' }}">
-                    <input type="hidden" name="tgl_sampai" value="{{ $filters['tgl_sampai'] ?? '' }}">
-                    <input type="text"
-                           name="search"
-                           value="{{ $filters['search'] ?? '' }}"
-                           placeholder="Cari no. PCK / BPPB / catatan..."
-                           class="fs-inline-input"
-                           aria-label="Cari nomor dokumen atau keterangan">
-                    <select name="sort_dir" class="fs-inline-select" onchange="this.form.submit()" aria-label="Urutan log">
-                        <option value="desc" {{ ($filters['sort_dir'] ?? 'desc') === 'desc' ? 'selected' : '' }}>Urutan: Terbaru</option>
-                        <option value="asc" {{ ($filters['sort_dir'] ?? 'desc') === 'asc' ? 'selected' : '' }}>Urutan: Kronologis</option>
-                    </select>
-                </form>
-                <span class="ledger-total-text">Total Mutasi: <strong>{{ $ledgerList ? $ledgerList->total() : 0 }}</strong> Transaksi</span>
-            </div>
+            <span class="ledger-total-text">Total Mutasi: <strong>{{ $ledgerList ? $ledgerList->total() : 0 }}</strong> Transaksi</span>
         </div>
 
         <div class="ledger-table-wrap">
@@ -383,6 +449,11 @@
                                         @endif
                                         <span style="font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; font-weight: 800; {{ $rowEntStyle }}">{{ $rowEntCd }}</span>
                                     </div>
+                                    @if (!empty($row['batch_no']))
+                                        <div style="font-size: 0.7rem; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px;">
+                                            Batch: {{ $row['batch_no'] }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     @if ($row['is_in'])

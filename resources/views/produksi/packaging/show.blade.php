@@ -5,18 +5,20 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/produksi/packaging/packaging-show.css') }}?v={{ filemtime(public_path('css/produksi/packaging/packaging-show.css')) }}">
+    @php $pkgPreviewDoc = request()->boolean('preview_doc'); @endphp
     <style>
         .pkg-print-only { display: none; }
-        @media print {
+        @media {{ $pkgPreviewDoc ? 'all' : 'print' }} {
             @page { size: A4 portrait; margin: 0 !important; }
             html, body, main, .main-content, .content-wrapper, .page-content, .app-main { background: #ffffff !important; color: #000000 !important; font-family: 'Helvetica', 'Arial', sans-serif !important; font-size: 8.5pt !important; line-height: 1.35 !important; margin: 0 !important; padding: 0 !important; padding-top: 0 !important; margin-top: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             header, nav, footer, .sidebar, .topbar, .app-header, .main-navbar, .no-print, .pkg-web-view { display: none !important; }
             .pkg-print-only { display: block !important; width: 100% !important; box-sizing: border-box !important; margin: 0 !important; padding: 5mm 10mm 16mm 10mm !important; color: #000000 !important; font-family: 'Helvetica', 'Arial', sans-serif !important; }
             .pkg-print-only table.pkg-kop-table, .pkg-print-only table.pkg-kop-table > tbody > tr > td { border: none !important; }
             .packaging-show-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
-            .pkg-kop-divider { border-top: 2.5px solid #000000; border-bottom: 1px solid #000000; height: 2px; box-sizing: content-box !important; margin: 4px 0 8px 0; }
-            .pkg-doc-banner { text-align: center; margin-bottom: 10px; }
-            .pkg-doc-title { font-size: 11.5pt; font-weight: 800; letter-spacing: 0.6px; color: #000000; text-transform: uppercase; border-bottom: 1.5px solid #000000; display: inline-block; padding-bottom: 2px; }
+            .pkg-kop-divider { border-top: 2px solid #000000; border-bottom: none; height: 0; box-sizing: content-box !important; margin: 6px 0 8px 0; }
+            .pkg-doc-banner { text-align: center; margin-bottom: 6px; }
+            .pkg-doc-title { font-size: 11pt; font-weight: 800; letter-spacing: 0.8px; color: #000000; text-transform: uppercase; text-decoration: underline; }
+            .pkg-doc-sub { display: block; font-size: 8.5pt; font-weight: 700; color: #1e293b; font-family: monospace; margin-top: 2px; letter-spacing: 0.3px; }
             .pkg-print-meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8pt; }
             .pkg-print-meta td { border: 1px solid #94a3b8; padding: 3.5px 6px; vertical-align: top; }
             .pkg-print-meta .pm-lbl { width: 18%; background: #f8fafc; font-weight: 700; color: #0f172a; }
@@ -30,6 +32,35 @@
             .pkg-print-ttd td { width: 33.33%; text-align: center; vertical-align: top; padding: 0 6px; border: none; }
             .pkg-ttd-box { border: 1px dashed #64748b; border-radius: 5px; padding: 8px 10px; background: #ffffff; }
             .pkg-print-footer { position: fixed; bottom: 8mm; left: 10mm; right: 10mm; border-top: 1px solid #cbd5e1; padding-top: 4px; font-size: 7pt; color: #94a3b8; display: flex; justify-content: space-between; background: #ffffff; }
+        }
+    </style>
+    @if ($pkgPreviewDoc)
+        <style>
+            /* Lembar A4 untuk pratinjau pop-up (layout dokumen tetap memakai CSS cetak asli di atas) */
+            html, body { background: #f8fafc !important; padding: 18px 16px 28px 16px !important; }
+            aside, .sb-sidebar, #sbSidebar { display: none !important; }
+            main {
+                width: 210mm !important;
+                max-width: 100% !important;
+                min-height: 297mm !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
+                box-sizing: border-box !important;
+                position: relative !important;
+            }
+            .pkg-print-only { min-height: 297mm !important; position: relative !important; padding-bottom: 20mm !important; }
+            .pkg-print-footer { position: absolute !important; bottom: 8mm !important; left: 10mm !important; right: 10mm !important; }
+        </style>
+    @endif
+    <style>
+        @media print {
+            html, body { background: #ffffff !important; padding: 0 !important; }
+            main { width: auto !important; min-height: auto !important; border: none !important; box-shadow: none !important; }
+            .pkg-print-only { min-height: auto !important; }
+            .pkg-print-footer { position: fixed !important; }
         }
     </style>
 @endpush
@@ -94,24 +125,24 @@
                 <td style="width: 255px; text-align: right; vertical-align: middle;">
                     <table style="width: 100%; border: 1.5px solid #000000; border-collapse: collapse; font-size: 6.8pt; background: #ffffff;">
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; width: 72px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">No. Dokumen</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; width: 72px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
                             <td style="border: 1px solid #000000; padding: 3px 4px; width: 14px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-family: monospace; font-weight: bold; white-space: nowrap; text-align: left;">{{ $header->pack_no }}</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-family: monospace; font-weight: bold; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">Tgl. Kemas</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
                             <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">{{ $header->pack_tgl ? \Carbon\Carbon::parse($header->pack_tgl)->format('d/m/Y') : '-' }}</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">Shift Kerja</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
                             <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">Shift {{ $header->shift ?: '-' }}</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">Status</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; background: #f8fafc; white-space: nowrap; text-align: left;">&nbsp;</td>
                             <td style="border: 1px solid #000000; padding: 3px 4px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; white-space: nowrap; text-align: left;">{{ $printStatusLabel }}</td>
+                            <td style="border: 1px solid #000000; padding: 3px 6px; font-weight: 700; white-space: nowrap; text-align: left;">&nbsp;</td>
                         </tr>
                     </table>
                 </td>
@@ -121,7 +152,8 @@
         <div class="pkg-kop-divider"></div>
 
         <div class="pkg-doc-banner">
-            <div class="pkg-doc-title">BUKTI HASIL PENGEMASAN &amp; SERAH TERIMA GUDANG FG</div>
+            <div class="pkg-doc-title">BUKTI HASIL PENGEMASAN</div>
+            <div class="pkg-doc-sub">No. Dokumen: {{ $header->pack_no }}</div>
         </div>
 
         {{-- INFORMASI PARAMETER DOKUMEN --}}
@@ -232,7 +264,7 @@
                     <th style="width: 28px; text-align: center;">No</th>
                     <th style="width: 90px;">Kode Bahan</th>
                     <th>Nama Bahan &amp; Material</th>
-                    <th style="width: 85px;">Kategori</th>
+                    <th style="width: 118px; white-space: nowrap;">Kategori</th>
                     <th style="width: 82px; text-align: center;">No. Batch</th>
                     <th style="width: 78px; text-align: right;">Terpakai</th>
                     <th style="width: 55px; text-align: center;">Satuan</th>
@@ -250,7 +282,7 @@
                         <td style="text-align: center;">{{ $pRowNo++ }}</td>
                         <td style="font-family: monospace;">{{ $dtl->barang?->barang_cd ?? '-' }}</td>
                         <td>{{ $dtl->barang?->barang_nm ?? '-' }}</td>
-                        <td>{{ $katLabel }}</td>
+                        <td style="white-space: nowrap;">{{ $katLabel }}</td>
                         <td style="text-align: center; font-family: monospace;">{{ $dtl->batch_no ?: '-' }}</td>
                         <td style="text-align: right; font-weight: 700;">{{ number_format((float) $dtl->qty_aktual, fmod((float) $dtl->qty_aktual, 1) === 0.0 ? 0 : 2, ',', '.') }}</td>
                         <td style="text-align: center;">{{ strtoupper($satCd) }}</td>
@@ -355,10 +387,14 @@
         </div>
 
         <div class="show-actions">
-            <button type="button" onclick="window.print()" class="prd-btn-outline">
+            @if($header->status_cd !== 'VOID')
+            <button type="button"
+                    onclick="openPenjualanPdfModal('{{ route('produksi.packaging.show', [$header->pack_id, 'preview_doc' => 1]) }}', 'Bukti Hasil Pengemasan FG', '{{ $header->pack_no }}')"
+                    class="prd-btn-outline">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Bukti Serah Terima</span>
             </button>
+            @endif
 
             @if($header->status_cd !== 'VOID' && Auth::user()->canCreatePackaging())
                 <button type="button" id="btnVoidPackaging" data-pack-id="{{ $header->pack_id }}" data-pack-no="{{ $header->pack_no }}" data-target-nm="{{ $header->barangJadi?->barang_nm ?? '' }}" onclick="openVoidPackagingModal({{ $header->pack_id }}, '{{ $header->pack_no }}', '{{ addslashes($header->barangJadi?->barang_nm ?? '') }}')" class="prd-btn-outline prd-btn-danger-outline">
@@ -1241,6 +1277,9 @@
 {{-- MODAL PEMBATALAN (VOID) --}}
 @if($header->status_cd !== 'VOID')
     @include('produksi.packaging.partials.modal-void')
+@endif
+@if (!request()->boolean('preview_doc'))
+    @include('penjualan.partials.modal-preview-pdf')
 @endif
 @endsection
 

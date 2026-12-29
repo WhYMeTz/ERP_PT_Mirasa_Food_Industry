@@ -637,7 +637,7 @@ function addRow(data = {}) {
                 <option value="">-- Pilih Nama Barang --</option>
                 ${optionsHtml}
             </select>
-            <div class="item-meta-bar" style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; min-height: 20px;">
+            <div class="item-meta-bar" style="display: ${isLockedDelivered ? 'flex' : 'none'}; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap;">
                 <span class="item-barang-code-badge" style="font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-variant-numeric: tabular-nums; display: none;">-</span>
                 ${isLockedDelivered ? `<span style="font-size: 0.7rem; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px;">Terkirim: ${kirimQty} ${curSatuan || 'Karton'}</span>` : ''}
                 <span class="item-stok-badge" style="font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; display: none;"></span>
@@ -690,6 +690,7 @@ function addRow(data = {}) {
     checkEmptyState();
 
     const selBarang = tr.querySelector('.item-barang-select');
+    const metaBar = tr.querySelector('.item-meta-bar');
     const inCode = tr.querySelector('.item-barang-code');
     const codeBadge = tr.querySelector('.item-barang-code-badge');
     const stokBadge = tr.querySelector('.item-stok-badge');
@@ -713,6 +714,7 @@ function addRow(data = {}) {
             const satuan = opt.getAttribute('data-satuan') || 'Karton';
 
             if (inCode) inCode.value = code;
+            if (metaBar) metaBar.style.display = 'flex';
             if (codeBadge) {
                 codeBadge.textContent = code || '-';
                 codeBadge.style.display = code ? 'inline-block' : 'none';
@@ -772,6 +774,7 @@ function addRow(data = {}) {
         } else {
             // Revert ke Default Placeholder
             if (inCode) inCode.value = '-';
+            if (metaBar && !isLockedDelivered) metaBar.style.display = 'none';
             if (codeBadge) codeBadge.style.display = 'none';
             if (stokBadge) stokBadge.style.display = 'none';
             if (batchInfoEl) batchInfoEl.style.display = 'none';

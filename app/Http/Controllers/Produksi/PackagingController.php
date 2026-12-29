@@ -63,9 +63,16 @@ class PackagingController extends Controller
         $statusCounts = $this->packagingService->getStatusCounts($filters);
         $floorStockBadgeCount = $this->packagingService->getFloorStockBadgeCount($pabrikFilter);
 
-        $saldoStatus = (string) $request->input('saldo_status', '');
+        $saldoStatus = strtoupper(trim((string) $request->input('saldo_status', '')));
+        $effectiveSaldoFilter = $saldoStatus === 'ALL' ? '' : ($saldoStatus === 'HABIS' ? 'HABIS' : 'ADA');
         $floorStockData = $activeTab === 'floor_stock'
-            ? $this->packagingService->getFloorStockSummary($filters['search'] ?? null, $saldoStatus, $pabrikFilter)
+            ? $this->packagingService->getFloorStockSummary(
+                $filters['search'] ?? null,
+                $effectiveSaldoFilter,
+                $pabrikFilter,
+                $filters['tgl_dari'] ?? null,
+                $filters['tgl_sampai'] ?? null
+            )
             : null;
 
         // Ambil daftar barang jadi aktif untuk filter (Khusus FG)
@@ -107,6 +114,7 @@ class PackagingController extends Controller
         $ledgerData = $this->packagingService->getFloorStockLedger([
             'jenis'      => $request->input('jenis', 'material'),
             'barang_id'  => $request->input('barang_id'),
+            'batch_no'   => $request->input('batch_no'),
             'pabrik'     => $pabrikFilter,
             'tgl_dari'   => $request->input('tgl_dari'),
             'tgl_sampai' => $request->input('tgl_sampai'),

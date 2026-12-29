@@ -41,12 +41,9 @@
         </div>
     </div>
 
-    {{-- GLOBAL REPORT SCOPE BAR: PERIODE & SALURAN (MENGONTROL KPI, DIAGRAM, & TABEL) --}}
+    {{-- GLOBAL REPORT SCOPE TOOLBAR: PERIODE & SALURAN (RINGKAS TANPA CARD) --}}
     <form id="lapGlobalScopeForm" method="GET" action="{{ route($baseRoute) }}" class="lap-global-scope-bar">
         <div class="lap-global-scope-left">
-            <span class="lap-scope-label">Cakupan Laporan</span>
-            <span class="lap-scope-divider"></span>
-
             <select id="filterPreset" name="preset" class="lap-select-control" aria-label="Periode Waktu">
                 <option value="all" {{ $dateInfo['preset'] === 'all' ? 'selected' : '' }}>Semua Periode</option>
                 <option value="this_month" {{ $dateInfo['preset'] === 'this_month' ? 'selected' : '' }}>Bulan Ini</option>
@@ -76,8 +73,6 @@
                 <x-btn-reset :href="route($baseRoute, ['tab' => $activeTab])" label="Reset Cakupan" title="Reset Cakupan Laporan" />
             @endif
         </div>
-
-        <span class="lap-scope-hint">Menyaring KPI, grafik &amp; tabel sekaligus</span>
     </form>
 
     {{-- 4 KARTU METRIK OPERASIONAL (STANDAR MONOKROM OBSIDIAN SLATE) --}}
@@ -193,9 +188,21 @@
                 <span class="lap-chart-pill">3 Saluran</span>
             </div>
             @if ($metrics['total_omzet'] > 0)
+                @php
+                    $totOmzetNum = (float) ($metrics['total_omzet'] ?? 0);
+                    $totOmzetShort = $totOmzetNum >= 1000000000
+                        ? 'Rp ' . number_format($totOmzetNum / 1000000000, 2, ',', '.') . ' M'
+                        : ($totOmzetNum >= 1000000
+                            ? 'Rp ' . number_format($totOmzetNum / 1000000, 2, ',', '.') . ' Jt'
+                            : 'Rp ' . number_format($totOmzetNum, 0, ',', '.'));
+                @endphp
                 <div class="lap-donut-layout">
                     <div class="lap-donut-canvas-box">
                         <canvas id="lapChannelChart"></canvas>
+                        <div class="lap-donut-center" aria-hidden="true">
+                            <span class="lap-donut-center-label">Total</span>
+                            <strong class="lap-donut-center-val">{{ $totOmzetShort }}</strong>
+                        </div>
                     </div>
                     <div class="lap-donut-legend">
                         <div class="lap-legend-item">
@@ -210,7 +217,7 @@
                         </div>
                         <div class="lap-legend-item">
                             <div class="lap-legend-left">
-                                <span class="lap-legend-dot" style="background: #3b82f6;"></span>
+                                <span class="lap-legend-dot" style="background: #0f766e;"></span>
                                 <span class="lap-legend-name">Penjualan Langsung</span>
                             </div>
                             <div class="lap-legend-right">
@@ -220,7 +227,7 @@
                         </div>
                         <div class="lap-legend-item">
                             <div class="lap-legend-left">
-                                <span class="lap-legend-dot" style="background: #93c5fd;"></span>
+                                <span class="lap-legend-dot" style="background: #94a3b8;"></span>
                                 <span class="lap-legend-name">Bahan Penolong &amp; Bumbu</span>
                             </div>
                             <div class="lap-legend-right">
@@ -340,7 +347,7 @@
                                 @endphp
                                 <tr>
                                     <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByProduct->firstItem() + $idx }}</td>
-                                    <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem;">{{ $item->barang_cd }}</td>
+                                    <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem; white-space: nowrap;">{{ $item->barang_cd }}</td>
                                     <td>
                                         <div style="font-weight: 700; color: #0f172a;">{{ $item->barang_nm }}</div>
                                         <div style="font-size: 0.725rem; color: #64748b;">{{ $item->frekuensi_pesanan }} transaksi</div>
@@ -358,12 +365,31 @@
                                     <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                         Rp {{ number_format((float) $item->total_omzet, 0, ',', '.') }}
                                     </td>
-                                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                                    <td style="text-align: right; font-variant-numeric: tabular-nums;" @if (!empty($item->batch_tooltip)) title="{{ $item->batch_tooltip }}" @endif>
                                         @if ($hasHpp)
+                                            @php
+                                                $finBatches = $item->finalized_batches ?? [];
+                                                $firstFin = $finBatches[0] ?? null;
+                                                $extraFin = max(0, count($finBatches) - 1);
+                                            @endphp
                                             <div style="font-weight: 600; color: #334155;">Rp {{ number_format((float) $item->hpp_satuan, 0, ',', '.') }}</div>
-                                            <div style="font-size: 0.7rem; color: #64748b;">{{ $item->hpp_source }}</div>
+                                            <div style="font-size: 0.68rem; color: #64748b; white-space: nowrap;">
+                                                {{ $item->hpp_source }}@if ($firstFin) &middot; <span style="font-family: monospace;">{{ $firstFin }}{{ $extraFin > 0 ? ' (+' . $extraFin . ')' : '' }}</span>@endif
+                                            </div>
                                         @else
-                                            <span style="font-size: 0.75rem; color: #94a3b8;">Belum Ada HPP</span>
+                                            @php
+                                                $unfinBatches = $item->unfinalized_batches ?? [];
+                                                $firstUnfin = $unfinBatches[0] ?? null;
+                                                $extraUnfin = max(0, count($unfinBatches) - 1);
+                                            @endphp
+                                            <span style="display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 0.7rem; font-weight: 600; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; white-space: nowrap;">
+                                                {{ $item->hpp_source ?: 'Belum Final' }}
+                                            </span>
+                                            @if ($firstUnfin)
+                                                <div style="font-size: 0.68rem; color: #64748b; font-family: monospace; margin-top: 2px; white-space: nowrap;">
+                                                    Batch {{ $firstUnfin }}{{ $extraUnfin > 0 ? ' (+' . $extraUnfin . ')' : '' }}
+                                                </div>
+                                            @endif
                                         @endif
                                     </td>
                                     <td style="text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ !$hasHpp ? '#94a3b8' : (($labaKotor ?? 0) >= 0 ? '#15803d' : '#b91c1c') }};">
@@ -408,14 +434,26 @@
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">Rp {{ number_format($productTotals['omzet'], 0, ',', '.') }}</td>
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #334155; font-variant-numeric: tabular-nums;">
                                         @if (!empty($productTotals['has_hpp']))
-                                            Rp {{ number_format($productTotals['hpp'], 0, ',', '.') }}
+                                            <div>Rp {{ number_format($productTotals['hpp'], 0, ',', '.') }}</div>
+                                            @if (($productTotals['unfinalized_count'] ?? 0) > 0)
+                                                <div style="font-size: 0.68rem; font-weight: 500; color: #64748b;">
+                                                    Total HPP ({{ $productTotals['finalized_count'] }}/{{ $productTotals['total_products'] }} produk)
+                                                </div>
+                                            @else
+                                                <div style="font-size: 0.68rem; font-weight: 500; color: #64748b;">Total HPP</div>
+                                            @endif
                                         @else
-                                            &mdash;
+                                            <span style="color: #94a3b8; font-weight: 600;">&mdash;</span>
                                         @endif
                                     </td>
                                     <td style="text-align: right; padding: 0.8rem 1rem; font-variant-numeric: tabular-nums; color: {{ empty($productTotals['has_hpp']) ? '#94a3b8' : ($productTotals['laba_kotor'] >= 0 ? '#15803d' : '#b91c1c') }};">
                                         @if (!empty($productTotals['has_hpp']))
-                                            Rp {{ number_format($productTotals['laba_kotor'], 0, ',', '.') }}
+                                            <div>Rp {{ number_format($productTotals['laba_kotor'], 0, ',', '.') }}</div>
+                                            @if (($productTotals['unfinalized_count'] ?? 0) > 0)
+                                                <div style="font-size: 0.68rem; font-weight: 500; color: #64748b;">
+                                                    Basis omzet Rp {{ number_format($productTotals['omzet_with_hpp'] ?? 0, 0, ',', '.') }}
+                                                </div>
+                                            @endif
                                         @else
                                             &mdash;
                                         @endif
@@ -548,11 +586,11 @@
                                     </td>
                                     <td>
                                         @if ($isBp)
-                                            <span class="lap-badge lap-badge-slate">Bahan Penolong</span>
+                                            <span class="lap-badge lap-badge-ch-bp">Bahan Penolong</span>
                                         @elseif ($isDirect)
-                                            <span class="lap-badge lap-badge-emerald">Penjualan Langsung</span>
+                                            <span class="lap-badge lap-badge-ch-direct">Penjualan Langsung</span>
                                         @else
-                                            <span class="lap-badge lap-badge-dark">PO Langganan</span>
+                                            <span class="lap-badge lap-badge-ch-po">PO Langganan</span>
                                         @endif
                                     </td>
                                     <td style="color: #334155; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">

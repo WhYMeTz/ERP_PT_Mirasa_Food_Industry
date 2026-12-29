@@ -1291,6 +1291,10 @@ a.btn-adjust-hpp:active {
         border-collapse: collapse;
         margin-bottom: 4px;
     }
+    .kop-table > tbody > tr > td,
+    .kop-table > tr > td {
+        border: none !important;
+    }
     .kop-logo {
         width: 75px;
         vertical-align: middle;
@@ -1383,10 +1387,10 @@ a.btn-adjust-hpp:active {
     }
 
     .kop-divider-double {
-        border-top: 2.5px solid #000000;
-        border-bottom: 1px solid #000000;
-        height: 3.5px;
-        margin: 4px 0 8px 0;
+        border-top: 2px solid #000000;
+        border-bottom: none;
+        height: 0;
+        margin: 6px 0 8px 0;
     }
 
     .doc-header-banner {
@@ -1402,7 +1406,13 @@ a.btn-adjust-hpp:active {
         text-decoration: underline;
     }
     .doc-sub-code {
-        display: none;
+        display: block;
+        font-size: 8.5pt;
+        font-weight: 700;
+        color: #1e293b;
+        font-family: monospace;
+        margin-top: 2px;
+        letter-spacing: 0.3px;
     }
 
     /* Informasi Dokumen Header (Standar Meta-Table 4-Kolom) */

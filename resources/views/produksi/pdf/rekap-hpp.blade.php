@@ -22,75 +22,71 @@
 
         .kop-table {
             width: 100%;
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 6px;
-            margin-bottom: 10px;
             border-collapse: collapse;
+            margin-bottom: 0;
         }
+        .kop-logo { width: 62px; vertical-align: middle; text-align: center; padding-right: 10px; }
         .kop-text {
             vertical-align: middle;
             text-align: left;
         }
         .kop-company {
-            font-size: 12pt;
+            font-size: 13pt;
             font-weight: bold;
-            color: #0f172a;
+            color: #000000;
             letter-spacing: 0.4px;
         }
         .kop-sub {
             font-size: 7pt;
-            color: #475569;
+            color: #334155;
             margin-top: 1px;
+            line-height: 1.3;
         }
-        .kop-title-box {
-            text-align: right;
-            vertical-align: middle;
-            white-space: nowrap;
+        .kop-rule {
+            border-top: 2px solid #0f172a;
+            margin: 6px 0 8px 0;
         }
+        .doc-title-block { text-align: center; margin-bottom: 8px; }
         .doc-title {
-            font-size: 11.5pt;
+            font-size: 12pt;
             font-weight: bold;
             color: #0f172a;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.6px;
         }
-        .doc-meta {
-            font-size: 7pt;
+        .doc-period {
+            font-size: 8pt;
             color: #475569;
             margin-top: 2px;
         }
-
-        /* Summary KPI Bar */
-        .kpi-table {
+        .meta-table {
             width: 100%;
-            margin-bottom: 10px;
             border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 7pt;
         }
-        .kpi-box {
-            border: 1px solid #cbd5e1;
-            padding: 6px 8px;
-            background: #f8fafc;
-            border-radius: 4px;
-            text-align: left;
+        .meta-table td {
+            border: 0.5px solid #cbd5e1;
+            padding: 3.5px 7px;
         }
-        .kpi-label {
-            font-size: 6pt;
-            color: #475569;
+        .meta-table .ml {
+            width: 11%;
+            background-color: #f1f5f9;
             font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
+            color: #334155;
         }
-        .kpi-val {
-            font-size: 9.5pt;
-            font-weight: bold;
-            color: #0f172a;
-            margin-top: 2px;
-        }
-        .kpi-sub {
-            font-size: 6pt;
+        .meta-table .mv { width: 22%; color: #0f172a; }
+        .page-footer {
+            position: fixed;
+            bottom: -8mm;
+            left: 0;
+            right: 0;
+            border-top: 0.5px solid #cbd5e1;
+            padding-top: 3px;
+            font-size: 6.5pt;
             color: #64748b;
-            margin-top: 1px;
         }
+        .page-num:after { content: "Halaman " counter(page); }
 
         /* Data Table */
         .grid-table {
@@ -157,17 +153,36 @@
 </head>
 <body>
 
-    {{-- KOP SURAT --}}
+    {{-- KOP SURAT RESMI --}}
     <table class="kop-table">
         <tr>
+            @if(file_exists(public_path('images/logo.png')))
+                <td class="kop-logo">
+                    <img src="{{ public_path('images/logo.png') }}" style="max-height: 46px; width: auto;" alt="Logo PT Mirasa">
+                </td>
+            @endif
             <td class="kop-text">
                 <div class="kop-company">PT. MIRASA FOOD INDUSTRY</div>
-                <div class="kop-sub">Sistem Informasi Manufaktur &amp; Akuntansi Biaya Produksi</div>
+                <div class="kop-sub"><strong>Pabrik Pengolahan Aneka Keripik Singkong &amp; Makanan Ringan</strong></div>
+                <div class="kop-sub">Jl. Menur No. 2, Ambartawang, Mungkid, Magelang, Jawa Tengah 56512 &bull; Telp: (0293) 3288554, 3288556 &bull; Email: mirasa_food@yahoo.co.id</div>
             </td>
-            <td class="kop-title-box">
-                <div class="doc-title">BUKU REKAPITULASI HPP &amp; RENDEMEN PRODUKSI</div>
-                <div class="doc-meta">Periode: {{ strtoupper($monthName) }} {{ $year }} &bull; Dicetak: {{ date('d/m/Y H:i') }} &bull; Oleh: {{ Auth::user()->username ?? (Auth::user()->name ?? 'Admin') }}</div>
-            </td>
+        </tr>
+    </table>
+    <div class="kop-rule"></div>
+
+    <div class="doc-title-block">
+        <div class="doc-title">Buku Rekapitulasi HPP &amp; Rendemen Produksi</div>
+        <div class="doc-period">Periode {{ $monthName }} {{ $year }}</div>
+    </div>
+
+    <table class="meta-table">
+        <tr>
+            <td class="ml">Pabrik</td>
+            <td class="mv">{{ $pabrikLabel ?? 'Semua Pabrik' }}</td>
+            <td class="ml">Lini / Shift</td>
+            <td class="mv">{{ $liniLabel ?? 'Semua Lini' }}{{ !empty($shiftLabel) ? ' • Shift ' . $shiftLabel : ' • Semua Shift' }}</td>
+            <td class="ml">Dicetak</td>
+            <td class="mv">{{ date('d/m/Y H:i') }} WIB &bull; {{ Auth::user()->name ?? (Auth::user()->username ?? 'Admin') }}</td>
         </tr>
     </table>
 
@@ -192,46 +207,6 @@
             + (float) ($tot['limbah_padat_nilai'] ?? 0)
             + (float) ($tot['limbah_kimia_nilai'] ?? 0);
     @endphp
-
-    {{-- 4 KARTU KPI --}}
-    <table class="kpi-table">
-        <tr>
-            <td style="width: 25%; padding-right: 5px;">
-                <div class="kpi-box">
-                    <div class="kpi-label">Total Biaya Produksi</div>
-                    <div class="kpi-val">Rp {{ number_format($tot['total_biaya_produksi'], 0, ',', '.') }}</div>
-                    <div class="kpi-sub">{{ $activeDays->count() }} Hari Produksi Aktif</div>
-                </div>
-            </td>
-            <td style="width: 25%; padding-right: 5px; padding-left: 5px;">
-                <div class="kpi-box">
-                    <div class="kpi-label">Total Output WIP Jadi</div>
-                    <div class="kpi-val">{{ number_format($tot['total_wip_qty'], 2, ',', '.') }} kg</div>
-                    <div class="kpi-sub">
-                        @if(!empty($tot['total_berko_qty']) && $tot['total_berko_qty'] > 0)
-                            Berko: {{ number_format($tot['total_berko_qty'], 1, ',', '.') }} kg ({{ number_format($tot['berko_persen'] ?? 0, 1) }}%)
-                        @else
-                            Hasil Pengolahan Dapur
-                        @endif
-                    </div>
-                </div>
-            </td>
-            <td style="width: 25%; padding-right: 5px; padding-left: 5px;">
-                <div class="kpi-box">
-                    <div class="kpi-label">Rendemen Rata-Rata</div>
-                    <div class="kpi-val">{{ number_format($tot['rendemen_persen'], 2, ',', '.') }}%</div>
-                    <div class="kpi-sub">Rasio WIP terhadap Bahan Baku</div>
-                </div>
-            </td>
-            <td style="width: 25%; padding-left: 5px;">
-                <div class="kpi-box">
-                    <div class="kpi-label">HPP Rata-Rata / Kg</div>
-                    <div class="kpi-val">Rp {{ number_format($tot['hpp_per_kg'], 0, ',', '.') }}</div>
-                    <div class="kpi-sub">Biaya Riil Tertimbang per Kg</div>
-                </div>
-            </td>
-        </tr>
-    </table>
 
     {{-- TABEL REKAPITULASI HPP PRODUKSI --}}
     <table class="grid-table">
@@ -377,6 +352,20 @@
             </td>
         </tr>
     </table>
+
+    <div style="margin-top: 8px; font-size: 6.5pt; color: #64748b; line-height: 1.4;">
+        Catatan: HPP / Kg = Total Biaya Produksi &divide; Total Output WIP. Rendemen = Output WIP &divide; Bahan Baku Singkong. Nilai bersumber dari dokumen produksi yang tercatat pada periode berjalan.
+    </div>
+
+    {{-- FOOTER HALAMAN --}}
+    <div class="page-footer">
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+                <td style="text-align: left;">Dokumen Resmi PT Mirasa Food Industry - Buku Rekapitulasi HPP &amp; Rendemen Produksi</td>
+                <td style="text-align: right;" class="page-num"></td>
+            </tr>
+        </table>
+    </div>
 
 </body>
 </html>

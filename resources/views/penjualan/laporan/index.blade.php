@@ -28,8 +28,8 @@
             },
             palette: {
                 po: '#0f172a',
-                direct: '#3b82f6',
-                bp: '#93c5fd'
+                direct: '#0f766e',
+                bp: '#94a3b8'
             }
         };
     </script>

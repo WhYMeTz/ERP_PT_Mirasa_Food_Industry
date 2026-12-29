@@ -646,7 +646,8 @@ class PemakaianService
                             $brgBuf?->satuanDasar?->satuan_cd ?? 'PCS',
                             "Masuk ruang kemas dari BPPB {$header->pakai_no}",
                             null,
-                            $gudangTujuanId ?: $gudangId
+                            $gudangTujuanId ?: $gudangId,
+                            $batchNo
                         );
                     }
                 }
@@ -980,7 +981,8 @@ class PemakaianService
                             $brgBufOld?->satuanDasar?->satuan_cd ?? 'PCS',
                             "Koreksi BPPB {$header->pakai_no} (Reversal)",
                             $actor,
-                            $oldGudangTujuanId ?: $oldGudangId
+                            $oldGudangTujuanId ?: $oldGudangId,
+                            $oldDtl->batch_no
                         );
                     }
                 }
@@ -1035,7 +1037,8 @@ class PemakaianService
                             $barang?->satuanDasar?->satuan_cd ?? 'PCS',
                             "Masuk ruang kemas dari BPPB {$dokumenNo}",
                             $actor,
-                            $gudangTujuanId ?: $gudangId
+                            $gudangTujuanId ?: $gudangId,
+                            $newItem['batch_no']
                         );
                     }
                 }
@@ -1448,7 +1451,8 @@ class PemakaianService
                             $brgBuf?->satuanDasar?->satuan_cd ?? 'PCS',
                             $bufferDesc,
                             $actor,
-                            $header->gudang_tujuan_id ?: $header->gudang_id
+                            $header->gudang_tujuan_id ?: $header->gudang_id,
+                            $dtl->batch_no
                         );
                     }
                 }

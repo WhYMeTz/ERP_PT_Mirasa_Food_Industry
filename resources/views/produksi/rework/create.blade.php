@@ -103,25 +103,10 @@
                     <span>Parameter Sumber &amp; Tujuan Sortir</span>
                 </div>
 
-                {{-- Filter Kategori Batch (Segmented Switcher Selaras PO Penjualan) --}}
-                <div class="rwk-seg-pills" id="batchFilterPills" role="group" aria-label="Filter jenis batch sumber">
-                    <button type="button" class="rwk-seg-btn is-active" data-filter="ALL" onclick="setBatchFilter('ALL')">
-                        <span>Semua Stok</span>
-                        <span class="rwk-seg-badge" id="pillCountAll">0</span>
-                    </button>
-                    <button type="button" class="rwk-seg-btn" data-filter="RETUR" onclick="setBatchFilter('RETUR')">
-                        <span>Retur / Hold</span>
-                        <span class="rwk-seg-badge" id="pillCountRetur">0</span>
-                    </button>
-                    <button type="button" class="rwk-seg-btn" data-filter="FG" onclick="setBatchFilter('FG')">
-                        <span>Barang Jadi</span>
-                        <span class="rwk-seg-badge" id="pillCountFg">0</span>
-                    </button>
-                    <button type="button" class="rwk-seg-btn" data-filter="WIP" onclick="setBatchFilter('WIP')">
-                        <span>Curah WIP</span>
-                        <span class="rwk-seg-badge" id="pillCountWip">0</span>
-                    </button>
-                </div>
+                <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem; font-weight: 700; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; padding: 0.3rem 0.7rem; border-radius: 9999px;">
+                    <span id="pillCountAll" style="color: #0f172a; font-variant-numeric: tabular-nums;">0</span>
+                    <span>Batch Retur / Hold Siap Sortir</span>
+                </span>
             </div>
 
             {{-- BARIS 1: SUMBER BATCH (LEBAR PENUH) & ITEM WIP TUJUAN --}}
@@ -130,7 +115,7 @@
                 <div class="rwk-picker-wrap rwk-field-col" id="batchPickerWrap">
                     <div class="rwk-label-row">
                         <label class="po-field-label" for="batchSearchInput">
-                            Batch / Barang Sumber <span style="color: #dc2626;">*</span>
+                            Batch Retur / Hold Sumber <span style="color: #dc2626;">*</span>
                         </label>
                     </div>
                     <div class="rwk-picker-search-box" id="batchSearchBox">
@@ -292,7 +277,7 @@
                                     Keripik Curah Layak Kemas Ulang <span style="color:#dc2626;">*</span>
                                 </div>
                                 <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
-                                    Tersimpan terpisah di item WIP pilihan di atas untuk proses Packaging / dicampur Berko.
+                                    Tersimpan terpisah di item WIP pilihan di atas untuk siap dipakai di Pengemasan (FG).
                                 </div>
                             </td>
                             <td>
@@ -309,7 +294,7 @@
                         <tr>
                             <td style="text-align: center; color: #64748b; font-weight: 600;">2</td>
                             <td>
-                                <div style="font-weight: 600; color: #0f172a; font-size: 0.825rem;">Afkir Keripik Lengket (Berko)</div>
+                                <div style="font-weight: 600; color: #0f172a; font-size: 0.825rem;">Afkir Keripik Lengket</div>
                                 <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">Keripik lengket / karamelisasi yang dipisahkan saat sortir (opsional).</div>
                             </td>
                             <td>
@@ -344,13 +329,13 @@
                 </table>
             </div>
 
-            {{-- SUB-PANEL PEMULIHAN KARTON IFM (OTOMATIS TAMPIL JIKA SUMBER FG) --}}
+            {{-- SUB-PANEL PEMULIHAN KARTON (WAJIB DIISI JIKA SUMBER FG) --}}
             <div id="cardPemulihanKarton" class="rwk-karton-panel" style="display: none;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
                     <div>
-                        <strong style="font-size: 0.8125rem; color: #0f172a;">Pemulihan Karton Bekas IFM (Opsional)</strong>
+                        <strong style="font-size: 0.8125rem; color: #0f172a;">Pemulihan Karton Bekas <span style="color: #dc2626;">*</span></strong>
                         <span style="font-size: 0.74rem; color: #64748b; margin-left: 0.4rem;">
-                            Dus utuh masuk <strong>Karton Bekas (Rp 0)</strong> untuk dipakai kemas ulang.
+                            Alokasikan seluruh dus dibongkar ke <strong>Layak Puteran</strong> atau <strong>Rusak / Robek</strong>.
                         </span>
                     </div>
                     <span id="kartonBalanceNotice" style="display: none; font-size: 0.75rem; font-weight: 600;"></span>
@@ -358,7 +343,7 @@
                 <div class="rwk-karton-grid">
                     <div class="rwk-field-col">
                         <div class="rwk-label-row">
-                            <label class="po-field-label" for="dusDibongkar">Total Dus Dibongkar</label>
+                            <label class="po-field-label" for="dusDibongkar">Total Dus Dibongkar <span style="color: #dc2626;">*</span></label>
                         </div>
                         <div class="rwk-unit-input-wrap">
                             <input type="number" min="0" name="dus_dibongkar" id="dusDibongkar" class="rwk-unit-input" placeholder="0" value="{{ old('dus_dibongkar', 0) }}">
@@ -367,7 +352,7 @@
                     </div>
                     <div class="rwk-field-col">
                         <div class="rwk-label-row">
-                            <label class="po-field-label" for="dusPuteran">Dus Layak Puteran</label>
+                            <label class="po-field-label" for="dusPuteran">Dus Layak Puteran <span style="color: #dc2626;">*</span></label>
                         </div>
                         <div class="rwk-unit-input-wrap">
                             <input type="number" min="0" name="dus_puteran" id="dusPuteran" class="rwk-unit-input" placeholder="0" value="{{ old('dus_puteran', 0) }}">
@@ -376,7 +361,7 @@
                     </div>
                     <div class="rwk-field-col">
                         <div class="rwk-label-row">
-                            <label class="po-field-label" for="dusRusak">Dus Rusak / Robek</label>
+                            <label class="po-field-label" for="dusRusak">Dus Rusak / Robek <span style="color: #dc2626;">*</span></label>
                         </div>
                         <div class="rwk-unit-input-wrap">
                             <input type="number" min="0" name="dus_rusak" id="dusRusak" class="rwk-unit-input" placeholder="0" value="{{ old('dus_rusak', 0) }}">

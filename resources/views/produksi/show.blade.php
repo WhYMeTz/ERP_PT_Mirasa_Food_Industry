@@ -4,6 +4,118 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/produksi/produksi-show.css') }}?v={{ filemtime(public_path('css/produksi/produksi-show.css')) }}">
+    @if (request()->boolean('preview_doc'))
+        @php
+            $previewPrintCss = '';
+            $rawShowCss = @file_get_contents(public_path('css/produksi/produksi-show.css'));
+            if ($rawShowCss !== false && ($startPos = strpos($rawShowCss, '@media print')) !== false) {
+                $openBrace = strpos($rawShowCss, '{', $startPos);
+                if ($openBrace !== false) {
+                    $depth = 0;
+                    $len = strlen($rawShowCss);
+                    $endPos = null;
+                    for ($i = $openBrace; $i < $len; $i++) {
+                        $ch = $rawShowCss[$i];
+                        if ($ch === '{') {
+                            $depth++;
+                        } elseif ($ch === '}') {
+                            $depth--;
+                            if ($depth === 0) {
+                                $endPos = $i;
+                                break;
+                            }
+                        }
+                    }
+                    if ($endPos !== null) {
+                        $inner = substr($rawShowCss, $openBrace + 1, $endPos - $openBrace - 1);
+                        $previewPrintCss = preg_replace('/@page\s*\{[^}]*\}/i', '', $inner) ?? '';
+                    }
+                }
+            }
+        @endphp
+        <style>
+            {!! $previewPrintCss !!}
+
+            /* Wrapper lembar standar A4 (210mm x 297mm) untuk pratinjau pop-up */
+            aside, nav, header, footer, .sidebar, .topbar, .app-sidebar, .app-header, .no-print {
+                display: none !important;
+            }
+            html, body {
+                background: #f8fafc !important;
+                margin: 0 !important;
+                padding: 18px 16px 28px 16px !important;
+            }
+            main {
+                width: 210mm !important;
+                max-width: 100% !important;
+                min-height: 297mm !important;
+                margin: 0 auto !important;
+                padding: 8mm 10mm 10mm 10mm !important;
+                background: #ffffff !important;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            .show-container {
+                display: flex !important;
+                flex-direction: column !important;
+                flex: 1 1 auto !important;
+                width: 100% !important;
+            }
+            .print-only {
+                display: flex !important;
+                flex-direction: column !important;
+                flex: 1 1 auto !important;
+                padding-bottom: 0 !important;
+            }
+            .footer-note {
+                position: static !important;
+                margin-top: auto !important;
+                padding-top: 6px !important;
+            }
+            .print-data-table-tight {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+            }
+            .print-data-table-tight th {
+                padding: 5px 4px !important;
+                font-size: 7.2pt !important;
+                white-space: nowrap !important;
+                letter-spacing: 0 !important;
+            }
+            .print-data-table-tight td {
+                padding: 4px 4px !important;
+                font-size: 7.6pt !important;
+                word-wrap: break-word !important;
+            }
+            @media print {
+                html, body {
+                    background: #ffffff !important;
+                    padding: 0 !important;
+                }
+                main {
+                    width: auto !important;
+                    max-width: 100% !important;
+                    min-height: auto !important;
+                    display: block !important;
+                    padding: 0 !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                }
+                .show-container,
+                .print-only {
+                    display: block !important;
+                }
+                .footer-note {
+                    position: fixed !important;
+                    margin-top: 0 !important;
+                }
+            }
+        </style>
+    @endif
 @endpush
 
 @section('content')
@@ -74,24 +186,24 @@
                 <td class="kop-doc-control" style="width: 250px; text-align: right; vertical-align: middle;">
                     <table class="doc-control-box" style="width: 100%; border: 1.5px solid #000000; border-collapse: collapse; font-size: 7pt; background: #ffffff;">
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; width: 70px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">No. Dokumen</td>
+                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; width: 70px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                             <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; width: 8px; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; font-family: monospace; font-weight: bold; white-space: nowrap;">{{ $produksi->produksi_no }}</td>
+                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; font-family: monospace; font-weight: bold; white-space: nowrap;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">Tgl. Produksi</td>
+                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                             <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">{{ \Carbon\Carbon::parse($produksi->produksi_tgl)->format('d/m/Y') }}</td>
+                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">Lini Produksi</td>
+                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                             <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">{{ $produksi->lini_produksi }}</td>
+                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">Shift Kerja</td>
+                            <td class="dcb-label" style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: 700; color: #000000; background: #f8fafc; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                             <td class="dcb-sep" style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc; font-size: 6.8pt;">:</td>
-                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">Shift {{ $produksi->shift_cd ?: '-' }}</td>
+                            <td class="dcb-val" style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-size: 6.8pt; white-space: nowrap;">&nbsp;</td>
                         </tr>
                     </table>
                 </td>
@@ -102,33 +214,39 @@
 
         <div class="doc-header-banner">
             <div class="doc-main-title">BUKTI HASIL PRODUKSI</div>
+            <div class="doc-sub-code">No. Dokumen: {{ $produksi->produksi_no }}</div>
         </div>
 
-        {{-- INFORMASI DOKUMEN PARAMETER (RINGKAS, TEPAT GUNA, TANPA DUPLIKASI KOP) --}}
+        {{-- INFORMASI DOKUMEN PARAMETER (RINGKAS, TEPAT GUNA, TANPA DUPLIKASI) --}}
         <table class="meta-table">
+            <tr>
+                <td class="meta-label">Tanggal Produksi</td>
+                <td class="meta-val">
+                    <strong>{{ \Carbon\Carbon::parse($produksi->produksi_tgl)->format('d/m/Y') }}</strong>
+                    @if(!empty($produksi->shift_cd))
+                        <span style="font-size: 7.5pt; color: #475569;">&bull; Shift {{ $produksi->shift_cd }}</span>
+                    @endif
+                </td>
+                <td class="meta-label">Lini Produksi</td>
+                <td class="meta-val">
+                    <strong>{{ $produksi->lini_produksi ?: '-' }}</strong>
+                </td>
+            </tr>
             <tr>
                 <td class="meta-label">Lokasi &amp; Gudang Simpan</td>
                 <td class="meta-val">
                     <strong>{{ $isBmbDoc ? 'CV Bahtera Mandiri Bersama' : 'PT Mirasa Food Industry' }}</strong>
                     &bull; {{ $produksi->gudang?->gudang_nm ?? 'Gudang Utama Pabrik' }}
                 </td>
-                <td class="meta-label">Dokumen Bahan (BPPB)</td>
+                <td class="meta-label">Estimasi Exp</td>
                 <td class="meta-val">
-                    @if($produksi->pemakaianBahan)
-                        <strong style="font-family: monospace;">{{ $produksi->pemakaianBahan->pakai_no }}</strong>
-                        @if($produksi->pemakaianBahan->tujuan_pemakaian)
-                            <span style="font-size: 7.5pt; color: #64748b;">({{ $produksi->pemakaianBahan->tujuan_pemakaian }})</span>
-                        @endif
-                    @else
-                        -
-                    @endif
+                    <strong>{{ $expDate }}</strong>
                 </td>
             </tr>
             <tr>
-                <td class="meta-label">Batch &amp; Estimasi Exp</td>
+                <td class="meta-label">No. Batch</td>
                 <td class="meta-val">
                     <strong style="font-family: monospace;">{{ in_array($produksi->batch_wip_no, ['BELUM TERBIT', 'PENDING']) ? ($isIfm ? 'Buffer Stock IFM' : 'BELUM TERBIT') : ($produksi->batch_wip_no ?: '-') }}</strong>
-                    <span style="font-size: 7.5pt; color: #475569; margin-left: 4px;">(Exp: {{ $expDate }})</span>
                 </td>
                 <td class="meta-label">{{ $isIfm && (int)$produksi->qty_karton > 0 ? 'Kemasan Karton Box' : 'Bentuk Kemasan' }}</td>
                 <td class="meta-val">
@@ -152,15 +270,6 @@
                         <span style="font-size: 7.5pt; color: #475569;">(Singkong Kulit)</span>
                     @endif
                 </td>
-                <td class="meta-label">Total Hasil Output WIP</td>
-                <td class="meta-val">
-                    <strong>{{ number_format($produksi->total_wip_qty, 2, ',', '.') }} kg</strong>
-                    @if ($produksi->qty_karton)
-                        <span style="font-size: 7.5pt; color: #475569;">({{ number_format($produksi->qty_karton, 0, ',', '.') }} Karton)</span>
-                    @endif
-                </td>
-            </tr>
-            <tr>
                 <td class="meta-label">{{ $isCampur ? 'Rendemen Setara Kulit' : ($isKupas ? 'Rendemen Kupas' : 'Rendemen Kulit') }}</td>
                 <td class="meta-val">
                     @if($isCampur)
@@ -171,13 +280,6 @@
                         <span style="font-size: 7.5pt; color: #475569;">(Setara Kulit: {{ number_format($rKulit, 2, ',', '.') }}%)</span>
                     @else
                         <strong>{{ number_format($rKulit, 2, ',', '.') }}%</strong>
-                    @endif
-                </td>
-                <td class="meta-label">Total Berko</td>
-                <td class="meta-val">
-                    <strong>{{ number_format($totalBerko, 2, ',', '.') }} kg</strong>
-                    @if($lengketQty > 0)
-                        <span style="font-size: 7pt; color: #475569;">(Lengket: {{ number_format($lengketQty, 1, ',', '.') }} kg)</span>
                     @endif
                 </td>
             </tr>
@@ -442,7 +544,9 @@
             </div>
 
             <div class="show-actions">
-                <button type="button" onclick="printProduksiDoc()" class="prd-btn-outline">
+                <button type="button"
+                        onclick="openPenjualanPdfModal('{{ route('produksi.show', $produksi->produksi_id) }}?preview_doc=1', 'Bukti Hasil Produksi', '{{ $produksi->produksi_no }}')"
+                        class="prd-btn-outline">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>Cetak Dokumen</span>
                 </button>
@@ -1441,6 +1545,9 @@
 </div>
 @endif
 @include('produksi.partials.pill-loader')
+@if (!request()->boolean('preview_doc'))
+    @include('penjualan.partials.modal-preview-pdf')
+@endif
 @endsection
 
 {{-- MODAL KOREKSI GRADE OUTPUT WIP --}}
@@ -1675,6 +1782,12 @@
             window.addEventListener('afterprint', () => { document.title = origTitle; }, { once: true });
             window.print();
             setTimeout(() => { document.title = origTitle; }, 1000);
+        }
+
+        if (new URLSearchParams(window.location.search).get('print') === '1') {
+            window.addEventListener('load', function () {
+                setTimeout(() => { printProduksiDoc(); }, 250);
+            });
         }
 
         function fmtIdNum(val, dec = 2) {

@@ -92,8 +92,9 @@
                     <div class="ds-form-group">
                         <label class="ds-label" for="gudang_id">Perusahaan / Gudang <span class="req">*</span></label>
                         <select name="gudang_id" id="gudang_id" class="ds-ctrl" required style="font-weight: 600;">
+                            <option value="">-- Pilih Perusahaan / Gudang --</option>
                             @foreach ($gudangList as $gdg)
-                                <option value="{{ $gdg->gudang_id }}" {{ (old('gudang_id', $defaultGudangId) == $gdg->gudang_id) ? 'selected' : '' }}>
+                                <option value="{{ $gdg->gudang_id }}" {{ (string) old('gudang_id') === (string) $gdg->gudang_id ? 'selected' : '' }}>
                                     {{ $gdg->gudang_nm }} ({{ $gdg->gudang_cd }})
                                 </option>
                             @endforeach
@@ -125,12 +126,12 @@
                         <thead>
                             <tr>
                                 <th style="width: 35px; text-align: center;">No</th>
-                                <th style="min-width: 240px;">Produk Siap Jual</th>
+                                <th style="min-width: 240px;">Produk Siap Jual <span class="req" style="color: #dc2626;">*</span></th>
                                 <th style="min-width: 250px;">Pilihan Batch (FIFO / FEFO)</th>
                                 <th style="width: 155px; text-align: center;">Ketersediaan Stok</th>
-                                <th style="width: 100px; text-align: center;">Qty</th>
+                                <th style="width: 100px; text-align: center;">Qty <span class="req" style="color: #dc2626;">*</span></th>
                                 <th style="width: 80px; text-align: center;">Satuan</th>
-                                <th style="width: 135px; text-align: right;">Harga Satuan (Rp)</th>
+                                <th style="width: 135px; text-align: right;">Harga Satuan (Rp) <span class="req" style="color: #dc2626;">*</span></th>
                                 <th style="width: 90px; text-align: center;">Diskon (%)</th>
                                 <th style="width: 145px; text-align: right;">Subtotal (Rp)</th>
                                 <th style="width: 50px; text-align: center;">Aksi</th>

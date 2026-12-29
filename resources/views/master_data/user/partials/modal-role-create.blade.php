@@ -1,49 +1,159 @@
-{{-- MODAL TAMBAH ROLE BARU --}}
-<div id="modalTambahRole" class="modal-backdrop">
-    <div class="modal-dialog" style="max-width: 520px;">
-        <div class="modal-header">
-            <h2 class="modal-title" style="display: flex; align-items: center; gap: 0.5rem;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>Tambah Peran (Role) Baru</span>
-            </h2>
-            <button type="button" class="modal-close" onclick="closeModal('modalTambahRole')">&times;</button>
+{{-- MODAL TAMBAH PERAN (ROLE) BARU (ALIGNED WITH MASTER DATA BARANG STANDARD) --}}
+<div id="modalTambahRole" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTambahRoleTitle">
+    <div class="modal-dialog brg-modal-dialog" style="max-width: 540px;">
+        <div class="brg-modal-header">
+            <div class="brg-modal-title-wrap">
+                <span class="brg-modal-icon">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                    </svg>
+                </span>
+                <div>
+                    <h2 id="modalTambahRoleTitle" class="brg-modal-title">Tambah Peran Baru</h2>
+                    <p class="brg-modal-subtitle">Registrasi peran operasional kustom untuk pengaturan hak akses ERP</p>
+                </div>
+            </div>
+            <button type="button" class="brg-modal-close" onclick="closeModal('modalTambahRole')" aria-label="Tutup modal">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
         </div>
-        <form action="{{ route('admin.roles.store') }}" method="POST">
+
+        <form id="formTambahRole" action="{{ route('admin.roles.store') }}" method="POST" novalidate>
             @csrf
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="create_role_code" class="form-label">Kode Peran (Role Code) <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="create_role_code" name="role_cd" class="form-control" placeholder="Contoh: SALES, OPERATOR_LAB" style="text-transform: uppercase;" required oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_')">
-                    <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Hanya huruf kapital, angka, dan underscore (_). Digunakan sebagai identifier sistem.</small>
+            <div class="brg-modal-body">
+                <div class="brg-form-grid">
+                    <div class="brg-form-group">
+                        <label for="create_role_code" class="brg-form-label">Kode Peran <span class="brg-required">*</span></label>
+                        <input type="text"
+                               id="create_role_code"
+                               name="role_cd"
+                               class="brg-form-control brg-mono-input"
+                               placeholder="ADMIN_PENJUALAN"
+                               style="text-transform: uppercase;"
+                               required
+                               oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'); clearRoleFieldError(this)">
+                        <div class="field-error-text" data-error-for="create_role_code"></div>
+                        <small class="brg-form-hint">Huruf kapital, angka, atau underscore (_).</small>
+                    </div>
+
+                    <div class="brg-form-group">
+                        <label for="create_role_name" class="brg-form-label">Nama Peran Lengkap <span class="brg-required">*</span></label>
+                        <input type="text"
+                               id="create_role_name"
+                               name="role_nm"
+                               class="brg-form-control"
+                               placeholder="Admin Penjualan & Order"
+                               required
+                               oninput="clearRoleFieldError(this)">
+                        <div class="field-error-text" data-error-for="create_role_name"></div>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="create_role_name" class="form-label">Nama Peran Lengkap <span style="color:#ef4444;">*</span></label>
-                    <input type="text" id="create_role_name" name="role_nm" class="form-control" placeholder="Contoh: Tim Sales & Marketing" required>
+                <div class="brg-form-group">
+                    <label for="create_role_desc" class="brg-form-label">Deskripsi &amp; Tanggung Jawab</label>
+                    <textarea id="create_role_desc"
+                              name="desc_txt"
+                              class="brg-form-control"
+                              rows="2"
+                              style="height: auto; padding-top: 0.55rem; padding-bottom: 0.55rem;"
+                              placeholder="Mengelola Sales Order, surat jalan, dan tagihan pelanggan."></textarea>
                 </div>
 
-                <div class="form-group">
-                    <label for="create_role_desc" class="form-label">Deskripsi &amp; Tanggung Jawab</label>
-                    <textarea id="create_role_desc" name="desc_txt" class="form-control" rows="2" placeholder="Contoh: Bertanggung jawab atas penjualan dan pemesanan pelanggan."></textarea>
-                </div>
-
-                <div class="form-group" style="margin-bottom: 0;">
-                    <label for="create_copy_from" class="form-label">Salin Hak Akses Awal Dari</label>
-                    <select id="create_copy_from" name="copy_from_role" class="form-control">
-                        <option value="">-- Mulai dari Kosong (Semua Hak Akses Nonaktif) --</option>
+                <div class="brg-section-box" style="margin-bottom: 0;">
+                    <div class="brg-label-row">
+                        <label for="create_copy_from" class="brg-form-label">Salin Hak Akses Awal Dari</label>
+                        <span class="brg-tag-chip">Opsional</span>
+                    </div>
+                    <select id="create_copy_from" name="copy_from_role" class="brg-form-control">
+                        <option value="">Mulai dari kosong (semua izin nonaktif)</option>
                         @foreach ($allRoles as $r)
                             @if ($r->role_cd !== 'SUPERADMIN')
-                                <option value="{{ $r->role_cd }}">Salin izin dari {{ $r->role_nm }} ({{ $r->role_cd }})</option>
+                                <option value="{{ $r->role_cd }}">{{ $r->role_nm }} ({{ $r->role_cd }})</option>
                             @endif
                         @endforeach
                     </select>
-                    <small style="color: #64748b; font-size: 0.75rem; display: block; margin-top: 0.25rem;">Mempercepat konfigurasi dengan menyalin centang izin dari peran yang sudah ada.</small>
+                    <small class="brg-form-hint">Mempercepat konfigurasi dengan menyalin centang izin dari peran yang sudah ada.</small>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('modalTambahRole')">Batal</button>
-                <button type="submit" class="btn btn-primary" style="font-weight: 700;">Simpan Peran Baru</button>
+
+            <div class="brg-modal-footer">
+                <button type="button" class="brg-btn-secondary" onclick="resetRoleFormErrors('formTambahRole'); closeModal('modalTambahRole')">Batal</button>
+                <button type="submit" class="brg-btn-primary">Simpan Peran</button>
             </div>
         </form>
     </div>
 </div>
+
+<script>
+    window.clearRoleFieldError = window.clearRoleFieldError || function (input) {
+        if (!input) return;
+        input.classList.remove('is-invalid');
+        const errEl = document.querySelector('.field-error-text[data-error-for="' + input.id + '"]');
+        if (errEl) {
+            errEl.textContent = '';
+            errEl.classList.remove('is-visible');
+        }
+    };
+
+    window.setRoleFieldError = window.setRoleFieldError || function (input, msg) {
+        if (!input) return;
+        input.classList.add('is-invalid');
+        const errEl = document.querySelector('.field-error-text[data-error-for="' + input.id + '"]');
+        if (errEl) {
+            errEl.textContent = msg;
+            errEl.classList.add('is-visible');
+        }
+    };
+
+    window.resetRoleFormErrors = window.resetRoleFormErrors || function (formId) {
+        const form = document.getElementById(formId);
+        if (!form) return;
+        form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+        form.querySelectorAll('.field-error-text.is-visible').forEach(el => {
+            el.textContent = '';
+            el.classList.remove('is-visible');
+        });
+    };
+
+    (function () {
+        const form = document.getElementById('formTambahRole');
+        if (!form) return;
+        form.addEventListener('submit', function (e) {
+            let firstInvalid = null;
+            const errors = [];
+            const codeEl = document.getElementById('create_role_code');
+            const nameEl = document.getElementById('create_role_name');
+
+            clearRoleFieldError(codeEl);
+            clearRoleFieldError(nameEl);
+
+            if (!codeEl.value.trim()) {
+                const msg = 'Kode peran wajib diisi (contoh: ADMIN_PENJUALAN).';
+                setRoleFieldError(codeEl, msg);
+                errors.push(msg);
+                firstInvalid = firstInvalid || codeEl;
+            }
+            if (!nameEl.value.trim()) {
+                const msg = 'Nama peran lengkap wajib diisi.';
+                setRoleFieldError(nameEl, msg);
+                errors.push(msg);
+                firstInvalid = firstInvalid || nameEl;
+            }
+
+            if (firstInvalid) {
+                e.preventDefault();
+                if (typeof window.showErpToast === 'function') {
+                    window.showErpToast({
+                        type: 'error',
+                        title: 'Periksa Isian Formulir',
+                        items: errors,
+                        duration: 7000,
+                    });
+                }
+                firstInvalid.focus();
+            }
+        });
+    })();
+</script>

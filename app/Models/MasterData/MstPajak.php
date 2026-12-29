@@ -119,4 +119,60 @@ class MstPajak extends Model
     {
         return number_format($this->tarif_persen, 2, ',', '.') . '%';
     }
+
+    /**
+     * Bersihkan cache tarif PPN penjualan setiap kali Master Pajak berubah
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::clearSalesPpnCache());
+        static::deleted(fn () => static::clearSalesPpnCache());
+    }
+
+    public static function clearSalesPpnCache(): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('mirasa_active_sales_ppn_rate');
+    }
+
+    /**
+     * Ambil tarif PPN penjualan aktif secara dinamis dari tabel mst_pajak
+     * (tidak lagi hardcode 11% di kode; mengikuti perubahan di Master Pajak & Tarif).
+     */
+    public static function getActiveSalesPpnRate(): float
+    {
+        return (float) \Illuminate\Support\Facades\Cache::remember('mirasa_active_sales_ppn_rate', 3600, function () {
+            $pajak = static::where('deleted_st', false)
+                ->where('active_st', true)
+                ->where('is_penjualan', true)
+                ->where('sifat_pajak', 'TAMBAH')
+                ->where('tarif_persen', '>', 0)
+                ->orderByDesc('is_default')
+                ->orderBy('pajak_id')
+                ->first();
+
+            return $pajak ? (float) $pajak->tarif_persen : 0.0;
+        });
+    }
+
+    /**
+     * Label tampilan PPN penjualan aktif (mis. "Ber-PPN (11%)" atau "Ber-PPN (12%)")
+     */
+    public static function getActiveSalesPpnLabel(): string
+    {
+        $rate = static::getActiveSalesPpnRate();
+        $formatted = rtrim(rtrim(number_format($rate, 2, ',', '.'), '0'), ',');
+        return "Ber-PPN ({$formatted}%)";
+    }
+
+    /**
+     * Cek apakah kode pajak / default_ppn mewakili transaksi kena PPN
+     */
+    public static function isTaxableCode(?string $code): bool
+    {
+        $norm = strtoupper(trim((string) $code));
+        if ($norm === '' || $norm === 'NON_PPN' || $norm === 'NON-PPN' || $norm === '0') {
+            return false;
+        }
+        return str_starts_with($norm, 'PPN');
+    }
 }

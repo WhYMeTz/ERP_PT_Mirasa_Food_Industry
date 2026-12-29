@@ -1601,7 +1601,13 @@ class ProduksiController extends Controller
         $liniLabel = $lini === 'ALL' ? 'Semua Lini' : (string) $lini;
         $shiftLabel = in_array($shift, ['A', 'B'], true) ? $shift : null;
 
-        $pdf = Pdf::loadView('produksi.pdf.rekap-hpp', compact('report', 'year', 'month', 'monthName', 'pabrikLabel', 'liniLabel', 'shiftLabel'))
+        $viewData = compact('report', 'year', 'month', 'monthName', 'pabrikLabel', 'liniLabel', 'shiftLabel');
+
+        if ($request->boolean('preview_html')) {
+            return view('produksi.pdf.rekap-hpp', array_merge($viewData, ['isHtmlPreview' => true]));
+        }
+
+        $pdf = Pdf::loadView('produksi.pdf.rekap-hpp', $viewData)
             ->setPaper('a4', 'landscape');
 
         return $pdf->stream("Rekap_HPP_{$monthName}_{$year}.pdf");

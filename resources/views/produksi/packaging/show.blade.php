@@ -153,7 +153,7 @@
 
         <div class="pkg-doc-banner">
             <div class="pkg-doc-title">BUKTI HASIL PENGEMASAN</div>
-            <div class="pkg-doc-sub">No. Dokumen: {{ $header->pack_no }}</div>
+            <div class="pkg-doc-sub">No. Pengemasan: {{ $header->pack_no }}</div>
         </div>
 
         {{-- INFORMASI PARAMETER DOKUMEN --}}

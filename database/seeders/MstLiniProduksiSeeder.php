@@ -8,8 +8,8 @@ use Illuminate\Database\Seeder;
 class MstLiniProduksiSeeder extends Seeder
 {
     /**
-     * Run the database seeds for Master Lini Produksi.
-     * Hanya lini produksi aktif resmi pabrik PT Mirasa Food Industry: IFM dan MANUAL.
+     * Isi data awal Master Lini Produksi resmi pabrik PT Mirasa Food Industry:
+     * IFM (WIP), MANUAL (WIP), dan PACKAGING (FG).
      */
     public function run(): void
     {
@@ -20,27 +20,33 @@ class MstLiniProduksiSeeder extends Seeder
                 'kategori_lini' => 'WORK IN PROGRESS (WIP)',
                 'tipe_batch'    => 'IFM',
                 'keterangan'    => 'Indofood IFM (WIP-FCC Keripik Singkong Netto 6 Kg/Box)',
+                'active_st'     => true,
+                'deleted_st'    => false,
             ],
             [
                 'lini_cd'       => 'MANUAL',
                 'lini_nm'       => 'PRODUKSI MANUAL',
+                'kategori_lini' => 'WORK IN PROGRESS (WIP)',
+                'tipe_batch'    => 'REGULER',
+                'keterangan'    => 'Lini Penggorengan Manual (Non-Indofood)',
+                'active_st'     => true,
+                'deleted_st'    => false,
+            ],
+            [
+                'lini_cd'       => 'PACKAGING',
+                'lini_nm'       => 'PACKAGING',
                 'kategori_lini' => 'FINISH GOOD (FG)',
                 'tipe_batch'    => 'REGULER',
-                'keterangan'    => 'Produksi Barang Jadi Manual Pabrik Mirasa',
+                'keterangan'    => 'Lini pengemasan',
+                'active_st'     => true,
+                'deleted_st'    => false,
             ],
         ];
 
         foreach ($liniData as $item) {
-            MstLiniProduksi::updateOrCreate(
+            MstLiniProduksi::firstOrCreate(
                 ['lini_cd' => $item['lini_cd']],
-                [
-                    'lini_nm'       => $item['lini_nm'],
-                    'kategori_lini' => $item['kategori_lini'],
-                    'tipe_batch'    => $item['tipe_batch'],
-                    'keterangan'    => $item['keterangan'],
-                    'active_st'     => true,
-                    'deleted_st'    => false,
-                ]
+                $item
             );
         }
     }

@@ -334,8 +334,9 @@ document.addEventListener('DOMContentLoaded', function () {
         let ppn = 0;
 
         if (isPpn) {
-            ppn = Math.round(dpp * 0.11);
-            if (displayPpnStatus) displayPpnStatus.textContent = 'PPN 11%';
+            const activePpnRate = Number(window.ERP_ACTIVE_PPN_RATE) || 0;
+            ppn = Math.round(dpp * (activePpnRate / 100));
+            if (displayPpnStatus) displayPpnStatus.textContent = window.ERP_ACTIVE_PPN_LABEL || 'Ber-PPN';
             if (dppRowEl) dppRowEl.style.display = 'flex';
             if (ppnRowEl) ppnRowEl.style.display = 'flex';
             if (displayDppEl) displayDppEl.textContent = 'Rp ' + Math.round(dpp).toLocaleString('id-ID');

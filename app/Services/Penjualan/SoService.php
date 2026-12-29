@@ -2613,23 +2613,25 @@ class SoService
         $totalPpn = 0;
         $hasPpn = false;
         $hasNonPpn = false;
+        $activePpnRate = \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
 
         foreach ($rawItems as $item) {
             $qty = (float) ($item['pesan_qty'] ?? 0);
             $harga = (float) ($item['harga_satuan'] ?? 0);
             $diskonPersen = (float) ($item['diskon_persen'] ?? 0);
             $potonganRp = (float) ($item['potongan_nominal'] ?? 0);
-            $ppnTipe = ($item['ppn_tipe'] ?? 'NON_PPN') === 'PPN_11' ? 'PPN_11' : 'NON_PPN';
+            $isItemTaxable = \App\Models\MasterData\MstPajak::isTaxableCode($item['ppn_tipe'] ?? 'NON_PPN');
+            $ppnTipe = $isItemTaxable ? 'PPN_11' : 'NON_PPN';
 
             $brutoBaris = $qty * $harga;
             $diskonBaris = $brutoBaris * ($diskonPersen / 100);
             $nettoBaris = max(0, $brutoBaris - $diskonBaris - $potonganRp);
             $hargaNetto = $qty > 0 ? ($nettoBaris / $qty) : 0;
 
-            if ($ppnTipe === 'PPN_11') {
+            if ($isItemTaxable && $activePpnRate > 0) {
                 $hasPpn = true;
-                $ppnPersen = 11.0;
-                $ppnBaris = round($nettoBaris * 0.11, 2);
+                $ppnPersen = $activePpnRate;
+                $ppnBaris = round($nettoBaris * ($activePpnRate / 100), 2);
             } else {
                 $hasNonPpn = true;
                 $ppnPersen = 0.0;
@@ -2680,7 +2682,7 @@ class SoService
             'potongan_nominal' => $grandPotongan,
             'dpp_nominal'      => $finalDpp,
             'ppn_tipe'         => $overallPpnTipe,
-            'ppn_persen'       => $overallPpnTipe === 'PPN_11' ? 11.0 : ($overallPpnTipe === 'NON_PPN' ? 0.0 : 11.0),
+            'ppn_persen'       => $overallPpnTipe === 'NON_PPN' ? 0.0 : $activePpnRate,
             'ppn_nominal'      => $totalPpn,
             'total_tagihan'    => $grandTotal,
         ];

@@ -36,7 +36,7 @@
                 <h1>Edit PO Penjualan</h1>
                 <span class="po-pill-badge po-pill-code">{{ $order->so_no }}</span>
                 <span class="po-pill-badge" style="font-size: 0.72rem; background: #f1f5f9; color: #334155; font-weight: 700;">{{ $order->status_cd }}</span>
-                <span id="badgeTopIndicator" class="po-pill-badge" style="font-size: 0.7rem;">{{ $order->ppn_tipe === 'PPN_11' ? 'Ber-PPN (11%)' : 'Non-PPN' }}</span>
+                <span id="badgeTopIndicator" class="po-pill-badge" style="font-size: 0.7rem;">{{ \App\Models\MasterData\MstPajak::isTaxableCode($order->ppn_tipe) ? \App\Models\MasterData\MstPajak::getActiveSalesPpnLabel() : 'Non-PPN' }}</span>
                 {{-- Invisible helper nodes for JS sync --}}
                 <span id="topLiveGrandTotal" style="display: none;">Rp {{ number_format((float) ($order->total_tagihan ?? 0), 0, ',', '.') }}</span>
                 <span id="topLiveItemCount" style="display: none;">{{ $order->details->count() }} Item</span>
@@ -228,7 +228,7 @@
                     </label>
                     <select name="ppn_tipe_header" id="ppnTipeHeader" class="po-field-select" required>
                         <option value="">-- Pilih Status PPN --</option>
-                        <option value="PPN_11" {{ old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN')) === 'PPN_11' ? 'selected' : '' }}>Ber-PPN (11%)</option>
+                        <option value="PPN_11" {{ old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN')) === 'PPN_11' ? 'selected' : '' }}>{{ \App\Models\MasterData\MstPajak::getActiveSalesPpnLabel() }}</option>
                         <option value="NON_PPN" {{ old('ppn_tipe_header', $order->ppn_tipe ?? ($order->ppn_nominal > 0 ? 'PPN_11' : 'NON_PPN')) === 'NON_PPN' ? 'selected' : '' }}>Non-PPN</option>
                     </select>
                 </div>

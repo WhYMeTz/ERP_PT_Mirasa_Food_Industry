@@ -28,8 +28,9 @@
                 <span>Cetak PDF</span>
             </button>
         @else
-            <a href="{{ route('produksi.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'ALL', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}"
+            <a href="{{ route('produksi.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'ALL', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL', 'preview_html' => 1]) }}"
                data-pdf-preview
+               data-pdf-download="{{ route('produksi.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'pabrik' => $pabrikFilter ?? 'ALL', 'lini' => $liniFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}"
                data-pdf-title="Buku Rekapitulasi HPP &amp; Rendemen Produksi"
                data-pdf-docno="{{ $monthsList[$month] ?? $month }} {{ $year }}"
                target="_blank"

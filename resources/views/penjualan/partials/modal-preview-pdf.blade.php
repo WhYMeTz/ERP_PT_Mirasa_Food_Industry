@@ -2,7 +2,7 @@
 <div id="modalPreviewPenjualanPdf"
      style="display: none; position: fixed; inset: 0; z-index: 10100; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1.25rem;"
      onclick="if (event.target === this) closePenjualanPdfModal();">
-    <div style="width: 100%; max-width: 960px; height: 92vh; max-height: 94vh; background: #ffffff; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid #cbd5e1; display: flex; flex-direction: column; overflow: hidden;">
+    <div id="pjDocPdfDialog" style="width: 100%; max-width: 960px; height: 92vh; max-height: 94vh; background: #ffffff; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid #cbd5e1; display: flex; flex-direction: column; overflow: hidden; transition: max-width 0.15s ease;">
         {{-- HEADER TOOLBAR MODAL --}}
         <div style="padding: 0.85rem 1.25rem; background: #ffffff; color: #0f172a; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.65rem; min-width: 0; flex: 1;">
@@ -75,7 +75,7 @@
     if (!window.__penjualanPdfModalBound) {
         window.__penjualanPdfModalBound = true;
 
-        window.openPenjualanPdfModal = function (pdfUrl, titleText, docNo) {
+        window.openPenjualanPdfModal = function (pdfUrl, titleText, docNo, downloadUrl) {
             const modal = document.getElementById('modalPreviewPenjualanPdf');
             const iframe = document.getElementById('pjDocPdfIframe');
             const loading = document.getElementById('pjDocPdfLoading');
@@ -115,9 +115,15 @@
             }
 
             const isHtmlPrintPreview = pdfUrl.includes('preview_doc=1');
+            const isHtmlPdfPreview = pdfUrl.includes('preview_html=1');
+            const dialogEl = document.getElementById('pjDocPdfDialog');
+            if (dialogEl) {
+                dialogEl.style.maxWidth = isHtmlPdfPreview ? '1220px' : '960px';
+            }
+            const resolvedDownloadUrl = downloadUrl || (isHtmlPdfPreview ? pdfUrl.replace(/([?&])preview_html=1(&|$)/, (m, p1, p2) => p2 ? p1 : '') : pdfUrl);
             if (dlLink) {
                 dlLink.style.display = isHtmlPrintPreview ? 'none' : 'inline-flex';
-                dlLink.href = pdfUrl;
+                dlLink.href = resolvedDownloadUrl;
             }
             if (newTab) {
                 newTab.style.display = isHtmlPrintPreview ? 'inline-flex' : 'none';
@@ -125,7 +131,7 @@
             }
             if (loading) loading.style.display = 'flex';
 
-            const cleanPdfUrl = (isHtmlPrintPreview || pdfUrl.includes('#'))
+            const cleanPdfUrl = (isHtmlPrintPreview || isHtmlPdfPreview || pdfUrl.includes('#'))
                 ? pdfUrl
                 : `${pdfUrl}#navpanes=0&view=Fit`;
             iframe.src = cleanPdfUrl;
@@ -168,7 +174,8 @@
             e.preventDefault();
             const title = link.getAttribute('data-pdf-title') || link.getAttribute('title') || link.textContent.trim();
             const docNo = link.getAttribute('data-pdf-docno') || '';
-            window.openPenjualanPdfModal(href, title, docNo);
+            const downloadUrl = link.getAttribute('data-pdf-download') || '';
+            window.openPenjualanPdfModal(href, title, docNo, downloadUrl);
         });
 
         document.addEventListener('keydown', function (e) {

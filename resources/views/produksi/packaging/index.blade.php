@@ -621,7 +621,7 @@
                 <thead style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">
                     <tr>
                         <th style="padding: 0.75rem 0.65rem; width: 46px; text-align: center;">No</th>
-                        <th style="padding: 0.75rem 0.9rem; min-width: 175px; text-align: left;">Dokumen</th>
+                        <th style="padding: 0.75rem 0.9rem; min-width: 175px; text-align: left;">Nomor Pengemasan</th>
                         <th style="padding: 0.75rem 0.9rem; min-width: 195px; text-align: left;">Produk Jadi (FG)</th>
                         <th style="padding: 0.75rem 0.9rem; min-width: 245px; text-align: left;">Bahan WIP &amp; Bumbu</th>
                         <th style="padding: 0.75rem 0.9rem; width: 118px; text-align: right;">Setor</th>

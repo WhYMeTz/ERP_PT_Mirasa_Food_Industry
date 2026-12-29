@@ -26,10 +26,11 @@ class PermissionService
                     'label'   => 'Purchase Order (PO Beli)',
                     'desc'    => 'Pemesanan bahan baku singkong dan bahan penolong ke pemasok.',
                     'actions' => [
-                        'view'   => ['key' => 'po_view',   'label' => 'Lihat Data'],
-                        'create' => ['key' => 'po_create', 'label' => 'Buat PO Baru'],
-                        'edit'   => ['key' => 'po_edit',   'label' => 'Edit / Koreksi'],
-                        'delete' => ['key' => 'po_delete', 'label' => 'Hapus / Batal'],
+                        'view'    => ['key' => 'po_view',    'label' => 'Lihat Data'],
+                        'create'  => ['key' => 'po_create',  'label' => 'Buat PO Baru'],
+                        'edit'    => ['key' => 'po_edit',    'label' => 'Edit / Koreksi'],
+                        'approve' => ['key' => 'po_approve', 'label' => 'Setujui (Approve) PO'],
+                        'delete'  => ['key' => 'po_delete',  'label' => 'Hapus / Batal'],
                     ],
                 ],
                 'QC_MOBILE' => [
@@ -67,6 +68,7 @@ class PermissionService
                     'actions' => [
                         'view'   => ['key' => 'retur_view',   'label' => 'Lihat Retur'],
                         'create' => ['key' => 'retur_create', 'label' => 'Catat Retur Baru'],
+                        'edit'   => ['key' => 'retur_edit',   'label' => 'Edit / Koreksi'],
                         'delete' => ['key' => 'retur_delete', 'label' => 'Hapus / Batal'],
                     ],
                 ],
@@ -92,9 +94,19 @@ class PermissionService
                     'label'   => 'Adjustment Stok (Koreksi Opname)',
                     'desc'    => 'Penyesuaian selisih fisik stok, susut timbangan, dan opname persediaan bahan.',
                     'actions' => [
-                        'view'   => ['key' => 'adjustment_view',   'label' => 'Lihat Koreksi'],
-                        'create' => ['key' => 'adjustment_create', 'label' => 'Input Penyesuaian'],
-                        'delete' => ['key' => 'adjustment_void',   'label' => 'Batalkan / Void'],
+                        'view'    => ['key' => 'adjustment_view',    'label' => 'Lihat Koreksi'],
+                        'create'  => ['key' => 'adjustment_create',  'label' => 'Input Penyesuaian'],
+                        'delete'  => ['key' => 'adjustment_void',    'label' => 'Batalkan / Void'],
+                        'approve' => ['key' => 'adjustment_approve', 'label' => 'Setujui Adjustment'],
+                    ],
+                ],
+                'TRANSFER' => [
+                    'label'   => 'Transfer Antar-Gudang',
+                    'desc'    => 'Mutasi perpindahan stok bahan baku atau barang antar gudang/cabang.',
+                    'actions' => [
+                        'view'   => ['key' => 'transfer_view',   'label' => 'Lihat Transfer'],
+                        'create' => ['key' => 'transfer_create', 'label' => 'Buat Transfer Baru'],
+                        'delete' => ['key' => 'transfer_void',   'label' => 'Batalkan / Void'],
                     ],
                 ],
             ],
@@ -126,6 +138,14 @@ class PermissionService
                         'view'   => ['key' => 'produksi_view',   'label' => 'Lihat Hasil & HPP'],
                         'create' => ['key' => 'produksi_create', 'label' => 'Input Hasil Masak'],
                         'verify' => ['key' => 'produksi_verify', 'label' => 'Verifikasi Gudang WIP'],
+                    ],
+                ],
+                'PACKAGING' => [
+                    'label'   => 'Pengemasan Barang Jadi (Packaging)',
+                    'desc'    => 'Proses pengemasan WIP menjadi produk jadi (FG), buffer ruang kemas, dan histori packing.',
+                    'actions' => [
+                        'view'   => ['key' => 'packaging_view',   'label' => 'Lihat Riwayat Kemas'],
+                        'create' => ['key' => 'packaging_create', 'label' => 'Input Hasil Kemas'],
                     ],
                 ],
             ],
@@ -167,6 +187,22 @@ class PermissionService
                         'delete' => ['key' => 'so_delete', 'label' => 'Hapus / Batal'],
                     ],
                 ],
+                'PENGELUARAN' => [
+                    'label'   => 'Pengeluaran Barang & Surat Jalan',
+                    'desc'    => 'Penerbitan Surat Jalan outbound pengiriman barang jadi ke mitra customer.',
+                    'actions' => [
+                        'view'   => ['key' => 'pengeluaran_view',   'label' => 'Lihat Surat Jalan'],
+                        'create' => ['key' => 'pengeluaran_create', 'label' => 'Buat Surat Jalan'],
+                        'delete' => ['key' => 'pengeluaran_void',   'label' => 'Batalkan / Void SJ'],
+                    ],
+                ],
+                'FAKTUR' => [
+                    'label'   => 'Faktur Penjualan & Tagihan Piutang',
+                    'desc'    => 'Penerbitan faktur komersial (invoice), cetak faktur PDF, dan daftar tagihan customer.',
+                    'actions' => [
+                        'view' => ['key' => 'faktur_view', 'label' => 'Lihat & Cetak Faktur'],
+                    ],
+                ],
             ],
         ],
         'KEUANGAN' => [
@@ -195,6 +231,15 @@ class PermissionService
                         'view'   => ['key' => 'bayar_hutang_view',   'label' => 'Lihat Bukti Bayar'],
                         'create' => ['key' => 'bayar_hutang_create', 'label' => 'Input Pembayaran / BKK'],
                         'delete' => ['key' => 'bayar_hutang_void',   'label' => 'Batalkan / Void Pembayaran'],
+                    ],
+                ],
+                'BAYAR_PIUTANG' => [
+                    'label'   => 'Pelunasan Piutang Customer (AR)',
+                    'desc'    => 'Pencatatan pembayaran faktur penjualan dari mitra customer dan monitoring sisa piutang.',
+                    'actions' => [
+                        'view'   => ['key' => 'bayar_piutang_view',   'label' => 'Lihat Pelunasan Piutang'],
+                        'create' => ['key' => 'bayar_piutang_create', 'label' => 'Input Pelunasan Piutang'],
+                        'delete' => ['key' => 'bayar_piutang_void',   'label' => 'Batalkan / Void Pelunasan'],
                     ],
                 ],
                 'KAS_MASUK' => [
@@ -229,6 +274,61 @@ class PermissionService
                         'view'    => ['key' => 'coa_view',              'label' => 'Lihat COA'],
                         'create'  => ['key' => 'coa_manage',            'label' => 'Kelola Akun COA'],
                         'laporan' => ['key' => 'laporan_keuangan_view', 'label' => 'Buka Laporan Keuangan Resmi'],
+                    ],
+                ],
+                'KATEGORI_PENGELUARAN' => [
+                    'label'   => 'Kategori Pengeluaran Kas',
+                    'desc'    => 'Pengelompokan pos biaya operasional kas keluar harian pabrik.',
+                    'actions' => [
+                        'view'   => ['key' => 'master_kategori_pengeluaran_view',   'label' => 'Lihat Kategori'],
+                        'create' => ['key' => 'master_kategori_pengeluaran_create', 'label' => 'Tambah'],
+                        'edit'   => ['key' => 'master_kategori_pengeluaran_edit',   'label' => 'Edit'],
+                        'delete' => ['key' => 'master_kategori_pengeluaran_delete', 'label' => 'Hapus'],
+                    ],
+                ],
+                'KATEGORI_PENERIMAAN' => [
+                    'label'   => 'Kategori Penerimaan Kas',
+                    'desc'    => 'Pengelompokan sumber kas masuk non-penjualan dan pendapatan lain.',
+                    'actions' => [
+                        'view'   => ['key' => 'master_kategori_penerimaan_view',   'label' => 'Lihat Kategori'],
+                        'create' => ['key' => 'master_kategori_penerimaan_create', 'label' => 'Tambah'],
+                        'edit'   => ['key' => 'master_kategori_penerimaan_edit',   'label' => 'Edit'],
+                        'delete' => ['key' => 'master_kategori_penerimaan_delete', 'label' => 'Hapus'],
+                    ],
+                ],
+            ],
+        ],
+        'SDM' => [
+            'group_key'    => 'SDM',
+            'group_title'  => 'SDM, Absensi & Penggajian (HRIS)',
+            'group_desc'   => 'Pengelolaan presensi harian, integrasi mesin fingerprint pabrik, dan perhitungan gaji/payroll.',
+            'badge'        => 'SDM / HRIS',
+            'badge_color'  => '#475569',
+            'bg_color'     => '#f8fafc',
+            'border_color' => '#cbd5e1',
+            'modules'      => [
+                'ABSENSI' => [
+                    'label'   => 'Absensi & Presensi Karyawan',
+                    'desc'    => 'Monitoring kehadiran harian, shift kerja, izin/lembur, dan rekap absensi.',
+                    'actions' => [
+                        'view'   => ['key' => 'absensi_view',   'label' => 'Lihat Absensi'],
+                        'create' => ['key' => 'absensi_manage', 'label' => 'Kelola / Koreksi Absensi'],
+                    ],
+                ],
+                'FINGERPRINT' => [
+                    'label'   => 'Mesin Fingerprint & Sinkronisasi',
+                    'desc'    => 'Koneksi perangkat absensi sidik jari dan penarikan log kehadiran otomatis.',
+                    'actions' => [
+                        'view'   => ['key' => 'fingerprint_view',   'label' => 'Lihat Log Fingerprint'],
+                        'create' => ['key' => 'fingerprint_manage', 'label' => 'Kelola & Tarik Data Mesin'],
+                    ],
+                ],
+                'PAYROLL' => [
+                    'label'   => 'Penggajian & Slip Gaji (Payroll)',
+                    'desc'    => 'Perhitungan upah bulanan/borongan, tunjangan, potongan, dan penerbitan slip gaji.',
+                    'actions' => [
+                        'view'   => ['key' => 'payroll_view',   'label' => 'Lihat Data Gaji'],
+                        'create' => ['key' => 'payroll_manage', 'label' => 'Proses & Kelola Payroll'],
                     ],
                 ],
             ],
@@ -339,6 +439,16 @@ class PermissionService
                         'create' => ['key' => 'master_jenis_create', 'label' => 'Tambah'],
                         'edit'   => ['key' => 'master_jenis_edit',   'label' => 'Edit'],
                         'delete' => ['key' => 'master_jenis_delete', 'label' => 'Hapus'],
+                    ],
+                ],
+                'PAJAK' => [
+                    'label'   => 'Master Pajak & Tarif',
+                    'desc'    => 'Pengaturan tarif PPN penjualan/pembelian serta tarif pemotongan PPh.',
+                    'actions' => [
+                        'view'   => ['key' => 'master_pajak_view',   'label' => 'Lihat Tarif Pajak'],
+                        'create' => ['key' => 'master_pajak_create', 'label' => 'Tambah'],
+                        'edit'   => ['key' => 'master_pajak_edit',   'label' => 'Edit'],
+                        'delete' => ['key' => 'master_pajak_delete', 'label' => 'Hapus'],
                     ],
                 ],
                 'USERS' => [
@@ -531,9 +641,6 @@ class PermissionService
 
         $allKeys = self::getAllPermissionKeys();
         $roles = array_keys(app(RoleService::class)->getNonSuperAdminRoles());
-        if (empty($roles)) {
-            $roles = ['ADMIN_GUDANG', 'PURCHASING', 'STAFF_PRODUKSI', 'FINANCE', 'QC'];
-        }
         $existing = SysRolePermission::select('role_cd', 'permission_cd')->get();
         $keyed = [];
         foreach ($existing as $e) {
@@ -581,9 +688,6 @@ class PermissionService
 
         $allKeys = self::getAllPermissionKeys();
         $roles = array_keys(app(RoleService::class)->getNonSuperAdminRoles());
-        if (empty($roles)) {
-            $roles = ['ADMIN_GUDANG', 'PURCHASING', 'STAFF_PRODUKSI', 'FINANCE', 'QC'];
-        }
         $existing = SysRolePermission::select('role_cd', 'permission_cd')->get();
         $keyed = [];
         foreach ($existing as $e) {
@@ -649,15 +753,6 @@ class PermissionService
         $this->ensureInitialized();
 
         $roles = app(RoleService::class)->getNonSuperAdminRoles();
-        if (empty($roles)) {
-            $roles = [
-                'ADMIN_GUDANG'   => 'Admin / Petugas Gudang',
-                'PURCHASING'     => 'Purchasing / Pengadaan Bahan',
-                'STAFF_PRODUKSI' => 'Staff / Operator Produksi',
-                'FINANCE'        => 'Finance & Akuntansi',
-                'QC'             => 'Quality Control (QC)',
-            ];
-        }
 
         $records = SysRolePermission::all()->groupBy('role_cd');
 

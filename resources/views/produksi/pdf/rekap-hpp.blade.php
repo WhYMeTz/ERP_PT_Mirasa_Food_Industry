@@ -124,6 +124,7 @@
         .text-center { text-align: center !important; }
         .text-left { text-align: left !important; }
         .text-right { text-align: right !important; }
+        .nowrap { white-space: nowrap !important; }
         .font-bold { font-weight: bold; }
         .row-total td {
             background-color: #f1f5f9;
@@ -149,16 +150,48 @@
             padding: 4px;
             color: #334155;
         }
+        @if(!empty($isHtmlPreview))
+        html, body {
+            background: #f8fafc;
+            margin: 0;
+            padding: 18px 16px 28px 16px;
+        }
+        .preview-sheet {
+            width: 297mm;
+            max-width: 100%;
+            min-height: 210mm;
+            margin: 0 auto;
+            padding: 10mm 12mm 10mm 12mm;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            display: flex;
+            flex-direction: column;
+        }
+        .page-footer {
+            position: static;
+            margin-top: auto;
+            padding-top: 6px;
+        }
+        .page-num:after { content: "Halaman 1"; }
+        @media print {
+            html, body { background: #ffffff; padding: 0; }
+            .preview-sheet { width: auto; max-width: 100%; min-height: auto; padding: 0; border: none; box-shadow: none; display: block; }
+            .page-footer { position: fixed; bottom: -8mm; margin-top: 0; }
+            .page-num:after { content: "Halaman " counter(page); }
+        }
+        @endif
     </style>
 </head>
 <body>
+@if(!empty($isHtmlPreview))<div class="preview-sheet">@endif
 
     {{-- KOP SURAT RESMI --}}
     <table class="kop-table">
         <tr>
             @if(file_exists(public_path('images/logo.png')))
                 <td class="kop-logo">
-                    <img src="{{ public_path('images/logo.png') }}" style="max-height: 46px; width: auto;" alt="Logo PT Mirasa">
+                    <img src="{{ !empty($isHtmlPreview) ? asset('images/logo.png') : public_path('images/logo.png') }}" style="max-height: 46px; width: auto;" alt="Logo PT Mirasa">
                 </td>
             @endif
             <td class="kop-text">
@@ -213,16 +246,16 @@
         <thead>
             <tr>
                 <th style="width: 3%;">No</th>
-                <th style="width: 11%;">Hari &amp; Tanggal</th>
-                <th style="width: 16%;">Dokumen SPK &amp; Lini</th>
-                <th style="width: 11%;">Singkong (Bahan Baku)</th>
-                <th style="width: 11%;">Minyak, Penolong &amp; FOH</th>
-                <th style="width: 10%;">Gas CNG</th>
-                <th style="width: 10%;">Tenaga Kerja (BTKL)</th>
-                <th style="width: 10%;">Total Biaya (Rp)</th>
-                <th style="width: 7%;">Output WIP</th>
-                <th style="width: 5%;">Rendemen</th>
-                <th style="width: 6%;">HPP / Kg</th>
+                <th style="width: 8%;">Tanggal</th>
+                <th style="width: 13%;">No. Produksi &amp; Lini</th>
+                <th style="width: 10.5%;">Singkong</th>
+                <th style="width: 11%;">Minyak &amp; FOH</th>
+                <th style="width: 9.5%;">Gas CNG</th>
+                <th style="width: 9.5%;">Tenaga Kerja</th>
+                <th style="width: 11.5%;">Total Biaya</th>
+                <th style="width: 9%;">Output WIP</th>
+                <th style="width: 6.5%;">Rendemen</th>
+                <th style="width: 8.5%;">HPP / Kg</th>
             </tr>
         </thead>
         <tbody>
@@ -264,34 +297,42 @@
                         @endif
                         <span class="sub-info">{{ $pabrikCd }} &bull; {{ $liniTxt }}</span>
                     </td>
-                    <td class="text-right">
+                    <td class="text-right nowrap">
                         <span class="font-bold">Rp {{ number_format($d['singkong_nilai'] ?? 0, 0, ',', '.') }}</span>
                         <span class="sub-info">{{ number_format($d['singkong_qty'] ?? 0, 0, ',', '.') }} kg</span>
                     </td>
-                    <td class="text-right">
+                    <td class="text-right nowrap">
                         <span class="font-bold">Rp {{ number_format($otherCost, 0, ',', '.') }}</span>
                         <span class="sub-info">
                             Minyak: {{ number_format(((float) ($d['minyak_sawit_qty'] ?? 0)) + ((float) ($d['minyak_kelapa_qty'] ?? 0)), 1, ',', '.') }} L
                         </span>
                     </td>
-                    <td class="text-right">
+                    <td class="text-right nowrap">
                         <span class="font-bold">Rp {{ number_format($d['cng_nilai'] ?? 0, 0, ',', '.') }}</span>
                         <span class="sub-info">{{ number_format($d['cng_mmbtu'] ?? 0, 2, ',', '.') }} MMBTU</span>
                     </td>
-                    <td class="text-right">
+                    <td class="text-right nowrap">
                         <span class="font-bold">Rp {{ number_format($d['tk_total_nilai'] ?? 0, 0, ',', '.') }}</span>
                         <span class="sub-info">{{ $tkOrg }} Orang</span>
                     </td>
-                    <td class="text-right font-bold">
+                    <td class="text-right font-bold nowrap">
                         Rp {{ number_format($d['total_biaya_produksi'] ?? 0, 0, ',', '.') }}
                     </td>
-                    <td class="text-right font-bold">
+                    <td class="text-right font-bold nowrap">
                         {{ number_format($d['total_wip_qty'] ?? 0, 2, ',', '.') }} kg
                     </td>
-                    <td class="text-center font-bold">
-                        {{ number_format($d['rendemen_persen'] ?? 0, 2, ',', '.') }}%
+                    <td class="text-center font-bold nowrap">
+                        @php
+                            $rowSingkongQty = (float) ($d['singkong_qty'] ?? 0);
+                            $rowWipQty = (float) ($d['total_wip_qty'] ?? 0);
+                            $rowRendemen = $rowSingkongQty > 0 ? (($rowWipQty / $rowSingkongQty) * 100) : (float) ($d['rendemen_persen'] ?? 0);
+                            $rowTipe = strtoupper((string) ($d['singkong_tipe'] ?? ''));
+                            $rowTipeLabel = $rowTipe === 'KUPAS' ? 'Kupas' : ($rowTipe === 'CAMPUR' ? 'Campur' : 'Kulit');
+                        @endphp
+                        {{ number_format($rowRendemen, 2, ',', '.') }}%
+                        <span class="sub-info" style="font-weight: normal;">{{ $rowTipeLabel }}</span>
                     </td>
-                    <td class="text-right font-bold">
+                    <td class="text-right font-bold nowrap">
                         Rp {{ number_format($d['hpp_per_kg'] ?? 0, 0, ',', '.') }}
                     </td>
                 </tr>
@@ -303,26 +344,43 @@
 
             <tr class="row-total">
                 <td colspan="3" class="text-center">TOTAL AKUMULASI BULAN {{ strtoupper($monthName) }} {{ $year }}</td>
-                <td class="text-right">
+                <td class="text-right nowrap">
                     Rp {{ number_format($tot['singkong_nilai'] ?? 0, 0, ',', '.') }}
                     <span class="sub-info">{{ number_format($tot['singkong_qty'] ?? 0, 0, ',', '.') }} kg</span>
                 </td>
-                <td class="text-right">
+                <td class="text-right nowrap">
                     Rp {{ number_format($totalOtherBahan, 0, ',', '.') }}
                     <span class="sub-info">Minyak: {{ number_format(((float) ($tot['minyak_sawit_qty'] ?? 0)) + ((float) ($tot['minyak_kelapa_qty'] ?? 0)), 1, ',', '.') }} L</span>
                 </td>
-                <td class="text-right">
+                <td class="text-right nowrap">
                     Rp {{ number_format($tot['cng_nilai'] ?? 0, 0, ',', '.') }}
                     <span class="sub-info">{{ number_format($tot['cng_mmbtu'] ?? 0, 2, ',', '.') }} MMBTU</span>
                 </td>
-                <td class="text-right">
+                <td class="text-right nowrap">
                     Rp {{ number_format($tot['tk_total_nilai'] ?? 0, 0, ',', '.') }}
                     <span class="sub-info">{{ $tot['tk_jumlah_org'] ?? $tot['tk_langsung_org'] ?? 0 }} Orang</span>
                 </td>
-                <td class="text-right">Rp {{ number_format($tot['total_biaya_produksi'] ?? 0, 0, ',', '.') }}</td>
-                <td class="text-right">{{ number_format($tot['total_wip_qty'] ?? 0, 2, ',', '.') }} kg</td>
-                <td class="text-center">{{ number_format($tot['rendemen_persen'] ?? 0, 2, ',', '.') }}%</td>
-                <td class="text-right">Rp {{ number_format($tot['hpp_per_kg'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right nowrap">Rp {{ number_format($tot['total_biaya_produksi'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right nowrap">{{ number_format($tot['total_wip_qty'] ?? 0, 2, ',', '.') }} kg</td>
+                <td class="text-center nowrap">
+                    @php
+                        $hasKulitTot = (float) ($tot['kulit_singkong_qty'] ?? 0) > 0.0001;
+                        $hasKupasTot = (float) ($tot['kupas_singkong_qty'] ?? 0) > 0.0001;
+                    @endphp
+                    @if($hasKulitTot && $hasKupasTot)
+                        Kulit: {{ number_format((float) ($tot['rendemen_kulit_persen'] ?? 0), 2, ',', '.') }}%
+                        <span class="sub-info" style="font-weight: bold; color: #0f172a;">Kupas: {{ number_format((float) ($tot['rendemen_kupas_persen'] ?? 0), 2, ',', '.') }}%</span>
+                    @elseif($hasKupasTot)
+                        {{ number_format((float) ($tot['rendemen_kupas_persen'] ?? $tot['rendemen_persen'] ?? 0), 2, ',', '.') }}%
+                        <span class="sub-info" style="font-weight: normal;">Kupas</span>
+                    @elseif($hasKulitTot)
+                        {{ number_format((float) ($tot['rendemen_kulit_persen'] ?? $tot['rendemen_persen'] ?? 0), 2, ',', '.') }}%
+                        <span class="sub-info" style="font-weight: normal;">Kulit</span>
+                    @else
+                        {{ number_format((float) ($tot['rendemen_persen'] ?? 0), 2, ',', '.') }}%
+                    @endif
+                </td>
+                <td class="text-right nowrap">Rp {{ number_format($tot['hpp_per_kg'] ?? 0, 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
@@ -367,5 +425,6 @@
         </table>
     </div>
 
+@if(!empty($isHtmlPreview))</div>@endif
 </body>
 </html>

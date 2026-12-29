@@ -382,7 +382,8 @@ function recalculateRow(row) {
 
     const bruto = qty * harga;
     const netto = Math.max(0, bruto - diskon);
-    const ppn = isPpn ? Math.round(netto * 0.11) : 0;
+    const activePpnRate = Number(window.ERP_ACTIVE_PPN_RATE) || 0;
+    const ppn = isPpn ? Math.round(netto * (activePpnRate / 100)) : 0;
     const total = netto + ppn;
 
     row.querySelector('.col-netto').textContent = formatRupiah(netto);

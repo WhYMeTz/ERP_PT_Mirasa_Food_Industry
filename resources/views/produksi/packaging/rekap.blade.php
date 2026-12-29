@@ -29,10 +29,14 @@
                 <span>Cetak PDF</span>
             </button>
         @else
-            <a href="{{ route('produksi.packaging.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}" 
-               target="_blank" 
-               class="hpp-btn-mono" 
-               title="Buka &amp; Cetak Dokumen Rekapitulasi HPP Packaging PDF Resmi">
+            <a href="{{ route('produksi.packaging.export-rekap-pdf', ['tahun' => $year, 'bulan' => $month, 'barang_jadi_id' => $barangJadiId ?? null, 'pabrik' => $pabrikFilter ?? 'ALL', 'shift' => $shiftFilter ?? 'ALL']) }}"
+               data-pdf-preview
+               data-pdf-title="Buku Rekapitulasi HPP Pengemasan (FG)"
+               data-pdf-docno="{{ $monthsList[$month] ?? $month }} {{ $year }}"
+               target="_blank"
+               rel="noopener"
+               class="hpp-btn-mono"
+               title="Pratinjau &amp; Cetak Dokumen Rekapitulasi HPP Packaging PDF Resmi">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 <span>Cetak PDF</span>
             </a>
@@ -374,6 +378,7 @@
 
 {{-- MODAL VOID DANGER --}}
 @include('produksi.packaging.partials.modal-void')
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

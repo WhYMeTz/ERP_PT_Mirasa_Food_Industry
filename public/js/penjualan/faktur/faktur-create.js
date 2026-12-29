@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const pengeluaranSelect = document.getElementById('pengeluaran_id');
     const ppnTipeSelect = document.getElementById('ppn_tipe');
     const totalPotonganInput = document.getElementById('total_potongan');
+    const totalPotonganPersenInput = document.getElementById('total_potongan_persen');
+    window._fakturPotonganMode = 'nominal';
     const tableBody = document.getElementById('fakturItemsBody');
     const btnSubmit = document.getElementById('btnSubmitFaktur');
     const fakturForm = document.getElementById('fakturCreateForm');
@@ -36,9 +38,16 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Event listener input potongan tambahan
+    // Event listener input potongan tambahan (sinkron 2 arah Rp <-> %)
     if (totalPotonganInput) {
         totalPotonganInput.addEventListener('input', function () {
+            window._fakturPotonganMode = 'nominal';
+            recalculateSummary();
+        });
+    }
+    if (totalPotonganPersenInput) {
+        totalPotonganPersenInput.addEventListener('input', function () {
+            window._fakturPotonganMode = 'percent';
             recalculateSummary();
         });
     }
@@ -269,8 +278,14 @@ function populateFakturData(data) {
         ppnTipeSelect.value = data.ppn_tipe || (data.is_ppn ? 'PPN_11' : 'NON_PPN');
     }
 
-    // 5. Render Baris Barang
+    // 5. Render Baris Barang & Prefill Potongan Header dari PO
     renderItemRows(data.items || []);
+
+    const potInputEl = document.getElementById('total_potongan');
+    if (potInputEl && data.total_potongan !== undefined) {
+        window._fakturPotonganMode = 'nominal';
+        potInputEl.value = parseFloat(data.total_potongan || 0);
+    }
 
     // 6. Hitung Akumulasi
     recalculateAll();
@@ -410,7 +425,17 @@ function recalculateSummary() {
         totalTagihan += parseFloat(row.dataset.total || 0);
     });
 
-    const potongan = parseFloat(document.getElementById('total_potongan').value) || 0;
+    const potInput = document.getElementById('total_potongan');
+    const potPctInput = document.getElementById('total_potongan_persen');
+    if (window._fakturPotonganMode === 'percent' && potPctInput && potInput) {
+        const pct = Math.max(0, Math.min(100, parseFloat(potPctInput.value) || 0));
+        potInput.value = totalTagihan > 0 ? Math.round(totalTagihan * (pct / 100)) : 0;
+    } else if (potPctInput && potInput && document.activeElement !== potPctInput) {
+        const rpVal = parseFloat(potInput.value) || 0;
+        potPctInput.value = (totalTagihan > 0 && rpVal > 0) ? (Math.round((rpVal / totalTagihan) * 10000) / 100) : 0;
+    }
+
+    const potongan = parseFloat(potInput?.value) || 0;
     const grandTotal = Math.max(0, totalTagihan - potongan);
 
     document.getElementById('summarySubtotalBruto').textContent = formatRupiah(subtotalBruto);
@@ -432,6 +457,9 @@ function resetFormDetails() {
     document.getElementById('customer_po_no').value = '';
     document.getElementById('faktur_no').value = '';
     document.getElementById('total_potongan').value = '0';
+    const potPctReset = document.getElementById('total_potongan_persen');
+    if (potPctReset) potPctReset.value = '0';
+    window._fakturPotonganMode = 'nominal';
 
     const tableBody = document.getElementById('fakturItemsBody');
     tableBody.innerHTML = `

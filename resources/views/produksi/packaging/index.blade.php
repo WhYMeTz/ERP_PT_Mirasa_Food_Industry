@@ -171,10 +171,10 @@
                     </a>
                 </div>
             </div>
-            <form method="GET" action="{{ route('produksi.packaging.index') }}" class="po-filter-form" style="width: 100%;">
+            <form id="floorStockFilterForm" method="GET" action="{{ route('produksi.packaging.index') }}" class="po-filter-form" style="width: 100%;">
                 <input type="hidden" name="tab" value="floor_stock">
 
-                <div class="po-search-wrapper" style="flex: 1; min-width: 240px;">
+                <div class="po-search-wrapper" style="flex: 1; min-width: 220px;">
                     <span class="po-search-icon">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -182,9 +182,11 @@
                     </span>
                     <input type="text"
                            name="search"
+                           id="fsSearchInput"
                            value="{{ $filters['search'] ?? '' }}"
-                           placeholder="Cari kode/nama bahan kemas, bumbu, produk FG, atau no. dokumen..."
-                           class="po-search-input">
+                           placeholder="Cari kode/nama bahan, batch, produk FG, atau no. dokumen..."
+                           class="po-search-input"
+                           oninput="clearTimeout(window.__fsSearchTmr); window.__fsSearchTmr = setTimeout(() => this.form.submit(), 400);">
                 </div>
 
                 <select name="pabrik" class="po-select-control" onchange="this.form.submit()" aria-label="Filter lokasi pabrik" title="Lokasi / Entitas Pabrik">
@@ -197,13 +199,18 @@
                 </select>
 
                 <select name="saldo_status" class="po-select-control" onchange="this.form.submit()" aria-label="Filter status saldo">
-                    <option value="">Semua Saldo</option>
-                    <option value="ADA" {{ ($saldoStatus ?? '') === 'ADA' ? 'selected' : '' }}>Masih Ada Sisa (&gt; 0)</option>
-                    <option value="HABIS" {{ ($saldoStatus ?? '') === 'HABIS' ? 'selected' : '' }}>Sudah Habis (0)</option>
+                    <option value="" {{ ($saldoStatus ?? '') === '' || ($saldoStatus ?? '') === 'ADA' ? 'selected' : '' }}>Masih Ada Sisa</option>
+                    <option value="ALL" {{ ($saldoStatus ?? '') === 'ALL' ? 'selected' : '' }}>Semua Saldo</option>
+                    <option value="HABIS" {{ ($saldoStatus ?? '') === 'HABIS' ? 'selected' : '' }}>Sudah Habis</option>
                 </select>
 
-                <button type="submit" class="btn-po-reset" style="background: #0f172a; color: #ffffff; border-color: #0f172a; cursor: pointer;">Cari</button>
-                <a href="{{ route('produksi.packaging.index', ['tab' => 'floor_stock']) }}" class="btn-po-reset">Reset</a>
+                <div class="po-date-range-group" title="Rentang Tanggal BPPB / Aktivitas Terakhir">
+                    <input type="date" name="tgl_dari" id="fsFilterTglDari" class="po-date-input" value="{{ $filters['tgl_dari'] ?? '' }}" onchange="this.form.submit()" title="Tanggal Dari" aria-label="Tanggal Dari">
+                    <span class="po-date-sep">s/d</span>
+                    <input type="date" name="tgl_sampai" id="fsFilterTglSampai" class="po-date-input" value="{{ $filters['tgl_sampai'] ?? '' }}" onchange="this.form.submit()" title="Tanggal Sampai" aria-label="Tanggal Sampai">
+                </div>
+
+                <x-btn-reset :href="route('produksi.packaging.index', ['tab' => 'floor_stock'])" auto-hide />
             </form>
         </div>
     </div>
@@ -223,7 +230,7 @@
                     <tr>
                         <th style="padding: 0.7rem 0.75rem; width: 48px; text-align: center;">NO</th>
                         <th style="padding: 0.7rem 1rem; text-align: left;">KODE &amp; NAMA BAHAN</th>
-                        <th style="padding: 0.7rem 1rem; text-align: left;">KATEGORI</th>
+                        <th style="padding: 0.7rem 1rem; text-align: left;">NO. BATCH &amp; EXP</th>
                         <th style="padding: 0.7rem 1rem; text-align: right;">SALDO RUANG KEMAS</th>
                         <th style="padding: 0.7rem 1rem; text-align: center;">SATUAN</th>
                         <th style="padding: 0.7rem 1rem; text-align: left;">ASAL BPPB &amp; UMUR SISA</th>
@@ -248,9 +255,19 @@
                                     <span style="font-weight: 700; color: #0f172a;">{{ $mat['barang_nm'] }}</span>
                                     <span style="font-size: 0.66rem; padding: 1px 5px; border-radius: 4px; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;" title="{{ $mat['gudang_nm'] ?? $matEntCd }}">{{ $matEntCd }}</span>
                                 </div>
-                                <div style="font-size: 0.73rem; color: #64748b; font-family: monospace;">{{ $mat['barang_cd'] }}</div>
+                                <div style="font-size: 0.73rem; color: #64748b;">
+                                    <span style="font-family: monospace;">{{ $mat['barang_cd'] }}</span>
+                                    &bull; {{ $mat['kategori_nm'] }}
+                                </div>
                             </td>
-                            <td style="padding: 0.7rem 1rem; color: #475569;">{{ $mat['kategori_nm'] }}</td>
+                            <td style="padding: 0.7rem 1rem;">
+                                <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 0.8rem; color: #0f172a;">
+                                    {{ $mat['batch_no'] ?? '-' }}
+                                </div>
+                                @if(!empty($mat['expired_tgl']))
+                                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">Exp: {{ $mat['expired_tgl'] }}</div>
+                                @endif
+                            </td>
                             <td style="padding: 0.7rem 1rem; text-align: right; font-weight: 800; font-size: 0.92rem; color: {{ $hasSaldo ? '#0f172a' : '#94a3b8' }}; font-variant-numeric: tabular-nums;">
                                 {{ $fmtSaldo }}
                             </td>
@@ -295,7 +312,7 @@
                                         <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                     </button>
                                     <div id="{{ $fsMenuId }}" class="action-dropdown-menu">
-                                        <a href="{{ route('produksi.packaging.floor-stock-ledger', ['jenis' => 'material', 'barang_id' => $mat['barang_id'], 'pabrik' => $mat['entity_cd'] ?? 'MFI']) }}" class="action-dropdown-item">
+                                        <a href="{{ route('produksi.packaging.floor-stock-ledger', array_filter(['jenis' => 'material', 'barang_id' => $mat['barang_id'], 'batch_no' => $mat['batch_no'] ?? null, 'pabrik' => $mat['entity_cd'] ?? 'MFI'])) }}" class="action-dropdown-item">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                             <span>Kartu Stok</span>
                                         </a>
@@ -303,7 +320,7 @@
                                             <div class="action-dropdown-divider"></div>
                                             <button type="button"
                                                     class="action-dropdown-item"
-                                                    onclick="openModalDisposeSisa({{ $mat['barang_id'] }}, '{{ addslashes($mat['barang_nm']) }}', '{{ $mat['entity_cd'] ?? 'MFI' }}', {{ (float) $mat['saldo'] }}, '{{ addslashes($mat['satuan']) }}')">
+                                                    onclick="openModalDisposeSisa({{ $mat['barang_id'] }}, '{{ addslashes($mat['barang_nm']) }}', '{{ $mat['entity_cd'] ?? 'MFI' }}', {{ (float) $mat['saldo'] }}, '{{ addslashes($mat['satuan']) }}', '{{ addslashes($mat['batch_no'] ?? '') }}', '{{ $mat['origin_pakai_id'] ?? '' }}')">
                                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                                 <span>Tindak Lanjut Sisa</span>
                                             </button>
@@ -586,10 +603,13 @@
                     @endif
                 </select>
 
-                <input type="date" name="tgl_dari" id="pckFilterTglDari" class="po-date-control" value="{{ $fDari }}" title="Tanggal Dari">
-                <input type="date" name="tgl_sampai" id="pckFilterTglSampai" class="po-date-control" value="{{ $fSampai }}" title="Tanggal Sampai">
+                <div class="po-date-range-group" title="Rentang Tanggal Pengemasan">
+                    <input type="date" name="tgl_dari" id="pckFilterTglDari" class="po-date-input" value="{{ $fDari }}" title="Tanggal Dari" aria-label="Tanggal Dari">
+                    <span class="po-date-sep">s/d</span>
+                    <input type="date" name="tgl_sampai" id="pckFilterTglSampai" class="po-date-input" value="{{ $fSampai }}" title="Tanggal Sampai" aria-label="Tanggal Sampai">
+                </div>
 
-                <a href="{{ route('produksi.packaging.index') }}" class="btn-po-reset">Reset</a>
+                <x-btn-reset :href="route('produksi.packaging.index')" auto-hide />
             </form>
         </div>
     </div>
@@ -598,16 +618,16 @@
     <div id="packagingTableWrapper" class="card" style="margin-bottom: 1.5rem; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 8px;">
         <div style="overflow-x: auto;">
             <table class="table" style="width: 100%; border-collapse: collapse; margin: 0; font-size: 0.85rem;">
-                <thead style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0;">
+                <thead style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;">
                     <tr>
-                        <th style="padding: 0.75rem 0.75rem; width: 48px; text-align: center;">NO</th>
-                        <th style="padding: 0.75rem 1rem; min-width: 210px; text-align: left;">DOKUMEN &amp; TANGGAL</th>
-                        <th style="padding: 0.75rem 1rem; min-width: 195px; text-align: left;">PRODUK JADI (FG) &amp; GUDANG</th>
-                        <th style="padding: 0.75rem 1rem; min-width: 220px; text-align: left;">WIP &amp; BAHAN TERPAKAI</th>
-                        <th style="padding: 0.75rem 1rem; width: 135px; text-align: left;">SETOR PACKING</th>
-                        <th style="padding: 0.75rem 1rem; width: 135px; text-align: left;">TERIMA GUDANG</th>
-                        <th style="padding: 0.75rem 0.75rem; width: 120px; text-align: center;">STATUS</th>
-                        <th style="padding: 0.75rem 1rem; text-align: center; width: 90px;">AKSI</th>
+                        <th style="padding: 0.75rem 0.65rem; width: 46px; text-align: center;">No</th>
+                        <th style="padding: 0.75rem 0.9rem; min-width: 175px; text-align: left;">Dokumen</th>
+                        <th style="padding: 0.75rem 0.9rem; min-width: 195px; text-align: left;">Produk Jadi (FG)</th>
+                        <th style="padding: 0.75rem 0.9rem; min-width: 245px; text-align: left;">Bahan WIP &amp; Bumbu</th>
+                        <th style="padding: 0.75rem 0.9rem; width: 118px; text-align: right;">Setor</th>
+                        <th style="padding: 0.75rem 0.9rem; width: 122px; text-align: right;">Terima</th>
+                        <th style="padding: 0.75rem 0.75rem; width: 120px; text-align: center;">Status</th>
+                        <th style="padding: 0.75rem 0.9rem; text-align: center; width: 88px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -616,152 +636,138 @@
                             $menuId = 'actionMenu_' . $row->pack_id;
                             $isEven = ($index % 2 === 1);
                             $rowBg = $isEven ? '#f8fafc' : '#ffffff';
-                            $wipList = $row->details->filter(fn($d) => strtoupper($d->kategori_bahan) === 'WIP');
-                            $bumbuList = $row->details->filter(fn($d) => strtoupper($d->kategori_bahan) === 'BUMBU' && (float) $d->qty_aktual > 0);
+                            $wipList = $row->details->filter(fn($d) => strtoupper((string) $d->kategori_bahan) === 'WIP')->values();
+                            $bumbuList = $row->details->filter(fn($d) => strtoupper((string) $d->kategori_bahan) === 'BUMBU' && (float) $d->qty_aktual > 0)->values();
                             $isFinal = $row->isHppFinal();
-                            $canCalc = $row->canCalculateHpp();
+                            $rowEntityCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($row);
+                            $rowEntityNm = collect($entitasOptions ?? [])->firstWhere('code', $rowEntityCd)['name'] ?? ($row->gudang?->gudang_nm ?? $rowEntityCd);
+                            $primaryWip = $wipList->first();
+                            $wipTooltip = $wipList->map(function ($w) {
+                                $nm = $w->barang?->barang_nm ?? 'WIP Curah';
+                                $qty = number_format((float) $w->qty_aktual, 1, ',', '.') . ' kg';
+                                return $nm . ' (' . $qty . ')' . ($w->batch_no ? ' [' . $w->batch_no . ']' : '');
+                            })->implode(' | ');
+                            $bumbuSummary = $bumbuList->map(function ($b) {
+                                return ($b->barang?->barang_nm ?? 'Bumbu') . ' (' . number_format((float) $b->qty_aktual, 1, ',', '.') . ' kg)';
+                            })->implode(', ');
+                            $setorSubParts = [];
+                            if ((float) $row->hasil_pcs_qty > 0) {
+                                $setorSubParts[] = number_format((float) $row->hasil_pcs_qty, 0, ',', '.') . ' Pcs';
+                            }
+                            if ((float) $row->hasil_pack_qty > 0) {
+                                $setorSubParts[] = '+' . number_format((float) $row->hasil_pack_qty, 0, ',', '.') . ' Pack Sisa';
+                            }
+                            if ((float) $row->tarik_pack_lalu_qty > 0) {
+                                $setorSubParts[] = 'Pakai ' . number_format((float) $row->tarik_pack_lalu_qty, 0, ',', '.') . ' Pack lalu';
+                            }
                         @endphp
                         <tr class="prod-main-row" style="background: {{ $rowBg }}; border-bottom: 1px solid #e2e8f0; transition: background 0.15s ease;">
                             {{-- 1. No --}}
-                            <td style="padding: 0.75rem 0.75rem; text-align: center; color: #64748b; font-size: 0.825rem; vertical-align: top;">
+                            <td style="padding: 0.7rem 0.65rem; text-align: center; color: #64748b; font-size: 0.82rem; vertical-align: middle;">
                                 {{ $dataList->firstItem() + $index }}
                             </td>
 
-                            {{-- 2. Dokumen, Status, Tanggal & Batch --}}
-                            <td style="padding: 0.75rem 1rem; vertical-align: top;">
-                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                    <a href="{{ route('produksi.packaging.show', $row->pack_id) }}" style="font-weight: 700; color: {{ $row->status_cd === 'VOID' ? '#94a3b8; text-decoration: line-through;' : '#0f172a; text-decoration: none;' }} font-size: 0.86rem;">
+                            {{-- 2. Dokumen (Maks 2 Baris) --}}
+                            <td style="padding: 0.7rem 0.9rem; vertical-align: middle;">
+                                <div>
+                                    <a href="{{ route('produksi.packaging.show', $row->pack_id) }}"
+                                       style="font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; color: {{ $row->status_cd === 'VOID' ? '#94a3b8; text-decoration: line-through;' : '#0f172a; text-decoration: none;' }}">
                                         {{ $row->pack_no }}
                                     </a>
-                                    @php
-                                        $rowEntityCd = \App\Models\MasterData\MstGudang::resolvePackagingEntityCode($row);
-                                        $rowEntityNm = collect($entitasOptions ?? [])->firstWhere('code', $rowEntityCd)['name'] ?? ($row->gudang?->gudang_nm ?? $rowEntityCd);
-                                    @endphp
-                                    @if($rowEntityCd === 'BMB')
-                                        <span style="font-size: 0.68rem; background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">BMB</span>
-                                    @elseif($rowEntityCd === 'MFI')
-                                        <span style="font-size: 0.68rem; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">MFI</span>
-                                    @else
-                                        <span style="font-size: 0.68rem; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 1px 6px; border-radius: 4px; font-weight: 800;" title="{{ $rowEntityNm }}">{{ $rowEntityCd }}</span>
-                                    @endif
-                                    @if($bumbuList->isNotEmpty())
-                                        <span style="font-size: 0.68rem; background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="Proses Pengemasan + Pembumbuan (Seasoning)">
-                                            Seasoning
-                                        </span>
-                                    @endif
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.3rem; font-size: 0.76rem; color: #64748b;">
-                                    <span style="font-weight: 600; color: #475569;">{{ date('d/m/Y', strtotime($row->pack_tgl)) }}</span>
+                                <div style="margin-top: 2px; font-size: 0.74rem; color: #64748b; white-space: nowrap;" title="{{ $rowEntityNm }}">
+                                    <span>{{ date('d/m/Y', strtotime($row->pack_tgl)) }}</span>
                                     @if($row->shift)
                                         <span>&bull; Shift {{ $row->shift }}</span>
                                     @endif
-                                    @if($row->batch_no)
-                                        <span style="font-family: monospace; font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 6px; border-radius: 4px;">
-                                            Batch: {{ $row->batch_no }}
-                                        </span>
+                                    @if($rowEntityCd)
+                                        <span>&bull; {{ $rowEntityCd }}</span>
                                     @endif
                                 </div>
                             </td>
 
-                            {{-- 3. Produk Jadi (FG) & Gudang Simpan --}}
-                            <td style="padding: 0.75rem 1rem; vertical-align: top;">
-                                <div style="font-weight: 700; color: #0f172a; font-size: 0.85rem;">
+                            {{-- 3. Produk Jadi (FG) (Maks 2 Baris) --}}
+                            <td style="padding: 0.7rem 0.9rem; vertical-align: middle;" title="{{ $row->gudang?->gudang_nm ?? 'Gudang FG' }}">
+                                <div style="font-weight: 700; color: #0f172a; font-size: 0.84rem; line-height: 1.3;">
                                     {{ $row->barangJadi?->barang_nm ?? '-' }}
                                 </div>
-                                <div style="font-size: 0.73rem; color: #64748b; margin-top: 2px;">
-                                    {{ $row->barangJadi?->barang_cd ?? '-' }}
-                                    @if($row->isi_per_karton_pcs > 1)
-                                        &bull; {{ number_format($row->isi_per_karton_pcs, 0) }} Pcs/Ktn
+                                <div style="font-size: 0.73rem; color: #64748b; margin-top: 2px; white-space: nowrap;">
+                                    <span>{{ $row->barangJadi?->barang_cd ?? '-' }}</span>
+                                    @if($row->batch_no)
+                                        <span>&bull; Batch <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #334155;">{{ $row->batch_no }}</span></span>
                                     @endif
-                                </div>
-                                <div style="font-size: 0.73rem; color: #475569; margin-top: 3px;">
-                                    {{ $row->gudang?->gudang_nm ?? 'Gudang FG' }}
                                 </div>
                             </td>
 
-                            {{-- WIP & Bahan Terpakai --}}
-                            <td style="padding: 0.75rem 1rem; vertical-align: top;">
-                                @if($wipList->isNotEmpty())
-                                    @foreach($wipList as $wip)
-                                        <div style="font-size: 0.8rem; font-weight: 600; color: #0f172a; margin-bottom: 2px;">
-                                            {{ $wip->barang?->barang_nm ?? 'Keripik Curah' }} ({{ number_format($wip->qty_aktual, 1, ',', '.') }} kg)
-                                            @if($wip->batch_no)
-                                                <span style="font-size: 0.6875rem; color: #64748b; font-weight: normal; font-family: monospace;">[{{ $wip->batch_no }}]</span>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                    @if($wipList->count() > 1)
-                                        <div style="font-size: 0.725rem; font-weight: 700; color: #0369a1; border-top: 1px dashed #cbd5e1; padding-top: 2px; margin-top: 2px;">
-                                            Total Curah: {{ number_format($wipList->sum('qty_aktual'), 1, ',', '.') }} kg
-                                        </div>
+                            {{-- 4. Bahan WIP & Bumbu (Maks 2 Baris) --}}
+                            <td style="padding: 0.7rem 0.9rem; vertical-align: middle;" title="{{ $wipTooltip }}">
+                                <div style="font-size: 0.82rem; font-weight: 600; color: #0f172a; line-height: 1.3;">
+                                    @if($primaryWip)
+                                        <span>{{ $primaryWip->barang?->barang_nm ?? 'WIP Curah' }}</span>
+                                        <span style="font-weight: 500; color: #475569;">({{ number_format((float) $primaryWip->qty_aktual, 1, ',', '.') }} kg)</span>
+                                        @if($wipList->count() > 1)
+                                            <span style="font-size: 0.72rem; font-weight: 600; color: #64748b;">+{{ $wipList->count() - 1 }} WIP</span>
+                                        @endif
+                                    @else
+                                        <span style="color: #94a3b8;">-</span>
                                     @endif
-                                @else
-                                    <div style="font-size: 0.8rem; color: #94a3b8;">-</div>
-                                @endif
-
-                                @if($bumbuList->isNotEmpty())
-                                    @foreach($bumbuList as $bmb)
-                                        <div style="font-size: 0.74rem; color: #475569; margin-top: 2px;">
-                                            Seasoning: <strong style="color: #0f172a;">{{ $bmb->barang?->barang_nm ?? 'Bumbu' }}</strong> ({{ number_format($bmb->qty_aktual, 1, ',', '.') }} kg)
-                                        </div>
-                                    @endforeach
-                                @endif
-
-                                @if($row->produksi)
-                                    <div style="margin-top: 0.25rem;">
-                                        <a href="{{ route('produksi.show', $row->produksi->produksi_id) }}" style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.68rem; font-weight: 700; color: #334155; background: #f8fafc; padding: 0.1rem 0.45rem; border-radius: 4px; text-decoration: none; border: 1px solid #cbd5e1;" title="Lihat Dokumen Hasil Masak Dapur">
-                                            <span>SPK {{ $row->produksi->produksi_no }}</span>
-                                            @if($row->produksi->shift)
-                                                <span>&bull; Shift {{ $row->produksi->shift }}</span>
-                                            @endif
+                                </div>
+                                <div style="font-size: 0.73rem; color: #64748b; margin-top: 2px; line-height: 1.35;">
+                                    @if($bumbuSummary !== '')
+                                        <span style="color: #334155;">+ {{ $bumbuSummary }}</span>
+                                        <span>&bull;</span>
+                                    @endif
+                                    @if($row->produksi)
+                                        <a href="{{ route('produksi.show', $row->produksi->produksi_id) }}"
+                                           style="color: #475569; text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;"
+                                           onmouseover="this.style.textDecoration='underline'; this.style.color='#0f172a';"
+                                           onmouseout="this.style.textDecoration='none'; this.style.color='#475569';"
+                                           title="Lihat Dokumen Hasil Masak Dapur">
+                                            SPK {{ $row->produksi->produksi_no }}
                                         </a>
+                                    @else
+                                        <span>Konsumsi Gudang</span>
+                                    @endif
+                                </div>
+                            </td>
+
+                            {{-- 5. Setor Packing (Rata Kanan, Tanpa Noise 0 Pcs) --}}
+                            <td style="padding: 0.7rem 0.9rem; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums;">
+                                <div style="font-weight: 700; color: #0f172a; font-size: 0.86rem; white-space: nowrap;">
+                                    {{ number_format((float) $row->hasil_karton_qty, 0, ',', '.') }} <span style="font-size: 0.72rem; font-weight: 600; color: #64748b;">Ktn</span>
+                                </div>
+                                @if(!empty($setorSubParts))
+                                    <div style="font-size: 0.71rem; color: #64748b; margin-top: 2px; white-space: nowrap;">
+                                        {{ implode(' • ', $setorSubParts) }}
                                     </div>
-                                @else
-                                    <span style="font-size: 0.7rem; color: #94a3b8;">Konsumsi Bebas / Gudang</span>
                                 @endif
                             </td>
 
-                            {{-- 5. Setor Packing --}}
-                            <td style="padding: 0.75rem 1rem; text-align: left; vertical-align: top;">
-                                <div style="font-weight: 800; color: #0f172a; font-size: 0.9rem;">
-                                    {{ number_format($row->hasil_karton_qty, 0, ',', '.') }} <span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Ktn</span>
-                                </div>
-                                <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
-                                    {{ number_format($row->hasil_pcs_qty, 0, ',', '.') }} Pcs
-                                    @if($row->hasil_pack_qty > 0)
-                                        <span style="color: #475569; font-weight: 600; display: block;" title="Sisa pack di ruang kemas (Buffer)">+{{ number_format($row->hasil_pack_qty, 0) }} Pack Sisa</span>
-                                    @endif
-                                    @if($row->tarik_pack_lalu_qty > 0)
-                                        <span style="color: #64748b; font-weight: 600; font-size: 0.66rem; display: block;" title="Menggabungkan sisa pack sesi sebelumnya">(Pakai {{ number_format($row->tarik_pack_lalu_qty, 0) }} Pack lalu)</span>
-                                    @endif
-                                </div>
-                            </td>
-
-                            {{-- 6. Terima Gudang --}}
-                            <td style="padding: 0.75rem 1rem; text-align: left; vertical-align: top;">
+                            {{-- 6. Terima Gudang (Rata Kanan) --}}
+                            <td style="padding: 0.7rem 0.9rem; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums;">
                                 @if($row->status_cd === 'VOID')
                                     <span style="color: #94a3b8; font-size: 0.8rem;">-</span>
                                 @elseif($row->isVerified() && $row->qty_terima_gudang !== null)
                                     @php $selKtn = (float) ($row->selisih_karton ?? 0); @endphp
-                                    <div style="font-weight: 800; color: #0f172a; font-size: 0.9rem;">
-                                        {{ number_format((float) $row->qty_terima_gudang, 0, ',', '.') }} <span style="font-size: 0.725rem; font-weight: 600; color: #64748b;">Ktn</span>
+                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.86rem; white-space: nowrap;">
+                                        {{ number_format((float) $row->qty_terima_gudang, 0, ',', '.') }} <span style="font-size: 0.72rem; font-weight: 600; color: #64748b;">Ktn</span>
                                     </div>
                                     @if(abs($selKtn) > 0.0001)
-                                        <div style="font-size: 0.72rem; font-weight: 700; color: {{ $selKtn < 0 ? '#dc2626' : '#334155' }}; margin-top: 2px;">
-                                            Selisih: {{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }} Ktn
+                                        <div style="font-size: 0.71rem; font-weight: 700; color: {{ $selKtn < 0 ? '#dc2626' : '#334155' }}; margin-top: 2px; white-space: nowrap;">
+                                            Selisih {{ $selKtn > 0 ? '+' : '' }}{{ number_format($selKtn, 0, ',', '.') }} Ktn
                                         </div>
                                     @else
-                                        <div style="font-size: 0.72rem; font-weight: 600; color: #166534; margin-top: 2px;">
+                                        <div style="font-size: 0.71rem; font-weight: 600; color: #166534; margin-top: 2px;">
                                             Sesuai
                                         </div>
                                     @endif
                                 @else
-                                    <div style="font-size: 0.76rem; color: #94a3b8; font-weight: 600;">Menunggu</div>
+                                    <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">Menunggu</span>
                                 @endif
                             </td>
 
-                            {{-- Status --}}
-                            <td style="padding: 0.75rem 0.75rem; text-align: center; vertical-align: top;">
+                            {{-- 7. Status (Satu-satunya Pill Berwarna di Baris) --}}
+                            <td style="padding: 0.7rem 0.75rem; text-align: center; vertical-align: middle;">
                                 @if($row->status_cd === 'VOID')
                                     <span style="display: inline-block; font-size: 0.7rem; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 2px 8px; border-radius: 9999px; font-weight: 700; white-space: nowrap;">
                                         VOID
@@ -777,8 +783,8 @@
                                 @endif
                             </td>
 
-                            {{-- Aksi Dropdown --}}
-                            <td style="padding: 0.75rem 1rem; text-align: center; vertical-align: top; position: relative;">
+                            {{-- 8. Aksi Dropdown --}}
+                            <td style="padding: 0.7rem 0.9rem; text-align: center; vertical-align: middle; position: relative;">
                                 <button type="button" class="btn-action-trigger" onclick="toggleSmartActionDropdown(this, event, '{{ $menuId }}')">
                                     <span>Aksi</span>
                                     <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -788,6 +794,19 @@
                                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                         <span>Lihat Bukti Hasil Kemas</span>
                                     </a>
+
+                                    @if($row->status_cd !== 'VOID')
+                                    <a href="{{ route('produksi.packaging.show', [$row->pack_id, 'preview_doc' => 1]) }}"
+                                       data-pdf-preview
+                                       data-pdf-title="Bukti Hasil Pengemasan FG"
+                                       data-pdf-docno="{{ $row->pack_no }}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="action-dropdown-item">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                        <span>Cetak Dokumen</span>
+                                    </a>
+                                    @endif
 
                                     @if($row->status_cd === 'POSTED')
                                         @if(!$isFinal && (Auth::user()->canCreateProduksi() || Auth::user()->canCreatePackaging()))
@@ -921,56 +940,223 @@
         color: #dc2626;
         margin-top: 0.25rem;
     }
+    #modalDisposeSisa .ds-aksi-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.55rem;
+    }
+    #modalDisposeSisa .ds-aksi-card {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0.65rem 0.75rem;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 8px;
+        background: #ffffff;
+        cursor: pointer;
+        text-align: left;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    #modalDisposeSisa .ds-aksi-card:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+    }
+    #modalDisposeSisa .ds-aksi-card.is-active {
+        border-color: #0f172a;
+        background: #f8fafc;
+        box-shadow: 0 0 0 1px #0f172a;
+    }
+    #modalDisposeSisa .ds-aksi-card.is-active-danger {
+        border-color: #dc2626;
+        background: #fef2f2;
+        box-shadow: 0 0 0 1px #dc2626;
+    }
+    #modalDisposeSisa .ds-input {
+        width: 100%;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.52rem 0.75rem;
+        font-size: 0.85rem;
+        color: #0f172a;
+        background: #ffffff;
+        box-sizing: border-box;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #modalDisposeSisa .ds-input:focus {
+        outline: none;
+        border-color: #0f172a;
+        box-shadow: 0 0 0 1px #0f172a;
+    }
+    #modalDisposeSisa .ds-input.po-input-error {
+        border-color: #dc2626 !important;
+        background: #fffafa !important;
+        box-shadow: 0 0 0 1px #dc2626 !important;
+    }
 </style>
-<div id="modalDisposeSisa" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
-    <div style="background: #fff; border-radius: 10px; width: 100%; max-width: 470px; box-shadow: 0 20px 50px rgba(0,0,0,0.22); overflow: hidden; border: 1px solid #e2e8f0;">
-        <div style="padding: 0.95rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #0f172a;">Tindak Lanjut Sisa Bahan Ruang Kemas</h3>
-            <button type="button" onclick="closeModalDisposeSisa()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: #64748b; line-height: 1;">&times;</button>
+<div id="modalDisposeSisa"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modalDisposeSisaTitle"
+     style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(3px); z-index: 9999; align-items: center; justify-content: center; padding: 1.25rem;"
+     onclick="if (event.target === this) closeModalDisposeSisa();">
+    <div style="background: #ffffff; border-radius: 12px; width: 100%; max-width: 520px; box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.24); overflow: hidden; border: 1px solid #e2e8f0; display: flex; flex-direction: column;">
+        {{-- HEADER MODAL (OBSIDIAN SLATE) --}}
+        <div style="padding: 1.05rem 1.35rem; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+                <div style="width: 38px; height: 38px; border-radius: 9px; background: #f8fafc; border: 1px solid #e2e8f0; color: #0f172a; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                </div>
+                <div style="min-width: 0;">
+                    <h3 id="modalDisposeSisaTitle" style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #0f172a; line-height: 1.3;">
+                        Tindak Lanjut Sisa Bahan
+                    </h3>
+                    <p style="margin: 2px 0 0 0; font-size: 0.76rem; color: #64748b; line-height: 1.35;">
+                        Retur ke gudang atau penghapusan sisa ruang kemas per batch
+                    </p>
+                </div>
+            </div>
+            <button type="button"
+                    onclick="closeModalDisposeSisa()"
+                    aria-label="Tutup modal"
+                    style="width: 32px; height: 32px; border-radius: 7px; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-size: 1.2rem; line-height: 1;">
+                &times;
+            </button>
         </div>
+
         <form id="formDisposeSisa" action="{{ route('produksi.packaging.floor-stock.dispose') }}" method="POST" novalidate>
             @csrf
             <input type="hidden" name="barang_id" id="dsBarangId">
             <input type="hidden" name="entity_cd" id="dsEntityCd">
+            <input type="hidden" name="pakai_id" id="dsPakaiId">
+            <input type="hidden" name="batch_no" id="dsBatchNo">
+            <input type="hidden" name="aksi" id="dsAksi" value="RETUR_GUDANG">
             <input type="hidden" name="pabrik_redirect" value="{{ ($pabrikFilter ?? 'ALL') !== 'ALL' ? $pabrikFilter : '' }}">
-            <div style="padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.65rem 0.8rem;">
-                    <div style="font-size: 0.72rem; color: #64748b;">Bahan Kemas / Bumbu</div>
-                    <div id="dsBarangNm" style="font-weight: 700; color: #0f172a; font-size: 0.9rem; margin-top: 0.1rem;">-</div>
-                    <div style="font-size: 0.74rem; color: #475569; margin-top: 0.15rem;">
-                        Lokasi: <strong id="dsEntityTxt">-</strong> &bull; Saldo Tersedia: <strong id="dsMaxSaldoTxt">-</strong>
+
+            <div style="padding: 1.25rem 1.35rem; display: flex; flex-direction: column; gap: 1rem;">
+                {{-- RINGKASAN ITEM & BATCH TERKUNCI --}}
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+                    <div style="min-width: 0;">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">
+                            Bahan Kemas &bull; <span id="dsEntityTxt">-</span>
+                        </div>
+                        <div id="dsBarangNm" style="font-weight: 800; color: #0f172a; font-size: 0.92rem; margin-top: 2px; line-height: 1.3;">-</div>
+                        <div id="dsBatchMeta" style="font-size: 0.74rem; color: #475569; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.4;">-</div>
+                    </div>
+                    <div style="text-align: right; flex-shrink: 0;">
+                        <div style="font-size: 0.7rem; font-weight: 600; color: #64748b;">Saldo Tersedia</div>
+                        <div id="dsMaxSaldoTxt" style="font-weight: 800; color: #0f172a; font-size: 0.98rem; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap;">-</div>
                     </div>
                 </div>
 
+                {{-- PILIHAN JENIS TINDAK LANJUT (2-CARD SEGMENTED) --}}
                 <div>
-                    <label for="dsAksi" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Jenis Tindak Lanjut <span style="color: #dc2626;">*</span></label>
-                    <select name="aksi" id="dsAksi" class="form-control" style="font-weight: 600; font-size: 0.84rem;" onchange="onDisposeAksiChange()">
-                        <option value="RETUR_GUDANG">Kembalikan ke Gudang (Tambah balik stok gudang)</option>
-                        <option value="AFKIR">Afkirkan / Hapuskan Sisa (Tidak kembali ke stok gudang)</option>
-                    </select>
-                    <div id="dsAksiHint" style="font-size: 0.72rem; color: #475569; margin-top: 0.25rem;">
-                        Saldo ruang kemas berkurang dan stok gudang otomatis bertambah kembali.
+                    <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #1e293b; margin-bottom: 0.4rem;">
+                        Jenis Tindak Lanjut <span style="color: #dc2626;">*</span>
+                    </label>
+                    <div class="ds-aksi-grid">
+                        <button type="button" id="dsAksiBtnRetur" class="ds-aksi-card is-active" onclick="selectDisposeAksi('RETUR_GUDANG')">
+                            <span style="font-size: 0.82rem; font-weight: 700; color: #0f172a;">Kembalikan ke Gudang</span>
+                            <span style="font-size: 0.71rem; color: #64748b; line-height: 1.35;">Tambah balik ke stok gudang pada batch asal</span>
+                        </button>
+                        <button type="button" id="dsAksiBtnAfkir" class="ds-aksi-card" onclick="selectDisposeAksi('AFKIR')">
+                            <span style="font-size: 0.82rem; font-weight: 700; color: #0f172a;">Afkir / Hapus Sisa</span>
+                            <span style="font-size: 0.71rem; color: #64748b; line-height: 1.35;">Kosongkan saldo tanpa kembali ke gudang</span>
+                        </button>
                     </div>
                 </div>
 
+                {{-- QTY DITINDAKLANJUTI --}}
                 <div>
-                    <label for="dsQty" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Qty Ditindaklanjuti (<span id="dsSatuanLbl">-</span>) <span style="color: #dc2626;">*</span></label>
-                    <input type="number" step="any" min="0.01" name="qty" id="dsQty" class="form-control" style="font-weight: 700;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                        <label for="dsQty" style="font-size: 0.78rem; font-weight: 700; color: #1e293b; margin: 0;">
+                            Qty Ditindaklanjuti (<span id="dsSatuanLbl">-</span>) <span style="color: #dc2626;">*</span>
+                        </label>
+                        <button type="button"
+                                onclick="fillDisposeMaxQty()"
+                                style="background: none; border: none; padding: 0; font-size: 0.72rem; font-weight: 700; color: #0f766e; cursor: pointer; text-decoration: underline; text-underline-offset: 2px;">
+                            Gunakan Semua
+                        </button>
+                    </div>
+                    <input type="number" step="any" min="0.01" name="qty" id="dsQty" class="ds-input" style="font-weight: 700; font-variant-numeric: tabular-nums;" placeholder="0">
                 </div>
 
+                {{-- ALASAN --}}
                 <div>
-                    <label for="dsAlasan" style="display: block; font-size: 0.78rem; font-weight: 600; color: #0f172a; margin-bottom: 0.3rem;">Alasan <span style="color: #dc2626;">*</span></label>
-                    <textarea name="alasan" id="dsAlasan" rows="2" class="form-control" maxlength="500" placeholder="Contoh: Sisa bumbu tidak terpakai dikembalikan ke gudang / sisa roll pendek diafkirkan."></textarea>
+                    <label for="dsAlasan" style="display: block; font-size: 0.78rem; font-weight: 700; color: #1e293b; margin-bottom: 0.35rem;">
+                        Alasan / Keterangan <span style="color: #dc2626;">*</span>
+                    </label>
+                    <textarea name="alasan" id="dsAlasan" rows="2" class="ds-input" maxlength="500" placeholder="Contoh: Sisa karton tidak terpakai dikembalikan ke gudang / sisa roll pendek diafkirkan."></textarea>
                 </div>
             </div>
-            <div style="padding: 0.85rem 1.25rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
-                <button type="button" onclick="closeModalDisposeSisa()" class="btn btn-secondary" style="font-size: 0.8rem;">Batal</button>
-                <button type="submit" class="btn btn-primary" style="background: #0f172a; border-color: #0f172a; font-size: 0.8rem; font-weight: 700;">Simpan Tindak Lanjut</button>
+
+            {{-- FOOTER MODAL --}}
+            <div style="padding: 0.85rem 1.35rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem;">
+                <button type="button"
+                        onclick="closeModalDisposeSisa()"
+                        style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 7px; padding: 0.5rem 1rem; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+                    Batal
+                </button>
+                <button type="submit"
+                        id="dsSubmitBtn"
+                        style="background: #0f172a; color: #ffffff; border: 1px solid #0f172a; border-radius: 7px; padding: 0.5rem 1.15rem; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+                    Simpan Tindak Lanjut
+                </button>
             </div>
         </form>
     </div>
 </div>
 <script>
+    window.__pckFloorStockBatchMap = @json(
+        ($fsMaterials ?? collect())->mapWithKeys(function ($m) {
+            $bKey = trim((string) ($m['batch_no'] ?? ''));
+            return [(($m['entity_cd'] ?? 'MFI') . ':' . $m['barang_id'] . ':' . $bKey) => ($m['batch_options'] ?? [])];
+        })->all()
+    );
+
+    function selectDisposeAksi(aksi) {
+        const input = document.getElementById('dsAksi');
+        const btnRetur = document.getElementById('dsAksiBtnRetur');
+        const btnAfkir = document.getElementById('dsAksiBtnAfkir');
+        if (input) input.value = aksi;
+        if (btnRetur) {
+            btnRetur.classList.toggle('is-active', aksi === 'RETUR_GUDANG');
+        }
+        if (btnAfkir) {
+            btnAfkir.classList.toggle('is-active-danger', aksi === 'AFKIR');
+        }
+    }
+    function fillDisposeMaxQty() {
+        const form = document.getElementById('formDisposeSisa');
+        const qtyEl = document.getElementById('dsQty');
+        if (!form || !qtyEl) return;
+        qtyEl.value = form.dataset.maxSaldo || '';
+        qtyEl.dispatchEvent(new Event('input'));
+    }
+    function populateDisposeBatchInfo(entityCd, barangId, rowBatchNo, rowPakaiId) {
+        const batchInput = document.getElementById('dsBatchNo');
+        const pakaiInput = document.getElementById('dsPakaiId');
+        const metaEl = document.getElementById('dsBatchMeta');
+        const cleanBatch = (rowBatchNo || '').trim();
+        const key = `${entityCd || 'MFI'}:${barangId}:${cleanBatch}`;
+        const list = (window.__pckFloorStockBatchMap && window.__pckFloorStockBatchMap[key]) ? window.__pckFloorStockBatchMap[key] : [];
+        const first = list.length > 0 ? list[0] : null;
+
+        const resolvedBatch = first ? (first.batch_no || cleanBatch) : cleanBatch;
+        const resolvedPakai = first ? (first.pakai_id || rowPakaiId || '') : (rowPakaiId || '');
+
+        if (batchInput) batchInput.value = resolvedBatch;
+        if (pakaiInput) pakaiInput.value = resolvedPakai;
+
+        if (metaEl) {
+            const parts = [];
+            parts.push(`Batch: ${resolvedBatch || 'Otomatis'}`);
+            if (first && first.pakai_no && first.pakai_no !== '-') parts.push(`BPPB: ${first.pakai_no}`);
+            if (first && first.expired_tgl) parts.push(`Exp: ${first.expired_tgl}`);
+            metaEl.textContent = parts.join(' • ');
+        }
+    }
     function clearDisposeSisaErrors() {
         const form = document.getElementById('formDisposeSisa');
         if (!form) return;
@@ -987,30 +1173,29 @@
         d.textContent = msg;
         el.insertAdjacentElement('afterend', d);
     }
-    function onDisposeAksiChange() {
-        const aksi = document.getElementById('dsAksi')?.value;
-        const hint = document.getElementById('dsAksiHint');
-        if (!hint) return;
-        hint.textContent = aksi === 'AFKIR'
-            ? 'Saldo ruang kemas dikurangi/dikosongkan dengan catatan audit, tanpa menambah balik stok gudang.'
-            : 'Saldo ruang kemas berkurang dan stok gudang otomatis bertambah kembali.';
-    }
-    function openModalDisposeSisa(barangId, barangNm, entityCd, maxSaldo, satuan) {
+    function openModalDisposeSisa(barangId, barangNm, entityCd, maxSaldo, satuan, batchNo, pakaiId) {
         clearDisposeSisaErrors();
         const modal = document.getElementById('modalDisposeSisa');
         const form = document.getElementById('formDisposeSisa');
+        const submitBtn = document.getElementById('dsSubmitBtn');
         if (!modal || !form) return;
+        const ent = entityCd || 'MFI';
         form.dataset.maxSaldo = String(maxSaldo);
         document.getElementById('dsBarangId').value = barangId;
-        document.getElementById('dsEntityCd').value = entityCd || 'MFI';
+        document.getElementById('dsEntityCd').value = ent;
         document.getElementById('dsBarangNm').textContent = barangNm || '-';
-        document.getElementById('dsEntityTxt').textContent = entityCd || 'MFI';
+        document.getElementById('dsEntityTxt').textContent = ent;
         document.getElementById('dsMaxSaldoTxt').textContent = `${Number(maxSaldo).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${satuan}`;
         document.getElementById('dsSatuanLbl').textContent = satuan || '-';
         document.getElementById('dsQty').value = maxSaldo;
         document.getElementById('dsAlasan').value = '';
-        document.getElementById('dsAksi').value = 'RETUR_GUDANG';
-        onDisposeAksiChange();
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '1';
+            submitBtn.textContent = 'Simpan Tindak Lanjut';
+        }
+        selectDisposeAksi('RETUR_GUDANG');
+        populateDisposeBatchInfo(ent, barangId, batchNo || '', pakaiId || '');
         modal.style.display = 'flex';
     }
     function closeModalDisposeSisa() {
@@ -1018,11 +1203,18 @@
         const modal = document.getElementById('modalDisposeSisa');
         if (modal) modal.style.display = 'none';
     }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const modal = document.getElementById('modalDisposeSisa');
+            if (modal && modal.style.display === 'flex') closeModalDisposeSisa();
+        }
+    });
     document.addEventListener('DOMContentLoaded', () => {
         const form = document.getElementById('formDisposeSisa');
         if (!form) return;
         const qtyEl = document.getElementById('dsQty');
         const alasanEl = document.getElementById('dsAlasan');
+        const submitBtn = document.getElementById('dsSubmitBtn');
         [qtyEl, alasanEl].forEach(el => {
             if (!el) return;
             el.addEventListener('input', () => {
@@ -1064,12 +1256,19 @@
                     firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     firstEl.focus();
                 }
+                return;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.style.opacity = '0.75';
+                submitBtn.textContent = 'Menyimpan...';
             }
         });
     });
 </script>
 @endif
 
+@include('penjualan.partials.modal-preview-pdf')
 @endsection
 
 @push('scripts')

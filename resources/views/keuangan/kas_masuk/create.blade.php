@@ -206,6 +206,28 @@
         </a>
     </div>
 
+    <div id="erpDraftRestoreBanner" class="bkm-draft-restore-banner" style="display: none;" role="status">
+        <div class="bkm-draft-banner-content">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span id="bkmDraftRestoreText">Draf formulir Kas Masuk dipulihkan otomatis. Draf otomatis kedaluwarsa jika tidak ada aktivitas selama 2 jam.</span>
+        </div>
+        <div class="bkm-draft-banner-actions">
+            <button type="button" class="btn-draft-discard" id="btnBannerHapusDrafBkm" title="Hapus draf dan kembalikan formulir ke kondisi awal">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+                <span>Buang Draf</span>
+            </button>
+            <button type="button" class="btn-draft-dismiss" id="btnDismissDraftBannerBkm" title="Tutup pemberitahuan ini" aria-label="Tutup pemberitahuan draf">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
     <form method="POST" action="{{ route('keuangan.kas_masuk.store') }}" id="formKasMasuk" autocomplete="off">
         @csrf
         <input type="hidden" name="submit_action" id="submitActionInput" value="save_only">
@@ -742,8 +764,10 @@
             karyawanList: @json($karyawanListPayload),
             customerList: @json($customerListPayload),
             masterKategoriUrl: @json($masterKategoriUrl),
-            canAccessMasterKategori: @json($canAccessMasterKategori)
+            canAccessMasterKategori: @json($canAccessMasterKategori),
+            hasServerErrors: {{ ($errors->any() || session('error')) ? 'true' : 'false' }}
         };
     </script>
+    <script src="{{ asset('js/penjualan/auto-draft-helper.js') }}?v={{ file_exists(public_path('js/penjualan/auto-draft-helper.js')) ? filemtime(public_path('js/penjualan/auto-draft-helper.js')) : time() }}"></script>
     <script src="{{ asset('js/keuangan/kas_masuk/kas-masuk-create.js') }}?v={{ file_exists(public_path('js/keuangan/kas_masuk/kas-masuk-create.js')) ? filemtime(public_path('js/keuangan/kas_masuk/kas-masuk-create.js')) : time() }}"></script>
 @endpush

@@ -34,19 +34,16 @@
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 <span>Export Excel</span>
             </a>
-            <a href="{{ route('penjualan.laporan.export-pdf', request()->query()) }}" target="_blank" rel="noopener" class="btn-lap-pill-outline">
+            <a href="{{ route('penjualan.laporan.export-pdf', request()->query()) }}" data-pdf-preview data-pdf-title="Rekapitulasi & Laporan Penjualan — {{ $dateInfo['label'] }}" target="_blank" rel="noopener" class="btn-lap-pill-outline">
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>Cetak Rekap (PDF)</span>
             </a>
         </div>
     </div>
 
-    {{-- GLOBAL REPORT SCOPE BAR: PERIODE & SALURAN (MENGONTROL KPI, DIAGRAM, & TABEL) --}}
+    {{-- GLOBAL REPORT SCOPE TOOLBAR: PERIODE & SALURAN (RINGKAS TANPA CARD) --}}
     <form id="lapGlobalScopeForm" method="GET" action="{{ route($baseRoute) }}" class="lap-global-scope-bar">
         <div class="lap-global-scope-left">
-            <span class="lap-scope-label">Cakupan Laporan</span>
-            <span class="lap-scope-divider"></span>
-
             <select id="filterPreset" name="preset" class="lap-select-control" aria-label="Periode Waktu">
                 <option value="all" {{ $dateInfo['preset'] === 'all' ? 'selected' : '' }}>Semua Periode</option>
                 <option value="this_month" {{ $dateInfo['preset'] === 'this_month' ? 'selected' : '' }}>Bulan Ini</option>
@@ -73,71 +70,86 @@
             </select>
 
             @if ($channel !== 'ALL' || $dateInfo['preset'] === 'custom')
-                <a href="{{ route($baseRoute, ['tab' => $activeTab]) }}" class="btn-lap-reset">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Reset Cakupan</span>
-                </a>
+                <x-btn-reset :href="route($baseRoute, ['tab' => $activeTab])" label="Reset Cakupan" title="Reset Cakupan Laporan" />
             @endif
         </div>
-
-        <span class="lap-scope-hint">Menyaring KPI, grafik &amp; tabel sekaligus</span>
     </form>
 
-    {{-- 4 KARTU METRIK OPERASIONAL (MONOKROM OBSIDIAN SLATE) --}}
-    <div class="laporan-metrics-grid">
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Total Nilai Omzet</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    {{-- 4 KARTU METRIK OPERASIONAL (STANDAR MONOKROM OBSIDIAN SLATE) --}}
+    <div class="po-metrics-grid so-metrics-grid-4">
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">Total Nilai Omzet</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
-            <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['total_transaksi'], 0, ',', '.') }} transaksi penjualan sah</span>
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($metrics['total_omzet'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer">
+                <strong>{{ number_format($metrics['total_transaksi'], 0, ',', '.') }}</strong> transaksi penjualan sah
             </div>
         </div>
 
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">PO Langganan (B2B)</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">PO Langganan (B2B)</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($metrics['po_omzet'], 0, ',', '.') }}</div>
-            <div class="laporan-metric-subtext">
-                <span>{{ number_format($metrics['po_count'], 0, ',', '.') }} pesanan PO</span>
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($metrics['po_omzet'], 0, ',', '.') }}</div>
+            <div class="po-metric-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                <span><strong>{{ number_format($metrics['po_count'], 0, ',', '.') }}</strong> pesanan PO</span>
                 <span style="font-weight: 700; color: #0f172a;">{{ $metrics['po_pct'] }}%</span>
             </div>
         </div>
 
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Langsung &amp; Bahan Penolong</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">Langsung &amp; Bahan Penolong</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">Rp {{ number_format($nonPoOmzet, 0, ',', '.') }}</div>
-            <div class="laporan-metric-subtext">
+            <div class="po-metric-value" style="font-size: 1.375rem;">Rp {{ number_format($nonPoOmzet, 0, ',', '.') }}</div>
+            <div class="po-metric-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
                 <span>{{ number_format($metrics['direct_count'], 0, ',', '.') }} Langsung &bull; {{ number_format($metrics['bp_count'] ?? 0, 0, ',', '.') }} Bumbu/BP</span>
                 <span style="font-weight: 700; color: #0f172a;">{{ $nonPoPct }}%</span>
             </div>
         </div>
 
-        <div class="laporan-metric-card">
-            <div class="laporan-metric-header">
-                <span class="laporan-metric-title">Volume &amp; Sisa Piutang</span>
-                <div class="laporan-metric-icon">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <div class="po-metric-card">
+            <div class="po-metric-top">
+                <div class="po-metric-header-left">
+                    <span class="po-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </span>
+                    <span class="po-metric-label">Volume &amp; Sisa Piutang</span>
                 </div>
+                <span class="po-metric-dots" aria-hidden="true">&bull;&bull;&bull;</span>
             </div>
-            <div class="laporan-metric-val">
+            <div class="po-metric-value" style="font-size: 1.375rem;">
                 {{ number_format($metrics['total_qty'], 0, ',', '.') }}
                 <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Unit</span>
             </div>
-            <div class="laporan-metric-subtext">
+            <div class="po-metric-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
                 <span>Sisa Piutang:</span>
                 <span style="font-weight: 700; color: {{ $metrics['total_piutang'] > 0 ? '#b45309' : '#047857' }};">
                     Rp {{ number_format($metrics['total_piutang'], 0, ',', '.') }}
@@ -176,9 +188,21 @@
                 <span class="lap-chart-pill">3 Saluran</span>
             </div>
             @if ($metrics['total_omzet'] > 0)
+                @php
+                    $totOmzetNum = (float) ($metrics['total_omzet'] ?? 0);
+                    $totOmzetShort = $totOmzetNum >= 1000000000
+                        ? 'Rp ' . number_format($totOmzetNum / 1000000000, 2, ',', '.') . ' M'
+                        : ($totOmzetNum >= 1000000
+                            ? 'Rp ' . number_format($totOmzetNum / 1000000, 2, ',', '.') . ' Jt'
+                            : 'Rp ' . number_format($totOmzetNum, 0, ',', '.'));
+                @endphp
                 <div class="lap-donut-layout">
                     <div class="lap-donut-canvas-box">
                         <canvas id="lapChannelChart"></canvas>
+                        <div class="lap-donut-center" aria-hidden="true">
+                            <span class="lap-donut-center-label">Total</span>
+                            <strong class="lap-donut-center-val">{{ $totOmzetShort }}</strong>
+                        </div>
                     </div>
                     <div class="lap-donut-legend">
                         <div class="lap-legend-item">
@@ -193,7 +217,7 @@
                         </div>
                         <div class="lap-legend-item">
                             <div class="lap-legend-left">
-                                <span class="lap-legend-dot" style="background: #059669;"></span>
+                                <span class="lap-legend-dot" style="background: #0f766e;"></span>
                                 <span class="lap-legend-name">Penjualan Langsung</span>
                             </div>
                             <div class="lap-legend-right">
@@ -203,7 +227,7 @@
                         </div>
                         <div class="lap-legend-item">
                             <div class="lap-legend-left">
-                                <span class="lap-legend-dot" style="background: #64748b;"></span>
+                                <span class="lap-legend-dot" style="background: #94a3b8;"></span>
                                 <span class="lap-legend-name">Bahan Penolong &amp; Bumbu</span>
                             </div>
                             <div class="lap-legend-right">
@@ -289,10 +313,7 @@
                     </select>
                 @endif
 
-                <button type="button" id="btnResetLapTableFilter" class="btn-lap-reset">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Reset</span>
-                </button>
+                <x-btn-reset id="btnResetLapTableFilter" auto-hide />
             </form>
         </div>
 
@@ -326,7 +347,7 @@
                                 @endphp
                                 <tr>
                                     <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByProduct->firstItem() + $idx }}</td>
-                                    <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem;">{{ $item->barang_cd }}</td>
+                                    <td style="font-weight: 600; color: #475569; font-family: monospace; font-size: 0.8rem; white-space: nowrap;">{{ $item->barang_cd }}</td>
                                     <td>
                                         <div style="font-weight: 700; color: #0f172a;">{{ $item->barang_nm }}</div>
                                         <div style="font-size: 0.725rem; color: #64748b;">{{ $item->frekuensi_pesanan }} transaksi</div>
@@ -344,12 +365,31 @@
                                     <td style="text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">
                                         Rp {{ number_format((float) $item->total_omzet, 0, ',', '.') }}
                                     </td>
-                                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                                    <td style="text-align: right; font-variant-numeric: tabular-nums;" @if (!empty($item->batch_tooltip)) title="{{ $item->batch_tooltip }}" @endif>
                                         @if ($hasHpp)
+                                            @php
+                                                $finBatches = $item->finalized_batches ?? [];
+                                                $firstFin = $finBatches[0] ?? null;
+                                                $extraFin = max(0, count($finBatches) - 1);
+                                            @endphp
                                             <div style="font-weight: 600; color: #334155;">Rp {{ number_format((float) $item->hpp_satuan, 0, ',', '.') }}</div>
-                                            <div style="font-size: 0.7rem; color: #64748b;">{{ $item->hpp_source }}</div>
+                                            <div style="font-size: 0.68rem; color: #64748b; white-space: nowrap;">
+                                                {{ $item->hpp_source }}@if ($firstFin) &middot; <span style="font-family: monospace;">{{ $firstFin }}{{ $extraFin > 0 ? ' (+' . $extraFin . ')' : '' }}</span>@endif
+                                            </div>
                                         @else
-                                            <span style="font-size: 0.75rem; color: #94a3b8;">Belum Ada HPP</span>
+                                            @php
+                                                $unfinBatches = $item->unfinalized_batches ?? [];
+                                                $firstUnfin = $unfinBatches[0] ?? null;
+                                                $extraUnfin = max(0, count($unfinBatches) - 1);
+                                            @endphp
+                                            <span style="display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 0.7rem; font-weight: 600; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; white-space: nowrap;">
+                                                {{ $item->hpp_source ?: 'Belum Final' }}
+                                            </span>
+                                            @if ($firstUnfin)
+                                                <div style="font-size: 0.68rem; color: #64748b; font-family: monospace; margin-top: 2px; white-space: nowrap;">
+                                                    Batch {{ $firstUnfin }}{{ $extraUnfin > 0 ? ' (+' . $extraUnfin . ')' : '' }}
+                                                </div>
+                                            @endif
                                         @endif
                                     </td>
                                     <td style="text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ !$hasHpp ? '#94a3b8' : (($labaKotor ?? 0) >= 0 ? '#15803d' : '#b91c1c') }};">
@@ -394,14 +434,26 @@
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #0f172a; font-variant-numeric: tabular-nums;">Rp {{ number_format($productTotals['omzet'], 0, ',', '.') }}</td>
                                     <td style="text-align: right; padding: 0.8rem 1rem; color: #334155; font-variant-numeric: tabular-nums;">
                                         @if (!empty($productTotals['has_hpp']))
-                                            Rp {{ number_format($productTotals['hpp'], 0, ',', '.') }}
+                                            <div>Rp {{ number_format($productTotals['hpp'], 0, ',', '.') }}</div>
+                                            @if (($productTotals['unfinalized_count'] ?? 0) > 0)
+                                                <div style="font-size: 0.68rem; font-weight: 500; color: #64748b;">
+                                                    Total HPP ({{ $productTotals['finalized_count'] }}/{{ $productTotals['total_products'] }} produk)
+                                                </div>
+                                            @else
+                                                <div style="font-size: 0.68rem; font-weight: 500; color: #64748b;">Total HPP</div>
+                                            @endif
                                         @else
-                                            &mdash;
+                                            <span style="color: #94a3b8; font-weight: 600;">&mdash;</span>
                                         @endif
                                     </td>
                                     <td style="text-align: right; padding: 0.8rem 1rem; font-variant-numeric: tabular-nums; color: {{ empty($productTotals['has_hpp']) ? '#94a3b8' : ($productTotals['laba_kotor'] >= 0 ? '#15803d' : '#b91c1c') }};">
                                         @if (!empty($productTotals['has_hpp']))
-                                            Rp {{ number_format($productTotals['laba_kotor'], 0, ',', '.') }}
+                                            <div>Rp {{ number_format($productTotals['laba_kotor'], 0, ',', '.') }}</div>
+                                            @if (($productTotals['unfinalized_count'] ?? 0) > 0)
+                                                <div style="font-size: 0.68rem; font-weight: 500; color: #64748b;">
+                                                    Basis omzet Rp {{ number_format($productTotals['omzet_with_hpp'] ?? 0, 0, ',', '.') }}
+                                                </div>
+                                            @endif
                                         @else
                                             &mdash;
                                         @endif
@@ -445,7 +497,7 @@
                         <tbody>
                             @forelse ($salesByCustomer as $idx => $cust)
                                 @php
-                                    $katBadgeClass = strtoupper((string) $cust->klasifikasi) === 'IFM' ? 'lap-badge-dark' : 'lap-badge-slate';
+                                    $katBadgeClass = 'lap-badge-slate';
                                 @endphp
                                 <tr>
                                     <td style="text-align: center; color: #94a3b8; font-weight: 600;">{{ $salesByCustomer->firstItem() + $idx }}</td>
@@ -534,11 +586,11 @@
                                     </td>
                                     <td>
                                         @if ($isBp)
-                                            <span class="lap-badge lap-badge-slate">Bahan Penolong</span>
+                                            <span class="lap-badge lap-badge-ch-bp">Bahan Penolong</span>
                                         @elseif ($isDirect)
-                                            <span class="lap-badge lap-badge-emerald">Penjualan Langsung</span>
+                                            <span class="lap-badge lap-badge-ch-direct">Penjualan Langsung</span>
                                         @else
-                                            <span class="lap-badge lap-badge-dark">PO Langganan</span>
+                                            <span class="lap-badge lap-badge-ch-po">PO Langganan</span>
                                         @endif
                                     </td>
                                     <td style="color: #334155; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">

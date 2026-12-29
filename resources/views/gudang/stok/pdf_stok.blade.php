@@ -7,14 +7,24 @@
         @page { size: a4 landscape; margin: 10mm 10mm 12mm 10mm; }
         * { box-sizing: border-box; }
         body { font-family: 'Helvetica', 'Arial', sans-serif; font-size: 7.5pt; color: #0f172a; line-height: 1.3; margin: 0; padding: 0; }
-        .kop-table { width: 100%; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 8px; }
-        .kop-logo { width: 48px; vertical-align: middle; }
-        .kop-text { padding-left: 10px; vertical-align: middle; }
-        .kop-company { font-size: 13pt; font-weight: bold; color: #0f172a; }
-        .kop-sub { font-size: 7pt; color: #64748b; }
-        .kop-title-box { text-align: right; vertical-align: middle; }
-        .doc-title { font-size: 10.5pt; font-weight: bold; color: #0f172a; text-transform: uppercase; }
-        .doc-sub { font-size: 7.5pt; color: #64748b; }
+        .qms-header { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
+        .qms-header td { border: 1px solid #0f172a; vertical-align: middle; padding: 4px 6px; }
+        .qms-logo-cell { width: 18%; text-align: center; }
+        .qms-logo-img { height: 36px; width: auto; display: block; margin: 0 auto 2px auto; }
+        .qms-slogan { font-size: 6pt; font-weight: bold; letter-spacing: 0.4px; color: #0f172a; }
+        .qms-title-cell { width: 54%; text-align: center; padding: 0 !important; }
+        .qms-title-table { width: 100%; border-collapse: collapse; }
+        .qms-title-table td { border: none; border-bottom: 1px solid #0f172a; text-align: center; padding: 3px 6px; }
+        .qms-title-table tr:last-child td { border-bottom: none; }
+        .qms-company { font-size: 10pt; font-weight: bold; letter-spacing: 0.4px; }
+        .qms-form-label { font-size: 8.5pt; font-weight: bold; letter-spacing: 0.5px; }
+        .qms-doc-name { font-size: 10.5pt; font-weight: bold; letter-spacing: 0.5px; }
+        .qms-meta-cell { width: 28%; padding: 0 !important; }
+        .qms-meta-table { width: 100%; border-collapse: collapse; font-size: 7pt; }
+        .qms-meta-table td { border: none; border-bottom: 1px solid #0f172a; padding: 2px 6px; }
+        .qms-meta-table tr:last-child td { border-bottom: none; }
+        .qms-meta-label { width: 36%; font-weight: bold; }
+        .qms-meta-sep { width: 6%; text-align: center; }
         .meta-table { width: 100%; margin-bottom: 8px; border-collapse: collapse; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 7.5pt; }
         .meta-table td { padding: 4px 8px; }
         .data-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
@@ -31,18 +41,55 @@
     </style>
 </head>
 <body>
-    <table class="kop-table">
+    @php
+        $logoSrc = $logoBase64 ?? null;
+        if (empty($logoSrc)) {
+            $logoFile = public_path('images/logo.png');
+            if (file_exists($logoFile)) {
+                $logoSrc = 'data:image/png;base64,' . base64_encode(file_get_contents($logoFile));
+            }
+        }
+    @endphp
+    <table class="qms-header">
         <tr>
-            @if(!empty($logoBase64))
-                <td class="kop-logo"><img src="{{ $logoBase64 }}" style="width: 44px;"></td>
-            @endif
-            <td class="kop-text">
-                <div class="kop-company">PT MIRASA FOOD INDUSTRY</div>
-                <div class="kop-sub">Sistem Informasi Gudang &amp; Pengendalian Persediaan</div>
+            <td class="qms-logo-cell">
+                @if(!empty($logoSrc))
+                    <img src="{{ $logoSrc }}" alt="Logo" class="qms-logo-img">
+                @else
+                    <div style="font-size: 11pt; font-weight: bold;">MIRASA</div>
+                @endif
+                <div class="qms-slogan">ENAK-GURIH-LEZAT</div>
             </td>
-            <td class="kop-title-box">
-                <div class="doc-title">Laporan Lacak Stok Per Batch (FIFO/FEFO)</div>
-                <div class="doc-sub">Dicetak: {{ $printedAt }} oleh {{ $printedBy }}</div>
+            <td class="qms-title-cell">
+                <table class="qms-title-table">
+                    <tr><td class="qms-company">PT. MIRASA FOOD INDUSTRY</td></tr>
+                    <tr><td class="qms-form-label">FORMULIR</td></tr>
+                    <tr><td class="qms-doc-name">LACAK STOK PER BATCH</td></tr>
+                </table>
+            </td>
+            <td class="qms-meta-cell">
+                <table class="qms-meta-table">
+                    <tr>
+                        <td class="qms-meta-label">No. Dok.</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>MFI/QMS/F -</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Revisi</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>0</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Tanggal</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>{{ \Carbon\Carbon::now()->format('d-m-Y') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="qms-meta-label">Halaman</td>
+                        <td class="qms-meta-sep">:</td>
+                        <td>1 dari 1</td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
@@ -53,6 +100,7 @@
             <td><strong>Status Stok:</strong> {{ $filters['status'] ? strtoupper($filters['status']) : 'SEMUA' }}</td>
             <td><strong>Filter FEFO:</strong> {{ $filters['fefo'] ? strtoupper($filters['fefo']) : 'SEMUA' }}</td>
             <td><strong>Kata Kunci:</strong> {{ $filters['search'] ?: '-' }}</td>
+            <td style="text-align: right;"><strong>Dicetak:</strong> {{ $printedAt }} ({{ $printedBy }})</td>
         </tr>
     </table>
 

@@ -305,7 +305,7 @@
                 <button type="button" class="btn-pill-outline" onclick="closeSoDetailModal()">
                     Tutup
                 </button>
-                <a id="btnSoDetailPrimaryPdf" href="#" target="_blank" class="btn-pill-outline" style="display: none;">
+                <a id="btnSoDetailPrimaryPdf" href="#" data-pdf-preview target="_blank" class="btn-pill-outline" style="display: none;">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span id="btnSoDetailPrimaryPdfLabel">Cetak PDF</span>
                 </a>

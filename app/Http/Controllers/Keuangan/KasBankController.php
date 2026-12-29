@@ -189,8 +189,9 @@ class KasBankController extends Controller
             $result = $this->kasBankService->transferDana($request->all(), $user);
 
             $nominalFormat = 'Rp ' . number_format($result['nominal'], 0, ',', '.');
+            $jurnalNo = $result['jurnal']->jurnal_no ?? '-';
             return redirect()->route('keuangan.kas_bank.index')
-                ->with('success', "Transfer dana {$nominalFormat} dari [{$result['kas_asal']->nama_akun}] ke [{$result['kas_tujuan']->nama_akun}] berhasil dibukukan (Ref: {$result['ref_no']}).");
+                ->with('success', "Transfer dana {$nominalFormat} dari [{$result['kas_asal']->nama_akun}] ke [{$result['kas_tujuan']->nama_akun}] berhasil dibukukan (Ref: {$result['ref_no']}, Jurnal: {$jurnalNo}).");
         } catch (Exception $e) {
             return redirect()->back()
                 ->withInput()

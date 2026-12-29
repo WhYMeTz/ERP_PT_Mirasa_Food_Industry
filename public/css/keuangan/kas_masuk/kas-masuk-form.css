@@ -2238,3 +2238,90 @@ select.form-control {
         min-height: 44px;
     }
 }
+
+/* Auto-Draft Restore Banner (Monochromatic Enterprise Style) */
+.btn-draft-discard:focus-visible,
+.btn-draft-dismiss:focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+}
+
+.bkm-draft-restore-banner {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.65rem 1rem;
+    margin-bottom: 1rem;
+    color: #0f172a;
+    font-size: 0.8125rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.bkm-draft-banner-content {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.bkm-draft-banner-content svg {
+    color: #475569;
+    flex-shrink: 0;
+}
+
+.bkm-draft-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-draft-discard {
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-radius: 7px;
+    color: #dc2626;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.35rem 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-draft-discard:hover {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.btn-draft-dismiss {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #64748b;
+    padding: 0.3rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-draft-dismiss:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+@media (max-width: 680px) {
+    .btn-draft-discard {
+        min-height: 38px;
+    }
+}

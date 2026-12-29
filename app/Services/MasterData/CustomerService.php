@@ -50,49 +50,49 @@ class CustomerService
         }
 
         $layout = strtoupper(trim((string) ($fakturLayout ?? '')));
+        if (in_array($layout, [MstCustomer::FAKTUR_LAYOUT_PPN, MstCustomer::FAKTUR_LAYOUT_NON_PPN], true)) {
+            $layout = MstCustomer::FAKTUR_LAYOUT_UMUM;
+        }
         if ($layout !== '' && array_key_exists($layout, MstCustomer::getFakturLayoutOptions())) {
             $query->where(function ($q) use ($layout) {
-                // 1. Cocokkan override eksplisit
-                $q->where('faktur_layout_cd', $layout)
-                  // 2. Atau otomatis (faktur_layout_cd NULL / AUTO) yang merujuk ke layout tersebut
-                  ->orWhere(function ($autoQ) use ($layout) {
-                      $autoQ->where(function ($nullAuto) {
-                          $nullAuto->whereNull('faktur_layout_cd')
-                                   ->orWhere('faktur_layout_cd', '')
-                                   ->orWhere('faktur_layout_cd', MstCustomer::FAKTUR_LAYOUT_AUTO);
-                      });
+                if ($layout === MstCustomer::FAKTUR_LAYOUT_UMUM) {
+                    $q->whereIn('faktur_layout_cd', [
+                        MstCustomer::FAKTUR_LAYOUT_UMUM,
+                        MstCustomer::FAKTUR_LAYOUT_PPN,
+                        MstCustomer::FAKTUR_LAYOUT_NON_PPN,
+                    ]);
+                } else {
+                    $q->where('faktur_layout_cd', $layout);
+                }
 
-                      if ($layout === MstCustomer::FAKTUR_LAYOUT_IFM) {
-                          $autoQ->where('klasifikasi', MstCustomer::KLASIFIKASI_IFM);
-                      } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_MODERN) {
-                          $autoQ->whereIn('klasifikasi', [
-                              MstCustomer::KLASIFIKASI_MIDI_ALFA,
-                              MstCustomer::KLASIFIKASI_IDM_ALFA,
-                              MstCustomer::KLASIFIKASI_IDM,
-                          ]);
-                      } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_SALES) {
-                          $autoQ->where('klasifikasi', MstCustomer::KLASIFIKASI_SALES);
-                      } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_PPN) {
-                          $autoQ->whereNotIn('klasifikasi', [
-                              MstCustomer::KLASIFIKASI_IFM,
-                              MstCustomer::KLASIFIKASI_MIDI_ALFA,
-                              MstCustomer::KLASIFIKASI_IDM_ALFA,
-                              MstCustomer::KLASIFIKASI_IDM,
-                              MstCustomer::KLASIFIKASI_SALES,
-                          ])->whereIn('default_ppn', ['PPN_11', 'PPN_12']);
-                      } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_NON_PPN) {
-                          $autoQ->whereNotIn('klasifikasi', [
-                              MstCustomer::KLASIFIKASI_IFM,
-                              MstCustomer::KLASIFIKASI_MIDI_ALFA,
-                              MstCustomer::KLASIFIKASI_IDM_ALFA,
-                              MstCustomer::KLASIFIKASI_IDM,
-                              MstCustomer::KLASIFIKASI_SALES,
-                          ])->where(function ($npQ) {
-                              $npQ->whereNull('default_ppn')
-                                  ->orWhereNotIn('default_ppn', ['PPN_11', 'PPN_12']);
-                          });
-                      }
-                  });
+                // Sertakan pula record lama NULL / AUTO yang merujuk ke layout tersebut
+                $q->orWhere(function ($autoQ) use ($layout) {
+                    $autoQ->where(function ($nullAuto) {
+                        $nullAuto->whereNull('faktur_layout_cd')
+                                 ->orWhere('faktur_layout_cd', '')
+                                 ->orWhere('faktur_layout_cd', MstCustomer::FAKTUR_LAYOUT_AUTO);
+                    });
+
+                    if ($layout === MstCustomer::FAKTUR_LAYOUT_IFM) {
+                        $autoQ->where('klasifikasi', MstCustomer::KLASIFIKASI_IFM);
+                    } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_MODERN) {
+                        $autoQ->whereIn('klasifikasi', [
+                            MstCustomer::KLASIFIKASI_MIDI_ALFA,
+                            MstCustomer::KLASIFIKASI_IDM_ALFA,
+                            MstCustomer::KLASIFIKASI_IDM,
+                        ]);
+                    } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_SALES) {
+                        $autoQ->where('klasifikasi', MstCustomer::KLASIFIKASI_SALES);
+                    } elseif ($layout === MstCustomer::FAKTUR_LAYOUT_UMUM) {
+                        $autoQ->whereNotIn('klasifikasi', [
+                            MstCustomer::KLASIFIKASI_IFM,
+                            MstCustomer::KLASIFIKASI_MIDI_ALFA,
+                            MstCustomer::KLASIFIKASI_IDM_ALFA,
+                            MstCustomer::KLASIFIKASI_IDM,
+                            MstCustomer::KLASIFIKASI_SALES,
+                        ]);
+                    }
+                });
             });
         }
 

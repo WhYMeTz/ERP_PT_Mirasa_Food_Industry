@@ -213,10 +213,13 @@
                     @endif
                 </select>
 
-                <input type="date" name="tgl_dari" id="filterTglDari" class="po-date-control" value="{{ request('tgl_dari') }}" title="Tanggal Dari">
-                <input type="date" name="tgl_sampai" id="filterTglSampai" class="po-date-control" value="{{ request('tgl_sampai') }}" title="Tanggal Sampai">
+                <div class="po-date-range-group" title="Rentang Tanggal Produksi">
+                    <input type="date" name="tgl_dari" id="filterTglDari" class="po-date-input" value="{{ request('tgl_dari') }}" title="Tanggal Dari" aria-label="Tanggal Dari">
+                    <span class="po-date-sep">s/d</span>
+                    <input type="date" name="tgl_sampai" id="filterTglSampai" class="po-date-input" value="{{ request('tgl_sampai') }}" title="Tanggal Sampai" aria-label="Tanggal Sampai">
+                </div>
 
-                <a href="{{ route('produksi.index') }}" class="btn-po-reset">Reset</a>
+                <x-btn-reset :href="route('produksi.index')" auto-hide />
             </form>
         </div>
     </div>
@@ -545,6 +548,17 @@
                                             <span>Lihat Detail Produksi</span>
                                         </a>
 
+                                        <a href="{{ route('produksi.show', [$prod->produksi_id, 'preview_doc' => 1]) }}"
+                                           data-pdf-preview
+                                           data-pdf-title="Bukti Hasil Produksi"
+                                           data-pdf-docno="{{ $prod->produksi_no }}"
+                                           target="_blank"
+                                           rel="noopener"
+                                           class="action-dropdown-item">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                            <span>Cetak Dokumen</span>
+                                        </a>
+
                                         <div class="action-dropdown-divider"></div>
                                         <button type="button" class="action-dropdown-item danger-item" onclick="openDeleteProduksiModal({{ $prod->produksi_id }}, '{{ $prod->produksi_no }}', '{{ \Carbon\Carbon::parse($prod->produksi_tgl)->format('d/m/Y') }}', '{{ $prod->shift_cd }}', '{{ $prod->batch_wip_no }}')">
                                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -756,4 +770,5 @@
 @push('scripts')
     <script src="{{ asset('js/produksi/produksi-index.js') }}?v={{ filemtime(public_path('js/produksi/produksi-index.js')) }}"></script>
 @endpush
+@include('penjualan.partials.modal-preview-pdf')
 @endsection

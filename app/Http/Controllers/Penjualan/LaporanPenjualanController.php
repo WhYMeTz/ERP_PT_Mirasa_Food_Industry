@@ -101,12 +101,16 @@ class LaporanPenjualanController extends Controller
         $overallMarginPct = $omzetWithHpp > 0 ? round(($totalLabaKotor / $omzetWithHpp) * 100, 1) : null;
 
         $productTotals = [
-            'qty'        => (float) $salesByProductAll->sum('total_qty'),
-            'omzet'      => (float) $salesByProductAll->sum('total_omzet'),
-            'hpp'        => $totalHpp,
-            'laba_kotor' => $totalLabaKotor,
-            'margin_pct' => $overallMarginPct,
-            'has_hpp'    => $rowsWithHpp->isNotEmpty(),
+            'qty'               => (float) $salesByProductAll->sum('total_qty'),
+            'omzet'             => (float) $salesByProductAll->sum('total_omzet'),
+            'omzet_with_hpp'    => $omzetWithHpp,
+            'hpp'               => $totalHpp,
+            'laba_kotor'        => $totalLabaKotor,
+            'margin_pct'        => $overallMarginPct,
+            'has_hpp'           => $rowsWithHpp->isNotEmpty(),
+            'finalized_count'   => $rowsWithHpp->count(),
+            'total_products'    => $salesByProductAll->count(),
+            'unfinalized_count' => $salesByProductAll->where('has_hpp', false)->count(),
         ];
         $salesByProduct = $this->laporanService->paginateCollection(
             $salesByProductAll,

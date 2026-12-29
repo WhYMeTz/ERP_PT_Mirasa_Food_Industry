@@ -1175,19 +1175,8 @@
             lbl.textContent = 'Harga Termasuk Pajak';
             return;
         }
-        const sifat = (selectedOpt.dataset.sifat || '').toUpperCase();
-        const text = (selectedOpt.text || '').toUpperCase();
         const tarif = parseFloat(selectedOpt.dataset.tarif) || 0;
-
-        if (tarif === 0) {
-            lbl.textContent = 'Harga Termasuk Pajak';
-        } else if (sifat === 'POTONG' || text.includes('PPH')) {
-            lbl.textContent = 'Harga Termasuk PPh';
-        } else if (sifat === 'TAMBAH' || text.includes('PPN')) {
-            lbl.textContent = 'Harga Termasuk PPN';
-        } else {
-            lbl.textContent = 'Harga Termasuk Pajak';
-        }
+        lbl.textContent = tarif > 0 ? 'Harga Termasuk PPN' : 'Harga Termasuk Pajak';
     }
 
     function onHeaderPajakChange() {
@@ -1213,8 +1202,12 @@
 
         const headerPajakSelect = document.getElementById('global_pajak_id');
         const headerOpt = headerPajakSelect ? headerPajakSelect.options[headerPajakSelect.selectedIndex] : null;
-        const headerTarif = headerOpt ? (parseFloat(headerOpt.dataset.tarif) || 0) : 0;
-        const headerSifat = headerOpt ? (headerOpt.dataset.sifat || 'TAMBAH') : 'TAMBAH';
+        const ppnTarif = headerOpt ? (parseFloat(headerOpt.dataset.tarif) || 0) : 0;
+
+        const headerPphSelect = document.getElementById('global_pph_id');
+        const headerPphOpt = headerPphSelect ? headerPphSelect.options[headerPphSelect.selectedIndex] : null;
+        const pphTarif = headerPphOpt ? (parseFloat(headerPphOpt.dataset.tarif) || 0) : 0;
+
         const headerIsInc = document.getElementById('is_harga_termasuk_pajak')?.checked || false;
 
         const rows = document.querySelectorAll('#itemsContainer .item-row');
@@ -1233,11 +1226,9 @@
 
         let totalDpp = 0;
         let totalPpn = 0;
-        let grandTotal = 0;
         let hasIncTax = false;
-        let hasPotongTax = false;
 
-        // Pass 2: Per-row calculation
+        // Pass 2: Per-row calculation (PPN per item)
         rows.forEach(row => {
             rowCount++;
             const qty = Math.max(0, parseFloat(row.querySelector('.item-qty')?.value) || 0);
@@ -1252,8 +1243,7 @@
             }
 
             const grossRowTotal = Math.max(0, (qty * rowHargaNetto) - rowPotongan);
-            const rowTarif = headerTarif;
-            const rowSifat = headerSifat;
+            const rowTarif = ppnTarif;
 
             const rowIncCheck = row.querySelector('.item-include-tax');
             const rowIsInc = rowIncCheck ? rowIncCheck.checked : headerIsInc;
@@ -1264,23 +1254,13 @@
 
             if (rowIsInc && rowTarif > 0) {
                 hasIncTax = true;
-                if (rowSifat === 'POTONG') {
-                    hasPotongTax = true;
-                    rowDpp = grossRowTotal;
-                    rowPpn = Math.round((rowDpp * (rowTarif / 100)) * 10000) / 10000;
-                    rowTagihan = grossRowTotal;
-                } else {
-                    rowDpp = Math.round((grossRowTotal / (1 + (rowTarif / 100))) * 10000) / 10000;
-                    rowPpn = Math.round((grossRowTotal - rowDpp) * 10000) / 10000;
-                    rowTagihan = grossRowTotal;
-                }
+                rowDpp = Math.round((grossRowTotal / (1 + (rowTarif / 100))) * 10000) / 10000;
+                rowPpn = Math.round((grossRowTotal - rowDpp) * 10000) / 10000;
+                rowTagihan = grossRowTotal;
             } else {
                 rowDpp = grossRowTotal;
                 rowPpn = Math.round((rowDpp * (rowTarif / 100)) * 10000) / 10000;
-                rowTagihan = (rowSifat === 'POTONG')
-                    ? Math.max(0, rowDpp - rowPpn)
-                    : (rowDpp + rowPpn);
-                if (rowSifat === 'POTONG' && rowTarif > 0) hasPotongTax = true;
+                rowTagihan = rowDpp + rowPpn;
             }
 
             const rowSubtotalCell = row.querySelector('.row-subtotal');
@@ -1290,7 +1270,6 @@
 
             totalDpp += rowDpp;
             totalPpn += rowPpn;
-            grandTotal += rowTagihan;
 
             if (!isEditMode() && currentPoMode === 'multi') {
                 const supSelect = row.querySelector('.item-supplier');
@@ -1304,6 +1283,9 @@
             }
         });
 
+        const totalPph = pphTarif > 0 ? Math.round((totalDpp * (pphTarif / 100)) * 10000) / 10000 : 0;
+        const grandTotal = Math.max(0, Math.round((totalDpp + totalPpn - totalPph) * 10000) / 10000);
+
         const elTotalQty = document.getElementById('totalQtyDisplay');
         const elTotalSubtotalDisplay = document.getElementById('totalSubtotalDisplay');
         if (elTotalQty) elTotalQty.innerText = totalQty.toFixed(2);
@@ -1316,6 +1298,7 @@
         const sidePotongan = document.getElementById('sideTotalPotongan');
         const sideDpp = document.getElementById('sideTotalDpp');
         const sidePpn = document.getElementById('sideTotalPpn');
+        const sidePph = document.getElementById('sideTotalPph');
 
         if (sideGrandTotal) sideGrandTotal.innerText = formatRupiah(grandTotal);
         if (sideTotalQty) sideTotalQty.innerText = totalQty.toFixed(2);
@@ -1327,15 +1310,20 @@
         }
         if (sidePpn) {
             if (totalPpn > 0) {
-                if (hasPotongTax && !hasIncTax) {
-                    sidePpn.innerHTML = `<span style="color: #92400e;">-${formatRupiah(totalPpn)}</span> <small style="color: #b45309; font-size: 0.7rem; font-weight: 600;">(Potong)</small>`;
-                } else if (hasIncTax) {
+                if (hasIncTax) {
                     sidePpn.innerHTML = `<span style="color: #334155;">${formatRupiah(totalPpn)}</span> <small style="color: #64748b; font-size: 0.7rem; font-weight: 600;">(Termasuk)</small>`;
                 } else {
                     sidePpn.innerHTML = `<span style="color: #0f172a;">+${formatRupiah(totalPpn)}</span>`;
                 }
             } else {
                 sidePpn.innerHTML = '<span style="color: #64748b;">Rp 0</span>';
+            }
+        }
+        if (sidePph) {
+            if (totalPph > 0) {
+                sidePph.innerHTML = `<span style="color: #92400e;">-${formatRupiah(totalPph)}</span> <small style="color: #b45309; font-size: 0.7rem; font-weight: 600;">(Potong)</small>`;
+            } else {
+                sidePph.innerHTML = '<span style="color: #64748b;">Rp 0</span>';
             }
         }
 
@@ -1973,7 +1961,8 @@
             is_harga_termasuk_pajak: Boolean(document.getElementById('is_harga_termasuk_pajak')?.checked),
             diskon_persen: parseFloat(document.getElementById('global_diskon_persen')?.value || 0) || 0,
             potongan_nominal: parseFloat(document.getElementById('global_potongan_nominal')?.value || 0) || 0,
-            pajak_id: document.getElementById('global_pajak_id')?.value?.trim() || ''
+            pajak_id: document.getElementById('global_pajak_id')?.value?.trim() || '',
+            pph_id: document.getElementById('global_pph_id')?.value?.trim() || ''
         };
 
         const items = [];
@@ -2019,6 +2008,7 @@
         if (Math.abs(current.header.diskon_persen - init.header.diskon_persen) > 0.0001) return true;
         if (Math.abs(current.header.potongan_nominal - init.header.potongan_nominal) > 0.01) return true;
         if (current.header.pajak_id !== init.header.pajak_id) return true;
+        if (current.header.pph_id !== init.header.pph_id) return true;
 
         if (current.items.length !== init.items.length) return true;
 
@@ -2600,6 +2590,7 @@
                 const globalDiskon = document.getElementById('global_diskon_persen')?.value || '';
                 const globalPotongan = document.getElementById('global_potongan_nominal')?.value || '';
                 const globalPajak = document.getElementById('global_pajak_id')?.value || '';
+                const globalPph = document.getElementById('global_pph_id')?.value || '';
 
                 const items = [];
                 document.querySelectorAll('#itemsContainer .item-row').forEach(r => {
@@ -2640,7 +2631,8 @@
                         is_harga_termasuk_pajak: isInc,
                         global_diskon_persen: globalDiskon,
                         global_potongan_nominal: globalPotongan,
-                        global_pajak_id: globalPajak
+                        global_pajak_id: globalPajak,
+                        global_pph_id: globalPph
                     },
                     items: items
                 };
@@ -2728,6 +2720,12 @@
                 if (el) {
                     el.value = h.global_pajak_id;
                     syncHeaderTaxLabel();
+                }
+            }
+            if (h.global_pph_id) {
+                const el = document.getElementById('global_pph_id');
+                if (el) {
+                    el.value = h.global_pph_id;
                 }
             }
 

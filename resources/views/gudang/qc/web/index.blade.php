@@ -137,57 +137,82 @@
             <div class="qc-tabs-row">
                 <div class="qc-status-pills">
                     <a href="{{ route('qc.inbound.index') }}"
+                       data-qc-status=""
                        class="qc-status-tab {{ empty($curStatus) ? 'active' : '' }}">
                         <span>Semua</span>
                         <span class="badge-count" data-qc-tab-count="total">{{ $inspeksiList->total() }}</span>
                     </a>
                     <a href="{{ route('qc.inbound.index', ['status_qc' => 'SIAP_GUDANG']) }}"
+                       data-qc-status="SIAP_GUDANG"
                        class="qc-status-tab {{ $curStatus === 'SIAP_GUDANG' ? 'active' : '' }}">
                         <span>Siap Ditarik GRN</span>
                         <span class="badge-count" data-qc-tab-count="siap">{{ $countSiap ?? 0 }}</span>
                     </a>
                     <a href="{{ route('qc.inbound.index', ['status_qc' => 'MENUNGGU_UJI_2']) }}"
+                       data-qc-status="MENUNGGU_UJI_2"
                        class="qc-status-tab {{ $curStatus === 'MENUNGGU_UJI_2' ? 'active' : '' }}">
                         <span>Menunggu Uji 2</span>
                         <span class="badge-count" data-qc-tab-count="menunggu_uji_2">{{ $countMenungguUji2 ?? 0 }}</span>
                     </a>
                     <a href="{{ route('qc.inbound.index', ['status_qc' => 'DITERIMA_GUDANG']) }}"
+                       data-qc-status="DITERIMA_GUDANG"
                        class="qc-status-tab {{ $curStatus === 'DITERIMA_GUDANG' ? 'active' : '' }}">
                         <span>Selesai (GRN Penuh)</span>
                         <span class="badge-count" data-qc-tab-count="selesai">{{ $countSelesai ?? 0 }}</span>
                     </a>
                     <a href="{{ route('qc.inbound.index', ['status_qc' => 'DITERIMA_PARSIAL']) }}"
+                       data-qc-status="DITERIMA_PARSIAL"
                        class="qc-status-tab {{ in_array($curStatus, ['DITERIMA_PARSIAL', 'DITOLAK_PARSIAL', 'PARSIAL', 'DITOLAK_TOTAL']) ? 'active' : '' }}">
                         <span>Ditolak / Parsial</span>
                         <span class="badge-count" data-qc-tab-count="parsial_reject">{{ ($countParsial ?? 0) + ($countReject ?? 0) }}</span>
                     </a>
                 </div>
+
+                <div class="qc-view-controls">
+                    <span id="qcLiveLoadingText" class="qc-live-loading is-hidden" role="status" aria-live="polite">
+                        Memuat data...
+                    </span>
+                    <div class="qc-total-badge">
+                        Total QC: <strong id="qcTotalBadgeCount">{{ number_format($inspeksiList->total(), 0, ',', '.') }}</strong> dokumen
+                    </div>
+                    <button type="button"
+                            id="btnToggleAllDrawersControl"
+                            onclick="toggleAllDrawers()"
+                            class="btn-pill-outline btn-qc-toggle-drawers"
+                            title="Buka atau tutup seluruh panel rincian audit secara serentak">
+                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                        <span id="btnToggleAllTextLabel">Buka Semua Rincian</span>
+                    </button>
+                </div>
             </div>
 
-            {{-- Row 2: Search & Filter Form --}}
-            <form action="{{ route('qc.inbound.index') }}" method="GET" class="qc-filter-form">
-                @if(!empty($curStatus))
-                    <input type="hidden" name="status_qc" value="{{ $curStatus }}">
-                @endif
-                @if(!empty($perPage))
-                    <input type="hidden" name="per_page" value="{{ $perPage }}">
-                @endif
+            {{-- Row 2: Search & Filter Form 1 Baris (Live Filter Otomatis) --}}
+            @php
+                $hasActiveFilter = !empty($filters['search'])
+                    || !empty($filters['kategori_barang'])
+                    || !empty($filters['status_qc'])
+                    || !empty($filters['supplier_id']);
+            @endphp
+            <form id="formQcFilter" action="{{ route('qc.inbound.index') }}" method="GET" class="qc-filter-form">
+                <input type="hidden" id="qcFilterPerPage" name="per_page" value="{{ $perPage ?? 15 }}">
 
                 <div class="qc-search-wrapper">
-                    <span class="qc-search-icon">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <span class="qc-search-icon" aria-hidden="true">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
                     </span>
-                    <input type="text" 
-                           name="search" 
-                           value="{{ $filters['search'] ?? '' }}" 
-                           placeholder="Cari nomor QC, plat truk, supplier, sopir..." 
+                    <input type="text"
+                           id="qcSearchInput"
+                           name="search"
+                           value="{{ $filters['search'] ?? '' }}"
+                           placeholder="Cari nomor QC, plat truk, supplier, sopir..."
+                           autocomplete="off"
                            class="qc-search-input">
                 </div>
 
-                <select name="kategori_barang" class="qc-select-control" onchange="this.form.submit()">
-                    <option value="">-- Semua Komoditas --</option>
+                <select id="qcFilterKategori" name="kategori_barang" class="qc-select-control qc-select-kategori" aria-label="Filter Komoditas">
+                    <option value="">Semua Komoditas</option>
                     <optgroup label="Bahan Baku (2 Tahap)">
                         <option value="SINGKONG" {{ ($filters['kategori_barang'] ?? '') === 'SINGKONG' ? 'selected' : '' }}>Singkong</option>
                     </optgroup>
@@ -201,8 +226,8 @@
                     </optgroup>
                 </select>
 
-                <select name="status_qc" class="qc-select-control" onchange="this.form.submit()">
-                    <option value="">-- Status Spesifik --</option>
+                <select id="qcFilterStatus" name="status_qc" class="qc-select-control qc-select-status" aria-label="Filter Status QC">
+                    <option value="">Semua Status</option>
                     <option value="SIAP_GUDANG" {{ ($filters['status_qc'] ?? '') === 'SIAP_GUDANG' ? 'selected' : '' }}>Siap Gudang</option>
                     <option value="MENUNGGU_UJI_2" {{ ($filters['status_qc'] ?? '') === 'MENUNGGU_UJI_2' ? 'selected' : '' }}>Menunggu Uji 2</option>
                     <option value="DITERIMA_GUDANG" {{ ($filters['status_qc'] ?? '') === 'DITERIMA_GUDANG' ? 'selected' : '' }}>Selesai Masuk (GRN Penuh)</option>
@@ -210,8 +235,8 @@
                     <option value="DITOLAK_TOTAL" {{ ($filters['status_qc'] ?? '') === 'DITOLAK_TOTAL' ? 'selected' : '' }}>Ditolak Total (Reject)</option>
                 </select>
 
-                <select name="supplier_id" class="qc-select-control" onchange="this.form.submit()">
-                    <option value="">-- Semua Supplier --</option>
+                <select id="qcFilterSupplier" name="supplier_id" class="qc-select-control qc-select-supplier" aria-label="Filter Supplier">
+                    <option value="">Semua Supplier</option>
                     @foreach ($suppliers as $s)
                         <option value="{{ $s->supplier_id }}" {{ ($filters['supplier_id'] ?? '') == $s->supplier_id ? 'selected' : '' }}>
                             {{ $s->supplier_nm }}
@@ -219,26 +244,20 @@
                     @endforeach
                 </select>
 
-                <button type="submit" class="btn-qc-filter">Filter</button>
-                @if(!empty($filters['search']) || !empty($filters['kategori_barang']) || !empty($filters['status_qc']) || !empty($filters['supplier_id']))
-                    <a href="{{ route('qc.inbound.index') }}" class="btn-qc-reset" title="Reset Filter">Reset</a>
-                @endif
-
-                <div class="qc-total-badge">
-                    <button type="button" 
-                            onclick="toggleAllDrawers()" 
-                            class="btn-pill-outline" 
-                            style="padding: 0.35rem 0.75rem; font-size: 0.775rem;"
-                            title="Buka atau tutup seluruh panel rincian audit secara serentak">
-                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
-                        <span id="btnToggleAllTextLabel">Buka Semua Rincian</span>
-                    </button>
-                    <span>Total QC: <strong id="qcTotalBadgeCount">{{ $inspeksiList->total() }}</strong> dokumen</span>
-                </div>
+                <a href="{{ route('qc.inbound.index') }}"
+                   id="qcResetFilterBtn"
+                   data-qc-reset="true"
+                   class="btn-qc-reset {{ $hasActiveFilter ? '' : 'is-hidden' }}"
+                   title="Hapus Semua Filter">Reset</a>
             </form>
         </div>
 
-        <div id="qcTableWrapper" data-sig="{{ $initialSig ?? '' }}">
+        <div id="qcLiveFilterError" class="qc-live-error is-hidden" role="alert">
+            <span id="qcLiveFilterErrorText">Gagal memuat daftar QC Inbound. Periksa koneksi jaringan lalu coba lagi.</span>
+            <button type="button" id="qcLiveFilterRetry" class="btn-qc-retry">Coba Lagi</button>
+        </div>
+
+        <div id="qcTableWrapper" class="qc-table-region" data-sig="{{ $initialSig ?? '' }}">
             @include('gudang.qc.web.partials.table-content')
         </div>
     </div>

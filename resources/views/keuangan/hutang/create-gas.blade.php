@@ -86,8 +86,6 @@
 <div class="gas-page-container">
     {{-- 1. BREADCRUMB --}}
     <nav class="erp-breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ route('keuangan.hutang.index') }}">Keuangan</a>
-        <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
         <a href="{{ route('keuangan.hutang.index') }}">Faktur Pembelian</a>
         <span class="erp-breadcrumb-sep" aria-hidden="true">/</span>
         <span class="erp-breadcrumb-current">{{ $isEdit ? 'Edit' : 'Baru' }}</span>
@@ -107,15 +105,6 @@
                 <h1 class="erp-page-title">{{ $isEdit ? 'Edit Tagihan Gas Bulanan (CNG)' : 'Tagihan Gas Bulanan (CNG)' }}</h1>
                 <span class="erp-pill-badge">{{ strtoupper(\Carbon\Carbon::parse($periode . '-01')->translatedFormat('M Y')) }}</span>
                 <span class="erp-pill-badge erp-pill-code" title="Nomor Faktur Pembelian">{{ $isEdit ? $hutang->hutang_no : ($previewHutangNo ?? 'FP-NEW') }}</span>
-                <div id="gasDraftBadge" class="gas-draft-badge is-hidden" title="Perubahan formulir otomatis disimpan ke browser">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-                    </svg>
-                    <span id="gasDraftBadgeText">Draft Tersimpan</span>
-                    <button type="button" class="btn-gas-draft-discard-inline" onclick="discardGasDraft()">
-                        Buang
-                    </button>
-                </div>
             </div>
         </div>
 
@@ -241,8 +230,11 @@
                         Pabrik <span class="ws-req">*</span>
                     </label>
                     <select name="lokasi_pabrik" id="inputLokasiPabrik" class="po-field-input" required>
-                        <option value="MFI" {{ $selectedPabrik === 'MFI' ? 'selected' : '' }}>Pabrik MFI (Barat)</option>
-                        <option value="BMB" {{ $selectedPabrik === 'BMB' ? 'selected' : '' }}>Pabrik BMB (Timur)</option>
+                        @foreach (($pabrikOptions ?? collect()) as $opt)
+                            <option value="{{ $opt['code'] }}" {{ strtoupper((string) $selectedPabrik) === $opt['code'] ? 'selected' : '' }}>
+                                {{ $opt['label'] }}
+                            </option>
+                        @endforeach
                     </select>
                 </div>
 

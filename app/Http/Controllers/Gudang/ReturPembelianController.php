@@ -174,6 +174,31 @@ class ReturPembelianController extends Controller
         $suppliers = MstSupplier::active()->orderBy('supplier_nm')->get();
         $barangList = MstBarang::active()->bahanBaku()->orderBy('barang_nm')->get();
 
+        $hasActiveFilter = !empty($search)
+            || !empty($supplierId)
+            || !empty($barangId)
+            || !empty($tindakan)
+            || !empty($startDate)
+            || !empty($endDate)
+            || !empty($kategori)
+            || !empty($status)
+            || !empty($claimStatus)
+            || !empty($gudangId);
+
+        if ($request->boolean('ajax_refresh') || $request->ajax()) {
+            return response()->json([
+                'html'       => view('gudang.retur.partials.table-content', compact(
+                    'dataList',
+                    'viewType',
+                    'perPage',
+                    'hasActiveFilter'
+                ))->render(),
+                'total'      => $dataList->total(),
+                'has_filter' => $hasActiveFilter,
+                'view'       => $viewType,
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'    => 'success',
@@ -202,7 +227,8 @@ class ReturPembelianController extends Controller
             'claimStatus',
             'perPage',
             'ringkasan',
-            'kpis'
+            'kpis',
+            'hasActiveFilter'
         ));
     }
 

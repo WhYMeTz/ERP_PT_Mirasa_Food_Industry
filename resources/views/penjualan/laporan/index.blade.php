@@ -3,6 +3,8 @@
 @section('title', 'Rekapitulasi & Laporan Penjualan - ERP PT Mirasa')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/po/po-index.css') }}?v={{ file_exists(public_path('css/gudang/po/po-index.css')) ? filemtime(public_path('css/gudang/po/po-index.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/penjualan/so/so-index.css') }}?v={{ file_exists(public_path('css/penjualan/so/so-index.css')) ? filemtime(public_path('css/penjualan/so/so-index.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/penjualan/laporan/laporan-index.css') }}?v={{ filemtime(public_path('css/penjualan/laporan/laporan-index.css')) }}">
 @endpush
 
@@ -11,6 +13,7 @@
         'baseRoute' => 'penjualan.laporan.index',
         'isExecutive' => false,
     ])
+    @include('penjualan.partials.modal-preview-pdf')
 @endsection
 
 @push('scripts')
@@ -22,6 +25,11 @@
                 po: {{ (float) ($metrics['po_omzet'] ?? 0) }},
                 direct: {{ (float) ($metrics['direct_omzet'] ?? 0) }},
                 bp: {{ (float) ($metrics['bp_omzet'] ?? 0) }}
+            },
+            palette: {
+                po: '#0f172a',
+                direct: '#0f766e',
+                bp: '#94a3b8'
             }
         };
     </script>

@@ -47,10 +47,17 @@ class PemakaianController extends Controller
         $search = $request->input('search');
         $viewType = $request->input('view', 'header'); // Default 'header' (1 baris per dokumen BPPB), atau 'item' (Excel Grid rincian per bahan)
         $tujuan = $request->input('tujuan');
+        $rawTipe = strtoupper(trim((string) $request->input('tipe_pemakaian', '')));
+        $tipePemakaian = in_array($rawTipe, ['WIP', 'FG'], true) ? $rawTipe : '';
         $kategori = $request->input('kategori');
         $status = $request->input('status');
         $startDate = $request->input('start_date') ?? $request->input('date_from');
         $endDate = $request->input('end_date') ?? $request->input('date_to');
+
+        $isAjaxRefresh = $request->boolean('ajax_refresh');
+        if ($request->query->has('ajax_refresh')) {
+            $request->query->remove('ajax_refresh');
+        }
 
         $user = Auth::user();
         $allowedGudangIds = $user ? $user->getAllowedGudangIds() : [];
@@ -72,12 +79,21 @@ class PemakaianController extends Controller
         }
 
         if ($viewType === 'header') {
-            $dataList = $this->pemakaianService->getAllPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $status, $kategori);
+            $dataList = $this->pemakaianService->getAllPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $status, $kategori, $tipePemakaian);
         } else {
-            $dataList = $this->pemakaianService->getBarangKeluarListPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $kategori, $status);
+            $dataList = $this->pemakaianService->getBarangKeluarListPaginated($perPage, $search, $effectiveGudang, $tujuan, $startDate, $endDate, $kategori, $status, $tipePemakaian);
         }
 
-        $ringkasan = $this->pemakaianService->getRingkasanPengeluaran($effectiveGudang, $tujuan, $startDate, $endDate, $status);
+        $ringkasan = $this->pemakaianService->getRingkasanPengeluaran($effectiveGudang, $tujuan, $startDate, $endDate, $status, $tipePemakaian);
+
+        $hasActiveFilter = trim((string) ($search ?? '')) !== ''
+            || !empty($gudangId)
+            || !empty($tujuan)
+            || !empty($tipePemakaian)
+            || !empty($kategori)
+            || !empty($status)
+            || !empty($startDate)
+            || !empty($endDate);
 
         // 4 Metrik Operasional Harian
         $today = now()->toDateString();
@@ -112,6 +128,25 @@ class PemakaianController extends Controller
             ->values()
             ->toArray();
 
+        if ($isAjaxRefresh) {
+            $html = view('gudang.pemakaian.partials.table-content', compact(
+                'dataList',
+                'viewType',
+                'perPage',
+                'hasActiveFilter'
+            ))->render();
+
+            return response()->json([
+                'status'     => 'success',
+                'html'       => $html,
+                'total'      => $dataList->total(),
+                'view_type'  => $viewType,
+                'has_filter' => $hasActiveFilter,
+                'ringkasan'  => $ringkasan,
+                'kpis'       => $kpiCounts,
+            ]);
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'    => 'success',
@@ -124,19 +159,16 @@ class PemakaianController extends Controller
 
         return view('gudang.pemakaian.index', compact(
             'dataList', 'gudangList', 'search', 'gudangId', 'viewType',
-            'tujuan', 'kategori', 'status', 'perPage', 'startDate', 'endDate', 'ringkasan', 'tujuanOptions', 'kpiCounts'
+            'tujuan', 'tipePemakaian', 'kategori', 'status', 'perPage', 'startDate', 'endDate',
+            'ringkasan', 'tujuanOptions', 'kpiCounts', 'hasActiveFilter'
         ));
     }
 
     /**
-     * Form pencatatan pengeluaran / pemakaian barang ke produksi / packing.
+     * Ambil master data bersama untuk form Create & Edit pemakaian bahan.
      */
-    public function create(Request $request): View
+    private function getPemakaianFormMasterData(): array
     {
-        $user = Auth::user();
-        $gudangList = $user ? $user->getAllowedGudangList() : collect();
-        $userGudangId = ($gudangList->count() === 1 && !$user?->isSuperAdmin()) ? $gudangList->first()->gudang_id : null;
-
         $barangList = MstBarang::active()
             ->whereDoesntHave('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->with(['satuanDasar', 'jenisBarang'])
@@ -164,10 +196,6 @@ class PemakaianController extends Controller
                 return $b;
             });
 
-        $targetDate = $request->query('date', date('Y-m-d'));
-        $autoNo = $this->codeGenerator->generatePakaiNo($targetDate);
-
-        // Ambil daftar master lini produksi aktif (WIP dan FG)
         $liniList = MstLiniProduksi::where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('kategori_lini', 'desc')
@@ -181,31 +209,53 @@ class PemakaianController extends Controller
 
         $bomList = $this->bomService->getAllActive();
 
-        // Ambil daftar dokumen produksi (Berko / Lini) aktif untuk referensi tiket kemasan
         $produksiList = \App\Models\Produksi\DatProduksiHdr::where('deleted_st', false)
             ->orderBy('produksi_tgl', 'desc')
             ->orderBy('produksi_id', 'desc')
             ->limit(40)
             ->get();
 
-        // Ambil daftar Produk Jadi (FG) aktif untuk dropdown opsional Target Produk FG khusus Lini Packaging
         $fgBarangList = MstBarang::where('deleted_st', false)
             ->where('active_st', true)
             ->whereHas('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
             ->orderBy('barang_nm')
             ->get(['barang_id', 'barang_cd', 'barang_nm']);
 
-        return view('gudang.pemakaian.create', compact(
-            'gudangList',
-            'allGudangs',
+        return compact(
             'barangList',
-            'fgBarangList',
-            'userGudangId',
-            'autoNo',
             'liniList',
+            'allGudangs',
             'bomList',
-            'produksiList'
-        ));
+            'produksiList',
+            'fgBarangList'
+        );
+    }
+
+    /**
+     * Form pencatatan pengeluaran / pemakaian barang ke produksi / packing.
+     */
+    public function create(Request $request): View
+    {
+        $user = Auth::user();
+        $gudangList = $user ? $user->getAllowedGudangList() : collect();
+        $userGudangId = ($gudangList->count() === 1 && !$user?->isSuperAdmin()) ? $gudangList->first()->gudang_id : null;
+
+        $master = $this->getPemakaianFormMasterData();
+        $targetDate = $request->query('date', date('Y-m-d'));
+        $autoNo = $this->codeGenerator->generatePakaiNo($targetDate);
+
+        $isEdit = false;
+        $pakai = null;
+        $existingItems = [];
+
+        return view('gudang.pemakaian.create', array_merge($master, compact(
+            'isEdit',
+            'pakai',
+            'existingItems',
+            'gudangList',
+            'userGudangId',
+            'autoNo'
+        )));
     }
 
     /**
@@ -246,6 +296,7 @@ class PemakaianController extends Controller
     public function edit(int $id): View|RedirectResponse
     {
         $pakai = $this->pemakaianService->getById($id);
+        $pakai->loadMissing(['details.barang.satuanDasar', 'gudang', 'lini']);
 
         if ($pakai->status_st === 'POSTED') {
             return redirect()->route('gudang.pemakaian.show', $id)
@@ -256,69 +307,32 @@ class PemakaianController extends Controller
         $gudangList = $user ? $user->getAllowedGudangList() : collect();
         $userGudangId = $pakai->gudang_id;
 
-        $barangList = MstBarang::active()
-            ->whereDoesntHave('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
-            ->with(['satuanDasar', 'jenisBarang'])
-            ->orderBy('barang_nm')
-            ->get()
-            ->map(function ($b) {
-                $cd = strtoupper($b->jenisBarang->jenis_barang_cd ?? '');
-                $bCd = strtoupper($b->barang_cd ?? '');
-                $nm = strtoupper($b->barang_nm ?? '');
+        $master = $this->getPemakaianFormMasterData();
+        $isEdit = true;
+        $autoNo = $pakai->pakai_no;
 
-                if ($cd === 'WIP' || str_starts_with($bCd, 'WIP')) {
-                    $b->kategori_kelompok = 'WIP';
-                    $b->kategori_label = 'Keripik Curah (WIP)';
-                } elseif ($cd === 'BB' || $cd === 'RAW' || str_contains($nm, 'SINGKONG') || str_contains($nm, 'UBI') || str_contains($nm, 'OPAK') || str_contains($nm, 'PUYUR')) {
-                    $b->kategori_kelompok = 'BAHAN_BAKU';
-                    $b->kategori_label = 'Bahan Baku';
-                } elseif (str_contains($nm, 'KARTON') || str_contains($nm, 'PLASTIK') || str_contains($nm, 'ROLL') || str_contains($nm, 'LAKBAN') || str_contains($nm, 'RAFIA') || str_contains($nm, 'SARUNG TANGAN') || $cd === 'PACK') {
-                    $b->kategori_kelompok = 'KEMASAN';
-                    $b->kategori_label = 'Kemasan & Packaging';
-                } else {
-                    $b->kategori_kelompok = 'BAHAN_PENOLONG';
-                    $b->kategori_label = 'Bahan Penolong & Bumbu';
-                }
+        $existingItems = $pakai->details->map(function ($dtl) {
+            return [
+                'pakaidtl_id'  => (int) $dtl->pakaidtl_id,
+                'barang_id'    => (int) $dtl->barang_id,
+                'batch_no'     => (string) $dtl->batch_no,
+                'qty_keluar'   => (float) $dtl->qty_keluar,
+                'satuan'       => $dtl->barang?->satuanDasar?->satuan_nm ?? ($dtl->barang?->satuanDasar?->satuan_cd ?? 'Kg'),
+                'grade'        => (string) ($dtl->grade_cd ?? ''),
+                'grade_cd'     => (string) ($dtl->grade_cd ?? ''),
+                'harga_satuan' => (float) ($dtl->harga_satuan ?? 0),
+                'stok_id'      => $dtl->stok_id ?? null,
+            ];
+        })->values()->all();
 
-                return $b;
-            });
-
-        $liniList = MstLiniProduksi::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('kategori_lini', 'desc')
-            ->orderBy('lini_nm', 'asc')
-            ->get();
-
-        $allGudangs = MstGudang::where('deleted_st', false)
-            ->where('active_st', true)
-            ->orderBy('gudang_nm')
-            ->get();
-
-        $bomList = $this->bomService->getAllActive();
-
-        $produksiList = \App\Models\Produksi\DatProduksiHdr::where('deleted_st', false)
-            ->orderBy('produksi_tgl', 'desc')
-            ->orderBy('produksi_id', 'desc')
-            ->limit(40)
-            ->get();
-
-        $fgBarangList = MstBarang::where('deleted_st', false)
-            ->where('active_st', true)
-            ->whereHas('jenisBarang', fn($q) => $q->where('jenis_barang_cd', 'FG'))
-            ->orderBy('barang_nm')
-            ->get(['barang_id', 'barang_cd', 'barang_nm']);
-
-        return view('gudang.pemakaian.edit', compact(
+        return view('gudang.pemakaian.create', array_merge($master, compact(
+            'isEdit',
             'pakai',
+            'existingItems',
             'gudangList',
-            'allGudangs',
-            'barangList',
-            'fgBarangList',
             'userGudangId',
-            'liniList',
-            'bomList',
-            'produksiList'
-        ));
+            'autoNo'
+        )));
     }
 
     /**
@@ -355,6 +369,22 @@ class PemakaianController extends Controller
         try {
             $user = Auth::user();
             $header = $this->pemakaianService->update($id, $validated, $user);
+
+            if (!empty($header->no_changes)) {
+                $msg = "Tidak ada perubahan data pada dokumen {$header->pakai_no}.";
+
+                if ($request->wantsJson()) {
+                    return response()->json([
+                        'status'     => 'info',
+                        'no_changes' => true,
+                        'message'    => $msg,
+                        'data'       => $header,
+                    ]);
+                }
+
+                return redirect()->route('gudang.pemakaian.show', $header->pakai_id)
+                    ->with('info', $msg);
+            }
 
             $msg = "Dokumen pengeluaran {$header->pakai_no} berhasil diperbarui.";
 
@@ -649,9 +679,48 @@ class PemakaianController extends Controller
             ], 403);
         }
 
+        $barang = \App\Models\MasterData\MstBarang::with('jenisBarang')->find($barangId);
+
+        // Pada mode Edit DRAFT, stok fisik sudah dipotong saat dokumen disimpan sehingga qty_keluar milik dokumen ini
+        // perlu ditambahkan kembali ke sisa batch agar user bisa menyesuaikan qty tanpa terblokir oleh dokumen sendiri.
+        $ownBatchQtyByKey = [];
+        $ownBatchQtyByNo = [];
+        $ownBatchNos = [];
+        if ($excludePakaiId > 0) {
+            $excludeHdr = DatPakaiHdr::with('details')
+                ->where('pakai_id', $excludePakaiId)
+                ->where('deleted_st', false)
+                ->first();
+
+            if ($excludeHdr && (int) $excludeHdr->gudang_id === $gudangId && $excludeHdr->status_st !== 'POSTED') {
+                foreach ($excludeHdr->details->where('barang_id', $barangId) as $dtl) {
+                    $bNo = trim((string) $dtl->batch_no);
+                    if ($bNo === '') {
+                        continue;
+                    }
+                    $rawG = strtoupper(trim((string) ($dtl->grade_cd ?? '')));
+                    if ($rawG === '') {
+                        $rawG = $barang?->getDefaultGrade() ?? 'NON-GRADE';
+                    } elseif (in_array($rawG, ['NON_GRADE', 'NON GRADE'], true)) {
+                        $rawG = 'NON-GRADE';
+                    }
+                    $key = $bNo . '||' . $rawG;
+                    $qty = (float) $dtl->qty_keluar;
+                    $ownBatchQtyByKey[$key] = ($ownBatchQtyByKey[$key] ?? 0.0) + $qty;
+                    $ownBatchQtyByNo[$bNo] = ($ownBatchQtyByNo[$bNo] ?? 0.0) + $qty;
+                    $ownBatchNos[$bNo] = $bNo;
+                }
+            }
+        }
+
         $batches = DatStokBatch::where('gudang_id', $gudangId)
             ->where('barang_id', $barangId)
-            ->where('sisa_qty', '>', 0)
+            ->where(function ($q) use ($ownBatchNos) {
+                $q->where('sisa_qty', '>', 0);
+                if (!empty($ownBatchNos)) {
+                    $q->orWhereIn('batch_no', array_values($ownBatchNos));
+                }
+            })
             ->where('deleted_st', false)
             ->whereRaw("UPPER(COALESCE(status_batch, 'RELEASED')) = 'RELEASED'")
             ->where(function ($q) {
@@ -666,14 +735,18 @@ class PemakaianController extends Controller
             ->orderBy('stok_id', 'asc')
             ->get(['stok_id', 'batch_no', 'grade_cd', 'sisa_qty', 'harga_satuan', 'expired_tgl', 'created_at']);
 
-        $barang = \App\Models\MasterData\MstBarang::with('jenisBarang')->find($barangId);
-
         $firstAvailableFound = false;
-        $formattedBatches = $batches->values()->map(function ($b) use (&$firstAvailableFound, $barang) {
+        $formattedBatches = $batches->values()->map(function ($b) use (&$firstAvailableFound, $barang, $ownBatchQtyByKey, $ownBatchQtyByNo) {
             $rawGrade = $b->grade_cd ?: ($barang?->getDefaultGrade() ?? 'NON-GRADE');
             $badge = \App\Models\MasterData\MstBarang::resolveGradeBadge($rawGrade);
             $gradeCd = $badge['code'];
-            $sisaFisik = (float) $b->sisa_qty;
+            $bNo = trim((string) $b->batch_no);
+            $ownKey = $bNo . '||' . strtoupper(trim((string) $rawGrade));
+            $ownQty = (float) ($ownBatchQtyByKey[$ownKey] ?? $ownBatchQtyByNo[$bNo] ?? 0.0);
+            $sisaFisik = (float) $b->sisa_qty + $ownQty;
+            if ($sisaFisik <= 0.0001) {
+                return null;
+            }
             // Dokumen pemakaian DRAFT kini langsung memotong stok fisik real-time
             $draftQty = 0.0;
             $draftDocNos = [];
@@ -703,7 +776,7 @@ class PemakaianController extends Controller
                 'tgl_terima'     => $b->created_at ? $b->created_at->format('d/m/Y') : '-',
                 'is_fifo_top'    => $isFifoTop,
             ];
-        });
+        })->filter()->values();
 
         $availableGrades = $formattedBatches
             ->unique('grade_cd')

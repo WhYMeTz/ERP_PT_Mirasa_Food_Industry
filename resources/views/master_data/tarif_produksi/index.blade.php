@@ -101,7 +101,7 @@
             <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari nama atau kode tarif..." class="form-control" style="padding: 0.5rem 0.75rem;">
             <button type="submit" class="btn btn-secondary">Cari</button>
             @if(!empty($search))
-                <a href="{{ route('master.tarif_produksi.index', ['kategori' => $kategori]) }}" class="btn btn-secondary" title="Reset">&times;</a>
+                <x-btn-reset :href="route('master.tarif_produksi.index', ['kategori' => $kategori])" title="Reset Filter" />
             @endif
         </form>
         <span style="color: #64748b; font-size: 0.875rem;">Total Tampil: <strong>{{ $tarifs->count() }} Data</strong></span>

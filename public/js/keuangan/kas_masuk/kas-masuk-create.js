@@ -2171,6 +2171,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         setSubmitLoadingState();
+        if (window.__activeErpDraftManager && typeof window.__activeErpDraftManager.clearStorage === 'function') {
+            window.__activeErpDraftManager.clearStorage();
+        }
         form.submit();
     }
 
@@ -2228,5 +2231,236 @@ document.addEventListener('DOMContentLoaded', function () {
         setKategoriBadge(false);
         syncCoaStatusUi(null);
         updateGrandTotal();
+    }
+
+    // Auto-Draft Manager (localStorage)
+    const btnBannerHapusDraf = document.getElementById('btnBannerHapusDrafBkm');
+    const btnDismissDraftBanner = document.getElementById('btnDismissDraftBannerBkm');
+    const draftBanner = document.getElementById('erpDraftRestoreBanner');
+    const draftRestoreText = document.getElementById('bkmDraftRestoreText');
+    const inputCatatan = document.getElementById('catatan');
+
+    const initialFormDefaults = {
+        kasBankId: selectKasBank ? selectKasBank.value : '',
+        tglTerima: inputTglTerima ? inputTglTerima.value : '',
+        metodeTerima: selectMetode ? selectMetode.value : 'CASH',
+        kategoriId: hiddenKategoriId ? hiddenKategoriId.value : '',
+        kategoriKode: hiddenKategoriKode ? hiddenKategoriKode.value : '',
+        kategoriNama: inputKategori ? inputKategori.value : '',
+        coaId: hiddenCoaId ? hiddenCoaId.value : '',
+        coaNama: inputCoa ? inputCoa.value : '',
+        singleDeskripsi: singleDeskripsi ? singleDeskripsi.value : ''
+    };
+
+    function updateBkmDraftBannerText(savedAt) {
+        if (!draftRestoreText) return;
+        let timeText = '';
+        if (savedAt) {
+            const d = new Date(savedAt);
+            const hours = String(d.getHours()).padStart(2, '0');
+            const mins = String(d.getMinutes()).padStart(2, '0');
+            const diffMins = Math.max(1, Math.round((Date.now() - savedAt) / 60000));
+            timeText = ` (tersimpan pukul ${hours}:${mins} WIB - sekitar ${diffMins} menit lalu)`;
+        }
+        draftRestoreText.textContent = `Draf formulir Kas Masuk dipulihkan otomatis${timeText}. Draf otomatis kedaluwarsa jika tidak ada aktivitas selama 2 jam.`;
+    }
+
+    function resetBkmFormToInitial() {
+        if (selectKasBank) selectKasBank.value = initialFormDefaults.kasBankId;
+        if (inputTglTerima) inputTglTerima.value = initialFormDefaults.tglTerima;
+        if (selectMetode) selectMetode.value = initialFormDefaults.metodeTerima;
+
+        if (hiddenKategoriId) hiddenKategoriId.value = initialFormDefaults.kategoriId;
+        if (hiddenKategoriKode) hiddenKategoriKode.value = initialFormDefaults.kategoriKode;
+        if (inputKategori) inputKategori.value = initialFormDefaults.kategoriNama;
+        if (btnClearKategori) {
+            btnClearKategori.classList.toggle('is-hidden', !(initialFormDefaults.kategoriNama || '').trim());
+        }
+
+        if (hiddenCoaId) hiddenCoaId.value = initialFormDefaults.coaId;
+        if (inputCoa) inputCoa.value = initialFormDefaults.coaNama;
+        if (btnClearCoa) {
+            btnClearCoa.classList.toggle('is-hidden', !(initialFormDefaults.coaNama || '').trim());
+        }
+
+        if (inputPenyetor) inputPenyetor.value = '';
+        if (hiddenKaryawanId) hiddenKaryawanId.value = '';
+        if (hiddenCustomerId) hiddenCustomerId.value = '';
+        hydrateInitialPenyetorState();
+
+        if (singleNominal) singleNominal.value = '';
+        if (singleDeskripsi) singleDeskripsi.value = initialFormDefaults.singleDeskripsi;
+        if (mode1NominalInput) mode1NominalInput.value = '';
+        if (mode1DescInput) mode1DescInput.value = initialFormDefaults.singleDeskripsi;
+
+        if (itemsContainer) {
+            const rows = getItemRows();
+            rows.forEach(function (row, idx) {
+                if (idx > 0) row.remove();
+            });
+            const firstRow = getItemRows()[0];
+            if (firstRow) {
+                const uraianEl = firstRow.querySelector('.item-uraian');
+                const qtyEl = firstRow.querySelector('.item-qty');
+                const satuanEl = firstRow.querySelector('.item-satuan');
+                const hargaEl = firstRow.querySelector('.item-harga');
+                const nominalEl = firstRow.querySelector('.item-nominal');
+                const panelEl = firstRow.querySelector('.bkm-item-expandable-panel');
+                const toggleBtn = firstRow.querySelector('.btn-toggle-qty');
+                const toggleIcon = firstRow.querySelector('.toggle-icon');
+                const toggleText = firstRow.querySelector('.toggle-text');
+
+                if (uraianEl) uraianEl.value = 'Penjualan Minyak Jelantah';
+                if (qtyEl) qtyEl.value = '1';
+                if (satuanEl) satuanEl.value = 'kg';
+                if (hargaEl) hargaEl.value = '';
+                if (nominalEl) nominalEl.value = '';
+                if (panelEl) panelEl.classList.add('is-hidden');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+                if (toggleIcon) toggleIcon.classList.remove('is-rotated');
+                if (toggleText) toggleText.textContent = '+ Rincian Timbangan (Kg x Harga)';
+            }
+            updateRowNumbers();
+        }
+
+        if (inputCatatan) inputCatatan.value = '';
+
+        const resetKat = findKategoriById(initialFormDefaults.kategoriId);
+        setKategoriBadge(Boolean(resetKat));
+        syncCoaStatusUi(resetKat);
+        syncWorkstationMode(resetKat ? (resetKat.kode_kategori || '') : initialFormDefaults.kategoriKode, false);
+        updateBankInfo();
+        recalcAllNominals();
+        updateGrandTotal();
+        clearAllBkmValidationErrors();
+        hideValidationNotice();
+
+        if (typeof window.showErpToast === 'function') {
+            window.showErpToast({
+                type: 'info',
+                title: 'Draf Dihapus',
+                message: 'Draf penginputan Kas Masuk dihapus dan formulir dikembalikan ke kondisi awal.'
+            });
+        }
+    }
+
+    if (typeof window.initErpAutoDraft === 'function' && form) {
+        const bkmDraftManager = window.initErpAutoDraft({
+            formId: 'formKasMasuk',
+            storageKey: 'erp_mirasa_draft_keuangan_bkm_create_v1',
+            skipRestore: Boolean(appConfig.hasServerErrors),
+            excludeNames: ['submit_action'],
+            beforeRestore: function (draft) {
+                const f = draft && draft.fields ? draft.fields : {};
+                const katId = f.kategori_penerimaan_id || '';
+                const katKode = f.kategori_penerimaan || (findKategoriById(katId)?.kode_kategori || '');
+                if (katKode) {
+                    syncWorkstationMode(katKode, false);
+                }
+
+                let maxIdx = -1;
+                Object.keys(f).forEach(function (k) {
+                    const m = k.match(/^items\[(\d+)\]/);
+                    if (m) {
+                        const idx = parseInt(m[1], 10);
+                        if (idx > maxIdx) maxIdx = idx;
+                    }
+                });
+                if (itemsContainer && maxIdx > 0) {
+                    while (getItemRows().length <= maxIdx) {
+                        addItemRow('', 'kg', false);
+                    }
+                }
+            },
+            onRestore: function (draft) {
+                const f = draft && draft.fields ? draft.fields : {};
+                const katId = hiddenKategoriId ? hiddenKategoriId.value : '';
+                const restoredKat = findKategoriById(katId) || findKategoriByText(inputKategori ? inputKategori.value : '');
+                if (restoredKat) {
+                    if (hiddenKategoriId) hiddenKategoriId.value = String(restoredKat.kategori_id);
+                    if (hiddenKategoriKode) hiddenKategoriKode.value = restoredKat.kode_kategori || '';
+                    if (inputKategori) inputKategori.value = restoredKat.nama_kategori || '';
+                    setKategoriBadge(true);
+                    if (btnClearKategori) btnClearKategori.classList.remove('is-hidden');
+                } else {
+                    setKategoriBadge(false);
+                    if (btnClearKategori) btnClearKategori.classList.add('is-hidden');
+                }
+
+                const katKode = restoredKat ? (restoredKat.kode_kategori || '') : (hiddenKategoriKode ? hiddenKategoriKode.value : '');
+                syncWorkstationMode(katKode, false);
+
+                if (isSingleModeActive()) {
+                    if (singleDeskripsi && '#single_deskripsi' in f) {
+                        singleDeskripsi.value = f['#single_deskripsi'] || '';
+                    }
+                    if (mode1DescInput && singleDeskripsi) {
+                        mode1DescInput.value = singleDeskripsi.value;
+                    }
+                    if (singleNominal && '#single_nominal' in f) {
+                        const rawSingle = parseNominal(f['#single_nominal']);
+                        singleNominal.value = rawSingle > 0 ? rawSingle.toLocaleString('id-ID') : '';
+                        if (mode1NominalInput) mode1NominalInput.value = rawSingle > 0 ? rawSingle : '';
+                    }
+                } else {
+                    getItemRows().forEach(function (row) {
+                        const qtyEl = row.querySelector('.item-qty');
+                        const hargaEl = row.querySelector('.item-harga');
+                        const panelEl = row.querySelector('.bkm-item-expandable-panel');
+                        const toggleBtn = row.querySelector('.btn-toggle-qty');
+                        const toggleIcon = row.querySelector('.toggle-icon');
+                        const toggleText = row.querySelector('.toggle-text');
+                        const qtyNum = parseFloat(qtyEl ? qtyEl.value : 1) || 1;
+                        const hasHarga = Boolean(hargaEl && String(hargaEl.value).trim() !== '');
+                        if (panelEl && (hasHarga || qtyNum > 1)) {
+                            panelEl.classList.remove('is-hidden');
+                            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+                            if (toggleIcon) toggleIcon.classList.add('is-rotated');
+                            if (toggleText) toggleText.textContent = 'Sembunyikan Rincian Timbangan';
+                        }
+                    });
+                }
+
+                if (hiddenCoaId && hiddenCoaId.value) {
+                    const restoredCoa = findCoaById(hiddenCoaId.value);
+                    if (restoredCoa) {
+                        setCoaSelection(restoredCoa);
+                    } else if (btnClearCoa) {
+                        btnClearCoa.classList.remove('is-hidden');
+                    }
+                } else if (btnClearCoa) {
+                    btnClearCoa.classList.add('is-hidden');
+                }
+                syncCoaStatusUi(restoredKat);
+
+                hydrateInitialPenyetorState();
+                updateBankInfo();
+                recalcAllNominals();
+                updateGrandTotal();
+                updateBkmDraftBannerText(draft && draft.saved_at ? draft.saved_at : null);
+            },
+            onDiscard: function () {
+                resetBkmFormToInitial();
+            }
+        });
+
+        form.addEventListener('click', function (e) {
+            if (e.target.closest('button') && bkmDraftManager) {
+                setTimeout(function () {
+                    bkmDraftManager.scheduleSave();
+                }, 80);
+            }
+        });
+
+        if (btnBannerHapusDraf) {
+            btnBannerHapusDraf.addEventListener('click', function () {
+                bkmDraftManager.discard();
+            });
+        }
+        if (btnDismissDraftBanner && draftBanner) {
+            btnDismissDraftBanner.addEventListener('click', function () {
+                draftBanner.style.display = 'none';
+            });
+        }
     }
 });

@@ -1,37 +1,1066 @@
-/* ==========================================================================
-   Modul Keuangan: Bukti Kas Masuk (BKM) - Show & Printable Slip Stylesheet
-   PT Mirasa Food Industry - Enterprise ERP (Pola 5B: Centered Voucher Sheet)
-   ========================================================================== */
+/* Bukti Kas Masuk (BKM) detail page and printable official voucher styles */
 
 .bkm-show-container {
     max-width: 960px;
     margin: 0 auto;
     padding-bottom: 3rem;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    color: #0f172a;
+    font-family: var(--bkm-font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+    color: var(--bkm-text-primary, #0f172a);
     -webkit-font-smoothing: antialiased;
 }
 
-/* Print Rules */
-@media print {
-    body * {
-        visibility: hidden;
+.bkm-show-container a[href],
+.bkm-show-container button:not(:disabled) {
+    cursor: pointer;
+}
+
+.bkm-show-container :disabled {
+    cursor: not-allowed;
+}
+
+.bkm-show-container :where(a, button):focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+}
+
+/* Top action toolbar (screen only) */
+.bkm-show-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.bkm-show-toolbar-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.bkm-show-doc-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.bkm-show-page-title {
+    margin: 0;
+    font-size: clamp(1rem, 1.5vw, 1.15rem);
+    font-weight: 700;
+    color: #0f172a;
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.bkm-show-toolbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Status and GL notification banners (screen only) */
+.bkm-status-banner {
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+.bkm-status-banner.is-draft {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.bkm-status-banner.is-posted {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+
+.bkm-status-banner.is-void {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.bkm-status-banner-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem 1rem;
+}
+
+.bkm-status-banner-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+    flex: 1 1 280px;
+}
+
+.bkm-status-banner-icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.bkm-status-banner-title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: inherit;
+}
+
+.bkm-status-banner-desc {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: inherit;
+}
+
+.bkm-status-banner-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.bkm-status-banner-head-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.bkm-status-banner-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #065f46;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.bkm-status-banner-link:hover {
+    color: #047857;
+}
+
+.bkm-gl-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    background: #ffffff;
+    border: 1px solid #d1fae5;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+}
+
+.bkm-gl-summary-item {
+    min-width: 0;
+}
+
+.bkm-gl-summary-label {
+    display: block;
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 0.15rem;
+}
+
+.bkm-gl-summary-value {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+}
+
+.bkm-gl-summary-value.is-mono {
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+.bkm-gl-summary-value.is-emerald {
+    color: #047857;
+}
+
+/* Printable voucher sheet */
+.bkm-voucher-sheet {
+    position: relative;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 2rem 2.25rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    color: #0f172a;
+}
+
+.bkm-voucher-void-bar {
+    border: 1.5px solid #991b1b;
+    background: #fef2f2;
+    color: #991b1b;
+    padding: 0.5rem 0.85rem;
+    margin-bottom: 1rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* Official PT Mirasa Food Industry letterhead (matching sales invoice template) */
+.bkm-kop-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    border: 1.5px solid #0f172a;
+    background: #ffffff;
+    margin-bottom: 1.25rem;
+}
+
+.bkm-kop-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.75rem 1rem;
+    border-right: 1.5px solid #0f172a;
+    min-width: 0;
+}
+
+.bkm-kop-logo-wrap {
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.bkm-kop-logo {
+    width: 72px;
+    height: 72px;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.bkm-kop-identity {
+    min-width: 0;
+}
+
+.bkm-kop-company {
+    margin: 0 0 0.2rem 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+}
+
+.bkm-kop-line {
+    font-size: 0.78rem;
+    color: #1e293b;
+    line-height: 1.4;
+}
+
+.bkm-kop-meta {
+    padding: 0.55rem 0.75rem;
+    display: flex;
+    align-items: center;
+}
+
+.bkm-kop-meta-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+}
+
+.bkm-kop-meta-table tr:hover td {
+    background: transparent;
+}
+
+.bkm-kop-meta-table td {
+    border: none;
+    padding: 2px 2px;
+    color: #0f172a;
+    vertical-align: middle;
+    line-height: 1.35;
+}
+
+.bkm-kop-meta-label {
+    width: 88px;
+    color: #475569;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.bkm-kop-meta-colon {
+    width: 10px;
+    color: #475569;
+    text-align: center;
+}
+
+.bkm-kop-meta-val {
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.bkm-kop-meta-val.is-mono {
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+.bkm-doc-status-chip {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.bkm-doc-status-chip.is-posted {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #065f46;
+}
+
+.bkm-doc-status-chip.is-draft {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: #92400e;
+}
+
+.bkm-doc-status-chip.is-void {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #991b1b;
+}
+
+/* Document title */
+.bkm-doc-title-wrap {
+    text-align: center;
+    margin: 0 0 1.35rem 0;
+}
+
+.bkm-doc-title {
+    display: inline-block;
+    margin: 0;
+    padding-bottom: 0.25rem;
+    border-bottom: 2px solid #0f172a;
+    font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* Receipt metadata grid */
+.bkm-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.75rem;
+    margin-bottom: 1.35rem;
+    padding: 0.9rem 1.05rem;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.bkm-info-col {
+    min-width: 0;
+}
+
+.bkm-info-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.825rem;
+}
+
+.bkm-info-table tr:hover td {
+    background: transparent;
+}
+
+.bkm-info-table td {
+    border: none;
+    padding: 4px 0;
+    vertical-align: top;
+    line-height: 1.4;
+}
+
+.bkm-info-key {
+    width: 132px;
+    color: #475569;
+    font-weight: 600;
+    white-space: nowrap;
+    padding-right: 0.5rem;
+}
+
+.bkm-info-sep {
+    width: 12px;
+    color: #475569;
+    text-align: center;
+}
+
+.bkm-info-val {
+    color: #0f172a;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.bkm-info-val-strong {
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.bkm-info-val-emerald {
+    font-weight: 800;
+    color: #047857;
+}
+
+.bkm-info-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #475569;
+}
+
+.bkm-info-mono {
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+.bkm-relasi-tag {
+    display: inline-block;
+    margin-right: 0.35rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.7rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.bkm-doc-jurnal-link {
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-weight: 700;
+    color: #047857;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.bkm-doc-jurnal-link:hover {
+    color: #065f46;
+}
+
+/* Line items table */
+.bkm-voucher-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin-bottom: 1.25rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.bkm-voucher-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.825rem;
+    border: 1.5px solid #0f172a;
+}
+
+.bkm-voucher-table thead th {
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 0.65rem 0.65rem;
+    border: 1px solid #0f172a;
+    border-bottom-width: 1.5px;
+    white-space: nowrap;
+}
+
+.bkm-voucher-table tbody td {
+    padding: 0.65rem 0.65rem;
+    border-left: 1px solid #0f172a;
+    border-right: 1px solid #0f172a;
+    border-bottom: 1px solid #cbd5e1;
+    color: #0f172a;
+    vertical-align: top;
+    line-height: 1.4;
+}
+
+.bkm-voucher-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.bkm-voucher-table tbody tr:last-child td {
+    border-bottom: 1.5px solid #0f172a;
+}
+
+.bkm-voucher-table tfoot td {
+    background: #f8fafc;
+    border: 1px solid #0f172a;
+    border-top-width: 1.5px;
+    padding: 0.75rem 0.65rem;
+    vertical-align: middle;
+}
+
+.bkm-voucher-table tfoot tr:hover td {
+    background: #f8fafc;
+}
+
+.bkm-col-no {
+    width: 44px;
+    text-align: center;
+}
+
+.bkm-col-desc {
+    text-align: left;
+}
+
+.bkm-col-qty {
+    width: 84px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.bkm-col-unit {
+    width: 82px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.bkm-col-price {
+    width: 132px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.bkm-col-amount {
+    width: 152px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.bkm-item-title {
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.bkm-item-note {
+    margin-top: 2px;
+    font-size: 0.75rem;
+    color: #475569;
+}
+
+.bkm-num-cell {
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-variant-numeric: tabular-nums;
+}
+
+.bkm-amount-cell {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.bkm-voucher-empty-cell {
+    text-align: center;
+    padding: 1.5rem 0.75rem;
+    color: #475569;
+    font-style: italic;
+}
+
+.bkm-total-label {
+    text-align: right;
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.bkm-total-amount {
+    text-align: right;
+    font-family: var(--bkm-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #047857;
+    white-space: nowrap;
+}
+
+/* Terbilang and notes box */
+.bkm-summary-notes {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.85rem 1.05rem;
+    margin-bottom: 1.75rem;
+    font-size: 0.825rem;
+    line-height: 1.45;
+}
+
+.bkm-terbilang-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+}
+
+.bkm-notes-label {
+    color: #475569;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.bkm-terbilang-text {
+    color: #0f172a;
+    font-weight: 700;
+    font-style: italic;
+}
+
+.bkm-catatan-row {
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed #cbd5e1;
+    color: #1e293b;
+}
+
+.bkm-catatan-text {
+    display: inline;
+    color: #1e293b;
+}
+
+/* Signature block */
+.bkm-signature-section {
+    margin-top: 0.5rem;
+}
+
+.bkm-signature-place-date {
+    text-align: right;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 1rem;
+}
+
+.bkm-signature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+    text-align: center;
+    font-size: 0.8125rem;
+}
+
+.bkm-signature-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.bkm-signature-role {
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.35;
+}
+
+.bkm-signature-space {
+    height: 68px;
+    width: 100%;
+    margin-top: auto;
+}
+
+.bkm-signature-name {
+    width: 100%;
+    max-width: 210px;
+    padding-top: 0.3rem;
+    border-top: 1px solid #0f172a;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.bkm-signature-caption {
+    font-size: 0.725rem;
+    color: #475569;
+    margin-top: 2px;
+}
+
+/* Document audit footer */
+.bkm-voucher-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed #cbd5e1;
+    font-size: 0.72rem;
+    color: #475569;
+}
+
+/* Tablet layout (screen only so print never collapses) */
+@media screen and (max-width: 860px) {
+    .bkm-voucher-sheet {
+        padding: 1.5rem 1.35rem;
     }
+
+    .bkm-gl-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bkm-kop-box {
+        grid-template-columns: minmax(0, 1fr) 216px;
+    }
+
+    .bkm-info-grid {
+        grid-template-columns: 1fr;
+        gap: 0.35rem;
+    }
+}
+
+/* Mobile layout (screen only so print preserves A4 columns) */
+@media screen and (max-width: 640px) {
+    .bkm-show-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .bkm-show-toolbar-left,
+    .bkm-show-toolbar-actions {
+        width: 100%;
+    }
+
+    .bkm-show-toolbar-actions .btn-pill-outline,
+    .bkm-show-toolbar-actions .btn-pill-dark,
+    .bkm-show-toolbar-actions .btn-pill-emerald,
+    .bkm-show-toolbar-actions .btn-pill-rose,
+    .bkm-show-toolbar-left .btn-pill-outline,
+    .bkm-status-banner .btn-pill-emerald {
+        min-height: 44px;
+        flex: 1 1 auto;
+    }
+
+    .bkm-gl-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .bkm-voucher-sheet {
+        padding: 1.1rem 0.95rem;
+        border-radius: 10px;
+    }
+
+    .bkm-kop-box {
+        grid-template-columns: 1fr;
+    }
+
+    .bkm-kop-brand {
+        border-right: none;
+        border-bottom: 1.5px solid #0f172a;
+        padding: 0.75rem;
+    }
+
+    .bkm-kop-logo-wrap,
+    .bkm-kop-logo {
+        width: 58px;
+        height: 58px;
+    }
+
+    .bkm-kop-company {
+        font-size: 0.95rem;
+    }
+
+    .bkm-kop-meta {
+        padding: 0.65rem 0.75rem;
+    }
+
+    .bkm-info-grid {
+        padding: 0.75rem;
+    }
+
+    .bkm-info-key {
+        width: 112px;
+        font-size: 0.775rem;
+    }
+
+    .bkm-signature-place-date {
+        text-align: left;
+    }
+
+    .bkm-signature-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .bkm-signature-space {
+        height: 52px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bkm-show-container * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Official A4 print output */
+@page {
+    size: A4 portrait;
+    margin: 12mm 14mm;
+}
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .no-print,
+    .sb-sidebar,
+    #sbToggle,
+    .sb-overlay,
+    .sb-profile-menu,
+    .bkm-modal-backdrop,
+    .action-dropdown-menu,
+    #erpToastContainer,
+    body > footer {
+        display: none !important;
+    }
+
+    main,
+    body.sb-closed main {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    .bkm-show-container {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #printableVoucher {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
     #printableVoucher,
     #printableVoucher * {
-        visibility: visible;
+        font-family: Arial, Helvetica, sans-serif;
     }
-    #printableVoucher {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        margin: 0;
-        padding: 0;
-        border: none !important;
-        box-shadow: none !important;
+
+    #printableVoucher .is-mono,
+    #printableVoucher .bkm-info-mono,
+    #printableVoucher .bkm-num-cell,
+    #printableVoucher .bkm-total-amount,
+    #printableVoucher .bkm-doc-jurnal-link {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
     }
-    .no-print {
-        display: none !important;
+
+    .bkm-kop-box {
+        grid-template-columns: minmax(0, 1fr) 232px !important;
+        border-color: #000000 !important;
+        margin-bottom: 10pt;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bkm-kop-brand {
+        border-right: 1.5px solid #000000 !important;
+        border-bottom: none !important;
+        padding: 8pt 10pt;
+    }
+
+    .bkm-kop-logo-wrap,
+    .bkm-kop-logo {
+        width: 64px;
+        height: 64px;
+    }
+
+    .bkm-kop-company {
+        font-size: 11.5pt;
+        color: #000000;
+    }
+
+    .bkm-kop-line,
+    .bkm-kop-meta-table td {
+        font-size: 8.5pt;
+        color: #000000;
+    }
+
+    .bkm-doc-title-wrap {
+        margin-bottom: 10pt;
+    }
+
+    .bkm-doc-title {
+        font-size: 12.5pt;
+        color: #000000;
+        border-bottom-color: #000000;
+    }
+
+    .bkm-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6pt 16pt;
+        padding: 7pt 9pt;
+        margin-bottom: 10pt;
+        background: #ffffff !important;
+        border: 1px solid #000000 !important;
+        border-radius: 0 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bkm-info-table {
+        font-size: 8.75pt;
+    }
+
+    .bkm-info-key,
+    .bkm-info-sep,
+    .bkm-info-sub {
+        color: #1e293b;
+    }
+
+    .bkm-info-val,
+    .bkm-info-val-strong,
+    .bkm-info-val-emerald,
+    .bkm-doc-jurnal-link {
+        color: #000000 !important;
+        text-decoration: none !important;
+    }
+
+    .bkm-voucher-table-wrap {
+        overflow: visible !important;
+        margin-bottom: 10pt;
+    }
+
+    .bkm-voucher-table {
+        font-size: 8.75pt;
+        border-color: #000000 !important;
+    }
+
+    .bkm-voucher-table thead {
+        display: table-header-group;
+    }
+
+    .bkm-voucher-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bkm-voucher-table thead th {
+        background: #f1f5f9 !important;
+        color: #000000 !important;
+        border-color: #000000 !important;
+        padding: 5pt 6pt;
+    }
+
+    .bkm-voucher-table tbody td {
+        border-left-color: #000000 !important;
+        border-right-color: #000000 !important;
+        border-bottom-color: #94a3b8 !important;
+        color: #000000 !important;
+        padding: 5pt 6pt;
+    }
+
+    .bkm-voucher-table tbody tr:last-child td {
+        border-bottom-color: #000000 !important;
+    }
+
+    .bkm-voucher-table tfoot td {
+        background: #f8fafc !important;
+        border-color: #000000 !important;
+        color: #000000 !important;
+        padding: 6pt;
+    }
+
+    .bkm-total-amount {
+        color: #000000 !important;
+        font-size: 10.5pt;
+    }
+
+    .bkm-summary-notes {
+        background: #ffffff !important;
+        border: 1px solid #000000 !important;
+        border-radius: 0 !important;
+        padding: 7pt 9pt;
+        margin-bottom: 14pt;
+        font-size: 8.75pt;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bkm-signature-section {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bkm-signature-place-date {
+        text-align: right !important;
+        font-size: 9pt;
+        color: #000000;
+        margin-bottom: 10pt;
+    }
+
+    .bkm-signature-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 12pt;
+        font-size: 8.75pt;
+    }
+
+    .bkm-signature-space {
+        height: 54pt;
+    }
+
+    .bkm-signature-name {
+        border-top-color: #000000;
+        color: #000000;
+    }
+
+    .bkm-voucher-footer {
+        margin-top: 14pt;
+        padding-top: 5pt;
+        border-top-color: #94a3b8;
+        font-size: 7.5pt;
+        color: #334155;
     }
 }

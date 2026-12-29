@@ -320,6 +320,14 @@
     outline: none !important;
 }
 
+.excel-grid-table .form-control.po-input-error:focus,
+.po-workstation-table .form-control.po-input-error:focus {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+    background: #fffaf0 !important;
+    outline: none !important;
+}
+
 /* Category Segmented Control */
 .category-segmented-control {
     display: inline-flex;

@@ -219,6 +219,17 @@
     background-color: #ffffff;
 }
 
+.so-form-container .form-control.po-input-error:focus,
+.so-form-container .po-field-input.po-input-error:focus,
+.so-form-container .po-field-select.po-input-error:focus,
+.so-form-container .so-notes-textarea.po-input-error:focus,
+.so-form-container .excel-grid-table .form-control.po-input-error:focus {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+    background-color: #fffaf0 !important;
+    outline: none !important;
+}
+
 .so-form-container .form-control[readonly] {
     background: #f8fafc;
     border-color: #e2e8f0;

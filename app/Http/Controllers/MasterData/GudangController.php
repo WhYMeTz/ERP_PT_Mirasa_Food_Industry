@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\MasterData;
 
+use App\Exports\MasterData\PerusahaanExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MasterData\StoreGudangRequest;
 use App\Http\Requests\MasterData\UpdateGudangRequest;
@@ -11,6 +12,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class GudangController extends Controller
 {
@@ -23,23 +26,57 @@ class GudangController extends Controller
     {
         abort_unless($request->user()->canAccessPerusahaan(), 403, 'Anda tidak memiliki hak akses untuk melihat master perusahaan.');
 
-        $perPage = (int) $request->input('per_page', 15);
+        $requestedPerPage = (int) $request->input('per_page', 15);
+        $perPage = in_array($requestedPerPage, [10, 15, 25, 50, 100], true) ? $requestedPerPage : 15;
         $search = $request->input('search');
+        $tipe = $request->input('tipe');
 
         // Pass user untuk filter berdasarkan assigned gudang
-        $gudangs = $this->gudangService->getAllPaginated($perPage, $search, $request->user());
+        $gudangs = $this->gudangService->getAllPaginated($perPage, $search, $request->user(), $tipe);
+        $kpiStats = $this->gudangService->getKpiStats($request->user());
         $nextGudangCode = $this->codeGeneratorService->generateGudangCode();
 
         if ($request->wantsJson()) {
             return response()->json([
-                'status'  => 'success',
-                'message' => 'Data master perusahaan berhasil diambil.',
-                'data'    => $gudangs,
+                'status'    => 'success',
+                'message'   => 'Data master perusahaan berhasil diambil.',
+                'data'      => $gudangs,
+                'kpi'       => $kpiStats,
                 'next_code' => $nextGudangCode,
             ]);
         }
 
-        return view('master_data.perusahaan.index', compact('gudangs', 'search', 'nextGudangCode'));
+        return view('master_data.perusahaan.index', compact('gudangs', 'search', 'tipe', 'perPage', 'kpiStats', 'nextGudangCode'));
+    }
+
+    /**
+     * Export data master perusahaan & entitas bisnis ke format Excel (.xlsx).
+     */
+    public function exportExcel(Request $request): BinaryFileResponse
+    {
+        abort_unless($request->user()->canAccessPerusahaan(), 403, 'Anda tidak memiliki hak akses untuk mengekspor master perusahaan.');
+
+        $items = $this->gudangService->getAllForExport(
+            $request->input('search'),
+            $request->user(),
+            $request->input('tipe')
+        );
+
+        $rows = [];
+        foreach ($items as $idx => $item) {
+            $rows[] = [
+                $idx + 1,
+                $item->gudang_cd,
+                $item->gudang_nm,
+                $item->tipe_gudang_cd ?: 'Pusat',
+                $item->alamat_txt ?: '-',
+                $item->telepon ?: '-',
+            ];
+        }
+
+        $filename = 'Master_Perusahaan_' . now()->format('Ymd_His') . '.xlsx';
+
+        return Excel::download(new PerusahaanExport($rows), $filename);
     }
 
     public function store(StoreGudangRequest $request): RedirectResponse|JsonResponse

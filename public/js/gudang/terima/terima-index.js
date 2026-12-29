@@ -690,40 +690,55 @@ function initTerimaSmartAutoRefresh() {
 
 /**
  * =========================================================================
- * LIVE AJAX FILTER & SEARCH (ZERO PAGE RELOAD, DEBOUNCED 300ms)
+ * LIVE AJAX FILTER & SEARCH (ZERO PAGE RELOAD, DEBOUNCED 350ms)
  * =========================================================================
  */
+let terimaLiveFilterRunner = null;
+
 function initTerimaLiveFilter() {
-    const form = document.querySelector('.terima-filter-form');
+    const form = document.getElementById('terimaFilterForm');
     const wrapper = document.getElementById('terimaTableWrapper');
     if (!form || !wrapper) return;
 
-    const searchInput = form.querySelector('input[name="search"]');
+    const searchInput = document.getElementById('terimaSearchInput') || form.querySelector('input[name="search"]');
+    const viewInput = document.getElementById('terimaFilterView') || form.querySelector('input[name="view"]');
+    const perPageInput = document.getElementById('terimaFilterPerPage') || form.querySelector('input[name="per_page"]');
+    const resetBtn = document.getElementById('terimaResetFilterBtn');
+    const loadingTextEl = document.getElementById('terimaLiveLoadingText');
+    const errorBox = document.getElementById('terimaLiveFilterError');
+    const errorText = document.getElementById('terimaLiveFilterErrorText');
+    const retryBtn = document.getElementById('terimaLiveFilterRetry');
+
     const filterFields = form.querySelectorAll(
         'input[name="tgl_dari"], input[name="tgl_sampai"], select[name="supplier_id"], select[name="gudang_id"], select[name="sumber"], input[name="has_reject"]'
     );
-    const resetBtn = document.getElementById('terimaResetFilterBtn');
     const FILTER_KEYS = ['search', 'tgl_dari', 'tgl_sampai', 'supplier_id', 'gudang_id', 'sumber', 'has_reject'];
-    const DEBOUNCE_MS = 300;
+    const DEBOUNCE_MS = 350;
 
     let debounceTimer = null;
-    let activeController = null;
+    let activeFilterController = null;
+    let lastRequestedPage = 1;
 
-    function buildQueryParams() {
+    function getCleanBaseUrl() {
+        const basePath = form.getAttribute('action') || window.location.pathname || '/gudang/terima';
+        return basePath.split('?')[0];
+    }
+
+    function buildQueryState(pageNumber) {
         const formData = new FormData(form);
         const cleanParams = new URLSearchParams();
-
-        const viewVal = formData.get('view');
-        if (viewVal) {
-            cleanParams.set('view', String(viewVal));
-        }
-
-        const perPageVal = formData.get('per_page') || new URLSearchParams(window.location.search).get('per_page');
-        if (perPageVal) {
-            cleanParams.set('per_page', String(perPageVal));
-        }
-
         let hasActiveFilter = false;
+
+        const viewVal = String(formData.get('view') || (viewInput ? viewInput.value : 'header') || 'header').trim();
+        if (viewVal) {
+            cleanParams.set('view', viewVal);
+        }
+
+        const perPageVal = String(formData.get('per_page') || new URLSearchParams(window.location.search).get('per_page') || '').trim();
+        if (perPageVal !== '') {
+            cleanParams.set('per_page', perPageVal);
+        }
+
         FILTER_KEYS.forEach((key) => {
             const raw = formData.get(key);
             const val = raw !== null ? String(raw).trim() : '';
@@ -733,37 +748,76 @@ function initTerimaLiveFilter() {
             }
         });
 
-        return { cleanParams, hasActiveFilter };
-    }
-
-    function syncResetButton(hasActiveFilter) {
-        if (!resetBtn) return;
-        resetBtn.style.display = hasActiveFilter ? '' : 'none';
-    }
-
-    function updateCounters(kpiCounts, totalCount) {
-        updateTerimaCounters(kpiCounts, totalCount);
-    }
-
-    async function executeLiveFilter() {
-        if (activeController) {
-            activeController.abort();
+        const pageNum = parseInt(String(pageNumber || 1), 10);
+        if (!isNaN(pageNum) && pageNum > 1) {
+            cleanParams.set('page', String(pageNum));
         }
-        activeController = new AbortController();
 
-        const { cleanParams, hasActiveFilter } = buildQueryParams();
-        const basePath = form.getAttribute('action') || window.location.pathname || '/gudang/terima';
-        const baseUrl = basePath.split('?')[0];
+        return {
+            cleanParams,
+            hasActiveFilter,
+            activeView: viewVal || 'header',
+            perPageVal,
+        };
+    }
 
-        const cleanQuery = cleanParams.toString();
+    function syncResetButton(hasActiveFilter, activeView, perPageVal, baseUrl) {
+        if (!resetBtn) return;
+        resetBtn.classList.toggle('is-hidden', !hasActiveFilter);
+        const resetParams = new URLSearchParams({ view: activeView || 'header' });
+        if (perPageVal) {
+            resetParams.set('per_page', perPageVal);
+        }
+        resetBtn.setAttribute('href', `${baseUrl}?${resetParams.toString()}`);
+    }
+
+    function setLoadingState(isLoading) {
+        wrapper.classList.toggle('is-loading', isLoading);
+        wrapper.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+        if (loadingTextEl) {
+            loadingTextEl.classList.toggle('is-hidden', !isLoading);
+        }
+    }
+
+    function hideErrorState() {
+        if (errorBox) {
+            errorBox.classList.add('is-hidden');
+        }
+    }
+
+    function showErrorState(message) {
+        if (errorText) {
+            errorText.textContent = message || 'Gagal memuat daftar Penerimaan Barang. Periksa koneksi jaringan lalu coba lagi.';
+        }
+        if (errorBox) {
+            errorBox.classList.remove('is-hidden');
+        }
+    }
+
+    async function executeLiveFilter(pageNumber) {
+        const targetPage = parseInt(String(pageNumber || 1), 10) || 1;
+        lastRequestedPage = targetPage;
+
+        if (activeFilterController) {
+            activeFilterController.abort();
+        }
+        const controller = new AbortController();
+        activeFilterController = controller;
+
+        const state = buildQueryState(targetPage);
+        const baseUrl = getCleanBaseUrl();
+        const cleanQuery = state.cleanParams.toString();
         const cleanUrl = cleanQuery ? `${baseUrl}?${cleanQuery}` : baseUrl;
 
-        const fetchParams = new URLSearchParams(cleanParams);
+        const fetchParams = new URLSearchParams(state.cleanParams);
         fetchParams.set('ajax_refresh', '1');
 
-        const isSearchFocused = searchInput && document.activeElement === searchInput;
+        const isSearchFocused = Boolean(searchInput && document.activeElement === searchInput);
         const selectionStart = isSearchFocused ? searchInput.selectionStart : null;
         const selectionEnd = isSearchFocused ? searchInput.selectionEnd : null;
+
+        hideErrorState();
+        setLoadingState(true);
 
         try {
             const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
@@ -772,27 +826,25 @@ function initTerimaLiveFilter() {
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                signal: activeController.signal,
+                signal: controller.signal,
                 cache: 'no-store'
             });
 
-            if (!response.ok) return;
-
             const res = await response.json().catch(() => null);
-            if (!res) return;
+            if (!response.ok || !res || typeof res.html !== 'string') {
+                throw new Error((res && res.message) || `HTTP ${response.status}`);
+            }
 
             closeAllActionDropdowns();
-
-            if (typeof res.html === 'string') {
-                wrapper.innerHTML = res.html;
-            }
+            wrapper.innerHTML = res.html;
 
             if (res.sig) {
                 wrapper.setAttribute('data-sig', res.sig);
             }
 
-            updateCounters(res.kpi_counts, res.total);
-            syncResetButton(hasActiveFilter);
+            const activeView = res.view || state.activeView;
+            updateTerimaCounters(res.kpi_counts, res.total, res.grn_pending_po, activeView);
+            syncResetButton(state.hasActiveFilter, activeView, state.perPageVal, baseUrl);
             window.history.replaceState({}, '', cleanUrl);
 
             if (isSearchFocused && searchInput && document.activeElement !== searchInput) {
@@ -809,8 +861,32 @@ function initTerimaLiveFilter() {
             if (err && err.name === 'AbortError') {
                 return;
             }
+            showErrorState('Gagal memperbarui daftar Penerimaan Barang: ' + (err && err.message ? err.message : 'Koneksi gagal'));
+        } finally {
+            if (activeFilterController === controller) {
+                activeFilterController = null;
+                setLoadingState(false);
+            }
         }
     }
+
+    function resetAllFilters() {
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        if (searchInput) searchInput.value = '';
+        filterFields.forEach((field) => {
+            if (field.type === 'checkbox') {
+                field.checked = false;
+            } else {
+                field.value = '';
+            }
+        });
+        executeLiveFilter(1);
+    }
+
+    terimaLiveFilterRunner = executeLiveFilter;
 
     if (searchInput) {
         searchInput.addEventListener('input', function () {
@@ -818,7 +894,8 @@ function initTerimaLiveFilter() {
                 clearTimeout(debounceTimer);
             }
             debounceTimer = setTimeout(() => {
-                executeLiveFilter();
+                debounceTimer = null;
+                executeLiveFilter(1);
             }, DEBOUNCE_MS);
         });
     }
@@ -827,8 +904,9 @@ function initTerimaLiveFilter() {
         field.addEventListener('change', function () {
             if (debounceTimer) {
                 clearTimeout(debounceTimer);
+                debounceTimer = null;
             }
-            executeLiveFilter();
+            executeLiveFilter(1);
         });
     });
 
@@ -836,26 +914,26 @@ function initTerimaLiveFilter() {
         e.preventDefault();
         if (debounceTimer) {
             clearTimeout(debounceTimer);
+            debounceTimer = null;
         }
-        executeLiveFilter();
+        executeLiveFilter(1);
     });
 
     if (resetBtn) {
         resetBtn.addEventListener('click', function (e) {
             e.preventDefault();
-            if (debounceTimer) {
-                clearTimeout(debounceTimer);
-            }
-            if (searchInput) searchInput.value = '';
-            filterFields.forEach((field) => {
-                if (field.type === 'checkbox') {
-                    field.checked = false;
-                } else {
-                    field.value = '';
-                }
-            });
-            executeLiveFilter();
+            resetAllFilters();
         });
+    }
+
+    if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+            executeLiveFilter(lastRequestedPage);
+        });
+    }
+
+    if (perPageInput && !perPageInput.value) {
+        perPageInput.value = new URLSearchParams(window.location.search).get('per_page') || '20';
     }
 }
 window.initTerimaLiveFilter = initTerimaLiveFilter;
@@ -871,9 +949,11 @@ function initTerimaViewTabs() {
     const wrapper = document.getElementById('terimaTableWrapper');
     if (!tabs.length || !wrapper) return;
 
-    const filterForm = document.querySelector('.terima-filter-form');
+    const filterForm = document.getElementById('terimaFilterForm') || document.querySelector('.terima-filter-form');
     const viewInput = filterForm ? filterForm.querySelector('input[name="view"]') : null;
     const resetBtn = document.getElementById('terimaResetFilterBtn');
+    const loadingTextEl = document.getElementById('terimaLiveLoadingText');
+    const errorBox = document.getElementById('terimaLiveFilterError');
     const FILTER_KEYS = ['search', 'tgl_dari', 'tgl_sampai', 'supplier_id', 'gudang_id', 'sumber', 'has_reject'];
 
     let tabSwitchController = null;
@@ -923,7 +1003,7 @@ function initTerimaViewTabs() {
             });
 
             if (filterForm) {
-                filterForm.style.display = targetView === 'antrean' ? 'none' : '';
+                filterForm.classList.toggle('is-hidden', targetView === 'antrean');
             }
             if (viewInput) {
                 viewInput.value = targetView;
@@ -948,10 +1028,16 @@ function initTerimaViewTabs() {
             if (tabSwitchController) {
                 tabSwitchController.abort();
             }
-            tabSwitchController = new AbortController();
+            const controller = new AbortController();
+            tabSwitchController = controller;
 
             const fetchParams = new URLSearchParams(cleanParams);
             fetchParams.set('ajax_refresh', '1');
+
+            if (errorBox) errorBox.classList.add('is-hidden');
+            wrapper.classList.add('is-loading');
+            wrapper.setAttribute('aria-busy', 'true');
+            if (loadingTextEl) loadingTextEl.classList.remove('is-hidden');
 
             try {
                 const response = await fetch(`${baseUrl}?${fetchParams.toString()}`, {
@@ -960,7 +1046,7 @@ function initTerimaViewTabs() {
                         'Accept': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest'
                     },
-                    signal: tabSwitchController.signal,
+                    signal: controller.signal,
                     cache: 'no-store'
                 });
 
@@ -987,6 +1073,13 @@ function initTerimaViewTabs() {
                     return;
                 }
                 window.location.href = targetUrl;
+            } finally {
+                if (tabSwitchController === controller) {
+                    tabSwitchController = null;
+                    wrapper.classList.remove('is-loading');
+                    wrapper.setAttribute('aria-busy', 'false');
+                    if (loadingTextEl) loadingTextEl.classList.add('is-hidden');
+                }
             }
         });
     });

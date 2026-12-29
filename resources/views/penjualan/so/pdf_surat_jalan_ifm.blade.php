@@ -183,52 +183,30 @@
 </head>
 <body>
     @php
-        // Deteksi Plant/Cabang Tujuan: Semarang (MFI) vs Cikokol Tangerang (MFI-CKL)
+        // Gunakan SSOT Master Customer (faktur_series_cd, customer_nm, wilayah/alamat_txt) tanpa tebak string nama/kota.
         $soDate = $order->so_tgl ? $order->so_tgl->format('Y-m-d') : date('Y-m-d');
-        
-        $searchScope = strtoupper(
-            ($order->customer?->customer_nm ?? '') . ' ' .
-            ($order->customer?->customer_cd ?? '') . ' ' .
-            ($order->customer?->alamat_txt ?? '') . ' ' .
-            ($order->catatan_txt ?? '') . ' ' .
-            ($order->customer_po_no ?? '') . ' ' .
-            ($order->faktur_no ?? '')
-        );
+        $cust = $order->customer;
+        $seriesCd = $cust ? $cust->resolveEffectiveFakturFormatCd() : 'MFI';
 
-        $isCikokol = str_contains($searchScope, 'CKL') 
-            || str_contains($searchScope, 'CIKOKOL') 
-            || str_contains($searchScope, 'DAMATEX') 
-            || str_contains($searchScope, 'TANGERANG')
-            || (request()->query('plant') === 'ckl')
-            || (request()->query('plant') === 'cikokol');
-
-        $plantCode = $isCikokol ? 'MFI-CKL' : 'MFI';
-
-        // Nomor Faktur MFI: XX/MFI/MM/YY atau XX/MFI-CKL/MM/YY
-        if (!empty($order->faktur_no) && (str_contains($order->faktur_no, '/MFI/') || str_contains($order->faktur_no, '/MFI-CKL/'))) {
+        // Nomor Faktur MFI: gunakan faktur_no aktual atau generate read-only dari seri SSOT customer
+        if (!empty($order->faktur_no)) {
             $fakturMfiNo = $order->faktur_no;
         } else {
-            $fakturMfiNo = app(\App\Services\Common\CodeGeneratorService::class)->generateFakturMfiNo($soDate, $plantCode);
+            $fakturMfiNo = app(\App\Services\Common\CodeGeneratorService::class)->generateFakturByKlasifikasi(
+                $cust?->klasifikasi,
+                $seriesCd,
+                true,
+                $soDate
+            );
         }
 
         // Tanggal Dokumen format Excel: j-M-Y (misal: 3-Sep-2026 atau 22-Oct-2026)
         $dateObj = $order->tgl_kirim_aktual ?: ($order->tgl_kirim_estimasi ?: ($order->so_tgl ?: now()));
         $tglDokumen = $dateObj->format('j-M-Y');
 
-        // Customer & Baris Alamat / Kota
-        $custUpper = strtoupper($order->customer?->customer_nm ?? '');
-        $custDisplay = (str_contains($custUpper, 'INDOFOOD') || str_contains($custUpper, 'FORTUNA') || str_contains($custUpper, 'IFM'))
-            ? 'PT. INDOFOOD FORTUNA'
-            : ($order->customer?->customer_nm ?: 'PT. INDOFOOD FORTUNA');
-        
-        // Baris kedua di bawah PT. INDOFOOD FORTUNA:
-        // Jika Cikokol Tangerang: "JL. WISMA DAMATEX TANGERANG"
-        // Jika Semarang (default): "SEMARANG"
-        if ($isCikokol) {
-            $kotaDisplay = 'JL. WISMA DAMATEX TANGERANG';
-        } else {
-            $kotaDisplay = $order->customer?->kota ?: 'SEMARANG';
-        }
+        // Nama Customer & Wilayah / Alamat langsung dari Master Customer
+        $custDisplay = $cust?->customer_nm ?: '-';
+        $kotaDisplay = $cust?->wilayah ?: ($cust?->kota ?: ($cust?->alamat_txt ? trim(explode("\n", str_replace(["\r\n", "\r"], "\n", $cust->alamat_txt))[0]) : '-'));
     @endphp
 
     <div class="doc-container">

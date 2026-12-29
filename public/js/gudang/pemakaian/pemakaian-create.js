@@ -7,6 +7,10 @@
     'use strict';
 
     const BARANG_LIST = window.appConfig?.barangList || [];
+    const IS_EDIT = Boolean(window.appConfig?.isEdit);
+    const PAKAI_ID = window.appConfig?.pakaiId ? Number(window.appConfig.pakaiId) : 0;
+    const EXISTING_ITEMS = Array.isArray(window.appConfig?.existingItems) ? window.appConfig.existingItems : [];
+    const SKIP_DRAFT_RESTORE = Boolean(window.appConfig?.skipRestore) || IS_EDIT;
     let rowIndex = 0;
     let allowFifoOverride = false;
 
@@ -1166,6 +1170,7 @@
         updateRowNumbers();
         calculateGrandTotal();
         triggerAutoSave();
+        return tr;
     }
 
     // Hapus baris
@@ -1288,7 +1293,7 @@
     let isDraftPurged = false;
 
     function touchDraftTimestamp() {
-        if (isDraftPurged) return;
+        if (isDraftPurged || IS_EDIT || SKIP_DRAFT_RESTORE) return;
         try {
             const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
             if (!raw) return;
@@ -1302,6 +1307,7 @@
     }
 
     function startDraftHeartbeat() {
+        if (IS_EDIT || SKIP_DRAFT_RESTORE) return;
         if (draftHeartbeatTimer) clearInterval(draftHeartbeatTimer);
         // Perbarui timestamp keaktifan setiap 5 detik selama pengguna tetap di halaman form
         draftHeartbeatTimer = setInterval(() => {
@@ -1333,7 +1339,7 @@
     });
 
     function triggerAutoSave() {
-        if (isDraftPurged) return;
+        if (isDraftPurged || IS_EDIT || SKIP_DRAFT_RESTORE) return;
         if (autoSaveTimer) clearTimeout(autoSaveTimer);
         autoSaveTimer = setTimeout(() => {
             saveFormDraft();
@@ -1341,7 +1347,7 @@
     }
 
     function saveFormDraft() {
-        if (isDraftPurged) return;
+        if (isDraftPurged || IS_EDIT || SKIP_DRAFT_RESTORE) return;
         try {
             const rows = [];
             document.querySelectorAll('#itemsBody tr').forEach(tr => {
@@ -1460,6 +1466,7 @@
     }
 
     function restoreFormDraft() {
+        if (SKIP_DRAFT_RESTORE) return false;
         try {
             const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
             if (!raw) return false;
@@ -1908,7 +1915,8 @@
         if (feedback) feedback.style.display = 'none';
 
         const baseUrl = window.appConfig?.alokasiResepUrl || '/gudang/pemakaian/alokasi-resep';
-        const url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}&bom_id=${encodeURIComponent(bomId)}&target_qty=${encodeURIComponent(targetQty)}&grade_filter=${encodeURIComponent(gradeFilter)}`;
+        const excludeParam = PAKAI_ID > 0 ? `&exclude_pakai_id=${encodeURIComponent(PAKAI_ID)}` : '';
+        const url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}&bom_id=${encodeURIComponent(bomId)}&target_qty=${encodeURIComponent(targetQty)}&grade_filter=${encodeURIComponent(gradeFilter)}${excludeParam}`;
 
         fetch(url)
             .then(res => {
@@ -2277,7 +2285,8 @@
         }
 
         const baseUrl = window.appConfig?.batchesUrl || '/gudang/pemakaian/batches';
-        const url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}&barang_id=${encodeURIComponent(barangId)}`;
+        const excludeParam = PAKAI_ID > 0 ? `&exclude_pakai_id=${encodeURIComponent(PAKAI_ID)}` : '';
+        const url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}&barang_id=${encodeURIComponent(barangId)}${excludeParam}`;
 
         fetch(url)
             .then(res => {
@@ -2609,6 +2618,90 @@
         }
     }
 
+    // Hitung total sisa bebas yang tersedia untuk barang pada baris ini (sama grade & semua grade)
+    function calculateAvailableTotalsForRow(row, currentGrade) {
+        const batchSelect = row.querySelector('.batch-select');
+        const barangId = row.querySelector('.barang-select')?.value || '';
+        const normGrade = (currentGrade || 'A').toUpperCase();
+
+        const usedQtyByOtherRows = {};
+        document.querySelectorAll('#itemsBody tr').forEach(r => {
+            if (r !== row) {
+                const barVal = r.querySelector('.barang-select')?.value || '';
+                const bVal = r.querySelector('.batch-select')?.value || '';
+                const gVal = (r.querySelector('.grade-input')?.value || '').toUpperCase();
+                const qVal = parseFloat(r.querySelector('.qty-input')?.value || 0);
+                if (barVal && barangId && parseInt(barVal) === parseInt(barangId) && bVal && qVal > 0) {
+                    const key = `${bVal}_${gVal}`;
+                    usedQtyByOtherRows[key] = (usedQtyByOtherRows[key] || 0) + qVal;
+                }
+            }
+        });
+
+        let batches = row._allBatches || [];
+        if (batches.length === 0 && batchSelect && batchSelect.options.length > 0) {
+            batches = Array.from(batchSelect.options).filter(opt => opt.value).map(opt => ({
+                batch_no: opt.value,
+                grade_cd: opt.getAttribute('data-grade') || 'A',
+                sisa_qty: parseFloat(opt.getAttribute('data-sisa') || 0),
+                sisa_bebas: opt.getAttribute('data-sisa-bebas') !== null ? parseFloat(opt.getAttribute('data-sisa-bebas')) : parseFloat(opt.getAttribute('data-sisa') || 0),
+                draft_qty: parseFloat(opt.getAttribute('data-draft-qty') || 0),
+                is_fully_booked: (opt.getAttribute('data-is-fully-booked') === '1') || opt.disabled
+            }));
+        }
+
+        let totalAvailableSameGrade = 0;
+        let totalAvailableAllGrades = 0;
+
+        batches.forEach(b => {
+            const bGrade = (b.grade_cd || 'A').toUpperCase();
+            const sisaFisik = parseFloat(b.sisa_qty || 0);
+            const sisaBebasServer = (b.sisa_bebas !== undefined && b.sisa_bebas !== null) ? parseFloat(b.sisa_bebas) : sisaFisik;
+            const draftQty = parseFloat(b.draft_qty || 0);
+            const isBooked = Boolean(b.is_fully_booked) || (sisaBebasServer <= 0.0001 && draftQty > 0);
+            const usedOther = usedQtyByOtherRows[`${b.batch_no}_${bGrade}`] || 0;
+            const netAvail = isBooked ? 0 : Math.max(0, sisaBebasServer - usedOther);
+
+            totalAvailableAllGrades += netAvail;
+            if (bGrade === normGrade) {
+                totalAvailableSameGrade += netAvail;
+            }
+        });
+
+        return {
+            totalAvailableSameGrade,
+            totalAvailableAllGrades
+        };
+    }
+
+    // Ambil kuantitas maksimal yang tersedia di gudang dan pecah otomatis secara FIFO bila > 1 batch
+    function takeMaxAllBatches(row, maxQty, splitMode = 'ALL') {
+        if (!row) return;
+        const qtyInput = row.querySelector('.qty-input');
+        const batchSelect = row.querySelector('.batch-select');
+        if (!qtyInput || !batchSelect) return;
+
+        const safeMax = Math.max(0, parseFloat(maxQty) || 0);
+        qtyInput.value = safeMax;
+
+        if (safeMax <= 0.0001) {
+            calcRow(qtyInput);
+            return;
+        }
+
+        const selectedOpt = batchSelect.selectedOptions[0];
+        const sisaFisik = selectedOpt ? parseFloat(selectedOpt.getAttribute('data-sisa') || 0) : 0;
+        const sisaBebasCurrent = selectedOpt
+            ? (selectedOpt.getAttribute('data-sisa-bebas') !== null ? parseFloat(selectedOpt.getAttribute('data-sisa-bebas')) : sisaFisik)
+            : 0;
+
+        if (safeMax > sisaBebasCurrent + 0.0001) {
+            autoSplitFifoStrict(row, splitMode);
+        } else {
+            calcRow(qtyInput);
+        }
+    }
+
     // Auto-split batch dengan prioritas ketat mulai dari batch tertua (FIFO)
     function autoSplitFifoStrict(row, splitMode = 'SAME_GRADE') {
         if (!row) return;
@@ -2621,6 +2714,15 @@
 
         const totalRequested = parseFloat(qtyInput?.value || 0);
         if (totalRequested <= 0) return;
+
+        if (splitMode !== 'SAME_GRADE' && row._allBatches && row._allBatches.length > 0) {
+            const group = row.querySelector('.grade-pill-group');
+            if (group) {
+                group.querySelectorAll('.btn-chip').forEach(b => b.classList.remove('active'));
+                group.children[0]?.classList.add('active');
+            }
+            renderBatchOptionsInRow(row, '', batchSelect.value);
+        }
 
         const grade = (gradeInput?.value || 'A').toUpperCase();
         const oldestInfo = findOldestAvailableBatch(row, (splitMode === 'SAME_GRADE' ? grade : null)) || findOldestAvailableBatch(row, null);
@@ -2667,11 +2769,55 @@
             }
 
             const selisih = qty - sisaBebas;
+            const { totalAvailableSameGrade, totalAvailableAllGrades } = calculateAvailableTotalsForRow(row, grade);
             const oldestInfo = findOldestAvailableBatch(row, grade) || findOldestAvailableBatch(row, null);
             const isSkippingOldest = oldestInfo && selectedBatchOpt && (selectedBatchOpt.index > oldestInfo.index) && (oldestInfo.sisa_bebas > 0);
+            const isTotalAllGradesInsufficient = qty > totalAvailableAllGrades + 0.0001;
+            const isSameGradeInsufficientOnly = !isTotalAllGradesInsufficient && (qty > totalAvailableSameGrade + 0.0001);
 
             if (qtyWarning) {
-                if (isSkippingOldest) {
+                if (isTotalAllGradesInsufficient) {
+                    const kurangAll = Math.max(0, qty - totalAvailableAllGrades);
+                    const maxAllVal = Number(totalAvailableAllGrades.toFixed(4));
+                    qtyWarning.innerHTML = `
+                        <div style="background: #fef2f2; border: 1.5px solid #f87171; border-radius: 6px; padding: 0.35rem 0.5rem; color: #991b1b; text-align: left;">
+                            <div style="font-weight: 800; font-size: 0.74rem; color: #dc2626; display: flex; align-items: center; gap: 0.25rem;">
+                                Stok Gudang Habis!
+                            </div>
+                            <div style="font-size: 0.7rem; color: #7f1d1d; margin-top: 2px; line-height: 1.3;">
+                                Total semua batch hanya <strong>${totalAvailableAllGrades.toLocaleString('id-ID')} ${satuanNm}</strong>, kurang <strong>${kurangAll.toLocaleString('id-ID')} ${satuanNm}</strong>.
+                            </div>
+                            ${totalAvailableAllGrades > 0.0001 ? `
+                            <div style="margin-top: 0.35rem;">
+                                <button type="button" onclick="window.pemakaianApp.takeMaxAllBatches(this.closest('tr'), ${maxAllVal}, 'ALL')" style="background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.715rem; padding: 3px 8px; border: none; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;" title="Ambil maksimal sesuai total stok tersedia di semua batch">
+                                    Ambil Maksimal (${totalAvailableAllGrades.toLocaleString('id-ID')})
+                                </button>
+                            </div>` : ''}
+                        </div>
+                    `;
+                } else if (isSameGradeInsufficientOnly) {
+                    const kurangGrade = Math.max(0, qty - totalAvailableSameGrade);
+                    const maxGradeVal = Number(totalAvailableSameGrade.toFixed(4));
+                    qtyWarning.innerHTML = `
+                        <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.35rem 0.5rem; color: #92400e; text-align: left;">
+                            <div style="font-weight: 800; font-size: 0.74rem; color: #b45309; display: flex; align-items: center; gap: 0.25rem;">
+                                Stok Grade ${grade} Kurang!
+                            </div>
+                            <div style="font-size: 0.7rem; color: #78350f; margin-top: 2px; line-height: 1.3;">
+                                Grade ${grade} hanya <strong>${totalAvailableSameGrade.toLocaleString('id-ID')} ${satuanNm}</strong> (kurang <strong>${kurangGrade.toLocaleString('id-ID')} ${satuanNm}</strong>). Total semua grade: <strong>${totalAvailableAllGrades.toLocaleString('id-ID')} ${satuanNm}</strong>.
+                            </div>
+                            <div style="margin-top: 0.35rem; display: flex; gap: 0.25rem; flex-wrap: wrap;">
+                                <button type="button" onclick="window.pemakaianApp.autoSplitFifoStrict(this.closest('tr'), 'ALL')" style="background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.715rem; padding: 3px 8px; border: none; border-radius: 4px; cursor: pointer;" title="Pecah campur dari semua grade secara FIFO">
+                                    Pecah Campur
+                                </button>
+                                ${totalAvailableSameGrade > 0.0001 ? `
+                                <button type="button" onclick="window.pemakaianApp.takeMaxAllBatches(this.closest('tr'), ${maxGradeVal}, 'SAME_GRADE')" style="background: #d97706; color: #ffffff; font-weight: 700; font-size: 0.715rem; padding: 3px 8px; border: none; border-radius: 4px; cursor: pointer;" title="Ambil maksimal yang tersedia pada Grade ${grade}">
+                                    Maks Grade ${grade} (${totalAvailableSameGrade.toLocaleString('id-ID')})
+                                </button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                } else if (isSkippingOldest) {
                     qtyWarning.innerHTML = `
                         <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.35rem 0.5rem; color: #92400e; text-align: left;">
                             <div style="font-weight: 800; font-size: 0.74rem; color: #b45309; display: flex; align-items: center; gap: 0.25rem;">
@@ -2708,7 +2854,64 @@
 
             const isDraftConflict = (qty <= sisaFisik && draftQty > 0);
 
-            if (isSkippingOldest) {
+            if (isTotalAllGradesInsufficient) {
+                const kurangAll = Math.max(0, qty - totalAvailableAllGrades);
+                const maxAllVal = Number(totalAvailableAllGrades.toFixed(4));
+                batchInfo.innerHTML = `
+                    <div style="background: #fef2f2; border: 1.5px solid #dc2626; border-radius: 6px; padding: 0.55rem 0.75rem; margin-top: 0.35rem; color: #991b1b;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 260px;">
+                                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem;">
+                                    ${gradeBadge}
+                                    <strong style="color: #dc2626; font-size: 0.8rem;">
+                                        Total Stok Seluruh Batch Tidak Mencukupi!
+                                    </strong>
+                                </div>
+                                <div style="font-size: 0.74rem; color: #7f1d1d; line-height: 1.4;">
+                                    Total sisa bebas seluruh batch barang ini di gudang hanya <strong>${totalAvailableAllGrades.toLocaleString('id-ID')} ${satuanNm}</strong>, kurang <strong>${kurangAll.toLocaleString('id-ID')} ${satuanNm}</strong> dari kebutuhan <strong>${qty.toLocaleString('id-ID')} ${satuanNm}</strong>.
+                                </div>
+                            </div>
+                            ${totalAvailableAllGrades > 0.0001 ? `
+                            <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                                <button type="button" onclick="window.pemakaianApp.takeMaxAllBatches(this.closest('tr'), ${maxAllVal}, 'ALL')" style="background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.735rem; padding: 6px 12px; border: none; border-radius: 5px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem;" title="Atur kuantitas ke total sisa bebas seluruh batch dan pecah secara FIFO jika lebih dari 1 batch">
+                                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    <span>Ambil Maksimal Semua Batch (${totalAvailableAllGrades.toLocaleString('id-ID')})</span>
+                                </button>
+                            </div>` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (isSameGradeInsufficientOnly) {
+                const kurangGrade = Math.max(0, qty - totalAvailableSameGrade);
+                const maxGradeVal = Number(totalAvailableSameGrade.toFixed(4));
+                batchInfo.innerHTML = `
+                    <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.55rem 0.75rem; margin-top: 0.35rem; color: #92400e;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 260px;">
+                                <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem;">
+                                    ${gradeBadge}
+                                    <strong style="color: #b45309; font-size: 0.8rem;">
+                                        Stok Grade ${grade} Tidak Mencukupi (Tersedia Jika Campur Grade)
+                                    </strong>
+                                </div>
+                                <div style="font-size: 0.74rem; color: #78350f; line-height: 1.4;">
+                                    Total sisa bebas Grade ${grade} hanya <strong>${totalAvailableSameGrade.toLocaleString('id-ID')} ${satuanNm}</strong> (kurang <strong>${kurangGrade.toLocaleString('id-ID')} ${satuanNm}</strong>). Namun total seluruh grade di gudang masih tersedia <strong>${totalAvailableAllGrades.toLocaleString('id-ID')} ${satuanNm}</strong>.
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                                <button type="button" onclick="window.pemakaianApp.autoSplitFifoStrict(this.closest('tr'), 'ALL')" style="background: #dc2626; color: #ffffff; font-weight: 700; font-size: 0.725rem; padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem;" title="Pecah dan ambil dari semua grade secara FIFO">
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                    <span>Pecah Campur (Semua Grade)</span>
+                                </button>
+                                ${totalAvailableSameGrade > 0.0001 ? `
+                                <button type="button" onclick="window.pemakaianApp.takeMaxAllBatches(this.closest('tr'), ${maxGradeVal}, 'SAME_GRADE')" style="background: #d97706; color: #ffffff; font-weight: 700; font-size: 0.725rem; padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem;" title="Ambil maksimal sesuai sisa bebas Grade ${grade}">
+                                    <span>Ambil Maksimal Grade ${grade} (${totalAvailableSameGrade.toLocaleString('id-ID')})</span>
+                                </button>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (isSkippingOldest) {
                 batchInfo.innerHTML = `
                     <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.55rem 0.75rem; margin-top: 0.35rem; color: #92400e; box-shadow: 0 1px 3px rgba(245,158,11,0.15);">
                         <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;">
@@ -2886,7 +3089,10 @@
 
         const sisaCurrentFisik = parseFloat(selectedOpt.getAttribute('data-sisa') || 0);
         const sisaCurrentBebas = parseFloat(selectedOpt.getAttribute('data-sisa-bebas') || sisaCurrentFisik);
-        if (totalRequested <= sisaCurrentBebas) return;
+        if (totalRequested <= sisaCurrentBebas) {
+            calcRow(qtyInput);
+            return;
+        }
 
         let allBatches = row._allBatches || [];
         if (allBatches.length === 0 && batchSelect.options.length > 0) {
@@ -4003,8 +4209,9 @@
 
             const elPabrik = document.getElementById('lokasi_pabrik');
             const pabrikVal = elPabrik && elPabrik.value ? elPabrik.value : 'MFI';
+            const excludeCodeParam = (IS_EDIT && PAKAI_ID > 0) ? `&exclude_id=${encodeURIComponent(PAKAI_ID)}` : '';
 
-            fetch(`/ajax/generate-code?type=bppb&date=${encodeURIComponent(targetDateStr)}&pabrik=${encodeURIComponent(pabrikVal)}`)
+            fetch(`/ajax/generate-code?type=bppb&date=${encodeURIComponent(targetDateStr)}&pabrik=${encodeURIComponent(pabrikVal)}${excludeCodeParam}`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.status === 'success' && data.code) {
@@ -4225,6 +4432,9 @@
             tujuan_pemakaian: tujuanPemakaian,
             target_barang_jadi_id: targetBarangJadiId,
         });
+        if (PAKAI_ID > 0) {
+            params.set('exclude_pakai_id', String(PAKAI_ID));
+        }
 
         setSubmittingState(true, 'Memeriksa duplikat...');
 
@@ -4322,18 +4532,116 @@
         }
     }
 
-    // Inisialisasi awal saat dokumen siap (dengan pemulihan draft otomatis jika ada)
-    function init() {
-        const restored = restoreFormDraft();
-        if (!restored) {
-            addRow();
+    function addExistingItemRow(item) {
+        const itemObj = BARANG_LIST.find(b => parseInt(b.barang_id, 10) === parseInt(item.barang_id, 10));
+        const itemCat = item.kategori || itemObj?.kategori_kelompok || '';
+        const tr = addRow(itemCat);
+
+        const barangSelect = tr.querySelector('.barang-select');
+        const batchSelect = tr.querySelector('.batch-select');
+        const qtyInput = tr.querySelector('.qty-input');
+        const hargaInput = tr.querySelector('.harga-input');
+        const gradeInput = tr.querySelector('.grade-input');
+        const stokIdInput = tr.querySelector('.stok-id-input');
+        const satuanEl = tr.querySelector('.row-satuan');
+
+        if (barangSelect) {
+            barangSelect.value = item.barang_id;
+            syncSearchableSelect(barangSelect);
+            const opt = barangSelect.options[barangSelect.selectedIndex];
+            if (satuanEl) {
+                satuanEl.innerText = opt?.getAttribute('data-satuan') || item.satuan || '-';
+            }
         }
-        startDraftHeartbeat();
-        touchDraftTimestamp();
+
+        const resolvedGrade = item.grade_cd || item.grade || 'A';
+        if (qtyInput && item.qty_keluar !== undefined && item.qty_keluar !== null) {
+            qtyInput.value = parseFloat(item.qty_keluar);
+        }
+        if (hargaInput) hargaInput.value = item.harga_satuan || 0;
+        if (gradeInput) gradeInput.value = resolvedGrade;
+        if (stokIdInput) stokIdInput.value = item.stok_id || '';
+
+        const gudangId = getSelectedGudangId();
+        if (!gudangId || !item.barang_id) {
+            calcRow(qtyInput || barangSelect);
+            return;
+        }
+
+        const baseUrl = window.appConfig?.batchesUrl || '/gudang/pemakaian/batches';
+        const excludeParam = PAKAI_ID > 0 ? `&exclude_pakai_id=${encodeURIComponent(PAKAI_ID)}` : '';
+        const url = `${baseUrl}?gudang_id=${encodeURIComponent(gudangId)}&barang_id=${encodeURIComponent(item.barang_id)}${excludeParam}`;
+
+        fetch(url)
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(res => {
+                if (res.status === 'success') {
+                    tr._allBatches = res.batches || [];
+                    renderRowGradeFilterPills(tr, tr._allBatches, '');
+                    renderBatchOptionsInRow(tr, '', item.batch_no || null);
+
+                    if (batchSelect && item.batch_no && batchSelect.value !== item.batch_no) {
+                        const exMeta = resolveGradeMeta(resolvedGrade);
+                        const fallbackOpt = document.createElement('option');
+                        fallbackOpt.value = item.batch_no;
+                        fallbackOpt.dataset.stokId = item.stok_id || '';
+                        fallbackOpt.dataset.grade = exMeta.code;
+                        fallbackOpt.dataset.gradeLabel = exMeta.label;
+                        fallbackOpt.dataset.gradeTone = exMeta.tone;
+                        fallbackOpt.dataset.sisa = String(parseFloat(item.qty_keluar || 0));
+                        fallbackOpt.dataset.sisaBebas = String(parseFloat(item.qty_keluar || 0));
+                        fallbackOpt.dataset.draftQty = '0';
+                        fallbackOpt.dataset.harga = String(item.harga_satuan || 0);
+                        fallbackOpt.selected = true;
+                        fallbackOpt.textContent = `${item.batch_no} · [${exMeta.label}] (Batch Eksisting Dokumen)`;
+                        batchSelect.insertBefore(fallbackOpt, batchSelect.firstChild);
+                        batchSelect.value = item.batch_no;
+                    }
+
+                    if (qtyInput && item.qty_keluar !== undefined && item.qty_keluar !== null) {
+                        qtyInput.value = parseFloat(item.qty_keluar);
+                    }
+                    if (batchSelect) {
+                        onBatchSelect(batchSelect);
+                        if (qtyInput && item.qty_keluar !== undefined && item.qty_keluar !== null) {
+                            qtyInput.value = parseFloat(item.qty_keluar);
+                        }
+                    }
+                    calcRow(qtyInput || batchSelect);
+                    calculateGrandTotal();
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                if (batchSelect && item.batch_no) {
+                    batchSelect.innerHTML = `<option value="${escapeHtmlGrade(item.batch_no)}" selected>${escapeHtmlGrade(item.batch_no)}</option>`;
+                }
+                calcRow(qtyInput || batchSelect);
+            });
+    }
+
+    // Inisialisasi awal saat dokumen siap (dengan hidrasi edit atau pemulihan draft otomatis)
+    function init() {
+        if (IS_EDIT && EXISTING_ITEMS.length > 0) {
+            EXISTING_ITEMS.forEach(item => addExistingItemRow(item));
+        } else {
+            const restored = restoreFormDraft();
+            if (!restored) {
+                addRow();
+            }
+        }
+        if (!IS_EDIT && !SKIP_DRAFT_RESTORE) {
+            startDraftHeartbeat();
+            touchDraftTimestamp();
+        }
         updateSidebarInfo();
         initSearchableSelect('tujuan_pemakaian', { placeholder: '-- Pilih Lini Produksi --' });
         initSearchableSelect('target_barang_jadi_id', { placeholder: '-- Pilih Target Produk FG --' });
         initSearchableSelect('bom_select', { placeholder: '-- Pilih Formula Resep Standar --', minDropdownWidth: 380 });
+        filterBomOptionsByContext({ autoSelectSingle: false });
         initFloatingWidget();
         initCreatePakaiDateNumberSync();
 
@@ -4519,6 +4827,7 @@
         fillMaxQtyForRow,
         updateSisaStokCell,
         autoSplitFifoStrict,
+        takeMaxAllBatches,
     };
 
     // Alias global untuk fungsi-fungsi lama agar kompatibel
@@ -4535,6 +4844,7 @@
     window.onBatchSelect = onBatchSelect;
     window.selectOldestBatchInRow = selectOldestBatchInRow;
     window.autoSplitFifoStrict = autoSplitFifoStrict;
+    window.takeMaxAllBatches = takeMaxAllBatches;
     window.calcRow = calcRow;
     window.autoSplitBatchForRow = autoSplitBatchForRow;
     window.splitSpecificRowFromModal = splitSpecificRowFromModal;

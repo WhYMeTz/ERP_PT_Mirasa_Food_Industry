@@ -394,7 +394,7 @@
 
                 <button type="submit" class="btn-pill-dark btn-pill-sm">Filter</button>
                 @if(!empty($search) || !empty($gudangId) || !empty($jenisBarangId) || !empty($status))
-                    <a href="{{ route('produksi.stok.index', ['view' => 'summary']) }}" class="btn-pill-outline btn-pill-sm">Reset</a>
+                    <x-btn-reset :href="route('produksi.stok.index', ['view' => 'summary'])" auto-hide />
                 @endif
             </form>
 
@@ -588,7 +588,7 @@
 
                 <button type="submit" class="btn-pill-dark btn-pill-sm">Filter</button>
                 @if(!empty($search) || !empty($gudangId) || !empty($jenisBarangId) || !empty($status))
-                    <a href="{{ route('produksi.stok.index', ['view' => 'batch']) }}" class="btn-pill-outline btn-pill-sm">Reset</a>
+                    <x-btn-reset :href="route('produksi.stok.index', ['view' => 'batch'])" auto-hide />
                 @endif
             </form>
 

@@ -631,7 +631,8 @@ class KasBankService
             $tujuanId = (int)$payload['kas_bank_tujuan_id'];
             $nominal = (float)$payload['nominal'];
             $tglMutasi = $payload['tgl_mutasi'] ?? now()->toDateString();
-            $keterangan = trim($payload['keterangan'] ?? 'Transfer antar kas/bank');
+            $rawKeterangan = trim((string)($payload['keterangan'] ?? ''));
+            $keterangan = $rawKeterangan !== '' ? $rawKeterangan : 'Transfer antar kas/bank';
 
             if ($asalId === $tujuanId) {
                 throw new Exception("Rekening sumber dan rekening tujuan tidak boleh sama.");
@@ -641,8 +642,11 @@ class KasBankService
                 throw new Exception("Nominal transfer harus lebih besar dari Rp 0.");
             }
 
-            $kasAsal = MstKasBank::where('deleted_st', false)->where('active_st', true)->lockForUpdate()->findOrFail($asalId);
-            $kasTujuan = MstKasBank::where('deleted_st', false)->where('active_st', true)->lockForUpdate()->findOrFail($tujuanId);
+            $kasAsal = MstKasBank::with('coa')->where('deleted_st', false)->where('active_st', true)->lockForUpdate()->findOrFail($asalId);
+            $kasTujuan = MstKasBank::with('coa')->where('deleted_st', false)->where('active_st', true)->lockForUpdate()->findOrFail($tujuanId);
+
+            $coaAsal = $this->resolveValidCoaForTransfer($kasAsal, 'sumber');
+            $coaTujuan = $this->resolveValidCoaForTransfer($kasTujuan, 'tujuan');
 
             if ((float)$kasAsal->saldo_berjalan < $nominal) {
                 $saldoFormat = 'Rp ' . number_format($kasAsal->saldo_berjalan, 0, ',', '.');
@@ -696,6 +700,32 @@ class KasBankService
                 'updated_by'      => $user->name ?? 'SYSTEM',
             ]);
 
+            // 3. Catat Auto-Jurnal Umum (Debet COA Tujuan, Kredit COA Asal)
+            $entries = [
+                [
+                    'coa_id'     => $coaTujuan->coa_id,
+                    'debet'      => $nominal,
+                    'kredit'     => 0,
+                    'keterangan' => $keterangan,
+                ],
+                [
+                    'coa_id'     => $coaAsal->coa_id,
+                    'debet'      => 0,
+                    'kredit'     => $nominal,
+                    'keterangan' => $keterangan,
+                ],
+            ];
+
+            $jurnal = $this->jurnalService->catatJurnal(
+                'MUTASI_KAS',
+                $tglMutasi,
+                $refNo,
+                $mutasiKeluar->mutasi_id,
+                $keterangan,
+                $entries,
+                $user
+            );
+
             return [
                 'ref_no'        => $refNo,
                 'nominal'       => $nominal,
@@ -703,8 +733,35 @@ class KasBankService
                 'kas_tujuan'    => $kasTujuan,
                 'mutasi_keluar' => $mutasiKeluar,
                 'mutasi_masuk'  => $mutasiMasuk,
+                'jurnal'        => $jurnal,
             ];
         });
+    }
+
+    /**
+     * Resolve COA aktif yang valid untuk rekening kas/bank pada proses transfer dana.
+     */
+    private function resolveValidCoaForTransfer(MstKasBank $kasBank, string $peran): MstCoa
+    {
+        $coa = $kasBank->coa;
+        if ($coa && !$coa->deleted_st && $coa->active_st) {
+            return $coa;
+        }
+
+        $kodeAkun = trim((string)$kasBank->getCoaKodeAkun());
+        if ($kodeAkun !== '') {
+            $fallbackCoa = MstCoa::where('kode_akun', $kodeAkun)
+                ->where('deleted_st', false)
+                ->where('active_st', true)
+                ->first();
+            if ($fallbackCoa) {
+                return $fallbackCoa;
+            }
+        }
+
+        throw new Exception(
+            "Rekening {$peran} [{$kasBank->kode_akun}] {$kasBank->nama_akun} tidak memiliki akun COA yang valid/aktif di mst_coa. Silakan lengkapi pengaturan COA di Master Kas & Bank."
+        );
     }
 
     /**

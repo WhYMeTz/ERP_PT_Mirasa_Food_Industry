@@ -241,10 +241,21 @@
                                   placeholder="Tambahkan catatan khusus rekening bank, informasi nomor faktur pajak, dll...">{{ old('catatan_txt') }}</textarea>
                     </div>
 
-                    <div class="fk-field-group" style="width: 240px; margin-top: 0.75rem;">
-                        <label class="fk-label" for="total_potongan">Potongan / Retur Tambahan (Rp)</label>
-                        <input type="number" step="any" min="0" id="total_potongan" name="total_potongan" 
-                               class="fk-input" value="{{ old('total_potongan', 0) }}" style="text-align: right; font-family: monospace;">
+                    <div class="fk-field-group" style="max-width: 340px; margin-top: 0.75rem;">
+                        <label class="fk-label" for="total_potongan">Potongan / Retur Tambahan</label>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="display: flex; align-items: center; gap: 4px; width: 105px;">
+                                <input type="number" step="0.01" min="0" max="100" id="total_potongan_persen"
+                                       class="fk-input" value="0" style="text-align: right; font-family: monospace;"
+                                       title="Persentase potongan / retur terhadap total faktur">
+                                <span style="font-size: 0.8rem; font-weight: 700; color: #64748b;">%</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 4px; flex: 1;">
+                                <span style="font-size: 0.8rem; font-weight: 700; color: #64748b;">Rp</span>
+                                <input type="number" step="any" min="0" id="total_potongan" name="total_potongan" 
+                                       class="fk-input" value="{{ old('total_potongan', 0) }}" style="text-align: right; font-family: monospace;">
+                            </div>
+                        </div>
                     </div>
                 </div>
 

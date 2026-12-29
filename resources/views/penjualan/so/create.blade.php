@@ -125,7 +125,7 @@
                                     data-top="{{ $cust->top_txt }}"
                                     data-default-ppn="{{ $cust->default_ppn }}"
                                     {{ old('customer_id') == $cust->customer_id ? 'selected' : '' }}>
-                                {{ $cust->customer_nm }} ({{ $cust->customer_cd }})
+                                {{ $cust->customer_nm }}{{ $cust->wilayah ? ' - ' . $cust->wilayah : '' }} ({{ $cust->customer_cd }})
                             </option>
                         @endforeach
                     </select>
@@ -395,11 +395,17 @@
                     <span id="lblTotalDiskon" style="font-weight: 700; font-family: monospace; color: #d97706;">- Rp 0</span>
                 </div>
 
-                {{-- 4. Potongan Faktur Langsung (-) --}}
+                {{-- 4. Potongan Faktur / Retur (-) --}}
                 <div class="po-financial-row" style="align-items: center;">
-                    <span style="color: #64748b; font-weight: 600;">Potongan Faktur (-):</span>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <span style="font-size: 0.775rem; color: #64748b; font-weight: 700;">Rp</span>
+                    <span style="color: #64748b; font-weight: 600;">Potongan Faktur / Retur (-):</span>
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <div style="display: flex; align-items: center; gap: 2px;">
+                            <input type="number" step="0.01" min="0" max="100" id="headerPotonganPersenInput" value="0"
+                                class="form-control" style="width: 62px; height: 28px; padding: 2px 6px; font-size: 0.8rem; text-align: right; font-weight: 700; border: 1.5px solid #cbd5e1; border-radius: 5px;"
+                                title="Persentase potongan faktur / retur terhadap subtotal netto">
+                            <span style="font-size: 0.775rem; color: #64748b; font-weight: 700;">%</span>
+                        </div>
+                        <span style="font-size: 0.775rem; color: #64748b; font-weight: 700; margin-left: 2px;">Rp</span>
                         <input type="number" step="any" min="0" name="potongan_nominal" id="headerPotonganInput" value="{{ old('potongan_nominal', 0) }}"
                             class="form-control" style="width: 110px; height: 28px; padding: 2px 8px; font-size: 0.8rem; text-align: right; font-weight: 700; border: 1.5px solid #cbd5e1; border-radius: 5px;">
                     </div>

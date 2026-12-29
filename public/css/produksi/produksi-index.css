@@ -2993,6 +2993,46 @@
     box-sizing: border-box;
 }
 
+.po-date-range-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    height: 38px;
+    padding: 0 0.5rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.po-date-range-group:focus-within {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.po-date-range-group .po-date-input {
+    height: 100%;
+    width: 112px;
+    min-width: 0;
+    padding: 0 0.1rem;
+    font-size: 0.78rem;
+    color: #0f172a;
+    background: transparent;
+    border: none;
+    outline: none;
+    cursor: pointer;
+}
+
+.po-date-range-group .po-date-sep {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748b;
+    flex-shrink: 0;
+    padding: 0 0.15rem;
+    user-select: none;
+}
+
 .po-select-control:focus,
 .po-date-control:focus {
     border-color: #0f172a;

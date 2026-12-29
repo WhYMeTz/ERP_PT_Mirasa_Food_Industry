@@ -170,7 +170,7 @@
 
             <div style="display: flex; gap: 0.35rem;">
                 <button type="submit" class="btn btn-primary" style="height: 38px; padding: 0 0.85rem; font-size: 0.8125rem; font-weight: 700;">Filter</button>
-                <a href="{{ route('produksi.packaging.catatan-operator') }}" class="btn btn-secondary" style="height: 38px; padding: 0 0.75rem; font-size: 0.8125rem; display: inline-flex; align-items: center;" title="Reset Filter">Reset</a>
+                <x-btn-reset :href="route('produksi.packaging.catatan-operator')" title="Reset Filter" auto-hide />
             </div>
         </form>
     </div>

@@ -28,7 +28,7 @@
             <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kode atau nama jenis supplier..." class="form-control" style="padding: 0.5rem 0.75rem;">
             <button type="submit" class="btn btn-secondary">Cari</button>
             @if(!empty($search))
-                <a href="{{ route('master.jenis_supplier.index') }}" class="btn btn-secondary" title="Reset Pencarian">&times;</a>
+                <x-btn-reset :href="route('master.jenis_supplier.index')" title="Reset Pencarian" />
             @endif
         </form>
         <span style="color: #64748b; font-size: 0.875rem;">Total Data: <strong>{{ $jenisSupplierList->total() }}</strong></span>

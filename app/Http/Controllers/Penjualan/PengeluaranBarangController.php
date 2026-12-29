@@ -70,7 +70,7 @@ class PengeluaranBarangController extends Controller
             ?? \App\Models\MasterData\MstGudang::active()->orderBy('gudang_id')->get();
         $defaultGudangId = $request->filled('gudang_id')
             ? (int) $request->input('gudang_id')
-            : \App\Models\MasterData\MstGudang::resolveDefaultGudangId($request->user(), $gudangList);
+            : null;
 
         $selectedSoId = $request->input('so_id') ? (int) $request->input('so_id') : null;
         $prefilledData = null;
@@ -282,7 +282,11 @@ class PengeluaranBarangController extends Controller
             'isPpn'        => $layout['is_ppn'],
         ]);
 
-        $pdf->setPaper($layout['paper'], $layout['orientation']);
+        if (is_array($layout['paper'])) {
+            $pdf->setPaper($layout['paper']);
+        } else {
+            $pdf->setPaper($layout['paper'], $layout['orientation']);
+        }
 
         $cleanSjNo = preg_replace('/[^A-Za-z0-9\-]/', '', $pengeluaran->pengeluaran_no);
         $fileName = $layout['prefix'] . $cleanSjNo . '.pdf';

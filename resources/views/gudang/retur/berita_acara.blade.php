@@ -1,105 +1,152 @@
-@extends('layouts.app')
+@extends(request('popup') || request('iframe') ? 'layouts.blank' : 'layouts.app')
 
-@section('title', 'Berita Acara Penolakan - Retur #' . $retur->retur_no)
-
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('css/gudang/retur/retur-berita-acara.css') }}?v={{ file_exists(public_path('css/gudang/retur/retur-berita-acara.css')) ? filemtime(public_path('css/gudang/retur/retur-berita-acara.css')) : time() }}">
-@endpush
-
-@section('content')
 @php
+    $isPopup = request('popup') || request('iframe');
+
     \Carbon\Carbon::setLocale('id');
     $tgl = $retur->retur_tgl ? \Carbon\Carbon::parse($retur->retur_tgl) : now();
     $hari = $tgl->translatedFormat('l');
     $tglLengkap = $tgl->translatedFormat('d F Y');
 
-    $noUrut = str_pad($retur->retur_id, 2, '0', STR_PAD_LEFT);
-    $bulanStr = $tgl->format('m');
-    $tahunStr = $tgl->format('Y');
-    $nomorSurat = "{$noUrut}/MFI/{$bulanStr}/{$tahunStr}";
+    // Nomor Surat: turunan dari retur_no ({seq}/BA-RET/{ENT}/{mm}/{yy})
+    $returNo = trim((string) ($retur->retur_no ?? ''));
+    if ($returNo !== '' && str_contains($returNo, '/RET/')) {
+        $nomorSuratDefault = str_replace('/RET/', '/BA-RET/', $returNo);
+    } else {
+        $nomorSuratDefault = str_pad($retur->retur_id, 3, '0', STR_PAD_LEFT) . "/BA-RET/MFI/{$tgl->format('m')}/{$tgl->format('y')}";
+    }
 
     $details = $retur->details ?? collect();
-    $isSingkong = false;
-    foreach ($details as $dtlItem) {
-        $nmBarang = (string) ($dtlItem->barang?->barang_nm ?? '');
-        if ($nmBarang !== '' && stripos($nmBarang, 'SINGKONG') !== false) {
-            $isSingkong = true;
-            break;
-        }
-    }
+    $detailFirst = $details->first();
+    $qc = $retur->terima?->qcInbound;
 
-    if ($isSingkong) {
-        $formSubTitle = 'Bahan Baku Singkong';
-        $judulObjek = 'BAHAN BAKU SINGKONG';
-        $kalimatObjek = 'bahan baku singkong';
-        $labelAsal = 'Asal singkong';
+    // Deteksi Komoditas & Nama Barang (disamakan dengan standar QC Web)
+    $kat = strtoupper(trim((string) (
+        $qc?->kategori_barang
+        ?? $detailFirst?->barang?->kategori
+        ?? $detailFirst?->barang?->jenisBarang?->jenis_barang_nm
+        ?? $detailFirst?->barang?->jenis_cd
+        ?? ''
+    )));
+    $barangNm = strtoupper((string) ($detailFirst?->barang?->barang_nm ?? ''));
+    $jenisNm = strtoupper((string) ($detailFirst?->barang?->jenisBarang?->jenis_barang_nm ?? ''));
+
+    if ($kat === 'SINGKONG' || str_contains($barangNm, 'SINGKONG')) {
+        $isSingkong = true;
+        $commodityTitle = 'Bahan Baku Singkong';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/041/VIII/2021';
+        $asalLabel = 'Asal singkong';
+        $asalValue = $qc?->lokasi_panen ?: ($retur->supplier?->alamat ?: 'WONOSOBO');
+        $unitDefault = 'KG';
+        $qcRoleDefault = 'Tim Pengecekan Bahan Baku';
+    } elseif ($kat === 'MINYAK' || str_contains($barangNm, 'MINYAK')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Minyak Goreng';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/029/VIII/2021';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($qc?->negara_produsen ?: ($retur->supplier?->alamat ?: 'INDONESIA'));
+        $unitDefault = 'KG';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
+    } elseif ($kat === 'PLASTIK' || str_contains($barangNm, 'PLASTIK') || str_contains($jenisNm, 'PLASTIK')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Kemas Plastik';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/030/VIII/2021';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($qc?->negara_produsen ?: ($retur->supplier?->alamat ?: 'INDONESIA'));
+        $unitDefault = 'PCS';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
+    } elseif ($kat === 'KARTON' || str_contains($barangNm, 'KARTON') || str_contains($barangNm, 'BOX') || str_contains($jenisNm, 'KARTON')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Kemas Karton Box';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/031/VIII/2021';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($qc?->negara_produsen ?: ($retur->supplier?->alamat ?: 'INDONESIA'));
+        $satRaw = strtoupper((string) ($detailFirst?->barang?->satuanDasar?->satuan_cd ?? $detailFirst?->satuan_cd ?? ''));
+        $unitDefault = ($satRaw === 'BOX') ? 'BOX' : 'PCS';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
+    } elseif ($kat === 'MSG' || str_contains($barangNm, 'MSG') || str_contains($barangNm, 'MONONATRIUM')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Penolong MSG';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/032/VIII/2021';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($qc?->negara_produsen ?: ($retur->supplier?->alamat ?: 'INDONESIA'));
+        $unitDefault = 'KG';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
+    } elseif ($kat === 'GARAM' || str_contains($barangNm, 'GARAM')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Penolong Garam';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/033/VIII/2021';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($qc?->negara_produsen ?: ($retur->supplier?->alamat ?: 'INDONESIA'));
+        $unitDefault = 'KG';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
+    } elseif ($kat === 'PERENYAH' || str_contains($barangNm, 'PERENYAH') || str_contains($barangNm, 'CITRUN')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Penolong Perenyah';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/063/IX/2023';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($qc?->negara_produsen ?: ($retur->supplier?->alamat ?: 'INDONESIA'));
+        $unitDefault = 'KG';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
+    } elseif (in_array($kat, ['BUMBU', 'BAHAN_PENOLONG']) || str_contains($barangNm, 'BUMBU') || str_contains($jenisNm, 'PENOLONG')) {
+        $isSingkong = false;
+        $commodityTitle = 'Bahan Penolong Bumbu / Perisa';
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/063/IX/2023';
+        $asalLabel = 'Pabrik Produsen';
+        $asalValue = $qc?->nama_produsen ?: ($retur->supplier?->supplier_nm ?: 'INDONESIA');
+        $unitDefault = 'KG';
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
     } else {
-        $firstDetail = $details->first();
-        $rawKategori = trim((string) (
-            $firstDetail?->barang?->kategori
-            ?? $firstDetail?->barang?->jenisBarang?->jenis_barang_nm
-            ?? $firstDetail?->barang?->jenis_cd
-            ?? ''
-        ));
-
-        $kategoriMap = [
-            'BAHAN_BAKU'     => 'Bahan Baku',
-            'BAHAN_PENOLONG' => 'Bahan Penolong',
-            'KEMASAN'        => 'Kemasan',
-        ];
-        $upperKat = strtoupper(str_replace(' ', '_', $rawKategori));
-        $mappedKategori = $kategoriMap[$upperKat] ?? ($rawKategori !== '' ? ucwords(strtolower(str_replace('_', ' ', $rawKategori))) : '');
-
-        if ($details->count() === 1 && !empty($firstDetail?->barang?->barang_nm)) {
-            $objekNama = trim((string) $firstDetail->barang->barang_nm);
-        } elseif ($mappedKategori !== '') {
-            $objekNama = $mappedKategori;
-        } else {
-            $objekNama = 'Barang';
-        }
-
-        $formSubTitle = ucwords(strtolower($objekNama));
-        $judulObjek = strtoupper($objekNama);
-        $kalimatObjek = strtolower($objekNama);
-        $labelAsal = 'Asal barang';
+        $isSingkong = false;
+        $fallbackTitle = $detailFirst?->barang?->barang_nm
+            ? ucwords(strtolower(trim((string) $detailFirst->barang->barang_nm)))
+            : 'Barang';
+        $commodityTitle = $fallbackTitle;
+        $docNoHaccp = 'MFI/HACCP-04/FRM-03/041/VIII/2021';
+        $asalLabel = 'Asal barang';
+        $asalValue = $qc?->lokasi_panen ?: ($retur->supplier?->alamat ?: ($retur->gudang?->gudang_nm ?: '-'));
+        $unitDefault = strtoupper((string) ($detailFirst?->barang?->satuanDasar?->satuan_cd ?? $detailFirst?->satuan_cd ?? 'KG'));
+        $qcRoleDefault = 'Tim Pengecekan Bahan';
     }
 
-    $jumlahParts = [];
+    // Hitung Kuantitas Penolakan / Retur
     if ($details->count() === 1) {
         $dtlSingle = $details->first();
         $qtyVal = (float) ($dtlSingle->retur_qty ?? 0);
         $qtyFormatted = number_format($qtyVal, fmod($qtyVal, 1.0) !== 0.0 ? 2 : 0, ',', '.');
-        $satuanLabel = $dtlSingle->satuan_cd
-            ?? $dtlSingle->barang?->satuanDasar?->satuan_nm
-            ?? $dtlSingle->barang?->satuan_cd
-            ?? 'Unit';
-        $namaItem = trim((string) ($dtlSingle->barang?->barang_nm ?? ''));
-        $jumlahText = $qtyFormatted . ' ' . $satuanLabel . ($namaItem !== '' ? ' (' . $namaItem . ')' : '');
+        $satuanCode = strtoupper((string) (
+            $dtlSingle->barang?->satuanDasar?->satuan_cd
+            ?? $dtlSingle->satuan_cd
+            ?? $unitDefault
+        ));
+        $jumlahText = $qtyFormatted . ' ' . $satuanCode;
     } else {
+        $jumlahParts = [];
         foreach ($details as $dtlItem) {
             $qtyVal = (float) ($dtlItem->retur_qty ?? 0);
             if ($qtyVal <= 0) {
                 continue;
             }
             $qtyFormatted = number_format($qtyVal, fmod($qtyVal, 1.0) !== 0.0 ? 2 : 0, ',', '.');
-            $satuanLabel = $dtlItem->satuan_cd
-                ?? $dtlItem->barang?->satuanDasar?->satuan_nm
-                ?? $dtlItem->barang?->satuan_cd
-                ?? 'Unit';
+            $satuanCode = strtoupper((string) (
+                $dtlItem->barang?->satuanDasar?->satuan_cd
+                ?? $dtlItem->satuan_cd
+                ?? $unitDefault
+            ));
             $namaItem = trim((string) ($dtlItem->barang?->barang_nm ?? 'Item'));
-            $jumlahParts[] = $namaItem . ': ' . $qtyFormatted . ' ' . $satuanLabel;
+            $jumlahParts[] = $namaItem . ': ' . $qtyFormatted . ' ' . $satuanCode;
         }
         $jumlahText = !empty($jumlahParts) ? implode(', ', $jumlahParts) : '-';
     }
 
-    $asalLokasi = $retur->terima?->qcInbound?->lokasi_panen
-        ?: ($retur->supplier?->alamat ?: ($retur->gudang?->gudang_nm ?: '-'));
+    // Nama Barang Tampilan
+    $namaBarangDisplay = $details->pluck('barang.barang_nm')->filter()->unique()->implode(', ') ?: $commodityTitle;
 
-    $noPlat = $retur->terima?->qcInbound?->plat_nomor_truk
+    // Plat Nomor Truk / Referensi Surat Jalan
+    $noPlat = $qc?->plat_nomor_truk
         ?: ($retur->terima?->suratjalan_no ?: ($retur->suratjalan_supplier_no ?: '-'));
 
-    $supplierNama = $retur->supplier?->supplier_nm ?? '-';
-
+    // Alasan Penolakan / Retur
     $rawAlasanHeader = trim((string) ($retur->alasan_txt ?? ''));
     if ($rawAlasanHeader !== '') {
         $rawAlasanHeader = trim((string) preg_replace('/\s*\[VOID[^\]]*\].*$/is', '', $rawAlasanHeader));
@@ -109,152 +156,241 @@
         ? $rawAlasanHeader
         : trim((string) $details->pluck('alasan_reject')->filter()->unique()->implode(', '));
     if ($alasanReject === '') {
-        $alasanReject = 'Kualitas atau kondisi barang tidak sesuai standar mutu yang ditetapkan';
+        $alasanReject = 'KUALITAS FISIK / KEMASAN TIDAK MEMENUHI STANDAR KEBETERIMAAN PT MIRASA';
     }
 
-    $upperAlasan = strtoupper($alasanReject);
-    $nonSamplingKeywords = [
-        'SALAH KIRIM',
-        'KEMASAN',
-        'BOCOR',
-        'SOBEK',
-        'PENYOK',
-        'EXPIRED',
-        'KADALUWARSA',
-        'LABEL',
-        'CETAKAN',
-        'TIDAK SESUAI PESANAN',
-        'KURANG',
-    ];
-    $isNonSampling = false;
-    foreach ($nonSamplingKeywords as $kw) {
-        if (str_contains($upperAlasan, $kw)) {
-            $isNonSampling = true;
-            break;
-        }
-    }
+    $petugasQcNama = $qc?->petugas_qc_nama ?: 'Siti Astiyanti';
 @endphp
 
-<div class="ba-wrapper">
-    <div class="no-print ba-toolbar">
-        <div class="ba-toolbar-left">
-            <a href="{{ route('gudang.retur.show', $retur->retur_id) }}" class="ba-btn-back">
-                &larr; Kembali ke Surat Jalan Retur
-            </a>
-            <span class="ba-toolbar-divider">|</span>
-            <span class="ba-toolbar-title">Berita Acara Penolakan {{ $formSubTitle }}</span>
-        </div>
-        <div>
-            <button type="button" onclick="window.print()" class="ba-btn-print">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                <span>Cetak Berita Acara (A4)</span>
-            </button>
-        </div>
-    </div>
+@section('title', 'Berita Acara Penolakan: ' . $commodityTitle . ' - PT Mirasa')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/gudang/qc/web/qc-berita-acara.css') }}?v={{ filemtime(public_path('css/gudang/qc/web/qc-berita-acara.css')) }}">
+@endpush
+
+@section('content')
+<div class="ba-container">
+    @if (!$isPopup)
+        {{-- TOOLBAR ATAS (Hanya Muncul Jika Halaman Dibuka Mandiri Tanpa Modal) --}}
+        <div class="ba-toolbar no-print">
+            <div class="ba-toolbar-left">
+                <a href="{{ route('gudang.retur.show', $retur->retur_id) }}" class="ba-btn ba-btn-secondary">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                    <span>Kembali</span>
+                </a>
+                <span class="ba-toolbar-title">
+                    Berita Acara Penolakan: {{ $commodityTitle }}
+                </span>
+            </div>
+            <div class="ba-toolbar-right">
+                <button type="button" id="btnToggleBaEdit" class="ba-btn ba-btn-secondary">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Mode Edit Dokumen</span>
+                </button>
+                <button type="button" onclick="resetBaDefaults()" class="ba-btn ba-btn-outline" title="Kembalikan data ke standar sistem">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Reset</span>
+                </button>
+                <button type="button" onclick="window.print()" class="ba-btn ba-btn-danger">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <span>Cetak (A4)</span>
+                </button>
+            </div>
+        </div>
+
+        {{-- BANNER PETUNJUK KETIKA MODE EDIT AKTIF --}}
+        <div id="baEditBanner" class="ba-edit-banner no-print">
+            <div>
+                <strong>Mode Edit Aktif:</strong> Anda dapat mengklik teks bergaris bawah kuning di bawah untuk mengubah nomor surat, alasan penolakan, maupun nama penandatangan. Perubahan tersimpan otomatis.
+            </div>
+        </div>
+    @endif
+
+    {{-- LEMBAR RESMI BERITA ACARA (SAMA PERSIS DENGAN STANDAR DOKUMEN QC WEB MIRASA) --}}
     <div class="ba-sheet">
         @if ($retur->status_cd === 'CANCELLED')
-            <div class="ba-void-watermark" aria-hidden="true">DIBATALKAN / VOID</div>
+            <div style="position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 3.5rem; font-weight: 900; color: rgba(220, 38, 38, 0.14); border: 4px solid rgba(220, 38, 38, 0.18); padding: 0.4rem 1.5rem; pointer-events: none; z-index: 10; text-transform: uppercase; letter-spacing: 0.1em;">
+                DIBATALKAN / VOID
+            </div>
         @endif
 
+        {{-- 1. KOP SURAT BERITA ACARA --}}
         <table class="ba-kop-table">
             <tr>
-                <td rowspan="5" class="ba-kop-logo-cell">
-                    <img src="{{ asset('images/logo.png') }}" alt="Logo PT Mirasa" class="ba-kop-logo">
-                    <div class="ba-kop-tagline">ENAK-GURIH-LEZAT</div>
+                {{-- LOGO CAP PAYUNG (ROWSPAN 2) --}}
+                <td rowspan="2" class="ba-kop-logo-td">
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo Cap Payung" class="ba-kop-logo-img">
+                    <div class="ba-kop-slogan">ENAK-GURIH-LEZAT</div>
                 </td>
-                <td colspan="2" class="ba-kop-company-cell">
-                    PT. MIRASA FOOD INDUSTRY
+
+                {{-- PT. MIRASA FOOD INDUSTRY (COLSPAN 2 DI ATAS) --}}
+                <td colspan="2" class="ba-kop-company-td">
+                    <div class="ba-company-name">PT. MIRASA FOOD INDUSTRY</div>
                 </td>
             </tr>
             <tr>
-                <td rowspan="4" class="ba-kop-form-cell">
-                    Form Berita Acara Penolakan<br>
-                    {{ $formSubTitle }}
+                {{-- FORM BERITA ACARA PENOLAKAN --}}
+                <td class="ba-kop-form-td">
+                    <div class="ba-form-name">
+                        Form Berita Acara Penolakan<br>
+                        <span>{{ $commodityTitle }}</span>
+                    </div>
                 </td>
-                <td class="ba-kop-doc-row">No. Dokumen : MFI/HACCP-04/FRM-03/041/VIII/2021</td>
-            </tr>
-            <tr>
-                <td class="ba-kop-doc-row">Revisi : 0</td>
-            </tr>
-            <tr>
-                <td class="ba-kop-doc-row">Tanggal Terbit : 19-08-2021</td>
-            </tr>
-            <tr>
-                <td class="ba-kop-doc-row">Halaman : 1 / 1</td>
+
+                {{-- KOTAK DOKUMEN HACCP (4 BARIS) --}}
+                <td class="ba-kop-docinfo-td">
+                    <table class="ba-docinfo-table">
+                        <tr>
+                            <td>
+                                No. Dokumen : <span class="ba-editable" data-field="doc_no">{{ $docNoHaccp }}</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                Revisi : <span class="ba-editable" data-field="revisi">0</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                Tanggal Terbit : <span class="ba-editable" data-field="tgl_terbit">19-08-2021</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                Halaman: <span class="ba-editable" data-field="halaman"></span>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
             </tr>
         </table>
 
-        <div class="ba-title-block">
-            <div class="ba-title-main">BERITA ACARA KUALITAS {{ $judulObjek }}</div>
-            <div class="ba-title-no">No. {{ $nomorSurat }}</div>
+        {{-- 2. JUDUL BERITA ACARA & NOMOR SURAT --}}
+        <div class="ba-title-box">
+            <div class="ba-title-text">
+                BERITA ACARA KUALITAS {{ strtoupper($commodityTitle) }}
+            </div>
+            <div class="ba-subtitle-no">
+                No. <span class="ba-editable" data-field="no_surat">{{ $nomorSuratDefault }}</span>
+            </div>
         </div>
 
-        <p class="ba-paragraph">
-            Pada hari {{ $hari }}, {{ $tglLengkap }} telah dilakukan pengecekan {{ $kalimatObjek }} dengan rincian sebagai berikut:
+        {{-- 3. PARAGRAF PEMBUKA --}}
+        <p class="ba-p-opening">
+            Pada hari <strong>{{ $hari }}</strong>, <strong>{{ $tglLengkap }}</strong> telah dilakukan pengecekan {{ strtolower($commodityTitle) }} dengan rincian sebagai berikut:
         </p>
 
-        <table class="ba-detail-table">
+        {{-- 4. TABEL RINCIAN LOGISTIK / BARANG --}}
+        <table class="ba-details-table">
             <tr>
-                <td class="ba-detail-label">Nama supplier</td>
-                <td class="ba-detail-colon">:</td>
-                <td class="ba-detail-value">{{ strtoupper($supplierNama) }}</td>
+                <td class="ba-details-label">Nama supplier</td>
+                <td class="ba-details-colon">:</td>
+                <td class="ba-details-val">
+                    <span class="ba-editable" data-field="supplier_nm">{{ strtoupper($retur->supplier?->supplier_nm ?? '-') }}</span>
+                </td>
             </tr>
             <tr>
-                <td class="ba-detail-label">{{ $labelAsal }}</td>
-                <td class="ba-detail-colon">:</td>
-                <td class="ba-detail-value">{{ strtoupper($asalLokasi) }}</td>
+                <td class="ba-details-label">{{ $asalLabel }}</td>
+                <td class="ba-details-colon">:</td>
+                <td class="ba-details-val">
+                    <span class="ba-editable" data-field="asal_value">{{ strtoupper($asalValue) }}</span>
+                </td>
+            </tr>
+            @if (!$isSingkong)
+                <tr>
+                    <td class="ba-details-label">Nama Barang / Jenis</td>
+                    <td class="ba-details-colon">:</td>
+                    <td class="ba-details-val">
+                        <span class="ba-editable" data-field="barang_nm">{{ strtoupper($namaBarangDisplay) }}</span>
+                    </td>
+                </tr>
+            @endif
+            <tr>
+                <td class="ba-details-label">Jumlah</td>
+                <td class="ba-details-colon">:</td>
+                <td class="ba-details-val">
+                    <span class="ba-editable" data-field="jumlah_reject">{{ $jumlahText }}</span>
+                </td>
             </tr>
             <tr>
-                <td class="ba-detail-label">Jumlah</td>
-                <td class="ba-detail-colon">:</td>
-                <td class="ba-detail-value">{{ $jumlahText }}</td>
-            </tr>
-            <tr>
-                <td class="ba-detail-label">No Plat</td>
-                <td class="ba-detail-colon">:</td>
-                <td class="ba-detail-value">{{ strtoupper($noPlat) }}</td>
+                <td class="ba-details-label">No Plat</td>
+                <td class="ba-details-colon">:</td>
+                <td class="ba-details-val">
+                    <span class="ba-editable" data-field="plat_truk">{{ strtoupper($noPlat) }}</span>
+                </td>
             </tr>
         </table>
 
-        <p class="ba-paragraph ba-paragraph-reason">
-            @if ($isNonSampling)
-                Menerangkan bahwa pada {{ $tglLengkap }} {{ $kalimatObjek }} dari supplier di atas, setelah dilakukan pemeriksaan penerimaan ternyata tidak sesuai dengan ketentuan pengiriman / penerimaan &rarr; <span class="ba-reject-reason">{{ strtoupper($alasanReject) }}</span>. Demikian berita acara penolakan {{ $kalimatObjek }} PT. Mirasa Food Industry, keterangan tersebut dibuat apa adanya.
-            @else
-                Menerangkan bahwa pada {{ $tglLengkap }} {{ $kalimatObjek }} dari supplier di atas, setelah dilakukan sampling ternyata memiliki kualitas yang tidak sesuai dengan standar yang telah ditetapkan &rarr; <span class="ba-reject-reason">{{ strtoupper($alasanReject) }}</span>. Demikian berita acara kualitas {{ $kalimatObjek }} PT. Mirasa Food Industry, keterangan tersebut dibuat apa adanya.
-            @endif
+        {{-- 5. PARAGRAF KETERANGAN ALASAN CACAT MUTU --}}
+        <p class="ba-p-reason">
+            Menerangkan bahwa pada {{ $tglLengkap }} {{ strtolower($commodityTitle) }} dari supplier di atas, setelah dilakukan sampling ternyata memiliki kualitas yang tidak sesuai dengan standar yang telah ditetapkan &rarr; <strong style="font-style: italic;"><span class="ba-editable" data-field="alasan_cacat">{{ strtoupper($alasanReject) }}</span>.</strong> Demikian berita acara kualitas {{ strtolower($commodityTitle) }} <strong>PT. Mirasa Food Industry</strong>, keterangan tersebut dibuat apa adanya.
         </p>
 
-        <p class="ba-thanks">
+        <p class="ba-p-thanks">
             Terimakasih.
         </p>
 
-        <div class="ba-date-row">
-            Magelang, {{ $tglLengkap }}
+        {{-- 6. TANGGAL SURAT (TENGAH) --}}
+        <div class="ba-date-center">
+            <span class="ba-editable" data-field="tgl_surat">Magelang, {{ $tglLengkap }}</span>
         </div>
 
-        <div class="ba-sign-grid">
-            <div class="ba-sign-col">
-                <div class="ba-sign-title">Tim Pengecekan Bahan Baku</div>
-                <div class="ba-sign-space"></div>
-                <div class="ba-sign-name"><u>Siti Astiyanti</u></div>
+        {{-- 7. TANDA TANGAN (4 PIHAK RESMI) --}}
+        <div class="ba-signatures-grid">
+            {{-- TIM PENGECEKAN QC --}}
+            <div class="ba-sig-col">
+                <div class="ba-sig-role">
+                    <span class="ba-editable" data-field="role_qc">{{ $qcRoleDefault }}</span>
+                </div>
+                <div class="ba-sig-space"></div>
+                <div class="ba-sig-name">
+                    <span class="ba-editable" data-field="nama_qc">{{ $petugasQcNama }}</span>
+                </div>
             </div>
-            <div class="ba-sign-col">
-                <div class="ba-sign-title">Direktur</div>
-                <div class="ba-sign-space"></div>
-                <div class="ba-sign-name"><u>Habieb Soleh Y.</u></div>
+
+            {{-- DIREKTUR --}}
+            <div class="ba-sig-col">
+                <div class="ba-sig-role">
+                    <span class="ba-editable" data-field="role_direktur">Direktur</span>
+                </div>
+                <div class="ba-sig-space"></div>
+                <div class="ba-sig-name">
+                    <span class="ba-editable" data-field="nama_direktur">Habieb Soleh Y.</span>
+                </div>
             </div>
-            <div class="ba-sign-col">
-                <div class="ba-sign-title">Kepala Produksi</div>
-                <div class="ba-sign-space"></div>
-                <div class="ba-sign-name"><u>Raden Rahmat</u></div>
+
+            {{-- KEPALA PRODUKSI --}}
+            <div class="ba-sig-col">
+                <div class="ba-sig-role">
+                    <span class="ba-editable" data-field="role_produksi">Kepala Produksi</span>
+                </div>
+                <div class="ba-sig-space"></div>
+                <div class="ba-sig-name">
+                    <span class="ba-editable" data-field="nama_produksi">Raden Rahmat</span>
+                </div>
             </div>
-            <div class="ba-sign-col">
-                <div class="ba-sign-title">Kabag Pembelian</div>
-                <div class="ba-sign-space"></div>
-                <div class="ba-sign-name"><u>Mei Nur Rahmawati</u></div>
+
+            {{-- KABAG PEMBELIAN --}}
+            <div class="ba-sig-col">
+                <div class="ba-sig-role">
+                    <span class="ba-editable" data-field="role_pembelian">Kabag Pembelian</span>
+                </div>
+                <div class="ba-sig-space"></div>
+                <div class="ba-sig-name">
+                    <span class="ba-editable" data-field="nama_pembelian">Mei Nur Rahmawati</span>
+                </div>
             </div>
         </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    window.baReturConfig = {
+        returId: '{{ $retur->retur_id }}',
+        isPopup: {{ $isPopup ? 'true' : 'false' }}
+    };
+</script>
+<script src="{{ asset('js/gudang/retur/retur-berita-acara.js') }}?v={{ filemtime(public_path('js/gudang/retur/retur-berita-acara.js')) }}"></script>
+@endpush

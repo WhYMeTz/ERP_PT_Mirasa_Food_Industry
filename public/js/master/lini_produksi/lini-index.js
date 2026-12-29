@@ -237,3 +237,23 @@ document.addEventListener('keydown', function (e) {
         document.body.style.overflow = '';
     }
 });
+
+// Smart Live Search (tanpa tombol Cari — auto-submit dengan debounce)
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('liniSmartSearchInput');
+    const filterForm = document.getElementById('liniFilterForm');
+    if (searchInput && filterForm) {
+        let timer = null;
+        searchInput.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                filterForm.submit();
+            }, 400);
+        });
+        if (searchInput.value.trim() !== '') {
+            const len = searchInput.value.length;
+            searchInput.focus();
+            searchInput.setSelectionRange(len, len);
+        }
+    }
+});

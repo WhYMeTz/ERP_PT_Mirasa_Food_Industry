@@ -56,7 +56,7 @@
             </select>
             <button type="submit" class="btn btn-secondary">Filter</button>
             @if(!empty($search) || !empty($role))
-                <a href="{{ route('admin.users.index') }}" class="btn btn-secondary" title="Reset Filter">&times;</a>
+                <x-btn-reset :href="route('admin.users.index')" title="Reset Filter" />
             @endif
         </form>
         <span style="color: #64748b; font-size: 0.875rem;">Total Akun: <strong>{{ $userList->total() }}</strong></span>

@@ -257,10 +257,12 @@ class HutangController extends Controller
             'pph_jenis'                => 'nullable|string|max:50',
             'pph_persen'               => 'nullable|numeric|min:0|max:100',
             'total_pph'                => 'nullable|numeric|min:0',
+            'is_harga_termasuk_pajak'  => 'nullable|in:0,1,true,false',
             'items'                    => 'required|array|min:1',
             'items.*.barang_id'        => 'nullable|exists:mst_barang,barang_id',
             'items.*.qty'              => 'required|numeric|min:0.0001',
             'items.*.harga_satuan'     => 'required|numeric|min:0',
+            'items.*.is_harga_termasuk_pajak' => 'nullable|in:0,1,true,false',
             'lampiran'                 => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ], [
             'supplier_id.required'           => 'Silakan pilih rekanan supplier.',
@@ -291,7 +293,12 @@ class HutangController extends Controller
     {
         $periode = $request->input('periode', date('Y-m'));
         $rawPabrik = strtoupper(trim((string) $request->input('pabrik', 'MFI')));
-        $pabrik = in_array($rawPabrik, ['MFI', 'BMB'], true) ? $rawPabrik : 'MFI';
+        $pabrikOptions = $this->getGasPabrikOptions();
+        $matchedOpt = $pabrikOptions->first(fn ($o) => $o['code'] === $rawPabrik)
+            ?? $pabrikOptions->first(fn ($o) => $o['entity_cd'] === $rawPabrik)
+            ?? $pabrikOptions->first();
+        $pabrik = $matchedOpt['code'] ?? 'MFI-PST';
+        $entityForNo = $matchedOpt['entity_cd'] ?? ($this->hutangService->normalizeLokasiPabrik($pabrik) ?? 'MFI');
         $gasSummary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
 
         // Cari supplier gas (misal PGN, Samator, Pertamina, atau semua supplier)
@@ -307,9 +314,49 @@ class HutangController extends Controller
             ->orderBy('pajak_nm')
             ->get();
 
-        $previewHutangNo = $this->hutangService->generateHutangNo($pabrik);
+        $previewHutangNo = $this->hutangService->generateHutangNo($entityForNo);
 
-        return view('keuangan.hutang.create-gas', compact('periode', 'pabrik', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
+        return view('keuangan.hutang.create-gas', compact('periode', 'pabrik', 'pabrikOptions', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
+    }
+
+    /**
+     * Ambil daftar seluruh perusahaan / entitas aktif dari Master Perusahaan (mst_gudang).
+     */
+    private function getGasPabrikOptions(): \Illuminate\Support\Collection
+    {
+        $rows = MstGudang::where('deleted_st', false)
+            ->where('active_st', true)
+            ->where(function ($q) {
+                $q->whereIn('tipe_gudang_cd', ['Pusat', 'Cabang', 'Anak Perusahaan'])
+                  ->orWhereNull('tipe_gudang_cd')
+                  ->orWhere('tipe_gudang_cd', '');
+            })
+            ->orderBy('gudang_id', 'asc')
+            ->get(['gudang_id', 'gudang_cd', 'gudang_nm', 'tipe_gudang_cd', 'entity_cd']);
+
+        $options = $rows->map(function ($g) {
+            $code = strtoupper(trim((string) $g->gudang_cd));
+            $name = trim((string) ($g->gudang_nm ?? $code));
+            $tipe = trim((string) ($g->tipe_gudang_cd ?: 'Pusat'));
+            $entity = strtoupper(trim((string) ($g->entity_cd ?? '')));
+            if ($entity === '') {
+                $entity = str_contains($code, 'BMB') ? 'BMB' : 'MFI';
+            }
+            return [
+                'code'      => $code,
+                'entity_cd' => $entity,
+                'label'     => "{$name} — {$tipe} ({$code})",
+            ];
+        })->values();
+
+        if ($options->isEmpty()) {
+            return collect([
+                ['code' => 'MFI-PST', 'entity_cd' => 'MFI', 'label' => 'PT Mirasa Food Industry — Pusat (MFI-PST)'],
+                ['code' => 'CV-BMB', 'entity_cd' => 'BMB', 'label' => 'CV Bahtera Mandiri Bersama — Anak Perusahaan (CV-BMB)'],
+            ]);
+        }
+
+        return $options;
     }
 
     /**
@@ -320,7 +367,7 @@ class HutangController extends Controller
         $request->validate([
             'supplier_id'             => 'required|exists:mst_supplier,supplier_id',
             'periode_bulan'           => 'required|string',
-            'lokasi_pabrik'           => 'required|in:MFI,BMB',
+            'lokasi_pabrik'           => 'required|string|max:50',
             'tgl_tagihan'             => 'required|date',
             'tgl_jatuh_tempo'         => 'required|date',
             'no_faktur_supplier'      => 'nullable|string|max:100',
@@ -502,8 +549,8 @@ class HutangController extends Controller
 
         if ($hutang->tipe_hutang === 'GAS_UTILITAS') {
             $periode = $hutang->periode_bulan ?: date('Y-m');
-            $pabrik = $this->hutangService->normalizeLokasiPabrik($hutang->lokasi_pabrik) ?? 'MFI';
-            $gasSummary = $this->hutangService->getGasUsageSummary($periode, $pabrik);
+            $rawPabrik = strtoupper(trim((string) ($hutang->lokasi_pabrik ?? 'MFI-PST')));
+            $gasSummary = $this->hutangService->getGasUsageSummary($periode, $rawPabrik);
 
             $suppliers = MstSupplier::with('jenisSupplier')
                 ->where('deleted_st', false)
@@ -511,9 +558,14 @@ class HutangController extends Controller
                 ->orderBy('supplier_nm')
                 ->get();
 
+            $pabrikOptions = $this->getGasPabrikOptions();
+            $matchedOpt = $pabrikOptions->first(fn ($o) => $o['code'] === $rawPabrik)
+                ?? $pabrikOptions->first(fn ($o) => $o['entity_cd'] === ($this->hutangService->normalizeLokasiPabrik($rawPabrik) ?? ''))
+                ?? $pabrikOptions->first();
+            $pabrik = $matchedOpt['code'] ?? $rawPabrik;
             $previewHutangNo = $hutang->hutang_no;
 
-            return view('keuangan.hutang.create-gas', compact('hutang', 'periode', 'pabrik', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
+            return view('keuangan.hutang.create-gas', compact('hutang', 'periode', 'pabrik', 'pabrikOptions', 'gasSummary', 'suppliers', 'pajakList', 'previewHutangNo'));
         }
 
         $unbilledSupplierSummary = $this->hutangService->getUnbilledSupplierSummary();
@@ -546,6 +598,18 @@ class HutangController extends Controller
             : 0.0;
 
         $previewHutangNo = $hutang->hutang_no;
+        $savedHeaderIncludePpn = (bool) ($hutang->is_harga_termasuk_pajak ?? false);
+        $savedInvoiceItems = $hutang->details->map(function ($dtl) {
+            return [
+                'terima_dtl_id'           => $dtl->terima_dtl_id ? (int) $dtl->terima_dtl_id : null,
+                'barang_id'               => $dtl->barang_id ? (int) $dtl->barang_id : null,
+                'is_harga_termasuk_pajak' => (bool) ($dtl->is_harga_termasuk_pajak ?? false),
+                'harga_satuan'            => (float) $dtl->harga_satuan,
+                'qty'                     => (float) $dtl->qty,
+                'ppn_nominal'             => (float) $dtl->ppn_nominal,
+                'dpp_nominal'             => (float) $dtl->dpp_nominal,
+            ];
+        })->values()->all();
 
         return view('keuangan.hutang.create', compact(
             'hutang',
@@ -558,7 +622,9 @@ class HutangController extends Controller
             'pajakList',
             'uncreditedReturs',
             'initialDpBalance',
-            'previewHutangNo'
+            'previewHutangNo',
+            'savedHeaderIncludePpn',
+            'savedInvoiceItems'
         ));
     }
 
@@ -575,7 +641,7 @@ class HutangController extends Controller
             $request->validate([
                 'supplier_id'             => 'required|exists:mst_supplier,supplier_id',
                 'periode_bulan'           => 'required|string',
-                'lokasi_pabrik'           => 'required|in:MFI,BMB',
+                'lokasi_pabrik'           => 'required|string|max:50',
                 'tgl_tagihan'             => 'required|date',
                 'tgl_jatuh_tempo'         => 'required|date|after_or_equal:tgl_tagihan',
                 'no_faktur_supplier'      => 'nullable|string|max:100',
@@ -620,10 +686,12 @@ class HutangController extends Controller
                 'pph_jenis'                => 'nullable|string|max:50',
                 'pph_persen'               => 'nullable|numeric|min:0|max:100',
                 'total_pph'                => 'nullable|numeric|min:0',
+                'is_harga_termasuk_pajak'  => 'nullable|in:0,1,true,false',
                 'items'                    => 'required|array|min:1',
                 'items.*.barang_id'        => 'nullable|exists:mst_barang,barang_id',
                 'items.*.qty'              => 'required|numeric|min:0.0001',
                 'items.*.harga_satuan'     => 'required|numeric|min:0',
+                'items.*.is_harga_termasuk_pajak' => 'nullable|in:0,1,true,false',
                 'lampiran'                 => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
                 'remove_lampiran'          => 'nullable|in:0,1,true,false',
             ], [

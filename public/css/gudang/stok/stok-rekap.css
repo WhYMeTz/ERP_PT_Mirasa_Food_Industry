@@ -3,6 +3,10 @@
  * Clean Enterprise Minimalist (Harmonized with PO Pembelian & Lacak Stok)
  * ========================================================================= */
 
+.is-hidden {
+    display: none !important;
+}
+
 .rekap-page-wrapper {
     width: 100%;
     max-width: 100%;
@@ -243,20 +247,26 @@
     background: #dc2626;
 }
 
-/* 3. Main Card (Tab Switcher + Filter Bar + Table) */
+/* 3. Main Card (Control Bar + Table) */
 .rekap-main-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 14px;
+    border-radius: 16px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     overflow: hidden;
 }
 
-/* Topbar: Tab Switcher + Quick Date Nav */
-.rekap-card-topbar {
-    padding: 0.85rem 1.25rem;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
+.rekap-control-bar {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    container-type: inline-size;
+    container-name: rekap-controls;
+}
+
+.rekap-tabs-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -264,21 +274,14 @@
     gap: 0.75rem;
 }
 
-.rekap-tab-group {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-}
-
 .po-status-pills {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    background: #f1f5f9;
+    background: #f8fafc;
     padding: 0.25rem;
     border-radius: 9999px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #f1f5f9;
     flex-wrap: wrap;
 }
 
@@ -286,7 +289,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.35rem 0.9rem;
+    padding: 0.38rem 0.9rem;
     border-radius: 9999px;
     font-size: 0.775rem;
     font-weight: 600;
@@ -322,6 +325,32 @@
     color: #ffffff;
 }
 
+.rekap-view-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+
+.rekap-live-loading {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.rekap-total-badge {
+    font-size: 0.8125rem;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.rekap-total-badge strong {
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
 .rekap-date-nav-group {
     display: flex;
     align-items: center;
@@ -343,97 +372,207 @@
     color: #64748b;
 }
 
-/* Filter Bar */
-.rekap-filter-bar {
-    background: #f8fafc;
-    padding: 0.9rem 1.25rem;
-    border-bottom: 1px solid #e2e8f0;
-}
-
+/* Single-row Filter Bar */
 .rekap-filter-form {
-    display: grid;
-    grid-template-columns: 0.95fr 1.25fr 1fr 0.95fr 1.35fr auto;
-    gap: 0.75rem;
-    align-items: end;
-}
-
-@media (max-width: 1200px) {
-    .rekap-filter-form {
-        grid-template-columns: repeat(3, 1fr);
-    }
-}
-
-@media (max-width: 720px) {
-    .rekap-filter-form {
-        grid-template-columns: 1fr;
-    }
-}
-
-.rekap-filter-field {
     display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-}
-
-.rekap-filter-label {
-    font-size: 0.6875rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748b;
-}
-
-.rekap-filter-control {
-    height: 36px;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: nowrap;
     width: 100%;
-    padding: 0.4rem 0.75rem;
-    font-size: 0.8125rem;
+    min-width: 0;
+}
+
+.rekap-search-wrapper {
+    position: relative;
+    flex: 1 1 180px;
+    min-width: 140px;
+}
+
+.rekap-search-icon {
+    position: absolute;
+    left: 0.7rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+}
+
+.rekap-search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0.35rem 0.65rem 0.35rem 2.05rem;
+    font-size: 0.7875rem;
     color: #0f172a;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
+    border: 1.5px solid #cbd5e1;
     border-radius: 8px;
     box-sizing: border-box;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.rekap-filter-control:focus {
+.rekap-search-input:focus {
     border-color: #0f172a;
-    box-shadow: 0 0 0 1px #0f172a;
     outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
 }
 
-.rekap-filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-}
-
-/* Table Section Header */
-.rekap-table-header {
-    padding: 0.8rem 1.25rem;
+.rekap-date-input {
+    height: 36px;
+    width: 138px;
+    flex: 0 0 auto;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.7875rem;
+    color: #0f172a;
     background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-    display: flex;
-    justify-content: space-between;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rekap-date-input:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.rekap-select-control {
+    height: 36px;
+    padding: 0.35rem 1.55rem 0.35rem 0.6rem;
+    font-size: 0.7875rem;
+    color: #0f172a;
+    background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E") no-repeat right 0.45rem center / 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rekap-select-control:focus {
+    border-color: #0f172a;
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
+}
+
+.rekap-select-gudang {
+    flex: 0 1 175px;
+    width: 175px;
+    min-width: 120px;
+}
+
+.rekap-select-jenis {
+    flex: 0 1 165px;
+    width: 165px;
+    min-width: 115px;
+}
+
+.rekap-select-status {
+    flex: 0 1 145px;
+    width: 145px;
+    min-width: 110px;
+}
+
+.btn-rekap-reset {
+    height: 36px;
+    padding: 0 0.75rem;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 0.7875rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    transition: all 0.15s ease;
+}
+
+.btn-rekap-reset:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.rekap-live-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
     flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.rekap-table-title {
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: #0f172a;
-    margin: 0;
-}
-
-.rekap-total-text {
-    color: #64748b;
+    padding: 0.65rem 1.25rem;
+    background: #fef2f2;
+    border-bottom: 1px solid #fecaca;
+    color: #991b1b;
     font-size: 0.8125rem;
+    font-weight: 600;
 }
 
-.rekap-total-text strong {
-    color: #0f172a;
+.btn-rekap-retry {
+    padding: 0.3rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #fca5a5;
+    background: #ffffff;
+    color: #991b1b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-rekap-retry:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+
+.rekap-table-region {
+    transition: opacity 0.14s ease;
+}
+
+.rekap-table-region.is-loading {
+    opacity: 0.6;
+}
+
+@container rekap-controls (max-width: 920px) {
+    .rekap-filter-form {
+        flex-wrap: wrap;
+    }
+    .rekap-search-wrapper {
+        flex: 1 1 220px;
+    }
+    .rekap-select-gudang,
+    .rekap-select-jenis,
+    .rekap-select-status {
+        flex: 1 1 140px;
+        width: auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .rekap-filter-form {
+        flex-wrap: wrap;
+    }
+    .rekap-date-input {
+        width: 100%;
+    }
+    .rekap-select-control {
+        flex: 1 1 140px;
+        width: auto;
+    }
 }
 
 /* 4. Data Table */

@@ -1,16 +1,32 @@
 @extends('layouts.app')
 
-@section('title', 'Catat Pemakaian Bahan - ERP PT Mirasa')
+@php
+    $isEdit = $isEdit ?? false;
+    $pakai = $pakai ?? null;
+    $existingItems = $existingItems ?? [];
+
+    $initTujuanVal = (string) old('tujuan_pemakaian', $isEdit ? ($pakai->tujuan_pemakaian ?? '') : 'PRODUKSI BERKO');
+    $initIsPack = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName(
+        $initTujuanVal,
+        old('tujuan_pemakaian') ? null : ($isEdit && $pakai?->lini_id ? (int) $pakai->lini_id : null)
+    );
+    $initPakaiNo = old('pakai_no', $isEdit ? $pakai->pakai_no : $autoNo);
+    $initPakaiTgl = old('pakai_tgl', $isEdit && $pakai?->pakai_tgl ? $pakai->pakai_tgl->format('Y-m-d') : date('Y-m-d'));
+    $initShiftCd = strtoupper((string) old('shift_cd', $isEdit ? ($pakai->shift_cd ?? 'A') : 'A'));
+    $initGudangId = old('gudang_id', $isEdit ? $pakai->gudang_id : $userGudangId);
+    $initGudangTujuanId = old('gudang_tujuan_id', $isEdit ? $pakai->gudang_tujuan_id : '');
+    $initLokasiPabrik = old('lokasi_pabrik', $isEdit ? ($pakai->lokasi_pabrik ?? 'MFI') : 'MFI');
+    $initTargetFgId = old('target_barang_jadi_id', $isEdit ? $pakai->target_barang_jadi_id : '');
+    $initCatatanTxt = old('catatan_txt', $isEdit ? ($pakai->catatan_txt ?? '') : '');
+@endphp
+
+@section('title', $isEdit ? 'Edit Pemakaian Bahan #' . $pakai->pakai_no . ' - ERP PT Mirasa' : 'Catat Pemakaian Bahan - ERP PT Mirasa')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/pemakaian/pemakaian-form.css') }}?v={{ filemtime(public_path('css/gudang/pemakaian/pemakaian-form.css')) }}">
 @endpush
 
 @section('content')
-@php
-    $initTujuanUpper = strtoupper((string) old('tujuan_pemakaian', 'PRODUKSI BERKO'));
-    $initIsPack = str_contains($initTujuanUpper, 'PACKAGING') || str_contains($initTujuanUpper, 'PENGEMASAN') || str_contains($initTujuanUpper, 'PACKING');
-@endphp
 <div class="pk-full-container">
     {{-- 1. BREADCRUMB --}}
     <nav class="pk-breadcrumb" aria-label="Breadcrumb">
@@ -18,26 +34,51 @@
         <span class="breadcrumb-separator">/</span>
         <a href="{{ route('gudang.pemakaian.index') }}">Pemakaian Bahan</a>
         <span class="breadcrumb-separator">/</span>
-        <span class="breadcrumb-current">Catat Pemakaian (BPPB)</span>
+        <span class="breadcrumb-current">{{ $isEdit ? 'Edit Pemakaian Bahan' : 'Catat Pemakaian (BPPB)' }}</span>
     </nav>
 
     {{-- 2. HEADER BAR --}}
     <div class="pk-header-bar">
         <div class="pk-header-info">
+            @if($isEdit)
+                @php
+                    $revisiCount = $pakai->revisiLogs ? $pakai->revisiLogs->count() : 0;
+                    $versionNo = (int) ($pakai->version_no ?? 1);
+                    $isOriginalVersion = $versionNo <= 1 && $revisiCount === 0;
+                    $lastUpdatedAt = $pakai->updated_dt ?? $pakai->updated_at;
+                @endphp
+            @endif
             <div class="pk-header-title">
-                <a href="{{ route('gudang.pemakaian.index') }}"
+                <a href="{{ $isEdit ? route('gudang.pemakaian.show', $pakai->pakai_id) : route('gudang.pemakaian.index') }}"
                    class="pk-back-link"
-                   aria-label="Kembali ke daftar pemakaian bahan">
+                   aria-label="{{ $isEdit ? 'Kembali ke detail dokumen pemakaian' : 'Kembali ke daftar pemakaian bahan' }}">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                     </svg>
                 </a>
-                <h1>Form Pemakaian Bahan (BPPB)</h1>
-                <span class="pk-pill-badge pk-pill-code">{{ $autoNo }}</span>
-                <span id="pemakaianStatusBadge" class="pk-pill-badge" title="Stok fisik gudang langsung dipotong saat disimpan">
-                    {{ $initIsPack ? 'PROSES PACKAGING' : 'PROSES PRODUKSI' }}
-                </span>
+                <h1>{{ $isEdit ? 'Edit Pemakaian Bahan (BPPB)' : 'Form Pemakaian Bahan (BPPB)' }}</h1>
+                <span class="pk-pill-badge pk-pill-code">{{ $initPakaiNo }}</span>
+                @if($isEdit)
+                    <span id="pemakaianStatusBadge" class="pk-pill-badge" style="background: #fffbeb; color: #b45309; border-color: #fde68a;" title="Stok fisik gudang langsung dipotong">
+                        {{ $pakai->status_badge['label'] }}
+                    </span>
+                    <span class="pk-pill-badge {{ $isOriginalVersion ? 'pk-pill-version' : 'pk-pill-version-revised' }}">
+                        {{ $isOriginalVersion ? 'Versi Orisinal' : 'Revisi ' . max(1, $versionNo - 1) . 'x' }}
+                    </span>
+                @else
+                    <span id="pemakaianStatusBadge" class="pk-pill-badge" title="Stok fisik gudang langsung dipotong saat disimpan">
+                        {{ $initIsPack ? 'PROSES PACKAGING' : 'PROSES PRODUKSI' }}
+                    </span>
+                @endif
             </div>
+            @if($isEdit && (!empty($pakai->updated_by) || !empty($lastUpdatedAt)))
+                <div class="pk-header-audit-meta">
+                    Terakhir diubah oleh <strong>{{ $pakai->updater_name ?? $pakai->updated_by ?? '-' }}</strong>
+                    @if($lastUpdatedAt)
+                        pada <span class="tabular-nums">{{ \Carbon\Carbon::parse($lastUpdatedAt)->format('d/m/Y H:i') }} WIB</span>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <div class="pk-header-actions">
@@ -65,6 +106,16 @@
                 </div>
             </div>
 
+            @if($isEdit)
+                <a href="{{ route('gudang.pemakaian.show', $pakai->pakai_id) }}" class="btn-header-secondary">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                    <span>Lihat Dokumen</span>
+                </a>
+            @endif
+
             <a href="{{ route('gudang.pemakaian.index') }}" class="btn-header-secondary">
                 <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
@@ -74,21 +125,26 @@
         </div>
     </div>
 
-    <form action="{{ route('gudang.pemakaian.store') }}" method="POST" id="pemakaianForm" novalidate>
+    <form action="{{ $isEdit ? route('gudang.pemakaian.update', $pakai->pakai_id) : route('gudang.pemakaian.store') }}" method="POST" id="pemakaianForm" novalidate>
         @csrf
+        @if($isEdit)
+            @method('PUT')
+        @endif
 
-        {{-- BADGE STATUS AUTO-SAVE & PULIHKAN DRAFT --}}
-        <div id="draftAutoSaveBadge" class="pk-draft-restore-banner" style="display: none;">
-            <div class="pk-draft-banner-content">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-                </svg>
-                <span id="draftAutoSaveText">Draft tersimpan otomatis di browser. Layar aman di-refresh kapan saja.</span>
+        @if(!$isEdit)
+            {{-- BADGE STATUS AUTO-SAVE & PULIHKAN DRAFT --}}
+            <div id="draftAutoSaveBadge" class="pk-draft-restore-banner" style="display: none;">
+                <div class="pk-draft-banner-content">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                    </svg>
+                    <span id="draftAutoSaveText">Draft tersimpan otomatis di browser. Layar aman di-refresh kapan saja.</span>
+                </div>
+                <button type="button" onclick="window.pemakaianApp.clearAndResetDraft()" class="btn-draft-discard" title="Kosongkan draft tersimpan dan mulai form baru">
+                    Kosongkan Draft &amp; Mulai Baru
+                </button>
             </div>
-            <button type="button" onclick="window.pemakaianApp.clearAndResetDraft()" class="btn-draft-discard" title="Kosongkan draft tersimpan dan mulai form baru">
-                Kosongkan Draft &amp; Mulai Baru
-            </button>
-        </div>
+        @endif
 
         <div id="pemakaianValidationBanner" class="pk-validation-banner" style="display: none;"></div>
 
@@ -123,7 +179,7 @@
                     <label for="pakai_no" class="toolbar-label">
                         <span>No. BPPB</span> <span style="color:#dc2626;">*</span>
                     </label>
-                    <input type="text" id="pakai_no" name="pakai_no" value="{{ old('pakai_no', $autoNo) }}" class="toolbar-input text-mono" required>
+                    <input type="text" id="pakai_no" name="pakai_no" value="{{ $initPakaiNo }}" class="toolbar-input text-mono" required>
                     <small id="pakai_no_help" class="toolbar-help-text" style="display: none;"></small>
                 </div>
 
@@ -131,7 +187,7 @@
                     <label for="pakai_tgl" class="toolbar-label">
                         <span>Tanggal Produksi</span> <span style="color:#dc2626;">*</span>
                     </label>
-                    <input type="date" id="pakai_tgl" name="pakai_tgl" value="{{ old('pakai_tgl', date('Y-m-d')) }}" class="toolbar-input" required>
+                    <input type="date" id="pakai_tgl" name="pakai_tgl" value="{{ $initPakaiTgl }}" class="toolbar-input" required>
                 </div>
 
                 <div class="toolbar-field-col">
@@ -139,8 +195,8 @@
                         <span>Shift</span> <span style="color:#dc2626;">*</span>
                     </label>
                     <select name="shift_cd" id="shift_cd" class="toolbar-select" required>
-                        <option value="A" {{ old('shift_cd', 'A') === 'A' ? 'selected' : '' }}>Shift A</option>
-                        <option value="B" {{ old('shift_cd') === 'B' ? 'selected' : '' }}>Shift B</option>
+                        <option value="A" {{ $initShiftCd === 'A' ? 'selected' : '' }}>Shift A</option>
+                        <option value="B" {{ $initShiftCd === 'B' ? 'selected' : '' }}>Shift B</option>
                     </select>
                 </div>
 
@@ -148,7 +204,7 @@
                     <label for="gudang_id" class="toolbar-label">
                         <span>Gudang Asal Barang</span> <span style="color:#dc2626;">*</span>
                     </label>
-                    @if ($userGudangId)
+                    @if (!$isEdit && $userGudangId)
                         @php $lockedGdg = $gudangList->firstWhere('gudang_id', $userGudangId); @endphp
                         <input type="text" class="toolbar-input" value="{{ $lockedGdg?->display_name }} ({{ $lockedGdg?->gudang_cd }})" disabled>
                         <input type="hidden" name="gudang_id" id="gudang_id" value="{{ $userGudangId }}">
@@ -156,7 +212,7 @@
                         <select name="gudang_id" id="gudang_id" class="toolbar-select" required onchange="onGudangChanged()">
                             <option value="">-- Pilih Gudang Asal --</option>
                             @foreach ($gudangList as $gdg)
-                                <option value="{{ $gdg->gudang_id }}" {{ old('gudang_id') == $gdg->gudang_id ? 'selected' : '' }}>
+                                <option value="{{ $gdg->gudang_id }}" {{ $initGudangId == $gdg->gudang_id ? 'selected' : '' }}>
                                     {{ $gdg->display_name }} ({{ $gdg->gudang_cd }})
                                 </option>
                             @endforeach
@@ -177,12 +233,12 @@
                             @php
                                 $gdgPabrik = \App\Models\MasterData\MstGudang::resolveEntityFilterCode($gdgTujuan);
                             @endphp
-                            <option value="{{ $gdgTujuan->gudang_id }}" data-pabrik="{{ $gdgPabrik }}" {{ old('gudang_tujuan_id') == $gdgTujuan->gudang_id ? 'selected' : '' }}>
+                            <option value="{{ $gdgTujuan->gudang_id }}" data-pabrik="{{ $gdgPabrik }}" {{ $initGudangTujuanId == $gdgTujuan->gudang_id ? 'selected' : '' }}>
                                 {{ $gdgTujuan->gudang_nm }} [{{ $gdgTujuan->gudang_cd }}]
                             </option>
                         @endforeach
                     </select>
-                    <input type="hidden" name="lokasi_pabrik" id="lokasi_pabrik" value="{{ old('lokasi_pabrik', 'MFI') }}">
+                    <input type="hidden" name="lokasi_pabrik" id="lokasi_pabrik" value="{{ $initLokasiPabrik }}">
                 </div>
 
                 <div class="toolbar-field-col">
@@ -198,7 +254,7 @@
                         @if($wipLini->isNotEmpty())
                             <optgroup label="Lini Produksi WIP (Setengah Jadi)" data-mode="WIP">
                                 @foreach($wipLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" data-is-packaging="0" {{ old('tujuan_pemakaian', 'PRODUKSI BERKO') === $lini->lini_nm ? 'selected' : '' }}>
+                                    <option value="{{ $lini->lini_nm }}" data-mode="WIP" data-is-packaging="0" {{ $initTujuanVal === $lini->lini_nm ? 'selected' : '' }}>
                                         {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
                                     </option>
                                 @endforeach
@@ -207,18 +263,21 @@
                         @if($fgLini->isNotEmpty())
                             <optgroup label="Lini Pengemasan / FG" data-mode="FG">
                                 @foreach($fgLini as $lini)
-                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" data-is-packaging="1" {{ old('tujuan_pemakaian') === $lini->lini_nm ? 'selected' : '' }}>
+                                    <option value="{{ $lini->lini_nm }}" data-mode="FG" data-is-packaging="1" {{ $initTujuanVal === $lini->lini_nm ? 'selected' : '' }}>
                                         {{ $lini->lini_nm }} {{ $lini->keterangan ? '('.$lini->keterangan.')' : '' }}
                                     </option>
                                 @endforeach
                             </optgroup>
                         @endif
+                        @if($isEdit && !empty($pakai->tujuan_pemakaian) && !$liniList->contains('lini_nm', $pakai->tujuan_pemakaian))
+                            @php
+                                $histIsPack = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName($pakai->tujuan_pemakaian, $pakai->lini_id ? (int) $pakai->lini_id : null);
+                            @endphp
+                            <option value="{{ $pakai->tujuan_pemakaian }}" data-mode="{{ $histIsPack ? 'FG' : 'WIP' }}" data-is-packaging="{{ $histIsPack ? '1' : '0' }}" {{ $initTujuanVal === $pakai->tujuan_pemakaian ? 'selected' : '' }}>{{ $pakai->tujuan_pemakaian }} (Historis)</option>
+                        @endif
                     </select>
                 </div>
 
-                @php
-                    $initIsPack = \App\Models\MasterData\MstLiniProduksi::isPackagingTujuanName((string) old('tujuan_pemakaian', 'PRODUKSI BERKO'));
-                @endphp
                 <div id="targetFgWrapper" class="toolbar-field-col" style="display: {{ $initIsPack ? 'flex' : 'none' }};">
                     <label for="target_barang_jadi_id" class="toolbar-label">
                         <span>Target Produk FG</span> <span style="color:#dc2626;">*</span>
@@ -226,7 +285,7 @@
                     <select name="target_barang_jadi_id" id="target_barang_jadi_id" class="toolbar-select" {{ $initIsPack ? 'required' : '' }}>
                         <option value="">-- Pilih Target Produk FG --</option>
                         @foreach ($fgBarangList ?? [] as $fg)
-                            <option value="{{ $fg->barang_id }}" {{ old('target_barang_jadi_id') == $fg->barang_id ? 'selected' : '' }}>
+                            <option value="{{ $fg->barang_id }}" {{ $initTargetFgId == $fg->barang_id ? 'selected' : '' }}>
                                 {{ $fg->barang_nm }} ({{ $fg->barang_cd }})
                             </option>
                         @endforeach
@@ -287,7 +346,7 @@
                 </button>
 
                 <div class="pk-bom-notes-wrap">
-                    <input type="text" id="catatan_txt" name="catatan_txt" value="{{ old('catatan_txt') }}" placeholder="Catatan shift / operator (opsional)..." class="toolbar-input">
+                    <input type="text" id="catatan_txt" name="catatan_txt" value="{{ $initCatatanTxt }}" placeholder="Catatan shift / operator (opsional)..." class="toolbar-input">
                 </div>
             </div>
 
@@ -374,6 +433,13 @@
             </div>
         </div>
 
+        @if($isEdit)
+            {{-- RIWAYAT REVISI & AUDIT TRAIL --}}
+            <div class="pk-revisi-form-wrap">
+                @include('gudang.pemakaian.partials.card-revisi-history')
+            </div>
+        @endif
+
         {{-- STICKY BOTTOM ACTION BAR --}}
         <div class="pk-bottom-bar">
             <div class="pk-bottom-info">
@@ -394,14 +460,14 @@
             </div>
 
             <div class="pk-bottom-actions">
-                <a href="{{ route('gudang.pemakaian.index') }}" class="btn-dock-cancel">
+                <a href="{{ $isEdit ? route('gudang.pemakaian.show', $pakai->pakai_id) : route('gudang.pemakaian.index') }}" class="btn-dock-cancel">
                     Batal &amp; Kembali
                 </a>
                 <button type="submit" id="btnSubmitPemakaian" class="btn-dock-submit">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
                     </svg>
-                    <span>Simpan Pengeluaran Bahan (Draft)</span>
+                    <span>{{ $isEdit ? 'Simpan Perubahan Pemakaian' : 'Simpan Pemakaian Bahan' }}</span>
                 </button>
             </div>
         </div>
@@ -419,10 +485,14 @@
 @push('scripts')
 <script>
     window.currentServerYearMonth = '{{ date('Y-m') }}';
-    window.originalPakaiNo = @json(old('pakai_no', $autoNo));
-    window.originalPakaiTgl = '{{ old('pakai_tgl', date('Y-m-d')) }}';
+    window.originalPakaiNo = @json($initPakaiNo);
+    window.originalPakaiTgl = '{{ $initPakaiTgl }}';
     window.hasOldServerInput = {{ ((isset($errors) && $errors->any()) || old('pakai_no')) ? 'true' : 'false' }};
     window.appConfig = {
+        isEdit: {{ $isEdit ? 'true' : 'false' }},
+        pakaiId: {{ $isEdit && $pakai ? (int) $pakai->pakai_id : 'null' }},
+        existingItems: @json($existingItems),
+        skipRestore: {{ $isEdit ? 'true' : 'false' }},
         barangList: @json($barangList),
         batchesUrl: "{{ route('gudang.pemakaian.batches', [], false) }}",
         alokasiResepUrl: "{{ route('gudang.pemakaian.alokasi-resep', [], false) }}",

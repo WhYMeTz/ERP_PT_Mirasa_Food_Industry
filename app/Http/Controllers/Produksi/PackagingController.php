@@ -63,9 +63,16 @@ class PackagingController extends Controller
         $statusCounts = $this->packagingService->getStatusCounts($filters);
         $floorStockBadgeCount = $this->packagingService->getFloorStockBadgeCount($pabrikFilter);
 
-        $saldoStatus = (string) $request->input('saldo_status', '');
+        $saldoStatus = strtoupper(trim((string) $request->input('saldo_status', '')));
+        $effectiveSaldoFilter = $saldoStatus === 'ALL' ? '' : ($saldoStatus === 'HABIS' ? 'HABIS' : 'ADA');
         $floorStockData = $activeTab === 'floor_stock'
-            ? $this->packagingService->getFloorStockSummary($filters['search'] ?? null, $saldoStatus, $pabrikFilter)
+            ? $this->packagingService->getFloorStockSummary(
+                $filters['search'] ?? null,
+                $effectiveSaldoFilter,
+                $pabrikFilter,
+                $filters['tgl_dari'] ?? null,
+                $filters['tgl_sampai'] ?? null
+            )
             : null;
 
         // Ambil daftar barang jadi aktif untuk filter (Khusus FG)
@@ -107,6 +114,7 @@ class PackagingController extends Controller
         $ledgerData = $this->packagingService->getFloorStockLedger([
             'jenis'      => $request->input('jenis', 'material'),
             'barang_id'  => $request->input('barang_id'),
+            'batch_no'   => $request->input('batch_no'),
             'pabrik'     => $pabrikFilter,
             'tgl_dari'   => $request->input('tgl_dari'),
             'tgl_sampai' => $request->input('tgl_sampai'),
@@ -1596,6 +1604,8 @@ class PackagingController extends Controller
             'aksi'      => ['required', 'string', 'in:RETUR_GUDANG,AFKIR'],
             'qty'       => ['required', 'numeric', 'min:0.01'],
             'alasan'    => ['required', 'string', 'min:3', 'max:500'],
+            'batch_no'  => ['nullable', 'string', 'max:100'],
+            'pakai_id'  => ['nullable', 'integer'],
         ]);
 
         try {
@@ -1606,11 +1616,16 @@ class PackagingController extends Controller
                 (string) $validated['aksi'],
                 (float) $validated['qty'],
                 (string) $validated['alasan'],
-                $actor
+                $actor,
+                $validated['batch_no'] ?? null,
+                isset($validated['pakai_id']) ? (int) $validated['pakai_id'] : null
             );
 
+            $batchSuffix = ($validated['aksi'] === 'RETUR_GUDANG' && !empty($res['batch_no']))
+                ? " (Batch: {$res['batch_no']})"
+                : '';
             $aksiText = $validated['aksi'] === 'RETUR_GUDANG'
-                ? 'dikembalikan ke stok gudang'
+                ? "dikembalikan ke stok gudang{$batchSuffix}"
                 : 'diafkirkan / dihapuskan dari ruang kemas';
 
             return redirect()->route('produksi.packaging.index', array_filter([

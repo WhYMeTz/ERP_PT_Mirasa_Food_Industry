@@ -26,7 +26,10 @@
                     <select name="kas_bank_asal_id" id="transfer_kas_asal_id" class="kb-form-control kb-form-select" required>
                         <option value="">Pilih rekening pengirim</option>
                         @foreach ($allKasBanks as $item)
-                            <option value="{{ $item->kas_bank_id }}" data-saldo="{{ $item->saldo_berjalan }}">
+                            @php
+                                $coaLabel = $item->coa ? ($item->coa->kode_akun . ' - ' . $item->coa->nama_akun) : '';
+                            @endphp
+                            <option value="{{ $item->kas_bank_id }}" data-saldo="{{ $item->saldo_berjalan }}" data-coa="{{ $coaLabel }}">
                                 [{{ $item->kode_akun }}] {{ $item->nama_akun }} (Saldo: Rp {{ number_format(round($item->saldo_berjalan), 0, ',', '.') }})
                             </option>
                         @endforeach
@@ -40,11 +43,26 @@
                     <select name="kas_bank_tujuan_id" id="transfer_kas_tujuan_id" class="kb-form-control kb-form-select" required>
                         <option value="">Pilih rekening penerima</option>
                         @foreach ($allKasBanks as $item)
-                            <option value="{{ $item->kas_bank_id }}">
+                            @php
+                                $coaLabel = $item->coa ? ($item->coa->kode_akun . ' - ' . $item->coa->nama_akun) : '';
+                            @endphp
+                            <option value="{{ $item->kas_bank_id }}" data-coa="{{ $coaLabel }}">
                                 [{{ $item->kode_akun }}] {{ $item->nama_akun }} (Saldo: Rp {{ number_format(round($item->saldo_berjalan), 0, ',', '.') }})
                             </option>
                         @endforeach
                     </select>
+                </div>
+
+                <div class="kb-coa-preview-box" id="transfer_coa_preview">
+                    <div class="kb-coa-preview-title">Ringkasan Jurnal Otomatis</div>
+                    <div class="kb-coa-preview-row">
+                        <span class="kb-coa-preview-label">Kredit (Asal)</span>
+                        <span id="transfer_coa_kredit" class="kb-coa-preview-val font-mono">-</span>
+                    </div>
+                    <div class="kb-coa-preview-row">
+                        <span class="kb-coa-preview-label">Debet (Tujuan)</span>
+                        <span id="transfer_coa_debet" class="kb-coa-preview-val font-mono">-</span>
+                    </div>
                 </div>
 
                 <div class="kb-form-grid kb-form-grid--2">

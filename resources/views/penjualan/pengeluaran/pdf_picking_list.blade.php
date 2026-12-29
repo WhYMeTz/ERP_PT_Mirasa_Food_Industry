@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Picking List - {{ $pengeluaran->pengeluaran_no }} - PT Mirasa Food Industry</title>
+    <title>Daftar Muat Barang - {{ $pengeluaran->pengeluaran_no }} - PT Mirasa Food Industry</title>
     <style>
         @page {
             size: a4 portrait;
@@ -209,22 +209,22 @@
                     <tr>
                         <td style="border: 1px solid #000000; padding: 2.5px 5px; width: 68px; font-weight: bold; color: #000000; background: #f8fafc; white-space: nowrap;">No. Surat Jalan</td>
                         <td style="border: 1px solid #000000; padding: 2.5px 0; width: 8px; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-family: 'Courier', monospace; font-weight: bold; white-space: nowrap;">{{ $pengeluaran->pengeluaran_no }}</td>
+                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-family: 'Courier', monospace; font-weight: bold; white-space: nowrap;">&nbsp;</td>
                     </tr>
                     <tr>
                         <td style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: bold; color: #000000; background: #f8fafc; white-space: nowrap;">Tgl. Muat</td>
                         <td style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; white-space: nowrap;">{{ \Carbon\Carbon::parse($pengeluaran->pengeluaran_tgl)->format('d/m/Y') }}</td>
+                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; white-space: nowrap;">&nbsp;</td>
                     </tr>
                     <tr>
                         <td style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: bold; color: #000000; background: #f8fafc; white-space: nowrap;">No. PO Internal</td>
                         <td style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-family: 'Courier', monospace; font-weight: bold; white-space: nowrap;">{{ $order?->so_no ?? '-' }}</td>
+                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; font-family: 'Courier', monospace; font-weight: bold; white-space: nowrap;">&nbsp;</td>
                     </tr>
                     <tr>
                         <td style="border: 1px solid #000000; padding: 2.5px 5px; font-weight: bold; color: #000000; background: #f8fafc; white-space: nowrap;">Gudang Asal</td>
                         <td style="border: 1px solid #000000; padding: 2.5px 0; text-align: center; font-weight: bold; background: #f8fafc;">:</td>
-                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; white-space: nowrap;">{{ $pengeluaran->gudang?->gudang_nm ?? 'Gudang FG' }}</td>
+                        <td style="border: 1px solid #000000; padding: 2.5px 6px; color: #000000; white-space: nowrap;">&nbsp;</td>
                     </tr>
                 </table>
             </td>
@@ -234,7 +234,7 @@
     <div class="kop-divider-double"></div>
 
     <div class="doc-header-banner">
-        <div class="doc-main-title">PICKING LIST / DAFTAR MUAT BARANG</div>
+        <div class="doc-main-title">DAFTAR MUAT BARANG</div>
     </div>
 
     {{-- INFORMASI PELANGGAN & ARMADA (TANPA DUPLIKASI KOP) --}}

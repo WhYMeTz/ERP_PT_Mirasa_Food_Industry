@@ -938,17 +938,29 @@ class CodeGeneratorService
      * 3. IDM_ALFA (Modern Trade: Alfamart, Alfamidi, Indomaret, DC):
      *    - Format: MFIYYMMXX (contoh: MFI261001, MFI261002, MFI261003)
      */
-    public function generateFakturByKlasifikasi(?string $klasifikasi = null, ?string $plantOrWilayah = null, bool $isPpn = false, ?string $date = null, string|int|MstGudang|null $entity = null): string
+    public function generateFakturByKlasifikasi(?string $klasifikasi = null, ?string $formatOrSeriesCd = null, bool $isPpn = false, ?string $date = null, string|int|MstGudang|null $entity = null): string
     {
         $klasifikasi = strtoupper(trim((string) $klasifikasi));
         $entCode = $this->resolveDocumentEntityCode($entity);
+        $fmt = strtoupper(trim((string) $formatOrSeriesCd));
 
+        // Prioritas 1: Format nomor faktur eksplisit dari mst_customer.faktur_series_cd (100% SSOT, nol tebak-tebakan)
+        if ($fmt === 'MFI') {
+            return $this->generateFakturMfiNo($date, $entCode);
+        }
+        if ($fmt === 'MFI_CKL' || $fmt === 'CKL') {
+            return $this->generateFakturMfiNo($date, "{$entCode}-CKL");
+        }
+        if ($fmt === 'MODERN_TRADE') {
+            return $this->generateFakturModernTradeNo($date, $entCode);
+        }
+        if ($fmt === 'PM') {
+            return $this->generateFakturManualNo($date, $isPpn);
+        }
+
+        // Fallback kompatibilitas jika caller belum mengirimkan format eksplisit
         if ($klasifikasi === 'IFM') {
-            $plantUpper = strtoupper(trim((string) $plantOrWilayah));
-            $plantCode = (str_contains($plantUpper, 'CKL') || str_contains($plantUpper, 'CIKOKOL') || str_contains($plantUpper, 'TANGERANG'))
-                ? ($entCode === 'MFI' ? 'MFI-CKL' : "{$entCode}-CKL")
-                : $entCode;
-            return $this->generateFakturMfiNo($date, $plantCode);
+            return $this->generateFakturMfiNo($date, $entCode);
         }
 
         if (in_array($klasifikasi, ['IDM', 'MIDI_ALFA', 'ALFA_MIDI', 'IDM_ALFA'])) {

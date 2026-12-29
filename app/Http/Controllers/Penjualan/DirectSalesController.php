@@ -127,6 +127,7 @@ class DirectSalesController extends Controller
             'nota_manual_no'     => 'nullable|string|max:100',
             'nopol_kendaraan'    => 'nullable|string|max:50',
             'metode_bayar'       => 'required|string|in:TUNAI,TRANSFER,QRIS',
+            'kas_bank_id'        => 'nullable|integer|exists:mst_kas_bank,kas_bank_id',
             'uang_diterima'      => 'nullable|numeric|min:0',
             'potongan_nominal'   => 'nullable|numeric|min:0',
             'is_ppn'             => 'nullable',

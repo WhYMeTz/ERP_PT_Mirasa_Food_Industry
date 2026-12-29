@@ -265,6 +265,11 @@ class SidebarBadgeService
             ->whereNull('jurnal_id')
             ->count();
 
+        $penjualanDraftJurnal = DatFakturHdr::where('deleted_st', false)
+            ->where('status_pembayaran', '!=', 'BATAL')
+            ->whereNull('jurnal_id')
+            ->count();
+
         $grnPendingQueue = self::getPendingReceiveQueue()->count();
 
         $hppProduksiPending = DatProduksiHdr::where('deleted_st', false)
@@ -337,7 +342,7 @@ class SidebarBadgeService
                       ->orWhereHas('order', fn ($soQ) => $soQ->regularSoOnly());
                 })
                 ->count(),
-            'total_pending_jurnal' => $fakturDraftJurnal,
+            'total_pending_jurnal' => $fakturDraftJurnal + $penjualanDraftJurnal,
         ];
     }
 }

@@ -5707,7 +5707,7 @@ class ProduksiService
 
             $traceOriginText = "[Asal: {$sourceBarang->barang_nm} | Batch: {$batchNo} | Grade: {$sourceGrade}]";
 
-            // 5. Potong Stok Barang Asal (spesifik grade sumber agar Grade A utama aman)
+            // 5. Potong Stok Barang Asal (spesifik grade sumber agar Grade A utama aman; izinkan status HOLD/RETUR karena memang target sortir)
             $this->stokService->deductStock(
                 gudangId: $gudangId,
                 barangId: $barangId,
@@ -5715,7 +5715,8 @@ class ProduksiService
                 qty: $qtyRework,
                 dokumenNo: $docNo,
                 keterangan: "Rework / Sortir Ulang {$traceOriginText}: {$alasanQc}",
-                gradeCd: $sourceBatch->grade_cd
+                gradeCd: $sourceBatch->grade_cd,
+                validateBatchStatus: false
             );
 
             // 6. Tambah Stok Hasil Sortir Layak Olah ke Item WIP Tujuan (Identitas terpisah: RWK-... & Grade KW2)
@@ -5735,7 +5736,7 @@ class ProduksiService
             // 7. Tambah Stok Afkir Lengket jika ada (WIP-LGT)
             $barangLgt = null;
             if ($qtyLengket > 0) {
-                $barangLgt = MstBarang::where('barang_cd', 'WIP-LGT')->first() ?? MstBarang::find(76);
+                $barangLgt = MstBarang::where('barang_cd', 'WIP-LGT')->where('deleted_st', false)->first();
                 if ($barangLgt) {
                     $this->stokService->addStock(
                         gudangId: $gudangId,
@@ -5755,7 +5756,7 @@ class ProduksiService
             // 8. Tambah Stok Afkir Remahan jika ada (WIP-RMH)
             $barangRmh = null;
             if ($qtyRemahan > 0) {
-                $barangRmh = MstBarang::where('barang_cd', 'WIP-RMH')->first() ?? MstBarang::find(81);
+                $barangRmh = MstBarang::where('barang_cd', 'WIP-RMH')->where('deleted_st', false)->first();
                 if ($barangRmh) {
                     $this->stokService->addStock(
                         gudangId: $gudangId,
@@ -5792,7 +5793,7 @@ class ProduksiService
             }
 
             if ($dusRusak > 0) {
-                $barangDusRusak = MstBarang::where('barang_cd', 'RSK-KTN01')->first() ?? MstBarang::find(79);
+                $barangDusRusak = MstBarang::where('barang_cd', 'RSK-KTN01')->where('deleted_st', false)->first();
                 if ($barangDusRusak) {
                     $this->stokService->addStock(
                         gudangId: $gudangId,

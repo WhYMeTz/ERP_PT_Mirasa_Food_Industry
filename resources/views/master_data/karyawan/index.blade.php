@@ -80,7 +80,7 @@
 
             <button type="submit" class="btn btn-secondary">Filter</button>
             @if(!empty($search) || !empty($departemen) || !empty($kelompok) || !empty($shift))
-                <a href="{{ route('master.karyawan.index') }}" class="btn btn-secondary" title="Reset Filter">&times;</a>
+                <x-btn-reset :href="route('master.karyawan.index')" title="Reset Filter" />
             @endif
             <div style="margin-left: auto; display: flex; align-items: center;">
                 <span style="color: #64748b; font-size: 0.875rem;">Total Karyawan: <strong>{{ $karyawanList->total() }}</strong></span>

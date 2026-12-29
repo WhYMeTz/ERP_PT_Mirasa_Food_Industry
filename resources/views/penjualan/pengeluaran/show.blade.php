@@ -58,15 +58,15 @@
 
         <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
             {{-- Tombol Utama: Cetak PDF Surat Jalan / Bukti Sampel (Standar Putih Outline) --}}
-            <a href="{{ route('penjualan.pengeluaran.export-pdf', $pengeluaran->pengeluaran_id) }}" target="_blank" class="btn-pill-outline">
+            <a href="{{ route('penjualan.pengeluaran.export-pdf', $pengeluaran->pengeluaran_id) }}" data-pdf-preview data-pdf-title="{{ $pengeluaran->isSample() ? 'Bukti Pengeluaran Sampel' : 'Surat Jalan' }} — {{ $pengeluaran->pengeluaran_no }}" target="_blank" class="btn-pill-outline">
                 <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 <span>{{ $pengeluaran->isSample() ? 'Cetak Bukti Sampel' : 'Cetak Surat Jalan' }}</span>
             </a>
 
             @if (!$pengeluaran->isSample() && $pengeluaran->status_cd !== 'BATAL')
-                <a href="{{ route('penjualan.pengeluaran.picking-list', $pengeluaran->pengeluaran_id) }}" target="_blank" class="btn-pill-outline">
+                <a href="{{ route('penjualan.pengeluaran.picking-list', $pengeluaran->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Daftar Muat Barang — {{ $pengeluaran->pengeluaran_no }}" target="_blank" class="btn-pill-outline">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                    <span>Cetak Picking List</span>
+                    <span>Cetak Daftar Muat</span>
                 </a>
             @endif
 
@@ -181,9 +181,7 @@
                                         'TOKO_MITRA'            => 'Toko / Mitra',
                                         default                 => 'Manual',
                                     };
-                                    $katStyleShow = $klasifikasi === 'IFM'
-                                        ? 'background: #0f172a; color: #ffffff; border: 1px solid #0f172a;'
-                                        : 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
+                                    $katStyleShow = 'background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;';
                                 @endphp
                                 <span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.675rem; font-weight: 700; margin-left: 0.4rem; {{ $katStyleShow }}">
                                     {{ $katLabelShow }}
@@ -517,6 +515,7 @@
 @if (Auth::user()?->canVoidPengeluaran() ?? false)
     @include('penjualan.pengeluaran.partials.modal-void')
 @endif
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

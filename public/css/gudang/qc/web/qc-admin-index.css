@@ -4,6 +4,10 @@
  * Bebas Gradasi, Tanpa Emoji, Monokromatik Slate Halus, Efisien & Super Cepat
  * ========================================================================= */
 
+.is-hidden {
+    display: none !important;
+}
+
 /* Page Wrapper */
 .qc-page-wrapper {
     width: 100%;
@@ -144,10 +148,6 @@
     transition: all 0.15s ease;
 }
 
-.qc-metric-card.is-active {
-    border: 1.5px solid #0f172a;
-}
-
 .qc-metric-top {
     display: flex;
     justify-content: space-between;
@@ -208,11 +208,13 @@
 }
 
 .qc-control-bar {
-    padding: 1.15rem 1.35rem;
+    padding: 1rem 1.25rem;
     border-bottom: 1px solid #f1f5f9;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.85rem;
+    container-type: inline-size;
+    container-name: qc-controls;
 }
 
 .qc-tabs-row {
@@ -278,25 +280,45 @@
     color: #ffffff;
 }
 
-/* Control Bar Filter Form */
+.qc-view-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+
+.qc-live-loading {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.btn-qc-toggle-drawers {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.775rem;
+}
+
+/* Control Bar Filter Form (Single-row aligned with Pemakaian Bahan) */
 .qc-filter-form {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0.625rem;
+    flex-wrap: nowrap;
+    gap: 0.45rem;
     width: 100%;
+    min-width: 0;
 }
 
 .qc-search-wrapper {
     position: relative;
-    flex: 1;
-    min-width: 220px;
-    max-width: 320px;
+    flex: 1 1 180px;
+    min-width: 140px;
 }
 
 .qc-search-icon {
     position: absolute;
-    left: 0.85rem;
+    left: 0.7rem;
     top: 50%;
     transform: translateY(-50%);
     color: #94a3b8;
@@ -307,11 +329,12 @@
 
 .qc-search-input {
     width: 100%;
-    padding: 0.5rem 0.85rem 0.5rem 2.25rem;
+    height: 36px;
+    padding: 0.35rem 0.65rem 0.35rem 2.05rem;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
+    border: 1.5px solid #cbd5e1;
     border-radius: 8px;
-    font-size: 0.8125rem;
+    font-size: 0.7875rem;
     color: #0f172a;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -320,54 +343,71 @@
 
 .qc-search-input:focus {
     border-color: #0f172a;
-    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+    outline: none;
+    box-shadow: 0 0 0 1px #0f172a;
 }
 
 .qc-select-control {
-    padding: 0.5rem 0.85rem;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    height: 36px;
+    padding: 0.35rem 1.55rem 0.35rem 0.6rem;
+    background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E") no-repeat right 0.45rem center / 12px;
+    border: 1.5px solid #cbd5e1;
     border-radius: 8px;
-    font-size: 0.8125rem;
+    font-size: 0.7875rem;
     color: #0f172a;
     outline: none;
     transition: border-color 0.15s ease;
     cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     box-sizing: border-box;
+}
+
+.qc-select-kategori {
+    flex: 0 1 170px;
+    width: 170px;
+    min-width: 115px;
+}
+
+.qc-select-status {
+    flex: 0 1 175px;
+    width: 175px;
+    min-width: 115px;
+}
+
+.qc-select-supplier {
+    flex: 0 1 185px;
+    width: 185px;
+    min-width: 120px;
 }
 
 .qc-select-control:focus {
     border-color: #0f172a;
-}
-
-.btn-qc-filter {
-    padding: 0.5rem 1rem;
-    background: #0f172a;
-    border: 1px solid #0f172a;
-    border-radius: 8px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #ffffff;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.btn-qc-filter:hover {
-    background: #1e293b;
-    border-color: #1e293b;
+    outline: none;
 }
 
 .btn-qc-reset {
-    padding: 0.5rem 0.85rem;
+    height: 36px;
+    padding: 0 0.75rem;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
+    border: 1.5px solid #cbd5e1;
     border-radius: 8px;
-    font-size: 0.8125rem;
+    font-size: 0.7875rem;
     font-weight: 600;
-    color: #64748b;
+    color: #475569;
     text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex: 0 0 auto;
     transition: all 0.15s ease;
     cursor: pointer;
+    box-sizing: border-box;
 }
 
 .btn-qc-reset:hover {
@@ -377,16 +417,82 @@
 }
 
 .qc-total-badge {
-    margin-left: auto;
     font-size: 0.8125rem;
     color: #64748b;
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.35rem;
+    white-space: nowrap;
 }
 
 .qc-total-badge strong {
     color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.qc-live-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 1.25rem;
+    background: #fef2f2;
+    border-bottom: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.btn-qc-retry {
+    padding: 0.3rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #fca5a5;
+    background: #ffffff;
+    color: #991b1b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-qc-retry:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+
+.qc-table-region {
+    transition: opacity 0.14s ease;
+}
+
+.qc-table-region.is-loading {
+    opacity: 0.6;
+}
+
+@container qc-controls (max-width: 920px) {
+    .qc-filter-form {
+        flex-wrap: wrap;
+    }
+    .qc-search-wrapper {
+        flex: 1 1 220px;
+    }
+    .qc-select-kategori,
+    .qc-select-status,
+    .qc-select-supplier {
+        flex: 1 1 150px;
+        width: auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .qc-filter-form {
+        flex-wrap: wrap;
+    }
+    .qc-select-control {
+        flex: 1 1 140px;
+        width: auto;
+    }
 }
 
 /* =========================================================================

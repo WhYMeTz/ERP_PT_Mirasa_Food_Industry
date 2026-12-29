@@ -71,7 +71,9 @@
             $subtotalJual = (float) $faktur->dpp_nominal;
         }
 
-        $potongan = (float) ($faktur?->potongan_nominal ?? ($order->potongan_nominal ?? 0)) + (float) ($faktur?->diskon_nominal ?? ($order->diskon_total ?? 0));
+        $potongan = $faktur
+            ? ((float) ($faktur->total_potongan ?? 0) + (float) ($faktur->total_diskon ?? 0))
+            : ((float) ($order->potongan_nominal ?? 0) + (float) ($order->diskon_total ?? 0));
         $dpp = (float) ($faktur?->dpp_nominal ?? ($order->dpp_nominal ?? max(0, $subtotalJual - $potongan)));
         $ppn = (float) ($faktur?->ppn_nominal ?? ($order->ppn_nominal ?? round($dpp * 0.11)));
         $grandTotal = (float) ($faktur?->total_tagihan ?? ($order->total_tagihan ?? ($dpp + $ppn)));
@@ -500,7 +502,7 @@
                     <td style="padding: 0 0 0 22px; vertical-align: baseline; text-align: right;">{{ $tglFakturFormat }}</td>
                 </tr>
                 <tr>
-                    <td colspan="2" style="padding-top: 58px; text-align: center;">
+                    <td colspan="2" style="padding: 58px 0 0 0; text-align: left;">
                         <u>Endang Eryani</u>
                     </td>
                 </tr>

@@ -387,6 +387,24 @@ document.addEventListener('DOMContentLoaded', function() {
         el.addEventListener('input', () => clearFieldError(el));
         el.addEventListener('change', () => clearFieldError(el));
     });
+
+    // Smart Live Search (tanpa tombol Cari — auto-submit dengan debounce)
+    const brgSearchInput = document.getElementById('brgSmartSearchInput');
+    const brgFilterForm = document.getElementById('brgFilterForm');
+    if (brgSearchInput && brgFilterForm) {
+        let brgSearchTimer = null;
+        brgSearchInput.addEventListener('input', function() {
+            clearTimeout(brgSearchTimer);
+            brgSearchTimer = setTimeout(() => {
+                brgFilterForm.submit();
+            }, 400);
+        });
+        if (brgSearchInput.value.trim() !== '') {
+            const len = brgSearchInput.value.length;
+            brgSearchInput.focus();
+            brgSearchInput.setSelectionRange(len, len);
+        }
+    }
 });
 
 // Expose fungsi ke scope global window

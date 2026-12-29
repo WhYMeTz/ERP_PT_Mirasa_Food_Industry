@@ -161,7 +161,7 @@
         <div class="po-header-actions">
             @if ($validSjs->count() > 1)
                 @if ($activeFaktur)
-                    <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" target="_blank" class="btn-pill-outline" title="Cetak Faktur Penjualan">
+                    <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $activeFaktur->faktur_no) }}" target="_blank" class="btn-pill-outline" title="Pratinjau & Cetak Faktur Penjualan">
                         <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         <span>Cetak Faktur (PDF)</span>
                     </a>
@@ -173,13 +173,13 @@
                     </a>
                 @endif
             @elseif ($activeSj)
-                <a href="{{ route('penjualan.pengeluaran.export-pdf', $activeSj->pengeluaran_id) }}" target="_blank" class="btn-pill-outline" title="Cetak Surat Jalan Resmi (PDF)">
+                <a href="{{ route('penjualan.pengeluaran.export-pdf', $activeSj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $activeSj->pengeluaran_no }}" target="_blank" class="btn-pill-outline" title="Pratinjau & Cetak Surat Jalan Resmi (PDF)">
                     <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>Cetak Surat Jalan</span>
                 </a>
 
                 @if ($activeFaktur)
-                    <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" target="_blank" class="btn-pill-outline" title="Cetak Faktur Penjualan Resmi (PDF)">
+                    <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $activeFaktur->faktur_no) }}" target="_blank" class="btn-pill-outline" title="Pratinjau & Cetak Faktur Penjualan Resmi (PDF)">
                         <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         <span>Cetak Faktur (PDF)</span>
                     </a>
@@ -571,7 +571,7 @@
                                         @foreach ($validSjs as $sj)
                                             <tr>
                                                 <td>
-                                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" target="_blank" class="po-link-code" title="Buka PDF Surat Jalan">
+                                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $sj->pengeluaran_no }}" target="_blank" class="po-link-code" title="Pratinjau PDF Surat Jalan">
                                                         {{ $sj->pengeluaran_no }}
                                                     </a>
                                                     <div class="po-cell-sub">Total: {{ $formatQty($sj->total_qty) }} Karton</div>
@@ -598,7 +598,7 @@
                                                     <span class="po-badge po-badge-completed">{{ $sj->status_cd ?: 'DIKELUARKAN' }}</span>
                                                 </td>
                                                 <td class="col-right" style="white-space: nowrap;">
-                                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" target="_blank" class="btn-table-sm">
+                                                    <a href="{{ route('penjualan.pengeluaran.export-pdf', $sj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $sj->pengeluaran_no }}" target="_blank" class="btn-table-sm">
                                                         Cetak SJ
                                                     </a>
                                                 </td>
@@ -638,7 +638,7 @@
                                         @foreach ($validFakturs as $fk)
                                             <tr>
                                                 <td>
-                                                    <a href="{{ route('penjualan.faktur.export-pdf', $fk->faktur_id) }}" target="_blank" class="po-link-code" title="Buka PDF Faktur">
+                                                    <a href="{{ route('penjualan.faktur.export-pdf', $fk->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $fk->faktur_no) }}" target="_blank" class="po-link-code" title="Pratinjau PDF Faktur">
                                                         {{ preg_replace('/-\d+$/', '', $fk->faktur_no) }}
                                                     </a>
                                                 </td>
@@ -654,7 +654,7 @@
                                                     </span>
                                                 </td>
                                                 <td class="col-right" style="white-space: nowrap;">
-                                                    <a href="{{ route('penjualan.faktur.export-pdf', $fk->faktur_id) }}" target="_blank" class="btn-table-sm">
+                                                    <a href="{{ route('penjualan.faktur.export-pdf', $fk->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $fk->faktur_no) }}" target="_blank" class="btn-table-sm">
                                                         Cetak Faktur
                                                     </a>
                                                 </td>
@@ -768,7 +768,7 @@
                                                 <td class="col-right po-subtotal-val">Rp {{ number_format((float) $retur->total_nilai, 0, ',', '.') }}</td>
                                                 <td class="col-center">{!! $retur->status_badge !!}</td>
                                                 <td class="col-right" style="white-space: nowrap;">
-                                                    <a href="{{ route('penjualan.retur.export-pdf', $retur->retur_id) }}" target="_blank" class="btn-table-sm">
+                                                    <a href="{{ route('penjualan.retur.export-pdf', $retur->retur_id) }}" data-pdf-preview data-pdf-title="Retur Penjualan — {{ $retur->retur_no ?? $retur->retur_id }}" target="_blank" class="btn-table-sm">
                                                         PDF Retur
                                                     </a>
                                                 </td>
@@ -852,7 +852,7 @@
                                 <span class="po-side-label">No. Surat Jalan</span>
                                 <span class="po-side-value">
                                     @if ($activeSj)
-                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $activeSj->pengeluaran_id) }}" target="_blank" class="po-link-code">
+                                        <a href="{{ route('penjualan.pengeluaran.export-pdf', $activeSj->pengeluaran_id) }}" data-pdf-preview data-pdf-title="Surat Jalan — {{ $activeSj->pengeluaran_no }}" target="_blank" class="po-link-code">
                                             {{ $activeSj->pengeluaran_no }}
                                         </a>
                                         @if ($validSjs->count() > 1)
@@ -904,7 +904,7 @@
                                 <span class="po-side-label">Faktur Utama</span>
                                 <span class="po-side-value">
                                     @if ($activeFaktur)
-                                        <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" target="_blank" class="po-link-code">
+                                        <a href="{{ route('penjualan.faktur.export-pdf', $activeFaktur->faktur_id) }}" data-pdf-preview data-pdf-title="Faktur Penjualan — {{ preg_replace('/-\d+$/', '', $activeFaktur->faktur_no) }}" target="_blank" class="po-link-code">
                                             {{ preg_replace('/-\d+$/', '', $activeFaktur->faktur_no) }}
                                         </a>
                                     @else
@@ -943,6 +943,7 @@
 @include('penjualan.so.partials.modal-void-delivery')
 @include('penjualan.so.partials.modal-cancel-so')
 @include('penjualan.so.partials.modal-update-armada')
+@include('penjualan.partials.modal-preview-pdf')
 
 @endsection
 

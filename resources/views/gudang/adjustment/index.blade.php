@@ -128,14 +128,16 @@
         <div class="adj-control-bar">
             <div class="adj-tabs-row">
                 <div class="po-status-pills">
-                    <a href="{{ route('gudang.adjustment.index', array_merge(request()->query(), ['view' => 'item'])) }}"
+                    <a href="{{ route('gudang.adjustment.index', array_merge(request()->except('page'), ['view' => 'item'])) }}"
+                       data-adj-view="item"
                        class="po-status-tab {{ $viewType === 'item' ? 'active' : '' }}">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 4h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
                         <span>Per Item</span>
                     </a>
-                    <a href="{{ route('gudang.adjustment.index', array_merge(request()->query(), ['view' => 'header'])) }}"
+                    <a href="{{ route('gudang.adjustment.index', array_merge(request()->except('page'), ['view' => 'header'])) }}"
+                       data-adj-view="header"
                        class="po-status-tab {{ $viewType === 'header' ? 'active' : '' }}">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -144,361 +146,78 @@
                     </a>
                 </div>
 
-                <div class="adj-total-meta">
-                    <span>Total:</span>
-                    <strong>{{ $dataList->total() }}</strong>
-                    <span>{{ $viewType === 'item' ? 'baris rincian' : 'dokumen' }}</span>
+                <div class="adj-view-controls">
+                    <span id="adjLiveLoadingText" class="adj-live-loading is-hidden" role="status" aria-live="polite">
+                        Memuat data...
+                    </span>
+                    <div class="adj-total-meta">
+                        <span>Total:</span>
+                        <strong id="adjTotalBadgeCount">{{ number_format($dataList->total(), 0, ',', '.') }}</strong>
+                        <span id="adjTotalUnitLabel">{{ $viewType === 'item' ? 'baris rincian' : 'dokumen' }}</span>
+                    </div>
                 </div>
             </div>
 
-            <form action="{{ route('gudang.adjustment.index') }}" method="GET" class="adj-filter-form">
-                <input type="hidden" name="view" value="{{ $viewType }}">
+            <form id="formAdjFilter" action="{{ route('gudang.adjustment.index') }}" method="GET" class="adj-filter-form">
+                <input type="hidden" id="adjFilterView" name="view" value="{{ $viewType }}">
 
                 <div class="adj-search-wrapper">
-                    <span class="adj-search-icon">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <span class="adj-search-icon" aria-hidden="true">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
                     </span>
-                    <input type="text" name="search" value="{{ $filters['search'] ?? '' }}"
+                    <input type="text"
+                           id="adjSearchInput"
+                           name="search"
+                           value="{{ $filters['search'] ?? '' }}"
                            placeholder="Cari nama barang, kode barang, atau no. dokumen..."
+                           autocomplete="off"
                            class="adj-filter-input adj-search-input">
                 </div>
 
-                <div class="adj-filter-gudang">
-                    <select name="gudang_id" class="adj-filter-select" onchange="this.form.submit()" aria-label="Filter Gudang">
-                        <option value="">Semua Gudang</option>
-                        @foreach ($gudangList as $gdg)
-                            <option value="{{ $gdg->gudang_id }}" {{ (($filters['gudang_id'] ?? '') == $gdg->gudang_id) ? 'selected' : '' }}>
-                                {{ $gdg->display_name ?? $gdg->gudang_nm }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                <select id="adjFilterGudang" name="gudang_id" class="adj-filter-select adj-filter-gudang" aria-label="Filter Gudang">
+                    <option value="">Semua Gudang</option>
+                    @foreach ($gudangList as $gdg)
+                        <option value="{{ $gdg->gudang_id }}" {{ (($filters['gudang_id'] ?? '') == $gdg->gudang_id) ? 'selected' : '' }}>
+                            {{ $gdg->display_name ?? $gdg->gudang_nm }}
+                        </option>
+                    @endforeach
+                </select>
 
-                <div class="adj-filter-selisih">
-                    <select name="tipe_selisih" class="adj-filter-select" onchange="this.form.submit()" aria-label="Filter Tipe Selisih">
-                        <option value="">Semua Selisih</option>
-                        <option value="DEFISIT" {{ (($filters['tipe_selisih'] ?? '') === 'DEFISIT') ? 'selected' : '' }}>Defisit / Susut</option>
-                        <option value="SURPLUS" {{ (($filters['tipe_selisih'] ?? '') === 'SURPLUS') ? 'selected' : '' }}>Surplus / Lebih</option>
-                        <option value="MATCH" {{ (($filters['tipe_selisih'] ?? '') === 'MATCH') ? 'selected' : '' }}>Cocok / Imbang</option>
-                    </select>
-                </div>
+                <select id="adjFilterSelisih" name="tipe_selisih" class="adj-filter-select adj-filter-selisih" aria-label="Filter Tipe Selisih">
+                    <option value="">Semua Selisih</option>
+                    <option value="DEFISIT" {{ (($filters['tipe_selisih'] ?? '') === 'DEFISIT') ? 'selected' : '' }}>Defisit / Susut</option>
+                    <option value="SURPLUS" {{ (($filters['tipe_selisih'] ?? '') === 'SURPLUS') ? 'selected' : '' }}>Surplus / Lebih</option>
+                    <option value="MATCH" {{ (($filters['tipe_selisih'] ?? '') === 'MATCH') ? 'selected' : '' }}>Cocok / Imbang</option>
+                </select>
 
-                <div class="adj-filter-date">
-                    <input type="date" name="adj_tgl" value="{{ $filters['adj_tgl'] ?? '' }}"
-                           class="adj-filter-input" title="Filter Tanggal Penyesuaian"
-                           onchange="this.form.submit()">
-                </div>
+                <input type="date"
+                       id="adjFilterDate"
+                       name="adj_tgl"
+                       value="{{ $filters['adj_tgl'] ?? '' }}"
+                       class="adj-filter-input adj-filter-date"
+                       title="Filter Tanggal Penyesuaian"
+                       aria-label="Filter Tanggal Penyesuaian">
 
-                <button type="submit" class="adj-btn-filter">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
-                    </svg>
-                    <span>Filter</span>
-                </button>
-
-                @if(!empty($filters['search']) || !empty($filters['gudang_id']) || !empty($filters['tipe_selisih']) || !empty($filters['adj_tgl']) || !empty($filters['tgl_mulai']) || !empty($filters['tgl_selesai']))
-                    <a href="{{ route('gudang.adjustment.index', ['view' => $viewType]) }}" class="adj-btn-reset">
-                        Reset
-                    </a>
-                @endif
+                <a href="{{ route('gudang.adjustment.index', ['view' => $viewType]) }}"
+                   id="adjResetFilterBtn"
+                   data-adj-reset="true"
+                   class="adj-btn-reset {{ !empty($hasActiveFilter) ? '' : 'is-hidden' }}"
+                   title="Hapus Semua Filter">
+                    Reset
+                </a>
             </form>
         </div>
 
-        @if ($viewType === 'item')
-            <div class="adj-table-wrap">
-                <table class="adj-table">
-                    <thead>
-                        <tr>
-                            <th class="adj-th-center adj-col-no">No</th>
-                            <th>Dokumen &amp; Tgl</th>
-                            <th>Gudang</th>
-                            <th>Komoditas &amp; Batch</th>
-                            <th class="adj-th-right">Stok Sistem</th>
-                            <th class="adj-th-right">Stok Fisik</th>
-                            <th class="adj-th-right">Selisih Qty</th>
-                            <th class="adj-th-right">Nilai Selisih</th>
-                            <th>Catatan</th>
-                            <th class="adj-th-center adj-col-aksi">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($dataList as $index => $row)
-                            @php
-                                $hdr = $row->header;
-                                $barang = $row->barang;
-                                $stokSistem = (float) $row->stok_sistem_qty;
-                                $stokFisik = (float) $row->stok_fisik_qty;
-                                $hargaSatuan = (float) $row->harga_satuan;
-                                $totalSistemNilai = (float) ($row->total_sistem_nilai ?: ($stokSistem * $hargaSatuan));
-                                $totalFisikNilai = (float) ($row->total_fisik_nilai ?: ($stokFisik * $hargaSatuan));
-                                $selisihQty = (float) $row->selisih_qty;
-                                $selisihNilai = (float) $row->total_selisih_nilai;
-                                $satuan = $barang->satuanDasar->satuan_cd ?? 'KG';
-                                $gradeCd = strtoupper(trim((string) ($row->grade_cd ?? '')));
-                                $gradeClass = match ($gradeCd) {
-                                    'A' => 'is-grade-a',
-                                    'B' => 'is-grade-b',
-                                    'C', 'REJECT' => 'is-grade-c',
-                                    default => 'is-match',
-                                };
-                            @endphp
-                            <tr>
-                                <td class="adj-td-center adj-col-no">
-                                    {{ $dataList->firstItem() + $index }}
-                                </td>
-                                <td>
-                                    <div class="adj-doc-date">{{ $hdr && $hdr->adj_tgl ? $hdr->adj_tgl->format('d/m/Y') : '-' }}</div>
-                                    <a href="{{ route('gudang.adjustment.show', $hdr->adj_id ?? 0) }}" class="adj-doc-link">
-                                        {{ $hdr->adj_no ?? '-' }}
-                                    </a>
-                                </td>
-                                <td>
-                                    <span class="adj-gudang-name">{{ $hdr->gudang->gudang_nm ?? '-' }}</span>
-                                </td>
-                                <td>
-                                    <span class="adj-item-name">{{ $barang->barang_nm ?? '-' }}</span>
-                                    <div class="adj-item-meta">
-                                        <span class="adj-item-code">{{ $barang->barang_cd ?? '-' }}</span>
-                                        @if($row->batch_no)
-                                            <span class="adj-batch-tag">{{ $row->batch_no }}</span>
-                                        @else
-                                            <span class="adj-akumulatif-tag">[Akumulatif]</span>
-                                        @endif
-                                        @if($gradeCd !== '' && $gradeCd !== 'NON-GRADE')
-                                            <span class="adj-pill-dot {{ $gradeClass }}">
-                                                <span class="dot"></span>
-                                                <span>Grade {{ $gradeCd }}</span>
-                                            </span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="adj-td-right">
-                                    <div class="adj-num-main">{{ number_format($stokSistem, 2, ',', '.') }} <span class="adj-num-unit">{{ $satuan }}</span></div>
-                                    <div class="adj-num-sub">Rp {{ number_format($totalSistemNilai, 0, ',', '.') }}</div>
-                                </td>
-                                <td class="adj-td-right">
-                                    <div class="adj-num-main">{{ number_format($stokFisik, 2, ',', '.') }} <span class="adj-num-unit">{{ $satuan }}</span></div>
-                                    <div class="adj-num-sub">Rp {{ number_format($totalFisikNilai, 0, ',', '.') }}</div>
-                                </td>
-                                <td class="adj-td-right">
-                                    <div class="adj-selisih-qty {{ $selisihQty < 0 ? 'is-deficit' : ($selisihQty > 0 ? 'is-surplus' : 'is-match') }}">
-                                        {{ $selisihQty > 0 ? '+' : '' }}{{ number_format($selisihQty, 2, ',', '.') }} {{ $satuan }}
-                                    </div>
-                                    <div class="adj-num-sub">
-                                        @if($hargaSatuan > 0)
-                                            @Rp {{ number_format($hargaSatuan, 0, ',', '.') }}
-                                        @else
-                                            -
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="adj-td-right">
-                                    <div class="adj-nilai-diff {{ $selisihNilai < 0 ? 'is-deficit' : ($selisihNilai > 0 ? 'is-surplus' : 'is-match') }}">
-                                        {{ $selisihNilai < 0 ? '-' : ($selisihNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($selisihNilai), 0, ',', '.') }}
-                                    </div>
-                                    @if($selisihNilai < 0)
-                                        <span class="adj-pill-dot is-deficit"><span class="dot"></span><span>DEFISIT</span></span>
-                                    @elseif($selisihNilai > 0)
-                                        <span class="adj-pill-dot is-surplus"><span class="dot"></span><span>SURPLUS</span></span>
-                                    @else
-                                        <span class="adj-pill-dot is-match"><span class="dot"></span><span>IMBANG</span></span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if($row->alasan_txt || ($hdr && $hdr->catatan_txt))
-                                        <span class="adj-catatan-text">{{ $row->alasan_txt ?: $hdr->catatan_txt }}</span>
-                                    @else
-                                        <span class="adj-catatan-empty">-</span>
-                                    @endif
-                                </td>
-                                <td class="adj-td-center adj-col-aksi">
-                                    <button type="button" class="btn-action-trigger"
-                                            onclick="toggleSmartActionDropdown(this, event, 'menuAdj_{{ $row->adjdtl_id }}')">
-                                        <span>Aksi</span>
-                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
+        <div id="adjLiveFilterError" class="adj-live-error is-hidden" role="alert">
+            <span id="adjLiveFilterErrorText">Gagal memuat daftar Penyesuaian Stok. Periksa koneksi jaringan lalu coba lagi.</span>
+            <button type="button" id="adjLiveFilterRetry" class="btn-adj-retry">Coba Lagi</button>
+        </div>
 
-                                    <div id="menuAdj_{{ $row->adjdtl_id }}" class="action-dropdown-menu">
-                                        <a href="{{ route('gudang.adjustment.show', $hdr->adj_id ?? 0) }}" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            <span>Lihat Dokumen</span>
-                                        </a>
-
-                                        @if($hdr)
-                                            <a href="{{ route('gudang.adjustment.worksheet-pdf', $hdr->adj_id) }}" target="_blank" class="action-dropdown-item">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                                <span>Cetak Worksheet</span>
-                                            </a>
-                                        @endif
-
-                                        @if($hdr && $hdr->status_cd === 'DRAFT')
-                                            @if(auth()->user()?->canCreateAdjustment())
-                                                <a href="{{ route('gudang.adjustment.edit', $hdr->adj_id) }}" class="action-dropdown-item">
-                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                                    <span>Edit Draft</span>
-                                                </a>
-                                            @endif
-                                            @if(auth()->user()?->canApproveAdjustment())
-                                                <button type="button" class="action-dropdown-item"
-                                                        onclick="openApproveModal({{ $hdr->adj_id }}, '{{ $hdr->adj_no }}')">
-                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                                    <span>Setujui &amp; Posting</span>
-                                                </button>
-                                            @endif
-                                        @endif
-
-                                        @if($hdr && $hdr->status_cd !== 'VOID' && auth()->user()?->canVoidAdjustment())
-                                            <button type="button" class="action-dropdown-item danger-item"
-                                                    onclick="openVoidModal({{ $hdr->adj_id }}, '{{ $hdr->adj_no }}')">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
-                                                <span>Batalkan (Void)</span>
-                                            </button>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="10" class="adj-empty-cell">
-                                    Belum ada riwayat penyesuaian stok. Klik tombol <strong>+ Catat Stok Opname</strong> untuk membuat dokumen baru.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        @else
-            <div class="adj-table-wrap">
-                <table class="adj-table">
-                    <thead>
-                        <tr>
-                            <th class="adj-th-center adj-col-no">No</th>
-                            <th>No. Berita Acara</th>
-                            <th class="adj-th-center">Tanggal</th>
-                            <th>Gudang Simpan</th>
-                            <th class="adj-th-center">Item</th>
-                            <th class="adj-th-right">Net Qty</th>
-                            <th class="adj-th-right">Net Nilai</th>
-                            <th class="adj-th-center">Status</th>
-                            <th>Catatan Berita Acara</th>
-                            <th class="adj-th-center adj-col-aksi">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($dataList as $index => $hdr)
-                            @php
-                                $netQty = (float) $hdr->total_selisih_qty;
-                                $netNilai = (float) $hdr->total_selisih_nilai;
-                            @endphp
-                            <tr>
-                                <td class="adj-td-center adj-col-no">
-                                    {{ $dataList->firstItem() + $index }}
-                                </td>
-                                <td>
-                                    <a href="{{ route('gudang.adjustment.show', $hdr->adj_id) }}" class="adj-doc-link">
-                                        {{ $hdr->adj_no }}
-                                    </a>
-                                </td>
-                                <td class="adj-td-center">
-                                    <span class="adj-doc-date">{{ $hdr->adj_tgl ? $hdr->adj_tgl->format('d/m/Y') : '-' }}</span>
-                                </td>
-                                <td>
-                                    <span class="adj-gudang-name">{{ $hdr->gudang->gudang_nm ?? '-' }}</span>
-                                </td>
-                                <td class="adj-td-center">
-                                    <span class="adj-item-count-pill">{{ $hdr->total_item }} Bahan</span>
-                                </td>
-                                <td class="adj-td-right">
-                                    <span class="adj-selisih-qty {{ $netQty < 0 ? 'is-deficit' : ($netQty > 0 ? 'is-surplus' : 'is-match') }}">
-                                        {{ $netQty > 0 ? '+' : '' }}{{ number_format($netQty, 2, ',', '.') }}
-                                    </span>
-                                </td>
-                                <td class="adj-td-right">
-                                    <span class="adj-nilai-diff {{ $netNilai < 0 ? 'is-deficit' : ($netNilai > 0 ? 'is-surplus' : 'is-match') }}">
-                                        {{ $netNilai < 0 ? '-' : ($netNilai > 0 ? '+' : '') }}Rp {{ number_format(abs($netNilai), 0, ',', '.') }}
-                                    </span>
-                                </td>
-                                <td class="adj-td-center">
-                                    @if($hdr->status_cd === 'VOID')
-                                        <span class="adj-pill-dot is-void"><span class="dot"></span><span>VOID</span></span>
-                                    @elseif($hdr->status_cd === 'DRAFT')
-                                        <span class="adj-pill-dot is-draft"><span class="dot"></span><span>DRAFT</span></span>
-                                    @elseif($hdr->status_cd === 'COMPLETED')
-                                        <span class="adj-pill-dot is-completed"><span class="dot"></span><span>COMPLETED</span></span>
-                                    @else
-                                        <span class="adj-pill-dot is-posted"><span class="dot"></span><span>POSTED</span></span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if($hdr->catatan_txt)
-                                        <span class="adj-catatan-text">{{ $hdr->catatan_txt }}</span>
-                                    @else
-                                        <span class="adj-catatan-empty">-</span>
-                                    @endif
-                                </td>
-                                <td class="adj-td-center adj-col-aksi">
-                                    <button type="button" class="btn-action-trigger"
-                                            onclick="toggleSmartActionDropdown(this, event, 'menuHdr_{{ $hdr->adj_id }}')">
-                                        <span>Aksi</span>
-                                        <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
-
-                                    <div id="menuHdr_{{ $hdr->adj_id }}" class="action-dropdown-menu">
-                                        <a href="{{ route('gudang.adjustment.show', $hdr->adj_id) }}" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            <span>Lihat Berita Acara</span>
-                                        </a>
-
-                                        <a href="{{ route('gudang.adjustment.worksheet-pdf', $hdr->adj_id) }}" target="_blank" class="action-dropdown-item">
-                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                            <span>Cetak Worksheet</span>
-                                        </a>
-
-                                        @if($hdr->status_cd === 'DRAFT')
-                                            @if(auth()->user()?->canCreateAdjustment())
-                                                <a href="{{ route('gudang.adjustment.edit', $hdr->adj_id) }}" class="action-dropdown-item">
-                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                                    <span>Edit Draft</span>
-                                                </a>
-                                            @endif
-                                            @if(auth()->user()?->canApproveAdjustment())
-                                                <button type="button" class="action-dropdown-item"
-                                                        onclick="openApproveModal({{ $hdr->adj_id }}, '{{ $hdr->adj_no }}')">
-                                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                                    <span>Setujui &amp; Posting</span>
-                                                </button>
-                                            @endif
-                                        @endif
-
-                                        @if($hdr->status_cd !== 'VOID' && auth()->user()?->canVoidAdjustment())
-                                            <button type="button" class="action-dropdown-item danger-item"
-                                                    onclick="openVoidModal({{ $hdr->adj_id }}, '{{ $hdr->adj_no }}')">
-                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
-                                                <span>Batalkan (Void)</span>
-                                            </button>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="10" class="adj-empty-cell">
-                                    Belum ada riwayat berita acara penyesuaian stok. Klik tombol <strong>+ Catat Stok Opname</strong> untuk membuat dokumen baru.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        @endif
-
-        @if ($dataList->hasPages())
-            <div class="adj-pagination-wrap">
-                {{ $dataList->withQueryString()->links() }}
-            </div>
-        @endif
+        <div id="adjTableWrapper" class="adj-table-region">
+            @include('gudang.adjustment.partials.table-content')
+        </div>
     </div>
 </div>
 

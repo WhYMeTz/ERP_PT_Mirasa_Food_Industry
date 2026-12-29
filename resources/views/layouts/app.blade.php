@@ -64,6 +64,50 @@
             justify-content: space-between;
         }
 
+        /* Standar Global Tombol Reset Filter ERP (SSOT: <x-btn-reset />) */
+        .btn-erp-reset {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            height: 38px;
+            padding: 0 0.85rem;
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            line-height: 1;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .btn-erp-reset:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        .btn-erp-reset svg {
+            flex-shrink: 0;
+        }
+
+        .btn-erp-reset.is-reset-hidden {
+            display: none !important;
+        }
+
+        /* Pastikan field error tetap bergaris merah meski sedang dalam kondisi focus */
+        .po-input-error:focus,
+        .is-invalid:focus {
+            border-color: #dc2626 !important;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18) !important;
+            outline: none !important;
+        }
+
         .alert-success {
             background-color: #ecfdf5;
             color: #065f46;
@@ -1905,6 +1949,46 @@
         window.erpFlashMessages = @json($erpFlashMessages);
     </script>
     <script src="{{ asset('js/layouts/erp-toast.js') }}?v={{ filemtime(public_path('js/layouts/erp-toast.js')) }}"></script>
+    <script>
+        (function () {
+            function syncErpAutoHideReset(btn) {
+                const scope = btn.closest('form, .sj-filter-bar, .fk-filter-bar, .rt-filter-bar, .po-filter-form, .lap-table-filter-bar, .ledger-filter-form') || btn.parentElement;
+                if (!scope) return;
+                let hasActive = false;
+                scope.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select').forEach(function (el) {
+                    if (el.disabled) return;
+                    const val = (el.value || '').trim();
+                    const upper = val.toUpperCase();
+                    if (val !== '' && upper !== 'ALL' && upper !== 'SEMUA') {
+                        hasActive = true;
+                    }
+                });
+                btn.classList.toggle('is-reset-hidden', !hasActive);
+            }
+
+            function initErpAutoHideResets() {
+                document.querySelectorAll('.btn-erp-reset[data-auto-hide="true"]').forEach(function (btn) {
+                    syncErpAutoHideReset(btn);
+                    const scope = btn.closest('form, .sj-filter-bar, .fk-filter-bar, .rt-filter-bar, .po-filter-form, .lap-table-filter-bar, .ledger-filter-form') || btn.parentElement;
+                    if (scope && !scope.__erpAutoHideResetBound) {
+                        scope.__erpAutoHideResetBound = true;
+                        const update = function () {
+                            scope.querySelectorAll('.btn-erp-reset[data-auto-hide="true"]').forEach(syncErpAutoHideReset);
+                        };
+                        scope.addEventListener('input', update);
+                        scope.addEventListener('change', update);
+                        scope.addEventListener('click', function () { setTimeout(update, 30); });
+                    }
+                });
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initErpAutoHideResets);
+            } else {
+                initErpAutoHideResets();
+            }
+        })();
+    </script>
     @stack('scripts')
 </body>
 

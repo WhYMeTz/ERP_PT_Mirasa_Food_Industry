@@ -637,7 +637,7 @@ function addRow(data = {}) {
                 <option value="">-- Pilih Nama Barang --</option>
                 ${optionsHtml}
             </select>
-            <div class="item-meta-bar" style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; min-height: 20px;">
+            <div class="item-meta-bar" style="display: ${isLockedDelivered ? 'flex' : 'none'}; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap;">
                 <span class="item-barang-code-badge" style="font-size: 0.72rem; font-weight: 700; color: #334155; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-variant-numeric: tabular-nums; display: none;">-</span>
                 ${isLockedDelivered ? `<span style="font-size: 0.7rem; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; padding: 1px 6px; border-radius: 4px;">Terkirim: ${kirimQty} ${curSatuan || 'Karton'}</span>` : ''}
                 <span class="item-stok-badge" style="font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 4px; display: none;"></span>
@@ -690,6 +690,7 @@ function addRow(data = {}) {
     checkEmptyState();
 
     const selBarang = tr.querySelector('.item-barang-select');
+    const metaBar = tr.querySelector('.item-meta-bar');
     const inCode = tr.querySelector('.item-barang-code');
     const codeBadge = tr.querySelector('.item-barang-code-badge');
     const stokBadge = tr.querySelector('.item-stok-badge');
@@ -713,6 +714,7 @@ function addRow(data = {}) {
             const satuan = opt.getAttribute('data-satuan') || 'Karton';
 
             if (inCode) inCode.value = code;
+            if (metaBar) metaBar.style.display = 'flex';
             if (codeBadge) {
                 codeBadge.textContent = code || '-';
                 codeBadge.style.display = code ? 'inline-block' : 'none';
@@ -772,6 +774,7 @@ function addRow(data = {}) {
         } else {
             // Revert ke Default Placeholder
             if (inCode) inCode.value = '-';
+            if (metaBar && !isLockedDelivered) metaBar.style.display = 'none';
             if (codeBadge) codeBadge.style.display = 'none';
             if (stokBadge) stokBadge.style.display = 'none';
             if (batchInfoEl) batchInfoEl.style.display = 'none';
@@ -927,7 +930,17 @@ function calculateGrandTotal() {
         totalQty += isNaN(qtyVal) ? 0 : qtyVal;
     });
 
-    const headerPotongan = parseFloat(document.getElementById('headerPotonganInput')?.value) || 0;
+    const potInput = document.getElementById('headerPotonganInput');
+    const potPctInput = document.getElementById('headerPotonganPersenInput');
+    if (window._soHeaderPotonganMode === 'percent' && potPctInput && potInput) {
+        const pct = Math.max(0, Math.min(100, parseFloat(potPctInput.value) || 0));
+        potInput.value = totalDpp > 0 ? Math.round(totalDpp * (pct / 100)) : 0;
+    } else if (potPctInput && potInput && document.activeElement !== potPctInput) {
+        const rpVal = parseFloat(potInput.value) || 0;
+        potPctInput.value = (totalDpp > 0 && rpVal > 0) ? (Math.round((rpVal / totalDpp) * 10000) / 100) : 0;
+    }
+
+    const headerPotongan = parseFloat(potInput?.value) || 0;
     const finalDpp = Math.max(0, totalDpp - headerPotongan);
     const grandTotal = finalDpp + totalPpn;
 
@@ -1048,9 +1061,21 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const potInput = document.getElementById('headerPotonganInput');
+    const potPctInput = document.getElementById('headerPotonganPersenInput');
+    window._soHeaderPotonganMode = 'nominal';
     if (potInput) {
         attachCleanNumericInput(potInput, '0');
-        potInput.addEventListener('input', calculateGrandTotal);
+        potInput.addEventListener('input', () => {
+            window._soHeaderPotonganMode = 'nominal';
+            calculateGrandTotal();
+        });
+    }
+    if (potPctInput) {
+        attachCleanNumericInput(potPctInput, '0');
+        potPctInput.addEventListener('input', () => {
+            window._soHeaderPotonganMode = 'percent';
+            calculateGrandTotal();
+        });
     }
 
     // Inisialisasi Event Listener TOP (Angka & Satuan)

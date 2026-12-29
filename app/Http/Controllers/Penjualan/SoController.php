@@ -698,13 +698,13 @@ class SoController extends Controller
         $date = $request->input('date') ?: date('Y-m-d');
 
         $klasifikasi = $request->input('klasifikasi');
-        $wilayah = $request->input('wilayah');
+        $seriesCd = $request->input('faktur_series_cd');
 
         if ($customerId) {
             $customer = MstCustomer::find($customerId);
             if ($customer) {
                 $klasifikasi = $customer->klasifikasi ?: $klasifikasi;
-                $wilayah = $customer->wilayah ?: ($customer->alamat_txt ?: $customer->customer_nm);
+                $seriesCd = $customer->faktur_series_cd ?: $seriesCd;
 
                 if (empty($klasifikasi)) {
                     $klasifikasi = MstCustomer::KLASIFIKASI_MANUAL;
@@ -712,7 +712,7 @@ class SoController extends Controller
             }
         }
 
-        $fakturNo = $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $wilayah, $isPpn, $date);
+        $fakturNo = $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $seriesCd, $isPpn, $date);
 
         return response()->json([
             'success'     => true,
@@ -927,7 +927,11 @@ class SoController extends Controller
             'isPpn'        => $layout['is_ppn'],
         ]);
 
-        $pdf->setPaper($layout['paper'], $layout['orientation']);
+        if (is_array($layout['paper'])) {
+            $pdf->setPaper($layout['paper']);
+        } else {
+            $pdf->setPaper($layout['paper'], $layout['orientation']);
+        }
 
         $fileName = $layout['prefix'] . preg_replace('/[^A-Za-z0-9\-]/', '', $order->so_no) . '.pdf';
         return $pdf->stream($fileName);

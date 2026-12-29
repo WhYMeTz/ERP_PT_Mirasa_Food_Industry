@@ -47,7 +47,7 @@
             </select>
             <button type="submit" class="btn btn-secondary">Cari</button>
             @if (request()->anyFilled(['search', 'jenis', 'kota', 'top']))
-                <a href="{{ route('master.supplier.index') }}" class="btn btn-secondary" title="Reset Filter">&times;</a>
+                <x-btn-reset :href="route('master.supplier.index')" title="Reset Filter" />
             @endif
         </form>
         <span style="color: #64748b; font-size: 0.875rem;">Total Data: <strong>{{ $suppliers->total() }}</strong></span>

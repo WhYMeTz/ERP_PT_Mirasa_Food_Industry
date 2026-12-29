@@ -198,7 +198,7 @@ function initLaporanCharts() {
     const isExecutivePalette = Boolean(window.lapChartData.palette);
     const pal = window.lapChartData.palette || {
         po: '#0f172a',
-        direct: '#059669',
+        direct: '#0f766e',
         bp: '#94a3b8'
     };
 
@@ -217,9 +217,10 @@ function initLaporanCharts() {
 
         if (isExecutivePalette && Array.isArray(trendData.total)) {
             const ctx = trendEl.getContext('2d');
+            const lineColor = pal.po || '#0f172a';
             const grad = ctx.createLinearGradient(0, 0, 0, 220);
-            grad.addColorStop(0, 'rgba(43, 91, 132, 0.22)');
-            grad.addColorStop(1, 'rgba(43, 91, 132, 0.0)');
+            grad.addColorStop(0, hexToRgba(lineColor, 0.08));
+            grad.addColorStop(1, hexToRgba(lineColor, 0.0));
 
             new Chart(ctx, {
                 type: 'line',
@@ -228,17 +229,17 @@ function initLaporanCharts() {
                     datasets: [{
                         label: 'Total Omzet',
                         data: trendData.total,
-                        borderColor: '#2b5b84',
+                        borderColor: lineColor,
                         backgroundColor: grad,
                         fill: true,
                         cubicInterpolationMode: 'monotone',
-                        tension: 0.36,
-                        borderWidth: 2.4,
-                        pointRadius: 4.5,
-                        pointHoverRadius: 6.5,
-                        pointBackgroundColor: '#ffffff',
-                        pointBorderColor: '#2b5b84',
-                        pointBorderWidth: 2.2
+                        tension: 0.22,
+                        borderWidth: 2,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 5.5,
+                        pointBackgroundColor: lineColor,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 1.5
                     }]
                 },
                 options: {
@@ -350,15 +351,16 @@ function initLaporanCharts() {
                 datasets: [{
                     data: [ch.po, ch.direct, ch.bp],
                     backgroundColor: [pal.po, pal.direct, pal.bp],
-                    borderWidth: 2,
+                    borderWidth: 3,
                     borderColor: '#ffffff',
+                    borderRadius: 4,
                     hoverOffset: 4
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '66%',
+                cutout: '72%',
                 plugins: {
                     legend: { display: false },
                     tooltip: {

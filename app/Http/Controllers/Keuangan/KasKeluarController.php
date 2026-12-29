@@ -10,7 +10,9 @@ use App\Models\Keuangan\MstKategoriPengeluaran;
 use App\Models\MasterData\MstKaryawan;
 use App\Services\Keuangan\KasBankService;
 use App\Services\Keuangan\KasKeluarService;
+use App\Services\Keuangan\PengaturanJurnalService;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,28 +28,84 @@ class KasKeluarController extends Controller
     /**
      * Daftar Riwayat Pengeluaran Kas Operasional Pabrik (BKK Non-Tagihan)
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
+        $perPage = (int) $request->input('per_page', 15);
+        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
+            $perPage = 15;
+        }
+
+        $rawStatus = strtoupper(trim((string) $request->input('status_cd', '')));
+        $statusCd = in_array($rawStatus, ['DRAFT', 'POSTED', 'VOID'], true) ? $rawStatus : '';
+
         $filters = [
             'kas_bank_id'  => $request->input('kas_bank_id'),
             'kategori'     => $request->input('kategori'),
-            'status_cd'    => $request->input('status_cd'),
+            'status_cd'    => $statusCd,
             'metode_bayar' => $request->input('metode_bayar'),
             'search'       => $request->input('search'),
             'tgl_mulai'    => $request->input('tgl_mulai'),
             'tgl_selesai'  => $request->input('tgl_selesai'),
+            'per_page'     => $perPage,
         ];
 
-        $operasionalList = $this->kasKeluarService->getKasKeluarListPaginated($filters, 15);
-        $kasBanks        = $this->kasBankService->getAllKasBank();
+        $hasActiveBkkFilter = trim((string) ($filters['search'] ?? '')) !== ''
+            || $statusCd !== ''
+            || !empty($filters['kategori'])
+            || !empty($filters['kas_bank_id'])
+            || !empty($filters['metode_bayar'])
+            || !empty($filters['tgl_mulai'])
+            || !empty($filters['tgl_selesai']);
 
-        $countOperasional = DatKasKeluarHdr::where('deleted_st', false)->count();
-        $countDraft       = DatKasKeluarHdr::where('deleted_st', false)->where('status_cd', 'DRAFT')->count();
-        $countPosted      = DatKasKeluarHdr::where('deleted_st', false)->where('status_cd', 'POSTED')->count();
-        $countVoid        = DatKasKeluarHdr::where('deleted_st', false)->where('status_cd', 'VOID')->count();
-        $totalOperasional = (float) DatKasKeluarHdr::where('deleted_st', false)
-            ->whereIn('status_cd', ['DRAFT', 'POSTED'])
-            ->sum('total_keluar');
+        $isAjaxRequest = $request->boolean('ajax_refresh') || $request->ajax() || $request->wantsJson();
+        // Strip internal AJAX marker before paginator generates query strings.
+        if ($request->query->has('ajax_refresh')) {
+            $request->query->remove('ajax_refresh');
+        }
+
+        $operasionalList = $this->kasKeluarService->getKasKeluarListPaginated($filters, $perPage);
+
+        $statusAgg = DatKasKeluarHdr::where('deleted_st', false)
+            ->selectRaw("
+                COUNT(*) AS total_all,
+                SUM(CASE WHEN status_cd = 'DRAFT' THEN 1 ELSE 0 END) AS total_draft,
+                SUM(CASE WHEN status_cd = 'POSTED' THEN 1 ELSE 0 END) AS total_posted,
+                SUM(CASE WHEN status_cd = 'VOID' THEN 1 ELSE 0 END) AS total_void,
+                COALESCE(SUM(CASE WHEN status_cd IN ('DRAFT', 'POSTED') THEN total_keluar ELSE 0 END), 0) AS sum_operasional
+            ")
+            ->first();
+
+        $countOperasional = (int) ($statusAgg->total_all ?? 0);
+        $countDraft       = (int) ($statusAgg->total_draft ?? 0);
+        $countPosted      = (int) ($statusAgg->total_posted ?? 0);
+        $countVoid        = (int) ($statusAgg->total_void ?? 0);
+        $totalOperasional = (float) ($statusAgg->sum_operasional ?? 0);
+
+        $statusCounts = [
+            'all'    => $countOperasional,
+            'draft'  => $countDraft,
+            'posted' => $countPosted,
+            'void'   => $countVoid,
+        ];
+
+        if ($isAjaxRequest) {
+            $html = view('keuangan.kas_keluar.partials.table-content', compact(
+                'operasionalList',
+                'filters',
+                'perPage',
+                'hasActiveBkkFilter'
+            ))->render();
+
+            return response()->json([
+                'status'        => 'success',
+                'html'          => $html,
+                'total'         => $operasionalList->total(),
+                'status_counts' => $statusCounts,
+                'has_filter'    => $hasActiveBkkFilter,
+            ]);
+        }
+
+        $kasBanks = $this->kasBankService->getAllKasBank();
 
         $kategoriMasterList = MstKategoriPengeluaran::where('deleted_st', false)
             ->where('active_st', true)
@@ -71,11 +129,14 @@ class KasKeluarController extends Controller
             'operasionalList',
             'kasBanks',
             'filters',
+            'perPage',
+            'hasActiveBkkFilter',
             'countOperasional',
             'countDraft',
             'countPosted',
             'countVoid',
             'totalOperasional',
+            'statusCounts',
             'kategoriMasterList',
             'kategoriList'
         ));
@@ -86,18 +147,96 @@ class KasKeluarController extends Controller
      */
     public function create(Request $request): View
     {
-        $kasBanks = MstKasBank::where('deleted_st', false)
+        $pengaturanJurnalService = app(PengaturanJurnalService::class);
+
+        $kasBanks = MstKasBank::with('coa')
+            ->where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('tipe_akun', 'asc')
             ->orderBy('nama_akun', 'asc')
             ->get();
 
-        // Seluruh akun COA aktif (urut kode_akun) untuk pilihan/override Akun COA Beban di form BKK
+        // Fallback COA Kas/Bank default (BKK_AKUN_KAS_DEFAULT) agar preview jurnal identik dengan KasKeluarService
+        $defaultKasCoa = null;
+        $fallbackKasCoaId = $pengaturanJurnalService->getCoaId('BKK_AKUN_KAS_DEFAULT');
+        if ($fallbackKasCoaId) {
+            $defaultKasCoa = MstCoa::where('deleted_st', false)->find($fallbackKasCoaId);
+        }
+        if (!$defaultKasCoa) {
+            $fallbackKasKode = $pengaturanJurnalService->getCoaKode('BKK_AKUN_KAS_DEFAULT', '1104');
+            $defaultKasCoa = MstCoa::where('deleted_st', false)->where('kode_akun', $fallbackKasKode)->first()
+                ?? MstCoa::where('deleted_st', false)->where('kode_akun', '1100')->first();
+        }
+
+        // Fallback COA Beban default (BKK_AKUN_BEBAN_DEFAULT)
+        $defaultBebanCoa = null;
+        $fallbackBebanCoaId = $pengaturanJurnalService->getCoaId('BKK_AKUN_BEBAN_DEFAULT');
+        if ($fallbackBebanCoaId) {
+            $defaultBebanCoa = MstCoa::where('deleted_st', false)->find($fallbackBebanCoaId);
+        }
+        if (!$defaultBebanCoa) {
+            $fallbackBebanKode = $pengaturanJurnalService->getCoaKode('BKK_AKUN_BEBAN_DEFAULT', '6108');
+            $defaultBebanCoa = MstCoa::where('deleted_st', false)->where('kode_akun', $fallbackBebanKode)->first()
+                ?? MstCoa::where('deleted_st', false)->where('kode_akun', '6110')->first();
+        }
+
+        $kasBanksPayload = $kasBanks->map(static function (MstKasBank $kb) use ($defaultKasCoa): array {
+            $resolvedCoa = null;
+            if ($kb->coa && !$kb->coa->deleted_st) {
+                $resolvedCoa = $kb->coa;
+            } elseif (!empty($kb->coa_id)) {
+                $resolvedCoa = MstCoa::where('deleted_st', false)->find((int) $kb->coa_id);
+            }
+
+            if (!$resolvedCoa) {
+                $kodeKas = trim($kb->getCoaKodeAkun());
+                if ($kodeKas !== '') {
+                    $resolvedCoa = MstCoa::where('deleted_st', false)->where('kode_akun', $kodeKas)->first();
+                }
+            }
+
+            if (!$resolvedCoa) {
+                $resolvedCoa = $defaultKasCoa;
+            }
+
+            return [
+                'kas_bank_id'    => $kb->kas_bank_id,
+                'nama_akun'      => $kb->nama_akun,
+                'tipe_akun'      => $kb->tipe_akun,
+                'saldo_berjalan' => (float) $kb->saldo_berjalan,
+                'coa_id'         => $resolvedCoa?->coa_id,
+                'coa_kode'       => $resolvedCoa?->kode_akun ?? '',
+                'coa_nama'       => $resolvedCoa?->nama_akun ?? '',
+            ];
+        })->values();
+
+        $defaultKasCoaPayload = $defaultKasCoa ? [
+            'coa_id'    => $defaultKasCoa->coa_id,
+            'kode_akun' => $defaultKasCoa->kode_akun,
+            'nama_akun' => $defaultKasCoa->nama_akun,
+        ] : null;
+
+        $defaultBebanCoaPayload = $defaultBebanCoa ? [
+            'coa_id'    => $defaultBebanCoa->coa_id,
+            'kode_akun' => $defaultBebanCoa->kode_akun,
+            'nama_akun' => $defaultBebanCoa->nama_akun,
+        ] : null;
+
+        $bkkTemplateKet = $pengaturanJurnalService->getTemplate('BKK_TEMPLATE_KET', '{uraian}');
+
         $coaList = MstCoa::active()
             ->orderBy('kode_akun', 'asc')
             ->get();
 
-        // Akun-akun beban operasional resmi perusahaan (6xxx dan penyusutan 5301)
+        $coaListPayload = $coaList->map(static function (MstCoa $coa): array {
+            return [
+                'coa_id'        => $coa->coa_id,
+                'kode_akun'     => $coa->kode_akun,
+                'nama_akun'     => $coa->nama_akun,
+                'kategori_akun' => $coa->kategori_akun,
+            ];
+        })->values();
+
         $expenseCoas = MstCoa::where('deleted_st', false)
             ->where('active_st', true)
             ->where(function ($q) {
@@ -108,13 +247,11 @@ class KasKeluarController extends Controller
             ->orderBy('kode_akun', 'asc')
             ->get();
 
-        // Daftar Karyawan Aktif untuk Pemohon Dana
         $karyawanList = MstKaryawan::where('deleted_st', false)
             ->where('active_st', true)
             ->orderBy('karyawan_nm')
             ->get(['karyawan_id', 'karyawan_nm', 'departemen_cd', 'jabatan_nm']);
 
-        // Daftar Kategori Pengeluaran Aktif dari Master Data dengan Relasi COA Default
         $kategoriMasterList = MstKategoriPengeluaran::with('coaDefault')
             ->where('deleted_st', false)
             ->where('active_st', true)
@@ -137,7 +274,12 @@ class KasKeluarController extends Controller
 
         return view('keuangan.kas_keluar.create', compact(
             'kasBanks',
+            'kasBanksPayload',
+            'defaultKasCoaPayload',
+            'defaultBebanCoaPayload',
+            'bkkTemplateKet',
             'coaList',
+            'coaListPayload',
             'expenseCoas',
             'karyawanList',
             'kategoriMasterList',

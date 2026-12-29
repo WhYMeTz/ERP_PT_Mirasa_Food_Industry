@@ -192,7 +192,7 @@
                     </label>
                     <select id="ppn_tipe" name="ppn_tipe" class="fk-select" required>
                         <option value="NON_PPN" {{ old('ppn_tipe') === 'NON_PPN' ? 'selected' : '' }}>NON PPN (Bebas PPN / Tarif 0%)</option>
-                        <option value="PPN_11" {{ old('ppn_tipe') === 'PPN_11' ? 'selected' : '' }}>PPN 11% (Faktur Pajak Standar)</option>
+                        <option value="PPN_11" {{ old('ppn_tipe') === 'PPN_11' ? 'selected' : '' }}>{{ \App\Models\MasterData\MstPajak::getActiveSalesPpnLabel() }} — Faktur Pajak Standar</option>
                     </select>
                 </div>
             </div>

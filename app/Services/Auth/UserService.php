@@ -10,18 +10,6 @@ use Illuminate\Support\Facades\Hash;
 class UserService
 {
     /**
-     * Daftar peran (roles) hak akses resmi ERP PT Mirasa
-     */
-    public const ROLES = [
-        'SUPERADMIN'     => 'Super Administrator (Akses Penuh)',
-        'STAFF_PRODUKSI' => 'Staff / Operator Produksi (Terkunci ke Unit Pabrik)',
-        'ADMIN_GUDANG'   => 'Admin / Petugas Gudang (Terkunci ke Gudang Tugas)',
-        'PURCHASING'     => 'Purchasing / Pengadaan Bahan Baku',
-        'FINANCE'        => 'Finance & Akuntansi (Hutang / Piutang)',
-        'QC'             => 'Quality Control & Grading Mutu',
-    ];
-
-    /**
      * Mengambil daftar pengguna terpaginasi
      */
     public function getAllPaginated(int $perPage = 15, ?string $search = null, ?string $role = null): LengthAwarePaginator
@@ -233,7 +221,6 @@ class UserService
      */
     public function getAvailableRoles(): array
     {
-        $dynamicRoles = app(RoleService::class)->getRolesForSelect();
-        return !empty($dynamicRoles) ? $dynamicRoles : self::ROLES;
+        return app(RoleService::class)->getRolesForSelect();
     }
 }

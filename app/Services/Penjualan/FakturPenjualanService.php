@@ -244,10 +244,10 @@ class FakturPenjualanService
         $topTxt = $order?->top_txt ?: ($customer?->top_txt ?? '7 Hari');
         $jatuhTempo = $this->calculateDueDate($fakturTgl, $topTxt);
 
-        // Tentukan status PPN
-        $isPpn = ($order && ($order->ppn_nominal > 0 || $order->ppn_tipe === 'PPN_11'));
+        // Tentukan status PPN secara dinamis dari SO / default_ppn customer
+        $isPpn = ($order && ($order->ppn_nominal > 0 || \App\Models\MasterData\MstPajak::isTaxableCode($order->ppn_tipe)));
         if (!$isPpn && $customer) {
-            $isPpn = ($customer->default_ppn === 'PPN_11');
+            $isPpn = \App\Models\MasterData\MstPajak::isTaxableCode($customer->default_ppn);
         }
 
         // Generate No Faktur resmi standar perusahaan: bersih jika 1 kali kirim, sub-indeks (-1, -2) jika parsial
@@ -289,7 +289,10 @@ class FakturPenjualanService
                 : (float) ($soDtl?->potongan_nominal ?? 0);
             $diskonNominal = ($diskonPersen > 0 ? ($bruto * ($diskonPersen / 100)) : 0) + $potonganProrata;
             $netto = max(0, $bruto - $diskonNominal);
-            $ppnNominal = $isPpn ? ($netto * 0.11) : 0;
+            $activePpnRate = ($order && (float) $order->ppn_persen > 0)
+                ? (float) $order->ppn_persen
+                : \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
+            $ppnNominal = $isPpn ? ($netto * ($activePpnRate / 100)) : 0;
             $itemTotal = $netto + $ppnNominal;
 
             $subtotalBruto += $bruto;
@@ -328,7 +331,7 @@ class FakturPenjualanService
             'top_txt'             => $topTxt,
             'is_ppn'              => $isPpn,
             'ppn_tipe'            => $isPpn ? 'PPN_11' : 'NON_PPN',
-            'ppn_persen'          => $isPpn ? 11.00 : 0.00,
+            'ppn_persen'          => $isPpn ? (($order && (float) $order->ppn_persen > 0) ? (float) $order->ppn_persen : \App\Models\MasterData\MstPajak::getActiveSalesPpnRate()) : 0.00,
             'subtotal_bruto'      => $subtotalBruto,
             'total_diskon'        => $totalDiskon,
             'total_potongan'      => $headerPotongan,
@@ -371,13 +374,13 @@ class FakturPenjualanService
         $topTxt = $order?->top_txt ?: ($customer?->top_txt ?? '7 Hari');
         $jatuhTempo = $this->calculateDueDate($fakturTgl, $topTxt);
 
-        // Tentukan status PPN
-        $isPpn = ($order && ($order->ppn_nominal > 0 || $order->ppn_tipe === 'PPN_11'));
+        // Tentukan status PPN secara dinamis dari SO / default_ppn customer
+        $isPpn = ($order && ($order->ppn_nominal > 0 || \App\Models\MasterData\MstPajak::isTaxableCode($order->ppn_tipe)));
         if (!$isPpn && $customer) {
-            $isPpn = ($customer->default_ppn === 'PPN_11');
+            $isPpn = \App\Models\MasterData\MstPajak::isTaxableCode($customer->default_ppn);
         }
         $ppnTipe = $isPpn ? 'PPN_11' : 'NON_PPN';
-        $ppnPersen = $isPpn ? 11.00 : 0.00;
+        $ppnPersen = $isPpn ? \App\Models\MasterData\MstPajak::getActiveSalesPpnRate() : 0.00;
 
         // Generate No Faktur resmi: selalu bersih (1 PO = 1 Faktur utuh tanpa suffix -1, -2)
         $klasifikasi = $customer?->klasifikasi ?? 'MANUAL';
@@ -424,7 +427,10 @@ class FakturPenjualanService
                         : (float) ($soDtl?->potongan_nominal ?? 0);
                     $diskonNominal = ($diskonPersen > 0 ? ($bruto * ($diskonPersen / 100)) : 0) + $potonganProrata;
                     $netto = max(0, $bruto - $diskonNominal);
-                    $ppnNominal = $isPpn ? ($netto * 0.11) : 0;
+                    $activePpnRate = ($order && (float) $order->ppn_persen > 0)
+                ? (float) $order->ppn_persen
+                : \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
+            $ppnNominal = $isPpn ? ($netto * ($activePpnRate / 100)) : 0;
                     $itemTotal = $netto + $ppnNominal;
 
                     $additionalBruto += $bruto;
@@ -504,7 +510,10 @@ class FakturPenjualanService
                 : (float) ($soDtl?->potongan_nominal ?? 0);
             $diskonNominal = ($diskonPersen > 0 ? ($bruto * ($diskonPersen / 100)) : 0) + $potonganProrata;
             $netto = max(0, $bruto - $diskonNominal);
-            $ppnNominal = $isPpn ? ($netto * 0.11) : 0;
+            $activePpnRate = ($order && (float) $order->ppn_persen > 0)
+                ? (float) $order->ppn_persen
+                : \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
+            $ppnNominal = $isPpn ? ($netto * ($activePpnRate / 100)) : 0;
             $itemTotal = $netto + $ppnNominal;
 
             $subtotalBruto += $bruto;
@@ -744,7 +753,7 @@ class FakturPenjualanService
             } else {
                 $klasifikasi = $customer?->klasifikasi ?? 'MANUAL';
                 $seriesCd = $customer?->faktur_series_cd ?: null;
-                $isPpn = ($data['ppn_tipe'] ?? 'NON_PPN') === 'PPN_11';
+                $isPpn = \App\Models\MasterData\MstPajak::isTaxableCode($data['ppn_tipe'] ?? 'NON_PPN');
                 $fakturNo = $this->codeGenerator->generateFakturByKlasifikasi($klasifikasi, $seriesCd, $isPpn, $fakturTgl);
             }
 
@@ -787,7 +796,9 @@ class FakturPenjualanService
                 'customer_po_no'    => $data['customer_po_no'] ?? $order?->customer_po_no,
                 'top_txt'           => $data['top_txt'] ?? $order?->top_txt,
                 'ppn_tipe'          => $data['ppn_tipe'] ?? 'NON_PPN',
-                'ppn_persen'        => ($data['ppn_tipe'] ?? 'NON_PPN') === 'PPN_11' ? 11.00 : 0.00,
+                'ppn_persen'        => \App\Models\MasterData\MstPajak::isTaxableCode($data['ppn_tipe'] ?? 'NON_PPN')
+                    ? \App\Models\MasterData\MstPajak::getActiveSalesPpnRate()
+                    : 0.00,
                 'subtotal_bruto'    => $subtotalBruto,
                 'total_diskon'      => $totalDiskon,
                 'total_potongan'    => $potongan,

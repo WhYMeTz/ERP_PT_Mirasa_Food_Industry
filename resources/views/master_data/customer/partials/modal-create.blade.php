@@ -1,9 +1,23 @@
 {{-- MODAL TAMBAH CUSTOMER --}}
 <div id="modalTambahCustomer" class="modal-backdrop">
     <div class="modal-dialog" style="max-width: 680px; width: 94%;">
-        <div class="modal-header">
-            <h2 class="modal-title">Tambah Customer Baru</h2>
-            <button type="button" class="modal-close" onclick="closeModal('modalTambahCustomer')">&times;</button>
+        <div class="modal-header" style="padding: 1.15rem 1.35rem; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span style="width: 34px; height: 34px; border-radius: 9px; background: #f8fafc; border: 1px solid #e2e8f0; display: inline-flex; align-items: center; justify-content: center; color: #0f172a; flex-shrink: 0;">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </span>
+                <div>
+                    <h2 class="modal-title" style="margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.3;">Tambah Customer Baru</h2>
+                    <p style="margin: 0.15rem 0 0; font-size: 0.775rem; color: #64748b;">Registrasi mitra pelanggan baru beserta pengaturan faktur &amp; surat jalan</p>
+                </div>
+            </div>
+            <button type="button" class="modal-close" onclick="closeModal('modalTambahCustomer')" aria-label="Tutup modal" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 7px; border: none; background: transparent; color: #64748b; cursor: pointer;">
+                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
         </div>
         <form id="formCreateCustomer" action="{{ route('master.customer.store') }}" method="POST" novalidate onsubmit="return validateCustomerForm(this)">
             @csrf
@@ -108,7 +122,7 @@
                         <label for="create_default_ppn" class="form-label">Default Pajak Faktur</label>
                         <select id="create_default_ppn" name="default_ppn" class="form-control">
                             <option value="NON_PPN">Non-PPN (0%)</option>
-                            <option value="PPN_11">Ber-PPN (11%)</option>
+                            <option value="PPN_11">{{ \App\Models\MasterData\MstPajak::getActiveSalesPpnLabel() }}</option>
                         </select>
                     </div>
                 </div>

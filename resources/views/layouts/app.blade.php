@@ -1575,27 +1575,27 @@
                                             @endif
                                             @if (Auth::user()->canManageUsers())
                                                 <li class="sb-tree-node">
-                                                    <a href="{{ route('admin.users.index') }}" class="sb-tree-item {{ request()->routeIs('admin.users.index') ? 'active' : '' }}">
+                                                    <a href="{{ route('admin.roles.index') }}" class="sb-tree-item {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                                                         </svg>
-                                                        <span class="sb-tree-label">Pengguna Sistem (Users)</span>
+                                                        <span class="sb-tree-label">Manajemen Peran (Roles)</span>
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
                                                     <a href="{{ route('admin.users.permissions') }}" class="sb-tree-item {{ request()->routeIs('admin.users.permissions*') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                                                         </svg>
                                                         <span class="sb-tree-label">Matriks Hak Akses</span>
                                                     </a>
                                                 </li>
                                                 <li class="sb-tree-node">
-                                                    <a href="{{ route('admin.roles.index') }}" class="sb-tree-item {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
+                                                    <a href="{{ route('admin.users.index') }}" class="sb-tree-item {{ request()->routeIs('admin.users.index') ? 'active' : '' }}">
                                                         <svg class="sb-tree-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.65" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                                         </svg>
-                                                        <span class="sb-tree-label">Manajemen Peran (Roles)</span>
+                                                        <span class="sb-tree-label">Pengguna Sistem (Users)</span>
                                                     </a>
                                                 </li>
                                             @endif
@@ -1947,6 +1947,8 @@
     @endphp
     <script>
         window.erpFlashMessages = @json($erpFlashMessages);
+        window.ERP_ACTIVE_PPN_RATE = {{ \App\Models\MasterData\MstPajak::getActiveSalesPpnRate() }};
+        window.ERP_ACTIVE_PPN_LABEL = @json(\App\Models\MasterData\MstPajak::getActiveSalesPpnLabel());
     </script>
     <script src="{{ asset('js/layouts/erp-toast.js') }}?v={{ filemtime(public_path('js/layouts/erp-toast.js')) }}"></script>
     <script>

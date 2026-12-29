@@ -395,12 +395,13 @@ document.addEventListener('DOMContentLoaded', function () {
         let dppNominal = nettoAfterPotongan;
 
         if (isPpn) {
-            ppnNominal = Math.round(dppNominal * 0.11);
+            const activePpnRate = Number(window.ERP_ACTIVE_PPN_RATE) || 0;
+            ppnNominal = Math.round(dppNominal * (activePpnRate / 100));
             if (dppRowEl) dppRowEl.style.display = 'flex';
             if (displayDppEl) displayDppEl.textContent = formatRupiah(dppNominal);
             if (ppnRowEl) ppnRowEl.style.display = 'flex';
             if (displayPpnEl) displayPpnEl.textContent = '+ ' + formatRupiah(ppnNominal);
-            if (displayPpnStatus) displayPpnStatus.textContent = 'PPN 11%';
+            if (displayPpnStatus) displayPpnStatus.textContent = window.ERP_ACTIVE_PPN_LABEL || 'Ber-PPN';
         } else {
             if (dppRowEl) dppRowEl.style.display = 'none';
             if (ppnRowEl) ppnRowEl.style.display = 'none';

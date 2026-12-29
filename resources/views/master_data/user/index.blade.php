@@ -1,235 +1,322 @@
 @extends('layouts.app')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/master/barang/barang-index.css') }}?v={{ file_exists(public_path('css/master/barang/barang-index.css')) ? filemtime(public_path('css/master/barang/barang-index.css')) : time() }}">
     <link rel="stylesheet" href="{{ asset('css/master/user/user-signature.css') }}">
+    <style>
+        .usr-status-dot {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .usr-status-dot::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .usr-status-dot.is-active { color: #166534; }
+        .usr-status-dot.is-active::before { background: #16a34a; }
+        .usr-status-dot.is-inactive { color: #991b1b; }
+        .usr-status-dot.is-inactive::before { background: #dc2626; }
+        .usr-status-dot.is-warn { color: #b45309; }
+        .usr-status-dot.is-warn::before { background: #d97706; }
+        .usr-role-chip {
+            display: inline-block;
+            padding: 0.22rem 0.55rem;
+            border-radius: 6px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.725rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            background: #f1f5f9;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+        .usr-role-chip.is-superadmin {
+            background: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+        }
+    </style>
 @endpush
 
-@section('title', 'Manajemen Pengguna & Hak Akses Gudang - ERP PT Mirasa')
+@section('title', 'Manajemen Pengguna & Hak Akses - ERP PT Mirasa')
 
 @section('content')
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-    <div>
-        <h1 style="font-size: 1.5rem; font-weight: 700; color: #0f172a;">Manajemen Pengguna & Hak Akses</h1>
-        <p style="color: #64748b; font-size: 0.875rem; margin-top: 0.25rem;">Pengaturan akun login, hak akses (Role), dan penugasan lokasi gudang/pabrik (Gudang Magelang, Gudang Bahan Baku, dll).</p>
-    </div>
-    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-        <button type="button" onclick="openModal('modalKelolaRoles')" class="btn btn-secondary" style="border: 1px solid #cbd5e1; color: #475569; font-weight: 700;">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-            ✨ Kelola Peran (Role)
-        </button>
-        <button type="button" onclick="openRolePermissionModal('ADMIN_GUDANG')" class="btn btn-secondary" style="border: 1px solid #cbd5e1; color: #0284c7; font-weight: 700;">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-            🛡️ Atur Hak Akses Peran (Popup)
-        </button>
-        <button type="button" onclick="openModal('modalTambahUser')" class="btn btn-primary">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-            Tambah Akun Pengguna
-        </button>
-    </div>
-</div>
+<div class="brg-page-wrapper">
 
-{{-- TAB SWITCHER --}}
-<div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; flex-wrap: wrap;">
-    <a href="{{ route('admin.users.index') }}" 
-       style="padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none; font-size: 0.875rem; font-weight: 700; background: #0284c7; color: #ffffff;">
-        👥 Daftar Akun Pengguna
-    </a>
-    <a href="{{ route('admin.users.permissions') }}" 
-       style="padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none; font-size: 0.875rem; font-weight: 500; color: #64748b;">
-        🛡️ Pengaturan Izin Peran (Permissions)
-    </a>
-    <a href="{{ route('admin.roles.index') }}" 
-       style="padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none; font-size: 0.875rem; font-weight: 500; color: #64748b;">
-        ✨ Manajemen Peran (Roles)
-    </a>
-</div>
-
-<div class="card">
-    <div class="card-header">
-        <form action="{{ route('admin.users.index') }}" method="GET" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; max-width: 600px; width: 100%;">
-            <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari nama, email, role, atau karyawan..." class="form-control" style="padding: 0.5rem 0.75rem; max-width: 260px;">
-            <select name="role" class="form-control" style="padding: 0.5rem 0.75rem; max-width: 220px;" onchange="this.form.submit()">
-                <option value="">-- Semua Hak Akses / Role --</option>
-                @foreach ($roleList as $key => $label)
-                    <option value="{{ $key }}" {{ ($role ?? '') === $key ? 'selected' : '' }}>{{ $key }}</option>
-                @endforeach
-            </select>
-            <button type="submit" class="btn btn-secondary">Filter</button>
-            @if(!empty($search) || !empty($role))
-                <x-btn-reset :href="route('admin.users.index')" title="Reset Filter" />
-            @endif
-        </form>
-        <span style="color: #64748b; font-size: 0.875rem;">Total Akun: <strong>{{ $userList->total() }}</strong></span>
+    {{-- 1. TOP HEADER SECTION (ALIGNED WITH MASTER DATA BARANG & PRODUKSI) --}}
+    <div class="brg-top-header">
+        <div>
+            <div class="brg-header-kicker">Master &amp; Sistem</div>
+            <h1 class="brg-header-title">Manajemen Pengguna &amp; Hak Akses</h1>
+            <p class="brg-header-subtitle">
+                Pengaturan akun login, peran operasional, matriks izin, dan penugasan lokasi entitas atau gudang.
+            </p>
+        </div>
+        <div class="brg-header-actions">
+            <button type="button" onclick="openModal('modalTambahUser')" class="btn-pill-dark">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span>Tambah Akun Pengguna</span>
+            </button>
+        </div>
     </div>
 
-    <div style="overflow-x: auto;">
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 50px;">No</th>
-                    <th>Nama Pengguna</th>
-                    <th>Email Login</th>
-                    <th>Profil Karyawan</th>
-                    <th>Peran (Role)</th>
-                    <th>Tanda Tangan & Cap</th>
-                    <th>Penugasan Perusahaan / Cabang</th>
-                    <th>Status</th>
-                    <th style="width: 150px; text-align: right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($userList as $index => $item)
+    {{-- 2. KPI SUMMARY CARDS (4 KOLOM MONOKROMATIK) --}}
+    <div class="brg-metrics-grid">
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Total Akun Aktif</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($userStats['total_akun'] ?? $userList->total(), 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Akun login terdaftar di sistem</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Peran Aktif</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($userStats['total_peran'] ?? $allRoles->count(), 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Klasifikasi peran operasional</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Sudah Ditugaskan</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($userStats['sudah_ditugaskan'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Memiliki akses entitas atau gudang</div>
+        </div>
+
+        <div class="brg-metric-card">
+            <div class="brg-metric-top">
+                <div class="brg-metric-header-left">
+                    <span class="brg-metric-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </span>
+                    <span class="brg-metric-label">Belum Ditugaskan</span>
+                </div>
+                <span class="brg-metric-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="brg-metric-value">{{ number_format($userStats['belum_ditugaskan'] ?? 0, 0, ',', '.') }}</div>
+            <div class="brg-metric-footer">Menunggu penugasan lokasi entitas</div>
+        </div>
+    </div>
+
+    {{-- 3. MAIN DATA CARD --}}
+    <div class="brg-main-card">
+        <div class="brg-control-bar">
+            <form id="userFilterForm" action="{{ route('admin.users.index') }}" method="GET" class="brg-filter-form">
+                <div class="brg-search-wrapper">
+                    <span class="brg-search-icon">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </span>
+                    <input type="text"
+                           id="userSearchInput"
+                           name="search"
+                           value="{{ $search ?? '' }}"
+                           placeholder="Cari nama, email, role, atau karyawan..."
+                           class="brg-search-input"
+                           autocomplete="off">
+                </div>
+
+                <select name="role" class="brg-select-control" onchange="this.form.submit()">
+                    <option value="">Semua Peran (Role)</option>
+                    @foreach ($roleList as $key => $label)
+                        <option value="{{ $key }}" {{ ($role ?? '') === $key ? 'selected' : '' }}>{{ $key }} — {{ $label }}</option>
+                    @endforeach
+                </select>
+
+                @if(!empty($search) || !empty($role))
+                    <x-btn-reset :href="route('admin.users.index')" title="Reset Filter" />
+                @endif
+            </form>
+        </div>
+
+        <div class="brg-table-scroll">
+            <table>
+                <thead>
                     <tr>
-                        <td>{{ $userList->firstItem() + $index }}</td>
-                        <td>
-                            <strong style="color: #0f172a;">{{ $item->name }}</strong>
-                        </td>
-                        <td>
-                            <span style="color: #0284c7; font-family: monospace;">{{ $item->email }}</span>
-                        </td>
-                        <td>
-                            @if ($item->karyawan)
-                                <strong style="color: #334155;">{{ $item->karyawan->karyawan_nm }}</strong>
-                                <span style="display: block; font-size: 0.75rem; color: #64748b;">NIK: {{ $item->karyawan->nik }} ({{ $item->karyawan->departemen_cd }})</span>
-                            @else
-                                <span style="color: #94a3b8; font-style: italic;">Akun Sistem Tanpa Karyawan</span>
-                            @endif
-                        </td>
-                        <td>
-                            @php
-                                $roleBg = '#f1f5f9';
-                                $roleClr = '#475569';
-                                if ($item->role_cd === 'SUPERADMIN') { $roleBg = '#fee2e2'; $roleClr = '#991b1b'; }
-                                elseif ($item->role_cd === 'STAFF_PRODUKSI') { $roleBg = '#ffedd5'; $roleClr = '#c2410c'; }
-                                elseif ($item->role_cd === 'ADMIN_GUDANG') { $roleBg = '#e0f2fe'; $roleClr = '#0369a1'; }
-                                elseif ($item->role_cd === 'PURCHASING') { $roleBg = '#fef3c7'; $roleClr = '#92400e'; }
-                                elseif ($item->role_cd === 'FINANCE') { $roleBg = '#dcfce7'; $roleClr = '#15803d'; }
-                                elseif ($item->role_cd === 'QC') { $roleBg = '#f3e8ff'; $roleClr = '#7e22ce'; }
-                            @endphp
-                            <span class="badge" style="background: {{ $roleBg }}; color: {{ $roleClr }}; font-weight: 700;">
-                                {{ $item->role_cd }}
-                            </span>
-                        </td>
-                        <td>
-                            @if ($item->signature_path && file_exists(public_path('images/signatures/' . $item->signature_path)))
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <div style="width: 52px; height: 32px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 2px;">
-                                        <img src="{{ asset('images/signatures/' . $item->signature_path) }}" alt="TTD" style="max-height: 100%; max-width: 100%; object-fit: contain;">
-                                    </div>
-                                    <span class="badge" style="background: #f0fdf4; color: #166534; font-size: 0.685rem; font-weight: 700; border: 1px solid #bbf7d0;">Siap PO</span>
-                                </div>
-                            @else
-                                <span style="color: #94a3b8; font-size: 0.75rem; font-style: italic;">Belum Diatur</span>
-                            @endif
-                        </td>
-                        <td>
-                            @if ($item->role_cd === 'SUPERADMIN')
-                                <div style="display: inline-flex; align-items: center; gap: 0.35rem; background: #fef2f2; border: 1px solid #fecaca; padding: 0.25rem 0.5rem; border-radius: 6px;">
-                                    <span style="font-size: 0.85rem;">🌐</span>
-                                    <div>
-                                        <strong style="color: #991b1b; font-size: 0.8125rem;">Akses Seluruh Perusahaan</strong>
-                                        <span style="display: block; font-size: 0.7rem; color: #b91c1c;">Super Administrator</span>
-                                    </div>
-                                </div>
-                            @elseif ($item->assignedGudangs && $item->assignedGudangs->count() > 0)
-                                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                        <th class="col-no">No</th>
+                        <th>Pengguna &amp; Email</th>
+                        <th>Profil Karyawan</th>
+                        <th>Peran (Role)</th>
+                        <th>Penugasan Entitas / Lokasi</th>
+                        <th style="width: 72px; text-align: center;">TTD</th>
+                        <th style="width: 100px;">Status</th>
+                        <th class="col-right col-aksi">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($userList as $index => $item)
+                        <tr>
+                            <td class="col-no tabular-nums">{{ ($userList->firstItem() ?? 1) + $index }}</td>
+                            <td>
+                                <div class="brg-name-cell">{{ $item->name }}</div>
+                                <div class="brg-subtext" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">{{ $item->email }}</div>
+                            </td>
+                            <td>
+                                @if ($item->karyawan)
+                                    <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem;">{{ $item->karyawan->karyawan_nm }}</div>
+                                    <div class="brg-subtext">{{ $item->karyawan->nik }} &middot; {{ $item->karyawan->departemen_cd }}</div>
+                                @else
+                                    <span style="color: #94a3b8; font-size: 0.8125rem;">Akun Sistem</span>
+                                @endif
+                            </td>
+                            <td>
+                                <span class="usr-role-chip {{ $item->role_cd === 'SUPERADMIN' ? 'is-superadmin' : '' }}">
+                                    {{ $item->role_cd }}
+                                </span>
+                            </td>
+                            <td>
+                                @if ($item->role_cd === 'SUPERADMIN')
+                                    <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem;">Seluruh Entitas &amp; Gudang</div>
+                                    <div class="brg-subtext">Akses penuh Super Administrator</div>
+                                @elseif ($item->assignedGudangs && $item->assignedGudangs->count() > 0)
                                     @foreach ($item->assignedGudangs as $ag)
-                                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 0.15rem 0.45rem; border-radius: 4px; font-size: 0.75rem; color: #166534; font-weight: 600;">
-                                            <span>🔒</span> {{ $ag->display_name }} ({{ $ag->gudang_cd }})
-                                        </span>
+                                        <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem; line-height: 1.35;">
+                                            {{ $ag->display_name }}
+                                            <span style="font-weight: 500; color: #64748b; font-size: 0.75rem;">({{ $ag->gudang_cd }})</span>
+                                        </div>
                                     @endforeach
                                     @if ($item->assignedGudangs->count() > 1)
-                                        <span style="font-size: 0.7rem; color: #0284c7; font-weight: 700;">★ Mengelola {{ $item->assignedGudangs->count() }} Entitas</span>
+                                        <div class="brg-subtext">Mengelola {{ $item->assignedGudangs->count() }} entitas</div>
                                     @endif
-                                </div>
-                            @elseif ($item->gudang)
-                                <div style="display: inline-flex; align-items: center; gap: 0.35rem; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 0.2rem 0.5rem; border-radius: 6px;">
-                                    <span style="font-size: 0.85rem;">🔒</span>
-                                    <div>
-                                        <strong style="color: #15803d; font-size: 0.8125rem;">{{ $item->gudang->display_name }}</strong>
-                                        <span style="display: block; font-size: 0.7rem; color: #16a34a;">Kode: {{ $item->gudang->gudang_cd }}</span>
-                                    </div>
-                                </div>
-                            @else
-                                <div style="display: inline-flex; align-items: center; gap: 0.35rem; background: #fff7ed; border: 1px solid #fed7aa; padding: 0.2rem 0.5rem; border-radius: 6px;">
-                                    <span style="font-size: 0.85rem;">⚠️</span>
-                                    <div>
-                                        <strong style="color: #c2410c; font-size: 0.8125rem;">Belum Ditugaskan</strong>
-                                        <span style="display: block; font-size: 0.7rem; color: #ea580c;">Akses Terkunci / Terbatas</span>
-                                    </div>
-                                </div>
-                            @endif
-                        </td>
-                        <td>
-                            @if ($item->active_st)
-                                <span class="badge badge-success">Aktif</span>
-                            @else
-                                <span class="badge badge-danger">Nonaktif</span>
-                            @endif
-                        </td>
-                        <td style="text-align: right; position: relative;">
-                            <button type="button" 
-                                    class="btn-action-trigger" 
-                                    onclick="toggleSmartActionDropdown(this, event, 'dropdown-user-{{ $item->id }}')">
-                                <span>Aksi</span>
-                                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-                            <div id="dropdown-user-{{ $item->id }}" class="action-dropdown-menu">
-                                {{-- Aksi 1: Lihat Detail Akun --}}
-                                <button type="button" 
-                                    class="action-dropdown-item" 
-                                    onclick="closeAllActionDropdowns(); openUserDetailModal({{ $item->id }})">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                    <span>Lihat Detail Akun</span>
-                                </button>
-
-                                @if ($item->role_cd !== 'SUPERADMIN')
-                                    {{-- Aksi 2: Atur Hak Akses Role --}}
-                                    <button type="button" 
-                                        class="action-dropdown-item" 
-                                        onclick="closeAllActionDropdowns(); openRolePermissionModal('{{ $item->role_cd }}')">
-                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                                        <span>Atur Hak Akses ({{ $item->role_cd }})</span>
-                                    </button>
+                                @elseif ($item->gudang)
+                                    <div style="font-weight: 600; color: #0f172a; font-size: 0.8125rem;">{{ $item->gudang->display_name }}</div>
+                                    <div class="brg-subtext">Kode: {{ $item->gudang->gudang_cd }}</div>
+                                @else
+                                    <span class="usr-status-dot is-warn">Belum Ditugaskan</span>
+                                    <div class="brg-subtext">Akses lokasi terbatas</div>
                                 @endif
-
-                                {{-- Aksi 3: Edit Data Akun --}}
-                                <button type="button" 
-                                    class="action-dropdown-item" 
-                                    onclick='closeAllActionDropdowns(); editUser({{ $item->id }}, "{{ addslashes($item->name) }}", "{{ addslashes($item->email) }}", "{{ $item->karyawan_id ?? "" }}", "{{ $item->role_cd }}", "{{ $item->gudang_id ?? "" }}", @json($item->assignedGudangs->pluck("gudang_id")->toArray()), "{{ $item->signature_path ?? "" }}", @json($item->assignedLinis->pluck("lini_id")->toArray()))'>
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                    <span>Edit Akun Pengguna</span>
+                            </td>
+                            <td style="text-align: center;">
+                                @if ($item->signature_path && file_exists(public_path('images/signatures/' . $item->signature_path)))
+                                    <div title="Spesimen tanda tangan aktif" style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 28px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px;">
+                                        <img src="{{ asset('images/signatures/' . $item->signature_path) }}" alt="TTD" style="max-height: 100%; max-width: 100%; object-fit: contain;">
+                                    </div>
+                                @else
+                                    <span title="Tanda tangan belum diatur" style="color: #cbd5e1;">&mdash;</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($item->active_st)
+                                    <span class="usr-status-dot is-active">Aktif</span>
+                                @else
+                                    <span class="usr-status-dot is-inactive">Nonaktif</span>
+                                @endif
+                            </td>
+                            <td class="col-right col-aksi" style="position: relative;">
+                                <button type="button"
+                                        class="btn-action-trigger"
+                                        onclick="toggleSmartActionDropdown(this, event, 'dropdown-user-{{ $item->id }}')">
+                                    <span>Aksi</span>
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
+                                <div id="dropdown-user-{{ $item->id }}" class="action-dropdown-menu">
+                                    <button type="button"
+                                        class="action-dropdown-item"
+                                        onclick="closeAllActionDropdowns(); openUserDetailModal({{ $item->id }})">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        <span>Lihat Detail Akun</span>
+                                    </button>
 
-                                <div class="action-dropdown-divider"></div>
+                                    @if ($item->role_cd !== 'SUPERADMIN')
+                                        <button type="button"
+                                            class="action-dropdown-item"
+                                            onclick="closeAllActionDropdowns(); openRolePermissionModal('{{ $item->role_cd }}')">
+                                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                            <span>Atur Hak Akses ({{ $item->role_cd }})</span>
+                                        </button>
+                                    @endif
 
-                                {{-- Aksi 4: Hapus / Nonaktifkan --}}
-                                <button type="button" 
-                                    class="action-dropdown-item danger-item" 
-                                    onclick="closeAllActionDropdowns(); openDeleteUserModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ addslashes($item->email) }}', '{{ $item->role_cd }}')">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    <span>Nonaktifkan Akun</span>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
-                            Belum ada akun pengguna. Klik tombol <strong>"Tambah Akun Pengguna"</strong> di atas.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                                    <button type="button"
+                                        class="action-dropdown-item"
+                                        onclick='closeAllActionDropdowns(); editUser({{ $item->id }}, "{{ addslashes($item->name) }}", "{{ addslashes($item->email) }}", "{{ $item->karyawan_id ?? "" }}", "{{ $item->role_cd }}", "{{ $item->gudang_id ?? "" }}", @json($item->assignedGudangs->pluck("gudang_id")->toArray()), "{{ $item->signature_path ?? "" }}", @json($item->assignedLinis->pluck("lini_id")->toArray()))'>
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                        <span>Edit Akun Pengguna</span>
+                                    </button>
 
-    @if ($userList->hasPages())
-        <div style="padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9;">
-            {{ $userList->withQueryString()->links() }}
+                                    <div class="action-dropdown-divider"></div>
+
+                                    <button type="button"
+                                        class="action-dropdown-item danger-item"
+                                        onclick="closeAllActionDropdowns(); openDeleteUserModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ addslashes($item->email) }}', '{{ $item->role_cd }}')">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        <span>Nonaktifkan Akun</span>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: #64748b;">
+                                Tidak ada akun pengguna yang sesuai filter. Klik <strong>"Tambah Akun Pengguna"</strong> untuk membuat akun baru.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-    @endif
+
+        @if ($userList->hasPages())
+            <div style="padding: 1rem 1.35rem; border-top: 1px solid #f1f5f9;">
+                {{ $userList->withQueryString()->links() }}
+            </div>
+        @endif
+    </div>
 </div>
+
+<script>
+    (function () {
+        const searchInput = document.getElementById('userSearchInput');
+        const filterForm = document.getElementById('userFilterForm');
+        if (!searchInput || !filterForm) return;
+        let debounceTimer = null;
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(function () {
+                filterForm.submit();
+            }, 450);
+        });
+    })();
+</script>
 
 {{-- MODAL TAMBAH USER --}}
 <div id="modalTambahUser" class="modal-backdrop">

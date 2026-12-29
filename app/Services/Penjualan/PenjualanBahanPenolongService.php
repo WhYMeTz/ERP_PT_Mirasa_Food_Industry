@@ -276,8 +276,9 @@ class PenjualanBahanPenolongService
             $calculatedItems = [];
 
             $isPpn = !empty($data['is_ppn']);
+            $activePpnRate = \App\Models\MasterData\MstPajak::getActiveSalesPpnRate();
             $ppnTipe = $isPpn ? 'PPN_11' : 'NON_PPN';
-            $ppnPersen = $isPpn ? 11.00 : 0.00;
+            $ppnPersen = $isPpn ? $activePpnRate : 0.00;
 
             foreach ($itemsInput as $row) {
                 $barangId = (int) ($row['barang_id'] ?? 0);
@@ -321,7 +322,7 @@ class PenjualanBahanPenolongService
 
                 $itemPpn = 0;
                 if ($isPpn) {
-                    $itemPpn = round($itemNetto * 0.11, 2);
+                    $itemPpn = round($itemNetto * ($activePpnRate / 100), 2);
                 }
                 $itemTagihan = $itemNetto + $itemPpn;
 

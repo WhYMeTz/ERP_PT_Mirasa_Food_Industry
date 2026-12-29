@@ -214,7 +214,7 @@
 
         <div class="doc-header-banner">
             <div class="doc-main-title">BUKTI HASIL PRODUKSI</div>
-            <div class="doc-sub-code">No. Dokumen: {{ $produksi->produksi_no }}</div>
+            <div class="doc-sub-code">No. Produksi: {{ $produksi->produksi_no }}</div>
         </div>
 
         {{-- INFORMASI DOKUMEN PARAMETER (RINGKAS, TEPAT GUNA, TANPA DUPLIKASI) --}}

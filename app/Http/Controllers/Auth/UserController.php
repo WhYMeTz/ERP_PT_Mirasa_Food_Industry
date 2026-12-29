@@ -38,6 +38,23 @@ class UserController extends Controller
         $matrix = $permissionService->getPermissionMatrix();
         $modules = \App\Services\Auth\PermissionService::MODULES;
 
+        $activeUsersQuery = \App\Models\User::where('deleted_st', false);
+        $totalActiveUsers = (clone $activeUsersQuery)->where('active_st', true)->count();
+        $assignedUsersCount = (clone $activeUsersQuery)
+            ->where('active_st', true)
+            ->where(function ($q) {
+                $q->where('role_cd', 'SUPERADMIN')
+                  ->orWhereNotNull('gudang_id')
+                  ->orWhereHas('assignedGudangs');
+            })
+            ->count();
+        $userStats = [
+            'total_akun'       => $totalActiveUsers,
+            'total_peran'      => $allRoles->count(),
+            'sudah_ditugaskan' => $assignedUsersCount,
+            'belum_ditugaskan' => max(0, $totalActiveUsers - $assignedUsersCount),
+        ];
+
         if ($request->wantsJson()) {
             return response()->json([
                 'status'  => 'success',
@@ -48,7 +65,7 @@ class UserController extends Controller
 
         return view('master_data.user.index', compact(
             'userList', 'karyawanList', 'gudangList', 'liniList', 'roleList', 'allRoles', 'search', 'role',
-            'matrix', 'modules'
+            'matrix', 'modules', 'userStats'
         ));
     }
 
@@ -138,7 +155,7 @@ class UserController extends Controller
                 'name'              => $user->name,
                 'email'             => $user->email,
                 'role_cd'           => $user->role_cd,
-                'role_desc'         => \App\Services\Auth\UserService::ROLES[$user->role_cd] ?? $user->role_cd,
+                'role_desc'         => app(\App\Services\Auth\RoleService::class)->getRolesForSelect()[$user->role_cd] ?? $user->role_cd,
                 'active_st'         => (bool) $user->active_st,
                 'karyawan'          => $user->karyawan ? [
                     'id'         => $user->karyawan->karyawan_id,
@@ -166,13 +183,19 @@ class UserController extends Controller
     /**
      * Tampilkan antarmuka pengaturan matriks hak akses per role
      */
-    public function permissions(\App\Services\Auth\PermissionService $permissionService, \App\Services\Auth\RoleService $roleService): View
+    public function permissions(Request $request, \App\Services\Auth\PermissionService $permissionService, \App\Services\Auth\RoleService $roleService): View
     {
         $matrix = $permissionService->getPermissionMatrix();
         $modules = \App\Services\Auth\PermissionService::MODULES;
         $allRoles = $roleService->getAllRoles();
 
-        return view('master_data.user.permissions', compact('matrix', 'modules', 'allRoles'));
+        $requestedRole = strtoupper(trim((string) $request->query('role', '')));
+        $roleKeys = array_keys($matrix);
+        $selectedRoleCd = ($requestedRole !== '' && isset($matrix[$requestedRole]))
+            ? $requestedRole
+            : ($roleKeys[0] ?? null);
+
+        return view('master_data.user.permissions', compact('matrix', 'modules', 'allRoles', 'selectedRoleCd'));
     }
 
     /**
@@ -181,11 +204,18 @@ class UserController extends Controller
     public function updatePermissions(Request $request, \App\Services\Auth\PermissionService $permissionService): RedirectResponse
     {
         $singleRole = $request->input('single_role');
+        $redirectTo = $request->input('redirect_to');
         $updatedBy = auth()->user()?->name ?? 'SUPERADMIN';
 
         if (!empty($singleRole)) {
             $allowedForRole = $request->input('permissions', []);
             $permissionService->updateRolePermissions($singleRole, $allowedForRole, $updatedBy);
+
+            if ($redirectTo === 'permissions') {
+                return redirect()
+                    ->route('admin.users.permissions', ['role' => $singleRole])
+                    ->with('success', "Hak akses untuk peran '{$singleRole}' berhasil diperbarui dan langsung aktif!");
+            }
 
             return redirect()
                 ->route('admin.users.index')
@@ -200,7 +230,7 @@ class UserController extends Controller
         }
 
         return redirect()
-            ->route('admin.users.index')
+            ->route('admin.users.permissions')
             ->with('success', 'Pengaturan hak akses peran berhasil diperbarui dan langsung aktif!');
     }
 }

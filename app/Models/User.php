@@ -397,9 +397,7 @@ class User extends Authenticatable
      */
     public function canApprovePo(): bool
     {
-        return $this->isSuperAdmin()
-            || in_array(strtoupper((string) $this->role_cd), ['DIREKSI', 'MANAJER', 'MANAJER_GUDANG', 'KEPALA_CABANG'])
-            || $this->canDo('po_approve');
+        return $this->isSuperAdmin() || $this->canDo('po_approve');
     }
 
     /**
@@ -420,37 +418,21 @@ class User extends Authenticatable
      */
     public function canAccessSo(): bool
     {
-        if ($this->isGudang() && !$this->isSuperAdmin()) {
-            return false;
-        }
-
         return $this->isSuperAdmin() || $this->canDo('so_view') || $this->canDo('so_create');
     }
 
     public function canCreateSo(): bool
     {
-        if ($this->isGudang() && !$this->isSuperAdmin()) {
-            return false;
-        }
-
         return $this->isSuperAdmin() || $this->canDo('so_create');
     }
 
     public function canEditSo(): bool
     {
-        if ($this->isGudang() && !$this->isSuperAdmin()) {
-            return false;
-        }
-
         return $this->isSuperAdmin() || $this->canDo('so_edit') || $this->canDo('so_create');
     }
 
     public function canDeleteSo(): bool
     {
-        if ($this->isGudang() && !$this->isSuperAdmin()) {
-            return false;
-        }
-
         return $this->isSuperAdmin() || $this->canDo('so_delete');
     }
 
@@ -459,15 +441,10 @@ class User extends Authenticatable
      */
     public function canAccessFaktur(): bool
     {
-        if ($this->isGudang() && !$this->isSuperAdmin()) {
-            return false;
-        }
-
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN_PENJUALAN', 'SALES', 'DIREKSI', 'MANAJER', 'KEUANGAN', 'OWNER'])
             || $this->canDo('faktur_view')
-            || $this->canAccessSo();
+            || $this->canAccessSo()
+            || $this->canAccessTransaksiKeuangan();
     }
 
     /**
@@ -475,21 +452,16 @@ class User extends Authenticatable
      */
     public function canAccessPengeluaran(): bool
     {
-        return $this->isSuperAdmin() || $this->canDo('pengeluaran_view') || $this->canAccessSo() || $this->canAccessTerima() || $this->isGudang();
+        return $this->isSuperAdmin() || $this->canDo('pengeluaran_view') || $this->canAccessSo() || $this->canAccessTerima();
     }
 
     public function canCreatePengeluaran(): bool
     {
-        return $this->isSuperAdmin() || $this->canDo('pengeluaran_create') || $this->canCreateSo() || $this->canCreateTerima() || $this->isGudang();
+        return $this->isSuperAdmin() || $this->canDo('pengeluaran_create') || $this->canCreateSo() || $this->canCreateTerima();
     }
 
     public function canVoidPengeluaran(): bool
     {
-        // Staf / Admin Gudang operasional tidak boleh void Surat Jalan kecuali memiliki izin khusus supervisor
-        if ($this->isGudang() && !$this->isSuperAdmin() && !$this->canDo('pengeluaran_void')) {
-            return false;
-        }
-
         return $this->isSuperAdmin() || $this->canDo('pengeluaran_void') || $this->canDeleteSo();
     }
 
@@ -653,8 +625,7 @@ class User extends Authenticatable
         return $this->isSuperAdmin()
             || $this->canDo('transfer_view')
             || $this->canDo('transfer_create')
-            || $this->canDo('stok_view')
-            || $this->hasRole('gudang');
+            || $this->canDo('stok_view');
     }
 
     public function canCreateTransfer(): bool
@@ -662,7 +633,7 @@ class User extends Authenticatable
         return $this->isSuperAdmin()
             || $this->canDo('transfer_create')
             || $this->canDo('pemakaian_create')
-            || $this->hasRole('gudang');
+            || $this->canDo('terima_create');
     }
 
     public function canVoidTransfer(): bool
@@ -670,7 +641,7 @@ class User extends Authenticatable
         return $this->isSuperAdmin()
             || $this->canDo('transfer_void')
             || $this->canDo('pemakaian_delete')
-            || $this->hasRole('gudang');
+            || $this->canDo('terima_delete');
     }
 
     /**
@@ -887,116 +858,99 @@ class User extends Authenticatable
 
     public function canAccessPajak(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isFinance() 
-            || $this->isPurchasing() 
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'MANAJER', 'FINANCE', 'PURCHASING', 'KEUANGAN']) 
-            || $this->canDo('master_pajak_view') 
-            || $this->canDo('keuangan_view') 
-            || $this->canDo('pembelian_view');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_pajak_view')
+            || $this->canAccessTransaksiKeuangan()
+            || $this->canAccessAkuntansi()
+            || $this->canAccessPo();
     }
 
     public function canCreateMasterPajak(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isFinance() 
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN']) 
-            || $this->canDo('master_pajak_create') 
-            || $this->canDo('keuangan_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_pajak_create')
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canEditMasterPajak(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isFinance() 
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN']) 
-            || $this->canDo('master_pajak_edit') 
-            || $this->canDo('keuangan_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_pajak_edit')
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canDeleteMasterPajak(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isFinance() 
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN']) 
-            || $this->canDo('master_pajak_delete') 
-            || $this->canDo('keuangan_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_pajak_delete')
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canAccessKategoriPengeluaran(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
             || $this->canAccessTransaksiKeuangan()
             || $this->canAccessAkuntansi()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'MANAJER', 'FINANCE', 'KEUANGAN', 'KASIR'])
-            || $this->canDo('master_kategori_pengeluaran_view')
-            || $this->canDo('keuangan_view');
+            || $this->canDo('master_kategori_pengeluaran_view');
     }
 
     public function canCreateMasterKategoriPengeluaran(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
             || $this->canDo('master_kategori_pengeluaran_create')
-            || $this->canDo('keuangan_manage');
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canEditMasterKategoriPengeluaran(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
             || $this->canDo('master_kategori_pengeluaran_edit')
-            || $this->canDo('keuangan_manage');
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canDeleteMasterKategoriPengeluaran(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
             || $this->canDo('master_kategori_pengeluaran_delete')
-            || $this->canDo('keuangan_manage');
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canAccessKategoriPenerimaan(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
             || $this->canAccessTransaksiKeuangan()
             || $this->canAccessAkuntansi()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'MANAJER', 'FINANCE', 'KEUANGAN', 'KASIR'])
-            || $this->canDo('master_kategori_penerimaan_view')
-            || $this->canDo('keuangan_view');
+            || $this->canDo('master_kategori_penerimaan_view');
     }
 
     public function canCreateMasterKategoriPenerimaan(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
             || $this->canDo('master_kategori_penerimaan_create')
-            || $this->canDo('keuangan_manage');
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canEditMasterKategoriPenerimaan(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
             || $this->canDo('master_kategori_penerimaan_edit')
-            || $this->canDo('keuangan_manage');
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canDeleteMasterKategoriPenerimaan(): bool
     {
         return $this->isSuperAdmin()
-            || $this->isFinance()
-            || $this->hasRole(['ADMIN', 'DIREKTUR', 'FINANCE', 'KEUANGAN'])
             || $this->canDo('master_kategori_penerimaan_delete')
-            || $this->canDo('keuangan_manage');
+            || $this->canDo('coa_manage')
+            || $this->canDo('kas_bank_manage');
     }
 
     public function canAccessJenis(): bool
@@ -1267,34 +1221,34 @@ class User extends Authenticatable
      */
     public function canAccessMesin(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isProduksi()
-            || $this->canDo('master_mesin_view') 
-            || $this->canDo('master_mesin_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_mesin_view')
+            || $this->canDo('master_mesin_manage')
+            || $this->canAccessProduksi();
     }
 
     public function canCreateMasterMesin(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isProduksi()
-            || $this->canDo('master_mesin_create') 
-            || $this->canDo('master_mesin_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_mesin_create')
+            || $this->canDo('master_mesin_manage')
+            || $this->canCreateProduksi();
     }
 
     public function canEditMasterMesin(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isProduksi()
-            || $this->canDo('master_mesin_edit') 
-            || $this->canDo('master_mesin_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_mesin_edit')
+            || $this->canDo('master_mesin_manage')
+            || $this->canCreateProduksi();
     }
 
     public function canDeleteMasterMesin(): bool
     {
-        return $this->isSuperAdmin() 
-            || $this->isProduksi()
-            || $this->canDo('master_mesin_delete') 
-            || $this->canDo('master_mesin_manage');
+        return $this->isSuperAdmin()
+            || $this->canDo('master_mesin_delete')
+            || $this->canDo('master_mesin_manage')
+            || $this->canCreateProduksi();
     }
 
     /**

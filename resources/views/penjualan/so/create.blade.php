@@ -188,7 +188,7 @@
                     </label>
                     <select name="ppn_tipe_header" id="ppnTipeHeader" class="po-field-select" required>
                         <option value="" {{ old('ppn_tipe_header') ? '' : 'selected' }}>-- Pilih Status PPN --</option>
-                        <option value="PPN_11" {{ old('ppn_tipe_header') === 'PPN_11' ? 'selected' : '' }}>Ber-PPN (11%)</option>
+                        <option value="PPN_11" {{ old('ppn_tipe_header') === 'PPN_11' ? 'selected' : '' }}>{{ \App\Models\MasterData\MstPajak::getActiveSalesPpnLabel() }}</option>
                         <option value="NON_PPN" {{ old('ppn_tipe_header') === 'NON_PPN' ? 'selected' : '' }}>Non-PPN</option>
                     </select>
                 </div>

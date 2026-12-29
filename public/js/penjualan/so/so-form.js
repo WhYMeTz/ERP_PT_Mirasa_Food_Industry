@@ -899,7 +899,8 @@ function calculateRow(tr) {
     const bruto = qty * harga;
     const diskonNominal = bruto * (diskonPersen / 100);
     const netto = Math.max(0, bruto - diskonNominal - potonganRp);
-    const ppnNominal = ppnTipe === 'PPN_11' ? (netto * 0.11) : 0;
+    const activePpnRate = Number(window.ERP_ACTIVE_PPN_RATE) || 0;
+    const ppnNominal = ppnTipe === 'PPN_11' ? (netto * (activePpnRate / 100)) : 0;
     const subtotal = netto + ppnNominal;
 
     const subtotalTxt = tr.querySelector('.item-subtotal-text');
@@ -974,7 +975,7 @@ function calculateGrandTotal() {
     if (elTopIndicator) {
         const ppnVal = document.getElementById('ppnTipeHeader')?.value;
         if (ppnVal === 'PPN_11') {
-            elTopIndicator.textContent = 'Ber-PPN (11%)';
+            elTopIndicator.textContent = window.ERP_ACTIVE_PPN_LABEL || 'Ber-PPN';
             elTopIndicator.style.background = '#dcfce7';
             elTopIndicator.style.color = '#15803d';
         } else if (ppnVal === 'NON_PPN') {
@@ -1254,7 +1255,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const rowCount = document.querySelectorAll('#itemsBody tr').length;
                 const totQty = document.getElementById('sideTotalQty')?.textContent?.trim() || '0';
                 const ppnVal = document.getElementById('ppnTipeHeader')?.value || '';
-                const ppnLabel = ppnVal === 'PPN_11' ? 'Ber-PPN (11%)' : 'Non-PPN (0%)';
+                const ppnLabel = ppnVal === 'PPN_11' ? (window.ERP_ACTIVE_PPN_LABEL || 'Ber-PPN') : 'Non-PPN (0%)';
                 const grandTotalTxt = document.getElementById('lblTotalTagihan')?.textContent?.trim() || 'Rp 0';
                 const isEdit = !document.getElementById('soDraftRestoreBanner');
 

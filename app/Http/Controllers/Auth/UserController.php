@@ -121,6 +121,40 @@ class UserController extends Controller
             ->with('success', "Data akun pengguna {$user->name} berhasil diperbarui.");
     }
 
+    public function toggleStatus(Request $request, int $id): RedirectResponse|JsonResponse
+    {
+        try {
+            $user = $this->userService->toggleStatus($id);
+        } catch (\InvalidArgumentException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', $e->getMessage());
+        }
+
+        $statusLabel = $user->active_st ? 'diaktifkan' : 'dinonaktifkan';
+        $totalActiveUsers = \App\Models\User::where('deleted_st', false)->where('active_st', true)->count();
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'status'             => 'success',
+                'message'            => "Akun {$user->name} berhasil {$statusLabel}.",
+                'active_st'          => (bool) $user->active_st,
+                'total_active_users' => $totalActiveUsers,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', "Akun {$user->name} berhasil {$statusLabel}.");
+    }
+
     public function destroy(Request $request, int $id): RedirectResponse|JsonResponse
     {
         try {
@@ -174,8 +208,50 @@ class UserController extends Controller
             }
         }
 
-        // Ambil izin role
-        $rolePermissions = $permissionService->getPermissionsForRole($user->role_cd);
+        // Ambil izin role & kelompokkan secara dinamis berdasarkan PermissionService::MODULE_GROUPS
+        $rawPermissions = $permissionService->getPermissionsForRole($user->role_cd);
+        $allowedLookup = array_flip($rawPermissions);
+        $validPermissions = [];
+        $permissionGroups = [];
+
+        foreach (\App\Services\Auth\PermissionService::MODULE_GROUPS as $group) {
+            $groupFeatures = [];
+            $groupPermCount = 0;
+
+            foreach ($group['modules'] ?? [] as $subMod) {
+                $activeActions = [];
+                foreach ($subMod['actions'] ?? [] as $actType => $actInfo) {
+                    $key = $actInfo['key'] ?? '';
+                    if ($key !== '' && isset($allowedLookup[$key])) {
+                        $validPermissions[] = $key;
+                        $groupPermCount++;
+                        $shortLabel = match ($actType) {
+                            'view'   => 'Lihat',
+                            'create' => 'Tambah',
+                            'edit'   => 'Edit',
+                            'delete' => 'Hapus',
+                            default  => (string) ($actInfo['label'] ?? $key),
+                        };
+                        $activeActions[] = $shortLabel;
+                    }
+                }
+
+                if (!empty($activeActions)) {
+                    $groupFeatures[] = [
+                        'label'   => (string) ($subMod['label'] ?? ''),
+                        'actions' => $activeActions,
+                    ];
+                }
+            }
+
+            if (!empty($groupFeatures)) {
+                $permissionGroups[] = [
+                    'title'    => (string) ($group['group_title'] ?? ''),
+                    'count'    => $groupPermCount,
+                    'features' => $groupFeatures,
+                ];
+            }
+        }
 
         return response()->json([
             'status'  => 'success',
@@ -205,7 +281,8 @@ class UserController extends Controller
                 'signature_url'     => $user->signature_url,
                 'can_view_password' => $isSuperAdmin,
                 'password'          => $passwordPlain,
-                'permissions'       => $rolePermissions,
+                'permissions'       => array_values(array_unique($validPermissions)),
+                'permission_groups' => $permissionGroups,
             ],
         ]);
     }

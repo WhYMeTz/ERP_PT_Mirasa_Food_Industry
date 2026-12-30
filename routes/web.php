@@ -132,6 +132,10 @@ Route::middleware('auth')->group(function () {
         ->name('admin.roles.destroy')
         ->middleware('role:user_manage,SUPERADMIN');
 
+    Route::patch('pengguna-sistem/{id}/toggle-status', [UserController::class, 'toggleStatus'])
+        ->name('admin.users.toggle-status')
+        ->middleware('role:user_manage,SUPERADMIN');
+
     Route::resource('pengguna-sistem', UserController::class)
         ->names('admin.users')
         ->middleware('role:user_manage,SUPERADMIN');

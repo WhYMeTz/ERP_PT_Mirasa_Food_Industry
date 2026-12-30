@@ -165,7 +165,7 @@
                         </span>
                     </div>
 
-                    <div id="detailPermissionsChips" style="display: flex; flex-wrap: wrap; gap: 0.35rem; max-height: 150px; overflow-y: auto; padding: 0.25rem 0;">
+                    <div id="detailPermissionsChips" style="display: flex; flex-direction: column; gap: 0.6rem; padding: 0.15rem 0;">
                         {{-- Injected dynamically --}}
                     </div>
                 </div>

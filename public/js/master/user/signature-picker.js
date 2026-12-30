@@ -19,34 +19,30 @@ window.selectSignatureTemplate = function(prefix, templateName, imgUrl) {
         if (targetTile) targetTile.classList.add('active');
     }
 
-    // Hide upload container
-    const uploadBox = document.getElementById(prefix + '_upload_container');
-    if (uploadBox) uploadBox.classList.remove('show');
+    // Reset upload zone state
+    const uploadZone = document.getElementById(prefix + '_upload_zone');
+    const uploadLabel = document.getElementById(prefix + '_upload_filename');
+    if (uploadZone) uploadZone.classList.remove('has-file');
+    if (uploadLabel) uploadLabel.textContent = 'Unggah berkas gambar kustom';
 
     // Update preview stage
     updateSignaturePreview(prefix, imgUrl, templateName ? 'Template: ' + templateName : 'Tanpa Tanda Tangan');
 };
 
 window.toggleCustomSignatureUpload = function(prefix) {
-    const uploadBox = document.getElementById(prefix + '_upload_container');
-    if (!uploadBox) return;
-
-    uploadBox.classList.toggle('show');
-
-    // De-activate template tiles
-    const container = document.getElementById(prefix + '_signature_tiles');
-    if (container) {
-        container.querySelectorAll('.signature-card-tile').forEach(t => t.classList.remove('active'));
-    }
-
-    const inputVal = document.getElementById(prefix + '_signature_path');
-    if (inputVal) inputVal.value = '';
+    const fileInput = document.getElementById(prefix + '_signature_file');
+    if (fileInput) fileInput.click();
 };
 
 window.handleSignatureFileUpload = function(prefix, input) {
     if (input.files && input.files[0]) {
         const file = input.files[0];
         const reader = new FileReader();
+
+        const uploadZone = document.getElementById(prefix + '_upload_zone');
+        const uploadLabel = document.getElementById(prefix + '_upload_filename');
+        if (uploadZone) uploadZone.classList.add('has-file');
+        if (uploadLabel) uploadLabel.textContent = file.name;
 
         reader.onload = function(e) {
             updateSignaturePreview(prefix, e.target.result, 'Unggahan Baru: ' + file.name);
@@ -80,8 +76,10 @@ window.clearSignatureSelection = function(prefix) {
         if (noneTile) noneTile.classList.add('active');
     }
 
-    const uploadBox = document.getElementById(prefix + '_upload_container');
-    if (uploadBox) uploadBox.classList.remove('show');
+    const uploadZone = document.getElementById(prefix + '_upload_zone');
+    const uploadLabel = document.getElementById(prefix + '_upload_filename');
+    if (uploadZone) uploadZone.classList.remove('has-file');
+    if (uploadLabel) uploadLabel.textContent = 'Unggah berkas gambar kustom';
 
     updateSignaturePreview(prefix, '', 'Tanpa Tanda Tangan');
 };

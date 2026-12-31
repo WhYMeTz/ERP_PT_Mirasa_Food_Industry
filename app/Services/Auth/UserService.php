@@ -14,7 +14,8 @@ class UserService
      */
     public function getAllPaginated(int $perPage = 15, ?string $search = null, ?string $role = null): LengthAwarePaginator
     {
-        $query = User::with(['karyawan', 'gudang', 'assignedGudangs', 'assignedLinis'])->active();
+        $query = User::with(['karyawan', 'gudang', 'assignedGudangs', 'assignedLinis'])
+            ->where('deleted_st', false);
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -215,6 +216,33 @@ class UserService
             ];
         }
         $user->assignedLinis()->sync($syncData);
+    }
+
+    /**
+     * Toggle status aktif/nonaktif akun pengguna dengan proteksi akun sendiri & Super Administrator terakhir
+     */
+    public function toggleStatus(int $id): User
+    {
+        return DB::transaction(function () use ($id) {
+            $user = User::where('deleted_st', false)->findOrFail($id);
+            $nextStatus = !$user->active_st;
+
+            if (!$nextStatus) {
+                if (auth()->id() !== null && (int) auth()->id() === (int) $user->id) {
+                    throw new \InvalidArgumentException('Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang aktif login.');
+                }
+
+                if ($user->role_cd === 'SUPERADMIN' && $this->countActiveSuperAdmins() <= 1) {
+                    throw new \InvalidArgumentException('Super Administrator terakhir tidak dapat dinonaktifkan agar akses sistem tidak terkunci.');
+                }
+            }
+
+            $user->update([
+                'active_st' => $nextStatus,
+            ]);
+
+            return $user->fresh();
+        });
     }
 
     /**

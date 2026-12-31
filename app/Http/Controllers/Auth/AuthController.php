@@ -58,10 +58,20 @@ class AuthController extends Controller
         $remember = $request->boolean('remember');
 
         if (Auth::attempt($credentials, $remember)) {
-            $request->session()->regenerate();
-
             $user = Auth::user();
             /** @var \App\Models\User $user */
+            if (!$user->active_st || $user->deleted_st) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withInput($request->only('email', 'remember'))->withErrors([
+                    'email' => 'Akun Anda sedang dinonaktifkan. Silakan hubungi Administrator.',
+                ]);
+            }
+
+            $request->session()->regenerate();
+
             return redirect()->intended(route($user->getDashboardRoute()))
                 ->with('success', "Selamat datang, {$user->name}! Login berhasil sebagai {$user->role_cd}.");
         }
@@ -76,7 +86,7 @@ class AuthController extends Controller
      */
     public function quickLogin(Request $request, int $id): RedirectResponse
     {
-        $user = User::findOrFail($id);
+        $user = User::where('deleted_st', false)->where('active_st', true)->findOrFail($id);
 
         Auth::login($user);
         $request->session()->regenerate();

@@ -42,23 +42,34 @@
         {{-- Opsi Tanpa TTD --}}
         <div class="signature-card-tile" data-template="none" onclick="clearSignatureSelection('{{ $prefix }}')">
             <span class="check-badge">✓</span>
-            <div style="font-size: 1.5rem; color: #94a3b8; margin: 10px auto 4px;">🚫</div>
+            <div style="width: 34px; height: 34px; border-radius: 50%; background: #f1f5f9; color: #64748b; display: flex; align-items: center; justify-content: center; margin: 12px auto 6px;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+                </svg>
+            </div>
             <span class="tile-label" style="color: #64748b;">Tanpa TTD</span>
         </div>
     </div>
 
-    {{-- Tombol Toggle Unggah File Sendiri --}}
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-        <button type="button" class="btn btn-secondary" onclick="toggleCustomSignatureUpload('{{ $prefix }}')" style="font-size: 0.75rem; padding: 0.35rem 0.65rem; border: 1px dashed #94a3b8; background: #ffffff;">
-            📁 Unggah Berkas Gambar Kustom (.PNG)
-        </button>
-        <span style="font-size: 0.7rem; color: #94a3b8;">Format PNG transparan disarankan</span>
-    </div>
-
-    {{-- Input File Upload (Hidden by default) --}}
-    <div class="signature-upload-wrapper" id="{{ $prefix }}_upload_container">
-        <input type="file" name="signature_file" id="{{ $prefix }}_signature_file" class="form-control" accept="image/png,image/jpeg,image/webp" onchange="handleSignatureFileUpload('{{ $prefix }}', this)" style="font-size: 0.8rem; padding: 0.35rem;">
-    </div>
+    {{-- Area Unggah Gambar Kustom (1-Klik, Obsidian Slate) --}}
+    <label for="{{ $prefix }}_signature_file" class="signature-upload-zone" id="{{ $prefix }}_upload_zone">
+        <input type="file"
+               name="signature_file"
+               id="{{ $prefix }}_signature_file"
+               class="signature-file-hidden"
+               accept="image/png,image/jpeg,image/webp"
+               onchange="handleSignatureFileUpload('{{ $prefix }}', this)">
+        <span class="signature-upload-icon" aria-hidden="true">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+        </span>
+        <span class="signature-upload-text">
+            <strong id="{{ $prefix }}_upload_filename">Unggah berkas gambar kustom</strong>
+            <span>Format PNG transparan, JPG, atau WEBP disarankan</span>
+        </span>
+        <span class="signature-upload-cta">Pilih Berkas</span>
+    </label>
 
     {{-- Live Preview Stage --}}
     <div class="signature-preview-box">

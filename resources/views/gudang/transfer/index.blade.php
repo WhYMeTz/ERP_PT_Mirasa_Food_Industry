@@ -269,7 +269,7 @@
 @push('scripts')
     <script>
         window.transferConfig = {
-            showUrlTemplate: "{{ route('gudang.transfer.show', ['id' => '__ID__']) }}",
+            showUrlTemplate: "{{ route('gudang.transfer.show', ['transfer' => '__ID__']) }}",
             voidUrlTemplate: "{{ route('gudang.transfer.void', ['id' => '__ID__']) }}",
             receiveUrlTemplate: "{{ route('gudang.transfer.receive', ['id' => '__ID__']) }}",
             returnDataUrlTemplate: "{{ route('gudang.transfer.return_data', ['id' => '__ID__']) }}",

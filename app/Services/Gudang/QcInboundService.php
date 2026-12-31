@@ -365,9 +365,17 @@ class QcInboundService
             $hargaPo = $poDtl ? (float) $poDtl->harga_nominal : (float) ($barang?->harga_beli_standar ?? 0);
             
             $batchNo = $d->batch_no ?: $qc->batch_no;
-            if (empty($batchNo) && $barang) {
+            if ((empty($batchNo) || str_ends_with(trim((string) $batchNo), '-')) && $barang) {
                 $tglFisik = $qc->tgl_periksa ? $qc->tgl_periksa->format('Y-m-d') : date('Y-m-d');
-                $batchNo = app(CodeGeneratorService::class)->generateBatchNo($barang->barang_cd, $tglFisik, $barang->barang_nm);
+                $batchNo = app(CodeGeneratorService::class)->generateBatchNo(
+                    $barang->barang_cd,
+                    $tglFisik,
+                    $barang->barang_nm,
+                    [],
+                    $qc->supplier_id ? (int) $qc->supplier_id : null,
+                    $qc->supplier?->supplier_cd,
+                    $qc->supplier?->supplier_nm
+                );
             }
 
             $barangHasGrade = $barang ? $barang->hasGrade() : in_array(strtoupper($qc->kategori_barang ?? ''), ['SINGKONG', 'KARTON']);
@@ -419,9 +427,19 @@ class QcInboundService
                 $hargaPo2 = $poDtl2 ? (float) $poDtl2->harga_nominal : (float) ($barang2?->harga_beli_standar ?? 0);
 
                 $batchNo2 = $d2->batch_no ?: ($p2->batch_no ?: $qc->batch_no);
-                if (empty($batchNo2) && $barang2) {
+                if ((empty($batchNo2) || str_ends_with(trim((string) $batchNo2), '-')) && $barang2) {
                     $tglFisik2 = $p2->tgl_periksa ? $p2->tgl_periksa->format('Y-m-d') : date('Y-m-d');
-                    $batchNo2 = app(CodeGeneratorService::class)->generateBatchNo($barang2->barang_cd, $tglFisik2, $barang2->barang_nm);
+                    $supId2 = $p2->supplier_id ?: $qc->supplier_id;
+                    $supObj2 = $p2->supplier ?: $qc->supplier;
+                    $batchNo2 = app(CodeGeneratorService::class)->generateBatchNo(
+                        $barang2->barang_cd,
+                        $tglFisik2,
+                        $barang2->barang_nm,
+                        [],
+                        $supId2 ? (int) $supId2 : null,
+                        $supObj2?->supplier_cd,
+                        $supObj2?->supplier_nm
+                    );
                 }
 
                 $barang2HasGrade = $barang2 ? $barang2->hasGrade() : in_array(strtoupper($qc->kategori_barang ?? ''), ['SINGKONG', 'KARTON']);

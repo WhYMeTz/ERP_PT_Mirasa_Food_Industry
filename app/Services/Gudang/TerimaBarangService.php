@@ -472,6 +472,9 @@ class TerimaBarangService
                 }
 
                 $batchNo = !empty($item['batch_no']) ? trim($item['batch_no']) : null;
+                if ($batchNo !== null && str_contains($batchNo, '/')) {
+                    throw new Exception("Nomor batch '{$batchNo}' tidak boleh mengandung karakter '/' (slash).");
+                }
                 if (empty($batchNo) && $terimaQty <= 0) {
                     $batchNo = 'REJECT-' . date('Ymd');
                 }
@@ -511,6 +514,8 @@ class TerimaBarangService
             if (empty($processedItems)) {
                 throw new \Exception('Minimal harus ada 1 barang dengan kuantitas terima lebih dari 0 yang valid.');
             }
+
+            $this->validateNoDuplicateBatches($gudangId, $processedItems);
 
             // Potongan tambahan faktur global jika ada
             $potonganGlobal = max(0, (float) ($data['potongan_nominal'] ?? 0));
@@ -1558,6 +1563,9 @@ class TerimaBarangService
                 }
 
                 $batchNo = !empty($item['batch_no']) ? trim($item['batch_no']) : null;
+                if ($batchNo !== null && str_contains($batchNo, '/')) {
+                    throw new Exception("Nomor batch '{$batchNo}' tidak boleh mengandung karakter '/' (slash).");
+                }
                 if ($terimaQty > 0) {
                     if (empty($batchNo) || str_ends_with($batchNo, '-')) {
                         $barang = MstBarang::find($barangId);
@@ -1604,6 +1612,8 @@ class TerimaBarangService
             if (empty($processedItems)) {
                 throw new Exception('Minimal harus ada 1 barang dengan kuantitas terima lebih dari 0 yang valid.');
             }
+
+            $this->validateNoDuplicateBatches($gudangId, $processedItems, $id);
 
             // Cocokkan item baru terhadap detail lama (terimadtl_id -> fallback barang_id|batch_no|grade_cd)
             $unmatchedExisting = $terima->details->keyBy('terimadtl_id');
@@ -1921,5 +1931,108 @@ class TerimaBarangService
 
             return true;
         });
+    }
+
+    /**
+     * Cek apakah kombinasi gudang + barang + batch_no (+ grade_cd) sudah ada di dat_terima_dtl aktif atau dat_stok_batch.
+     */
+    public function checkBatchDuplicate(
+        int $gudangId,
+        int $barangId,
+        string $batchNo,
+        ?string $gradeCd = 'BAIK',
+        ?int $excludeTerimaId = null
+    ): array {
+        $trimmedBatch = trim($batchNo);
+        if ($gudangId <= 0 || $barangId <= 0 || $trimmedBatch === '') {
+            return ['exists' => false, 'message' => ''];
+        }
+
+        $normalizedBatch = mb_strtolower($trimmedBatch);
+        $normalizedGrade = $gradeCd !== null && trim($gradeCd) !== '' ? trim($gradeCd) : 'BAIK';
+
+        // 1. Cek pada dokumen penerimaan aktif lain (deleted_st = false, status_cd != 'VOID')
+        $dupTerima = DatTerimaDtl::query()
+            ->join('dat_terima_hdr', 'dat_terima_dtl.terima_id', '=', 'dat_terima_hdr.terima_id')
+            ->where('dat_terima_dtl.deleted_st', false)
+            ->where('dat_terima_hdr.deleted_st', false)
+            ->where('dat_terima_hdr.status_cd', '!=', 'VOID')
+            ->where('dat_terima_hdr.gudang_id', $gudangId)
+            ->where('dat_terima_dtl.barang_id', $barangId)
+            ->whereRaw('LOWER(TRIM(dat_terima_dtl.batch_no)) = ?', [$normalizedBatch])
+            ->when($excludeTerimaId, fn ($q) => $q->where('dat_terima_hdr.terima_id', '!=', $excludeTerimaId))
+            ->select('dat_terima_hdr.terima_no')
+            ->first();
+
+        if ($dupTerima) {
+            return [
+                'exists'  => true,
+                'message' => "Nomor batch '{$trimmedBatch}' sudah digunakan pada penerimaan {$dupTerima->terima_no}.",
+            ];
+        }
+
+        // 2. Cek pada dat_stok_batch (abaikan jika batch tersebut memang milik penerimaan yang sedang diedit)
+        $isOwnedByExcluded = false;
+        if ($excludeTerimaId) {
+            $excludedHdr = DatTerimaHdr::with('details')->find($excludeTerimaId);
+            if ($excludedHdr && (int) $excludedHdr->gudang_id === $gudangId) {
+                $isOwnedByExcluded = $excludedHdr->details->contains(function ($d) use ($barangId, $normalizedBatch, $normalizedGrade) {
+                    return (int) $d->barang_id === $barangId
+                        && mb_strtolower(trim((string) $d->batch_no)) === $normalizedBatch
+                        && strtoupper(trim((string) $d->grade_cd)) === strtoupper($normalizedGrade);
+                });
+            }
+        }
+
+        if (!$isOwnedByExcluded) {
+            $stokExists = DatStokBatch::query()
+                ->where('deleted_st', false)
+                ->where('gudang_id', $gudangId)
+                ->where('barang_id', $barangId)
+                ->whereRaw('LOWER(TRIM(batch_no)) = ?', [$normalizedBatch])
+                ->where('grade_cd', $normalizedGrade)
+                ->exists();
+
+            if ($stokExists) {
+                return [
+                    'exists'  => true,
+                    'message' => "Nomor batch '{$trimmedBatch}' sudah terdaftar di stok gudang untuk komoditas ini.",
+                ];
+            }
+        }
+
+        return ['exists' => false, 'message' => ''];
+    }
+
+    /**
+     * Validasi anti-duplikat nomor batch dalam 1 dokumen GRN maupun terhadap stok/GRN aktif lain.
+     */
+    protected function validateNoDuplicateBatches(int $gudangId, array $processedItems, ?int $excludeTerimaId = null): void
+    {
+        $seenKeys = [];
+
+        foreach ($processedItems as $row) {
+            $barangId = (int) ($row['barang_id'] ?? 0);
+            $batchNo = trim((string) ($row['batch_no'] ?? ''));
+            $gradeCd = trim((string) ($row['grade_cd'] ?? 'BAIK')) ?: 'BAIK';
+
+            if ($barangId <= 0 || $batchNo === '') {
+                continue;
+            }
+
+            // 1. Cek duplikat antar baris di dokumen GRN yang sama (kombinasi barang_id + batch_no + grade_cd)
+            $key = $barangId . '|' . mb_strtolower($batchNo) . '|' . strtoupper($gradeCd);
+            if (isset($seenKeys[$key])) {
+                $barangNm = MstBarang::find($barangId)?->barang_nm ?? "ID #{$barangId}";
+                throw new Exception("Duplikat nomor batch '{$batchNo}' untuk komoditas '{$barangNm}' (Grade {$gradeCd}) dalam satu dokumen penerimaan. Gunakan nomor batch berbeda per baris.");
+            }
+            $seenKeys[$key] = true;
+
+            // 2. Cek bentrok dengan dat_terima_dtl aktif lain atau dat_stok_batch
+            $check = $this->checkBatchDuplicate($gudangId, $barangId, $batchNo, $gradeCd, $excludeTerimaId);
+            if (!empty($check['exists'])) {
+                throw new Exception($check['message'] . ' Gunakan nomor batch baru agar stok, HPP, dan tanggal kedaluwarsa tidak tercampur dengan batch lama.');
+            }
+        }
     }
 }

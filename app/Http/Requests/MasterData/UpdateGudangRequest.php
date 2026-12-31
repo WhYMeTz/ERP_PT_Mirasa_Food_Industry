@@ -13,6 +13,16 @@ class UpdateGudangRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('entity_cd')) {
+            $normalized = strtoupper(preg_replace('/\s+/', '', (string) $this->input('entity_cd')));
+            $this->merge([
+                'entity_cd' => $normalized !== '' ? $normalized : null,
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         $gudangParam = $this->route('master_gudang') ?? $this->route('gudang') ?? $this->route('id') ?? $this->input('gudang_id');
@@ -35,6 +45,12 @@ class UpdateGudangRequest extends FormRequest
                 'string',
                 'max:50',
             ],
+            'entity_cd' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^[A-Z0-9]+$/',
+            ],
             'alamat_txt' => [
                 'nullable',
                 'string',
@@ -53,6 +69,8 @@ class UpdateGudangRequest extends FormRequest
             'gudang_cd.required' => 'Kode gudang wajib diisi.',
             'gudang_cd.unique'   => 'Kode gudang ini sudah digunakan. Gunakan kode lain.',
             'gudang_nm.required' => 'Nama gudang wajib diisi.',
+            'entity_cd.max'      => 'Kode entitas perusahaan maksimal 20 karakter.',
+            'entity_cd.regex'    => 'Kode entitas perusahaan hanya boleh berisi huruf dan angka tanpa spasi.',
         ];
     }
 }

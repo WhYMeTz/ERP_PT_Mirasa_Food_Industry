@@ -186,6 +186,7 @@
                         <th style="width: 50px; text-align: center;">No</th>
                         <th style="text-align: left;">Nama Perusahaan / Entitas</th>
                         <th style="width: 120px; text-align: left;">Kode</th>
+                        <th style="width: 110px; text-align: left;">Entitas</th>
                         <th style="width: 170px; text-align: left;">Tipe Entitas</th>
                         <th style="text-align: left;">Alamat &amp; Kontak</th>
                         <th style="width: 100px; text-align: center; white-space: nowrap;">Aksi</th>
@@ -204,6 +205,12 @@
                                 <span style="display: inline-block; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-family: monospace; font-weight: 700; font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 6px;">
                                     {{ $item->gudang_cd }}
                                 </span>
+                            </td>
+                            <td>
+                                @php
+                                    $entityCode = strtoupper(trim((string) ($item->entity_cd ?: \App\Models\MasterData\MstGudang::resolveEntityFilterCode($item))));
+                                @endphp
+                                <span class="entity-code-badge">{{ $entityCode }}</span>
                             </td>
                             <td>
                                 @php
@@ -254,7 +261,7 @@
                                         @if (Auth::user()?->canEditMasterPerusahaan())
                                             <button type="button"
                                                 class="action-dropdown-item"
-                                                onclick="closeAllActionDropdowns(); editPerusahaan({{ $item->gudang_id }}, '{{ addslashes($item->gudang_cd) }}', '{{ addslashes($item->gudang_nm) }}', '{{ addslashes($item->tipe_gudang_cd ?? '') }}', '{{ addslashes($item->alamat_txt ?? '') }}', '{{ addslashes($item->telepon ?? '') }}')">
+                                                onclick="closeAllActionDropdowns(); editPerusahaan({{ $item->gudang_id }}, '{{ addslashes($item->gudang_cd) }}', '{{ addslashes($item->gudang_nm) }}', '{{ addslashes($item->tipe_gudang_cd ?? '') }}', '{{ addslashes($item->alamat_txt ?? '') }}', '{{ addslashes($item->telepon ?? '') }}', '{{ addslashes($item->entity_cd ?? \App\Models\MasterData\MstGudang::resolveEntityFilterCode($item)) }}')">
                                                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                                 <span>Edit Perusahaan</span>
                                             </button>
@@ -280,7 +287,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
+                            <td colspan="7" style="text-align: center; padding: 3rem 1rem; color: #94a3b8;">
                                 Belum ada data perusahaan yang sesuai filter.
                             </td>
                         </tr>

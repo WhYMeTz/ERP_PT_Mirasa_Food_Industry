@@ -1,0 +1,403 @@
+/* Modal Pengembalian Barang Pinjaman & Badge Status Pinjaman */
+.transfer-modal-dialog-xl {
+    max-width: 880px;
+}
+
+.return-modal-header-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.return-modal-close-btn {
+    background: transparent;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.return-modal-close-btn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.return-modal-body {
+    max-height: 72vh;
+    overflow-y: auto;
+}
+
+.return-loading-box {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #64748b;
+    font-size: 0.875rem;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+}
+
+.return-alert-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    font-size: 0.825rem;
+    margin-bottom: 1rem;
+    line-height: 1.45;
+}
+
+.return-transit-note {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    padding: 0.65rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    margin-bottom: 1rem;
+    line-height: 1.45;
+}
+
+.return-info-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.875rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.return-info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.return-info-label {
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.return-info-val {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.return-val-highlight {
+    color: #b45309;
+}
+
+.return-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.return-mode-section {
+    margin-bottom: 1rem;
+}
+
+.return-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.375rem;
+}
+
+.return-mode-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.75rem 1rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.return-mode-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.return-mode-option:hover {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.return-mode-option.is-active {
+    border-color: #0f172a;
+    background: #f8fafc;
+}
+
+.return-mode-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.return-mode-desc {
+    font-size: 0.75rem;
+    color: #64748b;
+    line-height: 1.35;
+}
+
+.return-meta-grid {
+    display: grid;
+    grid-template-columns: 180px 220px 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.return-input-control,
+.return-select-control {
+    width: 100%;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 0.825rem;
+    color: #0f172a;
+    background: #ffffff;
+    transition: border-color 0.15s ease;
+}
+
+.return-input-control:focus,
+.return-select-control:focus {
+    outline: none;
+    border-color: #0f172a;
+}
+
+.return-input-control.is-invalid,
+.return-select-control.is-invalid {
+    border-color: #dc2626;
+    background: #fef2f2;
+}
+
+.return-qty-input {
+    width: 110px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    margin-left: auto;
+    display: block;
+}
+
+.return-items-section {
+    margin-top: 0.5rem;
+}
+
+.return-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.return-section-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.return-section-hint {
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+.btn-sm-add {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.775rem;
+}
+
+.return-table-wrap {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow-x: auto;
+    background: #ffffff;
+}
+
+.return-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.return-items-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.725rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.return-items-table tbody td {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.return-items-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.return-item-name {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.return-item-meta {
+    font-size: 0.725rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.return-btn-remove {
+    background: transparent;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.return-btn-remove:hover {
+    background: #fef2f2;
+}
+
+.return-diff-summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1.5rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.825rem;
+    color: #475569;
+}
+
+.return-diff-summary-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.return-diff-summary-item strong {
+    font-size: 0.9rem;
+    color: #0f172a;
+}
+
+.return-diff-summary-item strong.is-over {
+    color: #dc2626;
+}
+
+/* Badges Tipe Transfer & Status Pinjaman */
+.transfer-type-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    border: 1px solid transparent;
+    margin-top: 3px;
+}
+
+.transfer-type-badge.is-pinjaman {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+}
+
+.transfer-type-badge.is-pengembalian {
+    background: #f0fdf4;
+    color: #047857;
+    border-color: #bbf7d0;
+}
+
+.transfer-loan-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    margin-top: 4px;
+}
+
+.transfer-loan-badge.is-dipinjamkan {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.transfer-loan-badge.is-sebagian {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.transfer-loan-badge.is-lunas {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.transfer-ref-link {
+    display: inline-block;
+    font-size: 0.725rem;
+    color: #475569;
+    text-decoration: underline;
+    margin-top: 2px;
+}
+
+.transfer-ref-link:hover {
+    color: #0f172a;
+}
+
+@media (max-width: 768px) {
+    .return-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .return-mode-tabs {
+        grid-template-columns: 1fr;
+    }
+
+    .return-meta-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .return-diff-summary {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.4rem;
+    }
+}

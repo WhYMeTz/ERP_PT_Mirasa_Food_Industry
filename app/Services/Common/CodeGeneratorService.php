@@ -266,12 +266,11 @@ class CodeGeneratorService
         }
 
         $candidate = 'SKG-' . $code;
-        $exists = DB::table('mst_supplier')->where('supplier_cd', $candidate)->exists();
-        if (!$exists) {
+        if (!$this->supplierCodeExists($candidate)) {
             return $candidate;
         }
 
-        return $this->generate('mst_supplier', 'supplier_cd', 'SKG-' . $code . '-', 2);
+        return $this->ensureUniqueSupplierCode('SKG-', $code);
     }
 
     protected function generateVendorCode(string $name): string
@@ -287,12 +286,69 @@ class CodeGeneratorService
         }
 
         $candidate = 'SUP-' . $acronym;
-        $exists = DB::table('mst_supplier')->where('supplier_cd', $candidate)->exists();
-        if (!$exists) {
+        if (!$this->supplierCodeExists($candidate)) {
             return $candidate;
         }
 
-        return $this->generate('mst_supplier', 'supplier_cd', 'SUP-' . $acronym . '-', 2);
+        return $this->ensureUniqueSupplierCode('SUP-', $acronym);
+    }
+
+    /**
+     * Pastikan singkatan kode supplier unik di mst_supplier (case-insensitive).
+     * Jika singkatan sudah dipakai supplier lain, beri pembeda angka (misal: SUP-RAS2, SUP-RAS3).
+     */
+    protected function ensureUniqueSupplierCode(string $prefix, string $baseCode): string
+    {
+        $cleanBase = preg_replace('/[^A-Z0-9]/', '', strtoupper($baseCode)) ?: 'SUP';
+        $candidate = $prefix . $cleanBase;
+
+        if (!$this->supplierCodeExists($candidate)) {
+            return $candidate;
+        }
+
+        $suffix = 2;
+        do {
+            $trimmedBase = substr($cleanBase, 0, max(2, 5 - strlen((string) $suffix)));
+            $candidate = $prefix . $trimmedBase . $suffix;
+            $suffix++;
+        } while ($this->supplierCodeExists($candidate) && $suffix < 1000);
+
+        return $candidate;
+    }
+
+    protected function supplierCodeExists(string $code): bool
+    {
+        $normalized = strtolower(trim($code));
+        if (DB::table('mst_supplier')
+            ->whereRaw('LOWER(TRIM(supplier_cd)) = ?', [$normalized])
+            ->exists()) {
+            return true;
+        }
+
+        // Cek juga apakah singkatan batch-nya (mis. "RAS" dari "SUP-RAS") sudah dipakai supplier aktif lain
+        // (termasuk supplier lama yang kodenya masih angka seperti SUP-01 / SKG-RAS).
+        $targetBatchCode = $this->extractBatchSupplierCode(null, $code, null);
+        if ($targetBatchCode === '' || $targetBatchCode === 'NONSUP') {
+            return false;
+        }
+
+        $activeSuppliers = DB::table('mst_supplier')
+            ->where('deleted_st', false)
+            ->select(['supplier_id', 'supplier_cd', 'supplier_nm'])
+            ->get();
+
+        foreach ($activeSuppliers as $sup) {
+            $usedBatchCode = $this->extractBatchSupplierCode(
+                (int) $sup->supplier_id,
+                $sup->supplier_cd,
+                $sup->supplier_nm
+            );
+            if (strtoupper($usedBatchCode) === strtoupper($targetBatchCode)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -632,47 +688,187 @@ class CodeGeneratorService
     }
 
     /**
+     * Ekstrak inisial barang untuk penomoran batch:
+     * - Huruf awal tiap kata dari barang_nm (jika 1 kata, ambil hingga 3 huruf pertama)
+     * - Hanya karakter A-Z0-9
+     * Contoh: "Bumbu Chili Lemon" -> "BCL", "Gula" -> "GUL"
+     */
+    public function extractBatchBarangInitials(?string $barangNm = null, ?string $fallbackCode = null): string
+    {
+        $nameClean = strtoupper(trim((string) $barangNm));
+        $nameNormalized = preg_replace('/[^A-Z0-9\s]/', ' ', $nameClean);
+        $words = preg_split('/\s+/', trim((string) $nameNormalized), -1, PREG_SPLIT_NO_EMPTY);
+
+        if (!empty($words)) {
+            if (count($words) === 1) {
+                $initials = substr($words[0], 0, 3);
+            } else {
+                $initials = '';
+                foreach ($words as $word) {
+                    $initials .= substr($word, 0, 1);
+                }
+            }
+
+            $initials = preg_replace('/[^A-Z0-9]/', '', $initials);
+            if ($initials !== '') {
+                return $initials;
+            }
+        }
+
+        $codeClean = preg_replace('/[^A-Z0-9]/', '', strtoupper(trim((string) $fallbackCode)));
+        if ($codeClean !== '') {
+            return substr($codeClean, 0, 3);
+        }
+
+        return 'BRG';
+    }
+
+    /**
+     * Ekstrak singkatan supplier dari supplier_cd dan/atau supplier_nm (MstSupplier):
+     * - Jika segmen setelah '-' mengandung huruf (SUP-FDX -> FDX, SKG-ALD -> ALD, SUP-TRIEVA -> TRIEV), gunakan segmen tsb (max 5 char).
+     * - Jika segmen setelah '-' hanya angka (mis. SUP-01) atau supplier_cd kosong, ambil inisial nama supplier ($supplierNm)
+     *   dengan mengabaikan prefiks badan usaha (PT, CV, UD, FA, PD, TBK), contoh: "CV Rempah Alami Sejahtera" -> "RAS".
+     * - Fallback jika tanpa nama & kode: SUP01 / NONSUP.
+     */
+    public function extractBatchSupplierCode(?int $supplierId = null, ?string $supplierCd = null, ?string $supplierNm = null): string
+    {
+        $code = trim((string) $supplierCd);
+        $name = trim((string) $supplierNm);
+
+        if ($supplierId !== null && $supplierId > 0 && ($code === '' || $name === '')) {
+            $sup = DB::table('mst_supplier')
+                ->where('supplier_id', $supplierId)
+                ->select(['supplier_cd', 'supplier_nm'])
+                ->first();
+            if ($sup) {
+                if ($code === '') {
+                    $code = trim((string) $sup->supplier_cd);
+                }
+                if ($name === '') {
+                    $name = trim((string) $sup->supplier_nm);
+                }
+            }
+        }
+
+        if ($code !== '') {
+            $upper = strtoupper($code);
+            $lastDash = strrpos($upper, '-');
+            $segment = $lastDash !== false ? substr($upper, $lastDash + 1) : $upper;
+            $cleanedSegment = preg_replace('/[^A-Z0-9]/', '', $segment);
+
+            if ($cleanedSegment !== '' && preg_match('/[A-Z]/', $cleanedSegment)) {
+                return substr($cleanedSegment, 0, 5);
+            }
+        }
+
+        if ($name !== '') {
+            $cleanName = preg_replace('/[^A-Za-z\s]/', ' ', $name);
+            $words = array_values(array_filter(explode(' ', trim((string) $cleanName))));
+            $entityPrefixes = ['PT', 'CV', 'UD', 'FA', 'PD', 'TBK'];
+            $filtered = [];
+
+            foreach ($words as $w) {
+                $wUpper = strtoupper($w);
+                if (!in_array($wUpper, $entityPrefixes, true)) {
+                    $filtered[] = $wUpper;
+                }
+            }
+
+            if (empty($filtered) && !empty($words)) {
+                $filtered = array_map('strtoupper', $words);
+            }
+
+            if (!empty($filtered)) {
+                if (count($filtered) === 1) {
+                    $initials = substr($filtered[0], 0, 5);
+                } else {
+                    $initials = '';
+                    foreach (array_slice($filtered, 0, 5) as $w) {
+                        $initials .= $w[0];
+                    }
+                    if (strlen($initials) < 3) {
+                        $initials = substr($filtered[0], 0, 2) . substr($filtered[1], 0, 1);
+                        if (strlen($initials) < 3 && strlen($filtered[1]) >= 2) {
+                            $initials = substr($filtered[0], 0, 1) . substr($filtered[1], 0, 2);
+                        }
+                    }
+                }
+
+                $initials = preg_replace('/[^A-Z]/', '', $initials);
+                if ($initials !== '') {
+                    return substr($initials, 0, 5);
+                }
+            }
+        }
+
+        if ($code !== '') {
+            $fallback = substr(preg_replace('/[^A-Z0-9]/', '', strtoupper($code)), 0, 5);
+            if ($fallback !== '') {
+                return $fallback;
+            }
+        }
+
+        return 'NONSUP';
+    }
+
+    /**
      * Generate Nomor Batch Otomatis sesuai standar PT Mirasa Food:
-     * Format: [INISIAL_BARANG]-[DDMMYYYY]-[NO_URUT]
-     * Contoh: MS-25082026-01
+     * Format: {INISIAL_BARANG}-{DDMMYY}-{SINGKATAN_SUPPLIER}-{SEQ:2}
+     * Contoh: BCL-301226-FDX-01
      *
      * Fitur Utama:
-     * 1. Nomor urut (-01, -02, dst) mandiri per barang dan per tanggal fisik.
-     * 2. Beda barang = nomor urut me-reset kembali ke 01.
-     * 3. Ganti tanggal = nomor urut me-reset kembali ke 01.
+     * 1. Nomor urut (-01, -02, dst) reset PER TAHUN per kombinasi {INISIAL_BARANG} + {YY} + {SINGKATAN_SUPPLIER}.
+     * 2. Memeriksa dat_stok_batch, dat_terima_dtl, dat_qc_inbound_hdr, serta $excludeBatches.
      */
-    public function generateBatchNo(?string $prefixKey = null, ?string $date = null, ?string $barangNm = null, array $excludeBatches = []): string
-    {
-        $acronym = $this->extractBarangAcronym($barangNm, $prefixKey);
-        $dateFormatted = date('dmY', strtotime($date ?? date('Y-m-d')));
-        $prefix = $acronym . '-' . $dateFormatted . '-';
+    public function generateBatchNo(
+        ?string $prefixKey = null,
+        ?string $date = null,
+        ?string $barangNm = null,
+        array $excludeBatches = [],
+        ?int $supplierId = null,
+        ?string $supplierCd = null,
+        ?string $supplierNm = null
+    ): string {
+        $inisial = $this->extractBatchBarangInitials($barangNm, $prefixKey);
+        $timestamp = strtotime($date ?: date('Y-m-d')) ?: time();
+        $dateFormatted = date('dmy', $timestamp);
+        $yy = date('y', $timestamp);
+        $supCode = $this->extractBatchSupplierCode($supplierId, $supplierCd, $supplierNm);
 
-        // Cari nomor urut terakhir khusus untuk prefix barang & tanggal ini
+        $likePattern = "{$inisial}-%{$yy}-{$supCode}-%";
+        $regex = '/^' . preg_quote($inisial, '/') . '-[0-9]{4}' . preg_quote($yy, '/') . '-' . preg_quote($supCode, '/') . '-([0-9]+)$/i';
+
         $existingCodesDtl = DB::table('dat_terima_dtl')
-            ->where('batch_no', 'LIKE', $prefix . '%')
+            ->where('batch_no', 'LIKE', $likePattern)
             ->pluck('batch_no')
             ->toArray();
 
         $existingCodesStok = DB::table('dat_stok_batch')
-            ->where('batch_no', 'LIKE', $prefix . '%')
+            ->where('batch_no', 'LIKE', $likePattern)
             ->pluck('batch_no')
             ->toArray();
 
-        // PENTING: Hanya filter excludeBatches yang memiliki prefix barang & tanggal yang SAMA
-        // agar barang berbeda tidak menaikkan nomor urut barang lainnya
-        $relevantExclude = array_filter($excludeBatches, fn($b) => str_starts_with((string)$b, $prefix));
+        $existingCodesQc = DB::table('dat_qc_inbound_hdr')
+            ->where('batch_no', 'LIKE', $likePattern)
+            ->pluck('batch_no')
+            ->toArray();
 
-        $existingCodes = array_unique(array_merge($existingCodesDtl, $existingCodesStok, $relevantExclude));
+        $normalizedExclude = array_values(array_filter(array_map(
+            fn ($b) => strtoupper(trim((string) $b)),
+            $excludeBatches
+        )));
+
+        $allCandidates = array_unique(array_merge(
+            $existingCodesDtl,
+            $existingCodesStok,
+            $existingCodesQc,
+            $normalizedExclude
+        ));
 
         $maxNumber = 0;
-        $prefixLen = strlen($prefix);
-
-        foreach ($existingCodes as $code) {
-            if (!str_starts_with((string)$code, $prefix)) {
-                continue;
-            }
-            $suffix = substr($code, $prefixLen);
-            if (preg_match('/^(\d+)/', $suffix, $matches)) {
+        foreach ($allCandidates as $code) {
+            $trimmed = trim((string) $code);
+            if (preg_match($regex, $trimmed, $matches)) {
                 $num = (int) $matches[1];
                 if ($num > $maxNumber) {
                     $maxNumber = $num;
@@ -680,13 +876,15 @@ class CodeGeneratorService
             }
         }
 
+        $prefix = "{$inisial}-{$dateFormatted}-{$supCode}-";
         do {
             $maxNumber++;
             $generated = $prefix . str_pad((string) $maxNumber, 2, '0', STR_PAD_LEFT);
             $existsInDtl = DB::table('dat_terima_dtl')->where('batch_no', $generated)->exists();
             $existsInStok = DB::table('dat_stok_batch')->where('batch_no', $generated)->exists();
-            $existsInExclude = in_array($generated, $relevantExclude);
-        } while ($existsInDtl || $existsInStok || $existsInExclude);
+            $existsInQc = DB::table('dat_qc_inbound_hdr')->where('batch_no', $generated)->exists();
+            $existsInExclude = in_array(strtoupper($generated), $normalizedExclude, true);
+        } while ($existsInDtl || $existsInStok || $existsInQc || $existsInExclude);
 
         return $generated;
     }

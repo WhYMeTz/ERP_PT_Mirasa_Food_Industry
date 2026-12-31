@@ -4,12 +4,14 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/transfer/transfer-index.css') }}?v={{ file_exists(public_path('css/gudang/transfer/transfer-index.css')) ? filemtime(public_path('css/gudang/transfer/transfer-index.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/transfer/transfer-return-modal.css') }}?v={{ file_exists(public_path('css/gudang/transfer/transfer-return-modal.css')) ? filemtime(public_path('css/gudang/transfer/transfer-return-modal.css')) : time() }}">
 @endpush
 
 @section('content')
 @php
     $currentStatus = $filters['status_st'] ?? '';
-    $hasActiveFilter = $hasActiveFilter ?? (!empty($filters['search']) || !empty($filters['gudang_asal_id']) || !empty($filters['gudang_tujuan_id']) || !empty($currentStatus) || !empty($filters['start_date']) || !empty($filters['end_date']));
+    $currentTipe = $filters['tipe_transfer'] ?? '';
+    $hasActiveFilter = $hasActiveFilter ?? (!empty($filters['search']) || !empty($filters['gudang_asal_id']) || !empty($filters['gudang_tujuan_id']) || !empty($currentStatus) || !empty($currentTipe) || !empty($filters['start_date']) || !empty($filters['end_date']));
 @endphp
 <div class="transfer-page-wrapper">
     {{-- 1. TOP HEADER --}}
@@ -230,6 +232,13 @@
                     <option value="VOID" {{ $currentStatus === 'VOID' ? 'selected' : '' }}>VOID</option>
                 </select>
 
+                <select id="transferFilterTipe" name="tipe_transfer" class="transfer-select-control transfer-select-status" aria-label="Tipe Transfer">
+                    <option value="">Semua Tipe</option>
+                    <option value="INTERNAL" {{ $currentTipe === 'INTERNAL' ? 'selected' : '' }}>Internal</option>
+                    <option value="PINJAMAN" {{ $currentTipe === 'PINJAMAN' ? 'selected' : '' }}>Pinjaman</option>
+                    <option value="PENGEMBALIAN" {{ $currentTipe === 'PENGEMBALIAN' ? 'selected' : '' }}>Pengembalian</option>
+                </select>
+
                 <a href="{{ route('gudang.transfer.index') }}"
                    id="transferResetFilterBtn"
                    data-transfer-reset="true"
@@ -251,17 +260,23 @@
     </div>
 </div>
 
+@include('gudang.transfer.partials.modal-detail-transfer')
 @include('gudang.transfer.partials.modal-void')
 @include('gudang.transfer.partials.modal-receive')
+@include('gudang.transfer.partials.modal-return-loan')
 @endsection
 
 @push('scripts')
     <script>
         window.transferConfig = {
+            showUrlTemplate: "{{ route('gudang.transfer.show', ['transfer' => '__ID__']) }}",
             voidUrlTemplate: "{{ route('gudang.transfer.void', ['id' => '__ID__']) }}",
             receiveUrlTemplate: "{{ route('gudang.transfer.receive', ['id' => '__ID__']) }}",
+            returnDataUrlTemplate: "{{ route('gudang.transfer.return_data', ['id' => '__ID__']) }}",
+            returnStoreUrlTemplate: "{{ route('gudang.transfer.return_store', ['id' => '__ID__']) }}",
             exportCsvBaseUrl: @json(route('gudang.transfer.export'))
         };
     </script>
     <script src="{{ asset('js/gudang/transfer/transfer-index.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-index.js')) ? filemtime(public_path('js/gudang/transfer/transfer-index.js')) : time() }}"></script>
+    <script src="{{ asset('js/gudang/transfer/transfer-return-modal.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-return-modal.js')) ? filemtime(public_path('js/gudang/transfer/transfer-return-modal.js')) : time() }}"></script>
 @endpush

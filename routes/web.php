@@ -109,6 +109,8 @@ Route::get('/ajax/generate-code', [CodeGeneratorController::class, 'generate'])-
 
 // Authenticated Routes (Harus Login)
 Route::middleware('auth')->group(function () {
+    Route::get('/ajax/check-batch-duplicate', [TerimaBarangController::class, 'checkBatchDuplicate'])
+        ->name('ajax.check_batch_duplicate');
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     // Manajemen Pengguna & Pengaturan Hak Akses Sistem (Khusus Superadmin)
     Route::get('pengguna-sistem/hak-akses', [UserController::class, 'permissions'])
@@ -216,6 +218,9 @@ Route::middleware('auth')->group(function () {
         ->names('master.supplier')
         ->middleware('role:SUPERADMIN,PURCHASING');
     Route::post('master-supplier/jenis', [SupplierController::class, 'storeJenis'])
+        ->middleware('role:SUPERADMIN,PURCHASING');
+    Route::post('master-supplier/{id}/toggle-status', [SupplierController::class, 'toggleStatus'])
+        ->name('master.supplier.toggle_status')
         ->middleware('role:SUPERADMIN,PURCHASING');
 
     // Master Customer
@@ -650,6 +655,12 @@ Route::middleware('auth')->group(function () {
         Route::post('transfer/{id}/void', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'void'])
             ->name('transfer.void')
             ->middleware('role:transfer_void,gudang,pemakaian_delete,SUPERADMIN');
+        Route::get('transfer/{id}/return-data', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'returnData'])
+            ->name('transfer.return_data')
+            ->middleware('role:transfer_view,transfer_create,stok_view,gudang,pemakaian_view');
+        Route::post('transfer/{id}/return', [\App\Http\Controllers\Gudang\TransferGudangController::class, 'storeReturn'])
+            ->name('transfer.return_store')
+            ->middleware('role:transfer_create,gudang,pemakaian_create');
         Route::resource('transfer', \App\Http\Controllers\Gudang\TransferGudangController::class)
             ->only(['index', 'show'])
             ->middleware('role:transfer_view,transfer_create,stok_view,gudang,pemakaian_view');

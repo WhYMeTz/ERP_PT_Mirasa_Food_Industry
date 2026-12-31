@@ -29,12 +29,18 @@ class DatTransferHdr extends Model
         'nopol_kendaraan',
         'catatan_txt',
         'status_st',
+        'tipe_transfer',
+        'loan_status_st',
+        'ref_transfer_id',
+        'return_mode',
         'received_by',
         'received_at',
         'receive_notes',
         'jurnal_id',
         'total_qty',
         'total_nilai',
+        'total_nilai_pinjaman',
+        'total_nilai_dikembalikan',
         'created_by',
         'updated_by',
         'deleted_by',
@@ -44,11 +50,14 @@ class DatTransferHdr extends Model
     ];
 
     protected $casts = [
-        'transfer_tgl' => 'date',
-        'received_at'  => 'datetime',
-        'total_qty'    => 'decimal:4',
-        'total_nilai'  => 'decimal:4',
-        'jurnal_id'    => 'integer',
+        'transfer_tgl'             => 'date',
+        'received_at'              => 'datetime',
+        'ref_transfer_id'          => 'integer',
+        'total_qty'                => 'decimal:4',
+        'total_nilai'              => 'decimal:4',
+        'total_nilai_pinjaman'     => 'decimal:4',
+        'total_nilai_dikembalikan' => 'decimal:4',
+        'jurnal_id'                => 'integer',
         'deleted_st'   => 'boolean',
         'active_st'    => 'boolean',
         'version_no'   => 'integer',
@@ -104,6 +113,25 @@ class DatTransferHdr extends Model
     }
 
     /**
+     * Relasi ke Dokumen Pinjaman Induk (untuk dokumen PENGEMBALIAN)
+     */
+    public function parentPinjaman(): BelongsTo
+    {
+        return $this->belongsTo(DatTransferHdr::class, 'ref_transfer_id', 'transfer_id')
+            ->where('deleted_st', false);
+    }
+
+    /**
+     * Relasi ke Daftar Dokumen Pengembalian (untuk dokumen PINJAMAN)
+     */
+    public function pengembalianList(): HasMany
+    {
+        return $this->hasMany(DatTransferHdr::class, 'ref_transfer_id', 'transfer_id')
+            ->where('deleted_st', false)
+            ->orderByDesc('transfer_id');
+    }
+
+    /**
      * Relasi ke Pembuat Dokumen (cocokkan berdasarkan nama agar tidak join string ke bigint)
      */
     public function creator(): BelongsTo
@@ -112,18 +140,91 @@ class DatTransferHdr extends Model
     }
 
     /**
+     * Alias relasi pembuat dokumen
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by', 'name');
+    }
+
+    /**
+     * Relasi ke Penerima / Konfirmasi Dokumen
+     */
+    public function receivedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by', 'name');
+    }
+
+    /**
+     * Relasi ke User yang melakukan VOID (disimpan pada updated_by saat VOID)
+     */
+    public function voidBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by', 'name');
+    }
+
+    /**
      * Accessor nama pembuat dokumen yang aman untuk nilai string maupun ID numerik
      */
     public function getCreatorNameAttribute(): string
     {
-        if (empty($this->created_by)) {
-            return 'SYSTEM';
+        return $this->resolveAuditUserName($this->created_by, $this->relationLoaded('createdBy') ? $this->createdBy : null, 'SYSTEM');
+    }
+
+    /**
+     * Accessor nama penerima dokumen
+     */
+    public function getReceiverNameAttribute(): string
+    {
+        return $this->resolveAuditUserName($this->received_by, $this->relationLoaded('receivedBy') ? $this->receivedBy : null, '-');
+    }
+
+    /**
+     * Ekstrak metadata VOID (pelaku, waktu, alasan) dari catatan_txt & updated_by
+     */
+    public function getVoidAuditInfoAttribute(): array
+    {
+        if (!$this->isVoid()) {
+            return [
+                'is_void' => false,
+                'by'      => null,
+                'at'      => null,
+                'reason'  => null,
+            ];
         }
 
-        if (is_numeric($this->created_by)) {
-            return User::find((int) $this->created_by)?->name ?? (string) $this->created_by;
+        $voidBy = $this->resolveAuditUserName($this->updated_by, $this->relationLoaded('voidBy') ? $this->voidBy : null, 'User');
+        $voidAt = $this->updated_at ? $this->updated_at->format('d/m/Y H:i') : '-';
+        $voidReason = null;
+
+        if (!empty($this->catatan_txt) && preg_match('/\[VOID oleh (.*?) pada (.*?)\]:\s*(.+)$/ms', $this->catatan_txt, $matches)) {
+            $voidBy = trim($matches[1]) ?: $voidBy;
+            $voidAt = trim($matches[2]) ?: $voidAt;
+            $voidReason = trim($matches[3]);
         }
 
-        return (string) $this->created_by;
+        return [
+            'is_void' => true,
+            'by'      => $voidBy,
+            'at'      => $voidAt,
+            'reason'  => $voidReason,
+        ];
+    }
+
+    protected function resolveAuditUserName(?string $rawValue, ?User $relatedUser, string $fallback): string
+    {
+        if ($relatedUser && !empty($relatedUser->name)) {
+            return $relatedUser->name;
+        }
+
+        if (empty($rawValue)) {
+            return $fallback;
+        }
+
+        if (is_numeric($rawValue)) {
+            return User::find((int) $rawValue)?->name ?? (string) $rawValue;
+        }
+
+        return (string) $rawValue;
     }
 }

@@ -403,7 +403,7 @@
                         <tr>
                             <th style="width: 32px; text-align: center;">#</th>
                             <th style="min-width: 250px;">Nama Komoditas / Barang <span style="color:#ef4444;">*</span></th>
-                            <th style="width: 155px;">Nomor Batch Fisik <span style="color:#ef4444;">*</span></th>
+                            <th style="min-width: 225px; width: 225px;">Nomor Batch Fisik <span style="color:#ef4444;">*</span></th>
                             <th style="width: 120px; text-align: center;">Tgl Expired</th>
                             <th style="width: 115px; text-align: center;">Grade</th>
                             <th style="width: 110px; text-align: right;">Qty (Bruto) <span style="color:#ef4444;">*</span></th>
@@ -488,6 +488,7 @@
                                     </td>
                                     <td>
                                         <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", $dtl->batch_no) }}" placeholder="Nomor batch..." class="form-control item-batch terima-batch-input" required>
+                                        <div class="batch-dup-msg" style="display: none;"></div>
                                     </td>
                                     <td>
                                         <input type="date" name="items[{{ $idx }}][expired_tgl]" value="{{ old("items.{$idx}.expired_tgl", $dtl->expired_tgl ? $dtl->expired_tgl->format('Y-m-d') : '') }}" class="form-control" style="font-size: 0.8rem;">
@@ -558,7 +559,8 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", $batchPrefix) }}" placeholder="{{ $batchPrefix }}... (isi nomor batch)" class="form-control item-batch terima-batch-input" required>
+                                        <input type="text" name="items[{{ $idx }}][batch_no]" value="{{ old("items.{$idx}.batch_no", '') }}" placeholder="{{ $batchPrefix }}... (isi nomor batch)" class="form-control item-batch terima-batch-input" required>
+                                        <div class="batch-dup-msg" style="display: none;"></div>
                                     </td>
                                     <td>
                                         <input type="date" name="items[{{ $idx }}][expired_tgl]" value="{{ old("items.{$idx}.expired_tgl") }}" class="form-control" style="font-size: 0.8rem;">
@@ -626,6 +628,7 @@
                                 </td>
                                 <td>
                                     <input type="text" name="items[0][batch_no]" id="batch_0" value="" placeholder="Contoh: BC-... (isi nomor batch)" class="form-control item-batch terima-batch-input" required>
+                                    <div class="batch-dup-msg" style="display: none;"></div>
                                 </td>
                                 <td>
                                     <input type="date" name="items[0][expired_tgl]" class="form-control" style="font-size: 0.8rem;">
@@ -835,6 +838,7 @@
             'qcSiapGudangUrl' => route('qc.inbound.siap_gudang'),
             'qcTicketDataBaseUrl' => url('qc/inbound/ticket-data'),
             'openReplaceRetursUrl' => route('gudang.retur.open_replace'),
+            'checkBatchDuplicateUrl' => route('ajax.check_batch_duplicate'),
             'initialReturId' => old('retur_id', $isEdit ? $terima->retur_id : request('retur_id')),
             'selectedPoId' => $selectedPo ? $selectedPo->po_id : null,
             'selectedPoDetailsCount' => $isEdit ? $terima->details->count() : ($selectedPo ? $selectedPo->details->count() : 1),

@@ -1,0 +1,448 @@
+/* =========================================================================
+ * ERP PT MIRASA - MASTER SUPPLIER FORM STYLES (CREATE & EDIT)
+ * Clean Enterprise Minimalist (WaveDash / Linear Standard)
+ * Harmonized with Purchase Order (PO) Form
+ * ========================================================================= */
+
+.sup-form-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0.25rem 0 3rem 0;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 1. Breadcrumb */
+.sup-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.775rem;
+    color: #64748b;
+    margin-bottom: 0.75rem;
+}
+
+.sup-breadcrumb a {
+    color: #64748b;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.sup-breadcrumb a:hover {
+    color: #0f172a;
+}
+
+.breadcrumb-separator {
+    color: #cbd5e1;
+    font-size: 0.75rem;
+}
+
+.breadcrumb-current {
+    color: #0f172a;
+    font-weight: 600;
+}
+
+/* 2. Header Bar */
+.sup-form-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.sup-form-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.sup-form-title-wrap h1 {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+    letter-spacing: -0.02em;
+}
+
+.erp-back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.erp-back-link:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.sup-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+}
+
+.sup-pill-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: #ffffff;
+    color: #0f172a;
+}
+
+.sup-form-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.btn-form-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1.05rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-form-outline:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.btn-form-dark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.52rem 1.25rem;
+    background: #0f172a;
+    border: 1px solid #0f172a;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-form-dark:hover:not(:disabled) {
+    background: #1e293b;
+    border-color: #1e293b;
+}
+
+.btn-form-dark:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* 3. Error Banner */
+.sup-error-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+    padding: 0.9rem 1.15rem;
+    margin-bottom: 1.25rem;
+    color: #991b1b;
+    font-size: 0.8125rem;
+}
+
+.sup-error-banner.is-hidden {
+    display: none;
+}
+
+.sup-error-title {
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+}
+
+.sup-error-list {
+    margin: 0;
+    padding-left: 1.15rem;
+    line-height: 1.5;
+}
+
+/* 4. Form Grid & Cards */
+.sup-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 960px) {
+    .sup-form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.sup-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    overflow: hidden;
+}
+
+.sup-card-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.sup-card-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.sup-card-step {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+}
+
+.sup-card-body {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.sup-field-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.9rem;
+}
+
+@media (max-width: 600px) {
+    .sup-field-row-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.sup-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.sup-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sup-required {
+    color: #dc2626;
+    margin-left: 0.15rem;
+}
+
+.sup-input,
+.sup-select,
+.sup-textarea {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    color: #0f172a;
+    background: #ffffff;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+}
+
+.sup-input:focus,
+.sup-select:focus,
+.sup-textarea:focus {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+}
+
+.sup-input.is-invalid,
+.sup-select.is-invalid,
+.sup-textarea.is-invalid {
+    border-color: #dc2626;
+    background: #fef2f2;
+}
+
+.sup-input-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.sup-field-hint {
+    font-size: 0.73rem;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.sup-field-error {
+    font-size: 0.75rem;
+    color: #dc2626;
+    font-weight: 500;
+}
+
+/* Input with action button */
+.sup-input-group {
+    display: flex;
+    align-items: stretch;
+    gap: 0.45rem;
+}
+
+.sup-input-group .sup-input,
+.sup-input-group .sup-select {
+    flex: 1;
+}
+
+.btn-inline-action {
+    padding: 0 0.85rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.btn-inline-action:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+/* Inline Jenis Supplier Box */
+.sup-jenis-box {
+    margin-top: 0.35rem;
+    padding: 0.85rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.sup-jenis-box.is-hidden {
+    display: none;
+}
+
+.sup-jenis-box-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-jenis-save {
+    padding: 0.4rem 0.85rem;
+    border-radius: 7px;
+    border: 1px solid #0f172a;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-jenis-cancel {
+    padding: 0.4rem 0.85rem;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Status Toggle */
+.sup-status-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.85rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.sup-status-switch input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #0f172a;
+    cursor: pointer;
+}
+
+.sup-status-switch label {
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: #0f172a;
+    cursor: pointer;
+    margin: 0;
+}
+
+/* Bottom Footer Actions */
+.sup-form-footer {
+    margin-top: 1.25rem;
+    padding: 1rem 1.25rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.sup-form-footer-note {
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.sup-form-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}

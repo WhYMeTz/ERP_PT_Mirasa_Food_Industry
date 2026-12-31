@@ -29,6 +29,26 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label for="create_entity_cd" class="form-label">Kode Entitas Perusahaan</label>
+                    <div class="entity-picker-grid">
+                        <select id="create_entity_cd_preset" class="form-control" aria-label="Pilih entitas perusahaan terdaftar">
+                            <option value="">Pilih entitas terdaftar...</option>
+                            @foreach ($existingEntities ?? [] as $entity)
+                                <option value="{{ $entity['entity_cd'] }}">{{ $entity['label'] }}</option>
+                            @endforeach
+                            <option value="__NEW__">Buat kode entitas baru</option>
+                        </select>
+                        <input type="text"
+                               id="create_entity_cd"
+                               name="entity_cd"
+                               class="form-control entity-code-input"
+                               maxlength="20"
+                               placeholder="Contoh: MFI, BMB, CBJ"
+                               autocomplete="off">
+                    </div>
+                    <small class="entity-helper-text">Gunakan kode entitas yang sama untuk gudang cabang dalam 1 perusahaan; gunakan kode baru jika menambah PT/CV terpisah.</small>
+                </div>
+                <div class="form-group">
                     <label for="create_perusahaan_telepon" class="form-label">No. Telepon / Kontak</label>
                     <input type="text" id="create_perusahaan_telepon" name="telepon" class="form-control" placeholder="Contoh: 087880809279 atau (0293) 123456">
                 </div>

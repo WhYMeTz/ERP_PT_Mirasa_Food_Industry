@@ -91,15 +91,57 @@ window.addEventListener('scroll', function() {
 window.addEventListener('resize', closeAllActionDropdowns);
 
 /**
+ * Sinkronkan select preset entitas dengan input teks kode entitas
+ */
+function syncEntityPreset(presetEl, inputEl) {
+    if (!presetEl || !inputEl) return;
+    const val = (inputEl.value || '').trim().toUpperCase();
+    if (!val) {
+        presetEl.value = '';
+        return;
+    }
+    const hasOption = Array.from(presetEl.options).some(opt => opt.value === val);
+    presetEl.value = hasOption ? val : '__NEW__';
+}
+
+/**
+ * Inisialisasi interaksi picker kode entitas pada modal create/edit
+ */
+function initEntityCodePicker(presetId, inputId) {
+    const presetEl = document.getElementById(presetId);
+    const inputEl = document.getElementById(inputId);
+    if (!presetEl || !inputEl) return;
+
+    presetEl.addEventListener('change', function () {
+        if (this.value === '__NEW__') {
+            inputEl.value = '';
+            inputEl.focus();
+        } else if (this.value !== '') {
+            inputEl.value = this.value;
+        }
+    });
+
+    inputEl.addEventListener('input', function () {
+        const cleaned = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+        if (this.value !== cleaned) {
+            this.value = cleaned;
+        }
+        syncEntityPreset(presetEl, inputEl);
+    });
+}
+
+/**
  * Buka modal edit perusahaan dan isi formulirnya
  */
-function editPerusahaan(id, kode, nama, tipe, alamat, telepon) {
+function editPerusahaan(id, kode, nama, tipe, alamat, telepon, entityCd) {
     closeAllActionDropdowns();
     const elCd = document.getElementById('edit_perusahaan_cd');
     const elNm = document.getElementById('edit_perusahaan_nm');
     const elTipe = document.getElementById('edit_tipe_perusahaan_cd');
     const elAlamat = document.getElementById('edit_perusahaan_alamat');
     const elTelp = document.getElementById('edit_perusahaan_telepon');
+    const elEntity = document.getElementById('edit_entity_cd');
+    const elEntityPreset = document.getElementById('edit_entity_cd_preset');
     const form = document.getElementById('formEditPerusahaan');
 
     if (elCd) elCd.value = kode;
@@ -107,6 +149,10 @@ function editPerusahaan(id, kode, nama, tipe, alamat, telepon) {
     if (elTipe) elTipe.value = tipe || 'Pusat';
     if (elAlamat) elAlamat.value = alamat || '';
     if (elTelp) elTelp.value = telepon || '';
+    if (elEntity) {
+        elEntity.value = (entityCd || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+        syncEntityPreset(elEntityPreset, elEntity);
+    }
 
     const baseUrl = (window.masterPerusahaanConfig && window.masterPerusahaanConfig.baseUrl) 
         ? window.masterPerusahaanConfig.baseUrl 
@@ -148,6 +194,9 @@ function openDeletePerusahaanModal(id, kode, nama) {
 
 // Smart Live Search (tanpa tombol Cari — auto-submit dengan debounce)
 document.addEventListener('DOMContentLoaded', function () {
+    initEntityCodePicker('create_entity_cd_preset', 'create_entity_cd');
+    initEntityCodePicker('edit_entity_cd_preset', 'edit_entity_cd');
+
     const searchInput = document.getElementById('perusahaanSmartSearchInput');
     const filterForm = document.getElementById('perusahaanFilterForm');
     if (searchInput && filterForm) {

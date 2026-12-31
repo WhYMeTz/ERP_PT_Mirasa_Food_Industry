@@ -35,18 +35,28 @@ class GudangController extends Controller
         $gudangs = $this->gudangService->getAllPaginated($perPage, $search, $request->user(), $tipe);
         $kpiStats = $this->gudangService->getKpiStats($request->user());
         $nextGudangCode = $this->codeGeneratorService->generateGudangCode();
+        $existingEntities = $this->gudangService->getExistingEntities($request->user());
 
         if ($request->wantsJson()) {
             return response()->json([
-                'status'    => 'success',
-                'message'   => 'Data master perusahaan berhasil diambil.',
-                'data'      => $gudangs,
-                'kpi'       => $kpiStats,
-                'next_code' => $nextGudangCode,
+                'status'            => 'success',
+                'message'           => 'Data master perusahaan berhasil diambil.',
+                'data'              => $gudangs,
+                'kpi'               => $kpiStats,
+                'next_code'         => $nextGudangCode,
+                'existing_entities' => $existingEntities,
             ]);
         }
 
-        return view('master_data.perusahaan.index', compact('gudangs', 'search', 'tipe', 'perPage', 'kpiStats', 'nextGudangCode'));
+        return view('master_data.perusahaan.index', compact(
+            'gudangs',
+            'search',
+            'tipe',
+            'perPage',
+            'kpiStats',
+            'nextGudangCode',
+            'existingEntities'
+        ));
     }
 
     /**

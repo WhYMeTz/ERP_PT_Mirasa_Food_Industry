@@ -1956,6 +1956,7 @@ select.is-locked-field {
     font-weight: 700;
     color: #0f172a;
     width: 100%;
+    min-width: 205px;
 }
 
 .terima-bruto-total {
@@ -2054,4 +2055,21 @@ select.is-locked-field {
     font-size: 0.8rem;
     color: #334155;
     line-height: 1.5;
+}
+
+/* Batch Duplicate Protection Styling */
+.terima-batch-input.is-invalid {
+    border-color: #dc2626 !important;
+    background-color: #fef2f2 !important;
+    color: #991b1b;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
+}
+
+.batch-dup-msg {
+    margin-top: 4px;
+    font-size: 0.715rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #dc2626;
+    word-break: break-word;
 }

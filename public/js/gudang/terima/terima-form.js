@@ -301,6 +301,10 @@ function selectSupplier(supplierId) {
     if (typeof fetchOpenReplaceReturs === 'function') {
         fetchOpenReplaceReturs(sup.id, currentPoId, preselectReturId);
     }
+
+    if (typeof refreshAllAutoBatches === 'function') {
+        refreshAllAutoBatches();
+    }
 }
 
 function clearSelectedSupplier() {
@@ -315,6 +319,9 @@ function clearSelectedSupplier() {
     }
     if (typeof resetReturReplaceBar === 'function') {
         resetReturReplaceBar();
+    }
+    if (typeof refreshAllAutoBatches === 'function') {
+        refreshAllAutoBatches();
     }
     if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
         saveTerimaCreateDraft();
@@ -624,6 +631,7 @@ function clearBarangSelection(row) {
     if (batchInput) {
         batchInput.value = '';
         batchInput.placeholder = 'Pilih barang dahulu';
+        setBatchDuplicateState(batchInput, false, '');
     }
     const hargaInput = row.querySelector('.item-harga');
     if (hargaInput) hargaInput.value = 0;
@@ -671,27 +679,16 @@ function selectBarangItem(row, barang, options = {}) {
     if (batchInput && !preserveExisting) {
         const acronym = resolveBarangAcronym(barang);
         const prefix = (acronym ? acronym.toUpperCase() : 'BRG') + '-';
-        const currentVal = batchInput.value.trim();
+        batchInput.placeholder = `${prefix}... (otomatis / dapat diedit)`;
 
-        if (!currentVal || currentVal.endsWith('-') || currentVal === prefix) {
-            batchInput.value = prefix;
-        } else if (currentVal.indexOf('-') > 0) {
-            const suffix = currentVal.substring(currentVal.indexOf('-') + 1);
-            batchInput.value = prefix + suffix;
-        } else {
-            batchInput.value = prefix + currentVal;
-        }
-
-        batchInput.placeholder = `${prefix}... (isi batch supplier)`;
-
-        if (isUserChange) {
-            setTimeout(() => {
-                batchInput.focus();
-                const len = batchInput.value.length;
-                batchInput.setSelectionRange(len, len);
-            }, 50);
+        if (batchInput.dataset.manualEdited !== 'true') {
+            const currentVal = batchInput.value.trim();
+            if (isUserChange || !currentVal || currentVal.endsWith('-')) {
+                fetchAutoBatchForRow(row, { focusAfter: isUserChange });
+            }
         }
     }
+    checkRowBatchDuplicate(row);
 
     if (gradeSelect && !preserveExisting) {
         const nmRaw = String(barang.name || '').toUpperCase().trim();
@@ -938,6 +935,7 @@ function removeTerimaRow(btn) {
     btn.closest('tr').remove();
     updateTerimaRowNumbers();
     calculateTotalTerima();
+    checkAllRowsBatchDuplicate();
     if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
         saveTerimaCreateDraft();
     }
@@ -1224,8 +1222,157 @@ function clearAllTerimaValidationErrors() {
     document.querySelectorAll('.po-field-error-msg').forEach(el => el.remove());
 }
 
+function getBatchDupMsgElement(batchInput) {
+    if (!batchInput) return null;
+    const cell = batchInput.closest('td') || batchInput.parentElement;
+    if (!cell) return null;
+    let msgEl = cell.querySelector('.batch-dup-msg');
+    if (!msgEl) {
+        msgEl = document.createElement('div');
+        msgEl.className = 'batch-dup-msg';
+        msgEl.style.display = 'none';
+        batchInput.insertAdjacentElement('afterend', msgEl);
+    }
+    return msgEl;
+}
+
+function setBatchDuplicateState(batchInput, isDuplicate, message) {
+    if (!batchInput) return;
+    const msgEl = getBatchDupMsgElement(batchInput);
+    if (isDuplicate) {
+        const text = message || 'Nomor batch sudah digunakan.';
+        batchInput.classList.add('is-invalid');
+        batchInput.dataset.batchDuplicate = 'true';
+        batchInput.dataset.batchDuplicateMsg = text;
+        if (msgEl) {
+            msgEl.textContent = text;
+            msgEl.style.display = 'block';
+        }
+    } else {
+        batchInput.classList.remove('is-invalid');
+        delete batchInput.dataset.batchDuplicate;
+        delete batchInput.dataset.batchDuplicateMsg;
+        if (msgEl) {
+            msgEl.textContent = '';
+            msgEl.style.display = 'none';
+        }
+    }
+}
+
+function checkLocalBatchDuplicates() {
+    const rows = Array.from(document.querySelectorAll('#terimaItemsContainer .terima-row'));
+    const buckets = new Map();
+
+    rows.forEach(row => {
+        const batchInput = row.querySelector('.item-batch');
+        if (!batchInput) return;
+        delete batchInput.dataset.localBatchDuplicate;
+
+        const barangId = row.querySelector('.item-barang-id')?.value?.trim()
+            || row.querySelector('.item-barang')?.value?.trim()
+            || '';
+        const batchNo = batchInput.value.trim();
+
+        if (!barangId || !batchNo || batchNo.endsWith('-') || batchNo.includes('/')) {
+            return;
+        }
+
+        const key = barangId + '|' + batchNo.toLowerCase();
+        if (!buckets.has(key)) {
+            buckets.set(key, []);
+        }
+        buckets.get(key).push(batchInput);
+    });
+
+    const localDupInputs = new Set();
+    buckets.forEach(inputs => {
+        if (inputs.length > 1) {
+            inputs.forEach(inp => {
+                inp.dataset.localBatchDuplicate = 'true';
+                localDupInputs.add(inp);
+                setBatchDuplicateState(inp, true, 'Duplikat nomor batch pada baris lain di formulir ini.');
+            });
+        }
+    });
+
+    return localDupInputs;
+}
+
+const batchDupCheckTimers = new WeakMap();
+const batchDupCheckSeq = new WeakMap();
+
+async function checkRowBatchDuplicate(row) {
+    if (!row) return;
+    const batchInput = row.querySelector('.item-batch');
+    if (!batchInput) return;
+
+    checkLocalBatchDuplicates();
+    if (batchInput.dataset.localBatchDuplicate === 'true') {
+        return;
+    }
+
+    const gudangId = document.getElementById('gudang_id')?.value?.trim() || '';
+    const barangId = row.querySelector('.item-barang-id')?.value?.trim()
+        || row.querySelector('.item-barang')?.value?.trim()
+        || '';
+    const batchNo = batchInput.value.trim();
+    const gradeCd = row.querySelector('.po-grade-select')?.value?.trim() || 'BAIK';
+
+    if (!gudangId || !barangId || !batchNo || batchNo.endsWith('-') || batchNo.includes('/')) {
+        setBatchDuplicateState(batchInput, false, '');
+        return;
+    }
+
+    const checkUrl = window.terimaFormConfig?.checkBatchDuplicateUrl || '/ajax/check-batch-duplicate';
+    const nextSeq = (batchDupCheckSeq.get(batchInput) || 0) + 1;
+    batchDupCheckSeq.set(batchInput, nextSeq);
+
+    try {
+        const params = new URLSearchParams({
+            gudang_id: gudangId,
+            barang_id: barangId,
+            batch_no: batchNo,
+            grade_cd: gradeCd,
+        });
+        if (window.isEditMode && window.terimaId) {
+            params.set('exclude_terima_id', String(window.terimaId));
+        }
+
+        const resp = await fetch(`${checkUrl}?${params.toString()}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        if (!resp.ok) return;
+        const data = await resp.json();
+
+        // Abaikan response usang jika user sudah mengetik ulang
+        if (batchDupCheckSeq.get(batchInput) !== nextSeq) return;
+
+        checkLocalBatchDuplicates();
+        if (batchInput.dataset.localBatchDuplicate === 'true') return;
+
+        if (data && data.exists) {
+            setBatchDuplicateState(batchInput, true, data.message || 'Nomor batch sudah terdaftar.');
+        } else {
+            setBatchDuplicateState(batchInput, false, '');
+        }
+    } catch (err) {
+        // Jangan blokir UI jika request jaringan gagal sementara
+    }
+}
+
+function checkAllRowsBatchDuplicate() {
+    checkLocalBatchDuplicates();
+    document.querySelectorAll('#terimaItemsContainer .terima-row').forEach(row => {
+        checkRowBatchDuplicate(row);
+    });
+}
+
 function validateTerimaForm() {
     clearAllTerimaValidationErrors();
+    checkLocalBatchDuplicates();
     const errors = [];
     const fieldsToMark = [];
 
@@ -1308,11 +1455,26 @@ function validateTerimaForm() {
                 }
             }
 
-            if (barangIdVal && qtyVal > 0 && batchInput) {
+            if (barangIdVal && batchInput) {
                 const batchVal = batchInput.value.trim();
-                if (!batchVal || batchVal.endsWith('-')) {
+                if (batchVal.includes('/')) {
+                    errors.push(`Baris ke-${rowNumber}: Nomor batch tidak boleh mengandung karakter '/' (slash).`);
+                    applyTerimaFieldError(batchInput, "Nomor batch tidak boleh mengandung '/'.");
+                    fieldsToMark.push(batchInput);
+                } else if (qtyVal > 0 && (!batchVal || batchVal.endsWith('-'))) {
                     errors.push(`Baris ke-${rowNumber}: Nomor batch fisik supplier wajib diisi lengkap.`);
                     applyTerimaFieldError(batchInput, 'Lengkapi nomor batch.');
+                    fieldsToMark.push(batchInput);
+                } else if (batchInput.dataset.localBatchDuplicate === 'true') {
+                    const dupMsg = 'Duplikat nomor batch untuk komoditas yang sama dalam 1 dokumen GRN.';
+                    errors.push(`Baris ke-${rowNumber}: ${dupMsg}`);
+                    setBatchDuplicateState(batchInput, true, dupMsg);
+                    applyTerimaFieldError(batchInput, dupMsg, false);
+                    fieldsToMark.push(batchInput);
+                } else if (batchInput.dataset.batchDuplicate === 'true') {
+                    const dupMsg = batchInput.dataset.batchDuplicateMsg || 'Nomor batch sudah terdaftar di stok atau penerimaan aktif lain.';
+                    errors.push(`Baris ke-${rowNumber}: ${dupMsg}`);
+                    applyTerimaFieldError(batchInput, dupMsg, false);
                     fieldsToMark.push(batchInput);
                 }
             }
@@ -2514,6 +2676,8 @@ function applyQcTicket(qcId) {
 
                     const itGrade = it.grade_cd || (it.has_grade ? 'A' : 'NON-GRADE');
                     const isItNonGrade = ['NON-GRADE', 'NON_GRADE', 'NON GRADE'].includes(itGrade) || (it.has_grade === false && itGrade !== 'REJECT');
+                    const rawBatchNo = String(it.batch_no || '').trim();
+                    const resolvedBatchVal = (rawBatchNo && !rawBatchNo.endsWith('-')) ? rawBatchNo : '';
 
                     tr.innerHTML = `
                         <td class="row-num" style="font-weight: 700; text-align: center; color: #475569; background: #f1f5f9;">${idx + 1}</td>
@@ -2564,7 +2728,8 @@ function applyQcTicket(qcId) {
                             </div>
                         </td>
                         <td>
-                            <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(it.batch_prefix || 'BRG-')}" placeholder="${escapeHtml(it.batch_prefix || 'BRG-')}... (ketik batch supplier)" class="form-control item-batch terima-batch-input" required>
+                            <input type="text" name="items[${idx}][batch_no]" value="${escapeHtml(resolvedBatchVal)}" placeholder="${escapeHtml(it.batch_prefix || 'BRG-')}... (ketik batch supplier)" class="form-control item-batch terima-batch-input" required>
+                            <div class="batch-dup-msg" style="display: none;"></div>
                         </td>
                         <td>
                             <input type="date" name="items[${idx}][expired_tgl]" class="form-control" style="font-size: 0.8rem;">
@@ -2600,6 +2765,13 @@ function applyQcTicket(qcId) {
                 });
 
                 calculateTotalTerima();
+                const hasEmptyOrPrefixBatch = Array.from(container.querySelectorAll('.item-batch')).some(inp => {
+                    const val = inp.value.trim();
+                    return val === '' || val.endsWith('-');
+                });
+                if (hasEmptyOrPrefixBatch && typeof refreshAllAutoBatches === 'function') {
+                    refreshAllAutoBatches();
+                }
                 if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
                     saveTerimaCreateDraft();
                 }
@@ -3060,17 +3232,163 @@ function initTerimaDraftAutoSave() {
 }
 
 // =========================================================================
-// 10. INITIALIZATION
+// 10. AUTO-GENERATE BATCH NUMBER & INITIALIZATION
 // =========================================================================
+let batchRefreshSeq = 0;
+
+function collectOtherRowBatches(targetRow) {
+    const batches = [];
+    document.querySelectorAll('#terimaItemsContainer .terima-row').forEach(otherRow => {
+        if (otherRow === targetRow) return;
+        const val = otherRow.querySelector('.item-batch')?.value?.trim() || '';
+        if (val && !val.endsWith('-')) {
+            batches.push(val);
+        }
+    });
+    return batches;
+}
+
+async function fetchAutoBatchForRow(row, options = {}) {
+    if (!row) return;
+    const batchInput = row.querySelector('.item-batch');
+    const barangId = row.querySelector('.item-barang-id')?.value?.trim() || '';
+    if (!batchInput || !barangId) return;
+    if (batchInput.dataset.manualEdited === 'true') return;
+
+    const supplierId = document.getElementById('supplier_id')?.value?.trim() || '';
+    const dateVal = document.getElementById('terima_tgl')?.value?.trim() || '';
+    const excludeList = collectOtherRowBatches(row);
+
+    const seq = (parseInt(row.dataset.batchFetchSeq || '0', 10) || 0) + 1;
+    row.dataset.batchFetchSeq = String(seq);
+
+    const params = new URLSearchParams({
+        type: 'batch',
+        barang_id: barangId,
+        supplier_id: supplierId,
+        date: dateVal,
+        exclude: excludeList.join(','),
+    });
+
+    try {
+        const res = await fetch(`/ajax/generate-code?${params.toString()}`);
+        const data = await res.json();
+        if (data.status === 'success' && data.code) {
+            if (row.dataset.batchFetchSeq !== String(seq)) return;
+            if (batchInput.dataset.manualEdited === 'true') return;
+
+            batchInput.value = data.code;
+            clearTerimaFieldError(batchInput);
+
+            if (options.focusAfter) {
+                setTimeout(() => {
+                    batchInput.focus();
+                    const len = batchInput.value.length;
+                    batchInput.setSelectionRange(len, len);
+                }, 30);
+            }
+
+            if (!isEditMode && typeof saveTerimaCreateDraft === 'function') {
+                saveTerimaCreateDraft();
+            }
+        }
+    } catch (err) {
+        // Silent fallback: user tetap bisa mengetik manual
+    }
+}
+
+async function refreshAllAutoBatches() {
+    const currentRefreshSeq = ++batchRefreshSeq;
+    const rows = Array.from(document.querySelectorAll('#terimaItemsContainer .terima-row'));
+    const refreshableRows = rows.filter(row => {
+        const batchInput = row.querySelector('.item-batch');
+        const barangId = row.querySelector('.item-barang-id')?.value?.trim() || '';
+        return batchInput && barangId && batchInput.dataset.manualEdited !== 'true';
+    });
+
+    refreshableRows.forEach(row => {
+        const batchInput = row.querySelector('.item-batch');
+        if (batchInput) batchInput.value = '';
+    });
+
+    for (const row of refreshableRows) {
+        if (currentRefreshSeq !== batchRefreshSeq) return;
+        await fetchAutoBatchForRow(row);
+    }
+}
+
+window.fetchAutoBatchForRow = fetchAutoBatchForRow;
+window.refreshAllAutoBatches = refreshAllAutoBatches;
+
 function initAllTerimaWorkstationFeatures() {
     const formTerima = document.getElementById('formTerima');
     if (formTerima) {
         formTerima.addEventListener('submit', handleTerimaFormSubmit);
     }
 
+    const itemsContainer = document.getElementById('terimaItemsContainer');
+    if (itemsContainer) {
+        itemsContainer.addEventListener('input', function (e) {
+            const target = e.target;
+            if (target && target.classList && target.classList.contains('item-batch')) {
+                target.dataset.manualEdited = 'true';
+                const row = target.closest('.terima-row');
+                const prevTimer = batchDupCheckTimers.get(target);
+                if (prevTimer) clearTimeout(prevTimer);
+                batchDupCheckTimers.set(target, setTimeout(() => {
+                    checkRowBatchDuplicate(row);
+                }, 350));
+            }
+        });
+
+        itemsContainer.addEventListener('focusout', function (e) {
+            const target = e.target;
+            if (target && target.classList && target.classList.contains('item-batch')) {
+                const prevTimer = batchDupCheckTimers.get(target);
+                if (prevTimer) clearTimeout(prevTimer);
+                checkRowBatchDuplicate(target.closest('.terima-row'));
+            }
+        });
+
+        itemsContainer.addEventListener('change', function (e) {
+            const target = e.target;
+            if (target && target.classList && target.classList.contains('po-grade-select')) {
+                checkRowBatchDuplicate(target.closest('.terima-row'));
+            }
+        });
+    }
+
+    const gudangIdSelect = document.getElementById('gudang_id');
+    if (gudangIdSelect) {
+        gudangIdSelect.addEventListener('change', function () {
+            checkAllRowsBatchDuplicate();
+        });
+    }
+
+    const terimaTglEl = document.getElementById('terima_tgl');
+    if (terimaTglEl) {
+        terimaTglEl.addEventListener('change', function () {
+            if (this.value && /^\d{4}-\d{2}-\d{2}$/.test(this.value)) {
+                refreshAllAutoBatches();
+            }
+        });
+    }
+
     document.querySelectorAll('.terima-row').forEach(row => {
         initBarangCombobox(row);
         const hiddenId = row.querySelector('.item-barang-id');
+        const batchInput = row.querySelector('.item-batch');
+        if (batchInput) {
+            const batchVal = batchInput.value.trim();
+            if (batchVal === '' || batchVal.endsWith('-')) {
+                delete batchInput.dataset.manualEdited;
+                if (batchVal.endsWith('-')) {
+                    batchInput.value = '';
+                }
+            } else if (isEditMode) {
+                batchInput.dataset.manualEdited = 'true';
+            }
+        }
         const isLockedRow = Boolean(row.querySelector('.item-barang-name'));
         if (hiddenId && hiddenId.value && !isLockedRow) {
             const barang = findBarangById(hiddenId.value);
@@ -3117,6 +3435,19 @@ function initAllTerimaWorkstationFeatures() {
         initAutoLoadQcTicket(draftRestored);
         initCreateTerimaDateNumberSync();
         calculateTotalTerima();
+
+        const targetQcIdForBatch = formConfig.initialQcId || window.initialQcId || document.getElementById('input_qc_id')?.value;
+        if (!targetQcIdForBatch || draftRestored) {
+            const needsBatchRefresh = Array.from(document.querySelectorAll('#terimaItemsContainer .terima-row')).some(row => {
+                const bId = row.querySelector('.item-barang-id')?.value?.trim() || '';
+                const bInput = row.querySelector('.item-batch');
+                const val = bInput ? bInput.value.trim() : '';
+                return bId !== '' && bInput && bInput.dataset.manualEdited !== 'true' && (val === '' || val.endsWith('-'));
+            });
+            if (needsBatchRefresh && typeof refreshAllAutoBatches === 'function') {
+                refreshAllAutoBatches();
+            }
+        }
     }
 
     window.addEventListener('pageshow', function () {

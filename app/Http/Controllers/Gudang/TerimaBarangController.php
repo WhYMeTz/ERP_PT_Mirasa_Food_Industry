@@ -669,4 +669,26 @@ class TerimaBarangController extends Controller
             return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
+
+    /**
+     * AJAX: Cek duplikat nomor batch pada dat_stok_batch dan dat_terima_dtl aktif.
+     */
+    public function checkBatchDuplicate(Request $request): JsonResponse
+    {
+        $gudangId = (int) $request->query('gudang_id', 0);
+        $barangId = (int) $request->query('barang_id', 0);
+        $batchNo = trim((string) $request->query('batch_no', ''));
+        $gradeCd = trim((string) $request->query('grade_cd', 'BAIK')) ?: 'BAIK';
+        $excludeTerimaId = $request->filled('exclude_terima_id') ? (int) $request->query('exclude_terima_id') : null;
+
+        $result = $this->terimaService->checkBatchDuplicate(
+            $gudangId,
+            $barangId,
+            $batchNo,
+            $gradeCd,
+            $excludeTerimaId
+        );
+
+        return response()->json($result);
+    }
 }

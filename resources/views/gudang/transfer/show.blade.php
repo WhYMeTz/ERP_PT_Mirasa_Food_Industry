@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gudang/transfer/transfer-show.css') }}?v={{ file_exists(public_path('css/gudang/transfer/transfer-show.css')) ? filemtime(public_path('css/gudang/transfer/transfer-show.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/gudang/transfer/transfer-return-modal.css') }}?v={{ file_exists(public_path('css/gudang/transfer/transfer-return-modal.css')) ? filemtime(public_path('css/gudang/transfer/transfer-return-modal.css')) : time() }}">
 @endpush
 
 @section('content')
@@ -20,26 +21,11 @@
             </a>
             <div class="transfer-title-row">
                 <h1 class="transfer-doc-title">{{ $transfer->transfer_no }}</h1>
-                @if($transfer->isInTransit())
-                    <span class="transfer-pill-dot is-transit">
-                        <span class="dot"></span>
-                        <span>IN_TRANSIT (Dalam Perjalanan)</span>
-                    </span>
-                @elseif($transfer->status_st === 'COMPLETED')
-                    <span class="transfer-pill-dot is-completed">
-                        <span class="dot"></span>
-                        <span>COMPLETED (Diterima)</span>
-                    </span>
-                @elseif($transfer->isPosted())
-                    <span class="transfer-pill-dot is-posted">
-                        <span class="dot"></span>
-                        <span>POSTED (Stok Termutasi)</span>
-                    </span>
-                @else
-                    <span class="transfer-pill-dot is-void">
-                        <span class="dot"></span>
-                        <span>VOID (Dibatalkan)</span>
-                    </span>
+                @include('gudang.transfer.partials.status-badge', ['row' => $transfer, 'alignLeft' => true])
+                @if($transfer->tipe_transfer === 'PINJAMAN')
+                    <span class="transfer-type-badge is-pinjaman">PINJAMAN LINTAS PT</span>
+                @elseif($transfer->tipe_transfer === 'PENGEMBALIAN')
+                    <span class="transfer-type-badge is-pengembalian">PENGEMBALIAN ({{ $transfer->return_mode ?? '-' }})</span>
                 @endif
             </div>
         </div>
@@ -74,6 +60,15 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                     </svg>
                     <span>Konfirmasi Terima Barang</span>
+                </button>
+            @endif
+
+            @if($transfer->tipe_transfer === 'PINJAMAN' && in_array($transfer->loan_status_st, ['DIPINJAMKAN', 'DIKEMBALIKAN_SEBAGIAN'], true) && (auth()->user()?->isSuperAdmin() || auth()->user()?->canAccessGudang((int) $transfer->gudang_tujuan_id)))
+                <button type="button" onclick="openReturnLoanModal({{ $transfer->transfer_id }})" class="btn-pill-dark">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                    </svg>
+                    <span>Kembalikan Barang</span>
                 </button>
             @endif
 
@@ -174,6 +169,16 @@
                         </td>
                     </tr>
                 @endif
+                @if($transfer->tipe_transfer === 'PENGEMBALIAN' && $transfer->parentPinjaman)
+                    <tr>
+                        <td class="doc-meta-label">Dokumen Pinjaman Asal:</td>
+                        <td class="doc-meta-val">
+                            <a href="{{ route('gudang.transfer.show', $transfer->parentPinjaman->transfer_id) }}" class="doc-jurnal-link">
+                                {{ $transfer->parentPinjaman->transfer_no }}
+                            </a>
+                        </td>
+                    </tr>
+                @endif
                 <tr>
                     <td class="doc-meta-label">Catatan:</td>
                     <td class="doc-meta-val">{{ $transfer->catatan_txt ?: '-' }}</td>
@@ -199,6 +204,59 @@
                     <div>
                         <div class="doc-receive-label">Catatan Penerimaan</div>
                         <div class="doc-receive-val">{{ $transfer->receive_notes ?: '-' }}</div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- INFORMASI PINJAMAN LINTAS ENTITAS (BILA PINJAMAN) --}}
+        @if($transfer->tipe_transfer === 'PINJAMAN')
+            @php
+                $totalNilaiPinjam = (float) ($transfer->total_nilai_pinjaman ?? 0);
+                $totalNilaiKembali = (float) ($transfer->total_nilai_dikembalikan ?? 0);
+                $sisaNilaiPinjam = max(0, $totalNilaiPinjam - $totalNilaiKembali);
+                $totalQtyKirimLoan = $transfer->details->sum(fn($d) => $d->qty_terima !== null ? (float) $d->qty_terima : (float) $d->qty_transfer);
+                $totalQtyKembaliLoan = $transfer->details->sum(fn($d) => (float) ($d->qty_dikembalikan ?? 0));
+            @endphp
+            @php
+                $loanPillTone = match($transfer->loan_status_st) {
+                    'DIKEMBALIKAN_LUNAS' => 'is-green',
+                    'DIKEMBALIKAN_SEBAGIAN' => 'is-blue',
+                    default => 'is-amber',
+                };
+                $loanPillLabel = match($transfer->loan_status_st) {
+                    'DIKEMBALIKAN_LUNAS' => 'Kembali Lunas',
+                    'DIKEMBALIKAN_SEBAGIAN' => 'Kembali Sebagian',
+                    'DIPINJAMKAN' => 'Dipinjamkan',
+                    default => $transfer->loan_status_st ?: 'Dipinjamkan',
+                };
+            @endphp
+            <div class="doc-loan-box no-print">
+                <div class="doc-loan-box-header">
+                    <h3 class="doc-loan-title">Progres Pinjaman Lintas Perusahaan</h3>
+                    <span class="trf-status-pill {{ $loanPillTone }}">
+                        <span class="trf-dot" aria-hidden="true"></span>
+                        <span>{{ $loanPillLabel }}</span>
+                    </span>
+                </div>
+                <div class="doc-loan-grid">
+                    <div>
+                        <div class="doc-receive-label">Total Nilai Pinjaman</div>
+                        <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($totalNilaiPinjam, 0, ',', '.') }}</div>
+                    </div>
+                    <div>
+                        <div class="doc-receive-label">Total Nilai Dikembalikan</div>
+                        <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($totalNilaiKembali, 0, ',', '.') }}</div>
+                    </div>
+                    <div>
+                        <div class="doc-receive-label">Sisa Nilai Pinjaman</div>
+                        <div class="doc-receive-val doc-meta-mono">Rp {{ number_format($sisaNilaiPinjam, 0, ',', '.') }}</div>
+                    </div>
+                    <div>
+                        <div class="doc-receive-label">Progres Qty Dikembalikan</div>
+                        <div class="doc-receive-val doc-meta-mono">
+                            {{ number_format($totalQtyKembaliLoan, 2, ',', '.') }} / {{ number_format($totalQtyKirimLoan, 2, ',', '.') }}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -259,6 +317,11 @@
                             @else
                                 -
                             @endif
+                            @if($transfer->tipe_transfer === 'PINJAMAN' && (float) ($dtl->qty_dikembalikan ?? 0) > 0)
+                                <div class="cell-item-note">
+                                    Dikembalikan: {{ number_format((float) $dtl->qty_dikembalikan, 2, ',', '.') }} {{ $satuanNm }}
+                                </div>
+                            @endif
                         </td>
                         <td class="cell-right cell-mono-bold {{ $qtySelisih > 0 ? 'cell-selisih-warn' : '' }}">
                             @if($qtySelisih > 0)
@@ -291,6 +354,47 @@
             </tfoot>
         </table>
 
+        {{-- RIWAYAT PENGEMBALIAN BARANG (BILA DOKUMEN PINJAMAN) --}}
+        @if($transfer->tipe_transfer === 'PINJAMAN')
+            <div class="doc-return-history no-print">
+                <h3 class="doc-return-history-title">Riwayat Pengembalian Barang</h3>
+                @if($transfer->pengembalianList && $transfer->pengembalianList->isNotEmpty())
+                    <table class="doc-items-table doc-return-table">
+                        <thead>
+                            <tr>
+                                <th>No. Pengembalian</th>
+                                <th>Tanggal</th>
+                                <th>Mode</th>
+                                <th class="cell-right">Total Qty</th>
+                                <th class="cell-right">Total Nilai</th>
+                                <th class="cell-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($transfer->pengembalianList as $ret)
+                                <tr>
+                                    <td class="cell-mono-bold">
+                                        <a href="{{ route('gudang.transfer.show', $ret->transfer_id) }}" class="doc-jurnal-link">
+                                            {{ $ret->transfer_no }}
+                                        </a>
+                                    </td>
+                                    <td>{{ $ret->transfer_tgl ? Carbon\Carbon::parse($ret->transfer_tgl)->format('d/m/Y') : '-' }}</td>
+                                    <td>{{ $ret->return_mode ?? '-' }}</td>
+                                    <td class="cell-right cell-mono-bold">{{ number_format((float) $ret->total_qty, 2, ',', '.') }}</td>
+                                    <td class="cell-right cell-mono-bold">Rp {{ number_format((float) $ret->total_nilai, 0, ',', '.') }}</td>
+                                    <td class="cell-center">
+                                        @include('gudang.transfer.partials.status-badge', ['row' => $ret])
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @else
+                    <p class="doc-return-empty">Belum ada dokumen pengembalian untuk pinjaman ini.</p>
+                @endif
+            </div>
+        @endif
+
         {{-- KOLOM TANDA TANGAN (SURAT JALAN RESMI) --}}
         <div class="doc-sign-grid">
             <div>
@@ -313,18 +417,71 @@
             </div>
         </div>
     </div>
+
+    {{-- AUDIT TRAIL & RIWAYAT DOKUMEN (NO-PRINT) --}}
+    @php
+        $voidAudit = $transfer->void_audit_info;
+    @endphp
+    <div class="doc-audit-section no-print">
+        <div class="doc-audit-header">
+            <h3 class="doc-audit-title">Audit Trail &amp; Riwayat Dokumen</h3>
+        </div>
+        <div class="doc-audit-grid">
+            <div class="doc-audit-card">
+                <div class="doc-audit-role">Dibuat &amp; Dikirim Oleh</div>
+                <div class="doc-audit-name">{{ $transfer->creator_name }}</div>
+                <div class="doc-audit-time">
+                    {{ $transfer->created_at ? Carbon\Carbon::parse($transfer->created_at)->format('d/m/Y H:i') : '-' }}
+                </div>
+            </div>
+
+            @if($transfer->received_by || $transfer->received_at)
+                <div class="doc-audit-card">
+                    <div class="doc-audit-role">Dikonfirmasi Terima Oleh</div>
+                    <div class="doc-audit-name">{{ $transfer->receiver_name }}</div>
+                    <div class="doc-audit-time">
+                        {{ $transfer->received_at ? Carbon\Carbon::parse($transfer->received_at)->format('d/m/Y H:i') : '-' }}
+                    </div>
+                    @if($transfer->receive_notes)
+                        <div class="doc-audit-note">Catatan: {{ $transfer->receive_notes }}</div>
+                    @endif
+                </div>
+            @elseif(!$transfer->isVoid())
+                <div class="doc-audit-card is-pending">
+                    <div class="doc-audit-role">Penerimaan Gudang Tujuan</div>
+                    <div class="doc-audit-name">Menunggu Konfirmasi Terima</div>
+                    <div class="doc-audit-time">Status: Dalam Perjalanan</div>
+                </div>
+            @endif
+
+            @if($voidAudit['is_void'])
+                <div class="doc-audit-card is-void">
+                    <div class="doc-audit-role">Dibatalkan (VOID) Oleh</div>
+                    <div class="doc-audit-name">{{ $voidAudit['by'] ?: '-' }}</div>
+                    <div class="doc-audit-time">{{ $voidAudit['at'] ?: '-' }}</div>
+                    @if($voidAudit['reason'])
+                        <div class="doc-audit-note">Alasan: {{ $voidAudit['reason'] }}</div>
+                    @endif
+                </div>
+            @endif
+        </div>
+    </div>
 </div>
 
 @include('gudang.transfer.partials.modal-void')
 @include('gudang.transfer.partials.modal-receive')
+@include('gudang.transfer.partials.modal-return-loan')
 @endsection
 
 @push('scripts')
     <script>
         window.transferConfig = {
             voidUrlTemplate: "{{ route('gudang.transfer.void', ['id' => '__ID__']) }}",
-            receiveUrlTemplate: "{{ route('gudang.transfer.receive', ['id' => '__ID__']) }}"
+            receiveUrlTemplate: "{{ route('gudang.transfer.receive', ['id' => '__ID__']) }}",
+            returnDataUrlTemplate: "{{ route('gudang.transfer.return_data', ['id' => '__ID__']) }}",
+            returnStoreUrlTemplate: "{{ route('gudang.transfer.return_store', ['id' => '__ID__']) }}"
         };
     </script>
     <script src="{{ asset('js/gudang/transfer/transfer-index.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-index.js')) ? filemtime(public_path('js/gudang/transfer/transfer-index.js')) : time() }}"></script>
+    <script src="{{ asset('js/gudang/transfer/transfer-return-modal.js') }}?v={{ file_exists(public_path('js/gudang/transfer/transfer-return-modal.js')) ? filemtime(public_path('js/gudang/transfer/transfer-return-modal.js')) : time() }}"></script>
 @endpush

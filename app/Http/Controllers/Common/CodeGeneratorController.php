@@ -95,16 +95,21 @@ class CodeGeneratorController extends Controller
             case 'batch':
             case 'batch_no':
                 $barangId = $request->query('barang_id');
+                $supplierId = $request->query('supplier_id');
                 $date = $request->query('date', date('Y-m-d'));
                 $exclude = $request->query('exclude', '');
                 $excludeArray = array_filter(array_map('trim', explode(',', (string) $exclude)));
 
                 $barang = $barangId ? \App\Models\MasterData\MstBarang::find($barangId) : null;
+                $barangNm = $barang?->barang_nm ?? $request->query('barang_nm') ?? $name;
                 $code = $this->codeGeneratorService->generateBatchNo(
                     $barang?->barang_cd ?? $request->query('code'),
                     $date,
-                    $barang?->barang_nm ?? $name,
-                    $excludeArray
+                    $barangNm,
+                    $excludeArray,
+                    $supplierId ? (int) $supplierId : null,
+                    $request->query('supplier_cd'),
+                    $request->query('supplier_nm')
                 );
                 break;
             default:
